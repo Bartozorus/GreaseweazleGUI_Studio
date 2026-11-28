@@ -2220,6 +2220,31 @@ $script:I18n['Délais du lecteur'] = 'Drive delays'
 $script:I18n['Régler les délais que le Greaseweazle applique au lecteur. Réservé au mode expert.'] = 'Set the delays the Greaseweazle applies to the drive. Expert mode only.'
 $script:I18n['Lancer une commande gw écrite à la main. Réservé au mode expert.'] = 'Run a hand-written gw command. Expert mode only.'
 $script:I18n["Les options de l'écriture se règlent dans la page d'écriture, lien « Options avancées… »."] = 'The write options are set in the write page, "Advanced options…" link.'
+
+# Interface, lot B : Bibliotheque, liste des jeux en quatre affichages (510 : page ; 130 : Update-Library,
+# Update-LibFormatChoices, Update-LibLangChoices, Update-LibCountText ; 540 : invite de la recherche)
+$script:I18n['Rechercher un jeu…'] = 'Search for a game…'
+$script:I18n['Tous les formats'] = 'All formats'
+$script:I18n['Toutes les langues'] = 'All languages'
+$script:I18n['Affichage :'] = 'View:'
+$script:I18n['Grandes icônes'] = 'Large icons'
+$script:I18n['Petites icônes'] = 'Small icons'
+$script:I18n['Liste'] = 'List'
+$script:I18n['Détails'] = 'Details'
+$script:I18n['Dossiers'] = 'Folders'
+$script:I18n["Affichage de la Bibliothèque : les jeux en grandes icônes, en petites icônes, en liste ou avec leurs colonnes (Détails).`n« Dossiers » montre l'arborescence des dossiers, des fichiers et du contenu des archives ZIP."] = "Library view: the games as large icons, as small icons, as a list or with their columns (Details).`n""Folders"" shows the tree of folders, files and ZIP archive contents."
+$script:I18n['Jeu'] = 'Game'
+$script:I18n['Langues'] = 'Languages'
+$script:I18n['Dossier et options'] = 'Folder and options'
+$script:I18n["Montre ou masque le bandeau du dossier de la Bibliothèque : dossier des images, actualisation, index, liste de référence et options de la recherche."] = 'Shows or hides the Library folder strip: image folder, refresh, index, reference list and search options.'
+$script:I18n['Actualiser la Bibliothèque'] = 'Refresh the Library'
+$script:I18n["Recherche sur le nom des fichiers : plusieurs mots = tous requis (ex. : monkey 2 fr). La casse est ignorée ; la ponctuation compte : king quest trouve KingsQuest et King's Quest, kings ne trouve pas King's.`nCase « Aussi dans les dossiers » : les mots peuvent aussi être dans le nom des dossiers.`nRésultats au fil de la frappe une fois l'index construit. Vide = tous les jeux du dossier."] = "Search on file names: several words = all required (e.g. monkey 2 fr). Case is ignored; punctuation counts: king quest finds KingsQuest and King's Quest, kings does not find King's.`n""Also in folders"" box: the words may also be in folder names.`nResults as you type once the index is built. Empty = all the games of the folder."
+$script:I18n["Pour commencer :`r`n1. Choisissez le dossier de vos images (bouton « Dossier et options », puis le bouton au bout du champ « Dossier : »).`r`n2. Cherchez un jeu, ou parcourez la liste.`r`n3. Choisissez une disquette du jeu puis « Écriture rapide » ou « Écriture lente »."] = "To get started:`r`n1. Choose the folder of your images (""Folder and options"" button, then the button at the end of the ""Folder:"" field).`r`n2. Search for a game, or browse the list.`r`n3. Choose a disk of the game, then ""Fast write"" or ""Slow write""."
+$script:I18n['{0} jeu(x), {1} fichier(s)'] = '{0} game(s), {1} file(s)'
+$script:I18n['{0} jeu(x), {1} fichier(s) affiché(s), {2} masqué(s)'] = '{0} game(s), {1} file(s) shown, {2} hidden'
+$script:I18n['analyse des noms {0}/{1}'] = 'analysing names {0}/{1}'
+$script:I18n['{0} archive(s) ZIP non examinée(s) : précisez la recherche'] = '{0} ZIP archive(s) not examined: narrow the search'
+$script:I18n["{0} fichier(s) dont le nom correspond ; {1} analysé(s) ; {2} masqué(s) par les filtres ; {3} affiché(s), dans {4} jeu(x)."] = '{0} file(s) with a matching name; {1} analysed; {2} hidden by the filters; {3} shown, in {4} game(s).'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -4039,7 +4064,35 @@ $script:LibIndexing    = $false
 $script:LibSearchAt    = $null
 $script:LibPendingSearch = $false
 # 12.8 (lot 4a) : liste groupee des resultats, panneau de details, travail differe (bloc INFO des IPF, jeux incomplets)
-$script:LibListMode    = $false            # recherche saisie : liste des resultats ; sinon arborescence
+$script:LibListMode    = $false            # liste des jeux affichee (12.12 : selon l affichage choisi) ; sinon arborescence
+# 12.12 (interface, lot B) : liste des jeux en quatre affichages, arborescence dans l affichage « Dossiers »
+$script:LibView        = 'large'           # large, small, list, details (liste des jeux) ou tree (dossiers)
+$script:LibViewGames   = 'large'           # dernier affichage en liste de jeux (repris quand une recherche part de « Dossiers »)
+$script:LibGames       = @()               # jeux affiches, dans l ordre des titres (un jeu : les fichiers d un meme titre)
+$script:LibGameByKey   = @{}               # jeux par cle de titre
+$script:LibGameKeys    = New-Object System.Collections.Generic.List[string]   # cles de tri, dans l ordre de creation
+$script:LibGameList    = New-Object System.Collections.Generic.List[object]   # jeux, dans le meme ordre
+$script:LibGameCur     = $null             # jeu choisi : ses fichiers sont dans la liste du panneau de droite
+$script:LibGameDirty   = $false            # jeux ajoutes depuis le dernier affichage de la liste
+$script:LibGameColW    = 0                 # largeur de la colonne « Jeu » de l affichage « Details »
+$script:LibGameColUser = $false            # colonne « Jeu » reglee par l utilisateur : elle ne suit plus la largeur de la liste
+$script:LibScan        = $null             # analyse des noms par tranches : candidats, position, fiches analysees
+$script:LibScanShownAt = [datetime]::MinValue
+$script:LibResolved    = New-Object System.Collections.Generic.List[object]   # fiches masquees dont l etat vient d etre lu (« Originaux seulement »)
+$script:LibColsFor     = 0                 # largeur du panneau pour laquelle les colonnes de la liste des fichiers sont reglees
+$script:LibPendingAt   = [datetime]::MinValue
+$script:LibFilter      = $null             # filtres de la liste en cours (langue, copies modifiees, originaux)
+$script:LibWorkMax     = 2000              # archives ZIP examinees d office avec « Originaux seulement » : premiers resultats
+$script:LibWorkAsked   = @{}               # lectures de fichiers deja demandees pour la liste en cours
+$script:LibZipSkipped  = 0                 # archives ZIP laissees sans examen (au-dela de LibWorkMax)
+$script:LibCoverMax    = 240               # vignettes gardees ; au-dela, la moins recemment affichee est remplacee
+$script:LibCoverKeepMs = 3000              # ... sauf si elle vient d etre affichee (moins de 3 s) : le nouveau jeu garde alors son initiale
+$script:LibCoverInfo   = @{}               # vignette d un jeu, par cle de titre : chemin ('' : aucune) et place dans les listes d images
+$script:LibCoverSlots  = New-Object System.Collections.Generic.List[object]   # places : cle du jeu, dernier affichage
+$script:LibCoverAsk    = New-Object System.Collections.Generic.List[object]   # jeux affiches dont la vignette reste a chercher
+$script:LibCoverTick   = 0
+$script:LibTileCount   = 0                 # images fixes au debut des listes d images (initiales, document)
+$script:LibRootShown   = $false            # bandeau « Dossier et options » deplie
 $script:LibAll         = $null             # chemins relatifs retenus par la regle des mots, avant filtres et plafond
 $script:LibCand        = $null             # candidats de l index ou de la recherche de repli (Rel, Size, Kind)
 $script:LibRoot        = ''; $script:LibRootLeaf = ''
@@ -4047,7 +4100,6 @@ $script:LibCounts      = $null             # Total, Capped, Shown, Hidden de la 
 $script:LibRecCache    = @{}               # fiches analysees, par chemin relatif
 $script:LibIpfCache    = @{}               # bloc INFO lu, par chemin et taille
 $script:LibSetCache    = @{}               # disquettes manquantes, par jeu (SetId)
-$script:LibGroups      = @{}               # groupes de la liste, par cle de titre
 $script:LibSort        = @{ Col = -1; Desc = $false }
 $script:LibColTitles   = @()
 $script:LibColW        = @(); $script:LibColAuto = @{}   # FIX4B : largeurs de depart des colonnes, largeurs elargies par le tri
@@ -8577,6 +8629,8 @@ function Set-Defaults {
     $chkLibOrig.Checked = $false
     if ($cmbLibFmt.Items.Count -gt 0) { $cmbLibFmt.SelectedIndex = 0 }
     if ($cmbLibLang.Items.Count -gt 0) { $cmbLibLang.SelectedIndex = 0 }
+    # 12.12 (lot B) : affichage de la Bibliotheque (applique par Update-Library)
+    $script:LibView = 'large'; $script:LibGameColW = 0; $script:LibGameColUser = $false
 
     $txtWFile.Text = ''
     $cmbWFmt.SelectedIndex = 0
@@ -8923,7 +8977,7 @@ function Save-Config {
             logVisible = -not $split.Panel2Collapsed
         }
         global   = @{ device = $txtDev.Text; time = [bool]$chkTime.Checked }   # 12.11 rc3 (R3) : detectNone retire (plus de detection au demarrage)
-        library  = @{ root = $txtLibRoot.Text; imagesOnly = [bool]$chkLibImgOnly.Checked }
+        library  = @{ root = $txtLibRoot.Text; imagesOnly = [bool]$chkLibImgOnly.Checked; view = [string]$script:LibView }      # 12.12 (lot B) : affichage choisi
         write    = @{
             file = $txtWFile.Text; format = $cmbWFmt.Text
             preErase = [bool]$chkWPreErase.Checked; eraseEmpty = [bool]$chkWEraseEmpty.Checked
@@ -9053,6 +9107,9 @@ function Load-Config {
 
     $l = Get-Cfg $cfg 'library' $null
     $txtLibRoot.Text = [string](Get-Cfg $l 'root' '')
+    # 12.12 (lot B) : affichage de la Bibliotheque (grandes icones par defaut) ; pose avant la case qui relance la liste
+    $libViewCfg = [string](Get-Cfg $l 'view' 'large')
+    $script:LibView = $(if (@('large', 'small', 'list', 'details', 'tree') -contains $libViewCfg) { $libViewCfg } else { 'large' })
     $chkLibImgOnly.Checked = [bool](Get-Cfg $l 'imagesOnly' $false)
 
     $w = Get-Cfg $cfg 'write' $null
@@ -9567,7 +9624,8 @@ function Start-LibIndex([bool]$force) {
         try { if ([FastIndex]::Load($file, $root)) { Show-LibIndexStatus; return } } catch { Append-Log ((T "Index illisible, reconstruction : {0}") -f "$($_.Exception.Message)") }
     }
     # 12.8 (lot 4a) : reindexation demandee : blocs INFO et jeux relus (fichiers ajoutes, remplaces ou deplaces)
-    if ($force) { $script:LibIpfCache = @{}; $script:LibSetCache = @{}; $script:LibRecCache = @{}; $script:LibDatState = @{}; $script:LibDatZip = @{} }
+    # 12.12 (lot B) : vignettes cherchees de nouveau aussi (une image de boite a pu etre ajoutee)
+    if ($force) { $script:LibIpfCache = @{}; $script:LibSetCache = @{}; $script:LibRecCache = @{}; $script:LibDatState = @{}; $script:LibDatZip = @{}; $script:LibCoverInfo = @{} }
     [FastIndex]::StartBuild($root, $file)
     $script:LibIndexing = $true
     $btnLibReindex.Enabled = $false
@@ -9577,15 +9635,18 @@ function Start-LibIndex([bool]$force) {
 function Show-LibIndexStatus {
     if (-not $script:FastIndexOk -or [FastIndex]::Count -eq 0) { return }
     $tip.SetToolTip($lblLibCount, ((T "Index : {0} fichiers, construit le {1}.") -f "$([FastIndex]::Count)", "$([FastIndex]::Built.ToString('dd/MM/yyyy HH:mm'))"))
-    if (-not $txtLibFilter.Text.Trim()) { $lblLibCount.Text = ((T "Index : {0} fichiers") -f "$('{0:N0}' -f [FastIndex]::Count)") }
+    # 12.12 (lot B) : la liste des jeux a son propre compteur (Update-LibCountText)
+    if (-not $script:LibListMode) { $lblLibCount.Text = ((T "Index : {0} fichiers") -f "$('{0:N0}' -f [FastIndex]::Count)") }
 }
 
 function Show-LibIndexResults([string]$root, [string]$filter) {
     # 12.8 (lot 4a, A3 § 4.2 n° 8) : l index cherche chaque mot dans le chemin relatif complet, sans limite (FastIndex
     # inchange : sur-ensemble) ; la regle des mots s applique ensuite au nom du fichier, ou au chemin avec « Aussi dans les
-    # dossiers » (Select-LibMatches) ; la liste n analyse et n affiche que les 2 000 premiers (Show-LibResults)
+    # dossiers » (Select-LibMatches).
+    # 12.12 (lot B) : recherche vide : tous les jeux de la racine, images et archives seulement (les documents se
+    # cherchent par leur nom) ; toutes les correspondances sont analysees, par tranches (Show-LibResults, Step-LibScan)
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    $res = [FastIndex]::Search($filter, [bool]$chkLibImgOnly.Checked, [int]::MaxValue)
+    $res = [FastIndex]::Search($filter, ([bool]$chkLibImgOnly.Checked -or -not $filter), [int]::MaxValue)
     [string[]]$rels = @(); if ($res.Count -gt 0) { $rels = [string[]]@($res.Rel) }
     $all = Select-LibMatches $rels $filter ([bool]$chkLibInDirs.Checked)
     $script:LibIndexHits = $res.Count; $script:LibFilterMs = $sw.ElapsedMilliseconds
@@ -9599,23 +9660,25 @@ function Update-Library {
     $btnLibRefresh.Enabled = $true
     $form.Cursor = [System.Windows.Forms.Cursors]::Default
     $treeLib.Nodes.Clear()
-    $script:LibRendering = $true
-    try { $lvLib.Items.Clear(); $lvLib.Groups.Clear() } finally { $script:LibRendering = $false }
-    $script:LibAll = $null; $script:LibCand = $null; $script:LibCounts = $null; $script:LibGroups = @{}; $script:LibSetCache = @{}
+    Clear-LibGames
+    $script:LibAll = $null; $script:LibCand = $null; $script:LibCounts = $null; $script:LibSetCache = @{}
     Clear-LibDetails
     $lblLibCount.Text = ''
 
     $root = $txtLibRoot.Text
     $filter = $txtLibFilter.Text.Trim()
-    # 12.8 (lot 4a) : recherche saisie -> liste groupee des resultats ; recherche vide -> arborescence (A3 § 4.1)
-    Set-LibViewMode ([bool]$filter)
+    # 12.12 (lot B) : l affichage choisi decide : liste des jeux (grandes icones, petites icones, liste, details) ou
+    # arborescence (« Dossiers »). La recherche ne filtre que la liste des jeux (Set-LibSearchView y ramene la page)
+    Set-LibView $script:LibView
     if (-not $root -or -not (Test-Path -LiteralPath $root)) {
         if ($root) { $lblLibCount.Text = (T 'racine introuvable') }
-        $txtLibInfo.Text = (T "Pour commencer :`r`n1. Choisissez le dossier racine de vos images (bouton ...).`r`n2. Dépliez l'arborescence ou utilisez la recherche.`r`n3. Sélectionnez une image puis « Écriture rapide » ou « Écriture lente ».")
+        $txtLibInfo.Text = (T "Pour commencer :`r`n1. Choisissez le dossier de vos images (bouton « Dossier et options », puis le bouton au bout du champ « Dossier : »).`r`n2. Cherchez un jeu, ou parcourez la liste.`r`n3. Choisissez une disquette du jeu puis « Écriture rapide » ou « Écriture lente ».")
+        # Sans dossier regle, le bandeau « Dossier et options » s ouvre de lui-meme
+        Set-LibRootShown $true
         return
     }
 
-    if ($filter) {
+    if ($script:LibListMode) {
         if ($script:FastIndexOk) {
             if (Test-LibIndexReady $root) { Show-LibIndexResults $root $filter; return }
             Start-LibIndex $false
@@ -9624,7 +9687,8 @@ function Update-Library {
             $lblLibCount.Text = (T 'indexation en cours...')
             return
         }
-        Start-LibSearch $root $filter ([bool]$chkLibImgOnly.Checked)
+        # Index rapide indisponible : recherche de repli, images et archives seulement quand la recherche est vide
+        Start-LibSearch $root $filter ([bool]$chkLibImgOnly.Checked -or -not $filter)
         return
     }
     # Navigation : l'index est charge (ou construit) en arriere-plan pour que la premiere recherche soit instantanee
@@ -9713,10 +9777,125 @@ function Resolve-LibSelection {
 # originaux. Travail differe (bloc INFO des IPF, disquettes manquantes) par tranches au minuteur principal : ni runspace
 # ni bloc C# nouveau, l interface reste disponible pendant la lecture d un partage.
 
-function Set-LibViewMode([bool]$list) {
+function Get-LibViewCodes { return @('large', 'small', 'list', 'details', 'tree') }
+
+function Set-LibView([string]$v) {
+    # 12.12 (lot B) : affichage de la Bibliotheque. Liste des jeux $lvGames (virtuelle) : large, grandes icones ; small,
+    # petites icones (images de 24 px, un titre par ligne) ; list, liste (images de 16 px) ; details, colonnes Jeu,
+    # Disquettes, Format, Langues, Etat. tree : arborescence des dossiers. Colonnes de l affichage « List » : largeur de la
+    # premiere colonne, a regler apres le changement de liste d images et d affichage (sinon Windows la remet a 120 px)
+    if ((Get-LibViewCodes) -notcontains $v) { $v = 'large' }
+    $was = $script:LibView
+    $script:LibView = $v
+    $list = ($v -ne 'tree')
+    if ($list) { $script:LibViewGames = $v }
     $script:LibListMode = $list
-    $lvLib.Visible = $list; $treeLib.Visible = -not $list
+    if ($list) {
+        $small = if ($v -eq 'small') { $imgLibGameM } else { $imgLibGameS }
+        if (-not [object]::ReferenceEquals($lvGames.SmallImageList, $small)) { $lvGames.SmallImageList = $small }
+        $view = switch ($v) { 'large' { [System.Windows.Forms.View]::LargeIcon } 'details' { [System.Windows.Forms.View]::Details } default { [System.Windows.Forms.View]::List } }
+        if ($lvGames.View -ne $view) { $lvGames.View = $view }
+        if ($lvGames.Columns.Count -gt 0 -and $v -ne 'large') {
+            $cw = switch ($v) { 'small' { 210 } 'list' { 200 } default { $(if ($script:LibGameColW -gt 0) { $script:LibGameColW } else { 230 }) } }
+            $wasR = $script:LibRendering; $script:LibRendering = $true
+            try { $lvGames.Columns[0].Width = $cw } finally { $script:LibRendering = $wasR }
+        }
+        # Etat et lectures a la demande : lignes refaites pour l affichage choisi (Get-LibGameItem)
+        if ($was -ne $v) { foreach ($g in $script:LibGames) { $g.Item = $null }; if ($lvGames.IsHandleCreated) { $lvGames.Invalidate() } }
+    }
+    $lvGames.Visible = $list; $treeLib.Visible = -not $list
     foreach ($c in @($cmbLibFmt, $cmbLibLang, $chkLibHideMod, $chkLibOrig)) { $c.Enabled = $list }
+    $i = [array]::IndexOf((Get-LibViewCodes), $v)
+    if ($cmbLibView.Items.Count -gt $i -and $cmbLibView.SelectedIndex -ne $i) {
+        $wasR = $script:LibRendering; $script:LibRendering = $true
+        try { $cmbLibView.SelectedIndex = $i } finally { $script:LibRendering = $wasR }
+    }
+    Update-LibLayout
+}
+
+function Set-LibSearchView {
+    # Recherche saisie depuis l affichage « Dossiers » : la page revient au dernier affichage en liste de jeux (la recherche
+    # ne filtre pas l arborescence)
+    if ($script:LibView -eq 'tree' -and $txtLibFilter.Text.Trim()) { Set-LibView $script:LibViewGames }
+}
+
+function Set-LibRootShown([bool]$on) {
+    # Bandeau « Dossier et options » (dossier de la Bibliotheque, actualisation, index, liste de reference, options de la
+    # recherche) : replie par defaut, deplie par son bouton ou quand aucun dossier n est regle
+    if ($script:LibRootShown -eq $on -and $pnlLibRoot.Visible -eq $on) { return }
+    $script:LibRootShown = $on
+    $pnlLibRoot.Visible = $on
+    Update-LibLayout
+}
+
+function Update-LibLayout {
+    # 12.12 (lot B) : mise en place de toute la page d apres sa taille, sans ancrage (les controles ancres des deux cotes
+    # gardaient une taille fausse quand la page passait sous sa taille de conception). De haut en bas : bandeau « Dossier et
+    # options » (deplie), ligne de la recherche, ligne des filtres et de l affichage, puis la liste (jeux ou arborescence)
+    # a gauche avec son compteur, et le panneau du jeu a droite (35 % de la largeur, de 304 a 560 px : a la taille par
+    # defaut de la fenetre, la liste garde la place de trois grandes icones par rangee)
+    $w = [int]$tabL.ClientSize.Width; $h = [int]$tabL.ClientSize.Height
+    if ($w -lt 200 -or $h -lt 120) { return }
+    $m = 10; $y = 8
+    if ($script:LibRootShown) {
+        $pw0 = $w - 12
+        $pnlLibRoot.SetBounds(6, $y, $pw0, 62)
+        $x = $pw0 - 4
+        $x -= $btnLibReindex.Width; $btnLibReindex.SetBounds($x, 2, $btnLibReindex.Width, 26)
+        $x -= $btnLibRefresh.Width + 6; $btnLibRefresh.SetBounds($x, 2, $btnLibRefresh.Width, 26)
+        $x -= $btnLibRoot.Width + 6; $btnLibRoot.SetBounds($x, 2, $btnLibRoot.Width, 26)
+        $tx = $lblLibRoot.Right + 6
+        $txtLibRoot.SetBounds($tx, 3, [math]::Max(60, $x - 6 - $tx), $txtLibRoot.Height)
+        $x = 4
+        $btnLibDat.SetBounds($x, 32, $btnLibDat.Width, 26); $x += $btnLibDat.Width + 6
+        $lblLibDat.SetBounds($x, 37, 190, 18); $x += 194
+        $btnLibDatClear.SetBounds($x, 32, $btnLibDatClear.Width, 26); $x += $btnLibDatClear.Width + 14
+        $chkLibInDirs.Location = New-Object System.Drawing.Point($x, 35); $x += $chkLibInDirs.Width + 10
+        $chkLibImgOnly.Location = New-Object System.Drawing.Point($x, 35)
+        $y += 66
+    }
+    # Recherche, formats, langues ; a droite, le bouton du bandeau
+    $bx = $w - $m - $btnLibFolder.Width
+    $btnLibFolder.SetBounds($bx, $y, $btnLibFolder.Width, 26)
+    $fw = [int][math]::Max(150, [math]::Min(300, $bx - $m - 8 - $btnLibFilter.Width - 6 - $cmbLibFmt.Width - 6 - $cmbLibLang.Width - 12))
+    $txtLibFilter.SetBounds($m, ($y + 1), $fw, $txtLibFilter.Height)
+    $x = $m + $fw + 4
+    $btnLibFilter.SetBounds($x, $y, $btnLibFilter.Width, 26); $x += $btnLibFilter.Width + 8
+    $cmbLibFmt.Location = New-Object System.Drawing.Point($x, ($y + 1)); $x += $cmbLibFmt.Width + 6
+    $cmbLibLang.Location = New-Object System.Drawing.Point($x, ($y + 1))
+    $y += 30
+    # Filtres ; a droite, l affichage
+    $chkLibOrig.Location = New-Object System.Drawing.Point($m, ($y + 3))
+    $chkLibHideMod.Location = New-Object System.Drawing.Point(($chkLibOrig.Right + 14), ($y + 3))
+    $cmbLibView.Location = New-Object System.Drawing.Point(($w - $m - $cmbLibView.Width), ($y + 1))
+    $lblLibView.Location = New-Object System.Drawing.Point(($cmbLibView.Left - $lblLibView.Width - 4), ($y + 5))
+    $y += 30
+    # Liste et panneau
+    $pw = [int][math]::Max(304, [math]::Min(560, [math]::Round($w * 0.35)))
+    $px = $w - $m - $pw
+    $lw = [int][math]::Max(120, $px - 8 - $m)
+    $lh = [int][math]::Max(40, $h - $y - 24)
+    $lvGames.SetBounds($m, $y, $lw, $lh)
+    # Affichage « Details » : la colonne « Jeu » prend la place que laissent les autres (150 px au moins), tant que
+    # l utilisateur ne l a pas reglee
+    if ($script:LibView -eq 'details' -and -not $script:LibGameColUser -and $lvGames.Columns.Count -eq 5) {
+        $rest = 0; for ($j = 1; $j -lt 5; $j++) { $rest += $lvGames.Columns[$j].Width }
+        $cw = [int][math]::Max(150, $lw - $rest - 22)
+        if ($lvGames.Columns[0].Width -ne $cw) {
+            $wasR = $script:LibRendering; $script:LibRendering = $true
+            try { $lvGames.Columns[0].Width = $cw } finally { $script:LibRendering = $wasR }
+        }
+        $script:LibGameColW = $cw
+    }
+    $treeLib.SetBounds($m, $y, $lw, $lh)
+    $lblLibCount.SetBounds($m, ($y + $lh + 3), $lw, 18)
+    # Titre du jeu ; a sa droite, « Ouvrir » et « Ouvrir le dossier » en icones ; en bas, les deux boutons d ecriture
+    $lblLibTitle.SetBounds($px, ($y + 3), ($pw - 68), 18)
+    $btnLibOpen.SetBounds(($px + $pw - 64), $y, 30, 24); $btnLibExplore.SetBounds(($px + $pw - 30), $y, 30, 24)
+    $bw = [int](($pw - 4) / 2)
+    $by = $h - 6 - 34
+    $btnLibFast.SetBounds($px, $by, $bw, 34); $btnLibSlow.SetBounds(($px + $bw + 4), $by, ($pw - $bw - 4), 34)
+    Update-LibPanelLayout
 }
 
 function Get-LibFormatCode([string]$ext, [string]$kind) {
@@ -9948,23 +10127,25 @@ function Update-LibFormatChoices {
     $script:LibRendering = $true
     try {
         $cmbLibFmt.BeginUpdate()
-        $cmbLibFmt.Items.Clear(); [void]$cmbLibFmt.Items.Add((T 'Tous'))
+        $cmbLibFmt.Items.Clear(); [void]$cmbLibFmt.Items.Add((T 'Tous les formats'))
         foreach ($f in @($set.Keys | Sort-Object)) { [void]$cmbLibFmt.Items.Add($f) }
         $cmbLibFmt.SelectedIndex = $(if ($cur) { $cmbLibFmt.Items.IndexOf($cur) } else { 0 })
         $cmbLibFmt.EndUpdate()
     } finally { $script:LibRendering = $false }
 }
 
-function Update-LibLangChoices($recs) {
-    # Langues presentes dans les fiches analysees (indiquees, ou langue du pays) ; choix courant garde, meme absent
+function Update-LibLangChoices($recs, $langs = $null) {
+    # Langues presentes dans les fiches analysees (indiquees, ou langue du pays) ; choix courant garde, meme absent.
+    # 12.12 (lot B) : $langs, langues deja relevees par l analyse des noms (cles), a la place des fiches
     $cur = if ($cmbLibLang.SelectedIndex -gt 0) { [string]$cmbLibLang.SelectedItem } else { '' }
     $set = @{}
-    foreach ($r in $recs) { foreach ($l in $r.Info.LangList) { $set[$l] = $true } }
+    if ($null -ne $langs) { foreach ($l in @($langs.Keys)) { $set[[string]$l] = $true } }
+    else { foreach ($r in $recs) { foreach ($l in $r.Info.LangList) { $set[$l] = $true } } }
     if ($cur) { $set[$cur] = $true }
     $script:LibRendering = $true
     try {
         $cmbLibLang.BeginUpdate()
-        $cmbLibLang.Items.Clear(); [void]$cmbLibLang.Items.Add((T 'Toutes'))
+        $cmbLibLang.Items.Clear(); [void]$cmbLibLang.Items.Add((T 'Toutes les langues'))
         foreach ($l in @($set.Keys | Sort-Object)) { [void]$cmbLibLang.Items.Add($l) }
         $cmbLibLang.SelectedIndex = $(if ($cur) { $cmbLibLang.Items.IndexOf($cur) } else { 0 })
         $cmbLibLang.EndUpdate()
@@ -9972,7 +10153,7 @@ function Update-LibLangChoices($recs) {
 }
 
 function Update-LibFilters {
-    # Filtre ou tri change : liste refaite depuis les fiches en cache (aucune nouvelle recherche)
+    # Filtre change : liste des jeux refaite depuis les fiches en cache (aucune nouvelle recherche)
     if ($script:LibRendering -or -not $script:LibListMode -or $null -eq $script:LibAll) { return }
     Show-LibResults -Keep
 }
@@ -10060,7 +10241,9 @@ function Set-LibSort([int]$col) {
         }
         $c.Text = $t
     }
-    Update-LibFilters
+    # 12.12 (lot B) : la liste triee est celle des fichiers du jeu choisi (panneau de droite) ; la liste des jeux reste
+    # dans l ordre des titres
+    if (-not $script:LibRendering -and $script:LibGameCur) { Show-LibGame $script:LibGameCur -Keep }
 }
 
 function Get-LibColumnWidth([string]$title, [int]$min = 0) {
@@ -10092,7 +10275,9 @@ function New-LibListItem($r) {
 
 function Update-LibRowState($r, [switch]$Detached) {
     # Bloc INFO lu (en differe ou a la selection) : colonne « Etat » et badge de la ligne mis a jour sur place ; -Detached :
-    # ligne gardee d un affichage precedent, remise a jour avant d etre reutilisee
+    # ligne gardee d un affichage precedent, remise a jour avant d etre reutilisee. 12.12 (lot B) : les colonnes du jeu
+    # de la fiche sont a recalculer, que la fiche ait une ligne dans la liste du panneau ou non
+    if (-not $Detached) { Update-LibGameOf $r }
     $it = $r.Item
     if (-not $it) { return }
     if (-not $Detached -and -not $it.ListView) { return }
@@ -10133,164 +10318,481 @@ function New-LibMissingItem($r, $m) {
 }
 
 function Add-LibMissingRow($r) {
-    # Travail differe : jeu incomplet trouve apres l affichage -> ligne ajoutee a la fin de son groupe (sans recreer la liste)
+    # Jeu de disquettes incomplet (cache) : ligne ajoutee apres ses disquettes dans la liste des fichiers du jeu choisi, une
+    # seule fois, sans recreer la liste ; colonnes du jeu a recalculer. 12.12 (lot B) : cette liste n a plus de groupes
     $m = $script:LibSetCache[$r.SetId]
     if (-not $m -or -not $m.Missing -or $m.Missing.Count -eq 0) { return }
-    $g = $script:LibGroups[$r.Info.Key]
-    if (-not $g -or -not $r.Item -or -not $r.Item.ListView) { return }
+    Update-LibGameOf $r
+    if (-not $r.Item -or -not $r.Item.ListView) { return }
+    $at = -1
+    for ($j = 0; $j -lt $lvLib.Items.Count; $j++) {
+        $t = $lvLib.Items[$j].Tag
+        if ($t.SetId -ne $r.SetId) { continue }
+        if ($t.Kind -eq 'missing') { return }
+        $at = $j
+    }
     $it = New-LibMissingItem $r $m
-    $it.Group = $g.Group
-    [void]$lvLib.Items.Add($it)
+    if ($at -ge 0 -and $at + 1 -lt $lvLib.Items.Count) { [void]$lvLib.Items.Insert(($at + 1), $it) } else { [void]$lvLib.Items.Add($it) }
 }
 
-function Show-LibResults([switch]$Keep) {
-    # Liste des resultats : filtre Format sur toutes les correspondances, 2 000 premieres analysees, puis filtres Langue,
-    # copies modifiees et originaux ; groupes dans l ordre des titres, lignes triees ; travail differe relance
-    Stop-LibWork
-    [void](Get-LibDat)      # 12.8 (lot 4b) : liste de reference enregistree, lue a la premiere demande
-    $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    $max = 2000
-    $fmtSel = if ($cmbLibFmt.SelectedIndex -gt 0) { [string]$cmbLibFmt.SelectedItem } else { '' }
-    $langSel = if ($cmbLibLang.SelectedIndex -gt 0) { [string]$cmbLibLang.SelectedItem } else { '' }
-    $hideMod = [bool]$chkLibHideMod.Checked; $orig = [bool]$chkLibOrig.Checked
-    $keepRel = $null
-    if ($Keep -and $lvLib.SelectedItems.Count -gt 0) { $keepRel = $lvLib.SelectedItems[0].Tag.Rel }
-    # Filtre Format sur toutes les correspondances (chemins), puis fiches des 2 000 premieres dans l ordre des candidats.
-    # FIX4B (revue du lot 4) : le total reste celui des correspondances ; les fichiers d un autre format comptent parmi les
-    # masques (compteur et infobulle), comme ceux des autres filtres
-    $fm = $script:LibAll
-    if ($fmtSel -and $fm.Count -gt 0) { $fm = [string[]]@($fm -match ('(?i)\.' + [regex]::Escape($fmtSel) + '[^.\\]*$')) }
-    $total = $fm.Count
-    $fmtHidden = $script:LibAll.Count - $fm.Count
-    $recs = [System.Collections.Generic.List[object]]::new()
-    if ($total -gt 0) {
-        $set = [System.Collections.Generic.HashSet[string]]::new([string[]]$fm, [System.StringComparer]::Ordinal)
-        foreach ($e in $script:LibCand) {
-            if ($recs.Count -ge $max) { break }
-            if ($set.Contains([string]$e.Rel)) { $recs.Add((Get-LibRecord ([string]$e.Rel) ([long]$e.Size) ([string]$e.Kind))) }
-        }
-    }
-    $script:LibParseMs = $sw.ElapsedMilliseconds
-    $tm = [ordered]@{ fiches = $sw.ElapsedMilliseconds }
-    Update-LibLangChoices $recs
-    $shown = [System.Collections.Generic.List[object]]::new(); $hidden = 0; $script:LibOrigPending = $false
-    foreach ($r in $recs) {
-        $i = $r.Info
-        if ($langSel -and $i.LangList -notcontains $langSel) { $hidden++; continue }
-        if ($hideMod -and $i.Modified) { $hidden++; continue }
-        if ($orig -and (Test-LibDatOn)) {
-            # 12.8 (lot 4b) : liste de reference chargee : fichiers officiels seulement (images et archives)
-            $dq = Get-LibDatQuick $r
-            if (-not $dq) { $hidden++; continue }
-            if ($dq.State -eq 'wait') { $script:LibOrigPending = $true; $hidden++; continue }
-            if ($dq.State -ne 'ok') { $hidden++; continue }
-        } elseif ($orig) {
-            if ($r.Ext -ne '.ipf' -or $r.Kind -eq 'zip') { $hidden++; continue }
-            $ipf = $script:LibIpfCache[(Get-LibIpfKey $r)]
-            if (-not $ipf) { $script:LibOrigPending = $true; $hidden++; continue }
-            if ($ipf.Kind -ne 'sps') { $hidden++; continue }
-        }
-        $shown.Add($r)
-    }
-    $tm.filtres = $sw.ElapsedMilliseconds
-    $sorted = Sort-LibRecords $shown
-    $tm.tri = $sw.ElapsedMilliseconds
-    $script:LibRendering = $true
-    $lvLib.BeginUpdate()
+# ============================== BIBLIOTHEQUE : LISTE DES JEUX (12.12, INTERFACE, LOT B) ==
+# Un jeu = les fichiers d un meme titre (cle de titre de l analyse des noms : les groupes de la liste 12.8). Liste virtuelle
+# $lvGames en quatre affichages (Set-LibView) ; l arborescence reste l affichage « Dossiers ». Les fichiers du jeu choisi
+# (variantes et disquettes) sont dans la liste $lvLib du panneau de droite, d ou partent le panneau de details et
+# l ecriture, inchanges. Noms analyses par tranches, sans plafond : la premiere tout de suite, la suite au minuteur.
+# Lectures de fichiers (bloc INFO des IPF, disquettes manquantes, liste de reference) a la demande : jeu choisi, jeux
+# affiches en « Details » ; avec « Originaux seulement », ce que le filtre doit connaitre (archives ZIP : les
+# $script:LibWorkMax premieres). Vignettes cherchees pour les jeux affiches, $script:LibCoverMax gardees.
+
+function Clear-LibGames {
+    # Liste des jeux et liste des fichiers du jeu choisi videes ; analyse des noms en cours abandonnee
+    $script:LibScan = $null
+    $script:LibGames = @(); $script:LibGameByKey = @{}; $script:LibGameCur = $null; $script:LibGameDirty = $false
+    $script:LibGameKeys.Clear(); $script:LibGameList.Clear(); $script:LibResolved.Clear(); $script:LibCoverAsk.Clear()
+    $script:LibZipSkipped = 0
+    $was = $script:LibRendering; $script:LibRendering = $true
     try {
+        if ($lvGames.IsHandleCreated) { $lvGames.SelectedIndices.Clear() }
+        $lvGames.VirtualListSize = 0
         $lvLib.Items.Clear(); $lvLib.Groups.Clear()
-        $tm.vidage = $sw.ElapsedMilliseconds
-        # Groupes formes d abord (ordre des titres), en-tete complet des la creation : ListViewGroup.Header ne se change
-        # plus une fois le groupe dans la liste (sous .NET Framework, chaque changement recree la poignee de la liste)
-        $script:LibGroups = @{}; $order = [System.Collections.Generic.List[string]]::new()
-        foreach ($r in $sorted) {
-            $k = $r.Info.Key
-            $g = $script:LibGroups[$k]
-            if (-not $g) { $g = @{ Title = $r.Info.Title; Recs = [System.Collections.Generic.List[object]]::new() }; $script:LibGroups[$k] = $g; $order.Add($k) }
-            $g.Recs.Add($r)
-        }
-        $groups = [System.Collections.Generic.List[System.Windows.Forms.ListViewGroup]]::new()
-        $items = [System.Collections.Generic.List[System.Windows.Forms.ListViewItem]]::new()
-        foreach ($k in $order) {
-            $g = $script:LibGroups[$k]
-            $g.Group = [System.Windows.Forms.ListViewGroup]::new($k, ((T '{0}  ·  {1} fichier(s)') -f $g.Title, $g.Recs.Count))
-            $groups.Add($g.Group)
-            $seen = @{}
-            # Ligne d un affichage precedent (tri, filtre) reutilisee : seule sa colonne « Etat » est remise a jour
-            foreach ($r in $g.Recs) {
-                $it = $r.Item
-                if ($it -and -not $it.ListView) { $it.Selected = $false; Update-LibRowState $r -Detached } else { $it = New-LibListItem $r }
-                $it.Group = $g.Group; $items.Add($it)
-            }
-            # Jeux incomplets deja connus (cache) : ligne a la fin du groupe
-            foreach ($r in $g.Recs) {
-                if ($seen.ContainsKey($r.SetId)) { continue }
-                $seen[$r.SetId] = $true
-                $m = $script:LibSetCache[$r.SetId]
-                if ($m -and $m.Missing -and $m.Missing.Count -gt 0) { $it = New-LibMissingItem $r $m; $it.Group = $g.Group; $items.Add($it) }
-            }
-        }
-        $tm.lignes = $sw.ElapsedMilliseconds
-        $lvLib.Groups.AddRange($groups.ToArray())
-        $tm.groupes = $sw.ElapsedMilliseconds
-        $lvLib.Items.AddRange($items.ToArray())
-        $tm.ajout = $sw.ElapsedMilliseconds
-    } finally { $lvLib.EndUpdate(); $script:LibRendering = $false }
-    $script:LibCounts = @{ Total = $script:LibAll.Count; Capped = $recs.Count; Shown = $shown.Count; Hidden = $hidden + $fmtHidden; Max = $max }
-    $script:LibRenderMs = $sw.ElapsedMilliseconds
-    $tm.total = $sw.ElapsedMilliseconds; $script:LibTimes = $tm
-    $kept = $false
-    if ($keepRel) {
-        foreach ($it in $lvLib.Items) { if ($it.Tag.Rel -eq $keepRel) { $it.Selected = $true; $it.EnsureVisible(); $kept = $true; break } }
+    } finally { $script:LibRendering = $was }
+}
+
+function Test-LibRecShown($r, $f) {
+    # Filtres de la liste sur une fiche : 'shown', 'hidden', ou 'pending' (« Originaux seulement » : etat pas encore lu).
+    # $f : Lang, HideMod, Orig, DatOn (liste de reference chargee : fichiers officiels ; sinon IPF de structure SPS)
+    $i = $r.Info
+    if ($f.Lang -and $i.LangList -notcontains $f.Lang) { return 'hidden' }
+    if ($f.HideMod -and $i.Modified) { return 'hidden' }
+    if ($f.Orig -and $f.DatOn) {
+        $dq = Get-LibDatQuick $r
+        if (-not $dq) { return 'hidden' }
+        if ($dq.State -eq 'wait') { return 'pending' }
+        if ($dq.State -ne 'ok') { return 'hidden' }
+    } elseif ($f.Orig) {
+        if ($r.Ext -ne '.ipf' -or $r.Kind -eq 'zip') { return 'hidden' }
+        $ipf = $script:LibIpfCache[(Get-LibIpfKey $r)]
+        if (-not $ipf) { return 'pending' }
+        if ($ipf.Kind -ne 'sps') { return 'hidden' }
     }
-    if (-not $kept) { Clear-LibDetails }
-    Start-LibWork $recs $shown
+    return 'shown'
+}
+
+function Add-LibGameRec($r) {
+    # Fiche rangee dans le jeu de son titre (cree au besoin : titre de son premier fichier) ; colonnes du jeu a recalculer
+    $k = [string]$r.Info.Key
+    $g = $script:LibGameByKey[$k]
+    if (-not $g) {
+        $g = @{ Key = $k; Title = [string]$r.Info.Title; Sort = [string]$r.Info.SortKey; Recs = [System.Collections.Generic.List[object]]::new(); Sum = $null; Item = $null; Slot = -1; CoverAsked = $false }
+        $script:LibGameByKey[$k] = $g
+        $script:LibGameKeys.Add(([string]$r.Info.SortKey + [char]1 + $k)); $script:LibGameList.Add($g)
+        $script:LibGameDirty = $true
+    } elseif ($g.Sum -or $g.Item) {
+        $g.Sum = $null; $g.Item = $null
+        if (-not $script:LibGameDirty -and $lvGames.IsHandleCreated) { $lvGames.Invalidate() }
+    }
+    $g.Recs.Add($r)
+    return $g
+}
+
+function New-LibScan($cand, [string[]]$fm) {
+    # Analyse des noms d une liste : candidats retenus (Rel, Size, Kind), ranges par nom de fichier (sans casse) pour que
+    # les titres arrivent a peu pres dans l ordre alphabetique et que la liste des jeux grandisse vers le bas. Tri natif
+    # des noms ; boucle par fichier seulement quand le filtre Format ou la regle des mots a ecarte des candidats
+    $ents = @()
+    if ($null -ne $cand -and $null -ne $fm -and $fm.Count -gt 0) {
+        $all = @($cand)
+        if ($fm.Count -ne $all.Count) {
+            $set = [System.Collections.Generic.HashSet[string]]::new([string[]]$fm, [System.StringComparer]::Ordinal)
+            $sel = [System.Collections.Generic.List[object]]::new()
+            foreach ($e in $all) { if ($set.Contains([string]$e.Rel)) { $sel.Add($e) } }
+            $all = $sel.ToArray()
+        }
+        if ($all.Count -gt 1) {
+            [string[]]$names = [string[]]@($all.Rel) -replace '^.*\\', ''
+            $arr = New-Object 'object[]' $all.Count; [Array]::Copy($all, $arr, $all.Count)      # copie : les candidats ne sont jamais reordonnes
+            [Array]::Sort([Array]$names, [Array]$arr, [System.Collections.IComparer][System.StringComparer]::OrdinalIgnoreCase)
+            $all = $arr
+        }
+        $ents = $all
+    }
+    return @{ Ents = [object[]]$ents; Pos = 0; Recs = [System.Collections.Generic.List[object]]::new(); Langs = @{}; LangsShown = -1
+              Shown = 0; Hidden = 0; FmtHidden = 0; Pending = 0; ZipAsked = 0; RecheckAsked = 0; Recheck = $false; KeepKey = ''; KeepRel = ''; Done = $false }
+}
+
+function Add-LibScanRec($r, $sc, $f) {
+    # Une fiche de la liste : langues presentes, filtres, jeu. « Originaux seulement » et etat pas encore lu : fiche
+    # masquee, sa lecture demandee (bloc INFO sans liste de reference, identification avec), les archives ZIP dans la
+    # limite de $script:LibWorkMax ; elle rejoint son jeu des que l etat est lu (Update-LibPending)
+    foreach ($l in $r.Info.LangList) { $sc.Langs[[string]$l] = $true }
+    $t = Test-LibRecShown $r $f
+    $r.Pend = $false
+    if ($t -eq 'shown') {
+        [void](Add-LibGameRec $r); $sc.Shown++
+        # Nouvelle recherche ou « Actualiser » : etat lu dans le fichier a revalider (fichier modifie a taille egale), pour
+        # les $script:LibWorkMax premieres fiches affichees ; les autres le sont quand leur jeu est choisi ou affiche
+        if ($sc.Recheck -and $f.DatOn -and $sc.RecheckAsked -lt $script:LibWorkMax) {
+            $q = Get-LibDatQuick $r
+            if ($q -and $null -ne $q.Ticks) { $sc.RecheckAsked++; Add-LibWorkItems $r 'filter' }
+        }
+        return
+    }
+    $sc.Hidden++
+    if ($t -ne 'pending') { return }
+    if ($r.Kind -eq 'zip') {
+        if ($sc.ZipAsked -ge $script:LibWorkMax) { $script:LibZipSkipped++; return }
+        $sc.ZipAsked++
+    }
+    $r.Pend = $true; $sc.Pending++
+    Add-LibWorkItems $r 'filter'
+}
+
+function Step-LibScan([int]$budgetMs = 80) {
+    # Une tranche de l analyse des noms : fiches des candidats suivants (immediat pour une fiche en cache), filtrees et
+    # rangees dans leur jeu. Rend $true tant qu il reste des candidats
+    $sc = $script:LibScan
+    if (-not $sc -or $sc.Pos -ge $sc.Ents.Length) { return $false }
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $n = $sc.Ents.Length; $f = $script:LibFilter
+    while ($sc.Pos -lt $n) {
+        $e = $sc.Ents[$sc.Pos]; $sc.Pos++
+        $r = Get-LibRecord ([string]$e.Rel) ([long]$e.Size) ([string]$e.Kind)
+        $sc.Recs.Add($r)
+        Add-LibScanRec $r $sc $f
+        if (($sc.Pos -band 31) -eq 0 -and $sw.ElapsedMilliseconds -ge $budgetMs) { break }
+    }
+    return ($sc.Pos -lt $n)
+}
+
+function Step-LibScanTick {
+    # Tour de minuteur pendant l analyse des noms : une tranche de 80 ms ; liste, choix de langue et compteur rafraichis
+    # au plus toutes les 600 ms, et a la fin
+    $more = Step-LibScan 80
+    if ($more -and ((Get-Date) - $script:LibScanShownAt).TotalMilliseconds -lt 600) { return }
+    $script:LibScanShownAt = Get-Date
+    Update-LibGameList
+    if (-not $more) { Update-LibScanLangs }
     Update-LibCountText
 }
 
-function Update-LibCountText {
-    # Compteur : resultats, plafond de 2 000, lignes masquees par les filtres, avancement du travail differe
-    $c = $script:LibCounts
-    if (-not $c) { return }
-    $t = if ($c.Hidden -gt 0) { (T '{0} affiché(s), {1} masqué(s)') -f "$('{0:N0}' -f $c.Shown)", "$('{0:N0}' -f $c.Hidden)" }
-         elseif ($c.Total -gt $c.Capped) { (T "{0} premiers sur {1}") -f "$('{0:N0}' -f $c.Capped)", "$('{0:N0}' -f $c.Total)" }
-         else { (T "{0} résultat(s)") -f "$('{0:N0}' -f $c.Total)" }
-    if ($script:LibWork.Count -gt 0) { $t += '  ·  ' + ((T 'analyse {0}/{1}') -f $script:LibWorkDone, $script:LibWorkTotal) }
-    $lblLibCount.Text = $t
-    $tip.SetToolTip($lblLibCount, ((T "{0} fichier(s) dont le nom correspond ; {1} analysé(s) (2 000 au plus) ; {2} masqué(s) par les filtres ; {3} affiché(s).") -f "$('{0:N0}' -f $c.Total)", "$('{0:N0}' -f $c.Capped)", "$('{0:N0}' -f $c.Hidden)", "$('{0:N0}' -f $c.Shown)"))
+function Update-LibScanLangs {
+    # Liste « Langue » : langues des fiches analysees jusqu ici (refaite seulement si une langue s est ajoutee)
+    $sc = $script:LibScan
+    if (-not $sc -or $sc.LangsShown -eq $sc.Langs.Count) { return }
+    $sc.LangsShown = $sc.Langs.Count
+    Update-LibLangChoices $null $sc.Langs
 }
 
-function Start-LibWork($recs, $shown) {
-    # Travail differe : bloc INFO des IPF analyses (etat SPS, filtre « Originaux seulement »), puis jeux a plusieurs
-    # disquettes affiches (disquettes manquantes d apres les fichiers du dossier, pas d apres les seuls resultats)
-    $script:LibWork.Clear(); $script:LibWorkDone = 0
-    foreach ($r in $recs) {
-        if ($r.Ext -eq '.ipf' -and $r.Kind -ne 'zip' -and -not $script:LibIpfCache.ContainsKey((Get-LibIpfKey $r))) { $script:LibWork.Enqueue(@{ T = 'ipf'; Rec = $r }) }
+function Show-LibResults([switch]$Keep) {
+    # 12.12 (lot B) : liste des jeux. Filtre Format sur toutes les correspondances (chemins), puis fiches de TOUTES les
+    # correspondances : fiches en cache et noms analyses pendant 300 ms tout de suite, la suite par tranches au minuteur
+    # (Step-LibScanTick). Filtres Langue, copies modifiees et originaux a chaque fiche (Test-LibRecShown) ; -Keep : jeu et
+    # fichier choisis gardes s ils sont encore affiches
+    Stop-LibWork
+    [void](Get-LibDat)      # 12.8 (lot 4b) : liste de reference enregistree, lue a la premiere demande
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $fmtSel = if ($cmbLibFmt.SelectedIndex -gt 0) { [string]$cmbLibFmt.SelectedItem } else { '' }
+    $langSel = if ($cmbLibLang.SelectedIndex -gt 0) { [string]$cmbLibLang.SelectedItem } else { '' }
+    $keepKey = ''; $keepRel = ''
+    if ($Keep) {
+        if ($script:LibGameCur) { $keepKey = [string]$script:LibGameCur.Key }
+        if ($lvLib.SelectedItems.Count -gt 0) { $keepRel = [string]$lvLib.SelectedItems[0].Tag.Rel }
     }
-    $seen = @{}
-    foreach ($r in $shown) {
-        if ($r.Info.DiskNo -gt 0 -and -not $seen.ContainsKey($r.SetId) -and -not $script:LibSetCache.ContainsKey($r.SetId)) { $seen[$r.SetId] = $true; $script:LibWork.Enqueue(@{ T = 'set'; Rec = $r }) }
-    }
-    # 12.8 (lot 4b) : identification par la liste de reference des images et archives dont la taille figure dans la liste
-    # (lignes affichees d abord, puis lignes masquees par les filtres, pour « Originaux seulement ») ; FIX4B (C4) : apres
-    # une nouvelle recherche, etats deja identifies par lecture revalides aussi (taille et date du fichier, Test-LibDatFresh)
+    # FIX4B (revue du lot 4) : les fichiers d un autre format comptent parmi les masques (compteur et infobulle)
+    [string[]]$fm = @(); if ($null -ne $script:LibAll) { $fm = $script:LibAll }
+    $total = $fm.Count
+    if ($fmtSel -and $fm.Count -gt 0) { $fm = [string[]]@($fm -match ('(?i)\.' + [regex]::Escape($fmtSel) + '[^.\\]*$')) }
+    Clear-LibGames
+    $script:LibFilter = @{ Lang = $langSel; HideMod = [bool]$chkLibHideMod.Checked; Orig = [bool]$chkLibOrig.Checked; DatOn = (Test-LibDatOn) }
+    # FIX4B (C4) : nouvelle recherche ou « Actualiser » : etats lus dans les fichiers revalides ; pas a chaque filtre
     $recheck = [bool]$script:LibDatRecheck; $script:LibDatRecheck = $false
-    if (Test-LibDatOn) {
-        $seen = @{}
-        foreach ($grp in @($shown, $recs)) {
-            foreach ($r in $grp) {
-                $q = Get-LibDatQuick $r
-                if (-not $q -or ($q.State -ne 'wait' -and -not ($recheck -and $null -ne $q.Ticks))) { continue }
-                $k = Get-LibIpfKey $r
-                if ($seen.ContainsKey($k)) { continue }
-                $seen[$k] = $true; $script:LibWork.Enqueue(@{ T = 'dat'; Rec = $r })
+    $sc = New-LibScan $script:LibCand $fm
+    $sc.Recheck = $recheck; $sc.FmtHidden = $total - $fm.Count; $sc.KeepKey = $keepKey; $sc.KeepRel = $keepRel
+    $script:LibScan = $sc
+    $script:LibOrigPending = $false
+    [void](Step-LibScan 300)
+    $script:LibParseMs = $sw.ElapsedMilliseconds
+    $script:LibScanShownAt = Get-Date
+    Update-LibGameList -Force
+    Update-LibScanLangs
+    $script:LibRenderMs = $sw.ElapsedMilliseconds
+    $script:LibTimes = [ordered]@{ fiches = $script:LibParseMs; total = $script:LibRenderMs }
+    if (-not $script:LibGameCur) { Clear-LibDetails; Update-LibPanelLayout }
+    Update-LibCountText
+}
+
+function Update-LibGameList([switch]$Force) {
+    # Jeux remis dans l ordre des titres (tri natif des cles) et taille de la liste virtuelle ; le jeu choisi le reste (son
+    # rang change quand des jeux arrivent). Apres un filtre (-Keep de Show-LibResults), le jeu garde est rechoisi des qu il
+    # reparait
+    if (-not $Force -and -not $script:LibGameDirty) { return }
+    $script:LibGameDirty = $false
+    $keys = $script:LibGameKeys.ToArray(); $arr = $script:LibGameList.ToArray()
+    if ($arr.Length -gt 1) { [Array]::Sort([Array]$keys, [Array]$arr, [System.Collections.IComparer][System.StringComparer]::Ordinal) }
+    $script:LibGames = $arr
+    $cur = $script:LibGameCur; $back = $null
+    $sc = $script:LibScan
+    if (-not $cur -and $sc -and $sc.KeepKey) {
+        $back = $script:LibGameByKey[[string]$sc.KeepKey]
+        if ($back) { $sc.KeepKey = ''; $cur = $back } elseif ($sc.Pos -ge $sc.Ents.Length) { $sc.KeepKey = '' }
+    }
+    $i = -1
+    if ($cur) { $i = [Array]::IndexOf($arr, $cur) }
+    $was = $script:LibRendering; $script:LibRendering = $true
+    try {
+        if ($lvGames.IsHandleCreated) { $lvGames.SelectedIndices.Clear() }
+        $lvGames.VirtualListSize = $arr.Length
+        if ($lvGames.IsHandleCreated) {
+            if ($i -ge 0) { [void]$lvGames.SelectedIndices.Add($i) }
+            $lvGames.Invalidate()
+        }
+    } finally { $script:LibRendering = $was }
+    if ($back -and $i -ge 0) {
+        Show-LibGame $back -Keep
+        if ($lvGames.IsHandleCreated) { try { $lvGames.EnsureVisible($i) } catch { } }
+    }
+}
+
+function Get-LibStateRank($st) {
+    # Rang d un etat de fichier pour choisir celui que montre le jeu (le plus petit) : officiel d apres la liste de
+    # reference (avec la structure SPS d abord), structure SPS, image verifiee [!], IPF utilisateur, sans mention, bloc INFO
+    # illisible, copie modifiee, image defectueuse
+    switch ([string]$st.Icon) {
+        'h0'   { if ($st.Dat -eq 'ok') { if ($st.Ipf -eq 'sps') { return 0 }; return 1 }; return 3 }
+        'sps'  { return 2 }
+        'user' { return 4 }
+        'hq'   { return 6 }
+        'h1'   { return 7 }
+        'h2'   { return 8 }
+    }
+    return 5
+}
+
+function Get-LibGameSummary($g) {
+    # Colonnes d un jeu, calculees quand sa ligne s affiche et gardees jusqu au prochain changement de ses fichiers ou de
+    # leur etat : Disks, plus grand nombre de disquettes d un de ses jeux de disquettes (« Disk 1 of 3 » seul : 3) ; Fmt,
+    # formats de ses images (IPF, ADF, puis les autres, ZIP a la fin) ; Langs ; State et Color, etat de son meilleur
+    # fichier (Get-LibStateRank), suivi des disquettes manquantes du jeu de ce fichier, et de « … » tant qu un etat reste a
+    # lire ; Pending, NeedSet : lectures a demander. Jeu sans image de disquette (documents) : Images = 0
+    if ($g.Sum) { return $g.Sum }
+    $sets = @{}; $fm = @{}; $lg = @{}; $best = $null; $bestRec = $null; $rank = 99; $pending = $false; $needSet = $false; $nImg = 0
+    foreach ($r in $g.Recs) {
+        if ($r.Kind -ne 'image' -and $r.Kind -ne 'zip') { continue }
+        $nImg++
+        $i = $r.Info
+        $sid = [string]$r.SetId
+        $s = $sets[$sid]; if (-not $s) { $s = @{ Disks = @{}; Tot = 0; Plain = 0 }; $sets[$sid] = $s }
+        if ($i.DiskNo -gt 0) {
+            $s.Disks[[int]$i.DiskNo] = $true
+            if ([int]$i.DiskTot -gt $s.Tot) { $s.Tot = [int]$i.DiskTot }
+            if ($sid -and -not $script:LibSetCache.ContainsKey($sid)) { $needSet = $true }
+        } else { $s.Plain = 1 }
+        if ($r.Fmt) { $fm[[string]$r.Fmt] = $true }
+        foreach ($l in $i.LangList) { $lg[[string]$l] = $true }
+        if (@($i.LangList).Count -eq 0 -and $i.Multi) { $lg[[string]$i.Multi] = $true }
+        $st = Get-LibRowState $r
+        if ($st.Ipf -eq 'wait' -or $st.Dat -eq 'wait') { $pending = $true }
+        $k = Get-LibStateRank $st
+        if ($k -lt $rank) { $rank = $k; $best = $st; $bestRec = $r }
+    }
+    $disks = 0
+    foreach ($s in $sets.Values) { $n = [math]::Max([math]::Max($s.Disks.Count, $s.Tot), $s.Plain); if ($n -gt $disks) { $disks = $n } }
+    if ($nImg -eq 0) { foreach ($r in $g.Recs) { if ($r.Fmt) { $fm[[string]$r.Fmt] = $true } } }
+    $fl = @($fm.Keys | Sort-Object { if ($_ -eq 'IPF') { '0' } elseif ($_ -eq 'ADF') { '1' } elseif ($_ -eq 'ZIP') { '9' } else { '5' + $_ } })
+    if ($fl.Count -gt 4) { $fl = @($fl[0..3]) + '…' }
+    $ll = @($lg.Keys | Sort-Object)
+    if ($ll.Count -gt 5) { $ll = @($ll[0..4]) + '…' }
+    $text = ''; $col = $script:Theme.Muted; $icon = ''
+    if ($best) {
+        $text = [string]$best.Text; $col = $best.Color; $icon = [string]$best.Icon
+        $m = $script:LibSetCache[[string]$bestRec.SetId]
+        if ($m -and $m.Missing -and $m.Missing.Count -gt 0) {
+            $mt = Get-LibMissingText $m -Short
+            $text = if ($text) { "$text, $mt" } else { $mt }
+            if ($rank -le 5) { $col = $script:Theme.WarnInk }
+        }
+        if ($pending -and $text.IndexOf('…') -lt 0) { $text = ("$text …").Trim() }
+    }
+    $g.Sum = @{ Disks = $(if ($nImg -gt 0) { [string]$disks } else { '' }); Fmt = ($fl -join ', '); Langs = ($ll -join ', '); State = $text; Color = $col; Icon = $icon
+                Images = $nImg; Pending = $pending; NeedSet = $needSet; Best = $bestRec }
+    return $g.Sum
+}
+
+function Get-LibGameItem($g) {
+    # Ligne d un jeu dans la liste virtuelle, gardee tant que ses colonnes et son image ne changent pas. Affichage
+    # « Details » : les lectures qui manquent a ses colonnes sont demandees quand la ligne s affiche
+    if ($g.Item) {
+        if ($g.Slot -ge 0 -and $g.Slot -lt $script:LibCoverSlots.Count) { $script:LibCoverTick++; $sl = $script:LibCoverSlots[$g.Slot]; $sl.Use = $script:LibCoverTick; $sl.At = [datetime]::UtcNow.Ticks }
+        return $g.Item
+    }
+    $s = Get-LibGameSummary $g
+    $it = [System.Windows.Forms.ListViewItem]::new([string]$g.Title)
+    $it.UseItemStyleForSubItems = $false
+    [void]$it.SubItems.Add([string]$s.Disks); [void]$it.SubItems.Add([string]$s.Fmt); [void]$it.SubItems.Add([string]$s.Langs)
+    $ss = $it.SubItems.Add([string]$s.State); $ss.ForeColor = $s.Color
+    $it.ImageIndex = Get-LibGameImage $g $s
+    $it.ToolTipText = ((T '{0}  ·  {1} fichier(s)') -f $g.Title, $g.Recs.Count)
+    $it.Tag = $g
+    $g.Item = $it
+    if ($script:LibView -eq 'details' -and ($s.Pending -or $s.NeedSet)) { Request-LibGameWork $g }
+    return $it
+}
+
+function Update-LibGameRow($g) {
+    # Ligne d un jeu a redessiner : seul son rectangle est invalide (la liste n a pas de double tampon : la redessiner
+    # en entier a chaque vignette ou a chaque etat lu la ferait scintiller). Pas de RedrawItems : en grandes icones, il
+    # redemande aussi les lignes voisines, et les vignettes se chargeraient de proche en proche dans toute la liste
+    if (-not $lvGames.IsHandleCreated -or -not $script:LibListMode) { return }
+    $i = [Array]::IndexOf($script:LibGames, $g)
+    if ($i -lt 0 -or $i -ge $lvGames.VirtualListSize) { return }
+    try { $lvGames.Invalidate($lvGames.GetItemRect($i)) } catch { $lvGames.Invalidate() }
+}
+
+function Update-LibGameOf($r) {
+    # Etat d un fichier lu apres l affichage : colonnes de son jeu a recalculer, ligne redessinee
+    if (-not $r -or -not $r.Info) { return }
+    $g = $script:LibGameByKey[[string]$r.Info.Key]
+    if (-not $g -or (-not $g.Sum -and -not $g.Item)) { return }
+    $g.Sum = $null; $g.Item = $null
+    Update-LibGameRow $g
+}
+
+function Show-LibGame($g, [switch]$Keep) {
+    # Jeu choisi : ses fichiers (variantes et disquettes) dans la liste du panneau, dans l ordre du tri de cette liste, les
+    # disquettes manquantes de chaque jeu de disquettes a sa suite. Le premier fichier (ou celui deja choisi, -Keep) est
+    # selectionne : panneau de details et boutons d ecriture comme avant la 12.12. Lectures de ses fichiers en tete du
+    # travail differe
+    $keepRel = ''
+    if ($Keep) {
+        if ($lvLib.SelectedItems.Count -gt 0) { $keepRel = [string]$lvLib.SelectedItems[0].Tag.Rel }
+        elseif ($script:LibScan -and $script:LibScan.KeepRel) { $keepRel = [string]$script:LibScan.KeepRel; $script:LibScan.KeepRel = '' }
+    }
+    $script:LibGameCur = $g
+    $was = $script:LibRendering; $script:LibRendering = $true
+    $lvLib.BeginUpdate()
+    try {
+        $lvLib.Items.Clear()
+        if ($g -and $g.Recs.Count -gt 0) {
+            $items = [System.Collections.Generic.List[System.Windows.Forms.ListViewItem]]::new()
+            foreach ($r in (Sort-LibRecords $g.Recs)) {
+                # Ligne d un affichage precedent reutilisee : seule sa colonne « Etat » est remise a jour
+                $it = $r.Item
+                if ($it -and -not $it.ListView) { $it.Selected = $false; Update-LibRowState $r -Detached } else { $it = New-LibListItem $r }
+                $items.Add($it)
             }
+            $lvLib.Items.AddRange($items.ToArray())
+        }
+    } finally { $lvLib.EndUpdate(); $script:LibRendering = $was }
+    Update-LibPanelLayout
+    $sel = $null
+    if ($keepRel) { foreach ($it in $lvLib.Items) { if ($it.Tag.Rel -eq $keepRel) { $sel = $it; break } } }
+    # Par defaut : le premier fichier du meilleur etat (un original avant une copie modifiee), dans l ordre de la liste
+    if (-not $sel) {
+        $rank = 99
+        foreach ($it in $lvLib.Items) {
+            $t = $it.Tag
+            if ($t.Kind -ne 'image' -and $t.Kind -ne 'zip') { continue }
+            $k = Get-LibStateRank (Get-LibRowState $t)
+            if ($k -lt $rank) { $rank = $k; $sel = $it }
         }
     }
-    $script:LibWorkTotal = $script:LibWork.Count
+    if (-not $sel -and $lvLib.Items.Count -gt 0) { $sel = $lvLib.Items[0] }
+    if ($sel) {
+        # Sans poignee (page pas encore affichee), la selection ne declenche pas l evenement : panneau rempli ici
+        $script:LibCur = $null
+        $sel.Selected = $true; $sel.Focused = $true
+        if ($lvLib.IsHandleCreated) { $sel.EnsureVisible() }
+        if (-not $script:LibCur) { Show-LibDetails $sel.Tag }
+    } else { Clear-LibDetails }
+    if (-not $g) { return }
+    $seen = @{}
+    foreach ($r in @($g.Recs)) {
+        if ($r.Info.DiskNo -le 0 -or -not $r.SetId -or $seen.ContainsKey($r.SetId)) { continue }
+        $seen[$r.SetId] = $true
+        Add-LibMissingRow $r
+    }
+    Request-LibGameWork $g
 }
 
-function Stop-LibWork { $script:LibWork.Clear(); $script:LibWorkDone = 0; $script:LibWorkTotal = 0 }
+function Add-LibWorkItems($r, [string]$what, $into = $null) {
+    # Lectures de fichier qui manquent a une fiche, chacune demandee une seule fois par liste affichee. 'filter' : ce que
+    # « Originaux seulement » doit connaitre (identification avec une liste de reference, sinon bloc INFO d un IPF) ;
+    # 'all' : bloc INFO, identification (etat lu a revalider apres une nouvelle recherche) et disquettes manquantes.
+    # $into : liste a remplir (placee ensuite en tete par l appelant) ; sinon a la fin du travail differe
+    if ($r.Kind -ne 'image' -and $r.Kind -ne 'zip') { return }
+    $k = Get-LibIpfKey $r
+    $new = [System.Collections.Generic.List[object]]::new()
+    $datOn = Test-LibDatOn
+    if ($r.Ext -eq '.ipf' -and $r.Kind -eq 'image' -and ($what -eq 'all' -or -not $datOn) -and -not $script:LibIpfCache.ContainsKey($k) -and -not $script:LibWorkAsked.ContainsKey("i|$k")) {
+        $script:LibWorkAsked["i|$k"] = $true; $new.Add(@{ T = 'ipf'; Rec = $r })
+    }
+    if ($datOn -and -not $script:LibWorkAsked.ContainsKey("d|$k")) {
+        $q = Get-LibDatQuick $r
+        if ($q -and ($q.State -eq 'wait' -or ($script:LibScan -and $script:LibScan.Recheck -and $null -ne $q.Ticks))) { $script:LibWorkAsked["d|$k"] = $true; $new.Add(@{ T = 'dat'; Rec = $r }) }
+    }
+    if ($what -eq 'all' -and $r.Info.DiskNo -gt 0 -and $r.SetId -and -not $script:LibSetCache.ContainsKey($r.SetId) -and -not $script:LibWorkAsked.ContainsKey("s|$($r.SetId)")) {
+        $script:LibWorkAsked["s|$($r.SetId)"] = $true; $new.Add(@{ T = 'set'; Rec = $r })
+    }
+    if ($new.Count -eq 0) { return }
+    if ($null -ne $into) { $into.AddRange($new); return }
+    foreach ($w in $new) { $script:LibWork.Enqueue($w) }
+    $script:LibWorkTotal = $script:LibWorkDone + $script:LibWork.Count
+}
+
+function Request-LibGameWork($g) {
+    # Lectures des fichiers d un jeu (60 au plus) placees en tete du travail differe : jeu choisi, ou jeu affiche en
+    # « Details »
+    $new = [System.Collections.Generic.List[object]]::new(); $n = 0
+    foreach ($r in $g.Recs) {
+        if ($r.Kind -ne 'image' -and $r.Kind -ne 'zip') { continue }
+        $n++; if ($n -gt 60) { break }
+        Add-LibWorkItems $r 'all' $new
+    }
+    if ($new.Count -eq 0) { return }
+    $old = $script:LibWork.ToArray(); $script:LibWork.Clear()
+    foreach ($w in $new) { $script:LibWork.Enqueue($w) }
+    foreach ($w in $old) { $script:LibWork.Enqueue($w) }
+    $script:LibWorkTotal = $script:LibWorkDone + $script:LibWork.Count
+}
+
+function Update-LibPending([switch]$Force) {
+    # « Originaux seulement » : fiches masquees dont l etat vient d etre lu : rangees dans leur jeu si ce sont des
+    # originaux, sinon laissees parmi les masquees ; au plus toutes les 1,5 s pendant les lectures, et a leur fin
+    if ($script:LibResolved.Count -eq 0) { return }
+    if (-not $Force -and ((Get-Date) - $script:LibPendingAt).TotalMilliseconds -lt 1500) { return }
+    $script:LibPendingAt = Get-Date
+    $sc = $script:LibScan; $f = $script:LibFilter
+    $list = $script:LibResolved.ToArray(); $script:LibResolved.Clear()
+    if (-not $sc -or -not $f) { return }
+    foreach ($r in $list) {
+        if (-not $r.Pend) { continue }
+        $t = Test-LibRecShown $r $f
+        if ($t -eq 'pending') { continue }
+        $r.Pend = $false; $sc.Pending--
+        if ($t -eq 'shown') { [void](Add-LibGameRec $r); $sc.Shown++; $sc.Hidden-- }
+    }
+    Update-LibGameList
+}
+
+function Update-LibCountText {
+    # Compteur : jeux et fichiers affiches, fichiers masques par les filtres, avancement de l analyse des noms et des
+    # lectures de fichiers ; avec « Originaux seulement », archives ZIP laissees sans examen
+    $sc = $script:LibScan
+    if (-not $sc) { return }
+    $n = { param($v) '{0:N0}' -f $v }
+    $hid = $sc.Hidden + $sc.FmtHidden
+    $t = if ($hid -gt 0) { (T '{0} jeu(x), {1} fichier(s) affiché(s), {2} masqué(s)') -f (& $n $script:LibGameList.Count), (& $n $sc.Shown), (& $n $hid) }
+         else { (T '{0} jeu(x), {1} fichier(s)') -f (& $n $script:LibGameList.Count), (& $n $sc.Shown) }
+    if ($sc.Pos -lt $sc.Ents.Length) { $t += '  ·  ' + ((T 'analyse des noms {0}/{1}') -f (& $n $sc.Pos), (& $n $sc.Ents.Length)) }
+    if ($script:LibWork.Count -gt 0) { $t += '  ·  ' + ((T 'analyse {0}/{1}') -f $script:LibWorkDone, $script:LibWorkTotal) }
+    if ($script:LibZipSkipped -gt 0) { $t += '  ·  ' + ((T '{0} archive(s) ZIP non examinée(s) : précisez la recherche') -f (& $n $script:LibZipSkipped)) }
+    $lblLibCount.Text = $t
+    $all = 0; if ($null -ne $script:LibAll) { $all = $script:LibAll.Count }
+    $script:LibCounts = @{ Total = $all; Capped = $sc.Pos; Shown = $sc.Shown; Hidden = $hid; Games = $script:LibGameList.Count; Pending = $sc.Pending; ZipSkipped = $script:LibZipSkipped }
+    $tip.SetToolTip($lblLibCount, ((T "{0} fichier(s) dont le nom correspond ; {1} analysé(s) ; {2} masqué(s) par les filtres ; {3} affiché(s), dans {4} jeu(x).") -f (& $n $all), (& $n $sc.Pos), (& $n $hid), (& $n $sc.Shown), (& $n $script:LibGameList.Count)))
+}
+
+function Stop-LibWork { $script:LibWork.Clear(); $script:LibWorkDone = 0; $script:LibWorkTotal = 0; $script:LibWorkAsked = @{}; $script:LibResolved.Clear() }
 
 function Step-LibWork([int]$budgetMs = 60) {
     # Une tranche du travail differe (minuteur principal, 200 ms) : $budgetMs au plus, puis la main revient a l interface
@@ -10301,21 +10803,217 @@ function Step-LibWork([int]$budgetMs = 60) {
             # 12.8 (lot 4b) : identification ; CRC-32 d un fichier d un seul tenant (bibliotheque ZIP de .NET)
             [void](Step-LibDatWork $w)
             [void]$script:LibWork.Dequeue(); $script:LibWorkDone++
+            if ($w.Rec.Pend) { $script:LibResolved.Add($w.Rec) }
             continue
         }
         [void]$script:LibWork.Dequeue(); $script:LibWorkDone++
-        if ($w.T -eq 'ipf') { [void](Get-LibIpf $w.Rec); Update-LibRowState $w.Rec }
+        if ($w.T -eq 'ipf') { [void](Get-LibIpf $w.Rec); Update-LibRowState $w.Rec; if ($w.Rec.Pend) { $script:LibResolved.Add($w.Rec) } }
         else {
             $cached = $script:LibSetCache.ContainsKey($w.Rec.SetId)
             [void](Get-LibSetMissing $w.Rec)
-            if (-not $cached) { Add-LibMissingRow $w.Rec }
+            if (-not $cached) { Add-LibMissingRow $w.Rec; Update-LibGameOf $w.Rec }
         }
     }
     if ($script:LibWork.Count -eq 0) {
         $script:LibWorkTotal = 0
+        Update-LibPending -Force
+        # FIX4B (C4) : etat garde d un fichier modifie depuis, identification refaite : liste refaite a la fin des lectures
         if ($script:LibOrigPending -and $chkLibOrig.Checked) { $script:LibOrigPending = $false; Show-LibResults -Keep; return }
-    }
+    } else { Update-LibPending }
     Update-LibCountText
+}
+
+# --- Vignettes des jeux ------------------------------------------------------------------------------------------------
+# Trois listes d images de meme rang : $imgLibGameL (104 x 78, grandes icones), $imgLibGameM (24 x 24, petites icones),
+# $imgLibGameS (16 x 16, liste et details). Au debut, les images fixes : une initiale par lettre (A a Z, puis « # »), et le
+# document des jeux sans image de disquette. Ensuite les vignettes chargees, $script:LibCoverMax au plus : au-dela, la
+# place de la vignette la moins recemment affichee est reprise.
+
+function New-LibTileBitmap([int]$w, [int]$h, [string]$text, [System.Drawing.Color]$color) {
+    $bmp = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    try {
+        $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+        $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+        $light = [System.Drawing.Color]::FromArgb([math]::Min(255, $color.R + 46), [math]::Min(255, $color.G + 46), [math]::Min(255, $color.B + 46))
+        $br = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.Rectangle(0, 0, $w, $h)), $color, $light, 45.0)
+        try { $g.FillRectangle($br, 0, 0, $w, $h) } finally { $br.Dispose() }
+        if ($text -eq 'doc') {
+            $gl = New-GlyphBitmap 'Document' ([int][math]::Max(10, [math]::Round($h * 0.6))) ([System.Drawing.Color]::White)
+            try { $g.DrawImage($gl, [int](($w - $gl.Width) / 2), [int](($h - $gl.Height) / 2)) } finally { $gl.Dispose() }
+        } else {
+            $f = New-Object System.Drawing.Font('Segoe UI', [single][math]::Max(8, [math]::Round($h * 0.5)), [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+            $sf = New-Object System.Drawing.StringFormat
+            try {
+                $sf.Alignment = [System.Drawing.StringAlignment]::Center; $sf.LineAlignment = [System.Drawing.StringAlignment]::Center
+                $g.DrawString($text, $f, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF(0, 0, $w, $h)), $sf)
+            } finally { $sf.Dispose(); $f.Dispose() }
+        }
+    } finally { $g.Dispose() }
+    return $bmp
+}
+
+function Initialize-LibTiles {
+    # Images fixes, creees au premier affichage d un jeu : rangs 0 a 25, lettres A a Z ; 26, « # » ; 27, document
+    if ($script:LibTileCount -gt 0) { return }
+    $pal = @($script:Theme.Accent, [System.Drawing.Color]::FromArgb(62, 132, 104), $script:Theme.Zip, [System.Drawing.Color]::FromArgb(176, 84, 74),
+             [System.Drawing.Color]::FromArgb(58, 124, 150), [System.Drawing.Color]::FromArgb(186, 132, 44))
+    $texts = @(65..90 | ForEach-Object { [string][char]$_ }) + '#' + 'doc'
+    # Poignee de chaque liste d images creee avant le premier ajout : sans elle, la liste garderait une reference a
+    # l image d origine, liberee ici des qu elle est copiee
+    foreach ($il in @($imgLibGameL, $imgLibGameM, $imgLibGameS)) { [void]$il.Handle }
+    for ($i = 0; $i -lt $texts.Count; $i++) {
+        $c = if ($texts[$i] -eq 'doc') { $script:Theme.Muted } else { $pal[$i % $pal.Count] }
+        foreach ($il in @($imgLibGameL, $imgLibGameM, $imgLibGameS)) {
+            $b = New-LibTileBitmap $il.ImageSize.Width $il.ImageSize.Height $texts[$i] $c
+            try { $il.Images.Add($b) } finally { $b.Dispose() }
+        }
+    }
+    $script:LibTileCount = $texts.Count
+}
+
+function Get-LibTileIndex($g, $s) {
+    # Image fixe d un jeu : document s il n a aucune image de disquette, sinon l initiale de sa cle de tri (le titre
+    # tel qu il est affiche : « Quete du Dragon, La » sous Q)
+    if ($s -and $s.Images -eq 0) { return 27 }
+    $k = [string]$g.Sort; if (-not $k) { $k = [string]$g.Key }
+    if ($k.Length -gt 0) { $c = [int][char]$k.ToUpperInvariant()[0]; if ($c -ge 65 -and $c -le 90) { return ($c - 65) } }
+    return 26
+}
+
+function Get-LibGameImage($g, $s) {
+    # Rang de l image d un jeu dans les trois listes : sa vignette si elle est chargee, sinon son image fixe ; vignette
+    # pas encore cherchee, ou dont la place a ete reprise : demandee (Step-LibCovers, au minuteur)
+    Initialize-LibTiles
+    $ci = $script:LibCoverInfo[[string]$g.Key]
+    if ($ci -and $ci.Slot -ge 0 -and $ci.Slot -lt $script:LibCoverSlots.Count -and $script:LibCoverSlots[$ci.Slot].Key -ceq [string]$g.Key) {
+        $g.Slot = [int]$ci.Slot
+        $script:LibCoverTick++; $sl = $script:LibCoverSlots[$ci.Slot]; $sl.Use = $script:LibCoverTick; $sl.At = [datetime]::UtcNow.Ticks
+        return ($script:LibTileCount + [int]$ci.Slot)
+    }
+    $g.Slot = -1
+    if ((-not $ci -or $ci.Path) -and -not $g.CoverAsked -and (-not $s -or $s.Images -gt 0)) {
+        $g.CoverAsked = $true; $script:LibCoverAsk.Add($g)
+        # File bornee : les demandes les plus anciennes (jeux qui ne sont plus affiches) sont abandonnees
+        if ($script:LibCoverAsk.Count -gt 400) { for ($j = 0; $j -lt 100; $j++) { $script:LibCoverAsk[$j].CoverAsked = $false }; $script:LibCoverAsk.RemoveRange(0, 100) }
+    }
+    return (Get-LibTileIndex $g $s)
+}
+
+function Read-LibCoverBitmaps([string]$path) {
+    # Image d un jeu reduite aux trois tailles, centree sur fond transparent ; lue par un flux en memoire (le fichier n est
+    # jamais verrouille), 16 Mo au plus. $null si elle est illisible
+    try {
+        $fi = New-Object System.IO.FileInfo($path)
+        if (-not $fi.Exists -or $fi.Length -gt 16MB) { return $null }
+        $ms = New-Object System.IO.MemoryStream(, [System.IO.File]::ReadAllBytes($path))
+        try {
+            $img = [System.Drawing.Image]::FromStream($ms)
+            try {
+                $out = @()
+                foreach ($il in @($imgLibGameL, $imgLibGameM, $imgLibGameS)) {
+                    $w = $il.ImageSize.Width; $h = $il.ImageSize.Height
+                    $sc = [math]::Min($w / $img.Width, $h / $img.Height)
+                    $tw = [math]::Max(1, [int]($img.Width * $sc)); $th = [math]::Max(1, [int]($img.Height * $sc))
+                    $bmp = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+                    $g = [System.Drawing.Graphics]::FromImage($bmp)
+                    try {
+                        $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+                        $g.DrawImage($img, [int](($w - $tw) / 2), [int](($h - $th) / 2), $tw, $th)
+                    } finally { $g.Dispose() }
+                    $out += $bmp
+                }
+                return ,$out
+            } finally { $img.Dispose() }
+        } finally { $ms.Dispose() }
+    } catch { return $null }
+}
+
+function Get-LibCoverSlot([string]$key) {
+    # Place d une vignette dans les listes d images : une nouvelle tant qu il en reste, sinon celle de la vignette la moins
+    # recemment affichee, dont le jeu reprend son image fixe. Une vignette affichee depuis moins de
+    # $script:LibCoverKeepMs n est jamais reprise (-1 : pas de place) : avec plus de jeux a vignette affiches a la fois que
+    # de places, les vignettes se chasseraient l une l autre sans fin
+    $script:LibCoverTick++
+    $now = [datetime]::UtcNow.Ticks
+    if ($script:LibCoverSlots.Count -lt $script:LibCoverMax) {
+        $script:LibCoverSlots.Add(@{ Key = $key; Use = $script:LibCoverTick; At = $now })
+        return ($script:LibCoverSlots.Count - 1)
+    }
+    $at = -1; $min = [long]::MaxValue
+    for ($j = 0; $j -lt $script:LibCoverSlots.Count; $j++) { if ($script:LibCoverSlots[$j].Use -lt $min) { $min = $script:LibCoverSlots[$j].Use; $at = $j } }
+    if ($at -lt 0) { return -1 }
+    if (($now - [long]$script:LibCoverSlots[$at].At) -lt ([long]$script:LibCoverKeepMs * 10000)) { return -1 }
+    $old = [string]$script:LibCoverSlots[$at].Key
+    $oc = $script:LibCoverInfo[$old]; if ($oc) { $oc.Slot = -1 }
+    $og = $script:LibGameByKey[$old]; if ($og) { $og.Slot = -1; $og.Item = $null }
+    $script:LibCoverSlots[$at] = @{ Key = $key; Use = $script:LibCoverTick; At = $now }
+    return $at
+}
+
+function Set-LibGameCover($g) {
+    # Vignette d un jeu : image choisie parmi les documents associes a sa premiere image de disquette (Select-LibThumb),
+    # cherchee une fois par titre ; chargee dans les trois listes d images, puis la ligne du jeu est redessinee
+    $key = [string]$g.Key
+    $ci = $script:LibCoverInfo[$key]
+    if (-not $ci) {
+        $path = ''; $rec = $null
+        foreach ($r in $g.Recs) { if ($r.Kind -eq 'image') { $rec = $r; break } }
+        if (-not $rec) { foreach ($r in $g.Recs) { if ($r.Kind -eq 'zip') { $rec = $r; break } } }
+        if ($rec) { try { $path = [string](Select-LibThumb (Get-LibRelatedDocs $rec)) } catch { $path = '' } }
+        $ci = @{ Path = $path; Slot = -1 }
+        $script:LibCoverInfo[$key] = $ci
+    }
+    if (-not $ci.Path) { return }
+    # Place d abord : sans place libre ni reprenable, le jeu garde son initiale et ne redemande plus sa vignette tant
+    # que sa ligne n est pas refaite (nouvelle liste, changement d affichage)
+    $slot = Get-LibCoverSlot $key
+    if ($slot -lt 0) { $g.CoverAsked = $true; return }
+    $bmps = Read-LibCoverBitmaps ([string]$ci.Path)
+    if (-not $bmps) {
+        # Image illisible : vignette abandonnee pour ce titre ; place retiree si elle venait d etre ajoutee (aucune image
+        # a ce rang), sinon rendue (la premiere reprise)
+        $ci.Path = ''
+        if ($slot -eq $script:LibCoverSlots.Count - 1 -and ($script:LibTileCount + $slot) -ge $imgLibGameL.Images.Count) { $script:LibCoverSlots.RemoveAt($slot) }
+        else { $script:LibCoverSlots[$slot] = @{ Key = ''; Use = 0; At = 0 } }
+        return
+    }
+    try {
+        $idx = $script:LibTileCount + $slot
+        $lists = @($imgLibGameL, $imgLibGameM, $imgLibGameS)
+        for ($j = 0; $j -lt 3; $j++) {
+            if ($idx -lt $lists[$j].Images.Count) { $lists[$j].Images[$idx] = $bmps[$j] } else { $lists[$j].Images.Add($bmps[$j]) }
+        }
+        $ci.Slot = $slot; $g.Slot = $slot; $g.Item = $null
+    } finally { foreach ($b in $bmps) { $b.Dispose() } }
+    Update-LibGameRow $g
+}
+
+function Step-LibCovers([int]$budgetMs = 30) {
+    # Vignettes des jeux affiches, les derniers demandes d abord (la partie visible de la liste), $budgetMs par tour de
+    # minuteur (une image au moins)
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($script:LibCoverAsk.Count -gt 0) {
+        $n = $script:LibCoverAsk.Count - 1
+        $g = $script:LibCoverAsk[$n]; $script:LibCoverAsk.RemoveAt($n)
+        $g.CoverAsked = $false
+        # Liste refaite depuis la demande : jeu abandonne
+        if ([object]::ReferenceEquals($script:LibGameByKey[[string]$g.Key], $g)) { Set-LibGameCover $g }
+        if ($sw.ElapsedMilliseconds -ge $budgetMs) { break }
+    }
+}
+
+function Find-LibGameIndex([string]$text, [int]$start) {
+    # Frappe d une lettre dans la liste des jeux : rang du premier jeu dont le titre commence par le texte tape, a partir
+    # de $start (puis depuis le debut) ; -1 si aucun
+    $n = $script:LibGames.Length
+    if (-not $text -or $n -eq 0) { return -1 }
+    if ($start -lt 0 -or $start -ge $n) { $start = 0 }
+    for ($j = 0; $j -lt $n; $j++) {
+        $i = ($start + $j) % $n
+        if (([string]$script:LibGames[$i].Title).StartsWith($text, [System.StringComparison]::OrdinalIgnoreCase)) { return $i }
+    }
+    return -1
 }
 
 function Get-LibSetMissing($r) {
@@ -10519,9 +11217,11 @@ function Get-LibRelatedDocs($r) {
 }
 
 function Select-LibThumb($docs) {
-    # Vignette : boxFront des medias, sinon une image dont le nom evoque la boite, sinon la premiere image
+    # Vignette : boxFront des medias, sinon la face avant de la boite (12.12 : « Box_front.jpg » avant « Box_back.jpg » et
+    # « Box_front_left.jpg »), sinon une image dont le nom evoque la boite, sinon la premiere image
     $pics = @($docs | Where-Object { Test-LibPicture $_.Path })
     foreach ($d in $pics) { if ([System.IO.Path]::GetFileNameWithoutExtension($d.Path) -ieq 'boxFront') { return $d.Path } }
+    foreach ($d in $pics) { $n = [System.IO.Path]::GetFileNameWithoutExtension($d.Path); if ($n -match '(?i)front|cover|jaquette' -and $n -notmatch '(?i)back|side|left|right|top|bottom|spine|dos') { return $d.Path } }
     foreach ($d in $pics) { if ([System.IO.Path]::GetFileName($d.Path) -match '(?i)box|cover|front|jaquette') { return $d.Path } }
     if ($pics.Count -gt 0) { return $pics[0].Path }
     return ''
@@ -10568,18 +11268,52 @@ function Update-LibPanelLayout {
     # bas, 2 lignes (3 si la place le permet), masquee quand elle est vide ; texte au-dessus ; vignette a gauche du texte,
     # carree, de la hauteur du texte (72 px au plus), masquee sous 40 px : jamais sur la liste du bas. Appelee a chaque
     # affichage du panneau (Set-LibThumb) et au redimensionnement de la page (apres l ancrage des boutons)
-    $x = $lblLibTitle.Left; $w = $lblLibTitle.Width
-    $top = $lblLibTitle.Bottom + 1
+    $x = $lblLibTitle.Left; $w = $btnLibSlow.Right - $x     # 12.12 : largeur du panneau (le titre partage sa ligne avec deux icones)
+    $top = $btnLibOpen.Bottom + 3
     $bot = $btnLibFast.Top - 3
+    # 12.12 (lot B) : fichiers du jeu choisi (variantes et disquettes) sous le titre : en-tete et 3 a 8 lignes selon leur
+    # nombre, 45 % de la hauteur au plus ; masquee dans l affichage « Dossiers » et tant qu aucun jeu n est choisi.
+    # Colonnes accordees a la largeur du panneau quand elle change : etroit (moins de 470 px), Variante, Disq. et Etat
+    # seulement (le format est dans le badge de la ligne) ; sinon Version, Langue et Format en plus ; la premiere prend
+    # la place restante. Taille et dossier : dans le texte du panneau et dans l infobulle de la ligne
+    $files = ($script:LibListMode -and $lvLib.Items.Count -gt 0)
+    if ($files) {
+        $avail = [int][math]::Max(0, $bot - $top)
+        $rows = [math]::Max(3, [math]::Min(8, $lvLib.Items.Count))
+        $fh = [int][math]::Min(27 + 19 * $rows, [math]::Max(64, [math]::Round($avail * 0.45)))
+        # Page tres basse : le texte garde deux lignes (34 px) tant que la liste garde son en-tete et une ligne (46 px) ;
+        # en dessous, la liste prend toute la hauteur et le texte est masque. Rien ne se recouvre jamais
+        if ($avail - $fh - 3 -lt 34) { $fh = [int][math]::Max(46, $avail - 37) }
+        if ($fh -gt $avail) { $fh = $avail }
+        $lvLib.SetBounds($x, $top, $w, $fh)
+        $top += $fh + 3
+        if ($script:LibColsFor -ne $w -and $lvLib.Columns.Count -eq 8 -and $script:LibColW.Count -eq 8) {
+            $script:LibColsFor = $w
+            $narrow = ($w -lt 470)
+            $rest = 0
+            for ($j = 1; $j -lt 8; $j++) {
+                $cw = if ($j -ge 6 -or ($narrow -and @(1, 4) -notcontains $j)) { 0 } else { [int]$script:LibColW[$j] }
+                $lvLib.Columns[$j].Width = $cw; $rest += $cw
+            }
+            # 22 px : bordures et barre de defilement verticale, pour que la liste n ait pas de barre horizontale
+            $lvLib.Columns[0].Width = [int][math]::Max(70, $w - $rest - 22)
+        }
+    }
+    # Visible affecte sans le relire (voir plus bas)
+    $lvLib.Visible = $files
     $docs = ($lstLibDocs.Items.Count -gt 0)
     if ($docs) {
         $dh = $(if ($bot - $top -ge 170) { 3 } else { 2 }) * $lstLibDocs.ItemHeight + 4
-        $lstLibDocs.SetBounds($x, $bot - $dh, $w, $dh)
-        $bot -= $dh + 2
+        # 12.12 : pas la place pour la liste du bas et deux lignes de texte : la liste du bas est masquee (l entree image
+        # d une archive reste choisie pour l ecriture)
+        if ($bot - $top - $dh - 2 -lt 34) { $docs = $false }
+        else { $lstLibDocs.SetBounds($x, $bot - $dh, $w, $dh); $bot -= $dh + 2 }
     }
     # Visible affecte sans le relire : la lecture rend faux tant que l onglet est cache (etat propre du controle ignore)
     $lstLibDocs.Visible = $docs
-    $ih = [int][math]::Max(20, $bot - $top)
+    $ih = [int]($bot - $top)
+    if ($ih -lt 16) { $picLibThumb.Visible = $false; $txtLibInfo.Visible = $false; return }
+    $txtLibInfo.Visible = $true
     $th = 0
     if ($picLibThumb.Image) { $th = [int][math]::Min(72, $ih); if ($th -lt 40) { $th = 0 } }
     $tx = $x
@@ -10734,6 +11468,7 @@ function Clear-LibGdi {
     # Fermeture de la fenetre : vignette et badges de la liste
     if ($picLibThumb -and $picLibThumb.Image) { $b = $picLibThumb.Image; $picLibThumb.Image = $null; $b.Dispose() }
     if ($imgLibBadge) { try { $imgLibBadge.Dispose() } catch { } }
+    foreach ($il in @($imgLibGameL, $imgLibGameM, $imgLibGameS)) { if ($il) { try { $il.Dispose() } catch { } } }
 }
 
 # ============================== BIBLIOTHEQUE : LISTE DE REFERENCE (12.8, LOT 4B) ==
@@ -35787,10 +36522,10 @@ $tabs.Multiline = $true
 $tabL = New-TabPage (T 'Bibliothèque')
 
 $txtLibRoot = New-Object System.Windows.Forms.TextBox
-$txtLibRoot.Location = '85,11'; $txtLibRoot.Width = 240; $txtLibRoot.Anchor = 'Top,Left,Right'
+$txtLibRoot.Location = '85,3'; $txtLibRoot.Width = 240
 
 $btnLibRoot = New-Object System.Windows.Forms.Button
-$btnLibRoot.Text = (T 'Choisir le dossier racine'); $btnLibRoot.Location = '330,10'; $btnLibRoot.Width = 36; $btnLibRoot.Anchor = 'Top,Right'
+$btnLibRoot.Text = (T 'Choisir le dossier racine'); $btnLibRoot.Location = '330,2'; $btnLibRoot.Width = 36
 $btnLibRoot.Add_Click({
     $d = New-Object System.Windows.Forms.FolderBrowserDialog
     $d.Description = (T 'Répertoire racine de la bibliothèque d''images')
@@ -35799,108 +36534,98 @@ $btnLibRoot.Add_Click({
 })
 
 $btnLibRefresh = New-Object System.Windows.Forms.Button
-$btnLibRefresh.Text = (T 'Actualiser l''arborescence'); $btnLibRefresh.Location = '372,10'; $btnLibRefresh.Width = 36; $btnLibRefresh.Anchor = 'Top,Right'
+$btnLibRefresh.Text = (T 'Actualiser la Bibliothèque'); $btnLibRefresh.Location = '372,2'; $btnLibRefresh.Width = 36
 $btnLibRefresh.Add_Click({ Update-Library })
 
 # 12.8 (lot 4b, D19, A3 § 3.4 B) : liste de reference (DAT) choisie par l utilisateur sur son ordinateur ; etat a cote du
 # bouton (aucune, nom et nombre d entrees, illisible) ; retrait par la croix (le fichier n est pas supprime)
 $btnLibDat = New-Object System.Windows.Forms.Button
-$btnLibDat.Text = (T 'Liste de référence…'); $btnLibDat.Location = '414,10'; $btnLibDat.Width = 168; $btnLibDat.Anchor = 'Top,Right'
+$btnLibDat.Text = (T 'Liste de référence…'); $btnLibDat.Location = '4,32'; $btnLibDat.Width = 168
 $tip.SetToolTip($btnLibDat, (T "Choisit une liste de référence (fichier DAT) sur votre ordinateur : format Logiqx XML (TOSEC, No-Intro) ou clrmamepro.`nLes images et les archives ZIP sont identifiées par leur taille puis leur empreinte (CRC-32, MD5 ou SHA-1) :`nofficiel (identique à une entrée de la liste), modifié (même nom qu'une entrée, contenu différent) ou inconnu.`nAucune liste n'est fournie ni téléchargée par l'application."))
 $btnLibDat.Add_Click({ Select-LibDatFile })
 
 $lblLibDat = New-Object System.Windows.Forms.Label
-$lblLibDat.Location = '586,14'; $lblLibDat.Size = '164,18'; $lblLibDat.Anchor = 'Top,Right'; $lblLibDat.AutoEllipsis = $true
+$lblLibDat.Location = '178,37'; $lblLibDat.Size = '190,18'; $lblLibDat.AutoEllipsis = $true
 $lblLibDat.Font = New-Object System.Drawing.Font('Segoe UI', 9); $lblLibDat.ForeColor = $script:Theme.Muted; $lblLibDat.Text = (T 'aucune')
 
 $btnLibDatClear = New-Object System.Windows.Forms.Button
-$btnLibDatClear.Text = (T 'Retirer la liste de référence (le fichier n''est pas supprimé).'); $btnLibDatClear.Location = '752,10'; $btnLibDatClear.Width = 26
-$btnLibDatClear.Anchor = 'Top,Right'; $btnLibDatClear.Visible = $false
+$btnLibDatClear.Text = (T 'Retirer la liste de référence (le fichier n''est pas supprimé).'); $btnLibDatClear.Location = '372,32'; $btnLibDatClear.Width = 26
+$btnLibDatClear.Visible = $false
 $btnLibDatClear.Add_Click({ Set-LibDatPath '' })
 
 $txtLibFilter = New-Object System.Windows.Forms.TextBox
-$txtLibFilter.Location = '85,41'; $txtLibFilter.Width = 210
-$tip.SetToolTip($txtLibFilter, (T "Recherche sur le nom des fichiers : plusieurs mots = tous requis (ex. : monkey 2 fr). La casse est ignorée ; la ponctuation compte : king quest trouve KingsQuest et King's Quest, kings ne trouve pas King's.`nCase « Aussi dans les dossiers » : les mots peuvent aussi être dans le nom des dossiers.`nRésultats au fil de la frappe une fois l'index construit, groupés par jeu. Vide = arborescence."))
-$txtLibFilter.Add_KeyDown({ if ($_.KeyCode -eq 'Enter') { $script:LibSearchAt = $null; Update-Library } })
-$txtLibFilter.Add_TextChanged({ $script:LibSearchAt = (Get-Date).AddMilliseconds(350) })
+$txtLibFilter.Location = '10,9'; $txtLibFilter.Width = 260
+$tip.SetToolTip($txtLibFilter, (T "Recherche sur le nom des fichiers : plusieurs mots = tous requis (ex. : monkey 2 fr). La casse est ignorée ; la ponctuation compte : king quest trouve KingsQuest et King's Quest, kings ne trouve pas King's.`nCase « Aussi dans les dossiers » : les mots peuvent aussi être dans le nom des dossiers.`nRésultats au fil de la frappe une fois l'index construit. Vide = tous les jeux du dossier."))
+$txtLibFilter.Add_KeyDown({ if ($_.KeyCode -eq 'Enter') { $script:LibSearchAt = $null; Set-LibSearchView; Update-Library } })
+$txtLibFilter.Add_TextChanged({ $script:LibSearchAt = (Get-Date).AddMilliseconds(350); Set-LibSearchView })
 
 $btnLibFilter = New-Object System.Windows.Forms.Button
-$btnLibFilter.Text = (T 'Chercher'); $btnLibFilter.Location = '300,40'; $btnLibFilter.Width = 36
-$btnLibFilter.Add_Click({ $script:LibSearchAt = $null; Update-Library })
+$btnLibFilter.Text = (T 'Chercher'); $btnLibFilter.Location = '274,8'; $btnLibFilter.Width = 36
+$btnLibFilter.Add_Click({ $script:LibSearchAt = $null; Set-LibSearchView; Update-Library })
 
 # 12.8 (lot 4a, A3 § 4.2 n° 8) : recherche sur le nom du fichier par defaut ; ancienne regle (chemin complet) sur demande
 $chkLibInDirs = New-Object System.Windows.Forms.CheckBox
-$chkLibInDirs.Text = (T 'Aussi dans les dossiers'); $chkLibInDirs.Location = '344,42'; $chkLibInDirs.Width = 170
+$chkLibInDirs.Text = (T 'Aussi dans les dossiers'); $chkLibInDirs.Location = '412,35'; $chkLibInDirs.Width = 170
 $tip.SetToolTip($chkLibInDirs, (T 'Cherche aussi les mots dans le nom des dossiers (chemin complet depuis la racine), comme avant la version 12.8.'))
 $chkLibInDirs.Add_CheckedChanged({ if ($txtLibFilter.Text.Trim()) { Update-Library } })
 
 $chkLibImgOnly = New-Object System.Windows.Forms.CheckBox
-$chkLibImgOnly.Text = (T 'Images seulement'); $chkLibImgOnly.Location = '520,42'; $chkLibImgOnly.Width = 140
+$chkLibImgOnly.Text = (T 'Images seulement'); $chkLibImgOnly.Location = '590,35'; $chkLibImgOnly.Width = 140
 $chkLibImgOnly.Add_CheckedChanged({ Update-Library })
 
 $btnLibReindex = New-Object System.Windows.Forms.Button
-$btnLibReindex.Text = (T 'Réindexer'); $btnLibReindex.Location = '683,40'; $btnLibReindex.Width = 95; $btnLibReindex.Anchor = 'Top,Right'
+$btnLibReindex.Text = (T 'Réindexer'); $btnLibReindex.Location = '414,2'; $btnLibReindex.Width = 95
 $tip.SetToolTip($btnLibReindex, (T "Reconstruit l'index de la racine (en arrière-plan). À faire après l'ajout ou le déplacement de fichiers."))
 $btnLibReindex.Add_Click({ Start-LibIndex $true })
 
-# 12.8 (lot 4a, A3 § 4.2 n° 7) : filtres de la liste des resultats (inactifs dans l arborescence), en ligne
-# (FlowLayoutPanel : largeurs ajustees aux textes francais et anglais) ; compteur sous la liste (FIX4B)
-$flpLib = New-Object System.Windows.Forms.FlowLayoutPanel
-$flpLib.Location = '6,68'; $flpLib.Size = '776,28'; $flpLib.Anchor = 'Top,Left,Right'; $flpLib.WrapContents = $false
-
-$lblLibFmt = New-Object System.Windows.Forms.Label
-$lblLibFmt.Text = (T 'Format :'); $lblLibFmt.AutoSize = $true; $lblLibFmt.Margin = New-Object System.Windows.Forms.Padding(4, 6, 0, 0)
+# 12.8 (lot 4a, A3 § 4.2 n° 7) : filtres de la liste (inactifs dans l affichage « Dossiers »). 12.12 (lot B) : places par
+# Update-LibLayout (130), sans panneau en ligne ; le premier choix de chaque liste dit ce qu elle filtre
 $cmbLibFmt = New-Object System.Windows.Forms.ComboBox
-$cmbLibFmt.DropDownStyle = 'DropDownList'; $cmbLibFmt.Width = 76; $cmbLibFmt.Margin = New-Object System.Windows.Forms.Padding(3, 2, 10, 0)
-[void]$cmbLibFmt.Items.Add((T 'Tous')); $cmbLibFmt.SelectedIndex = 0
+$cmbLibFmt.DropDownStyle = 'DropDownList'; $cmbLibFmt.Width = 130; $cmbLibFmt.Location = '318,9'
+[void]$cmbLibFmt.Items.Add((T 'Tous les formats')); $cmbLibFmt.SelectedIndex = 0
 $tip.SetToolTip($cmbLibFmt, (T 'Formats présents dans les résultats de la recherche.'))
 $cmbLibFmt.Add_SelectedIndexChanged({ Update-LibFilters })
 
-$lblLibLang = New-Object System.Windows.Forms.Label
-$lblLibLang.Text = (T 'Langue :'); $lblLibLang.AutoSize = $true; $lblLibLang.Margin = New-Object System.Windows.Forms.Padding(0, 6, 0, 0)
 $cmbLibLang = New-Object System.Windows.Forms.ComboBox
-$cmbLibLang.DropDownStyle = 'DropDownList'; $cmbLibLang.Width = 66; $cmbLibLang.Margin = New-Object System.Windows.Forms.Padding(3, 2, 10, 0)
-[void]$cmbLibLang.Items.Add((T 'Toutes')); $cmbLibLang.SelectedIndex = 0
+$cmbLibLang.DropDownStyle = 'DropDownList'; $cmbLibLang.Width = 140; $cmbLibLang.Location = '454,9'
+[void]$cmbLibLang.Items.Add((T 'Toutes les langues')); $cmbLibLang.SelectedIndex = 0
 $tip.SetToolTip($cmbLibLang, (T "Langues indiquées dans le nom (TOSEC : (fr), (en-de) ; No-Intro : (En,Fr)), ou langue du pays (TOSEC : (DE) ; en gris dans la liste). « M3 » : trois langues, non détaillées."))
 $cmbLibLang.Add_SelectedIndexChanged({ Update-LibFilters })
 
 $chkLibHideMod = New-Object System.Windows.Forms.CheckBox
-$chkLibHideMod.Text = (T 'Masquer les copies modifiées'); $chkLibHideMod.AutoSize = $true; $chkLibHideMod.Margin = New-Object System.Windows.Forms.Padding(0, 4, 8, 0)
+$chkLibHideMod.Text = (T 'Masquer les copies modifiées'); $chkLibHideMod.AutoSize = $true; $chkLibHideMod.Location = '170,41'
 $tip.SetToolTip($chkLibHideMod, (T 'Masque les copies dont le nom porte une mention TOSEC de modification : [cr] déplombée, [f] corrigée, [h] et [m] modifiée, [p] pirate, [t] entraîneur, [tr] traduite.'))
 $chkLibHideMod.Add_CheckedChanged({ Update-LibFilters })
 
 $chkLibOrig = New-Object System.Windows.Forms.CheckBox
-$chkLibOrig.Text = (T 'Originaux seulement'); $chkLibOrig.AutoSize = $true; $chkLibOrig.Margin = New-Object System.Windows.Forms.Padding(0, 4, 8, 0)
+$chkLibOrig.Text = (T 'Originaux seulement'); $chkLibOrig.AutoSize = $true; $chkLibOrig.Location = '10,41'
 $tip.SetToolTip($chkLibOrig, (T "Sans liste de référence : ne garde que les IPF de structure SPS (bloc INFO lu dans le fichier : publication, révision, disquette). C'est un indice d'origine, pas une preuve.`nAvec une liste de référence (bouton « Liste de référence… ») : ne garde que les fichiers officiels, identiques à une entrée de la liste."))
 $chkLibOrig.Add_CheckedChanged({ Update-LibFilters })
-
-$flpLib.Controls.AddRange(@($lblLibFmt, $cmbLibFmt, $lblLibLang, $cmbLibLang, $chkLibHideMod, $chkLibOrig))
 
 # FIX4B (revue du lot 4) : compteur sous la liste, sur toute sa largeur (dans la ligne des filtres, il ne restait que
 # 142 px a 800 px de large : « 2 affiché(s), 3 masqué(s) » et l avancement de l analyse etaient coupes)
 $lblLibCount = New-Object System.Windows.Forms.Label
-$lblLibCount.Location = '10,316'; $lblLibCount.Size = '448,18'; $lblLibCount.Anchor = 'Bottom,Left,Right'; $lblLibCount.AutoEllipsis = $true
+$lblLibCount.Location = '10,316'; $lblLibCount.Size = '448,18'; $lblLibCount.AutoEllipsis = $true
 $lblLibCount.Text = ''; $lblLibCount.ForeColor = 'DimGray'
 
 $treeLib = New-Object System.Windows.Forms.TreeView
-$treeLib.Location = '10,98'; $treeLib.Size = '448,214'
-$treeLib.Anchor = 'Top,Bottom,Left,Right'
+$treeLib.Location = '10,68'; $treeLib.Size = '448,244'; $treeLib.Visible = $false
 $treeLib.HideSelection = $false
 $treeLib.Add_BeforeExpand({ Expand-LibNode $_.Node })
 $treeLib.Add_AfterSelect({ Show-LibSelection $_.Node })
 
-# 12.8 (lot 4a, A3 § 4.2 n° 2 et 3, D18) : resultats de la recherche en liste groupee par titre court (groupes non
-# repliables), colonnes et tri par colonne ; badge de format et d etat (pictogrammes du lot 3) dans la premiere colonne
+# 12.8 (lot 4a, A3 § 4.2 n° 2 et 3, D18) : liste des fichiers, colonnes et tri par colonne ; badge de format et d etat
+# (pictogrammes du lot 3) dans la premiere colonne. 12.12 (lot B) : cette liste est celle des fichiers du jeu choisi
+# (variantes et disquettes), dans le panneau de droite, sans groupes ; la liste des jeux est $lvGames, plus bas
 $imgLibBadge = New-Object System.Windows.Forms.ImageList
 $imgLibBadge.ColorDepth = [System.Windows.Forms.ColorDepth]::Depth32Bit
 $imgLibBadge.ImageSize = New-Object System.Drawing.Size(42, 16)
 
 $lvLib = New-Object System.Windows.Forms.ListView
-$lvLib.Location = '10,98'; $lvLib.Size = '448,214'
-$lvLib.Anchor = 'Top,Bottom,Left,Right'
+$lvLib.Location = '466,90'; $lvLib.Size = '312,84'
 $lvLib.View = [System.Windows.Forms.View]::Details
 $lvLib.FullRowSelect = $true; $lvLib.HideSelection = $false; $lvLib.MultiSelect = $false
-$lvLib.ShowGroups = $true; $lvLib.ShowItemToolTips = $true; $lvLib.Visible = $false
+$lvLib.ShowGroups = $false; $lvLib.ShowItemToolTips = $true; $lvLib.Visible = $false
 $lvLib.SmallImageList = $imgLibBadge
 $script:LibColTitles = @((T 'Variante'), (T 'Disq.'), (T 'Version'), (T 'Langue'), (T 'État'), (T 'Format'), (T 'Taille'), (T 'Dossier'))
 # FIX4B (revue du lot 4) : largeur au moins celle du titre (« Language » en anglais ; colonne triee : Set-LibSort) ;
@@ -35917,24 +36642,23 @@ $lvLib.Add_ColumnClick({ Set-LibSort $_.Column })
 
 # 12.8 (lot 4a, A3 § 4.1) : panneau de details : titre, vignette, informations, documents associes et entrees d archive
 $lblLibTitle = New-Object System.Windows.Forms.Label
-$lblLibTitle.Location = '466,98'; $lblLibTitle.Size = '312,18'; $lblLibTitle.Anchor = 'Top,Right'
+$lblLibTitle.Location = '466,68'; $lblLibTitle.Size = '312,18'
 $lblLibTitle.Font = $bold; $lblLibTitle.AutoEllipsis = $true; $lblLibTitle.ForeColor = $script:Theme.Accent2
 
 # FIX4B (revue du lot 4) : position et taille de la vignette, du texte et de la liste du bas calculees d apres la hauteur
 # de la page (Update-LibPanelLayout) ; vignette de 72 px reduite au besoin
 $picLibThumb = New-Object System.Windows.Forms.PictureBox
-$picLibThumb.Location = '466,121'; $picLibThumb.Size = '72,72'; $picLibThumb.Anchor = 'Top,Right'; $picLibThumb.Visible = $false
+$picLibThumb.Location = '466,121'; $picLibThumb.Size = '72,72'; $picLibThumb.Visible = $false
 $picLibThumb.SizeMode = [System.Windows.Forms.PictureBoxSizeMode]::Zoom
 
 $txtLibInfo = New-Object System.Windows.Forms.TextBox
 $txtLibInfo.Location = '466,121'; $txtLibInfo.Size = '312,97'
-$txtLibInfo.Anchor = 'Top,Bottom,Right'
 $txtLibInfo.Multiline = $true; $txtLibInfo.ReadOnly = $true; $txtLibInfo.Font = New-Object System.Drawing.Font('Segoe UI', 9); $txtLibInfo.ForeColor = [System.Drawing.Color]::FromArgb(40,44,52)
 $txtLibInfo.ScrollBars = 'Vertical'
 $txtLibInfo.BackColor = [System.Drawing.SystemColors]::Control
 
 $lstLibDocs = New-Object System.Windows.Forms.ListBox
-$lstLibDocs.Location = '466,222'; $lstLibDocs.Size = '312,36'; $lstLibDocs.Anchor = 'Bottom,Right'
+$lstLibDocs.Location = '466,222'; $lstLibDocs.Size = '312,36'
 $lstLibDocs.IntegralHeight = $false; $lstLibDocs.HorizontalScrollbar = $true
 $lstLibDocs.Font = New-Object System.Drawing.Font('Segoe UI', 9)      # FIX4B : comme le texte ; deux lignes entieres en 36 px
 $tip.SetToolTip($lstLibDocs, (T "Documents associés au jeu (même titre, dossier du jeu, ou media\<titre>\) et entrées d'une archive ZIP.`nDouble-clic : ouvre le document. Entrée image d'une archive : choisie pour l'écriture."))
@@ -35943,7 +36667,7 @@ $lstLibDocs.Add_DoubleClick({ if (Get-LibOpenTarget) { Open-LibDoc } })
 
 $btnLibFast = New-Object System.Windows.Forms.Button
 $btnLibFast.Text = (T 'Écriture rapide'); $btnLibFast.Location = '466,262'; $btnLibFast.Size = '154,34'; $btnLibFast.Font = $bold
-$btnLibFast.Anchor = 'Bottom,Right'; $btnLibFast.Enabled = $false
+$btnLibFast.Enabled = $false
 $tip.SetToolTip($btnLibFast, (T "Écrit l'image sélectionnée en une passe, les deux têtes ensemble : image entière, profil de précompensation Auto,`neffacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, vérification gw, 10 essais, sans contrôle complet des pistes.`nSans calibration commune pour la famille de l'image, le lecteur est d'abord calibré : la disquette reçoit le motif de test, puis l'image."))
 # 12.10 (relecture de la RC) : cas sans calibration automatique (Start-PresetWrite : lecteur cible, Test rapide, haute
 # densite, image que la calibration ne mesure pas)
@@ -35952,7 +36676,7 @@ $tip.SetToolTip($btnLibFast, $tip.GetToolTip($btnLibFast) + "`n" + (T 'Test rapi
 $btnLibFast.Add_Click({ Start-UnattendedWrite; Start-LibWrite 'fast' })   # 12.9 (S1) : ecriture sans surveillance
 $btnLibSlow = New-Object System.Windows.Forms.Button
 $btnLibSlow.Text = (T 'Écriture lente'); $btnLibSlow.Location = '624,262'; $btnLibSlow.Size = '154,34'; $btnLibSlow.Font = $bold
-$btnLibSlow.Anchor = 'Bottom,Right'; $btnLibSlow.Enabled = $false
+$btnLibSlow.Enabled = $false
 $tip.SetToolTip($btnLibSlow, (T "Écrit la tête 0 puis la tête 1, chacune avec sa précompensation, puis contrôle toutes les pistes`net réécrit les pistes faibles, 3 passes au plus. Mêmes paramètres que l'écriture rapide.`nSans calibration par tête pour la famille de l'image, chaque tête est d'abord calibrée : la disquette reçoit le motif de test, puis l'image."))
 $tip.SetToolTip($btnLibSlow, $tip.GetToolTip($btnLibSlow) + "`n" + (T "Pas de calibration automatique avec un lecteur cible choisi dans l'onglet Écriture (écriture avec la courbe croisée, ou refus sans elle), au « Test rapide » (mesure de la disquette à la place, écriture refusée sans référence), en haute densité, ni pour une image que la calibration ne mesure pas (flux, FM, GCR, densité non établie)."))   # 12.10 (relecture de la RC) : comme btnLibFast
 $tip.SetToolTip($btnLibSlow, $tip.GetToolTip($btnLibSlow) + "`n" + (T 'Test rapide choisi dans l''onglet Écriture : avant l''écriture, le niveau de la courbe est mesuré sur la disquette à écrire (4 à 9 cylindres par tête, 1 à 3 écritures du motif par piste).'))
@@ -35964,14 +36688,15 @@ $tip.SetToolTip($btnLibSlow, $tip.GetToolTip($btnLibSlow) + "`n" + (T "Écriture
 $btnLibSlow.Add_Click({ Start-UnattendedWrite; Start-LibWrite 'slow' })   # 12.9 (S1) : ecriture sans surveillance
 
 $btnLibOpen = New-Object System.Windows.Forms.Button
-$btnLibOpen.Text = (T 'Ouvrir'); $btnLibOpen.Location = '466,300'; $btnLibOpen.Size = '154,34'
-$btnLibOpen.Anchor = 'Bottom,Right'; $btnLibOpen.Enabled = $false
+# 12.12 (lot B) : « Ouvrir » et « Ouvrir le dossier » en icones sur la ligne du titre (une rangee de boutons en moins
+# dans le panneau) ; leur texte est dans leur infobulle
+$btnLibOpen.AccessibleName = (T 'Ouvrir'); $btnLibOpen.Location = '714,66'; $btnLibOpen.Size = '30,24'
+$btnLibOpen.Enabled = $false
 $tip.SetToolTip($btnLibOpen, (T 'Ouvre le document sélectionné (liste ou documents associés) avec l''application par défaut.'))
 $btnLibOpen.Add_Click({ Open-LibDoc })
 
 $btnLibExplore = New-Object System.Windows.Forms.Button
-$btnLibExplore.Text = (T 'Ouvrir le dossier'); $btnLibExplore.Location = '624,300'; $btnLibExplore.Size = '154,34'
-$btnLibExplore.Anchor = 'Bottom,Right'
+$btnLibExplore.Text = (T 'Ouvrir le dossier'); $btnLibExplore.Location = '748,66'; $btnLibExplore.Size = '30,24'
 $btnLibExplore.Add_Click({
     # 12.8 (lot 4a) : element du panneau de details (liste des resultats ou arborescence) ; entree d archive : l archive
     $c = $script:LibCur
@@ -35983,11 +36708,79 @@ $btnLibExplore.Add_Click({
     }
 })
 
-$tabL.Controls.AddRange(@((New-Label (T 'Racine :') '10,14'), $txtLibRoot, $btnLibRoot, $btnLibRefresh, $btnLibDat, $lblLibDat, $btnLibDatClear,
-    (New-Label (T 'Recherche :') '10,44'), $txtLibFilter, $btnLibFilter, $chkLibInDirs, $chkLibImgOnly, $btnLibReindex, $flpLib,
-    $treeLib, $lvLib, $lblLibCount, $lblLibTitle, $picLibThumb, $txtLibInfo, $lstLibDocs, $btnLibFast, $btnLibSlow, $btnLibOpen, $btnLibExplore))
-# FIX4B : colonne de droite recalculee a chaque changement de taille de la page (apres l ancrage des boutons)
-$tabL.Add_Resize({ Update-LibPanelLayout })
+# 12.12 (interface, lot B) : liste des jeux en quatre affichages, comme l Explorateur de Windows (grandes icones, petites
+# icones, liste, details) ; l arborescence devient l affichage « Dossiers ». Liste virtuelle : une ligne n est creee que
+# pour un jeu affiche (Get-LibGameItem, 130). Trois listes d images de meme rang : initiales, puis vignettes des jeux
+# affiches (Initialize-LibTiles, Set-LibGameCover)
+$imgLibGameL = New-Object System.Windows.Forms.ImageList
+$imgLibGameL.ColorDepth = [System.Windows.Forms.ColorDepth]::Depth32Bit; $imgLibGameL.ImageSize = New-Object System.Drawing.Size(104, 78)
+$imgLibGameM = New-Object System.Windows.Forms.ImageList
+$imgLibGameM.ColorDepth = [System.Windows.Forms.ColorDepth]::Depth32Bit; $imgLibGameM.ImageSize = New-Object System.Drawing.Size(24, 24)
+$imgLibGameS = New-Object System.Windows.Forms.ImageList
+$imgLibGameS.ColorDepth = [System.Windows.Forms.ColorDepth]::Depth32Bit; $imgLibGameS.ImageSize = New-Object System.Drawing.Size(16, 16)
+
+$lvGames = New-Object System.Windows.Forms.ListView
+$lvGames.Location = '10,68'; $lvGames.Size = '448,244'
+$lvGames.VirtualMode = $true; $lvGames.MultiSelect = $false; $lvGames.HideSelection = $false; $lvGames.FullRowSelect = $true
+$lvGames.ShowItemToolTips = $true
+$lvGames.LargeImageList = $imgLibGameL; $lvGames.SmallImageList = $imgLibGameS
+[void]$lvGames.Columns.Add((T 'Jeu'), 230)
+$libGameCol = $lvGames.Columns.Add((T 'Disquettes'), (Get-LibColumnWidth (T 'Disquettes') 70)); $libGameCol.TextAlign = [System.Windows.Forms.HorizontalAlignment]::Center
+[void]$lvGames.Columns.Add((T 'Format'), (Get-LibColumnWidth (T 'Format') 70))
+[void]$lvGames.Columns.Add((T 'Langues'), (Get-LibColumnWidth (T 'Langues') 70))
+[void]$lvGames.Columns.Add((T 'État'), (Get-LibColumnWidth (T 'État') 110))
+# Colonne « Jeu » : elle prend la place restante (Update-LibLayout) tant que l utilisateur ne l a pas reglee lui-meme
+$lvGames.Add_ColumnWidthChanged({
+    if ($script:LibRendering -or $_.ColumnIndex -ne 0 -or $script:LibView -ne 'details') { return }
+    $script:LibGameColUser = $true; $script:LibGameColW = [int]$lvGames.Columns[0].Width
+})
+$lvGames.View = [System.Windows.Forms.View]::LargeIcon
+$lvGames.Add_RetrieveVirtualItem({
+    $libI = $_.ItemIndex
+    if ($libI -ge 0 -and $libI -lt $script:LibGames.Length) { $_.Item = Get-LibGameItem $script:LibGames[$libI] }
+    else { $_.Item = [System.Windows.Forms.ListViewItem]::new('') }
+})
+$lvGames.Add_SelectedIndexChanged({
+    # Jeu choisi : ses fichiers dans le panneau de droite. Plus aucune ligne choisie (clic dans le vide, passage d un jeu
+    # a un autre) : le panneau garde le dernier jeu choisi
+    if ($script:LibRendering -or $lvGames.SelectedIndices.Count -eq 0) { return }
+    $libI = [int]$lvGames.SelectedIndices[0]
+    if ($libI -ge 0 -and $libI -lt $script:LibGames.Length -and -not [object]::ReferenceEquals($script:LibGames[$libI], $script:LibGameCur)) { Show-LibGame $script:LibGames[$libI] }
+})
+# Frappe d une lettre : premier jeu dont le titre commence ainsi
+$lvGames.Add_SearchForVirtualItem({ if ($_.IsTextSearch) { $_.Index = Find-LibGameIndex ([string]$_.Text) ([int]$_.StartIndex) } })
+
+$lblLibView = New-Label (T 'Affichage :') '560,43'
+$cmbLibView = New-Object System.Windows.Forms.ComboBox
+$cmbLibView.DropDownStyle = 'DropDownList'; $cmbLibView.Width = 150; $cmbLibView.Location = '628,39'
+foreach ($libViewText in @((T 'Grandes icônes'), (T 'Petites icônes'), (T 'Liste'), (T 'Détails'), (T 'Dossiers'))) { [void]$cmbLibView.Items.Add($libViewText) }
+$cmbLibView.SelectedIndex = 0
+$tip.SetToolTip($cmbLibView, (T "Affichage de la Bibliothèque : les jeux en grandes icônes, en petites icônes, en liste ou avec leurs colonnes (Détails).`n« Dossiers » montre l'arborescence des dossiers, des fichiers et du contenu des archives ZIP."))
+$cmbLibView.Add_SelectedIndexChanged({
+    if ($script:LibRendering) { return }
+    $libV = (Get-LibViewCodes)[[math]::Max(0, $cmbLibView.SelectedIndex)]
+    if ($libV -eq $script:LibView) { return }
+    $libWasList = $script:LibListMode
+    Set-LibView $libV
+    # Entre la liste des jeux et l arborescence : contenu a charger ; entre deux affichages de la liste : rien a relire
+    if ($libWasList -ne $script:LibListMode -or ($script:LibListMode -and $null -eq $script:LibScan)) { Update-Library }
+})
+
+# Bandeau « Dossier et options » : dossier de la Bibliotheque, actualisation, index, liste de reference et options de la
+# recherche ; replie par defaut, deplie par son bouton, ou de lui-meme tant qu aucun dossier n est regle (Set-LibRootShown)
+$btnLibFolder = New-Object System.Windows.Forms.Button
+$btnLibFolder.Text = (T 'Dossier et options'); $btnLibFolder.Location = '622,8'; $btnLibFolder.Size = '156,26'
+$tip.SetToolTip($btnLibFolder, (T "Montre ou masque le bandeau du dossier de la Bibliothèque : dossier des images, actualisation, index, liste de référence et options de la recherche."))
+$btnLibFolder.Add_Click({ Set-LibRootShown (-not $script:LibRootShown) })
+$pnlLibRoot = New-Object System.Windows.Forms.Panel
+$pnlLibRoot.Location = '6,8'; $pnlLibRoot.Size = '770,62'; $pnlLibRoot.Visible = $false; $pnlLibRoot.BackColor = $script:Theme.Window
+$lblLibRoot = New-Label (T 'Dossier :') '4,7'
+$pnlLibRoot.Controls.AddRange(@($lblLibRoot, $txtLibRoot, $btnLibRoot, $btnLibRefresh, $btnLibReindex, $btnLibDat, $lblLibDat, $btnLibDatClear, $chkLibInDirs, $chkLibImgOnly))
+
+$tabL.Controls.AddRange(@($pnlLibRoot, $txtLibFilter, $btnLibFilter, $cmbLibFmt, $cmbLibLang, $btnLibFolder, $chkLibOrig, $chkLibHideMod, $lblLibView, $cmbLibView,
+    $lvGames, $treeLib, $lblLibCount, $lblLibTitle, $lvLib, $picLibThumb, $txtLibInfo, $lstLibDocs, $btnLibFast, $btnLibSlow, $btnLibOpen, $btnLibExplore))
+# 12.12 (lot B) : toute la page est placee d apres sa taille (Update-LibLayout, 130), sans ancrage
+$tabL.Add_Resize({ Update-LibLayout })
 # 12.8 (lot 4b) : liste de reference enregistree, lue a la premiere ouverture de l onglet (etat affiche a cote du bouton)
 $tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabL) { [void](Get-LibDat) } })
 
@@ -37356,7 +38149,7 @@ $chkExpert.Add_CheckedChanged({ Update-TabSet })
 
 # Textes indicatifs des champs vides et infobulles des champs qui n en avaient pas
 Set-Cue $txtLibRoot   (T 'Dossier de vos images disque'); $tip.SetToolTip($txtLibRoot, (T 'Dossier qui contient vos images disque (bouton à droite pour le choisir)'))   # 12.11 : repere raccourci (429 px pour un champ de 240 px : il etait coupe), son texte complet passe en infobulle
-Set-Cue $txtLibFilter (T 'Nom d''image à rechercher')
+Set-Cue $txtLibFilter (T 'Rechercher un jeu…')
 Set-Cue $txtWFile     (T 'Image à écrire : ADF, IPF, SCP, HFE, IMG... (bouton à droite)')
 Set-Cue $txtWTracks   (T 'vide = toutes les pistes')
 Set-Cue $txtWFakeIdx  (T 'vide = lecteur normal')
@@ -37607,10 +38400,11 @@ Set-Btn $btnLibDat     'Check'
 Set-Btn $btnLibDatClear 'Delete'    -IconOnly
 Set-Btn $btnLibFilter  'Search'     -IconOnly
 Set-Btn $btnLibReindex 'Sync'
+Set-Btn $btnLibFolder  'FolderOpen'
 Set-Btn $btnLibFast    'Save' 'primary'
 Set-Btn $btnLibSlow    'Save' 'primary'
-Set-Btn $btnLibOpen    'OpenFile'
-Set-Btn $btnLibExplore 'FolderOpen'
+Set-Btn $btnLibOpen    'OpenFile'   -IconOnly
+Set-Btn $btnLibExplore 'FolderOpen' -IconOnly
 Set-Btn $btnWFile      'FolderOpen' -IconOnly
 Set-Btn $btnWDiskdefs  'FolderOpen' -IconOnly
 Set-Btn $btnWrite      'Save' 'primary'
@@ -38287,8 +39081,15 @@ $timer.Add_Tick({
         $script:LibSearchAt = $null
         if (Test-LibIndexReady $txtLibRoot.Text) { Update-Library }
     }
-    # 12.8 (lot 4a) : liste des resultats : travail differe (bloc INFO des IPF, disquettes manquantes) par tranches de 60 ms
-    if ($script:LibWork.Count -gt 0) { Step-LibWork }
+    # 12.8 (lot 4a) : travail differe de la Bibliotheque par tranches. 12.12 (lot B) : a chaque tour (200 ms), et seulement
+    # quand aucune operation ne tourne : vignettes des jeux affiches (30 ms), puis une tranche de l analyse des noms
+    # (80 ms) tant qu il en reste, sinon une tranche des lectures de fichiers (60 ms : bloc INFO des IPF, disquettes
+    # manquantes, liste de reference)
+    if (($script:LibCoverAsk.Count -gt 0 -or $script:LibWork.Count -gt 0 -or ($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length)) -and -not (Get-AppBusy)) {
+        if ($script:LibCoverAsk.Count -gt 0) { Step-LibCovers }
+        if ($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length) { Step-LibScanTick }
+        elseif ($script:LibWork.Count -gt 0) { Step-LibWork }
+    }
 })
 $timer.Start()
 # 12.12 (vitesse) : detecteur de blocage de la fenetre, pour savoir ou part le temps. Un minuteur de 250 ms mesure le

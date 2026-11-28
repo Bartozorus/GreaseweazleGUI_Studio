@@ -295,6 +295,8 @@ function Set-Defaults {
     $chkLibOrig.Checked = $false
     if ($cmbLibFmt.Items.Count -gt 0) { $cmbLibFmt.SelectedIndex = 0 }
     if ($cmbLibLang.Items.Count -gt 0) { $cmbLibLang.SelectedIndex = 0 }
+    # 12.12 (lot B) : affichage de la Bibliotheque (applique par Update-Library)
+    $script:LibView = 'large'; $script:LibGameColW = 0; $script:LibGameColUser = $false
 
     $txtWFile.Text = ''
     $cmbWFmt.SelectedIndex = 0
@@ -641,7 +643,7 @@ function Save-Config {
             logVisible = -not $split.Panel2Collapsed
         }
         global   = @{ device = $txtDev.Text; time = [bool]$chkTime.Checked }   # 12.11 rc3 (R3) : detectNone retire (plus de detection au demarrage)
-        library  = @{ root = $txtLibRoot.Text; imagesOnly = [bool]$chkLibImgOnly.Checked }
+        library  = @{ root = $txtLibRoot.Text; imagesOnly = [bool]$chkLibImgOnly.Checked; view = [string]$script:LibView }      # 12.12 (lot B) : affichage choisi
         write    = @{
             file = $txtWFile.Text; format = $cmbWFmt.Text
             preErase = [bool]$chkWPreErase.Checked; eraseEmpty = [bool]$chkWEraseEmpty.Checked
@@ -771,6 +773,9 @@ function Load-Config {
 
     $l = Get-Cfg $cfg 'library' $null
     $txtLibRoot.Text = [string](Get-Cfg $l 'root' '')
+    # 12.12 (lot B) : affichage de la Bibliotheque (grandes icones par defaut) ; pose avant la case qui relance la liste
+    $libViewCfg = [string](Get-Cfg $l 'view' 'large')
+    $script:LibView = $(if (@('large', 'small', 'list', 'details', 'tree') -contains $libViewCfg) { $libViewCfg } else { 'large' })
     $chkLibImgOnly.Checked = [bool](Get-Cfg $l 'imagesOnly' $false)
 
     $w = Get-Cfg $cfg 'write' $null

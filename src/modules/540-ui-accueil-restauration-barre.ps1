@@ -247,7 +247,7 @@ $chkExpert.Add_CheckedChanged({ Update-TabSet })
 
 # Textes indicatifs des champs vides et infobulles des champs qui n en avaient pas
 Set-Cue $txtLibRoot   (T 'Dossier de vos images disque'); $tip.SetToolTip($txtLibRoot, (T 'Dossier qui contient vos images disque (bouton à droite pour le choisir)'))   # 12.11 : repere raccourci (429 px pour un champ de 240 px : il etait coupe), son texte complet passe en infobulle
-Set-Cue $txtLibFilter (T 'Nom d''image à rechercher')
+Set-Cue $txtLibFilter (T 'Rechercher un jeu…')
 Set-Cue $txtWFile     (T 'Image à écrire : ADF, IPF, SCP, HFE, IMG... (bouton à droite)')
 Set-Cue $txtWTracks   (T 'vide = toutes les pistes')
 Set-Cue $txtWFakeIdx  (T 'vide = lecteur normal')
@@ -498,10 +498,11 @@ Set-Btn $btnLibDat     'Check'
 Set-Btn $btnLibDatClear 'Delete'    -IconOnly
 Set-Btn $btnLibFilter  'Search'     -IconOnly
 Set-Btn $btnLibReindex 'Sync'
+Set-Btn $btnLibFolder  'FolderOpen'
 Set-Btn $btnLibFast    'Save' 'primary'
 Set-Btn $btnLibSlow    'Save' 'primary'
-Set-Btn $btnLibOpen    'OpenFile'
-Set-Btn $btnLibExplore 'FolderOpen'
+Set-Btn $btnLibOpen    'OpenFile'   -IconOnly
+Set-Btn $btnLibExplore 'FolderOpen' -IconOnly
 Set-Btn $btnWFile      'FolderOpen' -IconOnly
 Set-Btn $btnWDiskdefs  'FolderOpen' -IconOnly
 Set-Btn $btnWrite      'Save' 'primary'

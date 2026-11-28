@@ -68,3 +68,28 @@ $script:I18n['Délais du lecteur'] = 'Drive delays'
 $script:I18n['Régler les délais que le Greaseweazle applique au lecteur. Réservé au mode expert.'] = 'Set the delays the Greaseweazle applies to the drive. Expert mode only.'
 $script:I18n['Lancer une commande gw écrite à la main. Réservé au mode expert.'] = 'Run a hand-written gw command. Expert mode only.'
 $script:I18n["Les options de l'écriture se règlent dans la page d'écriture, lien « Options avancées… »."] = 'The write options are set in the write page, "Advanced options…" link.'
+
+# Interface, lot B : Bibliotheque, liste des jeux en quatre affichages (510 : page ; 130 : Update-Library,
+# Update-LibFormatChoices, Update-LibLangChoices, Update-LibCountText ; 540 : invite de la recherche)
+$script:I18n['Rechercher un jeu…'] = 'Search for a game…'
+$script:I18n['Tous les formats'] = 'All formats'
+$script:I18n['Toutes les langues'] = 'All languages'
+$script:I18n['Affichage :'] = 'View:'
+$script:I18n['Grandes icônes'] = 'Large icons'
+$script:I18n['Petites icônes'] = 'Small icons'
+$script:I18n['Liste'] = 'List'
+$script:I18n['Détails'] = 'Details'
+$script:I18n['Dossiers'] = 'Folders'
+$script:I18n["Affichage de la Bibliothèque : les jeux en grandes icônes, en petites icônes, en liste ou avec leurs colonnes (Détails).`n« Dossiers » montre l'arborescence des dossiers, des fichiers et du contenu des archives ZIP."] = "Library view: the games as large icons, as small icons, as a list or with their columns (Details).`n""Folders"" shows the tree of folders, files and ZIP archive contents."
+$script:I18n['Jeu'] = 'Game'
+$script:I18n['Langues'] = 'Languages'
+$script:I18n['Dossier et options'] = 'Folder and options'
+$script:I18n["Montre ou masque le bandeau du dossier de la Bibliothèque : dossier des images, actualisation, index, liste de référence et options de la recherche."] = 'Shows or hides the Library folder strip: image folder, refresh, index, reference list and search options.'
+$script:I18n['Actualiser la Bibliothèque'] = 'Refresh the Library'
+$script:I18n["Recherche sur le nom des fichiers : plusieurs mots = tous requis (ex. : monkey 2 fr). La casse est ignorée ; la ponctuation compte : king quest trouve KingsQuest et King's Quest, kings ne trouve pas King's.`nCase « Aussi dans les dossiers » : les mots peuvent aussi être dans le nom des dossiers.`nRésultats au fil de la frappe une fois l'index construit. Vide = tous les jeux du dossier."] = "Search on file names: several words = all required (e.g. monkey 2 fr). Case is ignored; punctuation counts: king quest finds KingsQuest and King's Quest, kings does not find King's.`n""Also in folders"" box: the words may also be in folder names.`nResults as you type once the index is built. Empty = all the games of the folder."
+$script:I18n["Pour commencer :`r`n1. Choisissez le dossier de vos images (bouton « Dossier et options », puis le bouton au bout du champ « Dossier : »).`r`n2. Cherchez un jeu, ou parcourez la liste.`r`n3. Choisissez une disquette du jeu puis « Écriture rapide » ou « Écriture lente »."] = "To get started:`r`n1. Choose the folder of your images (""Folder and options"" button, then the button at the end of the ""Folder:"" field).`r`n2. Search for a game, or browse the list.`r`n3. Choose a disk of the game, then ""Fast write"" or ""Slow write""."
+$script:I18n['{0} jeu(x), {1} fichier(s)'] = '{0} game(s), {1} file(s)'
+$script:I18n['{0} jeu(x), {1} fichier(s) affiché(s), {2} masqué(s)'] = '{0} game(s), {1} file(s) shown, {2} hidden'
+$script:I18n['analyse des noms {0}/{1}'] = 'analysing names {0}/{1}'
+$script:I18n['{0} archive(s) ZIP non examinée(s) : précisez la recherche'] = '{0} ZIP archive(s) not examined: narrow the search'
+$script:I18n["{0} fichier(s) dont le nom correspond ; {1} analysé(s) ; {2} masqué(s) par les filtres ; {3} affiché(s), dans {4} jeu(x)."] = '{0} file(s) with a matching name; {1} analysed; {2} hidden by the filters; {3} shown, in {4} game(s).'

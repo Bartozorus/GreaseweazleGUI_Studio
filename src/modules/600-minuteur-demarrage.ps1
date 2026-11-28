@@ -171,8 +171,15 @@ $timer.Add_Tick({
         $script:LibSearchAt = $null
         if (Test-LibIndexReady $txtLibRoot.Text) { Update-Library }
     }
-    # 12.8 (lot 4a) : liste des resultats : travail differe (bloc INFO des IPF, disquettes manquantes) par tranches de 60 ms
-    if ($script:LibWork.Count -gt 0) { Step-LibWork }
+    # 12.8 (lot 4a) : travail differe de la Bibliotheque par tranches. 12.12 (lot B) : a chaque tour (200 ms), et seulement
+    # quand aucune operation ne tourne : vignettes des jeux affiches (30 ms), puis une tranche de l analyse des noms
+    # (80 ms) tant qu il en reste, sinon une tranche des lectures de fichiers (60 ms : bloc INFO des IPF, disquettes
+    # manquantes, liste de reference)
+    if (($script:LibCoverAsk.Count -gt 0 -or $script:LibWork.Count -gt 0 -or ($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length)) -and -not (Get-AppBusy)) {
+        if ($script:LibCoverAsk.Count -gt 0) { Step-LibCovers }
+        if ($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length) { Step-LibScanTick }
+        elseif ($script:LibWork.Count -gt 0) { Step-LibWork }
+    }
 })
 $timer.Start()
 # 12.12 (vitesse) : detecteur de blocage de la fenetre, pour savoir ou part le temps. Un minuteur de 250 ms mesure le

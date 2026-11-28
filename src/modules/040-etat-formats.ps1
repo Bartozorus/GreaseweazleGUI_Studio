@@ -3,7 +3,35 @@ $script:LibIndexing    = $false
 $script:LibSearchAt    = $null
 $script:LibPendingSearch = $false
 # 12.8 (lot 4a) : liste groupee des resultats, panneau de details, travail differe (bloc INFO des IPF, jeux incomplets)
-$script:LibListMode    = $false            # recherche saisie : liste des resultats ; sinon arborescence
+$script:LibListMode    = $false            # liste des jeux affichee (12.12 : selon l affichage choisi) ; sinon arborescence
+# 12.12 (interface, lot B) : liste des jeux en quatre affichages, arborescence dans l affichage « Dossiers »
+$script:LibView        = 'large'           # large, small, list, details (liste des jeux) ou tree (dossiers)
+$script:LibViewGames   = 'large'           # dernier affichage en liste de jeux (repris quand une recherche part de « Dossiers »)
+$script:LibGames       = @()               # jeux affiches, dans l ordre des titres (un jeu : les fichiers d un meme titre)
+$script:LibGameByKey   = @{}               # jeux par cle de titre
+$script:LibGameKeys    = New-Object System.Collections.Generic.List[string]   # cles de tri, dans l ordre de creation
+$script:LibGameList    = New-Object System.Collections.Generic.List[object]   # jeux, dans le meme ordre
+$script:LibGameCur     = $null             # jeu choisi : ses fichiers sont dans la liste du panneau de droite
+$script:LibGameDirty   = $false            # jeux ajoutes depuis le dernier affichage de la liste
+$script:LibGameColW    = 0                 # largeur de la colonne « Jeu » de l affichage « Details »
+$script:LibGameColUser = $false            # colonne « Jeu » reglee par l utilisateur : elle ne suit plus la largeur de la liste
+$script:LibScan        = $null             # analyse des noms par tranches : candidats, position, fiches analysees
+$script:LibScanShownAt = [datetime]::MinValue
+$script:LibResolved    = New-Object System.Collections.Generic.List[object]   # fiches masquees dont l etat vient d etre lu (« Originaux seulement »)
+$script:LibColsFor     = 0                 # largeur du panneau pour laquelle les colonnes de la liste des fichiers sont reglees
+$script:LibPendingAt   = [datetime]::MinValue
+$script:LibFilter      = $null             # filtres de la liste en cours (langue, copies modifiees, originaux)
+$script:LibWorkMax     = 2000              # archives ZIP examinees d office avec « Originaux seulement » : premiers resultats
+$script:LibWorkAsked   = @{}               # lectures de fichiers deja demandees pour la liste en cours
+$script:LibZipSkipped  = 0                 # archives ZIP laissees sans examen (au-dela de LibWorkMax)
+$script:LibCoverMax    = 240               # vignettes gardees ; au-dela, la moins recemment affichee est remplacee
+$script:LibCoverKeepMs = 3000              # ... sauf si elle vient d etre affichee (moins de 3 s) : le nouveau jeu garde alors son initiale
+$script:LibCoverInfo   = @{}               # vignette d un jeu, par cle de titre : chemin ('' : aucune) et place dans les listes d images
+$script:LibCoverSlots  = New-Object System.Collections.Generic.List[object]   # places : cle du jeu, dernier affichage
+$script:LibCoverAsk    = New-Object System.Collections.Generic.List[object]   # jeux affiches dont la vignette reste a chercher
+$script:LibCoverTick   = 0
+$script:LibTileCount   = 0                 # images fixes au debut des listes d images (initiales, document)
+$script:LibRootShown   = $false            # bandeau « Dossier et options » deplie
 $script:LibAll         = $null             # chemins relatifs retenus par la regle des mots, avant filtres et plafond
 $script:LibCand        = $null             # candidats de l index ou de la recherche de repli (Rel, Size, Kind)
 $script:LibRoot        = ''; $script:LibRootLeaf = ''
@@ -11,7 +39,6 @@ $script:LibCounts      = $null             # Total, Capped, Shown, Hidden de la 
 $script:LibRecCache    = @{}               # fiches analysees, par chemin relatif
 $script:LibIpfCache    = @{}               # bloc INFO lu, par chemin et taille
 $script:LibSetCache    = @{}               # disquettes manquantes, par jeu (SetId)
-$script:LibGroups      = @{}               # groupes de la liste, par cle de titre
 $script:LibSort        = @{ Col = -1; Desc = $false }
 $script:LibColTitles   = @()
 $script:LibColW        = @(); $script:LibColAuto = @{}   # FIX4B : largeurs de depart des colonnes, largeurs elargies par le tri
