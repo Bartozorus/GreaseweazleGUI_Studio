@@ -211,7 +211,9 @@ function Get-WritePlan {
     # 12.11 rc4 (R9) : verification de gw (Get-WriteVerifyPlan, sur le meme controle $cp : celle de Start-ImageWrite), apres
     # le segment du controle : si la phrase ne tient pas, la coupe le retire avant lui. Plan garde ($r.Verify) : etat et
     # infobulle de la case « Sans verification » et du champ « Essais » (Update-WVerifyUi)
-    $r.Verify = Get-WriteVerifyPlan $cp
+    # 12.12 rc9 : verification du contenu par l application a la place de celle de gw (Get-WriteContentPlan, 140), sur
+    # les memes entrees que Start-ImageWrite (effacement du controle, options de l ecriture)
+    $r.Verify = Get-WriteVerifyPlan $cp (Get-WriteContentPlan $img $slow $cp ([string]$ep.Check) $userTs (@(Get-CommonArgs) + @(Get-WriteFormatArgs)))
     # Image flux ecrite telle quelle (Test-RawFluxWrite, 140) : gw ne verifie que les pistes MasterTrack (tools/write.py),
     # jamais un flux brut, quels que soient la case « Sans verification » et le champ « Essais » : la ligne le dit
     $vseg = if (-not $r.Verify.NoVerify -and (Test-RawFluxWrite $img $fmt)) { (T 'sans vérification gw (image flux écrite telle quelle)') } else { Get-WriteVerifyText $r.Verify 'seg' }
@@ -263,6 +265,7 @@ function Get-WritePlanSig {
     if ($script:LevelShifts) { $ls = (@(@($script:LevelShifts.Keys) | Sort-Object | ForEach-Object { $x = $script:LevelShifts[$_]; if ($x) { "$_=$($x.Model)|$($x.Spec)|$(@($x.Values).Count)" } }) -join ';') }
     $rs = if ($script:Restore) { "1|$(if ($script:Restore.Saved) { $script:Restore.Saved.CalMode })" } else { '0' }
     $rs += "|$([bool]$script:LevelPostForce)"
+    $rs += "|$(if ($script:ContentOff) { $script:ContentOff.Count } else { 0 })"   # 12.12 rc9 : comparaison du contenu en defaut pendant la seance
     # 12.11 (version finale, R12) : marque choisie et mesures memorisees (facteur de la marque, Get-WriteFactorAdvice, 140)
     $km = New-Object System.Text.StringBuilder
     foreach ($m in @($script:ContentMeasures)) { if ($m) { [void]$km.Append("$($m.Drive)|$($m.Family)|$($m.Head)|$($m.Brand)|$($m.Etat)|$($m.Method)|$($m.K)|$($m.Date)|$($m.ContentCalc)|$($m.Calc);") } }
@@ -384,14 +387,16 @@ function Update-WLevelSpreadTip([string]$line) {
 }
 
 function Update-WVerifyUi($vp = $null) {
-    # 12.11 rc4 (R9) : case « Sans verification », libelle et champ « Essais » des options avancees, d apres la decision de
-    # l ecriture (Get-WriteVerifyPlan, 140). Decision de l utilisateur (rc4) : R9 retire, ByCheck toujours faux : case,
-    # libelle et champ toujours actifs, jamais grises par le controle de toutes les pistes, infobulles de 520 (garde laissee
-    # pour une ecriture qui serait de nouveau sans objet). Appel : Update-WritePlanUi ; affichage seulement
+    # Case « Sans verification », libelle et champ « Essais » des options avancees, d apres la decision de l ecriture
+    # (Get-WriteVerifyPlan, 140). 12.12 rc9 : quand la verification du contenu par l application remplace celle de gw
+    # (ByCheck) : case grisee, avec une infobulle qui le dit ; champ « Essais » et son libelle actifs (essais de gw de la
+    # passe qui reecrit une piste differente), infobulle accordee ; sinon actifs, infobulles de 520. Appel :
+    # Update-WritePlanUi ; affichage seulement
     if (-not $chkWNoVerify -or -not $numWRetries) { return }
     if ($null -eq $vp) { $vp = Get-WriteVerifyPlan }
     $on = -not [bool]$vp.ByCheck
-    foreach ($c in @($chkWNoVerify, $lblWRetries, $numWRetries)) { if ($c -and [bool]$c.Enabled -ne $on) { $c.Enabled = $on } }
+    if ($chkWNoVerify -and [bool]$chkWNoVerify.Enabled -ne $on) { $chkWNoVerify.Enabled = $on }
+    foreach ($c in @($lblWRetries, $numWRetries)) { if ($c -and -not [bool]$c.Enabled) { $c.Enabled = $true } }
     $t = Get-WriteVerifyText $vp 'tip'
     if ([string]$tip.GetToolTip($chkWNoVerify) -cne $t) { $tip.SetToolTip($chkWNoVerify, $t) }
     $t = Get-WriteVerifyText $vp 'tipn'

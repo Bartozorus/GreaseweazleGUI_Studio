@@ -338,19 +338,24 @@ $scP2 = @(
 # A), J seul : la ligne de la courbe croisee telle quelle en donne la raison (003107d7bbcb5f61 devient f35c14eaaf49f024),
 # T (commandes) inchangee. Avec -Before <export de 62b8ce2>, P1b releve ces deux ecarts voulus, plus S20 et W06,
 # artefacts de la consigne L12a ramenee a son texte d avant (P1b ne vaut sans artefact qu avec -Before d8d80d6)
+# 12.12 rc9 (adapte a dessein, verification du contenu par l application a la place de celle de gw) : ecritures lentes
+# avec le controle de toutes les pistes sur l image ADF des scenarios (pistes toutes sures) : S07, S10, S15, S16, S17,
+# S18, S28, W02, W03, W18 : commandes gw write et base du controle avec --no-verify, sans --retries (T) ; une ligne
+# « Verification du contenu par l application : ... » au journal (J). Releves compares avant et apres le lot : aucune
+# autre ligne ne change (hors ces options et cette ligne, les deux releves sont identiques)
 $plRef = @{
     S01 = 'e624a56728551b44/f6f818805418477f'; S02 = 'f40a6d209d3a2a39/e3b0c44298fc1c14'; S03 = '968e88fda3a51d8b/e3b0c44298fc1c14'; S04 = '23c1adced9b9ae13/e3b0c44298fc1c14'
-    S05 = '2cd3a03cd88b533c/5b814566e5ebaa3e'; S06 = 'f7728a08a4f467ef/bafd5731497abed4'; S07 = '582191f22046c9b1/e3c8c2f2a41f0391'; S08 = '968e88fda3a51d8b/84382efb09734831'
-    S09 = 'f40a6d209d3a2a39/e3b0c44298fc1c14'; S10 = '92a3341d42f81092/1634b78d65c527f7'; S11 = 'b7bf5f6845004cfa/f42f0a5eafa1c47a'; S12 = '7b68ef52a893307b/e086a6737fbfc731'
-    S13 = '0ff1729b6eb66c48/a7bb4bdeb3cdc1cb'; S14 = 'f1ce6b44d56f0d8b/6ff328e433b75cae'; S15 = '582191f22046c9b1/8f61a5a7ddbe748b'; S16 = '3523cf60b9ba0ae6/19da9c3fc1b061df'
-    S17 = '8a880c566d208a41/389d2fa657c4b469'; S18 = 'feaff7b1bfe8cd05/01c2e762a616aa39'; S19 = '4512b35f0a0fe8ea/85f77b15dba62aee'; S20 = '6d55d92b00395b21/42f903eeeb3050be'
+    S05 = '2cd3a03cd88b533c/5b814566e5ebaa3e'; S06 = 'f7728a08a4f467ef/bafd5731497abed4'; S07 = '4264e5a894649ae0/f04ebfa4c0808b08'; S08 = '968e88fda3a51d8b/84382efb09734831'
+    S09 = 'f40a6d209d3a2a39/e3b0c44298fc1c14'; S10 = 'da2ab98beb44b267/ff92a80a43c59a57'; S11 = 'b7bf5f6845004cfa/f42f0a5eafa1c47a'; S12 = '7b68ef52a893307b/e086a6737fbfc731'
+    S13 = '0ff1729b6eb66c48/a7bb4bdeb3cdc1cb'; S14 = 'f1ce6b44d56f0d8b/6ff328e433b75cae'; S15 = '4264e5a894649ae0/a7b4b0056a9d143b'; S16 = '6b8a641bfe821a31/d4d834aa61971a3f'
+    S17 = 'd27150aaff6556e3/b20e5e2c2b962b4d'; S18 = '91a7527881bf8cb8/825cdaa104ff4270'; S19 = '4512b35f0a0fe8ea/85f77b15dba62aee'; S20 = '6d55d92b00395b21/42f903eeeb3050be'
     S21 = '23c1adced9b9ae13/e3b0c44298fc1c14'; S22 = '2cd3a03cd88b533c/1a467b75756caa51'; S23 = '968e88fda3a51d8b/5b814566e5ebaa3e'; S24 = '4e59ff6e2740cda2/9878de4f89dfd731'
-    S25 = '063cf1106f68eb1e/80ef31cbde4c622b'; S26 = '2cd3a03cd88b533c/5b814566e5ebaa3e'; S27 = 'f7728a08a4f467ef/d879a545c51c9f65'; S28 = '582191f22046c9b1/bd374b7b4cea8134'
-    W01 = '4e59ff6e2740cda2/d91545fc0d919c4c'; W02 = '582191f22046c9b1/e6ee499cd7f76208'; W03 = '425749e6b9487375/e76c080455586978'; W04 = 'a450c9ef2015e382/82edac566160419d'
+    S25 = '063cf1106f68eb1e/80ef31cbde4c622b'; S26 = '2cd3a03cd88b533c/5b814566e5ebaa3e'; S27 = 'f7728a08a4f467ef/d879a545c51c9f65'; S28 = '4264e5a894649ae0/5e2da060ef7bc149'
+    W01 = '4e59ff6e2740cda2/d91545fc0d919c4c'; W02 = '4264e5a894649ae0/dc91fb96091c9252'; W03 = 'f837a40b96b449c3/6cbc3d2f24bf046a'; W04 = 'a450c9ef2015e382/82edac566160419d'
     W05 = '6a04d07d425ab285/8580e0c719eed7d4'; W06 = '6d55d92b00395b21/42f903eeeb3050be'; W07 = '6d55d92b00395b21/54ccdbaeb3d51156'; W08 = 'a44563feaafaef93/75c5cb21d5795c23'
     W09 = '987bf20fc91b5ea8/72a8a435aff7675d'; W10 = '2fa1cb915576554b/4cac8bbd5a99794b'; W11 = 'f0cb9b7c4d43e004/ab11bfe34801aca8'; W12 = 'c3f776a698bd39b8/45acba1492f3302e'
     W13 = 'a4536535963d9f2e/c6892cfe17a87002'; W14 = '05dbbd27c6d38abe/90659da571963047'; W15 = '9650771b5d762b87/441ec90c93b63b50'; W16 = 'e624a56728551b44/d91545fc0d919c4c'
-    W17 = '631ffd0518b95c25/e3b0c44298fc1c14'; W18 = '16775819cacfcd08/f35c14eaaf49f024'; W19 = '00c2c1d301a051bd/14c560e888fadc45'; W20 = '2c592b23d3f7552e/b1fcd512270daf7a'
+    W17 = '631ffd0518b95c25/e3b0c44298fc1c14'; W18 = '1cfe42640f288722/f57378d9b9f2c5c9'; W19 = '00c2c1d301a051bd/14c560e888fadc45'; W20 = '2c592b23d3f7552e/b1fcd512270daf7a'
     W21 = '6540067d6f40bfc7/3ced2d52945403b0'
     S29 = 'f7728a08a4f467ef/1668d9ade2f6b50f'; S30 = '6d55d92b00395b21/1f4b7b28e2112e12'; S31 = 'e165044055d3712d/49d2313f53684812'; S32 = '968e88fda3a51d8b/5b814566e5ebaa3e'
     W22 = 'f4bee6cfa440639f/75c5cb21d5795c23'; W23 = '9650771b5d762b87/d91545fc0d919c4c'; W24 = 'e6be3a723ef94bfe/e3b0c44298fc1c14'
@@ -425,7 +430,14 @@ function Test-PlAgree($r) {
     # 12.11 rc4 (R9) : verification de gw annoncee = options des commandes gw write (--no-verify ; sinon --retries=N)
     if ($write.Count -gt 0) {
         $nvW = (@($write | Where-Object { $_ -match ' --no-verify( |$)' }).Count -eq $write.Count)
-        $nvP = ($segs -contains (T 'sans vérification gw'))
+        # 12.12 rc9 : contenu verifie par l application : annonce si et seulement si les commandes portent --no-verify
+        # sans --retries (Get-WriteVerifyPlan, ByCheck), ecriture lente avec le controle
+        $bySeg = (T "contenu vérifié par l'application")
+        $byP = ($segs -contains $bySeg)
+        $byW = ($nvW -and @($write | Where-Object { $_ -match ' --retries=\d+' }).Count -eq 0)
+        if ($byP -ne $byW) { $bad += "contenu verifie par l application : commandes sans verification ni essais $byW, annonce $byP" }
+        if ($byP -and (-not $cw -or -not $r.Slow)) { $bad += "contenu verifie par l application annonce sans controle ou en ecriture rapide : phrase « $all »" }
+        $nvP = ($byP -or $segs -contains (T 'sans vérification gw'))
         if ($nvW -ne $nvP) { $bad += "verification de gw : commandes sans verification $nvW, annonce $nvP" }
         # Relecture du lot R9 : image flux ecrite telle quelle, commande sans --no-verify : gw ne verifie pas un flux brut
         # (tools/write.py de gw) ; la phrase le dit et n annonce aucune verification, bien que la commande porte --retries
@@ -496,12 +508,13 @@ foreach ($pr in $plRoots) {
             # 12.11 rc4 : segment de la verification de gw apres celui du controle (decision de l utilisateur : verification
             # gardee, « verification gw, 10 essai(s) au plus ») ; en francais, l exemple de la specification ne tient plus dans
             # ses trois lignes : la coupe retire ce segment descriptif, l infobulle donne la phrase entiere
+            # 12.12 rc9 : ecriture lente avec le controle (S02) : « contenu verifie par l application » a sa place
             @{ S01 = "Ce qui va se passer : Lecteur qui écrit : A ; effacement haute fréquence des pistes ; écriture des deux têtes ensemble ; contrôle de toutes les pistes, 3 passe(s) de réécriture au plus ; vérification gw, 10 essai(s) au plus."
                S02 = "Ce qui va se passer : Lecteur qui écrit : A ; effacement haute fréquence des pistes ; mesure de la disquette : sur l'image à écrire (environ 12 min) ; écriture tête 0 puis tête 1 ; contrôle de toutes les pistes, 3 passe(s) de réécriture au plus ; …"
-               TipS02 = "Ce qui va se passer : Lecteur qui écrit : A ; effacement haute fréquence des pistes ; mesure de la disquette : sur l'image à écrire (environ 12 min) ; écriture tête 0 puis tête 1 ; contrôle de toutes les pistes, 3 passe(s) de réécriture au plus ; vérification gw, 10 essai(s) au plus." }
+               TipS02 = "Ce qui va se passer : Lecteur qui écrit : A ; effacement haute fréquence des pistes ; mesure de la disquette : sur l'image à écrire (environ 12 min) ; écriture tête 0 puis tête 1 ; contrôle de toutes les pistes, 3 passe(s) de réécriture au plus ; contenu vérifié par l'application." }
         } else {
             @{ S01 = 'What will happen: Writing drive: A; high-frequency erase of the tracks; write of both heads together; full track check, up to 3 rewrite pass(es); gw verification, up to 10 retry(ies).'
-               S02 = 'What will happen: Writing drive: A; high-frequency erase of the tracks; disk measurement: on the image to write (about 12 min); write of head 0 then head 1; full track check, up to 3 rewrite pass(es); gw verification, up to 10 retry(ies).' }
+               S02 = 'What will happen: Writing drive: A; high-frequency erase of the tracks; disk measurement: on the image to write (about 12 min); write of head 0 then head 1; full track check, up to 3 rewrite pass(es); content verified by the application.' }
         }
         $p3 = @()
         foreach ($id in 'S01', 'S02') {

@@ -343,10 +343,14 @@ $eoL12a = @(@("« Préchauffer le lecteur avant l'écriture lente », dans les o
             @("Même réglage dans les options avancées de l'onglet Écriture", "Même réglage dans l'onglet Écriture"),
             @("champ « Durée du préchauffage », dans les options avancées de l'onglet Écriture.", "champ « Durée du préchauffage » de l'onglet Écriture."))
 function Get-EoL12aBack([string]$t) { foreach ($p in $eoL12a) { $t = $t.Replace($p[0], $p[1]) }; return $t }
+# 12.12 rc9 (adapte a dessein, verification du contenu par l application a la place de celle de gw) : configurations
+# d ecriture lente avec le controle de toutes les pistes sur l image ADF (E02, E13, E14, E15) : commandes gw write et base
+# du controle avec --no-verify, sans --retries, et une ligne « Verification du contenu par l application : ... » au
+# journal ; memes ecarts que ceux releves ligne a ligne pour logic-ecriture-plan
 $eoE2Ref = @{
-    E01 = '16d3111066cd4d90'; E02 = '55992ccd99bd50d0'; E03 = '4073def8561dde2c'; E04 = '42424f4776ffe227'; E05 = '59acdc1d2668f429'; E06 = 'ee528337abdcd909'
+    E01 = '16d3111066cd4d90'; E02 = '81aa3c9ea453bb44'; E03 = '4073def8561dde2c'; E04 = '42424f4776ffe227'; E05 = '59acdc1d2668f429'; E06 = 'ee528337abdcd909'
     E07 = 'efa50701388d6e4a'; E08 = 'cec1a0cc517f5c4c'; E09 = 'b827dfd7c6949649'; E10 = '076f444230598f93'; E11 = 'ccfd55129e25e5d4'; E12 = 'e18645e325c943cd'
-    E13 = 'bafdf60ae23065bb'; E14 = '16edf4cb821ec357'; E15 = '8d6b6f9ecdc1620d'; E16 = '0772ed9234fded8a'; E17 = 'd46b3e993da43f61'; E18 = 'cfb6924208d483d2'
+    E13 = '750c3dcf619b521d'; E14 = 'c420fa03b006d0b8'; E15 = '86a68f1cb2155fb4'; E16 = '0772ed9234fded8a'; E17 = 'd46b3e993da43f61'; E18 = 'cfb6924208d483d2'
 }
 function Get-EoSha([string]$s, [int]$n = 64) {
     $h = [System.Security.Cryptography.SHA256]::Create()

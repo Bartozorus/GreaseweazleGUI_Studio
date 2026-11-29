@@ -1,7 +1,8 @@
 ﻿param([string]$Wt = '', [string]$Wiki = '', [string]$Work = '', [switch]$Ci)
 . (Join-Path $PSScriptRoot 'commun.ps1')
 $Wt = Get-TestRoot $Wt
-# 12.12 : verification du contenu par l application, etape 1 (observation ; 170, 040).
+# 12.12 : verification du contenu par l application (170, 140, 040) : etape 1 (constat, rc2) et etape 2 (rc9 : la
+# comparaison decide pour les pistes sures, et remplace la verification de gw quand toutes les pistes ecrites le sont).
 #  K1 a K9  Compare-TrackContent sur des tours synthetiques (int[] en ns) : meme contenu a une autre vitesse et avec de la
 #           gigue ; un intervalle change ; une transition perdue ; autre contenu ; erreur de lecture d un seul tour ;
 #           ajout dans une zone de remplissage (vu dans un seul sens) ; ecarts de la zone de l index ignores ; cas non
@@ -14,8 +15,28 @@ $Wt = Get-TestRoot $Wt
 #           indisponible (code retour, attente depassee, fichier absent), second tour de la reference.
 #  W1       cablage (statique) : la reference est lancee avant les relectures, hors de Start-Gw et de la chaine ; les
 #           fonctions ajoutees n ecrivent ni l etat des pistes, ni les pistes faibles, ni la file des commandes.
+#  G1       Test-RefIndexGap : blanc de chaque cote de l index sur le tour de reference.
+#  G2       Get-ContentSureKeys : image ADF (format AmigaDOS de gw seulement) ; IPF factice ecrit par le test, avec ses
+#           descripteurs de blocs : piste ordinaire dont l index tombe dans le blanc de piste, et les cas ecartes
+#           (protection, nombre de blocs, piste longue, donnees trop pres de l index d un cote ou de l autre, blanc de
+#           piste inconnu, piste vide) ; autres images, --format, --diskdefs.
+#  G3       Get-WriteContentPlan : la verification du contenu remplace celle de gw pour l ecriture lente avec le
+#           controle dont toutes les pistes retenues sont sures ; chaque condition qui l empeche.
+#  D1 a D4  Set-ContentVerdicts, Get-ContentVerdict, Get-ContentCheckText et Set-ContentOff sur de vrais fichiers SCP :
+#           piste sure differente = critique ; piste reecrite relue identique ; piste sure que le flux ne confirme pas ;
+#           ecriture sans la verification de gw dont la comparaison fait defaut (pistes non comparees, reference non
+#           obtenue) : erreur du verdict, verification de gw gardee ensuite ; erreur de gw ; piste que le controle ne
+#           compte pas.
+#  D7, D8   ecriture sans la verification de gw sans comparaison lancee : erreur, verification de gw gardee ensuite ;
+#           arret du controle avec des pistes encore differentes : dit au journal (vraie Stop-WriteCheck).
+#  D5, D6   piste que gw a acceptee a sa reecriture (Rep.GwOk) : plus tenue pour differente ; plus de la moitie des
+#           pistes differentes sous garde-fou : verdict propre, la comparaison ne decide plus pour l image ensuite.
+#  G4       Get-GwVerifyBase : options d une passe reecrite avec la verification de gw.
+#  W2       cablage de l etape 2 (statique) : ordre dans Invoke-WriteCheckAnalysis, verdict, arret du controle, passe
+#           interrompue, lancement de la reference des le clic.
 # Fonctions reelles extraites par l arbre syntaxique, bloc C# ScpStats de 030 copie tel quel ; aucun gw, aucune fenetre.
-# Non couvert ici : gw convert lui-meme et la relecture d une vraie disquette (essais sur materiel).
+# Non couvert ici : gw convert lui-meme et la relecture d une vraie disquette (essais sur materiel) ; le deroulement des
+# passes de reecriture d une piste differente (logic-ecriture-verification, V7c).
 function Chk([string]$id, [bool]$ok, [string]$d) {
     $script:NChk++
     $v = 'conforme'; if (-not $ok) { $script:Fail++; $script:FailIds += $id; $v = 'NON CONFORME' }
@@ -43,7 +64,10 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-
     foreach ($fd in (Get-CcAst $f.FullName).FindAll({ param($x) $x -is $tFn }, $false)) { $all[$fd.Name] = $fd }
 }
 $new = @('Get-ContentRefArgs', 'Start-ContentRef', 'Get-ContentRef', 'Get-FluxTrimmed', 'Compare-TrackContent', 'Add-ContentCheck', 'Get-ContentCheckText')
-$load = @($new + @('Read-ScpTrackRevs', 'Get-ScpRevTable', 'Get-TSpecExtras', 'Get-TrackKeyOrder', 'Sort-TrackKeys', 'Format-TrackList', 'Format-CylList', 'Add-UiTiming'))
+# rc9 (etape 2) : fonctions ajoutees, et celles qu elles lisent (images, champ Pistes)
+$new2 = @('Test-ContentRefApplies', 'Get-ContentSureKeys', 'Test-RefIndexGap', 'Test-ContentOff', 'Set-ContentOff', 'Get-ContentDiffCounts', 'Set-ContentVerdicts', 'Get-ContentVerdict', 'Get-WriteContentPlan', 'Get-GwVerifyBase')
+$load = @($new + $new2 + @('Read-ScpTrackRevs', 'Get-ScpRevTable', 'Get-TSpecExtras', 'Get-TrackKeyOrder', 'Sort-TrackKeys', 'Format-TrackList', 'Format-CylList', 'Add-UiTiming',
+                           'Get-ImageTrackSet', 'Get-ImageCylinders', 'Get-IpfTrackInfo', 'Get-BE32', 'Get-TSpecSelection', 'Get-TSpecHeads', 'Test-TSpecKey'))
 $miss = @($load | Where-Object { -not $all.ContainsKey($_) })
 if ($miss.Count) { throw "fonctions introuvables : $($miss -join ', ')" }
 $cs = @((Get-CcAst (Join-Path $mods '030-csharp.ps1')).FindAll({ param($x) $x -is $tCmd -and $x.GetCommandName() -eq 'Add-Type' -and $x.Extent.Text -like '*class ScpStats*' }, $true))
@@ -52,7 +76,7 @@ $sb = New-Object System.Text.StringBuilder
 [void]$sb.AppendLine($cs[0].Extent.Text)
 foreach ($n in $load) { [void]$sb.AppendLine($all[$n].Extent.Text); [void]$sb.AppendLine('') }
 foreach ($st in (Get-CcAst (Join-Path $mods '040-etat-formats.ps1')).EndBlock.Statements) {
-    if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and $st.Left.Extent.Text -like '$script:ContentCheck*') { [void]$sb.AppendLine($st.Extent.Text) }
+    if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and ($st.Left.Extent.Text -like '$script:ContentCheck*' -or $st.Left.Extent.Text -like '$script:ContentSure*' -or $st.Left.Extent.Text -ceq '$script:ContentOff')) { [void]$sb.AppendLine($st.Extent.Text) }
 }
 $gen = Join-Path $here 'gen-controle-contenu.ps1'
 [System.IO.File]::WriteAllText($gen, $sb.ToString(), (New-Object System.Text.UTF8Encoding($true)))
@@ -274,10 +298,319 @@ $w1b = @($new | Where-Object {
     @($calls | Where-Object { @('Start-Gw', 'Invoke-NextChainStep', 'Stop-WriteCheck', 'Complete-WriteCheck', 'Reset-GwSequence', 'Start-RepPending', 'Add-RepReads') -contains $_ }).Count -gt 0 -or
     $code -match '\$script:Chain|\.Pending|\.Weak\b|\.Rewrites|\.State\[[^\]]+\]\s*=|\.Round\s*(=|\+\+)'
 })
-$w1c = @($all.Keys | Where-Object { $new -notcontains $_ -and $all[$_].Extent.Text -match '\.Content\.(Done|Skip|Why|Ref|Proc)|Get-ContentRef\b|Compare-TrackContent' })
-Chk 'W1' ($w1a -and $w1b.Count -eq 0 -and $w1c.Count -eq 0) "Start-WriteCheck lance la reference avant les relectures, Invoke-WriteCheckAnalysis compare, Complete-WriteCheck ecrit la ligne ($w1a) ; les $($new.Count) fonctions ajoutees n appellent ni Start-Gw ni la chaine et n ecrivent ni l etat des pistes, ni les pistes faibles, ni la file (en defaut : $(if ($w1b.Count) { $w1b -join ', ' } else { 'aucune' })) ; aucune autre fonction ne lit le resultat de la comparaison (en defaut : $(if ($w1c.Count) { $w1c -join ', ' } else { 'aucune' }))"
+# rc9 : Invoke-WriteCheckAnalysis pose la raison d une comparaison arretee (garde autour de l etat du contenu) ;
+# Stop-WriteCheck lit si une comparaison a eu lieu (controle abandonne sans la verification de gw)
+$w1c = @($all.Keys | Where-Object { $new -notcontains $_ -and $new2 -notcontains $_ -and @('Invoke-WriteCheckAnalysis', 'Stop-WriteCheck') -notcontains $_ -and $all[$_].Extent.Text -match '\.Content\.(Done|Skip|Why|Ref|Proc|Sure|Guard|Unsure)|Get-ContentRef\b|Compare-TrackContent' })
+Chk 'W1' ($w1a -and $w1b.Count -eq 0 -and $w1c.Count -eq 0) "Start-WriteCheck lance la reference avant les relectures, Invoke-WriteCheckAnalysis compare, Complete-WriteCheck ecrit la ligne ($w1a) ; les $($new.Count) fonctions ajoutees n appellent ni Start-Gw ni la chaine et n ecrivent ni l etat des pistes, ni les pistes faibles, ni la file (en defaut : $(if ($w1b.Count) { $w1b -join ', ' } else { 'aucune' })) ; hors du controle lui-meme (Invoke-WriteCheckAnalysis, Stop-WriteCheck) et de l etape 2, aucune autre fonction ne lit le resultat de la comparaison (en defaut : $(if ($w1c.Count) { $w1c -join ', ' } else { 'aucune' }))"
 
-foreach ($p in @($gen, $refFile, $rd0, $rd1, $bad)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
+# =====================================================================================================================
+'--- G. etape 2 : pistes sures, garde sur le flux, decision de la verification de gw'
+function New-CcGapRev([int]$nGapA, [int]$nGapB, [int]$nData = 4000, [int]$first = 1500, [int]$last = 2600) {
+    # tour de reference : premier intervalle coupe a l index, $nGapA intervalles de blanc (4 000 ns), des donnees, $nGapB
+    # intervalles de blanc, dernier intervalle coupe
+    $l = New-Object 'System.Collections.Generic.List[int]'
+    $l.Add($first)
+    for ($i = 0; $i -lt $nGapA; $i++) { $l.Add(4000) }
+    for ($i = 0; $i -lt $nData; $i++) { $l.Add($(if ($i % 3 -eq 0) { 6000 } elseif ($i % 3 -eq 1) { 4000 } else { 8000 })) }
+    for ($i = 0; $i -lt $nGapB; $i++) { $l.Add(4000) }
+    $l.Add($last)
+    return @{ Flux = [int[]]$l.ToArray(); DurNs = 0.0 }
+}
+$gap = [double]$script:ContentSureGapNs
+$g1 = [ordered]@{
+    'blanc de 1,6 ms de chaque cote' = (Test-RefIndexGap (New-CcGapRev 400 400) $gap)
+    'blanc de 1,5 ms juste' = (Test-RefIndexGap (New-CcGapRev 375 375) $gap)
+    'blanc de 1,2 ms apres l index' = (-not (Test-RefIndexGap (New-CcGapRev 300 400) $gap))
+    'blanc de 1,2 ms avant l index' = (-not (Test-RefIndexGap (New-CcGapRev 400 300) $gap))
+    'donnees des l index' = (-not (Test-RefIndexGap (New-CcGapRev 0 400) $gap))
+    'tour sans blanc' = (-not (Test-RefIndexGap $ref $gap))
+    'tour absent ou trop court' = (-not (Test-RefIndexGap $null $gap) -and -not (Test-RefIndexGap @{ Flux = [int[]]@(4000, 4000, 4000) } $gap) -and -not (Test-RefIndexGap @{ Flux = $null } $gap))
+}
+$gx = New-CcGapRev 400 400; $gx.Flux[200] = 6000
+$g1['intervalle de donnees dans le blanc'] = (-not (Test-RefIndexGap $gx $gap))
+$g1Bad = @($g1.Keys | Where-Object { -not $g1[$_] })
+Chk 'G1' ($g1Bad.Count -eq 0 -and $gap -eq 1500000) "garde sur le tour de reference : blanc (intervalles de deux cellules) de $([int]($gap / 1000)) us au moins apres l index et autant avant lui, premier et dernier intervalles (coupes a l index) non juges ; refus : blanc trop court d un cote ou de l autre, donnees des l index, intervalle de donnees dans le blanc, tour sans blanc, absent ou trop court ; ecarts : $(if ($g1Bad.Count) { $g1Bad -join ', ' } else { 'aucun' })"
+
+# Images factices : ADF de 901 120 octets ; IPF avec ses enregistrements IMGE et DATA (descripteurs de blocs)
+function Set-CcBE32([byte[]]$b, [int]$o, [int64]$v) { $b[$o] = [byte](($v -shr 24) -band 255); $b[$o + 1] = [byte](($v -shr 16) -band 255); $b[$o + 2] = [byte](($v -shr 8) -band 255); $b[$o + 3] = [byte]($v -band 255) }
+function New-CcIpf([string]$path, $tracks) {
+    # $tracks : @{ C ; H ; Den ; Bits ; Blocks ; Start ; Gap ; NoData } par piste. CAPS (12 octets), un IMGE (80) par piste,
+    # puis un DATA (28 + 32 par bloc + 16) par piste, sauf NoData : intervalle de 16 bits apres chaque bloc, Gap apres le dernier
+    $ms = New-Object System.IO.MemoryStream
+    $h = New-Object byte[] 12; [System.Text.Encoding]::ASCII.GetBytes('CAPS').CopyTo($h, 0); Set-CcBE32 $h 4 12; $ms.Write($h, 0, 12)
+    $i = 0
+    foreach ($t in @($tracks)) {
+        $i++
+        $r = New-Object byte[] 80; [System.Text.Encoding]::ASCII.GetBytes('IMGE').CopyTo($r, 0); Set-CcBE32 $r 4 80
+        Set-CcBE32 $r 12 ([int64]$t.C); Set-CcBE32 $r 16 ([int64]$t.H); Set-CcBE32 $r 20 ([int64]$t.Den); Set-CcBE32 $r 36 ([int64]$t.Start)
+        Set-CcBE32 $r 48 ([int64]$t.Bits); Set-CcBE32 $r 52 ([int64]$t.Blocks); Set-CcBE32 $r 64 ([int64]$i)
+        $ms.Write($r, 0, 80)
+    }
+    $i = 0
+    foreach ($t in @($tracks)) {
+        $i++
+        if ($t.NoData) { continue }
+        $n = [int]$t.Blocks; $sz = 32 * $n + 16
+        $r = New-Object byte[] (28 + $sz); [System.Text.Encoding]::ASCII.GetBytes('DATA').CopyTo($r, 0); Set-CcBE32 $r 4 28; Set-CcBE32 $r 12 ([int64]$sz); Set-CcBE32 $r 24 ([int64]$i)
+        for ($b = 0; $b -lt $n; $b++) { Set-CcBE32 $r (28 + 32 * $b) 8688; Set-CcBE32 $r (28 + 32 * $b + 4) $(if ($b -eq $n - 1) { [int64]$t.Gap } else { [int64]16 }) }
+        $ms.Write($r, 0, $r.Length)
+    }
+    [System.IO.File]::WriteAllBytes($path, $ms.ToArray()); $ms.Dispose()
+}
+function New-CcTrk([int]$c, [int]$hd, [int]$den = 2, [int]$bits = 100000, [int]$blocks = 11, [int]$start = 2300, [int]$tgap = 4400, [bool]$noData = $false) {
+    return @{ C = $c; H = $hd; Den = $den; Bits = $bits; Blocks = $blocks; Start = $start; Gap = $tgap; NoData = $noData }
+}
+$imgDir = Join-Path $here 'img'
+if (-not (Test-Path -LiteralPath $imgDir)) { [void](New-Item -ItemType Directory -Path $imgDir -Force) }
+$ccAdf = Join-Path $imgDir 'jeu.adf'; [System.IO.File]::WriteAllBytes($ccAdf, (New-Object byte[] 901120))
+$ccIpf = Join-Path $imgDir 'melange.ipf'
+New-CcIpf $ccIpf @(
+    (New-CcTrk 0 0),                                   # ordinaire, index dans le blanc de piste : sure
+    (New-CcTrk 0 1 3),                                 # densite 3 (protection)
+    (New-CcTrk 1 0 2 100000 12),                       # 12 blocs
+    (New-CcTrk 1 1 2 105000),                          # piste longue
+    (New-CcTrk 2 0 2 100000 11 300),                   # donnees 0,6 ms apres l index
+    (New-CcTrk 2 1 2 100000 11 4000 4400),             # blanc de piste 0,8 ms avant l index
+    (New-CcTrk 3 0 2 100000 11 2300 4400 $true),       # descripteurs de blocs absents : blanc de piste inconnu
+    (New-CcTrk 3 1 2 0 0 0 0 $true),                   # piste vide
+    (New-CcTrk 4 0 2 100000 11 750 1500),              # 1,5 ms juste, des deux cotes : sure
+    (New-CcTrk 4 1 2 101600),                          # plus longue piste admise : sure
+    (New-CcTrk 5 0 2 101601))                          # un bit de plus : longue
+$ccIpfOk = Join-Path $imgDir 'ordinaire.ipf'
+New-CcIpf $ccIpfOk @((New-CcTrk 0 0), (New-CcTrk 0 1), (New-CcTrk 1 0), (New-CcTrk 1 1))
+$ccScp = Join-Path $imgDir 'flux.scp'; [System.IO.File]::WriteAllBytes($ccScp, (New-Object byte[] 64))
+$script:FileMemo = $null
+$ti = Get-IpfTrackInfo $ccIpf
+$kS = { param($h) (@($h.Keys | Sort-Object) -join ',') }
+$sAdf = Get-ContentSureKeys $ccAdf @('write', '--drive=0')
+$sIpf = Get-ContentSureKeys $ccIpf @('write', '--drive=0', '--retries=10')
+$g2 = [ordered]@{
+    'IPF : debut des donnees et blanc de piste lus' = ($ti -and [int64]$ti['0.0'].Start -eq 2300 -and [int64]$ti['0.0'].Gap -eq 4400 -and [int64]$ti['3.0'].Gap -eq -1 -and [int64]$ti['0.0'].Blocks -eq 11 -and [int64]$ti['0.1'].Den -eq 3 -and -not $ti['0.0'].ContainsKey('Did'))
+    'ADF : toutes les pistes' = ($sAdf.Count -eq 160 -and $sAdf.ContainsKey('0.0') -and $sAdf.ContainsKey('79.1'))
+    'ADF, format AmigaDOS explicite' = ((Get-ContentSureKeys $ccAdf @('write', '--format=amiga.amigados')).Count -eq 160)
+    'ADF, autre format : aucune' = ((Get-ContentSureKeys $ccAdf @('write', '--format=ibm.720')).Count -eq 0)
+    'ADF, --diskdefs : aucune' = ((Get-ContentSureKeys $ccAdf @('write', '--format=amiga.amigados', '--diskdefs="d:\defs.cfg"')).Count -eq 0)
+    'IPF : pistes ordinaires dont l index tombe dans le blanc de piste' = ((& $kS $sIpf) -ceq '0.0,4.0,4.1')
+    'IPF, --format : aucune' = ((Get-ContentSureKeys $ccIpf @('write', '--format=amiga.amigados')).Count -eq 0)
+    'IPF aux pistes toutes ordinaires' = ((& $kS (Get-ContentSureKeys $ccIpfOk @('write'))) -ceq '0.0,0.1,1.0,1.1')
+    'flux SCP, image absente, sans image : aucune' = ((Get-ContentSureKeys $ccScp @('write')).Count -eq 0 -and (Get-ContentSureKeys (Join-Path $imgDir 'absente.ipf') @('write')).Count -eq 0 -and (Get-ContentSureKeys '' @('write')).Count -eq 0)
+}
+$g2Bad = @($g2.Keys | Where-Object { -not $g2[$_] })
+Chk 'G2' ($g2Bad.Count -eq 0 -and [int64]$script:ContentSureMaxBits -eq 101600) "pistes sures : image ADF au format AmigaDOS de gw (160 pistes ; aucune avec un autre --format ou --diskdefs) ; IPF : $(& $kS $sIpf) sur 11 pistes (ecartees : densite 3, 12 blocs, piste longue, donnees a 0,6 ms de l index, blanc de piste de 0,8 ms avant l index, blanc de piste inconnu, piste vide, un bit de trop) ; flux, image absente : aucune ; ecarts : $(if ($g2Bad.Count) { $g2Bad -join ', ' } else { 'aucun' })"
+
+# G3 : decision de la verification de gw
+$script:ScpStatsOk = $true; $script:Restore = $null; $script:ContentOff = @{}
+$cpOk = @{ Post = $true; Blocker = $null; Forced = $false }
+$opt = @('write', '--drive=0', '--erase-empty')
+$pl = { param($img, $slow, $cp, $em, $ts, $o) $x = Get-WriteContentPlan $img $slow $cp $em $ts $o; "$([bool]$x.On)/$($x.Sure)/$($x.N)" }
+$g3 = [ordered]@{
+    'ADF, ecriture lente, controle : remplacee' = ((& $pl $ccAdf $true $cpOk 'hfreq' '' $opt) -ceq 'True/160/160')
+    'champ Pistes c=0-39:h=0' = ((& $pl $ccAdf $true $cpOk 'hfreq' 'c=0-39:h=0' $opt) -ceq 'True/40/40')
+    'IPF aux pistes toutes ordinaires' = ((& $pl $ccIpfOk $true $cpOk 'hfreq' '' $opt) -ceq 'True/4/4')
+    'IPF dont une partie des pistes est sure : gardee' = ((& $pl $ccIpf $true $cpOk 'hfreq' '' $opt) -ceq 'False/3/10')
+    'IPF, champ Pistes limite a ses pistes sures' = ((& $pl $ccIpf $true $cpOk 'hfreq' 'c=4' $opt) -ceq 'True/2/2')
+    'ecriture rapide' = ((& $pl $ccAdf $false $cpOk 'hfreq' '' $opt) -ceq 'False/0/0')
+    'controle non demande' = ((& $pl $ccAdf $true @{ Post = $false; Blocker = $null } 'hfreq' '' $opt) -ceq 'False/0/0')
+    'controle non applicable' = ((& $pl $ccAdf $true @{ Post = $true; Blocker = 'haute densité' } 'hfreq' '' $opt) -ceq 'False/0/0')
+    'sans plan du controle' = ((& $pl $ccAdf $true $null 'hfreq' '' $opt) -ceq 'False/0/0')
+    'haute densite' = ((& $pl $ccAdf $true $cpOk 'pre' '' $opt) -ceq 'False/0/0')
+    'face retournee' = ((& $pl $ccAdf $true $cpOk 'hfreq' '' ($opt + '--reverse')) -ceq 'False/0/0')
+    'index simule' = ((& $pl $ccAdf $true $cpOk 'hfreq' '' ($opt + '--fake-index=300rpm')) -ceq 'False/0/0')
+    'hswap' = ((& $pl $ccAdf $true $cpOk 'hfreq' 'c=0-79:hswap' $opt) -ceq 'False/0/0')
+    'autre format' = ((& $pl $ccAdf $true $cpOk 'hfreq' '' ($opt + '--format=ibm.720')) -ceq 'False/0/160')
+    'flux SCP' = ((& $pl $ccScp $true $cpOk 'hfreq' '' $opt) -ceq 'False/0/0')
+}
+$script:ScpStatsOk = $false; $g3['module d analyse SCP absent'] = ((& $pl $ccAdf $true $cpOk 'hfreq' '' $opt) -ceq 'False/0/0'); $script:ScpStatsOk = $true
+$script:Restore = @{ Step = 1 }; $g3['restauration'] = ((& $pl $ccAdf $true $cpOk 'hfreq' '' $opt) -ceq 'False/0/0'); $script:Restore = $null
+$script:ContentCheckOn = $false; $g3['constante ContentCheckOn fausse'] = ((& $pl $ccAdf $true $cpOk 'hfreq' '' $opt) -ceq 'False/0/0'); $script:ContentCheckOn = $true
+$script:ContentOff = @{ '*' = $true }; $g3['comparaison en defaut pendant la seance, toute image'] = ((& $pl $ccAdf $true $cpOk 'hfreq' '' $opt) -ceq 'False/0/0')
+$script:ContentOff = @{}; $script:ContentOff[$ccAdf.ToLower()] = $true
+$g3['comparaison en defaut pour cette image seulement'] = ((& $pl $ccAdf $true $cpOk 'hfreq' '' $opt) -ceq 'False/0/0' -and (& $pl $ccIpfOk $true $cpOk 'hfreq' '' $opt) -ceq 'True/4/4' -and (Test-ContentOff $ccAdf.ToUpper()) -and -not (Test-ContentOff $ccIpfOk))
+$script:ContentOff = @{}
+$g3Bad = @($g3.Keys | Where-Object { -not $g3[$_] })
+Chk 'G3' ($g3Bad.Count -eq 0) "la verification du contenu remplace celle de gw : ecriture lente, controle de toutes les pistes applique, double densite, toutes les pistes retenues par le champ Pistes sures (ADF : 160 sur 160 ; IPF ordinaire : 4 sur 4 ; IPF melange : 3 sur 10, gardee) ; gardee : $(@($g3.Keys | Select-Object -Skip 5) -join ', ') ; ecarts : $(if ($g3Bad.Count) { $g3Bad -join ', ' } else { 'aucun' })"
+
+'--- D. etape 2 : etat du contenu des pistes et verdict, sur des fichiers SCP ecrits par le test'
+function Add-CcIndexGap([int[]]$cls, [int]$n = 450) { $c = [int[]]$cls.Clone(); for ($i = 0; $i -lt $n; $i++) { $c[$i] = 2; $c[$c.Length - 1 - $i] = 2 }; return , $c }
+$uA = Add-CcIndexGap (New-CcClasses $m); $uB = Add-CcIndexGap (New-CcClasses $m); $uD = Add-CcIndexGap (New-CcClasses $m); $uE = New-CcClasses $m; $uC = Add-CcIndexGap (New-CcClasses $m)
+$uBx = [int[]]$uB.Clone(); $uBx[9000] = if ($uBx[9000] -eq 4) { 2 } else { 4 }
+$ref2 = Join-Path $script:TempDir 'contenu-ref-etape2.scp'
+# reference : pistes 0.0 (0), 0.1 (1), 2.0 (4) avec le blanc de piste a l index ; 3.0 (6) sans blanc a l index
+Write-CcScp $ref2 @{ 0 = @((ConvertTo-CcRev25 $uA), (ConvertTo-CcRev25 $uA)); 1 = @((ConvertTo-CcRev25 $uB), (ConvertTo-CcRev25 $uB)); 4 = @((ConvertTo-CcRev25 $uD), (ConvertTo-CcRev25 $uD)); 6 = @((ConvertTo-CcRev25 $uE), (ConvertTo-CcRev25 $uE)) } 2
+$rd2 = Join-Path $script:TempDir 'check-etape2-r0.scp'
+# relecture : 0.0 identique, 0.1 avec un intervalle change, 1.0 (2) absente de la reference, 2.0 et 3.0 identiques
+$three = { param($c) @((ConvertTo-CcRev25 $c 1.01 150), (ConvertTo-CcRev25 $c 1.01 150), (ConvertTo-CcRev25 $c 1.01 150)) }
+Write-CcScp $rd2 @{ 0 = (& $three $uA); 1 = (& $three $uBx); 2 = (& $three $uC); 4 = (& $three $uD); 6 = (& $three $uE) } 3
+$rd3 = Join-Path $script:TempDir 'check-etape2-r1.scp'
+Write-CcScp $rd3 @{ 1 = (& $three $uB) } 3
+$keys2 = @('0.0', '0.1', '1.0', '2.0', '3.0')
+function New-CcRep2([bool]$by, $proc = $null) {
+    $r = New-CcRep @{ Image = $ccAdf; Scps = @($rd2); Ignore = $null }
+    foreach ($k in $keys2) { $r.State[$k] = @{ Cell = 2020.0; Missing = $false; Bad = $false; Level = 0 } }
+    $sure = @{}; foreach ($k in $keys2) { $sure[$k] = $true }
+    $r.Content = @{ Path = $ref2; Proc = $(if ($null -ne $proc) { $proc } else { New-CcProc }); Why = ''; Ref = $null; Done = @{}; Skip = @{}; Sure = $sure; Guard = @{}; Unsure = @{}; By = $by }
+    $r.ByContent = $by
+    return $r
+}
+$stOf = { param($r) (@($keys2 | ForEach-Object { "$_=$(if ($r.State[$_].Content) { $r.State[$_].Content } else { '-' })$($r.State[$_].Level)" }) -join ' ') }
+$tl = { param($a) Format-TrackList (Sort-TrackKeys @($a)) }
+
+# D1 : verification de gw gardee (By faux) : la piste sure differente devient critique ; rien d autre
+$r1d = New-CcRep2 $false
+Add-ContentCheck $r1d $keys2
+$df1 = @(Set-ContentVerdicts $r1d $keys2)
+$v1 = Get-ContentVerdict $r1d $false
+$t1d = Get-ContentCheckText $r1d
+$w1d = "Vérification du contenu : 4 piste(s) comparée(s) au flux que gw tire de l'image, 1 différente(s) : 0.1 ; 1 piste(s) non comparée(s). La comparaison décide pour 3 piste(s) ordinaire(s) ; pour 1 autre(s) piste(s), ce constat ne change ni l'état ni les réécritures."
+$wv1 = " ; contenu différent de l'image sur 1 piste(s) : 0.1  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette"
+Set-ContentOff $r1d
+Chk 'D1' (($df1 -join ',') -ceq '0.1' -and (& $stOf $r1d) -ceq '0.0=-0 0.1=diff2 1.0=-0 2.0=-0 3.0=-0' -and $r1d.Content.Unsure.ContainsKey('3.0') -and -not $r1d.Content.Sure.ContainsKey('3.0') -and $r1d.Content.Sure.ContainsKey('0.0') -and $t1d -ceq $w1d -and $v1.Text -ceq $wv1 -and $v1.Level -eq 3 -and $v1.Short -ceq "contenu différent de l'image sur 1 piste(s) : 0.1" -and $script:ContentOff.Count -eq 0) "piste sure dont le contenu differe de l image : critique ($(& $stOf $r1d)) ; piste 3.0 : pas de blanc a l index sur le flux de reference, elle n est plus sure, son constat ne change rien ; piste 1.0 absente de la reference : rien ; ligne : $t1d ; verdict : $($v1.Text) ; rien de memorise pour la suite"
+
+# D2 : passe de reecriture : la piste 0.1, relue identique, n est plus marquee ; le verdict n ajoute rien
+$r1d.State['0.1'] = @{ Cell = 2020.0; Missing = $false; Bad = $false; Level = 0 }
+$r1d.Scps = @($rd3); $r1d.Round = 1
+Add-ContentCheck $r1d @('0.1')
+$df2 = @(Set-ContentVerdicts $r1d @('0.1'))
+$v2 = Get-ContentVerdict $r1d $false
+$t2d = Get-ContentCheckText $r1d
+$w2d = "Vérification du contenu : 4 piste(s) comparée(s) au flux que gw tire de l'image, aucune différence ; 1 piste(s) non comparée(s). La comparaison décide pour 3 piste(s) ordinaire(s) ; pour 1 autre(s) piste(s), ce constat ne change ni l'état ni les réécritures."
+Chk 'D2' ($df2.Count -eq 0 -and (& $stOf $r1d) -ceq '0.0=-0 0.1=-0 1.0=-0 2.0=-0 3.0=-0' -and $v2.Text -ceq '' -and $v2.Level -eq 0 -and $t2d -ceq $w2d) "piste reecrite puis relue identique : plus d etat du contenu, verdict sans ajout ; ligne : $t2d"
+
+# D3 : ecriture sans la verification de gw (By) : pistes non comparees = erreur ; memorise pour l image
+$r3d = New-CcRep2 $true
+$r3d.Ignore = @{ '2.0' = $true }
+Add-ContentCheck $r3d $keys2
+$df3 = @(Set-ContentVerdicts $r3d $keys2)
+$v3 = Get-ContentVerdict $r3d $false
+$v3g = Get-ContentVerdict $r3d $true
+$wv3 = $wv1 + " ; contenu non vérifié sur 2 piste(s) : $(& $tl @('1.0', '3.0')), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"
+$script:ContentOff = @{}; Set-ContentOff $r3d
+$off3 = "$($script:ContentOff.Count)/$([bool](Test-ContentOff $ccAdf))/$([bool](Test-ContentOff $ccIpfOk))"
+# piste illisible (Bad) non comparee : deja critique, pas d etat « non verifie »
+$r3b = New-CcRep2 $true; $r3b.State['1.0'].Bad = $true; $r3b.State['1.0'].Level = 2
+Add-ContentCheck $r3b $keys2; [void](Set-ContentVerdicts $r3b $keys2)
+Chk 'D3' (($df3 -join ',') -ceq '0.1' -and (& $stOf $r3d) -ceq '0.0=-0 0.1=diff2 1.0=none0 2.0=-0 3.0=none0' -and $v3.Text -ceq $wv3 -and $v3.Level -eq 3 -and $v3g.Text -ceq '' -and $v3g.Level -eq 0 -and $off3 -ceq '1/True/False' -and -not $r3b.State['1.0'].Content) "ecriture sans la verification de gw : piste differente critique, pistes non comparees dites « non verifiees » ($(& $stOf $r3d)), sans changer leur niveau ; piste illisible non comparee : deja critique, rien de plus ; verdict : $($v3.Text) ; apres une erreur de gw : rien ; verification de gw gardee ensuite pour cette image seulement ($off3)"
+
+# D4 : reference non obtenue. Verification de gw gardee : constat seul, comme a l etape 1 ; sans elle : erreur, et la
+# verification de gw est gardee pour toute image ensuite
+$r4a = New-CcRep2 $false (New-CcProc 1); Add-ContentCheck $r4a $keys2; $df4a = @(Set-ContentVerdicts $r4a $keys2); $v4a = Get-ContentVerdict $r4a $false; $t4a = Get-ContentCheckText $r4a
+$script:ContentOff = @{}; Set-ContentOff $r4a; $off4a = $script:ContentOff.Count
+$r4b = New-CcRep2 $true (New-CcProc 1); Add-ContentCheck $r4b $keys2; $df4b = @(Set-ContentVerdicts $r4b $keys2); $v4b = Get-ContentVerdict $r4b $false; $t4b = Get-ContentCheckText $r4b
+Set-ContentOff $r4b; $off4b = "$($script:ContentOff.Count)/$([bool]$script:ContentOff.ContainsKey('*'))/$([bool](Test-ContentOff $ccIpfOk))"
+$script:ContentOff = @{}
+$wt4a = "Vérification du contenu (à l'essai) : non faite, gw convert a rendu le code 1. La vérification de gw et le contrôle n'en dépendent pas."
+$wt4b = "Vérification du contenu : non faite, gw convert a rendu le code 1. La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié."
+$wv4b = " ; contenu non vérifié (gw convert a rendu le code 1), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"
+Chk 'D4' ($df4a.Count -eq 0 -and $v4a.Text -ceq '' -and $t4a -ceq $wt4a -and $off4a -eq 0 -and $df4b.Count -eq 0 -and (& $stOf $r4b) -ceq '0.0=-0 0.1=-0 1.0=-0 2.0=-0 3.0=-0' -and $v4b.Text -ceq $wv4b -and $v4b.Level -eq 3 -and $v4b.Short -ceq 'contenu de la disquette non vérifié' -and $t4b -ceq $wt4b -and $off4b -ceq '1/True/True') "reference non obtenue : avec la verification de gw, constat seul ($t4a) ; sans elle, erreur du verdict ($($v4b.Text)) et verification de gw gardee ensuite pour toute image ($off4b)"
+
+# D5 : piste que la comparaison donne differente, mais que gw a acceptee a sa derniere reecriture (Rep.GwOk)
+$r5d = New-CcRep2 $true
+$r5d.GwOk = @{ '0.1' = $true }; $r5d.State['1.0'].Bad = $true; $r5d.State['1.0'].Level = 2; $r5d.Content.Sure.Remove('3.0')
+Add-ContentCheck $r5d $keys2
+$df5 = @(Set-ContentVerdicts $r5d $keys2)
+$v5 = Get-ContentVerdict $r5d $false
+$t5d = Get-ContentCheckText $r5d
+$w5d = "Vérification du contenu : 4 piste(s) comparée(s) au flux que gw tire de l'image, aucune différence ; 1 piste(s) non comparée(s) ; 1 piste(s) acceptée(s) par la vérification de gw à leur réécriture : 0.1. La comparaison décide pour 3 piste(s) ordinaire(s) ; pour 1 autre(s) piste(s), ce constat ne change ni l'état ni les réécritures."
+$dc5 = Get-ContentDiffCounts $r5d @('0.0', '0.1')
+Chk 'D5' ($df5.Count -eq 0 -and "$($r5d.State['0.1'].Content)/$($r5d.State['0.1'].Level)" -ceq 'gw/0' -and $t5d -ceq $w5d -and $v5.Text -clike " ; contenu non vérifié sur 1 piste(s) : 3.0, alors que*" -and $dc5 -clike '0.0 = 0, 0.1 = *' -and [int]$r5d.Content.Done['0.1'] -ge 1) "piste differente pour la comparaison mais acceptee par gw a sa reecriture : etat « gw », niveau inchange, hors des pistes differentes ; ligne : $t5d ; blocs au journal : $dc5"
+
+# D6 : plus de la moitie des pistes differentes sous garde-fou : verdict propre ; la comparaison ne decide plus pour l image
+$r6d = New-CcRep2 $false
+foreach ($k in '0.0', '0.1', '1.0') { $r6d.State[$k].Content = 'diff'; $r6d.State[$k].Level = 2 }
+$r6d.Safety = $true
+$v6 = Get-ContentVerdict $r6d $false
+$w6 = " ; contenu différent de l'image sur 3 piste(s) sur 5 : la comparaison de l'application ne convient sans doute pas à cette image  ->  réécrivez l'image : la vérification de gw sera gardée et la comparaison ne décidera plus pour elle"
+$script:ContentOff = @{}; Set-ContentOff $r6d
+$off6 = "$($script:ContentOff.Count)/$([bool](Test-ContentOff $ccAdf))"
+$rsOff = New-CcRep @{ Image = $ccAdf }; Start-ContentRef $rsOff; $sureOff = $rsOff.Content.Sure.Count
+$script:ContentOff = @{}
+$rsOn = New-CcRep @{ Image = $ccAdf }; Start-ContentRef $rsOn; $sureOn = $rsOn.Content.Sure.Count
+$r6e = New-CcRep2 $false; foreach ($k in '0.0', '0.1') { $r6e.State[$k].Content = 'diff' }; $r6e.Safety = $true; Set-ContentOff $r6e; $off6e = $script:ContentOff.Count
+$r6f = New-CcRep2 $false; foreach ($k in '0.0', '0.1', '1.0') { $r6f.State[$k].Content = 'diff' }; Set-ContentOff $r6f; $off6f = $script:ContentOff.Count
+Chk 'D6' ($v6.Text -ceq $w6 -and $v6.Level -eq 3 -and $v6.Short -ceq "contenu différent de l'image sur 3 piste(s) sur 5" -and $off6 -ceq '1/True' -and $sureOff -eq 0 -and $sureOn -eq 160 -and $off6e -eq 0 -and $off6f -eq 0) "plus de la moitie des pistes differentes sous garde-fou (3 sur 5) : verdict : $($v6.Text) ; la comparaison ne decide plus pour cette image pendant la seance ($off6 ; pistes sures au lancement suivant : $sureOff, contre $sureOn sans cela) ; 2 sur 5, ou sans garde-fou : rien de memorise ($off6e, $off6f)"
+
+# G4 : options d une passe du controle reecrite avec la verification de gw
+$g4 = [ordered]@{
+    '--no-verify remplace par --retries, a sa place' = ((@(Get-GwVerifyBase @('write', '--drive=A', '--erase-empty', '--no-verify', '--format=amiga.amigados') 7) -join ' ') -ceq 'write --drive=A --erase-empty --retries=7 --format=amiga.amigados')
+    '--no-verify retire, --retries garde' = ((@(Get-GwVerifyBase @('write', '--no-verify', '--retries=4', '--precomp', '0=1') 7) -join ' ') -ceq 'write --retries=4 --precomp 0=1')
+    'verification deja demandee : inchangee' = ((@(Get-GwVerifyBase @('write', '--retries=10', '--pre-erase') 7) -join ' ') -ceq 'write --retries=10 --pre-erase')
+    'zero essai' = ((@(Get-GwVerifyBase @('write', '--no-verify') 0) -join ' ') -ceq 'write --retries=0')
+}
+$g4Bad = @($g4.Keys | Where-Object { -not $g4[$_] })
+Chk 'G4' ($g4Bad.Count -eq 0) "passe reecrite avec la verification de gw : --no-verify retire de la base de l ecriture, --retries garde s il y est, sinon pose a sa place avec les essais du champ ; ecarts : $(if ($g4Bad.Count) { $g4Bad -join ', ' } else { 'aucun' })"
+
+# D7 : ecriture sans la verification de gw, comparaison non lancee (Rep.Content absent) : erreur, et la verification de gw
+# est gardee ensuite pour toute image ; avec la verification de gw : rien
+$r7a = New-CcRep @{ Image = $ccAdf; ByContent = $true }; $r7a.Content = $null
+$v7a = Get-ContentVerdict $r7a $false; $v7g = Get-ContentVerdict $r7a $true
+$script:ContentOff = @{}; Set-ContentOff $r7a; $off7 = "$($script:ContentOff.Count)/$([bool]$script:ContentOff.ContainsKey('*'))"
+$r7b = New-CcRep @{ Image = $ccAdf; ByContent = $false }; $r7b.Content = $null
+$v7b = Get-ContentVerdict $r7b $false
+$script:ContentOff = @{}; Set-ContentOff $r7b; $off7b = $script:ContentOff.Count; $script:ContentOff = @{}
+$w7 = " ; contenu non vérifié (comparaison non lancée), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"
+Chk 'D7' ($v7a.Text -ceq $w7 -and $v7a.Level -eq 3 -and $v7a.Short -ceq 'contenu de la disquette non vérifié' -and $v7g.Text -ceq '' -and $off7 -ceq '1/True' -and $v7b.Text -ceq '' -and $v7b.Level -eq 0 -and $off7b -eq 0) "ecriture sans la verification de gw, comparaison non lancee : verdict d erreur ($($v7a.Text)), verification de gw gardee ensuite pour toute image ($off7) ; apres une erreur de gw, ou avec la verification de gw : rien"
+
+# D8 : arret du controle (vraie Stop-WriteCheck, bouchons autour) : pistes encore differentes dites ; ecriture sans la
+# verification de gw arretee avant toute comparaison : dit
+$stopFn = $all['Stop-WriteCheck'].Extent.Text
+$gen8 = Join-Path $here 'gen-arret.ps1'
+[System.IO.File]::WriteAllText($gen8, $stopFn, (New-Object System.Text.UTF8Encoding($true)))
+function Exit-CheckTab { }
+function Set-WCalVerdict($t, $i) { }
+function Complete-TargetWriteMemory($ok, $rep = $null) { }
+function Set-QualityStale($w) { }
+function Update-RepPartial { }
+function Complete-WriteCheck([switch]$GwError) { }
+. $gen8
+$script:EraseLog = $null
+$script:RLog.Clear()
+$script:Rep = New-CcRep2 $true
+$script:Rep.State['0.1'].Content = 'diff'; $script:Rep.State['2.0'].Content = 'diff'; $script:Rep.Content.Done['0.1'] = 3
+Stop-WriteCheck
+$l8a = @($script:RLog)
+$script:RLog.Clear()
+$script:Rep = New-CcRep2 $true
+Stop-WriteCheck
+$l8b = @($script:RLog)
+$script:RLog.Clear()
+$script:Rep = New-CcRep2 $false
+Stop-WriteCheck
+$l8c = @($script:RLog)
+$want8a = @('Contrôle après écriture interrompu.', "Contrôle interrompu : le contenu de 2 piste(s) diffère encore de l'image : $(& $tl @('0.1', '2.0')). Réécrivez l'image.")
+$want8b = @('Contrôle après écriture interrompu.', "La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image.")
+Chk 'D8' (($l8a -join ' | ') -ceq ($want8a -join ' | ') -and ($l8b -join ' | ') -ceq ($want8b -join ' | ') -and ($l8c -join ' | ') -ceq 'Contrôle après écriture interrompu.' -and $null -eq $script:Rep) "arret du controle : pistes encore differentes dites ($($l8a[-1])) ; ecriture sans la verification de gw arretee avant toute comparaison : $($l8b[-1]) ; avec la verification de gw et rien de different : la ligne d arret seule"
+if (Test-Path -LiteralPath $gen8) { Remove-Item -LiteralPath $gen8 -Force }
+
+'--- W2. cablage de l etape 2'
+$siw = $all['Start-ImageWrite'].Extent.Text; $stw = $all['Stop-WriteCheck'].Extent.Text; $urp = $all['Update-RepPartial'].Extent.Text; $swt = $all['Show-WriteCheckTable'].Extent.Text
+$ia = $iwa.IndexOf('Add-ContentCheck $rep $expected'); $ib = $iwa.IndexOf('try { $cdiff = @(Set-ContentVerdicts $rep $expected) }'); $ic = $iwa.IndexOf('if ($m.Bad -or $m.Level -ge 2) { $crit += $k }')
+$ja = $cwc.IndexOf('$cv = Get-ContentVerdict $rep ([bool]$GwError)'); $jb = $cwc.IndexOf('$stx = Get-TargetStrictText $rep ([bool]$GwError)')
+$ka = $siw.IndexOf('$script:Rep.ByContent = [bool]$vp.ByCheck'); $kb = $siw.IndexOf('try { Start-ContentRef $script:Rep } catch { $script:Rep.Content = $null }'); $kc = $siw.IndexOf('$script:Chain.Enqueue({ Start-WriteCheck })')
+$w2 = [ordered]@{
+    'analyse : comparaison, etat du contenu, puis classement' = ($ia -gt 0 -and $ib -gt $ia -and $ic -gt $ib)
+    'garde-fou : les pistes differentes comptent' = $iwa.Contains("`$s.Bad -or [string]`$s.Content -ceq 'diff' -or (Get-HealthLevel")
+    'verdict : contenu avant le critere renforce, niveau releve, bilan court' = ($ja -gt 0 -and $jb -gt $ja -and $cwc.Contains('if ($cv.Text) { $txt += $cv.Text; if ([int]$cv.Level -gt $lvl) { $lvl = [int]$cv.Level } }') -and $cwc.Contains('if ($cv.Short) { $short = [string]$cv.Short }') -and $cwc.Contains('if (-not $GwError) { Set-ContentOff $rep }'))
+    'controle abandonne avant toute comparaison, sans la verification de gw : dit' = ($stw.Contains('if ($rep.ByContent -and (-not $rep.Content -or $rep.Content.Done.Count -eq 0)) { Append-Log (T "La vérification de gw n''était pas demandée pour cette écriture : le contenu de la disquette n''est pas vérifié. Réécrivez l''image.") }'.Replace("''", "'")))
+    'passe d une piste differente : reecrite avec la verification de gw, accord garde pour la derniere reecriture' = ($iwa.Contains('$wbase = @(Get-GwVerifyBase $wbase ([int]$rep.GwRetries))') -and $iwa.Contains('$rep.PassGw = $true') -and $iwa.Contains('foreach ($k in @($rep.Weak)) { if ($rep.PassGw) { $rep.GwOk[[string]$k] = $true } else { $rep.GwOk.Remove([string]$k) } }') -and $iwa.IndexOf('$rep.PassGw = $false') -lt $iwa.IndexOf('Add-ContentCheck $rep $expected') -and $siw.Contains('$script:Rep.GwRetries = [int]$vp.Retries'))
+    'etat du contenu sous garde : une erreur arrete la comparaison, pas le controle' = $iwa.Contains('try { $cdiff = @(Set-ContentVerdicts $rep $expected) } catch { if ($rep.Content) { $rep.Content.Why = "$($_.Exception.Message)" } }')
+    'passe interrompue : la piste differente reste critique' = $urp.Contains("if (`$rep.State[`$k] -and [string]`$rep.State[`$k].Content -ceq 'diff') { `$mm.Content = 'diff'; if ([int]`$mm.Level -lt 2) { `$mm.Level = 2 } }")
+    'tableau : etat du contenu a la suite de l etat' = ($swt.Contains("if ([string]`$m.Content -ceq 'diff') { `$mark += (T `", contenu différent de l'image`") }") -and $swt.Contains("elseif ([string]`$m.Content -ceq 'none') { `$mark += (T ', contenu non vérifié') }") -and $swt.Contains("elseif ([string]`$m.Content -ceq 'gw') { `$mark += (T ', contenu accepté par la vérification de gw') }"))
+    'ecriture : reference lancee des le clic, avant la chaine' = ($ka -gt 0 -and $kb -gt $ka -and $kc -gt $kb)
+    'debut du controle : reference seulement si elle n est pas lancee' = $swc.Contains('if (-not $rep.Content) { Start-ContentRef $rep }')
+}
+# aucune fonction de l etape 2 ne lance gw ni ne touche a la chaine, aux pistes faibles ou a la file ; seule
+# Set-ContentVerdicts ecrit l etat d une piste (Content, Level)
+$w2b = @($new2 | Where-Object {
+    $fd = $all[$_]
+    $calls = @($fd.Body.FindAll({ param($x) $x -is $tCmd }, $true) | ForEach-Object { [string]$_.GetCommandName() })
+    $code = (@($fd.Extent.Text -split "`r?`n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n")
+    @($calls | Where-Object { @('Start-Gw', 'Invoke-NextChainStep', 'Stop-WriteCheck', 'Complete-WriteCheck', 'Reset-GwSequence', 'Start-RepPending', 'Add-RepReads', 'Append-Log') -contains $_ }).Count -gt 0 -or
+    $code -match '\$script:Chain|\.Pending|\.Weak\b|\.Rewrites|\.State\[[^\]]+\]\s*=|\.Round\s*(=|\+\+)' -or ($_ -cne 'Set-ContentVerdicts' -and $code -match '\$m+\.(Level|Content)\s*=|\.State\[[^\]]+\]\.(Level|Content)\s*=')
+})
+$w2Bad = @($w2.Keys | Where-Object { -not $w2[$_] })
+Chk 'W2' ($w2Bad.Count -eq 0 -and $w2b.Count -eq 0) "etape 2 : Invoke-WriteCheckAnalysis compare, pose l etat du contenu puis classe les pistes ; garde-fou ; verdict complete avant le critere renforce ; controle abandonne et passe interrompue ; tableau ; reference lancee des le clic ; les $($new2.Count) fonctions ajoutees ne lancent pas gw, n ecrivent ni journal, ni pistes faibles, ni file, et seule Set-ContentVerdicts ecrit l etat d une piste (en defaut : $(if ($w2b.Count) { $w2b -join ', ' } else { 'aucune' })) ; ecarts : $(if ($w2Bad.Count) { $w2Bad -join ', ' } else { 'aucun' })"
+
+foreach ($p in @($gen, $refFile, $rd0, $rd1, $bad, $ref2, $rd2, $rd3, $ccAdf, $ccIpf, $ccIpfOk, $ccScp)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
 $nk = if ($script:Fail) { ' ; NON CONFORMES : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-controle-contenu : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"
 if ($script:Fail) { exit 1 }

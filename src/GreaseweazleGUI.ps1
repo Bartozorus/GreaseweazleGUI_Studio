@@ -2269,6 +2269,34 @@ $script:I18n['{0}/{1} pistes saines, disquette déconseillée pour le lecteur ci
 # rc9 : mode expert, nettoyage du dossier temporaire
 $script:I18n["Décoché : les pages « Délais » et « Commande libre » ne sont pas proposées.`nCoché : toutes les pages le sont."] = "Unchecked: the `"Delays`" and `"Free command`" pages are not offered.`nChecked: all pages are."
 $script:I18n["Dossier temporaire : {0} dossier(s) d'archives extraites lors de séances précédentes supprimé(s)."] = 'Temporary folder: {0} folder(s) of archives extracted during previous sessions deleted.'
+# rc9 : verification du contenu par l application, etape 2 (170, 140)
+$script:I18n["Vérification du contenu : le contenu de {0} piste(s) diffère de l'image, piste(s) traitée(s) comme critique(s) : {1} (blocs différents : {2})"] = 'Content verification: the content of {0} track(s) differs from the image, track(s) treated as critical: {1} (different blocks: {2})'
+$script:I18n['fichier de référence occupé'] = 'reference file in use'
+$script:I18n["Vérification du contenu : non faite, {0}. La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié."] = 'Content verification: not done, {0}. The gw verification was not requested for this write: the content of the disk is not verified.'
+$script:I18n[" La comparaison décide pour {0} piste(s) ordinaire(s) ; pour {1} autre(s) piste(s), ce constat ne change ni l'état ni les réécritures."] = ' The comparison decides for {0} ordinary track(s); for {1} other track(s), this finding changes neither the state nor the rewrites.'
+$script:I18n["Vérification du contenu : {0} piste(s) comparée(s) au flux que gw tire de l'image, aucune différence{1}."] = 'Content verification: {0} track(s) compared with the flux gw derives from the image, no difference{1}.'
+$script:I18n["Vérification du contenu : {0} piste(s) comparée(s) au flux que gw tire de l'image, {1} différente(s) : {2}{3}."] = 'Content verification: {0} track(s) compared with the flux gw derives from the image, {1} different: {2}{3}.'
+$script:I18n[" ; contenu non vérifié ({0}), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"] = ' ; content not verified ({0}), although the gw verification was not requested  ->  write the image again: the gw verification will be kept'
+$script:I18n['contenu de la disquette non vérifié'] = 'content of the disk not verified'
+$script:I18n[" ; contenu différent de l'image sur {0} piste(s) : {1}  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette"] = ' ; content different from the image on {0} track(s): {1}  ->  do not use this disk as it is, write the image to another disk'
+$script:I18n["contenu différent de l'image sur {0} piste(s) : {1}"] = 'content different from the image on {0} track(s): {1}'
+$script:I18n[" ; contenu non vérifié sur {0} piste(s) : {1}, alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"] = ' ; content not verified on {0} track(s): {1}, although the gw verification was not requested  ->  write the image again: the gw verification will be kept'
+$script:I18n['contenu non vérifié sur {0} piste(s)'] = 'content not verified on {0} track(s)'
+$script:I18n[", contenu différent de l'image"] = ', content different from the image'
+$script:I18n[', contenu non vérifié'] = ', content not verified'
+$script:I18n["La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image."] = 'The gw verification was not requested for this write: the content of the disk is not verified. Write the image again.'
+$script:I18n["contenu vérifié par l'application"] = 'content verified by the application'
+$script:I18n["Vérification du contenu par l'application : chaque piste relue par le contrôle est comparée à l'image ; une piste différente est réécrite avec la vérification de gw, qui tranche. L'écriture elle-même se fait sans la vérification de gw (--no-verify), qui ferait double emploi."] = 'Content verification by the application: each track read back by the check is compared with the image; a different track is rewritten with the gw verification, which decides. The write itself is done without the gw verification (--no-verify), which would duplicate it.'
+$script:I18n["Pour cette écriture : essais de gw quand le contrôle réécrit, avec la vérification de gw, une piste dont le contenu diffère de l'image."] = 'For this write: gw retries when the check rewrites, with the gw verification, a track whose content differs from the image.'
+$script:I18n["Sans objet pour cette écriture : le contrôle de toutes les pistes compare le contenu de chaque piste à l'image ; la vérification de gw ne sert qu'à réécrire une piste qui diffère."] = 'Not applicable to this write: the check of all tracks compares the content of each track with the image; the gw verification is only used to rewrite a track that differs.'
+$script:I18n["Vérification du contenu : {0} piste(s) que la comparaison donne encore différente(s) ont été acceptée(s) par la vérification de gw à leur réécriture : {1}. Leur contenu est tenu pour bon (raccord d'écriture hors de la zone de l'index, probablement)."] = 'Content verification: {0} track(s) that the comparison still finds different were accepted by the gw verification when rewritten: {1}. Their content is considered good (write splice outside the index zone, probably).'
+$script:I18n["Vérification du contenu : passe {0}/{1} réécrite avec la vérification de gw, qui tranche pour {2} piste(s) dont le contenu diffère de l'image : {3}"] = 'Content verification: pass {0}/{1} rewritten with the gw verification, which decides for {2} track(s) whose content differs from the image: {3}'
+$script:I18n[' ; {0} piste(s) acceptée(s) par la vérification de gw à leur réécriture : {1}'] = ' ; {0} track(s) accepted by the gw verification when rewritten: {1}'
+$script:I18n[" ; contenu différent de l'image sur {0} piste(s) sur {1} : la comparaison de l'application ne convient sans doute pas à cette image  ->  réécrivez l'image : la vérification de gw sera gardée et la comparaison ne décidera plus pour elle"] = ' ; content different from the image on {0} track(s) out of {1}: the comparison by the application probably does not suit this image  ->  write the image again: the gw verification will be kept and the comparison will no longer decide for it'
+$script:I18n["contenu différent de l'image sur {0} piste(s) sur {1}"] = 'content different from the image on {0} track(s) out of {1}'
+$script:I18n[', contenu accepté par la vérification de gw'] = ', content accepted by the gw verification'
+$script:I18n[" ; contenu non vérifié (comparaison non lancée), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"] = ' ; content not verified (comparison not started), although the gw verification was not requested  ->  write the image again: the gw verification will be kept'
+$script:I18n["Contrôle interrompu : le contenu de {0} piste(s) diffère encore de l'image : {1}. Réécrivez l'image."] = 'Check interrupted: the content of {0} track(s) still differs from the image: {1}. Write the image again.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -4375,14 +4403,23 @@ $script:AlignRefLabel = ''
 $script:ScpIdxZoneNs = 1000000
 $script:ScpIdxClusterNs = 60000
 $script:ScpIdxClusterMax = 12
-# 12.12 : verification du contenu par l application, a l essai (170 : Start-ContentRef, Add-ContentCheck) : flux de
+# 12.12 : verification du contenu par l application (170 : Start-ContentRef, Add-ContentCheck) : flux de
 # reference de l image ecrite, produit par gw convert, compare aux relectures du controle par blocs (ScpStats.Instability
 # a deux tours, 030), dans les deux sens, hors de la zone de l index (ContentCheckZoneNs a chaque bout du tour) ; gw
-# convert est attendu ContentCheckWaitMs au plus a la premiere analyse. ContentCheckOn faux : rien n est lance. Une
-# ligne de journal seulement : ni l etat des pistes, ni les reecritures, ni la verification de gw n en dependent
+# convert est attendu ContentCheckWaitMs au plus a la premiere analyse. ContentCheckOn faux : rien n est lance.
+# rc9 (etape 2) : la comparaison decide pour les pistes « sures » (Get-ContentSureKeys, 170) : celles dont la zone de
+# l index, que la comparaison ecarte, ne porte que le blanc de piste, ContentSureGapNs au moins de chaque cote (image
+# ADF ; piste ordinaire d un IPF : 11 blocs, densite 2, ContentSureMaxBits au plus). Une piste sure dont le contenu
+# differe de l image est critique et reecrite ; quand toutes les pistes ecrites sont sures, la verification de gw
+# n est pas demandee (Get-WriteContentPlan, 140). Autres pistes : une ligne de journal seulement, comme a l etape 1.
+# ContentOff : images ('*' : toutes) pour lesquelles la comparaison a fait defaut pendant la seance, alors que la
+# verification de gw n etait pas demandee : elle est gardee pour elles ensuite (Set-ContentOff, Test-ContentOff, 170)
 $script:ContentCheckOn = $true
 $script:ContentCheckZoneNs = 1000000
 $script:ContentCheckWaitMs = 15000
+$script:ContentSureGapNs = 1500000
+$script:ContentSureMaxBits = 101600
+$script:ContentOff = @{}
 # Garde par synchro (verification du 27/10/2026, Test-ScpZoneSync) : zone aussi jugee « avec donnees » si le tour 0
 # contient la double synchro MFM 0x4489 (classes ScpIdxSync : AmigaDOS, IBM et Atari MFM) qui commence a moins de
 # ScpIdxZoneNs apres l index, ou a moins de ScpIdxSyncBeforeNs avant la fin du tour 0 (secteur a cheval sur l index) : un
@@ -13197,26 +13234,65 @@ function Get-WriteCheckPlan([string]$img, [string]$fmt, [bool]$slow, $heads, $he
     return $r
 }
 
-function Get-WriteVerifyPlan($cp = $null) {
-    # 12.11 rc4 (R9) : verification de gw pendant l ecriture de l image : @{ ByCheck ; NoVerify ; Retries ; Passes ; Args }.
-    # ByCheck : le controle de toutes les pistes s applique a cette ecriture ($cp, Get-WriteCheckPlan : demande ou impose,
-    # sans raison qui l empeche) : il relit chaque piste ecrite et reecrit les pistes faibles, la verification de gw ferait
-    # double emploi : --no-verify, et pas de --retries (gw ne reecrit une piste que sur un echec de sa verification), pour
-    # l ecriture comme pour les reecritures des pistes faibles (Rep.Base, 170). Sinon (controle non demande, ou non
-    # applicable a l image) : case « Sans verification » et champ « Essais », comme en 12.10 (--no-verify si elle est
-    # cochee, --retries toujours). Sans $cp (onglet sans image, ou ecriture refusee : rien a juger) : case « Controler
-    # toutes les pistes » seule. Module d analyse SCP indisponible : le controle, annonce, serait ignore apres l ecriture
-    # (Start-WriteCheck, 170) : verification de gw gardee. Args : options de gw write, a leur place de la 12.10 (apres
-    # --erase-empty). Passes : passes de reecriture du controle (textes). Seule decision : Start-ImageWrite, la ligne « Ce
-    # qui va se passer » (Get-WritePlan, 145), l etat et l infobulle de la case (Update-WVerifyUi, 145) et le journal la lisent
-    # 12.11 rc4 (decision de l utilisateur) : R9 retire. Le controle de toutes les pistes juge la qualite du signal relu sans
-    # comparer le contenu a l image ; la verification de gw compare le contenu : les deux sont gardees. Case « Sans
-    # verification » et champ « Essais » seuls a decider, comme en 12.10 (commandes de la rc3) ; $cp n est plus lu. ByCheck
-    # toujours faux (champ garde pour les appelants)
-    $r = @{ ByCheck = $false; NoVerify = [bool]$chkWNoVerify.Checked; Retries = [int]$numWRetries.Value; Passes = [int]$numWRepair.Value; Args = @() }
-    if ($r.NoVerify) { $r.Args += '--no-verify' }
-    $r.Args += "--retries=$($numWRetries.Value)"
+function Get-WriteContentPlan([string]$img, [bool]$slow, $cp, [string]$eraseCheck, [string]$userTs, $opts) {
+    # 12.12 rc9 : la verification du contenu par l application remplace-t-elle celle de gw pour cette ecriture ?
+    # @{ On ; N (pistes de l image retenues par le champ Pistes) ; Sure (celles ou la comparaison decide) }. On :
+    # ecriture lente, controle de toutes les pistes applique ($cp, Get-WriteCheckPlan : demande ou impose, sans raison
+    # qui l empeche), module d analyse SCP present, comparaison applicable (Test-ContentRefApplies, 170 : double
+    # densite d apres $eraseCheck, effacement des reecritures du controle ; options $opts de l ecriture ; champ
+    # Pistes), aucune comparaison en defaut pendant la seance (Test-ContentOff) et toutes les pistes ecrites sures
+    # (Get-ContentSureKeys). Decision seule : aucun journal, aucune fenetre ; lit l image (resultats gardes, 150)
+    $r = @{ On = $false; N = 0; Sure = 0 }
+    if (-not $slow -or -not $cp -or -not [bool]$cp.Post -or $cp.Blocker -or -not $script:ScpStatsOk) { return $r }
+    if (-not (Test-ContentRefApplies $img $eraseCheck $opts $userTs) -or (Test-ContentOff $img)) { return $r }
+    $set = Get-ImageTrackSet $img
+    if ($null -eq $set -or $set.Count -eq 0) { return $r }
+    $sel = Get-TSpecSelection $userTs
+    if (@($sel.Heads).Count -eq 0) { $sel.Heads = @(0, 1) }
+    $sure = Get-ContentSureKeys $img $opts
+    foreach ($k in @($set.Keys)) {
+        if (-not (Test-TSpecKey $sel $k)) { continue }
+        $r.N++
+        if ($sure.ContainsKey([string]$k)) { $r.Sure++ }
+    }
+    $r.On = ($r.N -gt 0 -and $r.Sure -eq $r.N)
     return $r
+}
+
+function Get-WriteVerifyPlan($cp = $null, $ctp = $null) {
+    # Verification de gw pendant l ecriture de l image : @{ ByCheck ; NoVerify ; Retries ; Passes ; Args }.
+    # 12.12 rc9 (decision de l utilisateur du 29/11/2026) : ByCheck : la verification du contenu par l application
+    # remplace celle de gw pour cette ecriture ($ctp, Get-WriteContentPlan : ecriture lente en double densite avec le
+    # controle de toutes les pistes, dont toutes les pistes ecrites sont « sures ») : le controle compare chaque piste
+    # relue a l image et reecrit celles qui different, la verification de gw ferait double emploi : --no-verify, et pas
+    # de --retries (gw ne reecrit une piste que sur un echec de sa verification), pour l ecriture comme pour les
+    # reecritures du controle (Rep.Base, 170). Sinon (ecriture rapide, haute densite, restauration, controle non
+    # demande ou non applicable, image dont une piste n est pas sure, comparaison en defaut pendant la seance) : case
+    # « Sans verification » et champ « Essais », comme en 12.10 (--no-verify si elle est cochee, --retries toujours).
+    # Sans $ctp (onglet sans image, ecriture refusee) : case et champ seuls. Args : options de gw write, a leur place de
+    # la 12.10 (apres --erase-empty). Passes : passes de reecriture du controle (textes). $cp (Get-WriteCheckPlan) :
+    # garde pour les appelants, lu par Get-WriteContentPlan. Seule decision : Start-ImageWrite, la ligne « Ce qui va se
+    # passer » (Get-WritePlan, 145), l etat et l infobulle de la case (Update-WVerifyUi, 145) et le journal la lisent.
+    # Historique : 12.11 rc3, --no-verify des que le controle s appliquait (R9) ; rc4, retire : le controle ne jugeait
+    # que la qualite du signal, sans comparer le contenu
+    $by = [bool]($ctp -and $ctp.On)
+    $r = @{ ByCheck = $by; NoVerify = ($by -or [bool]$chkWNoVerify.Checked); Retries = [int]$numWRetries.Value; Passes = [int]$numWRepair.Value; Args = @() }
+    if ($r.NoVerify) { $r.Args += '--no-verify' }
+    if (-not $by) { $r.Args += "--retries=$($numWRetries.Value)" }
+    return $r
+}
+
+function Get-GwVerifyBase($base, [int]$retries) {
+    # 12.12 rc9 : options d une reecriture du controle faite avec la verification de gw (passe qui porte une piste dont
+    # le contenu differe de l image : Invoke-WriteCheckAnalysis, 170), tirees de la base de l ecriture : --no-verify
+    # retire ; --retries garde s il y est, sinon pose a sa place avec $retries (champ « Essais », Rep.GwRetries)
+    $has = (@(@($base) | Where-Object { "$_" -like '--retries=*' }).Count -gt 0)
+    $out = @()
+    foreach ($a in @($base)) {
+        if ("$a" -ceq '--no-verify') { if (-not $has) { $out += "--retries=$retries"; $has = $true }; continue }
+        $out += $a
+    }
+    return $out
 }
 
 function Get-WriteZonePlan([bool]$xfer, $cp, [int]$passes) {
@@ -13232,16 +13308,25 @@ function Get-WriteZonePlan([bool]$xfer, $cp, [int]$passes) {
 }
 
 function Get-WriteVerifyText($vp, [string]$kind) {
-    # 12.11 rc4 (R9) : textes tires de la decision de Get-WriteVerifyPlan. 'seg' : segment de la ligne « Ce qui va se
-    # passer » ; 'log' : '' (plus de ligne de journal propre : R9 retire) ; 'tip', 'tipn' : infobulles de la case « Sans
-    # verification » et du champ « Essais » (textes de 520, inchanges)
+    # Textes tires de la decision de Get-WriteVerifyPlan. 'seg' : segment de la ligne « Ce qui va se passer » ; 'log' :
+    # ligne de journal de l ecriture ('' quand la case et le champ decident seuls) ; 'tip', 'tipn' : infobulles de la
+    # case « Sans verification » et du champ « Essais » (textes de 520 quand ils decident). 12.12 rc9 : ByCheck, la
+    # verification du contenu par l application remplace celle de gw
     if ($kind -eq 'seg') {
+        if ($vp.ByCheck) { return (T "contenu vérifié par l'application") }
         if ($vp.NoVerify) { return (T 'sans vérification gw') }
         if ([int]$vp.Retries -gt 0) { return ((T 'vérification gw, {0} essai(s) au plus') -f "$($vp.Retries)") }
         return (T 'vérification gw, sans nouvel essai')
     }
-    if ($kind -eq 'log') { return '' }
-    if ($kind -eq 'tipn') { return (T '--retries : nombre de réécritures d''une piste dont la vérification échoue.') }
+    if ($kind -eq 'log') {
+        if ($vp.ByCheck) { return (T "Vérification du contenu par l'application : chaque piste relue par le contrôle est comparée à l'image ; une piste différente est réécrite avec la vérification de gw, qui tranche. L'écriture elle-même se fait sans la vérification de gw (--no-verify), qui ferait double emploi.") }
+        return ''
+    }
+    if ($kind -eq 'tipn') {
+        if ($vp.ByCheck) { return (T "Pour cette écriture : essais de gw quand le contrôle réécrit, avec la vérification de gw, une piste dont le contenu diffère de l'image.") }
+        return (T '--retries : nombre de réécritures d''une piste dont la vérification échoue.')
+    }
+    if ($vp.ByCheck) { return (T "Sans objet pour cette écriture : le contrôle de toutes les pistes compare le contenu de chaque piste à l'image ; la vérification de gw ne sert qu'à réécrire une piste qui diffère.") }
     return (T '--no-verify : DÉCONSEILLÉ. Supprime la relecture de contrôle de chaque piste.')
 }
 
@@ -13412,10 +13497,12 @@ function Start-ImageWrite([switch]$NoWarmup) {
     # rapide (bouton Calibrer au test rapide, puis ECRIRE sans nouvelle mesure), meme case decochee. 12.11 (L10) : controle
     # decide par Get-WriteCheckPlan (Post, ByCurve, Blocker), dont la ligne « Ce qui va se passer » tire aussi son segment.
     # 12.11 rc4 : decide ici, avant la fin de $base (sans journal : ses lignes restent plus bas, a leur place). Verification
-    # de gw (Get-WriteVerifyPlan) : case « Sans verification » et champ « Essais » seuls, controle ou non (R9 retire)
+    # de gw (Get-WriteVerifyPlan). 12.12 rc9 : remplacee par la verification du contenu de l application quand toutes
+    # les pistes ecrites sont sures (Get-WriteContentPlan, sur les options de l ecriture : $base et celles du format)
     $headPcRaw = if ($slow) { Get-WriteHeadSpecs $userTs $pc0Raw $pc1Raw } else { $null }
     $cp = Get-WriteCheckPlan $txtWFile.Text $cmbWFmt.Text ([bool]$slow) $heads $headPcRaw $pc0Raw ([bool]$postForce)
-    $vp = Get-WriteVerifyPlan $cp
+    $ctp = Get-WriteContentPlan ([string]$txtWFile.Text) ([bool]$slow) $cp ([string]$emCheck) $userTs (@($base) + @(Get-WriteFormatArgs))
+    $vp = Get-WriteVerifyPlan $cp $ctp
     $base += $vp.Args
     if (-not $slow -and $pc0) { $base += '--precomp'; $base += $pc0 }
     $base += Get-WriteFormatArgs
@@ -13460,6 +13547,9 @@ function Start-ImageWrite([switch]$NoWarmup) {
     if ($blocker) {
         Append-Log ((T "Contrôle de toutes les pistes non applicable ({0}) : l'analyse de flux est calibrée pour le MFM double densité. Écriture sans contrôle.") -f "$blocker")
     }
+    # 12.12 rc9 : verification du contenu par l application a la place de celle de gw : une ligne de journal
+    $vl = Get-WriteVerifyText $vp 'log'
+    if ($vl) { Append-Log $vl }
     # 12.11 rc8 (R17) : ecriture pour un lecteur cible avec le facteur par cylindre ($xp) : memoire de l ecriture en attente
     # (New-TargetWriteMemory, 172), gardee a sa fin (controle : Complete-WriteCheck, 170 ; sans controle : derniere commande
     # gw write, Update-TargetWriteMemoryGw) pour un recalage sur la relecture par le lecteur cible ; aucune sinon. Une erreur
@@ -13479,6 +13569,8 @@ function Start-ImageWrite([switch]$NoWarmup) {
         # Options de lecteur reprises par les relectures de controle (gw read les accepte toutes)
         $readOpts = @(Get-DriveReadArgs)
         New-WriteCheck $base $txtWFile.Text $userTs ([int]$numWRepair.Value) $readOpts $headPc $emCheck
+        $script:Rep.ByContent = [bool]$vp.ByCheck          # 12.12 rc9 : ecriture sans la verification de gw (170)
+        $script:Rep.GwRetries = [int]$vp.Retries           # essais de gw d une passe reecrite avec sa verification (Get-GwVerifyBase)
         # 12.10 : ecriture pour un lecteur cible : le controle relit avec le lecteur qui a ecrit (pas de relecture par la
         # cible) ; reecritures gardees (les pistes faibles pour la source le sont tres probablement pour la cible) ; verdict
         # complete par Complete-WriteCheck (170)
@@ -13511,6 +13603,10 @@ function Start-ImageWrite([switch]$NoWarmup) {
         $script:Rep.SrcWeak = $script:ImageSrcWeak; $script:Rep.NoJudge = $script:ImageNoJudge; $script:Rep.SrcOver = $script:ImageSrcOver
         # SCP non analyse (module absent, restauration : voir Start-RestoreWrite) ou analyse en echec : rien n est juge
         if ([System.IO.Path]::GetExtension($txtWFile.Text).ToLower() -eq '.scp' -and ($script:ImageScpFailed -or ((-not $script:Restore) -and $null -eq $script:ImageNoJudge))) { $script:Rep.UnstDefect = $false }
+        # 12.12 rc9 : flux de reference de l image lance des maintenant (gw convert, sans materiel) : il est pret bien
+        # avant le controle. Une erreur ici n arrete jamais l ecriture : sans comparaison lancee, une ecriture sans la
+        # verification de gw finit sur un verdict d erreur (Get-ContentVerdict, 170)
+        try { Start-ContentRef $script:Rep } catch { $script:Rep.Content = $null }
         $script:Chain.Clear()
         # File WriteQueue : effacement haute frequence (12.8.2), puis en ecriture lente une ecriture par tete
         for ($i = 0; $i -lt $script:WriteQueue.Count; $i++) { $script:Chain.Enqueue({ Invoke-WriteQueueNext }) }
@@ -15088,7 +15184,9 @@ function Get-WritePlan {
     # 12.11 rc4 (R9) : verification de gw (Get-WriteVerifyPlan, sur le meme controle $cp : celle de Start-ImageWrite), apres
     # le segment du controle : si la phrase ne tient pas, la coupe le retire avant lui. Plan garde ($r.Verify) : etat et
     # infobulle de la case « Sans verification » et du champ « Essais » (Update-WVerifyUi)
-    $r.Verify = Get-WriteVerifyPlan $cp
+    # 12.12 rc9 : verification du contenu par l application a la place de celle de gw (Get-WriteContentPlan, 140), sur
+    # les memes entrees que Start-ImageWrite (effacement du controle, options de l ecriture)
+    $r.Verify = Get-WriteVerifyPlan $cp (Get-WriteContentPlan $img $slow $cp ([string]$ep.Check) $userTs (@(Get-CommonArgs) + @(Get-WriteFormatArgs)))
     # Image flux ecrite telle quelle (Test-RawFluxWrite, 140) : gw ne verifie que les pistes MasterTrack (tools/write.py),
     # jamais un flux brut, quels que soient la case « Sans verification » et le champ « Essais » : la ligne le dit
     $vseg = if (-not $r.Verify.NoVerify -and (Test-RawFluxWrite $img $fmt)) { (T 'sans vérification gw (image flux écrite telle quelle)') } else { Get-WriteVerifyText $r.Verify 'seg' }
@@ -15140,6 +15238,7 @@ function Get-WritePlanSig {
     if ($script:LevelShifts) { $ls = (@(@($script:LevelShifts.Keys) | Sort-Object | ForEach-Object { $x = $script:LevelShifts[$_]; if ($x) { "$_=$($x.Model)|$($x.Spec)|$(@($x.Values).Count)" } }) -join ';') }
     $rs = if ($script:Restore) { "1|$(if ($script:Restore.Saved) { $script:Restore.Saved.CalMode })" } else { '0' }
     $rs += "|$([bool]$script:LevelPostForce)"
+    $rs += "|$(if ($script:ContentOff) { $script:ContentOff.Count } else { 0 })"   # 12.12 rc9 : comparaison du contenu en defaut pendant la seance
     # 12.11 (version finale, R12) : marque choisie et mesures memorisees (facteur de la marque, Get-WriteFactorAdvice, 140)
     $km = New-Object System.Text.StringBuilder
     foreach ($m in @($script:ContentMeasures)) { if ($m) { [void]$km.Append("$($m.Drive)|$($m.Family)|$($m.Head)|$($m.Brand)|$($m.Etat)|$($m.Method)|$($m.K)|$($m.Date)|$($m.ContentCalc)|$($m.Calc);") } }
@@ -15261,14 +15360,16 @@ function Update-WLevelSpreadTip([string]$line) {
 }
 
 function Update-WVerifyUi($vp = $null) {
-    # 12.11 rc4 (R9) : case « Sans verification », libelle et champ « Essais » des options avancees, d apres la decision de
-    # l ecriture (Get-WriteVerifyPlan, 140). Decision de l utilisateur (rc4) : R9 retire, ByCheck toujours faux : case,
-    # libelle et champ toujours actifs, jamais grises par le controle de toutes les pistes, infobulles de 520 (garde laissee
-    # pour une ecriture qui serait de nouveau sans objet). Appel : Update-WritePlanUi ; affichage seulement
+    # Case « Sans verification », libelle et champ « Essais » des options avancees, d apres la decision de l ecriture
+    # (Get-WriteVerifyPlan, 140). 12.12 rc9 : quand la verification du contenu par l application remplace celle de gw
+    # (ByCheck) : case grisee, avec une infobulle qui le dit ; champ « Essais » et son libelle actifs (essais de gw de la
+    # passe qui reecrit une piste differente), infobulle accordee ; sinon actifs, infobulles de 520. Appel :
+    # Update-WritePlanUi ; affichage seulement
     if (-not $chkWNoVerify -or -not $numWRetries) { return }
     if ($null -eq $vp) { $vp = Get-WriteVerifyPlan }
     $on = -not [bool]$vp.ByCheck
-    foreach ($c in @($chkWNoVerify, $lblWRetries, $numWRetries)) { if ($c -and [bool]$c.Enabled -ne $on) { $c.Enabled = $on } }
+    if ($chkWNoVerify -and [bool]$chkWNoVerify.Enabled -ne $on) { $chkWNoVerify.Enabled = $on }
+    foreach ($c in @($lblWRetries, $numWRetries)) { if ($c -and -not [bool]$c.Enabled) { $c.Enabled = $true } }
     $t = Get-WriteVerifyText $vp 'tip'
     if ([string]$tip.GetToolTip($chkWNoVerify) -cne $t) { $tip.SetToolTip($chkWNoVerify, $t) }
     $t = Get-WriteVerifyText $vp 'tipn'
@@ -16380,6 +16481,10 @@ function New-WriteCheck([string[]]$base, [string]$image, [string]$userTSpec, [in
         Round = 0; Scope = $null; Weak = @(); State = @{}; Retries = @{}; Rewrites = @{}
         Pending = (New-Object System.Collections.Queue); Scps = @(); Safety = $false; Measured = 0
         StrictLeft = @(); StrictOff = 0                        # 12.12 rc8 : critere renforce d une ecriture pour un lecteur cible (Get-TargetStrictKeys)
+        # 12.12 rc9 (verification du contenu, etape 2) : ByContent, ecriture sans la verification de gw ; GwRetries, essais
+        # de gw de l onglet ; PassGw, passe en cours reecrite avec la verification de gw ; GwOk, pistes que gw a
+        # acceptees a leur derniere reecriture (Start-ImageWrite, Invoke-WriteCheckAnalysis)
+        ByContent = $false; GwRetries = 0; PassGw = $false; GwOk = @{}
         # Zone instable relue sur la copie = defaut de la copie, sauf source capable d en porter (voir Set-CopyUnstable)
         UnstDefect = (-not (Test-SourceMayHaveWeak $image)); NoJudge = $null; SrcWeak = $null
         SrcOver = $null                                        # 12.8.2 : pistes deja hors norme dans la source (Test-SrcOverErr)
@@ -16557,7 +16662,7 @@ function Start-WriteCheck {
     else { Append-Log ((T "Contrôle après écriture : relecture en flux de {0} piste(s) de l'image (3 tours).") -f "$($set.Count)") }
     $rep.Pending.Clear()
     Enter-CheckTab                                        # 12.10 (lot 1, E11) : seulement si une relecture commence
-    Start-ContentRef $rep                                 # 12.12 : flux de reference de l image, a part (verification du contenu, a l essai)
+    if (-not $rep.Content) { Start-ContentRef $rep }      # 12.12 : flux de reference de l image, a part (rc9 : lance des le clic, Start-ImageWrite)
     Add-RepReads $groups (Get-TSpecExtras $rep.UserTSpec)
     Start-RepPending
 }
@@ -16622,7 +16727,12 @@ function Invoke-WriteCheckAnalysis {
     if ($rep.Round -gt 0) {
         # Passe terminee : toutes ses ecritures et relectures ont rendu le code 0
         foreach ($k in @($rep.Weak)) { $rep.Rewrites[$k] = 1 + $(if ($rep.Rewrites.ContainsKey($k)) { [int]$rep.Rewrites[$k] } else { 0 }) }
+        # 12.12 rc9 : passe reecrite avec la verification de gw (PassGw) : gw a accepte chacune de ses pistes ; sans
+        # elle, une piste reecrite n a plus cet accord (il vaut pour la derniere reecriture seulement)
+        if (-not $rep.GwOk) { $rep.GwOk = @{} }
+        foreach ($k in @($rep.Weak)) { if ($rep.PassGw) { $rep.GwOk[[string]$k] = $true } else { $rep.GwOk.Remove([string]$k) } }
     }
+    $rep.PassGw = $false
     $swChk = [System.Diagnostics.Stopwatch]::StartNew()   # 12.12 (vitesse) : duree au journal, case « Chrono » (Add-UiTiming, 110)
     $tracks = @{}
     $fake = Test-RepFakeIndex $rep
@@ -16641,11 +16751,23 @@ function Invoke-WriteCheckAnalysis {
         else { $m = Get-TrackMetrics @(); $m.Missing = $true }
         Set-CopyUnstable $rep $k $m
         $rep.State[$k] = $m
+    }
+    if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T 'analyse des pistes relues au contrôle') $swChk.Elapsed.TotalMilliseconds }
+    # 12.12 : contenu compare au flux de reference. rc9 (etape 2) : une piste sure dont le contenu differe de l image
+    # devient critique (Set-ContentVerdicts), avant le classement : elle est reecrite avec les pistes faibles, et sa
+    # passe l est avec la verification de gw, qui tranche (plus bas). Une erreur ici arrete la comparaison
+    # (Rep.Content.Why), jamais le controle
+    Add-ContentCheck $rep $expected
+    $cdiff = @()
+    try { $cdiff = @(Set-ContentVerdicts $rep $expected) } catch { if ($rep.Content) { $rep.Content.Why = "$($_.Exception.Message)" } }
+    if ($cdiff.Count -gt 0) { Append-Log ((T "Vérification du contenu : le contenu de {0} piste(s) diffère de l'image, piste(s) traitée(s) comme critique(s) : {1} (blocs différents : {2})") -f "$($cdiff.Count)", "$(Format-TrackList $cdiff)", (Get-ContentDiffCounts $rep $cdiff)) }
+    $cgw = @($expected | Where-Object { $rep.State[$_] -and [string]$rep.State[$_].Content -ceq 'gw' })
+    if ($cgw.Count -gt 0) { Append-Log ((T "Vérification du contenu : {0} piste(s) que la comparaison donne encore différente(s) ont été acceptée(s) par la vérification de gw à leur réécriture : {1}. Leur contenu est tenu pour bon (raccord d'écriture hors de la zone de l'index, probablement).") -f "$($cgw.Count)", "$(Format-TrackList $cgw)") }
+    foreach ($k in $expected) {
+        $m = $rep.State[$k]
         if ($m.Bad -or $m.Level -ge 2) { $crit += $k } elseif ($m.Level -eq 1) { $watch += $k }
         elseif (-not $m.Unjudged -and -not ($m.Weak -and $rep.Ignore -and $rep.Ignore.ContainsKey($k))) { $healthy++ }
     }
-    if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T 'analyse des pistes relues au contrôle') $swChk.Elapsed.TotalMilliseconds }
-    Add-ContentCheck $rep $expected                       # 12.12 : contenu compare au flux de reference, sans effet sur la suite
     $unjK = @($expected | Where-Object { $rep.State[$_].Unjudged -and -not $rep.State[$_].Bad -and $rep.State[$_].Level -lt 1 })
     if ($unjK.Count -gt 0 -and $rep.Round -eq 0) { Append-Log ((T "Contrôle : zone instable sur {0} piste(s) non jugée(s) ({1}) : la source peut en contenir (protection) sans que l'application puisse le vérifier. Ni réécrites ni comptées comme saines.") -f "$($unjK.Count)", "$(Format-TrackList $unjK)") }
     $defK = @($expected | Where-Object { $rep.State[$_].CopyDefect })
@@ -16700,7 +16822,8 @@ function Invoke-WriteCheckAnalysis {
     if ($weak.Count -gt 0) {
         # Garde-fou sur un controle large seulement : une selection de quelques pistes doit pouvoir etre reecrite
         # Garde-fou calcule aux seuils Standard : un reglage strict du jitter fait reecrire davantage, sans faux diagnostic
-        $weakStd = @($weak | Where-Object { $s = $rep.State[$_]; $s.Bad -or (Get-HealthLevel $s.Ooc $s.Dr $s.Stab $s.J $script:JitterStdOk $script:JitterStdWatch) -ge 1 })
+        # rc9 : une piste dont le contenu differe de l image compte aussi (plus de la moitie : format ou reference en cause)
+        $weakStd = @($weak | Where-Object { $s = $rep.State[$_]; $s.Bad -or [string]$s.Content -ceq 'diff' -or (Get-HealthLevel $s.Ooc $s.Dr $s.Stab $s.J $script:JitterStdOk $script:JitterStdWatch) -ge 1 })
         if ($rep.Round -eq 0 -and $expected.Count -ge 20 -and $weakStd.Count * 2 -gt $expected.Count) {
             $rep.Safety = $true
             Append-Log ((T "Plus de la moitié des pistes sont faibles ({0}/{1}) : format non MFM, disquette inadaptée ou lecteur en défaut. Aucune réécriture automatique.") -f "$($weakStd.Count)", "$($expected.Count)")
@@ -16735,6 +16858,15 @@ function Invoke-WriteCheckAnalysis {
     $hf = ([string]$rep.EraseMode -eq 'hfreq')
     $wbase = @($rep.Base)
     if ($hf) { $wbase = @($wbase | Where-Object { $_ -ne '--pre-erase' }) } elseif ($wbase -notcontains '--pre-erase') { $wbase += '--pre-erase' }
+    # 12.12 rc9 : piste dont le contenu differe de l image dans la passe : toute la passe est reecrite avec la
+    # verification de gw (Get-GwVerifyBase, 140), qui tranche : une piste qu elle refuse arrete la passe (erreur de gw,
+    # verdict du controle interrompu) ; une piste qu elle accepte n est plus tenue pour differente (Rep.GwOk)
+    $cd = @($weak | Where-Object { $rep.State[$_] -and [string]$rep.State[$_].Content -ceq 'diff' })
+    if ($cd.Count -gt 0) {
+        $wbase = @(Get-GwVerifyBase $wbase ([int]$rep.GwRetries))
+        $rep.PassGw = $true
+        Append-Log ((T "Vérification du contenu : passe {0}/{1} réécrite avec la vérification de gw, qui tranche pour {2} piste(s) dont le contenu diffère de l'image : {3}") -f "$($rep.Round)", "$($rep.Max)", "$($cd.Count)", "$(Format-TrackList $cd)")
+    }
     $rep.Pending.Clear()
     # Lecteur et port memorises au clic (Rep.Common, comme les relectures) et --fake-index de l ecriture (Rep.Base)
     $eda = @(@($rep.Common) + @(@($rep.Base) | Where-Object { $_ -match '^--fake-index=' }))
@@ -16765,44 +16897,160 @@ function Invoke-WriteCheckAnalysis {
     Start-RepPending
 }
 
-# --- 12.12 : verification du contenu par l application, etape 1 (observation) ------------------------------------------
+# --- 12.12 : verification du contenu par l application -----------------------------------------------------------------
 # gw write ne verifie que les pistes qu il sait decoder (formats a secteurs, IPF : plages de donnees) et rien d une image en
 # flux. Ici, le flux que gw tire de l image (gw convert, sans materiel) sert de reference : chaque piste relue par le
-# controle lui est comparee, bloc par bloc. Etape 1 : le resultat va au journal, une ligne ; rien d autre n en depend.
-function Get-ContentRefArgs($rep) {
+# controle lui est comparee, bloc par bloc. Etape 1 (rc2) : le resultat va au journal, une ligne.
+# Etape 2 (rc9) : pour une piste « sure » (Get-ContentSureKeys : la zone de l index, que la comparaison ecarte, n y porte
+# que le blanc de piste), la comparaison decide : contenu different = piste critique, reecrite avec les pistes faibles ;
+# sa passe est ecrite avec la verification de gw, qui tranche : refusee, la passe s arrete sur une erreur de gw ;
+# acceptee, la piste n est plus tenue pour differente (Rep.GwOk : un raccord d ecriture hors de la zone de l index se
+# lit comme une difference). Une piste encore differente a la fin (aucune passe : reecriture desactivee, garde-fou) est
+# citee par le verdict (Set-ContentVerdicts, Get-ContentVerdict). Plus de la moitie des pistes differentes : la
+# comparaison ne convient pas a l image, elle ne decide plus pour elle (Set-ContentOff). Quand toutes les pistes ecrites sont
+# sures, l ecriture lente se fait sans la verification de gw (Get-WriteContentPlan, 140 ; Rep.ByContent) : une
+# comparaison qui fait alors defaut (reference non obtenue, piste non comparable) est une erreur du verdict, et la
+# verification de gw est gardee ensuite (Set-ContentOff). Autres pistes : constat seul, comme a l etape 1.
+function Test-ContentRefApplies([string]$image, [string]$eraseMode, $base, [string]$userTSpec) {
+    # Decision seule : la comparaison du contenu s applique-t-elle a cette ecriture ? Non : constante ContentCheckOn
+    # fausse, restauration (flux relu, pistes non reproductibles), disquette qui n est pas en double densite (effacement
+    # du controle autre que 'hfreq' : les classes de ScpStats ne valent que de 1,7 a 2,3 us), piste retournee, secteurs
+    # durs, TG43, index simule ou densite forcee (options de l ecriture), elements du champ Pistes autres que c= et h=
+    # (hswap, pas, decalages : les pistes de l image ne sont plus celles de la disquette)
+    if (-not $script:ContentCheckOn -or -not $image -or $script:Restore) { return $false }
+    if ([string]$eraseMode -cne 'hfreq') { return $false }
+    $b = @(@($base) | ForEach-Object { [string]$_ })
+    if (@($b | Where-Object { $_ -ceq '--reverse' -or $_ -ceq '--hard-sectors' -or $_ -ceq '--gen-tg43' -or $_ -like '--fake-index=*' -or $_ -like '--densel=*' }).Count -gt 0) { return $false }
+    if (Get-TSpecExtras ([string]$userTSpec)) { return $false }
+    return $true
+}
+
+function Get-ContentSureKeys([string]$image, $base) {
+    # rc9 (etape 2) : pistes « sures » de l image, 'c.h' -> $true : celles pour lesquelles la comparaison du contenu
+    # decide. La comparaison ecarte ContentCheckZoneNs de chaque cote de l index (raccord d ecriture de gw) : elle ne
+    # couvre toutes les donnees d une piste que si cette zone ne porte que le blanc de piste. Image ADF ecrite au format
+    # AmigaDOS de gw (sans autre --format ni --diskdefs) : toutes ses pistes (gw y place le blanc de piste de part et
+    # d autre de l index, bien au-dela de ContentSureGapNs). IPF sans --format : pistes ordinaires (11 blocs,
+    # densite 2, ContentSureMaxBits au plus) dont les donnees commencent ContentSureGapNs au moins apres l index et dont
+    # le blanc de piste commence ContentSureGapNs au moins avant lui (Get-IpfTrackInfo, 274 : Start, Gap ; sur les
+    # relectures d essai de telles pistes, le raccord d ecriture est a l index). Toute autre image, piste de protection
+    # (densite autre que 2), piste longue, piste dont les donnees passent sur l index : aucune (constat seul). Le flux de
+    # reference confirme ensuite chaque piste (Test-RefIndexGap, Add-ContentCheck)
+    $keys = @{}
+    if (-not $image) { return $keys }
+    $b = @(@($base) | ForEach-Object { [string]$_ })
+    if (@($b | Where-Object { $_ -like '--diskdefs=*' }).Count -gt 0) { return $keys }
+    $fm = @($b | Where-Object { $_ -like '--format=*' })
+    $ext = ''
+    try { $ext = [System.IO.Path]::GetExtension($image).ToLower() } catch { return $keys }
+    if ($ext -eq '.adf') {
+        if (@($fm | Where-Object { $_ -cne '--format=amiga.amigados' }).Count -gt 0) { return $keys }
+        $set = Get-ImageTrackSet $image
+        if ($null -ne $set) { foreach ($k in @($set.Keys)) { $keys[[string]$k] = $true } }
+    } elseif ($ext -eq '.ipf') {
+        if ($fm.Count -gt 0) { return $keys }
+        $info = Get-IpfTrackInfo $image
+        if ($null -eq $info) { return $keys }
+        foreach ($k in @($info.Keys)) {
+            $t = $info[$k]
+            if ([int64]$t.Blocks -ne 11 -or [int64]$t.Den -ne 2 -or [int64]$t.Bits -le 0 -or [int64]$t.Bits -gt [int64]$script:ContentSureMaxBits) { continue }
+            if ($null -eq $t.Start -or $null -eq $t.Gap -or [int64]$t.Gap -lt 0) { continue }
+            $need = [double]$t.Bits * [double]$script:ContentSureGapNs / 200000000.0   # bits de ContentSureGapNs a 300 tr/min
+            if ([double]$t.Start -ge $need -and ([double]$t.Gap - [double]$t.Start) -ge $need) { $keys[[string]$k] = $true }
+        }
+    }
+    return $keys
+}
+
+function Test-RefIndexGap($rev, [double]$gapNs) {
+    # rc9 : le tour de reference d une piste ne porte-t-il que du blanc (intervalles de deux cellules : 3 a 5 us en double
+    # densite) pendant $gapNs au moins apres l index, et autant avant lui ? Premier et dernier intervalles non juges
+    # (coupes a l index par gw convert). Confirme sur le flux ce que Get-ContentSureKeys tire de l image
+    if ($null -eq $rev -or $null -eq $rev.Flux) { return $false }
+    $f = [int[]]$rev.Flux; $n = $f.Length
+    if ($n -lt 64) { return $false }
+    $t = 0.0
+    for ($i = 1; $i -lt $n - 1 -and $t -lt $gapNs; $i++) { $v = $f[$i]; if ($v -lt 3000 -or $v -ge 5000) { return $false }; $t += $v }
+    if ($t -lt $gapNs) { return $false }
+    $t = 0.0
+    for ($i = $n - 2; $i -ge 1 -and $t -lt $gapNs; $i--) { $v = $f[$i]; if ($v -lt 3000 -or $v -ge 5000) { return $false }; $t += $v }
+    return ($t -ge $gapNs)
+}
+
+function Test-ContentOff([string]$image) {
+    # rc9 : la comparaison a-t-elle fait defaut pendant la seance, pour toute image ('*') ou pour celle-ci, alors que la
+    # verification de gw n etait pas demandee ? Oui : la verification de gw est gardee (Get-WriteContentPlan, 140)
+    if (-not $script:ContentOff) { return $false }
+    return [bool]($script:ContentOff.ContainsKey('*') -or $script:ContentOff.ContainsKey(([string]$image).ToLower()))
+}
+
+function Set-ContentOff($rep) {
+    # rc9 : fin d un controle : memorise pour la seance les images pour lesquelles la comparaison ne decide plus.
+    # Plus de la moitie des pistes differentes sous garde-fou : la comparaison ne convient pas a cette image. Ecriture
+    # sans la verification de gw (Rep.Content.By) : reference non obtenue ('*' : la cause ne tient pas a l image) ou
+    # pistes non comparables (cette image)
+    $c = $rep.Content
+    if ($null -eq $script:ContentOff) { $script:ContentOff = @{} }
+    if (-not $c) { if ($rep.ByContent) { $script:ContentOff['*'] = $true }; return }   # comparaison non lancee
+    $st = @(@($rep.State.Values) | Where-Object { $_ })
+    $nd = @($st | Where-Object { [string]$_.Content -ceq 'diff' }).Count
+    if ($rep.Safety -and $nd * 2 -gt $st.Count) { $script:ContentOff[([string]$rep.Image).ToLower()] = $true }
+    if (-not $c.By) { return }
+    if ($c.Why) { $script:ContentOff['*'] = $true; return }
+    if (@($st | Where-Object { [string]$_.Content -ceq 'none' }).Count -gt 0) { $script:ContentOff[([string]$rep.Image).ToLower()] = $true }
+}
+
+function Get-ContentDiffCounts($rep, $keys) {
+    # rc9 : blocs differents des pistes $keys, pour le journal : « 0.1 = 3, 78.1 = 1 » (huit pistes au plus)
+    $c = $rep.Content
+    if (-not $c) { return '' }
+    $k = @($keys)
+    $t = (@($k | Select-Object -First 8 | ForEach-Object { "$_ = $([int]$c.Done[[string]$_])" }) -join ', ')
+    if ($k.Count -gt 8) { $t += ', …' }
+    return $t
+}
+
+function Get-ContentRefArgs($rep, [string]$ref = '') {
     # Decision seule : arguments de gw convert pour le flux de reference de l image du controle, $null quand la comparaison
-    # ne s applique pas : constante ContentCheckOn fausse, restauration (flux relu, pistes non reproductibles), disquette
-    # qui n est pas en double densite (Rep.EraseMode autre que 'hfreq' : les classes de ScpStats ne valent que de 1,7 a
-    # 2,3 us), piste retournee, secteurs durs, TG43, index simule ou densite forcee (Rep.Base), elements du champ Pistes
-    # autres que c= et h= (hswap, pas, decalages : les pistes de l image ne sont plus celles de la disquette). --format et
-    # --diskdefs de l ecriture sont repris : gw convert decode l image comme gw write
-    if (-not $script:ContentCheckOn -or -not $rep -or -not [string]$rep.Image -or $script:Restore) { return $null }
-    if ([string]$rep.EraseMode -cne 'hfreq') { return $null }
+    # ne s applique pas (Test-ContentRefApplies : constante, restauration, densite, options de l ecriture, champ Pistes).
+    # --format et --diskdefs de l ecriture sont repris : gw convert decode l image comme gw write. $ref : fichier de
+    # sortie (rc9 : choisi par Start-ContentRef) ; sans lui, « contenu-ref.scp » du dossier temporaire
+    if (-not $rep -or -not (Test-ContentRefApplies ([string]$rep.Image) ([string]$rep.EraseMode) $rep.Base ([string]$rep.UserTSpec))) { return $null }
     $b = @(@($rep.Base) | ForEach-Object { [string]$_ })
-    if (@($b | Where-Object { $_ -ceq '--reverse' -or $_ -ceq '--hard-sectors' -or $_ -ceq '--gen-tg43' -or $_ -like '--fake-index=*' -or $_ -like '--densel=*' }).Count -gt 0) { return $null }
-    if (Get-TSpecExtras ([string]$rep.UserTSpec)) { return $null }
-    $ref = Join-Path $script:TempDir 'contenu-ref.scp'
+    if (-not $ref) { $ref = Join-Path $script:TempDir 'contenu-ref.scp' }
     return [string[]](@('convert') + @($b | Where-Object { $_ -like '--format=*' -or $_ -like '--diskdefs=*' }) + @("`"$($rep.Image)`"", "`"$ref`""))
 }
 
 function Start-ContentRef($rep) {
-    # Debut du controle complet : gw convert lance a part (aucun materiel : il tourne pendant la relecture), sans Start-Gw
-    # ni la chaine des commandes : son echec ne doit jamais arreter le controle. Rep.Content = @{ Path ; Proc ; Why (raison
+    # gw convert lance a part (aucun materiel), sans Start-Gw ni la chaine des commandes : son echec ne doit jamais
+    # arreter l ecriture ni le controle. rc9 : lance des le clic (Start-ImageWrite, 140), il est fini bien avant le
+    # controle ; a defaut, au debut du controle complet (Start-WriteCheck). Rep.Content = @{ Path ; Proc ; Why (raison
     # d une comparaison non faite) ; Ref (reference lue, Get-ContentRef) ; Done (cle de piste -> blocs differents) ;
-    # Skip (pistes non comparees) }. Rien quand la comparaison ne s applique pas (Get-ContentRefArgs)
+    # Skip (pistes non comparees) ; Sure (pistes ou la comparaison decide, Get-ContentSureKeys) ; Guard (pistes sures
+    # deja confirmees sur le flux) ; Unsure (pistes sures que le flux n a pas confirmees) ; By (ecriture sans la
+    # verification de gw, Rep.ByContent) }. Rien quand la comparaison ne s applique pas (Get-ContentRefArgs).
+    # Fichier de reference : le premier de trois noms qui se laisse remplacer (le gw convert d une ecriture arretee
+    # peut encore tenir le sien)
     if (-not $rep) { return }
     $rep.Content = $null
-    $a = Get-ContentRefArgs $rep
-    if ($null -eq $a) { return }
-    $c = @{ Path = (Join-Path $script:TempDir 'contenu-ref.scp'); Proc = $null; Why = ''; Ref = $null; Done = @{}; Skip = @{} }
+    if ($null -eq (Get-ContentRefArgs $rep)) { return }
+    $c = @{ Path = ''; Proc = $null; Why = ''; Ref = $null; Done = @{}; Skip = @{}; Sure = @{}; Guard = @{}; Unsure = @{}; By = [bool]$rep.ByContent }
+    # comparaison en defaut pendant la seance pour cette image (Test-ContentOff) : elle ne decide plus, constat seul
+    if (-not (Test-ContentOff ([string]$rep.Image))) { try { $c.Sure = Get-ContentSureKeys ([string]$rep.Image) $rep.Base } catch { $c.Sure = @{} } }
     try {
         if (-not (Test-Path -LiteralPath $script:TempDir)) { [void](New-Item -ItemType Directory -Path $script:TempDir -Force) }
-        if (Test-Path -LiteralPath $c.Path) { Remove-Item -LiteralPath $c.Path -Force }
+        foreach ($nm in @('contenu-ref.scp', 'contenu-ref-2.scp', 'contenu-ref-3.scp')) {
+            $p = Join-Path $script:TempDir $nm
+            try { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force -ErrorAction Stop }; $c.Path = $p; break } catch { }
+        }
+        if (-not $c.Path) { throw (T 'fichier de référence occupé') }
+        $a = Get-ContentRefArgs $rep $c.Path
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $script:GwExe; $psi.Arguments = ($a -join ' '); $psi.WorkingDirectory = $script:AppDir
         $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
         $c.Proc = [System.Diagnostics.Process]::Start($psi)
-        # priorite basse : il tourne pendant la relecture de la disquette, qui doit garder la main ; sans effet si refuse
+        # priorite basse : il tourne pendant le prechauffage ou la relecture de la disquette, qui doivent garder la
+        # main ; sans effet si refuse
         try { $c.Proc.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal } catch { }
     } catch { $c.Why = ((T 'gw convert non lancé ({0})') -f "$($_.Exception.Message)") }
     $rep.Content = $c
@@ -16869,7 +17117,8 @@ function Add-ContentCheck($rep, $expected) {
     # (Rep.Scps), comparees a la reference (Compare-TrackContent ; second tour de la reference essaye quand le premier
     # donne une difference : image en flux dont un tour porte une erreur de lecture). La relecture d une piste reecrite
     # remplace son resultat. Piste absente de la reference, illisible ou hors de la double densite : non comparee.
-    # Observation seule : toute erreur ici arrete la comparaison (Rep.Content.Why), jamais le controle
+    # Toute erreur ici arrete la comparaison (Rep.Content.Why), jamais le controle. rc9 : une piste sure est confirmee
+    # une fois sur son tour de reference (Test-RefIndexGap) ; non confirmee, elle n est plus sure (Rep.Content.Unsure)
     $c = $rep.Content
     if (-not $c) { return }
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -16886,6 +17135,10 @@ function Add-ContentCheck($rep, $expected) {
                 $c.Done.Remove($k); $c.Skip.Remove($k)
                 $rt = $ref.Tracks[[int]$tn]
                 if ($null -eq $rt -or $rt.Count -eq 0 -or -not $m -or $m.Missing) { $c.Skip[$k] = $true; continue }
+                if ($c.Sure -and $c.Sure.ContainsKey($k) -and -not $c.Guard.ContainsKey($k)) {
+                    $c.Guard[$k] = $true
+                    if (-not (Test-RefIndexGap $rt[0] ([double]$script:ContentSureGapNs))) { $c.Sure.Remove($k); $c.Unsure[$k] = $true }
+                }
                 $r = Compare-TrackContent $rt[0] $rd.Tracks[$tn] ([double]$m.Cell) ([double]$script:ContentCheckZoneNs)
                 if ($r -and [int]$r.Miss -gt 0 -and $rt.Count -gt 1) {
                     $r2 = Compare-TrackContent $rt[1] $rd.Tracks[$tn] ([double]$m.Cell) ([double]$script:ContentCheckZoneNs)
@@ -16900,16 +17153,97 @@ function Add-ContentCheck($rep, $expected) {
 
 function Get-ContentCheckText($rep) {
     # Ligne de journal de la fin du controle : '' sans comparaison lancee ; raison quand elle n a pas pu se faire ; sinon
-    # pistes comparees, pistes differentes (triees), pistes non comparees
+    # pistes comparees, pistes differentes (triees), pistes non comparees. rc9 : « a l essai » seulement quand aucune
+    # piste comparee n est sure (constat seul, comme a l etape 1) ; image dont une partie des pistes est sure : dit
     $c = $rep.Content
     if (-not $c) { return '' }
-    if ($c.Why) { return ((T "Vérification du contenu (à l'essai) : non faite, {0}. La vérification de gw et le contrôle n'en dépendent pas.") -f "$($c.Why)") }
+    if ($c.Why) {
+        if ($c.By) { return ((T "Vérification du contenu : non faite, {0}. La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié.") -f "$($c.Why)") }
+        return ((T "Vérification du contenu (à l'essai) : non faite, {0}. La vérification de gw et le contrôle n'en dépendent pas.") -f "$($c.Why)")
+    }
     $n = $c.Done.Count
     if ($n -eq 0) { return '' }
-    $bad = Sort-TrackKeys @(@($c.Done.Keys) | Where-Object { [int]$c.Done[$_] -gt 0 })   # tableau, vide compris (pas de @() autour)
+    # rc9 : pistes sures que la comparaison donne differentes mais que gw a acceptees a leur reecriture (Rep.GwOk) : a part
+    $acc = Sort-TrackKeys @(@($c.Done.Keys) | Where-Object { [int]$c.Done[$_] -gt 0 -and $c.Sure -and $c.Sure.ContainsKey([string]$_) -and $rep.GwOk -and $rep.GwOk.ContainsKey([string]$_) })
+    $bad = Sort-TrackKeys @(@($c.Done.Keys) | Where-Object { [int]$c.Done[$_] -gt 0 -and $acc -notcontains $_ })   # tableau, vide compris (pas de @() autour)
     $sk = if ($c.Skip.Count -gt 0) { (T ' ; {0} piste(s) non comparée(s)') -f "$($c.Skip.Count)" } else { '' }
-    if ($bad.Count -eq 0) { return ((T "Vérification du contenu (à l'essai) : {0} piste(s) comparée(s) au flux que gw tire de l'image, aucune différence{1}.") -f "$n", $sk) }
-    return ((T "Vérification du contenu (à l'essai) : {0} piste(s) comparée(s) au flux que gw tire de l'image, {1} différente(s) : {2}{3}. Ce constat ne change ni l'état des pistes ni les réécritures.") -f "$n", "$($bad.Count)", "$(Format-TrackList $bad)", $sk)
+    if ($acc.Count -gt 0) { $sk += ((T ' ; {0} piste(s) acceptée(s) par la vérification de gw à leur réécriture : {1}') -f "$($acc.Count)", "$(Format-TrackList $acc)") }
+    $ns = if ($c.Sure) { @(@($c.Done.Keys) | Where-Object { $c.Sure.ContainsKey([string]$_) }).Count } else { 0 }
+    if ($ns -eq 0) {
+        if ($bad.Count -eq 0) { return ((T "Vérification du contenu (à l'essai) : {0} piste(s) comparée(s) au flux que gw tire de l'image, aucune différence{1}.") -f "$n", $sk) }
+        return ((T "Vérification du contenu (à l'essai) : {0} piste(s) comparée(s) au flux que gw tire de l'image, {1} différente(s) : {2}{3}. Ce constat ne change ni l'état des pistes ni les réécritures.") -f "$n", "$($bad.Count)", "$(Format-TrackList $bad)", $sk)
+    }
+    $part = if ($ns -lt $n) { (T " La comparaison décide pour {0} piste(s) ordinaire(s) ; pour {1} autre(s) piste(s), ce constat ne change ni l'état ni les réécritures.") -f "$ns", "$($n - $ns)" } else { '' }
+    if ($bad.Count -eq 0) { return ((T "Vérification du contenu : {0} piste(s) comparée(s) au flux que gw tire de l'image, aucune différence{1}.") -f "$n", $sk) + $part }
+    return ((T "Vérification du contenu : {0} piste(s) comparée(s) au flux que gw tire de l'image, {1} différente(s) : {2}{3}.") -f "$n", "$($bad.Count)", "$(Format-TrackList $bad)", $sk) + $part
+}
+
+function Set-ContentVerdicts($rep, $expected) {
+    # rc9 (etape 2) : apres la comparaison d une passe (Add-ContentCheck) : etat du contenu des pistes attendues,
+    # State[k].Content. 'diff' : piste sure dont le contenu differe de l image : critique (Level 2), reecrite avec les
+    # pistes faibles, dans une passe ecrite avec la verification de gw. 'gw' : piste encore differente pour la
+    # comparaison, mais que gw a acceptee a sa derniere reecriture (Rep.GwOk) : son etat ne change pas. 'none' : ecriture sans la verification de gw (Rep.Content.By) dont la piste,
+    # lisible, n a pas pu etre comparee (reference sans blanc a l index, piste absente de la reference, relecture non
+    # comparable) : non reecrite (une reecriture n y change rien), dite par le verdict (Get-ContentVerdict). Rien sans
+    # comparaison lancee, ni quand la reference a fait defaut (Rep.Content.Why : le verdict le dit pour toute
+    # l ecriture), ni pour une piste que le controle ne compte pas (Rep.Ignore). Rend les pistes 'diff', triees
+    $c = $rep.Content
+    if (-not $c -or $c.Why -or -not $c.Sure) { return @() }
+    $out = @()
+    foreach ($k in @($expected)) {
+        $k2 = [string]$k; $m = $rep.State[$k2]
+        if (-not $m -or ($rep.Ignore -and $rep.Ignore.ContainsKey($k2))) { continue }
+        if ($c.Sure.ContainsKey($k2) -and $c.Done.ContainsKey($k2)) {
+            if ([int]$c.Done[$k2] -gt 0) {
+                if ($rep.GwOk -and $rep.GwOk.ContainsKey($k2)) { $m.Content = 'gw' }
+                else { $m.Content = 'diff'; if ([int]$m.Level -lt 2) { $m.Level = 2 }; $out += $k2 }
+            }
+        } elseif ($c.By -and -not $m.Bad) { $m.Content = 'none' }
+    }
+    # Sort-TrackKeys rend son tableau enveloppe : affecte d abord, puis rendu a plat
+    $sorted = Sort-TrackKeys $out
+    return @($sorted)
+}
+
+function Get-ContentVerdict($rep, [bool]$gwError = $false) {
+    # rc9 (etape 2) : ce que la verification du contenu ajoute au verdict du controle : @{ Text (suite du verdict, ''
+    # sans rien a dire) ; Level (3 : erreur) ; Short (bilan court) }. Pistes dont le contenu differe encore de l image
+    # (State[k].Content 'diff', derniere mesure) ; ecriture sans la verification de gw dont la comparaison a fait
+    # defaut : reference non obtenue (Rep.Content.Why) ou pistes non comparees ('none'). Rien apres une erreur de gw
+    # (le verdict dit deja le controle interrompu)
+    $r = @{ Text = ''; Level = 0; Short = '' }
+    $c = $rep.Content
+    if ($gwError) { return $r }
+    if (-not $c) {
+        # ecriture sans la verification de gw (Rep.ByContent) sans comparaison lancee : rien n a verifie le contenu
+        if ($rep.ByContent) {
+            $r.Text = (T " ; contenu non vérifié (comparaison non lancée), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée")
+            $r.Level = 3; $r.Short = (T 'contenu de la disquette non vérifié')
+        }
+        return $r
+    }
+    if ($c.Why) {
+        if (-not $c.By) { return $r }
+        $r.Text = ((T " ; contenu non vérifié ({0}), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée") -f "$($c.Why)")
+        $r.Level = 3; $r.Short = (T 'contenu de la disquette non vérifié')
+        return $r
+    }
+    $diff = Sort-TrackKeys @(@($rep.State.Keys) | Where-Object { $rep.State[$_] -and [string]$rep.State[$_].Content -ceq 'diff' })
+    $none = Sort-TrackKeys @(@($rep.State.Keys) | Where-Object { $rep.State[$_] -and [string]$rep.State[$_].Content -ceq 'none' })
+    $nSt = @(@($rep.State.Values) | Where-Object { $_ }).Count
+    if ($diff.Count -gt 0 -and $rep.Safety -and $diff.Count * 2 -gt $nSt) {
+        # plus de la moitie des pistes sous garde-fou : la comparaison ne convient pas a l image (Set-ContentOff)
+        $r.Text = ((T " ; contenu différent de l'image sur {0} piste(s) sur {1} : la comparaison de l'application ne convient sans doute pas à cette image  ->  réécrivez l'image : la vérification de gw sera gardée et la comparaison ne décidera plus pour elle") -f "$($diff.Count)", "$nSt")
+        $r.Level = 3; $r.Short = ((T "contenu différent de l'image sur {0} piste(s) sur {1}") -f "$($diff.Count)", "$nSt")
+    } elseif ($diff.Count -gt 0) {
+        $r.Text = ((T " ; contenu différent de l'image sur {0} piste(s) : {1}  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette") -f "$($diff.Count)", "$(Format-TrackList $diff)")
+        $r.Level = 3; $r.Short = ((T "contenu différent de l'image sur {0} piste(s) : {1}") -f "$($diff.Count)", "$(Format-TrackList $diff)")
+    }
+    if ($none.Count -gt 0) {
+        $r.Text += ((T " ; contenu non vérifié sur {0} piste(s) : {1}, alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée") -f "$($none.Count)", "$(Format-TrackList $none)")
+        $r.Level = 3; if (-not $r.Short) { $r.Short = ((T 'contenu non vérifié sur {0} piste(s)') -f "$($none.Count)") }
+    }
+    return $r
 }
 
 function Get-RepAsymExcess($rep, [string]$k) {
@@ -17258,7 +17592,8 @@ function Show-WriteCheckTable($rep) {
     }
     $last = @{}; $total = 0.0; $count = 0; $nBad = 0
     # 12.8 (lot 3b) : icone d etat de 16 px devant le texte de la colonne Etat
-    $lvAl.Columns[1].Width = $(if (@($rep.State.Values | Where-Object { $_.Weak }).Count -gt 0) { 302 } else { 222 })
+    # rc9 : plus large quand une piste porte un etat du contenu (Set-ContentVerdicts), dit a la suite de son etat
+    $lvAl.Columns[1].Width = $(if (@($rep.State.Values | Where-Object { $_.Content }).Count -gt 0) { 372 } elseif (@($rep.State.Values | Where-Object { $_.Weak }).Count -gt 0) { 302 } else { 222 })
     # 12.11 rc6 (R14) : colonnes « Attendue » et « Ecart » quand une piste porte une asymetrie attendue (Set-AlExpColumns,
     # 190) ; sans elle, tableau de toujours
     $expCols = [bool]($asymFor -and @($keys | Where-Object { $rep.State[$_] -and $null -ne $rep.State[$_].AsymExp }).Count -gt 0)
@@ -17271,6 +17606,9 @@ function Show-WriteCheckTable($rep) {
             $mark = ''
             if ($rep.Rewrites.ContainsKey($k)) { $mark = ((T " (réécrite x{0})") -f "$($rep.Rewrites[$k])") }
             elseif ($rep.Retries.ContainsKey($k)) { $mark = ((T " (essais x{0})") -f "$($rep.Retries[$k])") }
+            if ([string]$m.Content -ceq 'diff') { $mark += (T ", contenu différent de l'image") }
+            elseif ([string]$m.Content -ceq 'none') { $mark += (T ', contenu non vérifié') }
+            elseif ([string]$m.Content -ceq 'gw') { $mark += (T ', contenu accepté par la vérification de gw') }
             $row = New-AlignRow $k $m $mark '-' -1
             if ($expCols) { $row = Add-AlExpCells $row $m }
             [void]$lvAl.Items.Add($row)
@@ -17328,7 +17666,7 @@ function Complete-WriteCheck([switch]$GwError) {
     $rep = $script:Rep; $script:Rep = $null
     if (-not $rep) { return }
     Show-WriteCheckTable $rep
-    $ctl = Get-ContentCheckText $rep; if ($ctl) { Append-Log $ctl }   # 12.12 : verification du contenu, a l essai
+    $ctl = Get-ContentCheckText $rep; if ($ctl) { Append-Log $ctl }   # 12.12 : verification du contenu
     $n = $rep.State.Count
     $weak = @(@($rep.Weak) | Where-Object { $_ })
     $nRew = $rep.Rewrites.Count
@@ -17369,6 +17707,12 @@ function Complete-WriteCheck([switch]$GwError) {
     # 12.12 rc8 : critere renforce d une ecriture pour un lecteur cible : pistes qui comptent encore des erreurs : dites dans
     # le verdict (avant les zones, dont la carte de l onglet Qualite lit la fin), qui passe au niveau « a surveiller » (2)
     # quand il etait sain : la disquette est deconseillee
+    # rc9 (etape 2) : verification du contenu : pistes dont le contenu differe encore de l image, ou comparaison en
+    # defaut pour une ecriture sans la verification de gw (Get-ContentVerdict) : erreur, dite avant le reste ; la
+    # verification de gw est alors gardee pour la suite de la seance (Set-ContentOff)
+    $cv = Get-ContentVerdict $rep ([bool]$GwError)
+    if ($cv.Text) { $txt += $cv.Text; if ([int]$cv.Level -gt $lvl) { $lvl = [int]$cv.Level } }
+    if (-not $GwError) { Set-ContentOff $rep }
     $stx = Get-TargetStrictText $rep ([bool]$GwError)
     if ($stx.Text) { $txt += $stx.Text; if ($stx.Warn -and $lvl -lt 2) { $lvl = 2 } }
     $zc = Get-WriteZoneCount $rep
@@ -17386,6 +17730,7 @@ function Complete-WriteCheck([switch]$GwError) {
     # 12.12 rc8 : pistes toutes saines, mais critere renforce non satisfait : le bilan court le dit (sans lui, « 0 piste
     # faible » au niveau 2)
     if ($stx.Warn -and -not $GwError -and $n -gt 0 -and $weak.Count -eq 0) { $short = (T "{0}/{1} pistes saines, disquette déconseillée pour le lecteur cible") -f "$nOk", "$n" }
+    if ($cv.Short) { $short = [string]$cv.Short }         # rc9 : le contenu d abord (different de l image, ou non verifie)
     # 12.11 : barre d etat en fin de sequence (Set-SeqEnd, 110) : le bilan court du controle, a la place de « Lecture
     # termine(e) » et du compteur de la derniere relecture ; icone du niveau (0 : ok, 3 : err, sinon neutre). En
     # restauration, la relecture de comparaison puis le verdict de la restauration le remplacent
@@ -17417,6 +17762,8 @@ function Update-RepPartial {
             $k = "$([math]::Floor([int]$tn / 2)).$([int]$tn % 2)"
             if (@($rep.Weak) -notcontains $k) { continue }
             $mm = Get-TrackMetrics $t[$tn]; Set-CopyUnstable $rep $k $mm
+            # rc9 : piste dont le contenu differait de l image : la passe interrompue ne l a pas recomparee, elle reste critique
+            if ($rep.State[$k] -and [string]$rep.State[$k].Content -ceq 'diff') { $mm.Content = 'diff'; if ([int]$mm.Level -lt 2) { $mm.Level = 2 } }
             $rep.State[$k] = $mm
             $rep.Rewrites[$k] = 1 + $(if ($rep.Rewrites.ContainsKey($k)) { [int]$rep.Rewrites[$k] } else { 0 })
             $remeasured[$k] = $true
@@ -17450,6 +17797,11 @@ function Stop-WriteCheck([switch]$GwError) {
     Exit-CheckTab                                         # 12.10 (lot 1, E11) : sans effet si la relecture n a pas commence
     Set-WCalVerdict (T 'Contrôle après écriture interrompu.') 'h1'     # 12.8 (lot 3) : icone d etat dans l onglet Ecriture
     Append-Log (T 'Contrôle après écriture interrompu.')
+    # rc9 : ecriture sans la verification de gw (Rep.ByContent), arretee avant toute comparaison : rien n a verifie le contenu
+    # pistes dont le contenu differe encore de l image (Set-ContentVerdicts), que l arret laisse sans reecriture
+    $cdx = Sort-TrackKeys @(@($rep.State.Keys) | Where-Object { $rep.State[$_] -and [string]$rep.State[$_].Content -ceq 'diff' })
+    if (@($cdx).Count -gt 0) { Append-Log ((T "Contrôle interrompu : le contenu de {0} piste(s) diffère encore de l'image : {1}. Réécrivez l'image.") -f "$(@($cdx).Count)", "$(Format-TrackList $cdx)") }
+    if ($rep.ByContent -and (-not $rep.Content -or $rep.Content.Done.Count -eq 0)) { Append-Log (T "La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image.") }
     Complete-TargetWriteMemory $false                     # 12.11 rc8 (R17) : ecriture pour un lecteur cible non gardee (172)
     if (@($blank).Count -gt 0) { Append-Log ((T "Contrôle après écriture : piste(s) effacée(s) en haute fréquence et non réécrite(s) après l'arrêt de gw : {0}. Elles sont vierges sur la disquette : réécrivez l'image.") -f "$(Format-TrackList $blank)") }
     Set-QualityStale 'checkabort'                         # 12.8 (lot 3a) : resultat de l onglet Qualite perime
@@ -33314,10 +33666,13 @@ function Get-IpfTrackInfo([string]$path) {
     # Enregistrements IMGE d un IPF (meme parcours que Get-ImageTrackSet, 150 ; lecture des champs seulement) :
     # 'c.h' -> @{ Bits (trkbits) ; Blocks (blkcnt, 0 = piste vide) ; Den (densite, offset 8 des donnees : 1 bruit, 2 auto,
     # 3 et plus protections Copylock, Speedlock... valeurs a confirmer, spec § H.13) } ; $null : illisible ou sans CAPS
+    # 12.12 rc9 : Start (startbit : bits entre l index et le debut des donnees) et Gap (bits du blanc de piste, qui
+    # suit le dernier bloc et finit ou commencent les donnees ; -1 : descripteurs de blocs non lus), pour les pistes
+    # « sures » de la verification du contenu (Get-ContentSureKeys, 170)
     try {
         $d = [System.IO.File]::ReadAllBytes($path)
         if ($d.Length -lt 12 -or [System.Text.Encoding]::ASCII.GetString($d, 0, 4) -ne 'CAPS') { return $null }
-        $info = @{}; $pos = 0
+        $info = @{}; $data = @{}; $pos = 0
         while ($pos + 12 -le $d.Length) {
             $id = [System.Text.Encoding]::ASCII.GetString($d, $pos, 4); $ln = Get-BE32 $d ($pos + 4)
             if ($ln -lt 12) { break }
@@ -33327,9 +33682,25 @@ function Get-IpfTrackInfo([string]$path) {
                 $den  = Get-BE32 $d ($pos + 20)          # densite
                 $bits = Get-BE32 $d ($pos + 12 + 36)     # bits de la piste
                 $blk  = Get-BE32 $d ($pos + 12 + 40)     # nombre de blocs : 0 = piste vide
-                if ($cyl -lt 200 -and $side -le 1) { $info["$cyl.$side"] = @{ Bits = [int64]$bits; Blocks = [int64]$blk; Den = [int64]$den } }
-            } elseif ($id -eq 'DATA' -and $pos + 16 -le $d.Length) { $ln += Get-BE32 $d ($pos + 12) }
+                $start = Get-BE32 $d ($pos + 12 + 24)    # debut des donnees, en bits apres l index
+                $did = if ($pos + 12 + 56 -le $d.Length) { [int64](Get-BE32 $d ($pos + 12 + 52)) } else { [int64]-1 }   # cle des donnees de la piste
+                if ($cyl -lt 200 -and $side -le 1) { $info["$cyl.$side"] = @{ Bits = [int64]$bits; Blocks = [int64]$blk; Den = [int64]$den; Start = [int64]$start; Gap = [int64]-1; Did = $did } }
+            } elseif ($id -eq 'DATA' -and $pos + 16 -le $d.Length) {
+                $dsz = Get-BE32 $d ($pos + 12)
+                if ($pos + 28 -le $d.Length) { $data[[int64](Get-BE32 $d ($pos + 24))] = @{ Off = [int]($pos + 28); Size = [int64]$dsz } }
+                $ln += $dsz
+            }
             $pos += $ln
+        }
+        # 12.12 rc9 : descripteurs de blocs en tete des donnees de la piste (32 octets par bloc : bits du bloc, bits de
+        # l intervalle qui le suit...) : l intervalle du dernier bloc est le blanc de piste
+        foreach ($k in @($info.Keys)) {
+            $t = $info[$k]; $n = [int64]$t.Blocks
+            if ($n -gt 0 -and $n -lt 4096 -and [int64]$t.Did -ge 0 -and $data.ContainsKey([int64]$t.Did)) {
+                $dd = $data[[int64]$t.Did]; $o = [int]$dd.Off + ([int]$n - 1) * 32 + 4
+                if ([int64]$dd.Size -ge $n * 32 -and $o + 4 -le $d.Length) { $t.Gap = [int64](Get-BE32 $d $o) }
+            }
+            $t.Remove('Did')
         }
         return $info
     } catch { return $null }

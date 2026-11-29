@@ -308,10 +308,14 @@ $scR = @{ Id = 'R1'; T = 'restauration, facteur de marque 1,25'; Fn = 'restore';
 $scH = @{ Id = 'H1'; T = 'lente, facteur de marque 1,25, hswap'; Fn = 'tab'; Do = { $chkWSlow.Checked = $true; $chkWLevel.Checked = $false; Set-FkBrand 1.25; $txtWTracks.Text = 'hswap' } }
 # Empreintes de 62b8ce2 (sortie de ce test lance avec -Before <export de 62b8ce2>) : A, commandes et demandes (T) et
 # journal (J) ; B, commandes (T)
+# 12.12 rc9 (adapte a dessein, verification du contenu par l application a la place de celle de gw) : ecritures lentes
+# avec le controle de toutes les pistes sur l image ADF (A1 a A4, A6 ; B1, B3, B4) : commandes gw write et base du
+# controle avec --no-verify, sans --retries (T), et une ligne « Verification du contenu par l application : ... » au
+# journal (J) ; ecriture rapide (A5, B2) inchangee
 $fkRef = @{
-    A1 = '4fb4b9d6954e1bb2/34203896f563c2e4'; A2 = 'a309db8b952605a3/4d8bf2d5443cd811'; A3 = '4d91118d53887648/49348136c0b46c21'; A4 = 'e87f0d2f37f00e33/00033c8c0c7ef24e'
-    A5 = '2c1217c5a7aaaf6f/dbd4f275b33fea04'; A6 = '4fb4b9d6954e1bb2/34203896f563c2e4'
-    B1 = 'c3d3d1e0a1de683d'; B2 = '137929dfbaab410b'; B3 = 'c3d3d1e0a1de683d'; B4 = 'c3d3d1e0a1de683d'
+    A1 = '49da47cc2c13219f/a1769dab77c6c581'; A2 = 'fb5bd7ff478f9c7c/d06e9cb62e73c254'; A3 = '395461e032852bbd/ee5ad8e8a58ce83e'; A4 = 'a56f0dab51b8190f/cc0d72af2cbfde4b'
+    A5 = '2c1217c5a7aaaf6f/dbd4f275b33fea04'; A6 = '49da47cc2c13219f/a1769dab77c6c581'
+    B1 = 'cfe5c21e858255c1'; B2 = '137929dfbaab410b'; B3 = 'cfe5c21e858255c1'; B4 = 'cfe5c21e858255c1'
 }
 
 function Invoke-FkScenario($sc, [bool]$tgt, [bool]$own, [bool]$withPlan, [scriptblock]$Desync = $null) {

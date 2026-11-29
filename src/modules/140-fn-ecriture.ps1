@@ -209,26 +209,65 @@ function Get-WriteCheckPlan([string]$img, [string]$fmt, [bool]$slow, $heads, $he
     return $r
 }
 
-function Get-WriteVerifyPlan($cp = $null) {
-    # 12.11 rc4 (R9) : verification de gw pendant l ecriture de l image : @{ ByCheck ; NoVerify ; Retries ; Passes ; Args }.
-    # ByCheck : le controle de toutes les pistes s applique a cette ecriture ($cp, Get-WriteCheckPlan : demande ou impose,
-    # sans raison qui l empeche) : il relit chaque piste ecrite et reecrit les pistes faibles, la verification de gw ferait
-    # double emploi : --no-verify, et pas de --retries (gw ne reecrit une piste que sur un echec de sa verification), pour
-    # l ecriture comme pour les reecritures des pistes faibles (Rep.Base, 170). Sinon (controle non demande, ou non
-    # applicable a l image) : case « Sans verification » et champ « Essais », comme en 12.10 (--no-verify si elle est
-    # cochee, --retries toujours). Sans $cp (onglet sans image, ou ecriture refusee : rien a juger) : case « Controler
-    # toutes les pistes » seule. Module d analyse SCP indisponible : le controle, annonce, serait ignore apres l ecriture
-    # (Start-WriteCheck, 170) : verification de gw gardee. Args : options de gw write, a leur place de la 12.10 (apres
-    # --erase-empty). Passes : passes de reecriture du controle (textes). Seule decision : Start-ImageWrite, la ligne « Ce
-    # qui va se passer » (Get-WritePlan, 145), l etat et l infobulle de la case (Update-WVerifyUi, 145) et le journal la lisent
-    # 12.11 rc4 (decision de l utilisateur) : R9 retire. Le controle de toutes les pistes juge la qualite du signal relu sans
-    # comparer le contenu a l image ; la verification de gw compare le contenu : les deux sont gardees. Case « Sans
-    # verification » et champ « Essais » seuls a decider, comme en 12.10 (commandes de la rc3) ; $cp n est plus lu. ByCheck
-    # toujours faux (champ garde pour les appelants)
-    $r = @{ ByCheck = $false; NoVerify = [bool]$chkWNoVerify.Checked; Retries = [int]$numWRetries.Value; Passes = [int]$numWRepair.Value; Args = @() }
-    if ($r.NoVerify) { $r.Args += '--no-verify' }
-    $r.Args += "--retries=$($numWRetries.Value)"
+function Get-WriteContentPlan([string]$img, [bool]$slow, $cp, [string]$eraseCheck, [string]$userTs, $opts) {
+    # 12.12 rc9 : la verification du contenu par l application remplace-t-elle celle de gw pour cette ecriture ?
+    # @{ On ; N (pistes de l image retenues par le champ Pistes) ; Sure (celles ou la comparaison decide) }. On :
+    # ecriture lente, controle de toutes les pistes applique ($cp, Get-WriteCheckPlan : demande ou impose, sans raison
+    # qui l empeche), module d analyse SCP present, comparaison applicable (Test-ContentRefApplies, 170 : double
+    # densite d apres $eraseCheck, effacement des reecritures du controle ; options $opts de l ecriture ; champ
+    # Pistes), aucune comparaison en defaut pendant la seance (Test-ContentOff) et toutes les pistes ecrites sures
+    # (Get-ContentSureKeys). Decision seule : aucun journal, aucune fenetre ; lit l image (resultats gardes, 150)
+    $r = @{ On = $false; N = 0; Sure = 0 }
+    if (-not $slow -or -not $cp -or -not [bool]$cp.Post -or $cp.Blocker -or -not $script:ScpStatsOk) { return $r }
+    if (-not (Test-ContentRefApplies $img $eraseCheck $opts $userTs) -or (Test-ContentOff $img)) { return $r }
+    $set = Get-ImageTrackSet $img
+    if ($null -eq $set -or $set.Count -eq 0) { return $r }
+    $sel = Get-TSpecSelection $userTs
+    if (@($sel.Heads).Count -eq 0) { $sel.Heads = @(0, 1) }
+    $sure = Get-ContentSureKeys $img $opts
+    foreach ($k in @($set.Keys)) {
+        if (-not (Test-TSpecKey $sel $k)) { continue }
+        $r.N++
+        if ($sure.ContainsKey([string]$k)) { $r.Sure++ }
+    }
+    $r.On = ($r.N -gt 0 -and $r.Sure -eq $r.N)
     return $r
+}
+
+function Get-WriteVerifyPlan($cp = $null, $ctp = $null) {
+    # Verification de gw pendant l ecriture de l image : @{ ByCheck ; NoVerify ; Retries ; Passes ; Args }.
+    # 12.12 rc9 (decision de l utilisateur du 29/11/2026) : ByCheck : la verification du contenu par l application
+    # remplace celle de gw pour cette ecriture ($ctp, Get-WriteContentPlan : ecriture lente en double densite avec le
+    # controle de toutes les pistes, dont toutes les pistes ecrites sont « sures ») : le controle compare chaque piste
+    # relue a l image et reecrit celles qui different, la verification de gw ferait double emploi : --no-verify, et pas
+    # de --retries (gw ne reecrit une piste que sur un echec de sa verification), pour l ecriture comme pour les
+    # reecritures du controle (Rep.Base, 170). Sinon (ecriture rapide, haute densite, restauration, controle non
+    # demande ou non applicable, image dont une piste n est pas sure, comparaison en defaut pendant la seance) : case
+    # « Sans verification » et champ « Essais », comme en 12.10 (--no-verify si elle est cochee, --retries toujours).
+    # Sans $ctp (onglet sans image, ecriture refusee) : case et champ seuls. Args : options de gw write, a leur place de
+    # la 12.10 (apres --erase-empty). Passes : passes de reecriture du controle (textes). $cp (Get-WriteCheckPlan) :
+    # garde pour les appelants, lu par Get-WriteContentPlan. Seule decision : Start-ImageWrite, la ligne « Ce qui va se
+    # passer » (Get-WritePlan, 145), l etat et l infobulle de la case (Update-WVerifyUi, 145) et le journal la lisent.
+    # Historique : 12.11 rc3, --no-verify des que le controle s appliquait (R9) ; rc4, retire : le controle ne jugeait
+    # que la qualite du signal, sans comparer le contenu
+    $by = [bool]($ctp -and $ctp.On)
+    $r = @{ ByCheck = $by; NoVerify = ($by -or [bool]$chkWNoVerify.Checked); Retries = [int]$numWRetries.Value; Passes = [int]$numWRepair.Value; Args = @() }
+    if ($r.NoVerify) { $r.Args += '--no-verify' }
+    if (-not $by) { $r.Args += "--retries=$($numWRetries.Value)" }
+    return $r
+}
+
+function Get-GwVerifyBase($base, [int]$retries) {
+    # 12.12 rc9 : options d une reecriture du controle faite avec la verification de gw (passe qui porte une piste dont
+    # le contenu differe de l image : Invoke-WriteCheckAnalysis, 170), tirees de la base de l ecriture : --no-verify
+    # retire ; --retries garde s il y est, sinon pose a sa place avec $retries (champ « Essais », Rep.GwRetries)
+    $has = (@(@($base) | Where-Object { "$_" -like '--retries=*' }).Count -gt 0)
+    $out = @()
+    foreach ($a in @($base)) {
+        if ("$a" -ceq '--no-verify') { if (-not $has) { $out += "--retries=$retries"; $has = $true }; continue }
+        $out += $a
+    }
+    return $out
 }
 
 function Get-WriteZonePlan([bool]$xfer, $cp, [int]$passes) {
@@ -244,16 +283,25 @@ function Get-WriteZonePlan([bool]$xfer, $cp, [int]$passes) {
 }
 
 function Get-WriteVerifyText($vp, [string]$kind) {
-    # 12.11 rc4 (R9) : textes tires de la decision de Get-WriteVerifyPlan. 'seg' : segment de la ligne « Ce qui va se
-    # passer » ; 'log' : '' (plus de ligne de journal propre : R9 retire) ; 'tip', 'tipn' : infobulles de la case « Sans
-    # verification » et du champ « Essais » (textes de 520, inchanges)
+    # Textes tires de la decision de Get-WriteVerifyPlan. 'seg' : segment de la ligne « Ce qui va se passer » ; 'log' :
+    # ligne de journal de l ecriture ('' quand la case et le champ decident seuls) ; 'tip', 'tipn' : infobulles de la
+    # case « Sans verification » et du champ « Essais » (textes de 520 quand ils decident). 12.12 rc9 : ByCheck, la
+    # verification du contenu par l application remplace celle de gw
     if ($kind -eq 'seg') {
+        if ($vp.ByCheck) { return (T "contenu vérifié par l'application") }
         if ($vp.NoVerify) { return (T 'sans vérification gw') }
         if ([int]$vp.Retries -gt 0) { return ((T 'vérification gw, {0} essai(s) au plus') -f "$($vp.Retries)") }
         return (T 'vérification gw, sans nouvel essai')
     }
-    if ($kind -eq 'log') { return '' }
-    if ($kind -eq 'tipn') { return (T '--retries : nombre de réécritures d''une piste dont la vérification échoue.') }
+    if ($kind -eq 'log') {
+        if ($vp.ByCheck) { return (T "Vérification du contenu par l'application : chaque piste relue par le contrôle est comparée à l'image ; une piste différente est réécrite avec la vérification de gw, qui tranche. L'écriture elle-même se fait sans la vérification de gw (--no-verify), qui ferait double emploi.") }
+        return ''
+    }
+    if ($kind -eq 'tipn') {
+        if ($vp.ByCheck) { return (T "Pour cette écriture : essais de gw quand le contrôle réécrit, avec la vérification de gw, une piste dont le contenu diffère de l'image.") }
+        return (T '--retries : nombre de réécritures d''une piste dont la vérification échoue.')
+    }
+    if ($vp.ByCheck) { return (T "Sans objet pour cette écriture : le contrôle de toutes les pistes compare le contenu de chaque piste à l'image ; la vérification de gw ne sert qu'à réécrire une piste qui diffère.") }
     return (T '--no-verify : DÉCONSEILLÉ. Supprime la relecture de contrôle de chaque piste.')
 }
 
@@ -424,10 +472,12 @@ function Start-ImageWrite([switch]$NoWarmup) {
     # rapide (bouton Calibrer au test rapide, puis ECRIRE sans nouvelle mesure), meme case decochee. 12.11 (L10) : controle
     # decide par Get-WriteCheckPlan (Post, ByCurve, Blocker), dont la ligne « Ce qui va se passer » tire aussi son segment.
     # 12.11 rc4 : decide ici, avant la fin de $base (sans journal : ses lignes restent plus bas, a leur place). Verification
-    # de gw (Get-WriteVerifyPlan) : case « Sans verification » et champ « Essais » seuls, controle ou non (R9 retire)
+    # de gw (Get-WriteVerifyPlan). 12.12 rc9 : remplacee par la verification du contenu de l application quand toutes
+    # les pistes ecrites sont sures (Get-WriteContentPlan, sur les options de l ecriture : $base et celles du format)
     $headPcRaw = if ($slow) { Get-WriteHeadSpecs $userTs $pc0Raw $pc1Raw } else { $null }
     $cp = Get-WriteCheckPlan $txtWFile.Text $cmbWFmt.Text ([bool]$slow) $heads $headPcRaw $pc0Raw ([bool]$postForce)
-    $vp = Get-WriteVerifyPlan $cp
+    $ctp = Get-WriteContentPlan ([string]$txtWFile.Text) ([bool]$slow) $cp ([string]$emCheck) $userTs (@($base) + @(Get-WriteFormatArgs))
+    $vp = Get-WriteVerifyPlan $cp $ctp
     $base += $vp.Args
     if (-not $slow -and $pc0) { $base += '--precomp'; $base += $pc0 }
     $base += Get-WriteFormatArgs
@@ -472,6 +522,9 @@ function Start-ImageWrite([switch]$NoWarmup) {
     if ($blocker) {
         Append-Log ((T "Contrôle de toutes les pistes non applicable ({0}) : l'analyse de flux est calibrée pour le MFM double densité. Écriture sans contrôle.") -f "$blocker")
     }
+    # 12.12 rc9 : verification du contenu par l application a la place de celle de gw : une ligne de journal
+    $vl = Get-WriteVerifyText $vp 'log'
+    if ($vl) { Append-Log $vl }
     # 12.11 rc8 (R17) : ecriture pour un lecteur cible avec le facteur par cylindre ($xp) : memoire de l ecriture en attente
     # (New-TargetWriteMemory, 172), gardee a sa fin (controle : Complete-WriteCheck, 170 ; sans controle : derniere commande
     # gw write, Update-TargetWriteMemoryGw) pour un recalage sur la relecture par le lecteur cible ; aucune sinon. Une erreur
@@ -491,6 +544,8 @@ function Start-ImageWrite([switch]$NoWarmup) {
         # Options de lecteur reprises par les relectures de controle (gw read les accepte toutes)
         $readOpts = @(Get-DriveReadArgs)
         New-WriteCheck $base $txtWFile.Text $userTs ([int]$numWRepair.Value) $readOpts $headPc $emCheck
+        $script:Rep.ByContent = [bool]$vp.ByCheck          # 12.12 rc9 : ecriture sans la verification de gw (170)
+        $script:Rep.GwRetries = [int]$vp.Retries           # essais de gw d une passe reecrite avec sa verification (Get-GwVerifyBase)
         # 12.10 : ecriture pour un lecteur cible : le controle relit avec le lecteur qui a ecrit (pas de relecture par la
         # cible) ; reecritures gardees (les pistes faibles pour la source le sont tres probablement pour la cible) ; verdict
         # complete par Complete-WriteCheck (170)
@@ -523,6 +578,10 @@ function Start-ImageWrite([switch]$NoWarmup) {
         $script:Rep.SrcWeak = $script:ImageSrcWeak; $script:Rep.NoJudge = $script:ImageNoJudge; $script:Rep.SrcOver = $script:ImageSrcOver
         # SCP non analyse (module absent, restauration : voir Start-RestoreWrite) ou analyse en echec : rien n est juge
         if ([System.IO.Path]::GetExtension($txtWFile.Text).ToLower() -eq '.scp' -and ($script:ImageScpFailed -or ((-not $script:Restore) -and $null -eq $script:ImageNoJudge))) { $script:Rep.UnstDefect = $false }
+        # 12.12 rc9 : flux de reference de l image lance des maintenant (gw convert, sans materiel) : il est pret bien
+        # avant le controle. Une erreur ici n arrete jamais l ecriture : sans comparaison lancee, une ecriture sans la
+        # verification de gw finit sur un verdict d erreur (Get-ContentVerdict, 170)
+        try { Start-ContentRef $script:Rep } catch { $script:Rep.Content = $null }
         $script:Chain.Clear()
         # File WriteQueue : effacement haute frequence (12.8.2), puis en ecriture lente une ecriture par tete
         for ($i = 0; $i -lt $script:WriteQueue.Count; $i++) { $script:Chain.Enqueue({ Invoke-WriteQueueNext }) }

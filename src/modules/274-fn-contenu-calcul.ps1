@@ -84,10 +84,13 @@ function Get-IpfTrackInfo([string]$path) {
     # Enregistrements IMGE d un IPF (meme parcours que Get-ImageTrackSet, 150 ; lecture des champs seulement) :
     # 'c.h' -> @{ Bits (trkbits) ; Blocks (blkcnt, 0 = piste vide) ; Den (densite, offset 8 des donnees : 1 bruit, 2 auto,
     # 3 et plus protections Copylock, Speedlock... valeurs a confirmer, spec § H.13) } ; $null : illisible ou sans CAPS
+    # 12.12 rc9 : Start (startbit : bits entre l index et le debut des donnees) et Gap (bits du blanc de piste, qui
+    # suit le dernier bloc et finit ou commencent les donnees ; -1 : descripteurs de blocs non lus), pour les pistes
+    # « sures » de la verification du contenu (Get-ContentSureKeys, 170)
     try {
         $d = [System.IO.File]::ReadAllBytes($path)
         if ($d.Length -lt 12 -or [System.Text.Encoding]::ASCII.GetString($d, 0, 4) -ne 'CAPS') { return $null }
-        $info = @{}; $pos = 0
+        $info = @{}; $data = @{}; $pos = 0
         while ($pos + 12 -le $d.Length) {
             $id = [System.Text.Encoding]::ASCII.GetString($d, $pos, 4); $ln = Get-BE32 $d ($pos + 4)
             if ($ln -lt 12) { break }
@@ -97,9 +100,25 @@ function Get-IpfTrackInfo([string]$path) {
                 $den  = Get-BE32 $d ($pos + 20)          # densite
                 $bits = Get-BE32 $d ($pos + 12 + 36)     # bits de la piste
                 $blk  = Get-BE32 $d ($pos + 12 + 40)     # nombre de blocs : 0 = piste vide
-                if ($cyl -lt 200 -and $side -le 1) { $info["$cyl.$side"] = @{ Bits = [int64]$bits; Blocks = [int64]$blk; Den = [int64]$den } }
-            } elseif ($id -eq 'DATA' -and $pos + 16 -le $d.Length) { $ln += Get-BE32 $d ($pos + 12) }
+                $start = Get-BE32 $d ($pos + 12 + 24)    # debut des donnees, en bits apres l index
+                $did = if ($pos + 12 + 56 -le $d.Length) { [int64](Get-BE32 $d ($pos + 12 + 52)) } else { [int64]-1 }   # cle des donnees de la piste
+                if ($cyl -lt 200 -and $side -le 1) { $info["$cyl.$side"] = @{ Bits = [int64]$bits; Blocks = [int64]$blk; Den = [int64]$den; Start = [int64]$start; Gap = [int64]-1; Did = $did } }
+            } elseif ($id -eq 'DATA' -and $pos + 16 -le $d.Length) {
+                $dsz = Get-BE32 $d ($pos + 12)
+                if ($pos + 28 -le $d.Length) { $data[[int64](Get-BE32 $d ($pos + 24))] = @{ Off = [int]($pos + 28); Size = [int64]$dsz } }
+                $ln += $dsz
+            }
             $pos += $ln
+        }
+        # 12.12 rc9 : descripteurs de blocs en tete des donnees de la piste (32 octets par bloc : bits du bloc, bits de
+        # l intervalle qui le suit...) : l intervalle du dernier bloc est le blanc de piste
+        foreach ($k in @($info.Keys)) {
+            $t = $info[$k]; $n = [int64]$t.Blocks
+            if ($n -gt 0 -and $n -lt 4096 -and [int64]$t.Did -ge 0 -and $data.ContainsKey([int64]$t.Did)) {
+                $dd = $data[[int64]$t.Did]; $o = [int]$dd.Off + ([int]$n - 1) * 32 + 4
+                if ([int64]$dd.Size -ge $n * 32 -and $o + 4 -le $d.Length) { $t.Gap = [int64](Get-BE32 $d $o) }
+            }
+            $t.Remove('Did')
         }
         return $info
     } catch { return $null }
