@@ -39,6 +39,7 @@ function New-WriteCheck([string[]]$base, [string]$image, [string]$userTSpec, [in
         HeadPrecomp = $headPrecomp; Written = @{}              # Written : pistes ecrites, cumulees sur les commandes (ecriture lente)
         Round = 0; Scope = $null; Weak = @(); State = @{}; Retries = @{}; Rewrites = @{}
         Pending = (New-Object System.Collections.Queue); Scps = @(); Safety = $false; Measured = 0
+        StrictLeft = @(); StrictOff = 0                        # 12.12 rc8 : critere renforce d une ecriture pour un lecteur cible (Get-TargetStrictKeys)
         # Zone instable relue sur la copie = defaut de la copie, sauf source capable d en porter (voir Set-CopyUnstable)
         UnstDefect = (-not (Test-SourceMayHaveWeak $image)); NoJudge = $null; SrcWeak = $null
         SrcOver = $null                                        # 12.8.2 : pistes deja hors norme dans la source (Test-SrcOverErr)
@@ -221,6 +222,59 @@ function Start-WriteCheck {
     Start-RepPending
 }
 
+function Get-TargetStrictKeys($rep, $expected, $weak) {
+    # 12.12 rc8 : critere renforce du controle d une ecriture pour un lecteur cible. Le lecteur cible ne relira pas la
+    # disquette sous l application : une piste saine pour le lecteur qui ecrit, mais ou il compte au moins un intervalle
+    # hors classe (Ooc > 0, alors que SAIN va jusqu a HealthErrOk par tour), est reecrite elle aussi, a chaque passe, tant
+    # qu il en compte. Constat a l origine : la seule piste restee marginale au lecteur cible, sur les ecritures qu il a
+    # relues, etait aussi la seule ou le controle par le lecteur qui ecrit comptait des erreurs. Les intervalles de
+    # la zone de l index et les intervalles reproductibles (raccord d une longue piste, protection : jusqu a 78 pistes
+    # d une image) ne comptent pas, comme pour l etat de la piste. Pas pour : une autre ecriture, une piste deja faible,
+    # ignoree ou non jugee, un controle sous garde-fou. Plus de $script:TargetStrictMax pistes au premier controle :
+    # disquette ou lecteur bruite, le critere ne s applique pas (Rep.StrictOff : leur nombre), la fin du controle le dit
+    if (-not $rep -or -not $rep.Target -or $rep.Safety -or [int]$rep.StrictOff -gt 0) { return @() }
+    $wk = @{}; foreach ($k in @($weak)) { $wk[[string]$k] = $true }
+    $out = @()
+    foreach ($k in @($expected)) {
+        if ($wk.ContainsKey([string]$k) -or ($rep.Ignore -and $rep.Ignore.ContainsKey($k))) { continue }
+        $m = $rep.State[$k]
+        if (-not $m -or $m.Bad -or $m.Unjudged -or [int]$m.Level -ge 1) { continue }
+        if ([double]$m.Ooc -gt 0) { $out += $k }
+    }
+    if ([int]$rep.Round -eq 0 -and $out.Count -gt [int]$script:TargetStrictMax) { $rep.StrictOff = $out.Count; return @() }
+    # Sort-TrackKeys rend son tableau enveloppe : affecte d abord, puis rendu a plat
+    $sorted = Sort-TrackKeys $out
+    return @($sorted)
+}
+
+function Get-TargetStrictText($rep, [bool]$gwError = $false) {
+    # 12.12 rc8 : fin du controle d une ecriture pour un lecteur cible : ce que dit le critere renforce. @{ Text : suite du
+    # verdict quand des pistes comptent des erreurs ('' sinon) ; Warn : la disquette est deconseillee pour un lecteur que
+    # l application ne relira pas ; Note : ligne de journal quand rien n est a signaler (hors du verdict, dont la carte de
+    # l onglet Qualite lit la fin) }. Rien pour une autre ecriture, apres une erreur de gw, sous garde-fou ou sans piste
+    # mesuree
+    $r = @{ Text = ''; Warn = $false; Note = '' }
+    if (-not $rep -or -not $rep.Target -or $gwError -or $rep.Safety -or $rep.State.Count -eq 0) { return $r }
+    $left = @(@($rep.StrictLeft) | Where-Object { $_ })
+    if ([int]$rep.StrictOff -gt 0) {
+        $r.Text = ((T " ; pour le lecteur cible {0} : {1} pistes saines comptent des erreurs, trop pour les réécrire (plus de {2}) : disquette ou lecteur bruité  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas") -f "$($rep.Target)", "$($rep.StrictOff)", "$($script:TargetStrictMax)")
+        $r.Warn = $true
+    } elseif ($left.Count -gt 0 -and [int]$rep.Round -gt 0) {
+        $r.Text = ((T " ; pour le lecteur cible {0} : {1} piste(s) comptent encore des erreurs après {2} passe(s) de réécriture : {3}  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas") -f "$($rep.Target)", "$($left.Count)", "$($rep.Round)", "$(Format-TrackList $left)")
+        $r.Warn = $true
+    } elseif ($left.Count -gt 0) {
+        $r.Text = ((T " ; pour le lecteur cible {0} : {1} piste(s) comptent des erreurs et ne sont pas réécrites : {2}  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas") -f "$($rep.Target)", "$($left.Count)", "$(Format-TrackList $left)")
+        $r.Warn = $true
+    } elseif (@(@($rep.Weak) | Where-Object { $_ }).Count -eq 0) {
+        # Rien a signaler : dit seulement quand aucune piste n est restee faible, et des seules pistes que le controle
+        # juge (une piste ignoree ou non jugee, protection de l original, n est pas comptee)
+        $skip = @(@($rep.State.Keys) | Where-Object { $rep.State[$_].Unjudged -or ($rep.Ignore -and $rep.Ignore.ContainsKey($_)) }).Count
+        $r.Note = if ($skip -gt 0) { (T "Écriture pour le lecteur cible {0} : aucune erreur comptée sur les pistes jugées ({1} non jugée(s)).") -f "$($rep.Target)", "$skip" }
+                  else { (T "Écriture pour le lecteur cible {0} : aucune erreur comptée sur les pistes relues.") -f "$($rep.Target)" }
+    }
+    return $r
+}
+
 function Invoke-WriteCheckAnalysis {
     $rep = $script:Rep
     if (-not $rep) { return }
@@ -296,6 +350,9 @@ function Invoke-WriteCheckAnalysis {
         Append-Log ((T "Remesure après réécriture {0}/{1} : {2} piste(s), {3} saine(s), {4} à surveiller{5}, {6} critique(s) ou illisible(s){7}.") -f "$($rep.Round)", "$($rep.Max)", "$($expected.Count)", "$healthy", "$($watch.Count)", "$lw", "$($crit.Count)", "$lc")
     }
     $rep.Weak = $weak
+    # 12.12 rc8 : critere renforce d une ecriture pour un lecteur cible : pistes saines ou le controle compte des erreurs
+    $strict = @(Get-TargetStrictKeys $rep $expected $weak)
+    $rep.StrictLeft = $strict
     if ($expected.Count -eq 0) { Append-Log (T 'Contrôle après écriture : aucune piste mesurée.'); Complete-WriteCheck; return }
     # 12.11 rc7 (R16) : relecture de la passe 1 d une correction par zones : jugement de chaque zone (Complete-WriteZonePass),
     # les pistes d une zone reprise rejoignent les pistes faibles de la passe suivante
@@ -315,7 +372,7 @@ function Invoke-WriteCheckAnalysis {
     $zs = @(); if ($rep.Round -eq 0) { $zs = @(Find-WriteZones $rep) }
     # 12.12 : correction par zones non demandee (defaut) : zones citees au journal, sans effet (Add-WriteZoneNote)
     if ($rep.Round -eq 0 -and $zs.Count -eq 0) { $null = Add-WriteZoneNote $rep }
-    if ($weak.Count -eq 0 -and $zs.Count -eq 0) { Complete-WriteCheck; return }
+    if ($weak.Count -eq 0 -and $zs.Count -eq 0 -and $strict.Count -eq 0) { Complete-WriteCheck; return }
     if ($rep.Round -ge $rep.Max) { Complete-WriteCheck; return }
     # Passe de reecriture : pistes faibles seules, puis remesure de ces seules pistes. 12.8.2 : double densite
     # (Rep.EraseMode 'hfreq') : effacement haute frequence des pistes faibles (gw erase --hfreq, memes elements du champ
@@ -326,6 +383,11 @@ function Invoke-WriteCheckAnalysis {
     # Read-GwOutput) restees sans ecriture : marquees illisibles par Update-RepPartial
     $rep.Round++
     if ($weak.Count -gt 0) { Append-Log ((T "Réécriture des pistes faibles, passe {0}/{1} : {2}") -f "$($rep.Round)", "$($rep.Max)", "$(Format-TrackList $weak)") }
+    # 12.12 rc8 : critere renforce : ces pistes rejoignent celles de la passe (reecrites et remesurees comme elles)
+    if ($strict.Count -gt 0) {
+        Append-Log ((T "Écriture pour le lecteur cible {0} : {1} piste(s) saine(s) où le contrôle compte des erreurs, réécrite(s) aussi, passe {2}/{3} : {4}") -f "$($rep.Target)", "$($strict.Count)", "$($rep.Round)", "$($rep.Max)", "$(Format-TrackList $strict)")
+        $weak = Sort-TrackKeys @(@($weak) + @($strict) | Select-Object -Unique); $rep.Weak = $weak
+    }
     # 12.11 rc7 (R16) : pistes des zones (Start-WriteZonePass : profils decales, journal) ajoutees a celles de la passe
     if ($zs.Count -gt 0) { $zk = @(Start-WriteZonePass $rep $zs); $weak = Sort-TrackKeys @(@($weak) + $zk | Select-Object -Unique); $rep.Weak = $weak }
     $groups = Get-TrackGroups $weak
@@ -964,17 +1026,26 @@ function Complete-WriteCheck([switch]$GwError) {
     # relecture est celle du lecteur qui a ecrit, pas celle du lecteur cible
     # 12.11 rc7 (R16) : zones ecartees de l attendu (Get-WriteZoneCount) : corrigees sur combien, et celles non jugees
     # (passe 1 interrompue par une erreur de gw : leurs pistes ont pu etre reecrites avec la correction, ou pas encore)
+    # 12.12 rc8 : critere renforce d une ecriture pour un lecteur cible : pistes qui comptent encore des erreurs : dites dans
+    # le verdict (avant les zones, dont la carte de l onglet Qualite lit la fin), qui passe au niveau « a surveiller » (2)
+    # quand il etait sain : la disquette est deconseillee
+    $stx = Get-TargetStrictText $rep ([bool]$GwError)
+    if ($stx.Text) { $txt += $stx.Text; if ($stx.Warn -and $lvl -lt 2) { $lvl = 2 } }
     $zc = Get-WriteZoneCount $rep
     if ($zc.Pend -gt 0) { $txt += ((T " ; zones écartées de l'attendu : {0} corrigée(s) sur {1}, {2} non jugée(s), leurs pistes ont pu être réécrites avec la correction") -f "$($zc.Ok)", "$($zc.N)", "$($zc.Pend)") }
     elseif ($zc.N -gt 0) { $txt += ((T " ; zones écartées de l'attendu corrigées : {0} sur {1}") -f "$($zc.Ok)", "$($zc.N)") }
     if ($rep.Target) { $txt += ((T " (relu par le lecteur {0}, pas par le lecteur cible {1})") -f "$($rep.TargetSrc)", "$($rep.Target)") }
     Append-Log $txt
+    if ($stx.Note) { Append-Log $stx.Note }               # 12.12 rc8 : critere renforce satisfait, dit a part
     # 12.11 rc8 (R17) : ecriture pour un lecteur cible : memoire de l ecriture gardee (verdict R10, courbe finale et zones),
     # ou retiree apres une erreur de gw (Complete-TargetWriteMemory, 172) ; rien pour une autre ecriture
     Complete-TargetWriteMemory (-not $GwError) $rep
     # Bilan exploitable par la restauration (accroche : le controle vide la chaine d etapes, rien ne le suit)
     $short = if ($GwError) { (T 'contrôle interrompu par une erreur gw') } elseif ($lvl -eq 0) { (T "{0}/{1} pistes saines") -f "$nOk", "$n" }
              elseif ($n -eq 0) { (T 'aucune piste mesurée') } else { (T "{0} piste(s) faible(s) : {1}") -f "$($weak.Count)", "$(Format-TrackList $weak)" }
+    # 12.12 rc8 : pistes toutes saines, mais critere renforce non satisfait : le bilan court le dit (sans lui, « 0 piste
+    # faible » au niveau 2)
+    if ($stx.Warn -and -not $GwError -and $n -gt 0 -and $weak.Count -eq 0) { $short = (T "{0}/{1} pistes saines, disquette déconseillée pour le lecteur cible") -f "$nOk", "$n" }
     # 12.11 : barre d etat en fin de sequence (Set-SeqEnd, 110) : le bilan court du controle, a la place de « Lecture
     # termine(e) » et du compteur de la derniere relecture ; icone du niveau (0 : ok, 3 : err, sinon neutre). En
     # restauration, la relecture de comparaison puis le verdict de la restauration le remplacent

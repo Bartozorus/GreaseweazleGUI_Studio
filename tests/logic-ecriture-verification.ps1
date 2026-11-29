@@ -413,6 +413,9 @@ function script:Get-TrackMetrics($st) {
             ZoneOoc = 0; StructOoc = 0; StructOver = 0; ZoneFarNs = 0; StabFallback = $false }
     if (@($st).Count -eq 0) { $m.Bad = $true; $m.Level = 2; return $m }
     if ([string]$st -eq 'faible') { $m.Level = 1; $m.Ooc = 1.0 }
+    # 12.12 rc8 (V7b) : piste saine ou le controle compte des erreurs ; piste saine aux seuls intervalles reproductibles
+    if ([string]$st -eq 'comptee') { $m.Ooc = 0.7 }
+    if ([string]$st -eq 'structurelle') { $m.StructOoc = 6 }
     return $m
 }
 function script:Start-RepPending { [void]$script:VfTrace.Add('passe du controle lancee') }
@@ -453,6 +456,69 @@ foreach ($id in 'T01', 'T05') {
     if ($ww.Count -ne 2 -or @($ww | Where-Object { $_ -notmatch ' --retries=\d+ ' }).Count) { $v7Bad += "$id : reecriture sans --retries" }
 }
 Chk 'V7' ($v7Bad.Count -eq 0) "reecritures des pistes faibles (vraie Invoke-WriteCheckAnalysis, base donnee au controle par Start-ImageWrite, ecriture rapide et ecriture lente avec --precomp par tete) : effacement haute frequence, puis gw write avec les options de l ecriture (--retries=10, verification de gw gardee), puis remesure ; commandes mot pour mot ; ecarts : $(Get-List $v7Bad 2)"
+
+# V7b (12.12 rc8) : critere renforce du controle d une ecriture pour un lecteur cible : vraies Invoke-WriteCheckAnalysis,
+# Get-TargetStrictKeys et Get-TargetStrictText ; relectures factices de quatre pistes (0.0, 0.1, 1.0, 1.1)
+function Invoke-VfStrict([string]$target, [string[]]$r0, $later, [int]$max = 3) {
+    $scp0 = Join-Path $here 'strict-0.scp'
+    [System.IO.File]::WriteAllBytes($scp0, [byte[]]@())
+    $script:VfScp = @{}; $script:VfScp[$scp0] = @{ 0 = $r0[0]; 1 = $r0[1]; 2 = $r0[2]; 3 = $r0[3] }
+    $scope = @{}; foreach ($k in '0.0', '0.1', '1.0', '1.1') { $scope[$k] = $true }
+    $script:Rep = @{ Base = @($cur['T05'].Base); Image = $imAdf; UserTSpec = ''; Max = $max; EraseMode = 'hfreq'; Common = @(Get-CommonArgs); ReadOpts = @(); HeadPrecomp = $cur['T05'].HeadPc; Written = @{}
+                     Round = 0; Scope = $scope; Weak = @(); State = @{}; Retries = @{}; Rewrites = @{}; Pending = (New-Object System.Collections.Queue); Scps = @($scp0); Safety = $false; Measured = 0
+                     UnstDefect = $true; NoJudge = $null; SrcWeak = $null; SrcOver = $null; Ignore = $null; StrictLeft = @(); StrictOff = 0; Target = $target; TargetSrc = 'lecteur qui ecrit' }
+    $script:VfTrace.Clear(); $script:VfLog.Clear()
+    $hist = @()
+    try {
+        Invoke-WriteCheckAnalysis
+        $hist += "p$($script:Rep.Round):$(@($script:Rep.Weak) -join '+')"
+        foreach ($st in @($later)) {
+            if ($script:VfTrace -contains 'controle termine') { break }
+            $scpN = Join-Path $here "strict-$($script:Rep.Round).scp"
+            [System.IO.File]::WriteAllBytes($scpN, [byte[]]@())
+            $map = @{}; $i = 0
+            foreach ($k in @($script:Rep.Weak)) { $p = "$k".Split('.'); $map[([int]$p[0] * 2 + [int]$p[1])] = [string]@($st)[$i]; $i++ }
+            $script:VfScp[$scpN] = $map; $script:Rep.Scps = @($scpN); $script:Rep.Pending.Clear()
+            Invoke-WriteCheckAnalysis
+            $hist += "p$($script:Rep.Round):$(@($script:Rep.Weak) -join '+')"
+        }
+    } catch { [void]$script:VfTrace.Add("ERREUR $($_.Exception.Message)") }
+    $tx = Get-TargetStrictText $script:Rep $false
+    $r = @{ Hist = ($hist -join ' '); Left = (@($script:Rep.StrictLeft) -join '+'); Off = [int]$script:Rep.StrictOff; Done = [bool]($script:VfTrace -contains 'controle termine'); Err = @($script:VfTrace | Where-Object { $_ -like 'ERREUR*' })
+            Log = @($script:VfLog | Where-Object { $_ -like 'Écriture pour le lecteur cible*' }); Text = [string]$tx.Text; Note = [string]$tx.Note; Warn = [bool]$tx.Warn; Rounds = [int]$script:Rep.Round }
+    $script:Rep = $null
+    return $r
+}
+$b7 = @()
+$q1 = Invoke-VfStrict 'Lecteur cible' @('saine', 'comptee', 'faible', 'saine') @(, @('saine', 'saine'))
+if ($q1.Hist -cne 'p1:0.1+1.0 p1:' -or -not $q1.Done -or $q1.Left -cne '' -or $q1.Log.Count -ne 1 -or $q1.Log[0] -cne 'Écriture pour le lecteur cible Lecteur cible : 1 piste(s) saine(s) où le contrôle compte des erreurs, réécrite(s) aussi, passe 1/3 : 0.1' -or $q1.Warn -or $q1.Text -cne '' -or $q1.Note -cne 'Écriture pour le lecteur cible Lecteur cible : aucune erreur comptée sur les pistes relues.') { $b7 += "q1 : $($q1.Hist) / reste « $($q1.Left) » / $($q1.Log -join ' | ') / « $($q1.Text) » / « $($q1.Note) »" }
+$q2 = Invoke-VfStrict '' @('saine', 'comptee', 'faible', 'saine') @(, @('saine'))
+if ($q2.Hist -cne 'p1:1.0 p1:' -or -not $q2.Done -or $q2.Log.Count -ne 0 -or $q2.Text -cne '' -or $q2.Note -cne '') { $b7 += "q2 (sans lecteur cible) : $($q2.Hist) / $($q2.Text)" }
+$q3 = Invoke-VfStrict 'Lecteur cible' @('saine', 'comptee', 'saine', 'saine') @(@('comptee'), @('comptee'), @('comptee'))
+if ($q3.Hist -cne 'p1:0.1 p2:0.1 p3:0.1 p3:' -or -not $q3.Done -or $q3.Left -cne '0.1' -or $q3.Rounds -ne 3 -or -not $q3.Warn -or $q3.Note -cne '' -or $q3.Text -cne " ; pour le lecteur cible Lecteur cible : 1 piste(s) comptent encore des erreurs après 3 passe(s) de réécriture : 0.1  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas") { $b7 += "q3 : $($q3.Hist) / reste « $($q3.Left) » / $($q3.Text)" }
+$q4 = Invoke-VfStrict 'Lecteur cible' @('saine', 'structurelle', 'saine', 'saine') @()
+if ($q4.Hist -cne 'p0:' -or -not $q4.Done -or $q4.Left -cne '' -or $q4.Warn) { $b7 += "q4 (intervalles reproductibles seuls) : $($q4.Hist) / $($q4.Text)" }
+$keepMax = $script:TargetStrictMax; $script:TargetStrictMax = 1
+$q5 = Invoke-VfStrict 'Lecteur cible' @('comptee', 'comptee', 'saine', 'saine') @()
+$script:TargetStrictMax = $keepMax
+if ($q5.Hist -cne 'p0:' -or -not $q5.Done -or $q5.Off -ne 2 -or -not $q5.Warn -or $q5.Text -notlike ' ; pour le lecteur cible Lecteur cible : 2 pistes saines comptent des erreurs, trop pour les réécrire (plus de 1)*') { $b7 += "q5 (trop de pistes) : $($q5.Hist) / $($q5.Off) / $($q5.Text)" }
+$q6 = Invoke-VfStrict 'Lecteur cible' @('saine', 'comptee', 'saine', 'saine') @() 0
+if ($q6.Hist -cne 'p0:' -or -not $q6.Done -or $q6.Left -cne '0.1' -or -not $q6.Warn -or $q6.Text -notlike ' ; pour le lecteur cible Lecteur cible : 1 piste(s) comptent des erreurs et ne sont pas réécrites : 0.1*') { $b7 += "q6 (reecriture desactivee) : $($q6.Hist) / $($q6.Text)" }
+# Piste restee faible apres les passes : aucune mention « aucune erreur comptee » ; piste non jugee : mention limitee
+# aux pistes jugees
+$q7 = Invoke-VfStrict 'Lecteur cible' @('saine', 'faible', 'saine', 'saine') @(@('faible'), @('faible'), @('faible'))
+if ($q7.Hist -cne 'p1:0.1 p2:0.1 p3:0.1 p3:0.1' -or -not $q7.Done -or $q7.Text -cne '' -or $q7.Note -cne '' -or $q7.Warn) { $b7 += "q7 (piste restee faible) : $($q7.Hist) / « $($q7.Text) »" }
+$repU = @{ Target = 'Lecteur cible'; Safety = $false; StrictOff = 0; StrictLeft = @(); Weak = @(); Round = 0; Ignore = $null; State = @{ '0.0' = @{ Unjudged = $false }; '0.1' = @{ Unjudged = $true } } }
+$tU = Get-TargetStrictText $repU $false
+$tG = Get-TargetStrictText $repU $true
+$repU.Safety = $true; $tS = Get-TargetStrictText $repU $false
+if ($tU.Note -cne 'Écriture pour le lecteur cible Lecteur cible : aucune erreur comptée sur les pistes jugées (1 non jugée(s)).' -or $tU.Text -cne '' -or $tU.Warn -or $tG.Note -cne '' -or $tS.Note -cne '') { $b7 += "textes : « $($tU.Note) » / erreur gw « $($tG.Note) » / garde-fou « $($tS.Note) »" }
+$cwcText7 = [string]$fnAst['Complete-WriteCheck'].Extent.Text
+if (-not $cwcText7.Contains('if ($stx.Warn -and -not $GwError -and $n -gt 0 -and $weak.Count -eq 0) { $short = (T "{0}/{1} pistes saines, disquette déconseillée pour le lecteur cible") -f "$nOk", "$n" }')) { $b7 += 'bilan court du critere renforce absent de Complete-WriteCheck' }
+$b7 += @(@($q1, $q2, $q3, $q4, $q5, $q6, $q7) | ForEach-Object { $_.Err })
+$cwcText = [string]$fnAst['Complete-WriteCheck'].Extent.Text
+$wired = ($cwcText.Contains('$stx = Get-TargetStrictText $rep ([bool]$GwError)') -and $cwcText.Contains('if ($stx.Text) { $txt += $stx.Text; if ($stx.Warn -and $lvl -lt 2) { $lvl = 2 } }') -and $cwcText.Contains('if ($stx.Note) { Append-Log $stx.Note }') -and $cwcText.IndexOf('$stx = Get-TargetStrictText') -lt $cwcText.IndexOf('$zc = Get-WriteZoneCount $rep') -and $script:TargetStrictMax -eq 16)
+Chk 'V7b' ($b7.Count -eq 0 -and $wired) "critere renforce d une ecriture pour un lecteur cible : une piste saine ou le controle compte des erreurs est reecrite avec les pistes faibles ($($q1.Hist)), jamais sans lecteur cible ($($q2.Hist)) ; tant qu elle en compte, jusqu a la derniere passe, puis la disquette est deconseillee ($($q3.Hist)) ; intervalles reproductibles seuls : rien ; plus de pistes que le plafond : rien, et dit ; reecriture desactivee : dit ; piste restee faible ou controle sous garde-fou : aucune mention ; piste non jugee : mention limitee aux pistes jugees ; verdict et bilan court completes par Complete-WriteCheck ($wired) ; ecarts : $(Get-List $b7 2)"
 
 # =====================================================================================================================
 '--- P, J, U, E : phrase, journal, case et champ, poids estimes'

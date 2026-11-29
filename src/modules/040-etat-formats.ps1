@@ -334,6 +334,10 @@ $script:ScpIdxMinRevNs = 100000000
 $script:ScpStructOn  = $true
 $script:ScpStructTol = 3
 $script:ScpStructMax = 6
+# 12.12 rc8 : critere renforce du controle d une ecriture pour un lecteur cible (Get-TargetStrictKeys, 170) : au-dela de
+# ce nombre de pistes saines ou le premier controle compte des erreurs, il ne s applique pas (disquette ou lecteur bruite :
+# les reecrire toutes n y changerait rien). Sur les ecritures relevees a l essai : aucune piste le plus souvent, quelques-unes au plus
+$script:TargetStrictMax = 16
 $script:ScpPostWin = 4096
 $script:ScpRevWin = 2048
 $script:ScpZoneWin = 512
