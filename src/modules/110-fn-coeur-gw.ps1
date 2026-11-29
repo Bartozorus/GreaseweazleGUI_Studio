@@ -740,7 +740,8 @@ function Get-EndRuleTotal {
 function Get-GwCmdUnits([string[]]$gwArgs, [int]$tracks = -1) {
     # Poids estime d une commande gw dans le plan d une etape, d apres ses arguments (tableau, ou une seule chaine) :
     # @{ Fixed ; Per ; Tracks ; Units }, Units = Fixed + Tracks x Per, en secondes estimees ($script:ProgCost, 040 :
-    # proportions relevees sur les lecteurs d un seul utilisateur, jamais affichees comme des durees). Par piste :
+    # proportions relevees sur les lecteurs d un seul utilisateur, jamais affichees comme des durees ; 12.12 rc9 : sauf les
+    # durees « environ » des cartes de la page « Ecrire », Get-WrModeMinutes, 147). Par piste :
     # effacement ; ecriture, plus le pre-effacement (--pre-erase), plus la verification (sans --no-verify) ; relecture selon
     # --revs. Pistes : c= et h= de --tracks (Get-SpecCount), 0 si elles ne s y lisent pas (l annonce de gw complete alors
     # le poids, Update-Progress) ; $tracks >= 0 : nombre impose. Autre commande (clean, rpm, seek, info...) : poids nul

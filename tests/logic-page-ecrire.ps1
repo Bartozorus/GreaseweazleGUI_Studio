@@ -1,0 +1,307 @@
+﻿param([string]$Wt = '', [string]$Wiki = '', [string]$Work = '', [switch]$Ci)
+. (Join-Path $PSScriptRoot 'commun.ps1')
+$Wt = Get-TestRoot $Wt
+# 12.12 rc9 (interface, lot C) : page « Ecrire » (147, 522) et fin d une ecriture avec controle (lot B, 170).
+#  T1  Get-WrTitle : titre de la page, avec et sans numero de disque.
+#  M1  Get-CheckTrackMap (170) : etat de chaque piste pour la carte (non jugee, faible, a surveiller, reecrite, saine).
+#  R1  Get-WrResult : ecran de fin d apres l issue de l operation de la Bibliotheque ($script:LibOpLast), le bilan du
+#      controle pose pendant l ecriture ($script:LastCheck) et la fin de la barre de l ecriture ($script:WriteProgLast) :
+#      rien d ecrit, arret, reussie (disque suivant ou non), a verifier, a refaire, erreur de gw, ecriture rapide terminee ou
+#      interrompue, bilan d une ecriture precedente ignore.
+#  L1  Get-WrPlanLines : refus seul, segments (majuscule, point, encre), calibration automatique en tete, remplacement du
+#      contenu en dernier.
+#  D1  Get-WrModeMinutes : durees estimees d apres les couts de la barre (040), verification du contenu ou non.
+#  U1  Update-WrRun : attente, retour aux choix quand rien n est ecrit, ecran de fin.
+#  W1  Start-LibWrite (130) depuis la page : image donnee, prereglage ou reglages de l onglet, onglet Ecriture non affiche.
+#  Q1  Set-WritePreset -Quiet (140) : memes reglages, aucune ligne de journal ; Exit-OpOverride : issue notee.
+#  B1  Lot B : Enter-CheckTab ne quitte pas la page ; Exit-CheckTab -Stay garde l onglet Qualite ; Complete-WriteCheck
+#      l emploie, Stop-WriteCheck non.
+#  S1  cablage (statique) : bouton unique de la Bibliotheque, rubrique, minuteur, ligne de l onglet, barre de l ecriture.
+# Fonctions reelles extraites par l arbre syntaxique ; controles WinForms reels jamais affiches. Non couvert : le rendu de la
+# page (verifie hors ecran a la preparation de la preversion) et une ecriture reelle (essai sur materiel).
+function Chk([string]$id, [bool]$ok, [string]$d) {
+    $script:NChk++
+    $v = 'conforme'; if (-not $ok) { $script:Fail++; $script:FailIds += $id; $v = 'NON CONFORME' }
+    '{0,-8} {1,-12} {2}' -f $id, $v, $d
+}
+$ErrorActionPreference = 'Stop'
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
+Set-TestCulture
+Import-TestWinForms
+$here = Get-TestWorkDir $MyInvocation.MyCommand.Path $Work
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
+$mods = Join-Path $Wt 'src\modules'
+$script:NChk = 0; $script:Fail = 0; $script:FailIds = @()
+$tFn = [System.Management.Automation.Language.FunctionDefinitionAst]
+function Get-PeAst([string]$path) {
+    $tk = $null; $er = $null
+    $a = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tk, [ref]$er)
+    if (@($er).Count) { throw "erreurs de syntaxe dans $path : $(@($er)[0].Message)" }
+    return $a
+}
+foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '01*-i18n*.ps1' | Sort-Object Name)) { . $f.FullName }
+$script:Lang = 'fr'
+$all = @{}
+foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-Object { $_.Name -match '^[1-4]\d\d-fn-' } | Sort-Object Name)) {
+    foreach ($fd in (Get-PeAst $f.FullName).FindAll({ param($x) $x -is $tFn }, $false)) { $all[$fd.Name] = $fd }
+}
+$p147 = @((Get-PeAst (Join-Path $mods '147-fn-page-ecrire.ps1')).FindAll({ param($x) $x -is $tFn }, $false) | ForEach-Object { $_.Name })
+$load = @($p147 + @('Get-CheckTrackMap', 'Exit-CheckTab', 'Enter-CheckTab', 'Start-LibWrite', 'Set-WritePreset', 'Get-FaceSafeWrite', 'Exit-OpOverride', 'Complete-WriteProgress', 'Get-TSpecExtras', 'Get-GwCmdUnits'))
+$miss = @($load | Where-Object { -not $all.ContainsKey($_) })
+if ($miss.Count) { throw "fonctions introuvables : $($miss -join ', ')" }
+$sb = New-Object System.Text.StringBuilder
+foreach ($n in $load) { [void]$sb.AppendLine($all[$n].Extent.Text); [void]$sb.AppendLine('') }
+foreach ($st in (Get-PeAst (Join-Path $mods '040-etat-formats.ps1')).EndBlock.Statements) {
+    if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and $st.Left.Extent.Text -ceq '$script:ProgCost') { [void]$sb.AppendLine($st.Extent.Text) }
+}
+$gen = Join-Path $here 'gen-page-ecrire.ps1'
+[System.IO.File]::WriteAllText($gen, $sb.ToString(), (New-Object System.Text.UTF8Encoding($true)))
+$script:PeLog = New-Object System.Collections.Generic.List[string]
+$script:PeCalls = New-Object System.Collections.Generic.List[string]
+function Append-Log([string]$text, $raw = $false) { $script:PeLog.Add($text) }
+function Get-DriveLabel([string]$d) { return "L-$d" }
+. $gen
+$script:Theme = @{ Ok = [System.Drawing.Color]::Green; Danger = [System.Drawing.Color]::Red; WarnInk = [System.Drawing.Color]::Brown; Muted = [System.Drawing.Color]::Gray }
+
+# =====================================================================================================================
+'--- T, M : titre, carte des pistes'
+$t1 = [ordered]@{
+    'disque 1 sur 3' = ((Get-WrTitle @{ Title = 'Jeu'; DiskNo = 1; DiskTot = 3 }) -ceq 'Écrire « Jeu », disque 1 sur 3')
+    'disque 2, total inconnu' = ((Get-WrTitle @{ Title = 'Jeu'; DiskNo = 2; DiskTot = 0 }) -ceq 'Écrire « Jeu », disque 2')
+    'sans numero' = ((Get-WrTitle @{ Title = 'Jeu'; DiskNo = 0; DiskTot = 0 }) -ceq 'Écrire « Jeu »')
+    'sans image' = ((Get-WrTitle $null) -ceq 'Écrire')
+}
+$t1Bad = @($t1.Keys | Where-Object { -not $t1[$_] })
+Chk 'T1' ($t1Bad.Count -eq 0) "titre de la page : « Ecrire « titre », disque N sur T », numero seul, sans numero, sans image ; ecarts : $(if ($t1Bad.Count) { $t1Bad -join ', ' } else { 'aucun' })"
+$repM = @{ State = @{ '0.0' = @{ Level = 0 }; '0.1' = @{ Level = 0 }; '1.0' = @{ Level = 1 }; '1.1' = @{ Level = 2 }; '2.0' = @{ Bad = $true; Level = 2 }; '2.1' = @{ Level = 0; Unjudged = $true }; '3.0' = @{ Level = 2; Weak = $true }; '3.1' = @{ Level = 0; Content = 'diff' } }
+           Rewrites = @{ '0.1' = 2; '1.1' = 3; '1.0' = 1 }; Ignore = @{ '3.0' = $true } }
+$repM.State['3.1'].Level = 2
+$mm = Get-CheckTrackMap $repM
+$mt = (@($mm.Keys | Sort-Object) | ForEach-Object { "$_=$($mm[$_])" }) -join ' '
+Chk 'M1' ($mt -ceq '0.0=ok 0.1=rew 1.0=watch 1.1=weak 2.0=weak 2.1=skip 3.0=skip 3.1=weak' -and (Get-CheckTrackMap $null).Count -eq 0) "etat de chaque piste du controle pour la carte : $mt (reecrite puis saine, a surveiller, critique ou illisible, non jugee, ignoree, contenu different de l image)"
+
+# =====================================================================================================================
+'--- R : ecran de fin'
+$gA = @{ Recs = @(@{ Kind = 'image'; SetId = 's1'; Info = @{ DiskNo = 1 } }, @{ Kind = 'zip'; SetId = 's1'; Info = @{ DiskNo = 2 } }, @{ Kind = 'zip'; SetId = 's2'; Info = @{ DiskNo = 3 } }) }
+$sel1 = @{ Path = 'x.adf'; Source = 'x.adf'; Title = 'Jeu'; DiskNo = 1; DiskTot = 3; Rec = $gA.Recs[0]; Game = $gA }
+$prev = @{ Level = 0; Marker = 'avant' }
+function New-PeRun($sel = $sel1, [string]$tgt = '') { return @{ Start = (Get-Date).AddSeconds(-348); Mode = 'slow'; Sel = $sel; Last = $prev; Done = $false; Drive = 'A'; Target = $tgt } }
+function New-PeCheck([int]$lvl, [int]$ok = 160, [bool]$gwErr = $false) { return @{ Ok = ($lvl -eq 0); Level = $lvl; Short = $(if ($lvl -eq 0) { "$ok/160 pistes saines" } else { '3 piste(s) faible(s) : 12.0' }); Measured = 160; Healthy = $ok; Rewrites = 2; GwError = $gwErr; Score = 91; ScoreLvl = 0; Map = @{ '0.0' = 'ok' } } }
+$r1 = [ordered]@{}
+$script:LastCheck = $prev
+$script:LibOpLast = $null; $r1['sans issue : rien'] = ($null -eq (Get-WrResult (New-PeRun)))
+$script:LibOpLast = @{ Written = $false; Stopped = $false; Refused = $true }; $r1['refusee : rien'] = ($null -eq (Get-WrResult (New-PeRun)))
+$script:LibOpLast = @{ Written = $false; Stopped = $false; Refused = $false }; $r1['rien d ecrit : rien'] = ($null -eq (Get-WrResult (New-PeRun)))
+$script:LibOpLast = @{ Written = $true; Stopped = $true; Refused = $false }
+$rs = Get-WrResult (New-PeRun)
+$r1['arret'] = ($rs.Kind -ceq 'stop' -and $rs.Title -ceq 'Écriture arrêtée' -and $rs.Primary.Act -ceq 'again' -and -not $rs.Map -and $rs.Text -clike '« Jeu », disque 1 sur 3, écrit par le lecteur L-A : *')
+$script:LibOpLast = @{ Written = $true; Stopped = $false; Refused = $false }
+$script:LastCheck = New-PeCheck 0
+$ro = Get-WrResult (New-PeRun)
+$r1['reussie, disque suivant'] = ($ro.Kind -ceq 'ok' -and $ro.Title -ceq 'Écriture réussie' -and $ro.Primary.Act -ceq 'next' -and $ro.Primary.Text -ceq 'ÉCRIRE LE DISQUE 2' -and [object]::ReferenceEquals($ro.Next, $gA.Recs[1]) -and $ro.Map.Count -eq 1)
+$r1['cases'] = ((@($ro.Tiles | ForEach-Object { "$($_.Cap)=$($_.Val)" }) -join ' | ') -ceq 'Pistes saines=160 sur 160 | Qualité de lecture=91 · excellente | Pistes réécrites=2 | Durée=5 min 48 s' -and $ro.Tiles[0].Ink -ceq 'ok')
+$r1['texte'] = ($ro.Text -ceq '« Jeu », disque 1 sur 3, écrit par le lecteur L-A. Contrôle : 160/160 pistes saines.')
+$rt = Get-WrResult (New-PeRun $sel1 '0')
+$r1['lecteur cible'] = ($rt.Text -clike '« Jeu », disque 1 sur 3, écrit par le lecteur L-A pour le lecteur L-0.*' -and $rt.Advice -clike 'La disquette est prête pour le lecteur L-0.*')
+$sel3 = @{ Path = 'x.adf'; Source = 'x.adf'; Title = 'Jeu'; DiskNo = 2; DiskTot = 3; Rec = $gA.Recs[1]; Game = $gA }
+$r3 = Get-WrResult (New-PeRun $sel3)
+$r1['dernier disque du jeu : une autre disquette'] = ($r3.Primary.Act -ceq 'again' -and $r3.Primary.Text -ceq 'ÉCRIRE UNE AUTRE DISQUETTE' -and $null -eq $r3.Next)
+$script:LastCheck = New-PeCheck 2
+$rw = Get-WrResult (New-PeRun)
+$r1['a verifier'] = ($rw.Kind -ceq 'watch' -and $rw.Title -ceq 'Écriture à vérifier' -and $rw.Primary.Act -ceq 'again')
+$script:LastCheck = New-PeCheck 3 157
+$rr = Get-WrResult (New-PeRun)
+$r1['a refaire'] = ($rr.Kind -ceq 'redo' -and $rr.Title -ceq 'Écriture à refaire' -and $rr.Primary.Text -ceq 'RÉESSAYER, AUTRE DISQUETTE' -and $rr.Advice -clike '*Les 157 autres pistes sont saines*' -and $rr.Tiles[0].Val -ceq '157 sur 160' -and $rr.Tiles[0].Ink -ceq 'err')
+$script:LastCheck = New-PeCheck 0 160 $true
+$rg = Get-WrResult (New-PeRun)
+$r1['erreur de gw : a refaire'] = ($rg.Kind -ceq 'redo' -and $rg.Advice -notlike '*autres pistes sont saines*')
+$script:LastCheck = $prev
+$script:WriteProgLast = @{ Text = 'Écriture terminée.'; Ok = $true; Check = $false }
+$rd = Get-WrResult (New-PeRun)
+$r1['rapide terminee'] = ($rd.Kind -ceq 'done' -and $rd.Title -ceq 'Écriture terminée' -and -not $rd.Map -and $rd.Primary.Act -ceq 'next' -and $rd.Tiles[1].Val -ceq 'réussie')
+$script:WriteProgLast = @{ Text = 'Écriture interrompue : voir le journal.'; Ok = $false; Check = $false }
+$rf = Get-WrResult (New-PeRun)
+$r1['rapide interrompue'] = ($rf.Kind -ceq 'fail' -and $rf.Title -ceq 'Écriture interrompue' -and $rf.Primary.Act -ceq 'again' -and $rf.Tiles[1].Ink -ceq 'err')
+$script:WriteProgLast = $null
+$rn = Get-WrResult (New-PeRun)
+$r1['bilan d une ecriture precedente ignore, fin de barre absente : interrompue'] = ($rn.Kind -ceq 'fail')
+$r1Bad = @($r1.Keys | Where-Object { -not $r1[$_] })
+Chk 'R1' ($r1Bad.Count -eq 0) "ecran de fin : $(@($r1.Keys) -join ' ; ') ; ecarts : $(if ($r1Bad.Count) { $r1Bad -join ', ' } else { 'aucun' })"
+$f1 = [ordered]@{ '48 s' = ((Format-WrDuration ([TimeSpan]::FromSeconds(48))) -ceq '48 s'); '5 min 08 s' = ((Format-WrDuration ([TimeSpan]::FromSeconds(308))) -ceq '5 min 08 s'); '1 h 02 min' = ((Format-WrDuration ([TimeSpan]::FromSeconds(3725))) -ceq '1 h 02 min') }
+$wordOk = ((@(0, 1, 2, 3) | ForEach-Object { Get-WrScoreWord $_ }) -join ',') -ceq 'excellente,bonne,moyenne,mauvaise'
+Chk 'R2' (@($f1.Keys | Where-Object { -not $f1[$_] }).Count -eq 0 -and $wordOk) "durees ($(@($f1.Keys) -join ', ')) et qualite de lecture accordee a « qualite » ($wordOk)"
+
+# =====================================================================================================================
+'--- L, D : ce qui va se passer, durees'
+function Get-WrCalibNote([string]$mode) { return $script:PeCalib }
+$script:PeCalib = ''
+$l1 = [ordered]@{}
+$lr = @(Get-WrPlanLines @{ Refuse = 'Écriture refusée : raison.'; Segs = @() } 'slow')
+$l1['refus seul'] = ($lr.Count -eq 1 -and $lr[0].Ink -ceq 'err' -and $lr[0].T -ceq 'Écriture refusée : raison.')
+$ls = @(Get-WrPlanLines @{ Refuse = ''; Segs = @(@{ T = 'lecteur qui écrit : A'; Crit = $false }, @{ T = 'sans mesure de la disquette (raison)'; Crit = $true }) } 'slow')
+$l1['segments'] = ((@($ls | ForEach-Object { "$($_.Ink):$($_.T)" }) -join ' | ') -ceq 'text:Lecteur qui écrit : A. | warn:Sans mesure de la disquette (raison). | text:Tout ce que contient la disquette sera remplacé.')
+$script:PeCalib = 'calibration automatique commune du lecteur (x) : y'
+$lc = @(Get-WrPlanLines @{ Refuse = ''; Segs = @(@{ T = 'a'; Crit = $false }) } 'fast')
+$l1['calibration en tete'] = ($lc.Count -eq 3 -and $lc[0].Ink -ceq 'warn' -and $lc[0].T -ceq 'Calibration automatique commune du lecteur (x) : y.')
+$l1['sans plan'] = (@(Get-WrPlanLines $null 'slow').Count -eq 0)
+$l1Bad = @($l1.Keys | Where-Object { -not $l1[$_] })
+Chk 'L1' ($l1Bad.Count -eq 0) "lignes de « Ce qui va se passer » : $(@($l1.Keys) -join ', ') ; ecarts : $(if ($l1Bad.Count) { $l1Bad -join ', ' } else { 'aucun' })"
+$txtWFile = New-Object System.Windows.Forms.TextBox; $txtWFile.Text = 'x.adf'
+$cmbWFmt = New-Object System.Windows.Forms.ComboBox
+$chkWWarm = New-Object System.Windows.Forms.CheckBox; $numWWarmMin = New-Object System.Windows.Forms.NumericUpDown; $numWWarmMin.Value = 2
+function Get-ImageTrackSet([string]$p) { $s = @{}; for ($c = 0; $c -lt 80; $c++) { $s["$c.0"] = $true; $s["$c.1"] = $true }; return $s }
+function Test-ImageHighDensity([string]$i, [string]$f) { return $false }
+function Get-CommonArgs { return @('--drive=A') }
+function Get-WriteFormatArgs { return @() }
+function Get-WriteCheckBlocker([string]$i, [string]$f) { return $null }
+function Get-EraseMode([bool]$hd) { return 'hfreq' }
+function Get-WriteContentPlan { return @{ On = $script:PeBy } }
+$script:PeBy = $true; $d1s = Get-WrModeMinutes 'slow'
+$script:PeBy = $false; $d1v = Get-WrModeMinutes 'slow'
+$chkWWarm.Checked = $true; $d1w = Get-WrModeMinutes 'slow'; $chkWWarm.Checked = $false
+$d1f = Get-WrModeMinutes 'fast'
+$d1c = Get-WrModeMinutes 'custom'
+# couts (040) : fixe 5 s ; par piste effacement 0,23, ecriture 0,40, verification 0,58, relecture 0,2 + 3 x 0,2
+Chk 'D1' ($d1f -eq 4 -and $d1s -eq 5 -and $d1v -eq 6 -and $d1w -eq 8 -and $null -eq $d1c) "durees estimees, 160 pistes : rapide $d1f min ; soignee $d1s min avec la verification du contenu, $d1v min avec celle de gw, $d1w min avec 2 min de prechauffage ; sur mesure : aucune ($($null -eq $d1c))"
+
+# =====================================================================================================================
+'--- U : suivi de l ecriture'
+$tabWr = New-Object System.Windows.Forms.TabPage; $tabs = New-Object System.Windows.Forms.TabControl
+function Update-WrPage { $script:PeCalls.Add("page:$($script:WrView)") }
+function Update-WrRunView { $script:PeCalls.Add('run') }
+function Test-OpIdle { return [bool]$script:PeIdle }
+$u1 = [ordered]@{}
+$script:WrRun = New-PeRun; $script:WrView = 'run'; $script:OpOverride = @{ Kind = 'library' }; $script:PeIdle = $true; $script:WriteProg = $null
+$script:PeCalls.Clear(); Update-WrRun
+$u1['operation en cours : attente'] = (-not $script:WrRun.Done -and $script:WrView -ceq 'run')
+$script:OpOverride = $null; $script:WriteProg = @{ Check = $false }; Update-WrRun
+$u1['barre de l ecriture pas finie : attente'] = (-not $script:WrRun.Done)
+$script:WriteProg = $null; $script:PeIdle = $false; Update-WrRun
+$u1['commande en cours : attente'] = (-not $script:WrRun.Done)
+$script:PeIdle = $true; $script:LibOpLast = @{ Written = $false; Stopped = $false; Refused = $true }; $script:PeCalls.Clear(); Update-WrRun
+$u1['refus : retour aux choix, avis'] = ($script:WrRun.Done -and $script:WrView -ceq 'form' -and $script:WrNote -clike 'Écriture refusée*' -and $script:PeCalls -contains 'page:form')
+$script:WrRun = New-PeRun; $script:WrView = 'run'; $script:LibOpLast = @{ Written = $true; Stopped = $false; Refused = $false }; $script:LastCheck = New-PeCheck 0
+Update-WrRun
+$u1['ecrite : ecran de fin'] = ($script:WrRun.Done -and $script:WrView -ceq 'result' -and $script:WrResult.Kind -ceq 'ok')
+$doneOnce = $script:PeCalls.Count; Update-WrRun
+$u1['une seule fois'] = ($script:PeCalls.Count -eq $doneOnce)
+$u1Bad = @($u1.Keys | Where-Object { -not $u1[$_] })
+Chk 'U1' ($u1Bad.Count -eq 0) "suivi au minuteur : $(@($u1.Keys) -join ' ; ') ; ecarts : $(if ($u1Bad.Count) { $u1Bad -join ', ' } else { 'aucun' })"
+
+# =====================================================================================================================
+'--- W, Q : ecriture de la Bibliotheque depuis la page, prereglage silencieux, issue notee'
+$tabW = New-Object System.Windows.Forms.TabPage
+$tabs.TabPages.AddRange([System.Windows.Forms.TabPage[]]@($tabW, $tabWr))
+function Show-LibNotice([string]$t) { $script:PeCalls.Add("avis:$t") }
+function Resolve-LibSelection { $script:PeCalls.Add('resolution'); return @{ Path = 'lib.adf'; Source = 'lib.adf'; IsImage = $true } }
+function Enter-OpOverride([string]$k) { $script:PeCalls.Add("surcharge:$k"); $script:OpOverride = @{ Kind = $k; Started = $false } }
+function Set-WritePreset([string]$mode, [string]$path, [string]$source = '', [switch]$Quiet) { $script:PeCalls.Add("prereglage:${mode}:$path") }
+function Save-LibKeepImg { $script:PeCalls.Add('image gardee') }
+function Update-PrecompForImage([string]$p) { $script:PeCalls.Add("profil:$p") }
+function Show-Tab($p) { $script:PeCalls.Add("onglet:$($p.Text)"); $tabs.SelectedTab = $p }
+function Start-WriteTabWrite { $script:PeCalls.Add('ecrire onglet') }
+function Start-PresetWrite([string]$m) { $script:PeCalls.Add("ecrire bibliotheque:$m") }
+function Test-NeedsFormat([string]$p) { return $false }
+$tabW.Text = 'Écriture'; $tabWr.Text = 'Écrire'
+$script:GwProc = $null; $script:PeIdle = $false
+$w1 = [ordered]@{}
+foreach ($cs in @(@{ M = 'slow'; Page = $true; Want = 'surcharge:library | prereglage:slow:p.adf | image gardee | profil:p.adf | ecrire bibliotheque:slow' },
+                  @{ M = 'fast'; Page = $true; Want = 'surcharge:library | prereglage:fast:p.adf | image gardee | profil:p.adf | ecrire bibliotheque:fast' },
+                  @{ M = 'custom'; Page = $true; Want = 'surcharge:library | image gardee | profil:p.adf | ecrire onglet' },
+                  @{ M = 'slow'; Page = $false; Sel = $false; Want = 'resolution | surcharge:library | prereglage:slow:lib.adf | image gardee | profil:lib.adf | onglet:Écriture | ecrire bibliotheque:slow' })) {
+    $script:OpOverride = $null; $script:PeCalls.Clear(); $script:PeLog.Clear()
+    $tabs.SelectedTab = $(if ($cs.Page) { $tabWr } else { $tabW })
+    $txtWFile.Text = 'autre.adf'
+    $sel = if ($cs.ContainsKey('Sel')) { $null } else { @{ Path = 'p.adf'; Source = 'p.adf'; IsImage = $true } }
+    Start-LibWrite $cs.M $sel
+    $got = ($script:PeCalls -join ' | ')
+    $w1["$($cs.M), page $($cs.Page)"] = ($got -ceq $cs.Want -and $script:OpOverride.Started -and $(if ($cs.M -eq 'custom') { $txtWFile.Text -ceq 'p.adf' } else { $true }))
+    if (-not $w1["$($cs.M), page $($cs.Page)"]) { "    $($cs.M) : $got" }
+}
+$w1Bad = @($w1.Keys | Where-Object { -not $w1[$_] })
+Chk 'W1' ($w1Bad.Count -eq 0) "Start-LibWrite : image de la page sans nouvelle resolution, prereglage rejoue (rapide, soignee) ou reglages de l onglet (sur mesure, image posee, bouton ECRIRE de l onglet) ; page affichee : l onglet Ecriture ne l est pas ; bouton de la Bibliotheque : comme avant ; ecarts : $(if ($w1Bad.Count) { $w1Bad -join ', ' } else { 'aucun' })"
+# Set-WritePreset reelle (definition remise apres le bouchon de W1, par un fichier de travail), controles reels de l onglet
+$gen2 = Join-Path $here 'gen-page-ecrire-prereglage.ps1'
+[System.IO.File]::WriteAllText($gen2, [string]$all['Set-WritePreset'].Extent.Text, (New-Object System.Text.UTF8Encoding($true)))
+. $gen2
+function Get-ImageFaces([string]$p) { return @{ Unknown = $false; OneHead = $null } }
+function Test-AdfHd([string]$p) { return $false }
+$cmbWFmt.Items.AddRange([object[]]@('(auto)', 'amiga.amigados', 'amiga.amigados_hd')); $cmbWFmt.SelectedIndex = 0
+$cmbWProfile = New-Object System.Windows.Forms.ComboBox; $cmbWProfile.Items.AddRange([object[]]@('Auto', 'b', 'c', 'Manuel')); $cmbWProfile.SelectedIndex = 3
+$chkWPreErase = New-Object System.Windows.Forms.CheckBox; $chkWEraseEmpty = New-Object System.Windows.Forms.CheckBox; $chkWNoVerify = New-Object System.Windows.Forms.CheckBox
+$numWRetries = New-Object System.Windows.Forms.NumericUpDown; $chkWPrecomp = New-Object System.Windows.Forms.CheckBox; $txtWTracks = New-Object System.Windows.Forms.TextBox
+$chkWSlow = New-Object System.Windows.Forms.CheckBox; $chkWPostCheck = New-Object System.Windows.Forms.CheckBox; $numWRepair = New-Object System.Windows.Forms.NumericUpDown
+$script:SettingSync = $false; $script:PresetSource = ''
+function Get-PeState { return "$($txtWFile.Text)|$($cmbWFmt.Text)|$($cmbWProfile.SelectedIndex)|$($chkWPreErase.Checked)|$($chkWEraseEmpty.Checked)|$($chkWNoVerify.Checked)|$($numWRetries.Value)|$($chkWPrecomp.Checked)|$($txtWTracks.Text)|$($chkWSlow.Checked)|$($chkWPostCheck.Checked)|$($numWRepair.Value)|$($script:PresetSource)" }
+$q1 = [ordered]@{}
+foreach ($m in 'slow', 'fast') {
+    $script:PeLog.Clear(); Set-WritePreset $m 'jeu.adf' 'jeu.adf'; $a = Get-PeState; $na = $script:PeLog.Count
+    $txtWFile.Text = 'autre'; $chkWSlow.Checked = -not $chkWSlow.Checked; $cmbWProfile.SelectedIndex = 3
+    $script:PeLog.Clear(); Set-WritePreset $m 'jeu.adf' 'jeu.adf' -Quiet; $b = Get-PeState; $nb = $script:PeLog.Count
+    $q1[$m] = ($a -ceq $b -and $na -ge 1 -and $nb -eq 0)
+    if (-not $q1[$m]) { "    $m : $a / $b ; journal $na / $nb" }
+}
+function Show-LibEndNotice($o) { $script:PeCalls.Add('avis de fin') }
+function Restore-WriteTabState($s) { $script:PeCalls.Add('onglet retabli') }
+function Save-Config { return $true }
+$script:LibOpLast = $null
+$script:OpOverride = @{ Kind = 'library'; Written = $true; Stopped = $false; Refused = $false; Saved = $null }; Exit-OpOverride
+$q1['issue de la Bibliotheque notee'] = ($script:LibOpLast.Written -and -not $script:LibOpLast.Stopped -and -not $script:LibOpLast.Refused)
+$script:OpOverride = @{ Kind = 'library'; Written = $false; Stopped = $true; Refused = $false; Saved = $null }; Exit-OpOverride -Keep
+$q1['issue notee, fin sans avis'] = ($script:LibOpLast.Stopped -and -not $script:LibOpLast.Written)
+$script:LibOpLast = 'inchange'
+$script:OpOverride = @{ Kind = 'restore'; Written = $true; Saved = $null }; Exit-OpOverride
+$q1['restauration : rien'] = ($script:LibOpLast -ceq 'inchange')
+$q1Bad = @($q1.Keys | Where-Object { -not $q1[$_] })
+Chk 'Q1' ($q1Bad.Count -eq 0) "Set-WritePreset -Quiet : memes reglages que sans, aucune ligne de journal (ecriture lente et rapide) ; Exit-OpOverride : issue d une operation de la Bibliotheque notee, avec ou sans avis, rien pour la restauration ; ecarts : $(if ($q1Bad.Count) { $q1Bad -join ', ' } else { 'aucun' })"
+
+# =====================================================================================================================
+'--- B : fin d une ecriture avec controle (lot B)'
+$tabAl = New-Object System.Windows.Forms.TabPage; $tabAl.Text = 'Qualité'
+$tabH = New-Object System.Windows.Forms.TabPage; $tabH.Text = 'Accueil'
+$tabs.TabPages.AddRange([System.Windows.Forms.TabPage[]]@($tabAl, $tabH))
+$script:Restore = $null
+$b1 = [ordered]@{}
+$script:CheckTabReturn = $null; $tabs.SelectedTab = $tabWr; $script:PeCalls.Clear(); Enter-CheckTab
+$b1['page Ecrire : reste affichee'] = ($tabs.SelectedTab -eq $tabWr -and $null -eq $script:CheckTabReturn)
+$tabs.SelectedTab = $tabW; Enter-CheckTab
+$b1['onglet Ecriture : Qualite affichee'] = ($tabs.SelectedTab -eq $tabAl -and $script:CheckTabReturn -eq $tabW)
+Exit-CheckTab -Stay
+$b1['fin du controle : Qualite reste'] = ($tabs.SelectedTab -eq $tabAl -and $null -eq $script:CheckTabReturn)
+$tabs.SelectedTab = $tabW; Enter-CheckTab; Exit-CheckTab
+$b1['arret : retour a l onglet d avant'] = ($tabs.SelectedTab -eq $tabW)
+$cwc = [string]$all['Complete-WriteCheck'].Extent.Text; $swc = [string]$all['Stop-WriteCheck'].Extent.Text
+$b1['Complete-WriteCheck : -Stay ; Stop-WriteCheck : retour'] = ($cwc.Contains('Exit-CheckTab -Stay') -and -not $swc.Contains('Exit-CheckTab -Stay') -and $swc.Contains('Exit-CheckTab'))
+$b1['bilan pour l ecran de fin'] = ($cwc.Contains('Healthy = $nOk') -and $cwc.Contains('Map = (Get-CheckTrackMap $rep)') -and ([string]$all['Show-WriteCheckTable'].Extent.Text).Contains('$script:LastCheckScore = @{ Score = $res.Score; Lvl = $res.Lvl }'))
+$b1Bad = @($b1.Keys | Where-Object { -not $b1[$_] })
+Chk 'B1' ($b1Bad.Count -eq 0) "lot B : $(@($b1.Keys) -join ' ; ') ; ecarts : $(if ($b1Bad.Count) { $b1Bad -join ', ' } else { 'aucun' })"
+# Complete-WriteProgress reelle : issue de la barre gardee
+function Get-WriteProgEnd($wp) { $script:WriteProgEndOk = [bool]$script:PeOk; return [string]$script:PeEnd }
+$lblWCal = New-Object System.Windows.Forms.Label; $pbWCal = New-Object System.Windows.Forms.ProgressBar
+$script:Cal = $null
+$script:PeOk = $true; $script:PeEnd = 'Écriture terminée.'; $script:WriteProg = @{ Check = $false }; Complete-WriteProgress; $e1 = $script:WriteProgLast
+$script:PeOk = $false; $script:PeEnd = 'Écriture interrompue : voir le journal.'; $script:WriteProg = @{ Check = $true }; Complete-WriteProgress; $e2 = $script:WriteProgLast
+Chk 'B2' ($e1.Ok -and -not $e1.Check -and -not $e2.Ok -and $e2.Check -and $null -eq $script:WriteProg) "fin de la barre de l ecriture : issue gardee pour l ecran de fin (terminee : $($e1.Ok) ; interrompue : $($e2.Ok))"
+
+# =====================================================================================================================
+'--- S : cablage'
+function Get-PeText([string]$n) { return [System.IO.File]::ReadAllText((Get-ChildItem -LiteralPath $mods -Filter "$n-*.ps1" | Select-Object -First 1).FullName, [System.Text.Encoding]::UTF8) }
+$t510 = Get-PeText '510'; $t540 = Get-PeText '540'; $t600 = Get-PeText '600'; $t522 = Get-PeText '522'
+$s1 = [ordered]@{
+    'bouton unique « Ecrire sur disquette »' = ($t510.Contains("`$btnLibSlow.Text = (T 'Écrire sur disquette')") -and $t510.Contains('$btnLibSlow.Add_Click({ Open-WritePage })') -and $t510.Contains('$btnLibFast.Visible = $false'))
+    'mise en page : un bouton' = ([string]$all['Update-LibLayout'].Extent.Text).Contains('$btnLibSlow.SetBounds($px, $by, $pw, 34)') -and -not ([string]$all['Update-LibLayout'].Extent.Text).Contains('$btnLibFast.SetBounds')
+    'rubrique Bibliotheque : page Ecrire apres la Bibliotheque' = ($t540.Contains('Lib = @($tabL, $tabWr, $tabW)') -and $t540.Contains('$script:AllTabs = @($tabH, $tabRs, $tabL, $tabWr, $tabW,') -and $t540.Contains('$script:NoviceTabs = @($tabH, $tabRs, $tabL, $tabWr, $tabW,'))
+    'minuteur : apres la barre de l ecriture' = ($t600.IndexOf('if ($script:WrRun) { Update-WrRun }') -gt $t600.IndexOf('if ($script:WriteProg) { Update-WriteProgress }') -and $t600.IndexOf('if ($script:WriteProg) { Update-WriteProgress }') -gt 0)
+    'ligne de l onglet : page a jour' = ([string]$all['Update-WritePlanUi'].Extent.Text).Contains('Update-WrFormView')
+    'barre de l ecriture : issue gardee' = ([string]$all['Complete-WriteProgress'].Extent.Text).Contains('$script:WriteProgLast = @{')
+    'page : bouton d ecriture, annuler, arreter' = ($t522.Contains('$btnWrGo.Add_Click({ Start-WrWrite })') -and $t522.Contains("`$btnWrCancel.Add_Click({ Show-NavPage 'Lib' -Entry })") -and $t522.Contains('$btnWrStop.Add_Click({ if ($btnStop.Enabled) { $btnStop.PerformClick() } })'))
+    'ecriture de la page : Start-LibWrite, sans surveillance' = ([string]$all['Start-WrWrite'].Extent.Text).Contains('Start-UnattendedWrite') -and ([string]$all['Start-WrWrite'].Extent.Text).Contains('Start-LibWrite ([string]$script:WrMode) $s')
+}
+$s1Bad = @($s1.Keys | Where-Object { -not $s1[$_] })
+Chk 'S1' ($s1Bad.Count -eq 0) "cablage : $(@($s1.Keys) -join ' ; ') ; ecarts : $(if ($s1Bad.Count) { $s1Bad -join ', ' } else { 'aucun' })"
+
+foreach ($g in @($gen, $gen2)) { if (Test-Path -LiteralPath $g) { Remove-Item -LiteralPath $g -Force } }
+$nk = if ($script:Fail) { ' ; NON CONFORMES : ' + (@($script:FailIds) -join ', ') } else { '' }
+"=== bilan logic-page-ecrire : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"
+if ($script:Fail) { exit 1 }
+exit 0

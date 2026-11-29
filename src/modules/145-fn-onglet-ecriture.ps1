@@ -360,7 +360,12 @@ function Update-WritePlanUi([switch]$Typing) {
         if (($Typing -or $script:WProfileBuilding) -and $script:WPlanCur) { Update-WLevelSpreadTip ([string]$script:WPlanCur.Spread); return }
         $p = $null
         try { $p = Get-WritePlanCached; $script:WPlanError = '' } catch { $script:WPlanError = [string]$_.Exception.Message; $script:WPlanMemo = $null }
-        if ($p) { $script:WPlanCur = $p; Update-WVerifyUi $p.Verify; Update-WLevelSpreadTip ([string]$p.Spread); Show-WritePlan; return }
+        if ($p) {
+            $script:WPlanCur = $p; Update-WVerifyUi $p.Verify; Update-WLevelSpreadTip ([string]$p.Spread); Show-WritePlan
+            # 12.12 rc9 : page « Ecrire » affichee, vue des choix : « Ce qui va se passer » et ses listes a jour (147)
+            if ($tabWr -and $script:WrSel -and [string]$script:WrView -eq 'form' -and $tabs.SelectedTab -eq $tabWr -and -not $script:WrSync) { Update-WrFormView }
+            return
+        }
     }
     $script:WPlanCur = $null; $script:WPlanFull = ''
     Update-WVerifyUi

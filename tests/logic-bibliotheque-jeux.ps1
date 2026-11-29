@@ -374,7 +374,7 @@ foreach ($sz in @(@(816, 266), @(816, 300), @(852, 346), @(1772, 484), @(1756, 8
             $page = New-Object System.Drawing.Rectangle(0, 0, $tabL.ClientSize.Width, $tabL.ClientSize.Height)
             if ($page.Width -ne $sz[0] -or $page.Height -ne $sz[1]) { $bad6 += "$tag : page $($page.Width)x$($page.Height)" }
             $list = if ($v -eq 'tree') { $treeLib } else { $lvGames }
-            $vis = @($txtLibFilter, $btnLibFilter, $cmbLibFmt, $cmbLibLang, $btnLibFolder, $chkLibOrig, $chkLibHideMod, $lblLibView, $cmbLibView, $list, $lblLibCount, $lblLibTitle, $btnLibOpen, $btnLibExplore, $btnLibFast, $btnLibSlow, $splLibV)
+            $vis = @($txtLibFilter, $btnLibFilter, $cmbLibFmt, $cmbLibLang, $btnLibFolder, $chkLibOrig, $chkLibHideMod, $lblLibView, $cmbLibView, $list, $lblLibCount, $lblLibTitle, $btnLibOpen, $btnLibExplore, $btnLibSlow, $splLibV)   # 12.12 rc9 : « Ecriture rapide » masque, un seul bouton d ecriture
             if ($splLibH.Visible) { $vis += $splLibH }
             if ($txtLibInfo.Visible) { $vis += $txtLibInfo } elseif ($sz[1] -ge 300) { $bad6 += "$tag : texte du panneau masque" }
             if ($strip) { $vis += @($pnlLibRoot, $txtLibRoot, $btnLibRoot, $btnLibRefresh, $btnLibReindex, $btnLibDat, $lblLibDat, $chkLibInDirs, $chkLibImgOnly) }

@@ -2297,6 +2297,110 @@ $script:I18n["contenu différent de l'image sur {0} piste(s) sur {1}"] = 'conten
 $script:I18n[', contenu accepté par la vérification de gw'] = ', content accepted by the gw verification'
 $script:I18n[" ; contenu non vérifié (comparaison non lancée), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"] = ' ; content not verified (comparison not started), although the gw verification was not requested  ->  write the image again: the gw verification will be kept'
 $script:I18n["Contrôle interrompu : le contenu de {0} piste(s) diffère encore de l'image : {1}. Réécrivez l'image."] = 'Check interrupted: the content of {0} track(s) still differs from the image: {1}. Write the image again.'
+# rc9 : page « Ecrire » (147, 522), bouton « Ecrire sur disquette » de la Bibliotheque (510)
+$script:I18n['Écrire'] = 'Write'
+$script:I18n['Écrire « {0} »'] = 'Write “{0}”'
+$script:I18n[', disque {0} sur {1}'] = ', disk {0} of {1}'
+$script:I18n[', disque {0}'] = ', disk {0}'
+$script:I18n['Réglage {0} → {1} fait le {2}.'] = 'Setting {0} → {1} made on {2}.'
+$script:I18n['Réglage {0} → {1} en place.'] = 'Setting {0} → {1} in place.'
+$script:I18n['Lecteur cible sans effet sur cette écriture : {0}.'] = 'Target drive without effect on this write: {0}.'
+$script:I18n['Calibration du lecteur {0} pour cette image faite le {1}.'] = 'Calibration of drive {0} for this image made on {1}.'
+$script:I18n['calibration automatique {0} du lecteur ({1}) : un motif de test est écrit sur la disquette, puis l''image'] = 'automatic {0} calibration of the drive ({1}): a test pattern is written to the disk, then the image'
+$script:I18n['Tout ce que contient la disquette sera remplacé.'] = 'Everything on the disk will be replaced.'
+$script:I18n['Écriture refusée : voir « Ce qui va se passer » et le journal.'] = 'Write refused: see “What will happen” and the log.'
+$script:I18n['Rien n''a été écrit : voir le journal.'] = 'Nothing was written: see the log.'
+$script:I18n['{0} s'] = '{0} s'
+$script:I18n['{0} min {1} s'] = '{0} min {1} s'
+$script:I18n['{0} h {1} min'] = '{0} h {1} min'
+$script:I18n['excellente'] = 'excellent'
+$script:I18n['bonne'] = 'good'
+$script:I18n['moyenne'] = 'average'
+$script:I18n['mauvaise'] = 'poor'
+$script:I18n['{0}, écrit par le lecteur {1} pour le lecteur {2}'] = '{0}, written by drive {1} for drive {2}'
+$script:I18n['{0}, écrit par le lecteur {1}'] = '{0}, written by drive {1}'
+$script:I18n['Écriture arrêtée'] = 'Write stopped'
+$script:I18n['{0} : l''écriture a été arrêtée, la disquette n''est peut-être pas entièrement écrite.'] = '{0}: the write was stopped, the disk may not be fully written.'
+$script:I18n['Contrôle'] = 'Check'
+$script:I18n['Vérification'] = 'Verification'
+$script:I18n['incomplète'] = 'incomplete'
+$script:I18n['Pistes réécrites'] = 'Rewritten tracks'
+$script:I18n['Durée'] = 'Duration'
+$script:I18n['Pour écrire la disquette entière, relancez l''écriture.'] = 'To write the whole disk, start the write again.'
+$script:I18n['RÉÉCRIRE LA DISQUETTE'] = 'WRITE THE DISK AGAIN'
+$script:I18n['Écriture réussie'] = 'Write successful'
+$script:I18n['Écriture à vérifier'] = 'Write to be checked'
+$script:I18n['Écriture à refaire'] = 'Write to be redone'
+$script:I18n['{0}. Contrôle : {1}.'] = '{0}. Check: {1}.'
+$script:I18n['non mesurée'] = 'not measured'
+$script:I18n['Pistes saines'] = 'Healthy tracks'
+$script:I18n['{0} sur {1}'] = '{0} of {1}'
+$script:I18n['Qualité de lecture'] = 'Read quality'
+$script:I18n['La disquette est prête pour le lecteur {0}. Le détail de chaque piste est dans « Qualité & alignement ».'] = 'The disk is ready for drive {0}. The details of each track are in “Quality & alignment”.'
+$script:I18n['La disquette est prête. Le détail de chaque piste est dans « Qualité & alignement ».'] = 'The disk is ready. The details of each track are in “Quality & alignment”.'
+$script:I18n['ÉCRIRE LE DISQUE {0}'] = 'WRITE DISK {0}'
+$script:I18n['ÉCRIRE UNE AUTRE DISQUETTE'] = 'WRITE ANOTHER DISK'
+$script:I18n['Que faire ? Prenez une autre disquette : c''est le plus sûr. Le détail de chaque piste est dans « Qualité & alignement ».'] = 'What to do? Take another disk: it is the safest. The details of each track are in “Quality & alignment”.'
+$script:I18n['Les {0} autres pistes sont saines : la disquette peut servir à un essai, pas à une copie de conservation.'] = 'The other {0} tracks are healthy: the disk can be used for a trial, not for a preservation copy.'
+$script:I18n['RÉESSAYER, AUTRE DISQUETTE'] = 'TRY AGAIN, ANOTHER DISK'
+$script:I18n['Écriture terminée'] = 'Write finished'
+$script:I18n['Écriture interrompue'] = 'Write interrupted'
+$script:I18n['{0}. Écriture rapide : chaque piste vérifiée par gw.'] = '{0}. Fast write: each track verified by gw.'
+$script:I18n['{0}. L''écriture n''est pas allée à son terme : voir le journal.'] = '{0}. The write did not complete: see the log.'
+$script:I18n['non demandé'] = 'not requested'
+$script:I18n['Vérification gw'] = 'gw verification'
+$script:I18n['réussie'] = 'passed'
+$script:I18n['en échec'] = 'failed'
+$script:I18n['La qualité de lecture n''a pas été mesurée : choisissez « Soignée » pour un contrôle de toutes les pistes.'] = 'The read quality was not measured: choose “Careful” for a check of all tracks.'
+$script:I18n['Que faire ? Relancez l''écriture, ou prenez une autre disquette.'] = 'What to do? Start the write again, or take another disk.'
+$script:I18n['Environ {0} min'] = 'About {0} min'
+$script:I18n['Durée selon vos choix'] = 'Duration depends on your choices'
+$script:I18n['Calcul de « Ce qui va se passer » impossible : {0}'] = '“What will happen” cannot be computed: {0}'
+$script:I18n['… et {0} autre(s) point(s) : voir la ligne « Ce qui va se passer » de l''onglet Écriture.'] = '… and {0} more point(s): see the “What will happen” line of the Write tab.'
+$script:I18n['Insérez une disquette haute densité dans le lecteur, protection en écriture levée.'] = 'Insert a high-density disk in the drive, write protection off.'
+$script:I18n['Insérez une disquette double densité dans le lecteur, protection en écriture levée.'] = 'Insert a double-density disk in the drive, write protection off.'
+$script:I18n['Préparation de l''écriture…'] = 'Preparing the write…'
+$script:I18n['Écoulé : {0}'] = 'Elapsed: {0}'
+$script:I18n['Tête {0}'] = 'Head {0}'
+$script:I18n['saine'] = 'healthy'
+$script:I18n['réécrite, puis saine'] = 'rewritten, then healthy'
+$script:I18n['à surveiller'] = 'to watch'
+$script:I18n['faible'] = 'weak'
+$script:I18n['non jugée'] = 'not judged'
+$script:I18n['1 · Les lecteurs et la disquette'] = '1 · The drives and the disk'
+$script:I18n['Lecteur qui écrit :'] = 'Writing drive:'
+$script:I18n['La disquette sera lue par :'] = 'The disk will be read by:'
+$script:I18n['Lecteur dans lequel la disquette sera lue (l''Amiga, par exemple). « (même lecteur) » : le lecteur qui écrit.'] = 'Drive in which the disk will be read (the Amiga, for example). “(same drive)”: the writing drive.'
+$script:I18n['Noms, connexions et calibrations des lecteurs.'] = 'Names, connections and calibrations of the drives.'
+$script:I18n['Marque de la disquette :'] = 'Disk brand:'
+$script:I18n['Nom libre : marque, année ou lot. Une marque déjà mesurée avec ce lecteur sert à régler l''écriture. Vide : non précisée.'] = 'Free name: brand, year or batch. A brand already measured with this drive is used to adjust the write. Empty: not specified.'
+$script:I18n['2 · Comment écrire ?'] = '2 · How to write?'
+$script:I18n['Recommandé'] = 'Recommended'
+$script:I18n['Régler les options…'] = 'Set the options…'
+$script:I18n['Ouvre l''onglet Écriture : pistes, format, essais, effacement, mesure et contrôle. Revenez à cette page par la bande de titre.'] = 'Opens the Write tab: tracks, format, retries, erase, measurement and check. Come back to this page through the title bar.'
+$script:I18n['Rapide'] = 'Fast'
+$script:I18n['Écriture directe des deux faces'] = 'Direct write of both sides'
+$script:I18n['Chaque piste vérifiée par gw'] = 'Each track verified by gw'
+$script:I18n['Sans mesure ni contrôle de la disquette'] = 'No measurement or check of the disk'
+$script:I18n['Soignée'] = 'Careful'
+$script:I18n['Précompensation de chaque tête'] = 'Precompensation of each head'
+$script:I18n['Écriture tête par tête'] = 'Head by head write'
+$script:I18n['Contrôle de toutes les pistes'] = 'Check of all tracks'
+$script:I18n['Sur mesure'] = 'Custom'
+$script:I18n['Réglages de l''onglet Écriture'] = 'Settings of the Write tab'
+$script:I18n['Pistes, format, essais, effacement'] = 'Tracks, format, retries, erase'
+$script:I18n['Les deux têtes ensemble, vérification de gw. La plus courte ; la qualité de lecture n''est pas mesurée.'] = 'Both heads together, gw verification. The shortest; the read quality is not measured.'
+$script:I18n['Tête 0 puis tête 1, chacune avec sa précompensation ; toutes les pistes sont ensuite relues, les pistes faibles réécrites. Durée estimée sans les réécritures ni la mesure de la disquette.'] = 'Head 0 then head 1, each with its precompensation; all tracks are then read back, weak tracks rewritten. Estimated duration without the rewrites or the disk measurement.'
+$script:I18n['3 · Ce qui va se passer'] = '3 · What will happen'
+$script:I18n['Écrit l''image sur la disquette insérée, de la façon choisie. Tout le contenu de la disquette est remplacé.'] = 'Writes the image to the inserted disk, in the chosen way. All the content of the disk is replaced.'
+$script:I18n['Écriture en cours'] = 'Write in progress'
+$script:I18n['Carte des pistes'] = 'Track map'
+$script:I18n['Détail par piste'] = 'Details per track'
+$script:I18n['Exporter le rapport'] = 'Export the report'
+$script:I18n['Enregistre le tableau des pistes du contrôle (bouton « Exporter le tableau » de « Qualité & alignement »).'] = 'Saves the track table of the check (“Export the table” button of “Quality & alignment”).'
+$script:I18n['Ce résultat reste affiché dans la rubrique « Disquettes », « Qualité & alignement », avec le détail de chaque piste.'] = 'This result stays displayed in the “Disks” section, “Quality & alignment”, with the details of each track.'
+$script:I18n['Écrire sur disquette'] = 'Write to disk'
+$script:I18n['Ouvre la page d''écriture de l''image sélectionnée : lecteurs, façon d''écrire (rapide, soignée ou sur mesure), ce qui va se passer, puis ÉCRIRE LA DISQUETTE.'] = 'Opens the write page of the selected image: drives, way of writing (fast, careful or custom), what will happen, then WRITE THE DISK.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -6212,7 +6316,8 @@ function Get-EndRuleTotal {
 function Get-GwCmdUnits([string[]]$gwArgs, [int]$tracks = -1) {
     # Poids estime d une commande gw dans le plan d une etape, d apres ses arguments (tableau, ou une seule chaine) :
     # @{ Fixed ; Per ; Tracks ; Units }, Units = Fixed + Tracks x Per, en secondes estimees ($script:ProgCost, 040 :
-    # proportions relevees sur les lecteurs d un seul utilisateur, jamais affichees comme des durees). Par piste :
+    # proportions relevees sur les lecteurs d un seul utilisateur, jamais affichees comme des durees ; 12.12 rc9 : sauf les
+    # durees « environ » des cartes de la page « Ecrire », Get-WrModeMinutes, 147). Par piste :
     # effacement ; ecriture, plus le pre-effacement (--pre-erase), plus la verification (sans --no-verify) ; relecture selon
     # --revs. Pistes : c= et h= de --tracks (Get-SpecCount), 0 si elles ne s y lisent pas (l annonce de gw complete alors
     # le poids, Update-Progress) ; $tracks >= 0 : nombre impose. Autre commande (clean, rpm, seek, info...) : poids nul
@@ -9506,11 +9611,14 @@ function Load-Config {
 }
 # ============================== FONCTIONS : BIBLIOTHEQUE =======================
 
-function Start-LibWrite([string]$mode) {
+function Start-LibWrite([string]$mode, $sel = $null) {
     # Ecriture rapide ou lente de l image selectionnee : parametres de l onglet Ecriture appliques, calibration
     # automatique si elle manque pour la famille de l image, puis ecriture (onglet Ecriture affiche pour le suivi).
     # 12.10 : ecriture pour un lecteur cible (liste « Lecteur cible » de l onglet Ecriture) : courbe croisee telle quelle,
     # refusee sans courbe croisee (Test-TargetWriteAllowed, Start-ImageWrite : fenetre et journal), comme le bouton ECRIRE
+    # 12.12 rc9 (page « Ecrire », 147) : $sel, image deja resolue par la page (Get-WrSelection) ; $mode 'custom' (« Sur
+    # mesure ») : reglages de l onglet Ecriture tels quels, ecriture du bouton ECRIRE de l onglet (Start-WriteTabWrite).
+    # Ecriture lancee de la page : suivie sur elle, l onglet Ecriture n est pas affiche
     if ($script:GwProc -and -not $script:GwProc.HasExited) { return }
     # 12.10 (lot 1, R1-corrections-revue, constat e) : surcharge encore active (operation de la Bibliotheque, restauration) :
     # Enter-OpOverride la reprendrait sans remettre son etat (Started, Written, image gardee) et la sequence de la seconde
@@ -9520,7 +9628,7 @@ function Start-LibWrite([string]$mode) {
         if ($script:OpOverride.Kind -eq 'library' -and $script:OpOverride.Started -and (Test-OpIdle)) { Exit-OpOverride }
         else { Show-LibNotice (T 'Une opération est déjà en cours : attendez sa fin ou cliquez sur « Arrêter ».'); return }
     }
-    $sel = Resolve-LibSelection
+    if (-not $sel) { $sel = Resolve-LibSelection }
     if (-not $sel) { return }
     if (-not $sel.IsImage) {
         # 12.8 (lot 4a) : message dans le journal et le panneau de details, plus de boite de message
@@ -9530,11 +9638,12 @@ function Start-LibWrite([string]$mode) {
     # 12.8 (D4) : operation suivie par la surcharge ; 12.12 rc8 : le prereglage reste dans l onglet Ecriture a la fin
     # de l operation (Exit-OpOverride, 140), il n est plus retabli
     Enter-OpOverride 'library'
-    Set-WritePreset $mode $sel.Path $sel.Source
+    if ($mode -ne 'custom') { Set-WritePreset $mode $sel.Path $sel.Source }
+    elseif ([string]$txtWFile.Text -cne [string]$sel.Path) { $txtWFile.Text = $sel.Path; $script:PresetSource = $sel.Source }
     Save-LibKeepImg                                 # image de l operation, pour savoir si elle a ete ecrite (avis de fin)
     Update-PrecompForImage $sel.Path
-    Show-Tab $tabW
-    Start-PresetWrite $mode
+    if (-not ($tabWr -and $tabs.SelectedTab -eq $tabWr)) { Show-Tab $tabW }
+    if ($mode -eq 'custom') { Start-WriteTabWrite } else { Start-PresetWrite $mode }
     # Rien de lance (refus, calibration annulee, fichier introuvable) : fin tout de suite. Image secteur sans format :
     # Start-PresetWrite demande de le choisir dans l onglet Ecriture, le prereglage y reste (comme en 12.7)
     if (Test-OpIdle) {
@@ -10106,12 +10215,12 @@ function Update-LibLayout {
     }
     $treeLib.SetBounds($m, $y, $lw, $lh)
     $lblLibCount.SetBounds($m, ($y + $lh + 3), $lw, 18)
-    # Titre du jeu ; a sa droite, « Ouvrir » et « Ouvrir le dossier » en icones ; en bas, les deux boutons d ecriture
+    # Titre du jeu ; a sa droite, « Ouvrir » et « Ouvrir le dossier » en icones ; en bas, le bouton d ecriture (12.12 rc9 :
+    # « Ecrire sur disquette », qui ouvre la page « Ecrire » ; l ancien bouton « Ecriture rapide » reste masque)
     $lblLibTitle.SetBounds($px, ($y + 3), ($pw - 68), 18)
     $btnLibOpen.SetBounds(($px + $pw - 64), $y, 30, 24); $btnLibExplore.SetBounds(($px + $pw - 30), $y, 30, 24)
-    $bw = [int](($pw - 4) / 2)
     $by = $h - 6 - 34
-    $btnLibFast.SetBounds($px, $by, $bw, 34); $btnLibSlow.SetBounds(($px + $bw + 4), $by, ($pw - $bw - 4), 34)
+    $btnLibSlow.SetBounds($px, $by, $pw, 34)
     Update-LibPanelLayout
 }
 
@@ -11608,7 +11717,7 @@ function Update-LibPanelLayout {
     # affichage du panneau (Set-LibThumb) et au redimensionnement de la page (apres l ancrage des boutons)
     $x = $lblLibTitle.Left; $w = $btnLibSlow.Right - $x     # 12.12 : largeur du panneau (le titre partage sa ligne avec deux icones)
     $top = $btnLibOpen.Bottom + 3
-    $bot = $btnLibFast.Top - 3
+    $bot = $btnLibSlow.Top - 3                         # 12.12 rc9 : bouton d ecriture affiche (« Ecrire sur disquette »)
     # 12.12 (lot B) : fichiers du jeu choisi (variantes et disquettes) sous le titre : en-tete et 3 a 8 lignes selon leur
     # nombre, 45 % de la hauteur au plus ; masquee dans l affichage « Dossiers » et tant qu aucun jeu n est choisi.
     # Colonnes accordees a la largeur du panneau quand elle change : etroit (moins de 470 px), Variante, Disq. et Etat
@@ -13661,7 +13770,7 @@ function Test-CalibCurrent([string]$fam, [bool]$heads) {
     return ((Get-CalibState $fam $heads) -eq 'ok')
 }
 
-function Set-WritePreset([string]$mode, [string]$path, [string]$source = '') {
+function Set-WritePreset([string]$mode, [string]$path, [string]$source = '', [switch]$Quiet) {
     # Parametres d une ecriture rapide ou lente : image entiere, profil Auto, effacement avant l ecriture (case « Effacer
     # avant d ecrire » ; 12.8.2 : haute frequence en double densite, pre-effacement en haute densite), effacement des
     # pistes vides, verification gw, 10 essais, precomp transmise. Rapide : une commande pour les deux tetes, sans controle complet.
@@ -13673,6 +13782,8 @@ function Set-WritePreset([string]$mode, [string]$path, [string]$source = '') {
     # sans signature CPC) : format conserve si la meme source (fichier, ou entree d archive : deux ZIP peuvent extraire
     # le meme nom) est deja celle de l onglet Ecriture, sinon (auto) et Start-PresetWrite demande de le choisir ;
     # autres images : (auto), gw deduit le format.
+    # 12.12 rc9 : Quiet, carte choisie dans la page « Ecrire » (Set-WrMode, 147) : memes reglages, sans ligne de journal
+    # (le lancement les rejoue avec elles)
     if (-not $source) { $source = $path }
     $same = ($txtWFile.Text -eq $path -and $script:PresetSource -eq $source)
     $txtWFile.Text = $path; $script:PresetSource = $source
@@ -13699,14 +13810,14 @@ function Set-WritePreset([string]$mode, [string]$path, [string]$source = '') {
     $chkWSlow.Checked = ($mode -eq 'slow')
     if ($mode -eq 'slow') {
         $chkWPostCheck.Checked = $true; $numWRepair.Value = 3
-        Append-Log (T "Écriture lente : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, vérification gw, 10 essais, tête 0 puis tête 1, contrôle de toutes les pistes, 3 passes de réécriture.")
+        if (-not $Quiet) { Append-Log (T "Écriture lente : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, vérification gw, 10 essais, tête 0 puis tête 1, contrôle de toutes les pistes, 3 passes de réécriture.") }
     } else {
         $chkWPostCheck.Checked = $false
-        Append-Log (T "Écriture rapide : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, vérification gw, 10 essais, les deux têtes ensemble, sans contrôle complet des pistes.")
-        if ($null -ne $fw.Head) { Append-Log ((T "Image à une seule face : seule la tête {0} est écrite (h={0} dans Pistes).") -f "$($fw.Head)") }
+        if (-not $Quiet) { Append-Log (T "Écriture rapide : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, vérification gw, 10 essais, les deux têtes ensemble, sans contrôle complet des pistes.") }
+        if (-not $Quiet) { if ($null -ne $fw.Head) { Append-Log ((T "Image à une seule face : seule la tête {0} est écrite (h={0} dans Pistes).") -f "$($fw.Head)") } }
     }
-    if ($fc.Unknown) { Append-Log (T "Nombre de faces de l'image inconnu : effacement des pistes vides désactivé (seules les pistes présentes dans l'image sont écrites).") }
-    if ($extras) { Append-Log ((T "Champ Pistes : éléments de lecteur conservés ({0}).") -f $extras.TrimStart(':')) }
+    if (-not $Quiet) { if ($fc.Unknown) { Append-Log (T "Nombre de faces de l'image inconnu : effacement des pistes vides désactivé (seules les pistes présentes dans l'image sont écrites).") } }
+    if (-not $Quiet) { if ($extras) { Append-Log ((T "Champ Pistes : éléments de lecteur conservés ({0}).") -f $extras.TrimStart(':')) } }
 }
 
 function Get-FaceSafeWrite($faces, [bool]$slow, [string]$extras, [bool]$empty) {
@@ -13750,6 +13861,8 @@ function Exit-OpOverride([switch]$Keep) {
     $o = $script:OpOverride
     if (-not $o) { return }
     $script:OpOverride = $null
+    # 12.12 rc9 : issue d une operation de la Bibliotheque, pour l ecran de fin de la page « Ecrire » (Get-WrResult, 147)
+    if ($o.Kind -eq 'library') { $script:LibOpLast = @{ Written = [bool]$o.Written; Stopped = [bool]$o.Stopped; Refused = [bool]$o.Refused } }
     if ($Keep) { return }
     if ($o.Kind -eq 'library') { Show-LibEndNotice $o } else { Restore-WriteTabState $o.Saved }
     [void](Save-Config)
@@ -15333,7 +15446,12 @@ function Update-WritePlanUi([switch]$Typing) {
         if (($Typing -or $script:WProfileBuilding) -and $script:WPlanCur) { Update-WLevelSpreadTip ([string]$script:WPlanCur.Spread); return }
         $p = $null
         try { $p = Get-WritePlanCached; $script:WPlanError = '' } catch { $script:WPlanError = [string]$_.Exception.Message; $script:WPlanMemo = $null }
-        if ($p) { $script:WPlanCur = $p; Update-WVerifyUi $p.Verify; Update-WLevelSpreadTip ([string]$p.Spread); Show-WritePlan; return }
+        if ($p) {
+            $script:WPlanCur = $p; Update-WVerifyUi $p.Verify; Update-WLevelSpreadTip ([string]$p.Spread); Show-WritePlan
+            # 12.12 rc9 : page « Ecrire » affichee, vue des choix : « Ce qui va se passer » et ses listes a jour (147)
+            if ($tabWr -and $script:WrSel -and [string]$script:WrView -eq 'form' -and $tabs.SelectedTab -eq $tabWr -and -not $script:WrSync) { Update-WrFormView }
+            return
+        }
     }
     $script:WPlanCur = $null; $script:WPlanFull = ''
     Update-WVerifyUi
@@ -15488,6 +15606,571 @@ function Set-WriteTabLayout {
     $grpWAdv.Visible = [bool]$chkExpert.Checked
     Update-WAdvLink
     $tabW.AutoScrollPosition = New-Object System.Drawing.Point(0, 0)
+}
+# ============================== FONCTIONS : PAGE « ECRIRE » (12.12 rc9, interface lot C) =========================
+# Page « Ecrire » ($tabWr, 522) : la face de l ecriture d un jeu de la Bibliotheque, d apres les maquettes validees le
+# 27/11/2026. Elle ne decide rien d elle-meme. Lecteur qui ecrit (liste du bandeau), lecteur cible (liste « Lecteur
+# cible » de l onglet Ecriture), marque de la disquette ($script:LevelBrand) et facon d ecrire (prereglages de
+# Set-WritePreset, 140) sont poses sur les controles existants, que l ecriture lit comme avant. « Ce qui va se passer »
+# est le plan de l onglet Ecriture (Get-WritePlanCached, 145), complete de la calibration automatique que fait
+# l ecriture de la Bibliotheque (Get-WrCalibNote). L ecriture est celle de la Bibliotheque (Start-LibWrite, 130 :
+# Start-PresetWrite pour « Rapide » et « Soignee », Start-WriteTabWrite pour « Sur mesure »).
+# Trois vues ($script:WrView) : 'form' (choix), 'run' (ecriture en cours : texte et barre de l onglet Ecriture recopies,
+# Update-WrRun au minuteur), 'result' (ecran de fin : verdict du controle de toutes les pistes, ou celui de gw seul pour
+# une ecriture sans controle, Get-WrResult).
+
+function Get-WrTitle($sel) {
+    # Titre de la page (bande de titre) : « Ecrire « titre », disque 1 sur 3 » ; numero sans total : « disque 2 »
+    if (-not $sel) { return (T 'Écrire') }
+    $t = (T 'Écrire « {0} »') -f "$($sel.Title)"
+    if ([int]$sel.DiskNo -gt 0 -and [int]$sel.DiskTot -gt 0) { $t += ((T ', disque {0} sur {1}') -f "$($sel.DiskNo)", "$($sel.DiskTot)") }
+    elseif ([int]$sel.DiskNo -gt 0) { $t += ((T ', disque {0}') -f "$($sel.DiskNo)") }
+    return $t
+}
+
+function Get-WrSelection {
+    # Image choisie dans la Bibliotheque pour la page : @{ Path ; Source ; Title ; DiskNo ; DiskTot ; Rec ; Game } ; $null
+    # si rien d ecrivable n est choisi (avis de la Bibliotheque, comme ses boutons d ecriture). Entree d archive : extraite
+    # et controlee (Resolve-LibSelection) ; titre de l archive, numero de disque de l entree s il y en a un
+    $t = Get-LibWriteTarget
+    $sel = Resolve-LibSelection
+    if (-not $sel) { return $null }
+    if (-not $sel.IsImage) { Show-LibNotice (T 'Ce fichier n''est pas un format image reconnu par gw.'); return $null }
+    $rec = $script:LibCur
+    $info = $null
+    if ($t -and $t.Kind -eq 'zipentry') { try { $info = (Get-LibEntryRecord $t).Info } catch { $info = $null } }
+    elseif ($t -and $t.Info) { $info = $t.Info }
+    $title = ''
+    if ($rec -and $rec.Info -and [string]$rec.Info.Title) { $title = [string]$rec.Info.Title }
+    elseif ($info -and [string]$info.Title) { $title = [string]$info.Title }
+    else { $title = [System.IO.Path]::GetFileNameWithoutExtension([string]$sel.Path) }
+    $dn = 0; $dt = 0
+    foreach ($x in @($info, $(if ($rec) { $rec.Info } else { $null }))) {
+        if ($x -and [int]$x.DiskNo -gt 0) { $dn = [int]$x.DiskNo; $dt = [int]$x.DiskTot; break }
+    }
+    return @{ Path = [string]$sel.Path; Source = [string]$sel.Source; IsImage = $true; Title = $title; DiskNo = $dn; DiskTot = $dt; Rec = $rec; Game = $script:LibGameCur }
+}
+
+function Open-WritePage {
+    # Bouton « Ecrire sur disquette » de la Bibliotheque : image resolue, facon d ecrire de la seance (« Soignee » au
+    # premier passage) appliquee aux reglages de l onglet Ecriture sans ligne de journal (Set-WritePreset -Quiet), profil
+    # de l image calcule, page affichee. Refus (commande gw ou operation en cours) : avis de la Bibliotheque, rien ne change
+    if ($script:GwProc -and -not $script:GwProc.HasExited) { return }
+    if ($script:OpOverride) { Show-LibNotice (T 'Une opération est déjà en cours : attendez sa fin ou cliquez sur « Arrêter ».'); return }
+    $sel = Get-WrSelection
+    if (-not $sel) { return }
+    $script:WrSel = $sel
+    $script:WrView = 'form'; $script:WrRun = $null; $script:WrResult = $null; $script:WrNote = ''
+    if (@('fast', 'slow', 'custom') -notcontains [string]$script:WrMode) { $script:WrMode = 'slow' }
+    Set-WrMode ([string]$script:WrMode) -NoRefresh
+    Update-PrecompForImage $sel.Path
+    $tabWr.Text = Get-WrTitle $sel
+    Show-Tab $tabWr
+    Update-NavRail
+    Update-WrPage
+}
+
+function Set-WrMode([string]$mode, [switch]$NoRefresh) {
+    # Carte choisie : « Rapide » ('fast') et « Soignee » ('slow') : prereglage de la Bibliotheque sur l image de la page
+    # (Set-WritePreset -Quiet : memes reglages qu au lancement, qui le rejoue avec son journal) ; « Sur mesure » ('custom') :
+    # reglages de l onglet Ecriture gardes tels quels, image de la page posee dans l onglet s il en a une autre
+    if (@('fast', 'slow', 'custom') -notcontains $mode) { return }
+    $script:WrMode = $mode
+    $s = $script:WrSel
+    if ($s) {
+        if ($mode -eq 'custom') {
+            if ([string]$txtWFile.Text -cne [string]$s.Path) { $txtWFile.Text = $s.Path; $script:PresetSource = $s.Source }
+        } else { Set-WritePreset $mode $s.Path $s.Source -Quiet }
+    }
+    if (-not $NoRefresh) { Update-WrPage }
+}
+
+function Get-WrBrands([string]$drive) {
+    # Marques deja mesurees avec le lecteur qui ecrit (memoire des marques, $script:LevelBrands), dans l ordre alphabetique,
+    # sans doublon a la casse pres ; la derniere marque choisie s y ajoute si elle manque
+    $seen = @{}; $out = [System.Collections.Generic.List[string]]::new()
+    foreach ($en in @($script:LevelBrands)) {
+        if (-not $en -or [string]$en.Drive -cne $drive) { continue }
+        $n = ([string]$en.Brand).Trim()
+        if (-not $n) { $n = ([string]$en.Name).Trim() }
+        if ($n -and -not $seen.ContainsKey($n.ToLowerInvariant())) { $seen[$n.ToLowerInvariant()] = $true; $out.Add($n) }
+    }
+    $cur = ([string]$script:LevelBrand).Trim()
+    if ($cur -and -not $seen.ContainsKey($cur.ToLowerInvariant())) { $out.Add($cur) }
+    return @($out | Sort-Object)
+}
+
+function Set-WrBrand([string]$text) {
+    # Marque saisie ou choisie : derniere marque choisie (lue par l ecriture, Get-WriteFactorPlan, 140), a la casse d une
+    # marque deja connue ; vide : non precisee
+    $t = ([string]$text).Trim()
+    foreach ($n in @(Get-WrBrands ([string]$cmbDrive.Text))) { if ($n.ToLowerInvariant() -ceq $t.ToLowerInvariant()) { $t = $n; break } }
+    if ([string]$script:LevelBrand -ceq $t) { return }
+    $script:LevelBrand = $t
+    $script:WPlanMemo = $null
+    Update-WrPage
+}
+
+function Get-WrDriveLine {
+    # Ligne sous les listes : refus de l ecriture pour le lecteur cible (encre d erreur) ; lecteur cible avec ses courbes
+    # croisees (vert) ; lecteur cible sans effet et sa raison (gris) ; meme lecteur : calibration a jour de la famille de
+    # l image (vert), rien sinon (la calibration automatique est dite dans « Ce qui va se passer »). @{ Text ; Ink }
+    $r = @{ Text = ''; Ink = 'muted' }
+    $img = [string]$txtWFile.Text; $fmt = [string]$cmbWFmt.Text
+    if (-not $img) { return $r }
+    $slow = [bool]$chkWSlow.Checked
+    $tw = Get-TargetWriteInfo $img $fmt $slow
+    $src = Get-DriveLabel ([string]$tw.Src)
+    if ($tw.Block) { $r.Text = [string]$tw.Block; $r.Ink = 'err'; return $r }
+    if ($tw.Tgt) {
+        $tl = Get-DriveLabel ([string]$tw.Tgt)
+        if ($tw.Applies) {
+            $d = @(@($tw.Curves) | Where-Object { $_ -and [string]$_.Date } | ForEach-Object { [string]$_.Date })
+            $ds = if ($d.Count -gt 0) { ([string]$d[0] -split ' ')[0] } else { '' }
+            $r.Text = if ($ds) { (T 'Réglage {0} → {1} fait le {2}.') -f "$src", "$tl", "$ds" } else { (T 'Réglage {0} → {1} en place.') -f "$src", "$tl" }
+            $r.Ink = 'ok'
+        } elseif ($tw.Why) { $r.Text = (T 'Lecteur cible sans effet sur cette écriture : {0}.') -f "$($tw.Why)" }
+        return $r
+    }
+    $kind = Get-WriteLevelKind $img $fmt
+    if ($kind -ne 'dd') { return $r }
+    $fam = Get-ImageFamily $img $fmt
+    $nc = (Get-CalibCylinders $img $fmt).NCyl
+    $nc = if ($null -eq $nc) { 80 } else { [math]::Max(2, [math]::Min(84, [int]$nc)) }
+    if ((Get-CalibState $fam $slow $nc) -ne 'ok') { return $r }
+    $k = if ($slow) { "${fam}_h0" } else { $fam }
+    $cv = $script:PrecompCurves[$k]
+    $ds = if ($cv -and [string]$cv.Date) { ([string]$cv.Date -split ' ')[0] } else { '' }
+    if ($ds) { $r.Text = (T 'Calibration du lecteur {0} pour cette image faite le {1}.') -f "$src", "$ds"; $r.Ink = 'ok' }
+    return $r
+}
+
+function Get-WrCalibNote([string]$mode) {
+    # « Rapide » et « Soignee » (Start-PresetWrite, 140) : calibration automatique du lecteur avant l ecriture quand celle de
+    # la famille de l image manque ou est a refaire. Memes conditions que Start-PresetWrite : image calibrable en double
+    # densite (Get-WriteLevelKind, « memes regles »), sans lecteur cible avec effet (ni calibration automatique ni mesure),
+    # liste « Calibration precomp » autre que le test rapide ; etat de Get-CalibState. Texte du segment, '' sinon
+    if (@('fast', 'slow') -notcontains $mode) { return '' }
+    $img = [string]$txtWFile.Text; $fmt = [string]$cmbWFmt.Text
+    if (-not $img -or -not (Test-Path -LiteralPath $img)) { return '' }
+    if ((Get-WriteLevelKind $img $fmt) -ne 'dd') { return '' }
+    $tw = Get-TargetWriteInfo $img $fmt ($mode -eq 'slow')
+    if ($tw.Applies -or $tw.Block) { return '' }
+    if ($cmbWCalMode.SelectedIndex -eq 2) { return '' }
+    $fam = Get-ImageFamily $img
+    $heads = ($mode -eq 'slow')
+    $nc = (Get-CalibCylinders $img $fmt).NCyl
+    $nc = if ($null -eq $nc) { 80 } else { [math]::Max(2, [math]::Min(84, [int]$nc)) }
+    if ((Get-CalibState $fam $heads $nc) -eq 'ok') { return '' }
+    $kind = if ($heads) { (T 'par tête') } else { (T 'commune') }
+    return ((T 'calibration automatique {0} du lecteur ({1}) : un motif de test est écrit sur la disquette, puis l''image') -f "$kind", (Get-CalibFamilyName $fam))
+}
+
+function Get-WrModeMinutes([string]$mode) {
+    # Duree estimee d une facon d ecrire, en minutes entieres (arrondi au-dessus), d apres le poids des commandes de la
+    # barre d avancement (Get-GwCmdUnits, 110 : couts par piste releves en secondes) : commandes que l ecriture lancerait,
+    # sur les pistes de l image (160 si elles ne se lisent pas). Rapide : effacement haute frequence (double densite),
+    # ecriture des deux tetes avec la verification de gw. Soignee : prechauffage s il est demande, effacement, une ecriture
+    # par tete (sans la verification de gw quand la verification du contenu la remplace, Get-WriteContentPlan), relecture
+    # du controle (3 tours) ; ni les reecritures ni la mesure de la disquette. Sur mesure, image absente : $null
+    $img = [string]$txtWFile.Text; $fmt = [string]$cmbWFmt.Text
+    if (@('fast', 'slow') -notcontains $mode -or -not $img) { return $null }
+    $n = 160
+    try { $set = Get-ImageTrackSet $img; if ($null -ne $set -and $set.Count -gt 0) { $n = $set.Count } } catch { }
+    $hd = $false; try { $hd = [bool](Test-ImageHighDensity $img $fmt) } catch { }
+    $u = { param($a, [int]$k) [double](Get-GwCmdUnits ([string[]]$a) $k).Units }
+    $pre = if ($hd) { @('--pre-erase') } else { @() }
+    $sec = 0.0
+    if (-not $hd) { $sec += & $u @('erase') $n }
+    if ($mode -eq 'fast') { $sec += & $u (@('write') + $pre) $n }
+    else {
+        $by = $false
+        try {
+            $opts = @('write') + @(Get-CommonArgs) + @(Get-WriteFormatArgs)
+            $by = [bool](Get-WriteContentPlan $img $true @{ Post = $true; Blocker = (Get-WriteCheckBlocker $img $fmt) } (Get-EraseMode $hd) '' $opts).On
+        } catch { $by = $false }
+        $nv = if ($by) { @('--no-verify') } else { @() }
+        $h = [int][math]::Ceiling($n / 2)
+        $sec += 2 * (& $u (@('write') + $pre + $nv) $h)
+        $sec += 2 * (& $u @('read', '--revs=3') $h)
+        if ($chkWWarm -and $chkWWarm.Checked -and $numWWarmMin) { $sec += 60.0 * [double]$numWWarmMin.Value }
+    }
+    return [int][math]::Ceiling($sec / 60.0)
+}
+
+function Get-WrPlanLines($p, [string]$mode) {
+    # Lignes de « Ce qui va se passer » : refus seul (encre d erreur) ; sinon un segment du plan par ligne (majuscule, point
+    # final ; segment critique a l encre d avertissement), la calibration automatique de la Bibliotheque en tete
+    # (Get-WrCalibNote), et le remplacement du contenu de la disquette en dernier. @( @{ T ; Ink } )
+    $out = [System.Collections.Generic.List[object]]::new()
+    $cap = { param($s) $s = ([string]$s).Trim(); if ($s.Length -gt 0) { $s = $s.Substring(0, 1).ToUpper() + $s.Substring(1) }; if ($s -and -not $s.EndsWith('.')) { $s += '.' }; $s }
+    if (-not $p) { return @() }
+    if ($p.Refuse) { $out.Add(@{ T = [string]$p.Refuse; Ink = 'err' }); return @($out) }
+    $cn = Get-WrCalibNote $mode
+    if ($cn) { $out.Add(@{ T = (& $cap $cn); Ink = 'warn' }) }
+    foreach ($s in @($p.Segs)) { if ($s -and [string]$s.T) { $out.Add(@{ T = (& $cap ([string]$s.T)); Ink = $(if ($s.Crit) { 'warn' } else { 'text' }) }) } }
+    $out.Add(@{ T = (T 'Tout ce que contient la disquette sera remplacé.'); Ink = 'text' })
+    return @($out)
+}
+
+function Start-WrWrite {
+    # Bouton « ECRIRE LA DISQUETTE » : ecriture de la Bibliotheque avec la facon choisie (Start-LibWrite, 130 : surcharge
+    # d operation, journal, prereglage rejoue, calibration automatique, ecriture), suivie sur la page (vue 'run') ; refus
+    # du plan (bouton grise) ou operation deja en cours : rien
+    $s = $script:WrSel
+    if (-not $s) { return }
+    if ($script:GwProc -and -not $script:GwProc.HasExited) { return }
+    if ($script:OpOverride) { Set-WrNote (T 'Une opération est déjà en cours : attendez sa fin ou cliquez sur « Arrêter ».'); return }
+    if (-not (Test-Path -LiteralPath $s.Path)) { Set-WrNote (T 'Fichier image introuvable.'); return }
+    $p = $null; try { $p = Get-WritePlanCached } catch { $p = $null }
+    if ($p -and $p.Refuse) { return }
+    $script:WrNote = ''
+    $script:WriteProgLast = $null; $script:LibOpLast = $null
+    $script:WrRun = @{ Start = (Get-Date); Mode = [string]$script:WrMode; Sel = $s; Last = $script:LastCheck; Done = $false; Drive = [string]$cmbDrive.Text; Target = [string](Get-TargetDrive); Text0 = [string]$lblWCal.Text }
+    $script:WrView = 'run'
+    Update-WrPage
+    Start-UnattendedWrite
+    Start-LibWrite ([string]$script:WrMode) $s
+}
+
+function Set-WrNote([string]$text) {
+    # Avis de la page, a droite du bouton d ecriture (vue 'form'), a la place de la consigne d insertion
+    $script:WrNote = $text
+    Update-WrPage
+}
+
+function Update-WrRun {
+    # Minuteur principal, apres la barre de l onglet Ecriture (Update-WriteProgress) : pendant une ecriture lancee de la
+    # page, texte et barre de l onglet recopies dans la vue 'run' ; a la fin (operation de la Bibliotheque levee, rien ne
+    # tourne, barre de l ecriture retiree) : ecran de fin (Get-WrResult), ou retour aux choix quand rien n a ete ecrit
+    $r = $script:WrRun
+    if (-not $r -or $r.Done) { return }
+    if ($script:WrView -eq 'run' -and $tabs.SelectedTab -eq $tabWr) { Update-WrRunView }
+    if ($script:OpOverride -and [string]$script:OpOverride.Kind -eq 'library') { return }
+    if ($script:WriteProg -or -not (Test-OpIdle)) { return }
+    $r.Done = $true
+    $res = Get-WrResult $r
+    if (-not $res) {
+        $script:WrView = 'form'
+        $lo = $script:LibOpLast
+        $script:WrNote = if ($lo -and $lo.Refused) { (T 'Écriture refusée : voir « Ce qui va se passer » et le journal.') } else { (T "Rien n'a été écrit : voir le journal.") }
+        Update-WrPage
+        return
+    }
+    $script:WrResult = $res
+    $script:WrView = 'result'
+    Update-WrPage
+}
+
+function Format-WrDuration([TimeSpan]$d) {
+    # « 5 min 48 s », « 48 s », « 1 h 02 min »
+    $s = [int][math]::Floor($d.TotalSeconds)
+    if ($s -lt 60) { return ((T '{0} s') -f "$s") }
+    if ($s -lt 3600) { return ((T '{0} min {1} s') -f "$([int][math]::Floor($s / 60))", ('{0:00}' -f ($s % 60))) }
+    return ((T '{0} h {1} min') -f "$([int][math]::Floor($s / 3600))", ('{0:00}' -f ([int][math]::Floor(($s % 3600) / 60))))
+}
+
+function Get-WrScoreWord([int]$lvl) {
+    # Qualite de lecture d un score moyen (niveaux de Get-AlLevel, 190), accordee a « qualite »
+    switch ($lvl) { 0 { return (T 'excellente') } 1 { return (T 'bonne') } 2 { return (T 'moyenne') } default { return (T 'mauvaise') } }
+}
+
+function Get-WrNextDisk($run) {
+    # Disque suivant du meme jeu de disquettes que l image ecrite (fiche de la Bibliotheque : numero + 1, meme jeu), $null
+    # sans lui
+    $s = $run.Sel
+    if (-not $s -or [int]$s.DiskNo -le 0 -or -not $s.Game -or -not $s.Rec) { return $null }
+    $want = [int]$s.DiskNo + 1
+    foreach ($x in @($s.Game.Recs)) {
+        if (-not $x -or -not $x.Info -or [int]$x.Info.DiskNo -ne $want) { continue }
+        if ([string]$s.Rec.SetId -and [string]$x.SetId -cne [string]$s.Rec.SetId) { continue }
+        if (@('image', 'zip') -notcontains [string]$x.Kind) { continue }
+        return $x
+    }
+    return $null
+}
+
+function Get-WrResult($run) {
+    # Ecran de fin d une ecriture lancee de la page : @{ Kind ('ok', 'watch', 'redo', 'stop', 'fail', 'done') ; Title ;
+    # Text ; Tiles (quatre @{ Cap ; Val ; Ink }) ; Map (cle de piste -> etat, controle seulement) ; Advice ; Primary
+    # (@{ Text ; Act : 'next', 'again' }) ; Next (fiche du disque suivant) }. $null quand rien n a ete ecrit (refus, calibration
+    # annulee, image introuvable) : la page revient aux choix. Controle de toutes les pistes : son verdict
+    # ($script:LastCheck pose pendant l ecriture : niveau 0 reussie, 2 a verifier, 3 a refaire, erreur de gw a refaire) ;
+    # sans controle : verdict de gw seul (fin de la barre de l onglet, $script:WriteProgLast : terminee ou interrompue)
+    $lo = $script:LibOpLast
+    if (-not $lo -or $lo.Refused -or (-not $lo.Written -and -not $lo.Stopped)) { return $null }
+    $s = $run.Sel
+    $dur = Format-WrDuration ((Get-Date) - [datetime]$run.Start)
+    $chk = if ($script:LastCheck -and -not [object]::ReferenceEquals($script:LastCheck, $run.Last)) { $script:LastCheck } else { $null }
+    $who = Get-DriveLabel ([string]$run.Drive)
+    $what = (T '« {0} »') -f "$($s.Title)"
+    if ([int]$s.DiskNo -gt 0 -and [int]$s.DiskTot -gt 0) { $what += ((T ', disque {0} sur {1}') -f "$($s.DiskNo)", "$($s.DiskTot)") }
+    elseif ([int]$s.DiskNo -gt 0) { $what += ((T ', disque {0}') -f "$($s.DiskNo)") }
+    $by = if ($run.Target) { (T '{0}, écrit par le lecteur {1} pour le lecteur {2}') -f "$what", "$who", (Get-DriveLabel ([string]$run.Target)) } else { (T '{0}, écrit par le lecteur {1}') -f "$what", "$who" }
+    $r = @{ Kind = ''; Title = ''; Text = ''; Tiles = @(); Map = $null; Advice = ''; Primary = $null; Next = $null }
+    if ($lo.Stopped -and -not $chk) {
+        $r.Kind = 'stop'; $r.Title = (T 'Écriture arrêtée')
+        $r.Text = (T "{0} : l'écriture a été arrêtée, la disquette n'est peut-être pas entièrement écrite.") -f "$by"
+        $r.Tiles = @(@{ Cap = (T 'Contrôle'); Val = (T 'non fait'); Ink = 'muted' }, @{ Cap = (T 'Vérification'); Val = (T 'incomplète'); Ink = 'muted' }, @{ Cap = (T 'Pistes réécrites'); Val = '0'; Ink = 'text' }, @{ Cap = (T 'Durée'); Val = $dur; Ink = 'text' })
+        $r.Advice = (T 'Pour écrire la disquette entière, relancez l''écriture.')
+        $r.Primary = @{ Text = (T 'RÉÉCRIRE LA DISQUETTE'); Act = 'again' }
+        return $r
+    }
+    if ($chk) {
+        $n = [int]$chk.Measured; $ok = [int]$chk.Healthy
+        $lvl = [int]$chk.Level
+        if ($chk.GwError) { $lvl = 3 }
+        $r.Kind = if ($lvl -le 0) { 'ok' } elseif ($lvl -ge 3) { 'redo' } else { 'watch' }
+        $r.Title = switch ($r.Kind) { 'ok' { (T 'Écriture réussie') } 'watch' { (T 'Écriture à vérifier') } default { (T 'Écriture à refaire') } }
+        $r.Text = (T '{0}. Contrôle : {1}.') -f "$by", "$($chk.Short)"
+        $q = if ($null -ne $chk.Score) { '{0} · {1}' -f "$($chk.Score)", (Get-WrScoreWord ([int]$chk.ScoreLvl)) } else { (T 'non mesurée') }
+        $r.Tiles = @(@{ Cap = (T 'Pistes saines'); Val = ((T '{0} sur {1}') -f "$ok", "$n"); Ink = $(if ($ok -ge $n -and $n -gt 0) { 'ok' } else { 'err' }) },
+                     @{ Cap = (T 'Qualité de lecture'); Val = $q; Ink = 'text' },
+                     @{ Cap = (T 'Pistes réécrites'); Val = "$([int]$chk.Rewrites)"; Ink = 'text' },
+                     @{ Cap = (T 'Durée'); Val = $dur; Ink = 'text' })
+        $r.Map = $chk.Map
+        if ($r.Kind -eq 'ok') {
+            $r.Advice = if ($run.Target) { (T "La disquette est prête pour le lecteur {0}. Le détail de chaque piste est dans « Qualité & alignement ».") -f (Get-DriveLabel ([string]$run.Target)) } else { (T 'La disquette est prête. Le détail de chaque piste est dans « Qualité & alignement ».') }
+            $nx = Get-WrNextDisk $run
+            if ($nx) { $r.Next = $nx; $r.Primary = @{ Text = ((T 'ÉCRIRE LE DISQUE {0}') -f "$([int]$s.DiskNo + 1)"); Act = 'next' } }
+            else { $r.Primary = @{ Text = (T 'ÉCRIRE UNE AUTRE DISQUETTE'); Act = 'again' } }
+        } else {
+            $r.Advice = (T "Que faire ? Prenez une autre disquette : c'est le plus sûr. Le détail de chaque piste est dans « Qualité & alignement ».")
+            if ($r.Kind -eq 'redo' -and $ok -gt 0 -and $ok -lt $n -and -not $chk.GwError) { $r.Advice += "`n" + ((T 'Les {0} autres pistes sont saines : la disquette peut servir à un essai, pas à une copie de conservation.') -f "$ok") }
+            $r.Primary = @{ Text = (T 'RÉESSAYER, AUTRE DISQUETTE'); Act = 'again' }
+        }
+        return $r
+    }
+    $wp = $script:WriteProgLast
+    $good = [bool]($wp -and $wp.Ok -and -not $lo.Stopped)
+    $r.Kind = if ($good) { 'done' } else { 'fail' }
+    $r.Title = if ($good) { (T 'Écriture terminée') } else { (T 'Écriture interrompue') }
+    $r.Text = if ($good) { (T '{0}. Écriture rapide : chaque piste vérifiée par gw.') -f "$by" } else { (T "{0}. L'écriture n'est pas allée à son terme : voir le journal.") -f "$by" }
+    $r.Tiles = @(@{ Cap = (T 'Contrôle'); Val = (T 'non demandé'); Ink = 'muted' },
+                 @{ Cap = (T 'Vérification gw'); Val = $(if ($good) { (T 'réussie') } else { (T 'en échec') }); Ink = $(if ($good) { 'ok' } else { 'err' }) },
+                 @{ Cap = (T 'Pistes réécrites'); Val = '0'; Ink = 'text' },
+                 @{ Cap = (T 'Durée'); Val = $dur; Ink = 'text' })
+    $r.Advice = if ($good) { (T "La qualité de lecture n'a pas été mesurée : choisissez « Soignée » pour un contrôle de toutes les pistes.") } else { (T "Que faire ? Relancez l'écriture, ou prenez une autre disquette.") }
+    $r.Primary = @{ Text = $(if ($good) { (T 'ÉCRIRE UNE AUTRE DISQUETTE') } else { (T 'RÉESSAYER, AUTRE DISQUETTE') }); Act = 'again' }
+    if ($good) { $nx = Get-WrNextDisk $run; if ($nx) { $r.Next = $nx; $r.Primary = @{ Text = ((T 'ÉCRIRE LE DISQUE {0}') -f "$([int]$s.DiskNo + 1)"); Act = 'next' } } }
+    return $r
+}
+
+function Invoke-WrPrimary {
+    # Bouton principal de l ecran de fin : 'again', meme image, retour aux choix ; 'next', disque suivant choisi dans la
+    # Bibliotheque (fiche du meme jeu ; archive : sa premiere image, Show-LibDetails), puis page ouverte sur lui ; s il ne se
+    # resout pas : Bibliotheque affichee sur lui
+    $res = $script:WrResult
+    if ($res -and $res.Primary -and [string]$res.Primary.Act -eq 'next' -and $res.Next) {
+        $it = $null
+        foreach ($x in $lvLib.Items) { if ([object]::ReferenceEquals($x.Tag, $res.Next)) { $it = $x; break } }
+        if ($it) {
+            foreach ($x in @($lvLib.SelectedItems)) { $x.Selected = $false }
+            $it.Selected = $true; $it.Focused = $true
+            Show-LibDetails $it.Tag
+            $before = $script:WrSel
+            Open-WritePage
+            if ([object]::ReferenceEquals($script:WrSel, $before)) { Show-NavPage 'Lib' -Entry }
+            return
+        }
+        Show-NavPage 'Lib' -Entry
+        return
+    }
+    $script:WrView = 'form'; $script:WrRun = $null; $script:WrResult = $null; $script:WrNote = ''
+    Update-WrPage
+}
+
+# --- Affichage de la page ----------------------------------------------------------------------------------------------
+function Get-WrInk([string]$ink) {
+    switch ($ink) { 'ok' { return $script:Theme.Ok } 'err' { return $script:Theme.Danger } 'warn' { return $script:Theme.WarnInk } 'muted' { return $script:Theme.Muted } default { return [System.Drawing.Color]::FromArgb(40, 46, 58) } }
+}
+
+function Update-WrDrives {
+    # Listes de la section 1 recopiees de celles qu elles representent : lecteurs du bandeau ($cmbDrive ; texte de chaque
+    # lecteur par Get-DriveLabel, a l affichage), lecteur cible ($cmbWTarget), marques du lecteur qui ecrit (Get-WrBrands) ;
+    # sous la garde $script:WrSync (leurs gestionnaires ne repassent pas ces choix au bandeau ni a l onglet)
+    if (-not $cmbWrDrive) { return }
+    $script:WrSync = $true
+    try {
+        $want = @($cmbDrive.Items | ForEach-Object { [string]$_ })
+        $have = @($cmbWrDrive.Items | ForEach-Object { [string]$_ })
+        if (($want -join "`n") -cne ($have -join "`n")) { $cmbWrDrive.Items.Clear(); foreach ($d in $want) { [void]$cmbWrDrive.Items.Add($d) } }
+        $i = $cmbWrDrive.Items.IndexOf([string]$cmbDrive.Text)
+        if ($cmbWrDrive.SelectedIndex -ne $i) { $cmbWrDrive.SelectedIndex = $i }
+        $want = @($cmbWTarget.Items | ForEach-Object { [string]$_ })
+        $have = @($cmbWrTarget.Items | ForEach-Object { [string]$_ })
+        if (($want -join "`n") -cne ($have -join "`n")) { $cmbWrTarget.Items.Clear(); foreach ($d in $want) { [void]$cmbWrTarget.Items.Add($d) } }
+        if ($cmbWrTarget.SelectedIndex -ne $cmbWTarget.SelectedIndex) { $cmbWrTarget.SelectedIndex = $cmbWTarget.SelectedIndex }
+        $cmbWrTarget.Enabled = [bool]$cmbWTarget.Enabled
+        $want = @(Get-WrBrands ([string]$cmbDrive.Text))
+        $have = @($cmbWrBrand.Items | ForEach-Object { [string]$_ })
+        if (($want -join "`n") -cne ($have -join "`n")) { $cmbWrBrand.Items.Clear(); foreach ($d in $want) { [void]$cmbWrBrand.Items.Add($d) } }
+        if (-not $cmbWrBrand.Focused -and [string]$cmbWrBrand.Text -cne [string]$script:LevelBrand) { $cmbWrBrand.Text = [string]$script:LevelBrand }
+    } finally { $script:WrSync = $false }
+}
+
+function Update-WrPage {
+    # Page a jour pour la vue courante : 'form' (sections 1 a 3, bouton d ecriture), 'run' (section 1 inactive,
+    # avancement), 'result' (ecran de fin). Page jamais ouverte : rien
+    if (-not $tabWr -or -not $script:WrSel) { return }
+    $v = [string]$script:WrView
+    $tabWr.Text = Get-WrTitle $script:WrSel
+    if ($tabs.SelectedTab -eq $tabWr -and $lblPageTitle) { $lblPageTitle.Text = $tabWr.Text }
+    $tabWr.SuspendLayout()
+    try {
+        foreach ($c in @($script:WrFormCtl)) { $vis = ($v -ne 'result'); if ($c.Visible -ne $vis) { $c.Visible = $vis } }
+        foreach ($c in @($script:WrChoiceCtl)) { $vis = ($v -eq 'form'); if ($c.Visible -ne $vis) { $c.Visible = $vis } }
+        foreach ($c in @($script:WrRunCtl)) { $vis = ($v -eq 'run'); if ($c.Visible -ne $vis) { $c.Visible = $vis } }
+        foreach ($c in @($script:WrResCtl)) { $vis = ($v -eq 'result'); if ($c.Visible -ne $vis) { $c.Visible = $vis } }
+        $pnlWr1.Enabled = ($v -eq 'form')
+        if ($v -eq 'form') { Update-WrFormView }
+        elseif ($v -eq 'run') { Update-WrRunView }
+        else { Show-WrResultView $script:WrResult }
+    } finally { $tabWr.ResumeLayout() }
+}
+
+function Update-WrFormView {
+    # Vue des choix : listes, ligne du lecteur, cartes (choisie, durees), « Ce qui va se passer », bouton et consigne
+    Update-WrDrives
+    $dl = Get-WrDriveLine
+    $lblWrLine.Text = [string]$dl.Text; $lblWrLine.ForeColor = Get-WrInk ([string]$dl.Ink)
+    $tip.SetToolTip($lblWrLine, [string]$dl.Text)
+    foreach ($cd in @($script:WrCards)) {
+        $m = [string]$cd.Tag.Mode
+        if ($cd.Tag.Dur) {
+            $mn = Get-WrModeMinutes $m
+            $cd.Tag.Dur.Text = if ($null -ne $mn) { (T 'Environ {0} min') -f "$mn" } else { (T 'Durée selon vos choix') }
+        }
+        $sel = ($m -ceq [string]$script:WrMode)
+        if ([bool]$cd.Tag.On -ne $sel) { $cd.Tag.On = $sel; $cd.BackColor = $(if ($sel) { [System.Drawing.Color]::FromArgb(234, 241, 251) } else { [System.Drawing.Color]::White }); $cd.Invalidate() }
+    }
+    $p = $null
+    try { $p = Get-WritePlanCached } catch { $p = @{ Refuse = ((T "Calcul de « Ce qui va se passer » impossible : {0}") -f "$($_.Exception.Message)"); Segs = @() } }
+    $lines = @(Get-WrPlanLines $p ([string]$script:WrMode))
+    $max = $script:WrPlanLabels.Count
+    for ($i = 0; $i -lt $max; $i++) {
+        $l = $script:WrPlanLabels[$i]
+        if ($i -lt $lines.Count) {
+            $t = [string]$lines[$i].T
+            if ($i -eq $max - 1 -and $lines.Count -gt $max) { $t = (T "… et {0} autre(s) point(s) : voir la ligne « Ce qui va se passer » de l'onglet Écriture.") -f "$($lines.Count - $max + 1)" }
+            $l.Text = [string][char]0x2713 + '  ' + $t; $l.ForeColor = Get-WrInk ([string]$lines[$i].Ink); $l.Visible = $true
+            $tip.SetToolTip($l, $t)
+        } elseif ($l.Visible) { $l.Visible = $false }
+    }
+    $n = [math]::Min($lines.Count, $max)
+    $pnlWr3.Height = 30 + 18 * [math]::Max(1, $n) + 6
+    $y = $pnlWr3.Bottom + 12
+    foreach ($c in @($btnWrGo, $btnWrCancel, $lblWrHint)) { $c.Top = $y }
+    $ok = [bool]($p -and -not $p.Refuse -and -not ($script:GwProc -and -not $script:GwProc.HasExited))
+    Set-PrimaryEnabled $btnWrGo $ok 'Save'
+    $hd = $false; try { $hd = [bool](Test-ImageHighDensity ([string]$txtWFile.Text) ([string]$cmbWFmt.Text)) } catch { }
+    if ($script:WrNote) { $lblWrHint.Text = [string]$script:WrNote; $lblWrHint.ForeColor = $script:Theme.WarnInk }
+    else {
+        $lblWrHint.Text = if ($hd) { (T 'Insérez une disquette haute densité dans le lecteur, protection en écriture levée.') } else { (T 'Insérez une disquette double densité dans le lecteur, protection en écriture levée.') }
+        $lblWrHint.ForeColor = $script:Theme.Muted
+    }
+}
+
+function Update-WrRunView {
+    # Vue de l ecriture en cours : texte et barre de l onglet Ecriture (ecriture, calibration, mesure, controle), duree
+    # ecoulee, bouton « Arreter » actif comme celui de la barre du bas. L onglet Ecriture n est pas affiche : la
+    # visibilite de ses controles ne se lit pas (toujours fausse) ; texte repris des qu il change apres le lancement
+    # (Run.Text0 : texte d avant), barre montree pendant l ecriture ou une calibration (WriteProg, Cal)
+    $r = $script:WrRun
+    $t0 = if ($r) { [string]$r.Text0 } else { '' }
+    $t = if ([string]$lblWCal.Text -and [string]$lblWCal.Text -cne $t0) { [string]$lblWCal.Text } else { (T "Préparation de l'écriture…") }
+    if ($lblWrRunText.Text -cne $t) { $lblWrRunText.Text = $t }
+    $pv = [bool]($script:WriteProg -or $script:Cal)
+    if ($pbWrRun.Visible -ne $pv) { $pbWrRun.Visible = $pv }
+    if ($pv) { $x = [math]::Max($pbWrRun.Minimum, [math]::Min($pbWrRun.Maximum, [int]$pbWCal.Value)); if ($pbWrRun.Value -ne $x) { $pbWrRun.Value = $x } }
+    if ($r) { $e = (T 'Écoulé : {0}') -f (Format-WrDuration ((Get-Date) - [datetime]$r.Start)); if ($lblWrRunTime.Text -cne $e) { $lblWrRunTime.Text = $e } }
+    $on = [bool]$btnStop.Enabled
+    if ($btnWrStop.Enabled -ne $on) { $btnWrStop.Enabled = $on }
+}
+
+function Show-WrResultView($res) {
+    # Ecran de fin (Get-WrResult) : bandeau a la couleur du verdict, quatre cases, carte des pistes (controle seulement),
+    # conseil, boutons ; positions recalculees (sans carte, le conseil et les boutons remontent)
+    if (-not $res) { return }
+    $pnlWrBanner.Tag = [string]$res.Kind
+    $lblWrResTitle.Text = [string]$res.Title
+    $lblWrResTitle.ForeColor = switch ([string]$res.Kind) { 'ok' { $script:Theme.Ok } 'done' { $script:Theme.Ok } 'watch' { $script:Theme.WarnInk } default { $script:Theme.Danger } }
+    $lblWrResText.Text = [string]$res.Text
+    $tip.SetToolTip($lblWrResText, [string]$res.Text)
+    $pnlWrBanner.Invalidate()
+    for ($i = 0; $i -lt 4; $i++) {
+        $tl = $script:WrTiles[$i]; $d = @($res.Tiles)[$i]
+        if ($d) { $tl.Tag.Cap.Text = [string]$d.Cap; $tl.Tag.Val.Text = [string]$d.Val; $tl.Tag.Val.ForeColor = Get-WrInk ([string]$d.Ink) }
+    }
+    $y = $script:WrTiles[0].Bottom + 10
+    $hasMap = [bool]($res.Map)
+    $pnlWrMap.Tag = $res.Map
+    $pnlWrMap.Visible = $hasMap
+    if ($hasMap) { $pnlWrMap.Top = $y; $pnlWrMap.Invalidate(); $y = $pnlWrMap.Bottom + 10 }
+    $pnlWrAdvice.Top = $y
+    $lblWrAdvice.Text = [string]$res.Advice
+    $ah = $lblWrAdvice.GetPreferredSize((New-Object System.Drawing.Size($lblWrAdvice.Width, 0))).Height
+    $lblWrAdvice.Height = [math]::Max(20, [math]::Min(64, $ah)); $pnlWrAdvice.Height = $lblWrAdvice.Height + 20
+    $y = $pnlWrAdvice.Bottom + 12
+    $btnWrPrimary.Text = [string]$res.Primary.Text
+    $glyph = if ([string]$res.Primary.Act -eq 'next') { 'Save' } else { 'Refresh' }
+    Set-Btn $btnWrPrimary $glyph 'primary'
+    foreach ($c in @($btnWrPrimary, $btnWrDetail, $btnWrExport, $btnWrLib)) { $c.Top = $y }
+    $btnWrDetail.Enabled = $hasMap; $btnWrExport.Enabled = $hasMap
+    $lblWrFoot.Top = $btnWrPrimary.Bottom + 8
+    $lblWrFoot.Visible = $hasMap
+}
+
+function Invoke-WrMapPaint($g, $map, [int]$w) {
+    # Carte des pistes : deux rangees (tete 0, tete 1), une case par cylindre (80 au moins ; au-dela, les cases se
+    # resserrent), a la couleur de l etat de la piste (Get-CheckTrackMap, 170) ; piste absente du controle : case claire ;
+    # graduations et legende. $g : Graphics du panneau, $w : sa largeur
+    $nc = 80
+    if ($map) { foreach ($k in @($map.Keys)) { $c = [int](([string]$k -split '\.')[0]); if ($c + 1 -gt $nc) { $nc = $c + 1 } } }
+    $x0 = 66.0; $x1 = [double]$w - 16; $cw = ($x1 - $x0) / $nc
+    $col = @{ ok = $script:Theme.Ok; rew = [System.Drawing.Color]::FromArgb(140, 200, 160); watch = $script:Theme.Warn; weak = $script:Theme.Danger; skip = [System.Drawing.Color]::FromArgb(170, 178, 192); none = [System.Drawing.Color]::FromArgb(232, 236, 242) }
+    $f = New-Object System.Drawing.Font('Segoe UI', 8.25)
+    $ink = New-Object System.Drawing.SolidBrush($script:Theme.Muted)
+    try {
+        foreach ($h in 0, 1) {
+            $y = 30 + 26 * $h
+            $g.DrawString(((T 'Tête {0}') -f "$h"), $f, $ink, [single]12, [single]($y + 3))
+            for ($c = 0; $c -lt $nc; $c++) {
+                $st = if ($map -and $map.ContainsKey("$c.$h")) { [string]$map["$c.$h"] } else { 'none' }
+                if (-not $col.ContainsKey($st)) { $st = 'none' }
+                $b = New-Object System.Drawing.SolidBrush($col[$st])
+                $g.FillRectangle($b, [single]($x0 + $c * $cw), [single]$y, [single][math]::Max(1.0, $cw - 1.5), [single]20)
+                $b.Dispose()
+            }
+        }
+        foreach ($c in @(0, 20, 40, 60, ($nc - 1))) { $g.DrawString("$c", $f, $ink, [single]($x0 + $c * $cw - 2), [single]80) }
+        $lx = 66
+        foreach ($lg in @(@('ok', (T 'saine')), @('rew', (T 'réécrite, puis saine')), @('watch', (T 'à surveiller')), @('weak', (T 'faible')), @('skip', (T 'non jugée')))) {
+            $b = New-Object System.Drawing.SolidBrush($col[$lg[0]]); $g.FillRectangle($b, $lx, 102, 12, 12); $b.Dispose()
+            $g.DrawString([string]$lg[1], $f, $ink, [single]($lx + 16), [single]100)
+            $lx += 22 + [int]$g.MeasureString([string]$lg[1], $f).Width
+        }
+    } finally { $f.Dispose(); $ink.Dispose() }
+}
+
+function Invoke-WrBannerPaint($g, [string]$kind, [int]$w, [int]$h) {
+    # Bandeau de l ecran de fin : fond et bord a la couleur du verdict, pictogramme (coche, ou point d exclamation cercle)
+    $good = (@('ok', 'done') -contains $kind)
+    $warn = ($kind -eq 'watch')
+    $edge = if ($good) { $script:Theme.Ok } elseif ($warn) { $script:Theme.Warn } else { $script:Theme.Danger }
+    $back = if ($good) { [System.Drawing.Color]::FromArgb(236, 247, 240) } elseif ($warn) { [System.Drawing.Color]::FromArgb(253, 244, 228) } else { [System.Drawing.Color]::FromArgb(252, 236, 230) }
+    $b = New-Object System.Drawing.SolidBrush($back); $g.FillRectangle($b, 0, 0, $w, $h); $b.Dispose()
+    $p = New-Object System.Drawing.Pen($edge, [single]2); $g.DrawRectangle($p, 1, 1, ($w - 3), ($h - 3))
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    if ($good) {
+        $p.Width = 4
+        $g.DrawLines($p, [System.Drawing.Point[]]@((New-Object System.Drawing.Point(24, 44)), (New-Object System.Drawing.Point(38, 58)), (New-Object System.Drawing.Point(64, 28))))
+    } else {
+        $p.Width = 3; $g.DrawEllipse($p, 20, 20, 44, 44)
+        $p.Width = 4; $g.DrawLine($p, 42, 30, 42, 46)
+        $bb = New-Object System.Drawing.SolidBrush($edge); $g.FillEllipse($bb, 39, 51, 6, 6); $bb.Dispose()
+    }
+    $p.Dispose()
 }
 # ============================== FONCTIONS : PISTES, OPTIONS DE LECTURE, HAUTE DENSITE ===
 
@@ -16422,11 +17105,14 @@ function Get-WriteProgEnd($wp) {
     # interrompu, controle sans piste a relire), qui est garde. Ecriture terminee : commandes prevues toutes finies (plan de
     # l ecriture entier, Get-ProgPlanFrac) et la derniere sans echec (ProgFailed : code non nul, gw non lance ;
     # GwLastIncomplete : code 0 mais operation incomplete, 600) ; sinon interrompue (erreur, arret, gw introuvable)
+    # 12.12 rc9 : issue notee (WriteProgEndOk : ecriture terminee), lue par Complete-WriteProgress pour la page « Ecrire »
+    $script:WriteProgEndOk = $false
     if (-not $wp -or [string]$lblWCal.Text -cne [string]$wp.Text) { return $null }
     if ($wp.Seg -ne 'check') {
         $pf = Get-ProgPlanFrac
         if ($null -eq $pf -or [double]$pf -lt 1.0 - 1e-9 -or $script:ProgFailed -or $script:GwLastIncomplete) { return (T 'Écriture interrompue : voir le journal.') }
     }
+    $script:WriteProgEndOk = $true
     return (T 'Écriture terminée.')
 }
 
@@ -16435,6 +17121,8 @@ function Complete-WriteProgress {
     $wp = $script:WriteProg; $script:WriteProg = $null
     if (-not $wp) { return }
     $t = Get-WriteProgEnd $wp
+    # 12.12 rc9 : issue gardee pour l ecran de fin de la page « Ecrire » (Get-WrResult, 147 : ecriture sans controle)
+    $script:WriteProgLast = @{ Text = [string]$t; Ok = [bool]$script:WriteProgEndOk; Check = [bool]$wp.Check }
     if ($t) { $lblWCal.Text = $t; $lblWCal.Visible = $true }
     $pbWCal.Visible = $false
     if (-not $script:Cal) { $script:ProgPlan = $null }
@@ -16603,14 +17291,19 @@ function Enter-CheckTab {
     # (Exit-CheckTab). Restauration exclue (E11-3) : pages verrouillees par Set-RsLock, etape « Controler toutes les
     # pistes » de l onglet Restauration
     if ($script:Restore -or $script:CheckTabReturn) { return }
+    # 12.12 rc9 : ecriture suivie sur la page « Ecrire » (147) : elle montre l avancement, puis son ecran de fin
+    if ($tabWr -and $tabs.SelectedTab -eq $tabWr) { return }
     $script:CheckTabReturn = $tabs.SelectedTab
     if ($tabs.SelectedTab -ne $tabAl) { Show-Tab $tabAl }
 }
 
-function Exit-CheckTab {
+function Exit-CheckTab([switch]$Stay) {
     # 12.10 (lot 1, E11) : fin, arret ou erreur du controle : retour a l onglet d avant (E11-1), sauf si l utilisateur en a
     # choisi un autre entre-temps (onglets actifs entre deux commandes gw ; Set-Busy inchange)
+    # 12.12 rc9 (demande de l utilisateur, 29/11/2026) : Stay, fin du controle (Complete-WriteCheck) : l onglet Qualite
+    # reste affiche, avec le resultat de la disquette ecrite ; seul un arret (Stop-WriteCheck) ramene a l onglet d avant
     $t = $script:CheckTabReturn; $script:CheckTabReturn = $null
+    if ($Stay) { return }
     if ($t -and $t -ne $tabAl -and $tabs.SelectedTab -eq $tabAl -and $tabs.TabPages.Contains($t)) { $tabs.SelectedTab = $t }
 }
 
@@ -17634,6 +18327,7 @@ function Show-WriteCheckTable($rep) {
     # 12.8 (lot 3) : resultat du controle sur la carte de l onglet Qualite ; son etat (COPIE SAINE, pistes faibles) suit
     # dans Complete-WriteCheck (Set-QualityCheckState)
     $res = @{ Kind = 'check'; Score = $null; Lvl = 3; Count = $count; Bad = $nBad; Health = -1; CheckLvl = -1; Weak = 0; HealthText = ''; HealthSub = '' }
+    $script:LastCheckScore = $null                        # 12.12 rc9 : score moyen gardee pour le bilan (Complete-WriteCheck)
     if ($count -gt 0) {
         $avg = [math]::Round($total / $count, 0); $lvl = Get-AlLevel 'score' $avg
         $res.Score = $avg; $res.Lvl = $lvl
@@ -17641,6 +18335,7 @@ function Show-WriteCheckTable($rep) {
     } else {
         $res.ScoreText = (T 'Aucune piste analysable')
     }
+    if ($null -ne $res.Score) { $script:LastCheckScore = @{ Score = $res.Score; Lvl = $res.Lvl } }
     # 12.11 : resume de l asymetrie des pistes lisibles (Get-AsymSummary : signe commun, part du score moyen) : infobulle
     # de la carte et journal ; l en-tete de l export le recalcule sur les lignes du tableau, meme fonction
     # 12.11 rc4 (R10) : ecriture pour un lecteur cible avec asymetrie attendue : phrase du jugement de l ecart (-For)
@@ -17739,14 +18434,38 @@ function Complete-WriteCheck([switch]$GwError) {
     # avec l icone d etat (niveau 0 : h0, 2 : h1, 3 : h2) et son encre
     Set-QualityCheckState $lvl $txt $short $weak.Count
     Set-WCalVerdict $txt $(if ($lvl -le 0) { 'h0' } elseif ($lvl -le 2) { 'h1' } else { 'h2' })
-    $script:LastCheck = @{ Ok = ($lvl -eq 0); Level = $lvl; Text = $txt; Short = $short; Weak = $weak; Measured = $n; Rounds = $rep.Round; Rewrites = $nRew; GwError = [bool]$GwError }
+    # 12.12 rc9 : pistes saines, score moyen (Show-WriteCheckTable) et etat de chaque piste (Get-CheckTrackMap), pour
+    # l ecran de fin de la page « Ecrire » (147)
+    $sc = $script:LastCheckScore
+    $script:LastCheck = @{ Ok = ($lvl -eq 0); Level = $lvl; Text = $txt; Short = $short; Weak = $weak; Measured = $n; Rounds = $rep.Round; Rewrites = $nRew; GwError = [bool]$GwError
+                           Healthy = $nOk; Score = $(if ($sc) { $sc.Score } else { $null }); ScoreLvl = $(if ($sc) { [int]$sc.Lvl } else { 3 }); Map = (Get-CheckTrackMap $rep) }
     if ($script:Restore) {
         if ($GwError) { Stop-Restore (T 'erreur gw pendant le contrôle des pistes') } else { Invoke-RestoreNext }
         return
     }
-    # 12.10 (lot 1, E11) : retour a l onglet d avant le controle (verdict dans l onglet Ecriture, detail dans l onglet
-    # Qualite) ; en 12.8, l onglet Qualite restait affiche a la fin
-    Exit-CheckTab
+    # 12.10 (lot 1, E11) : retour a l onglet d avant le controle. 12.12 rc9 : l onglet Qualite reste affiche a la fin
+    # (resultat de la disquette ecrite), comme en 12.8 ; ecriture lancee de la page « Ecrire » : son ecran de fin
+    Exit-CheckTab -Stay
+}
+
+function Get-CheckTrackMap($rep) {
+    # 12.12 rc9 : etat final de chaque piste du controle, pour la carte des pistes de l ecran de fin (page « Ecrire », 147) :
+    # cle 'cylindre.tete' -> 'skip' (non comptee : non reproductible ou deja critique dans la source, zone instable non
+    # jugee), 'weak' (illisible, critique, contenu different de l image), 'watch' (a surveiller), 'rew' (reecrite par le
+    # controle, saine a sa derniere mesure), 'ok'. Derniere mesure de chaque piste (Rep.State), comme le tableau
+    $m = @{}
+    if (-not $rep -or -not $rep.State) { return $m }
+    foreach ($k in @($rep.State.Keys)) {
+        $s = $rep.State[$k]
+        if (-not $s) { continue }
+        $ign = [bool]($rep.Ignore -and $rep.Ignore.ContainsKey($k))
+        if ($ign -or ($s.Unjudged -and -not $s.Bad -and [int]$s.Level -lt 1)) { $m[[string]$k] = 'skip' }
+        elseif ($s.Bad -or [int]$s.Level -ge 2) { $m[[string]$k] = 'weak' }
+        elseif ([int]$s.Level -eq 1) { $m[[string]$k] = 'watch' }
+        elseif ($rep.Rewrites -and $rep.Rewrites.ContainsKey($k)) { $m[[string]$k] = 'rew' }
+        else { $m[[string]$k] = 'ok' }
+    }
+    return $m
 }
 
 function Update-RepPartial {
@@ -37337,7 +38056,7 @@ $lstLibDocs.Add_DoubleClick({ if (Get-LibOpenTarget) { Open-LibDoc } })
 
 $btnLibFast = New-Object System.Windows.Forms.Button
 $btnLibFast.Text = (T 'Écriture rapide'); $btnLibFast.Location = '466,262'; $btnLibFast.Size = '154,34'; $btnLibFast.Font = $bold
-$btnLibFast.Enabled = $false
+$btnLibFast.Enabled = $false; $btnLibFast.Visible = $false
 $tip.SetToolTip($btnLibFast, (T "Écrit l'image sélectionnée en une passe, les deux têtes ensemble : image entière, profil de précompensation Auto,`neffacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, vérification gw, 10 essais, sans contrôle complet des pistes.`nSans calibration commune pour la famille de l'image, le lecteur est d'abord calibré : la disquette reçoit le motif de test, puis l'image."))
 # 12.10 (relecture de la RC) : cas sans calibration automatique (Start-PresetWrite : lecteur cible, Test rapide, haute
 # densite, image que la calibration ne mesure pas)
@@ -37345,7 +38064,9 @@ $tip.SetToolTip($btnLibFast, $tip.GetToolTip($btnLibFast) + "`n" + (T "Pas de ca
 $tip.SetToolTip($btnLibFast, $tip.GetToolTip($btnLibFast) + "`n" + (T 'Test rapide choisi dans l''onglet Écriture : avant l''écriture, le niveau de la courbe est mesuré sur la disquette à écrire (4 à 9 cylindres par tête, 1 à 3 écritures du motif par piste).'))
 $btnLibFast.Add_Click({ Start-UnattendedWrite; Start-LibWrite 'fast' })   # 12.9 (S1) : ecriture sans surveillance
 $btnLibSlow = New-Object System.Windows.Forms.Button
-$btnLibSlow.Text = (T 'Écriture lente'); $btnLibSlow.Location = '624,262'; $btnLibSlow.Size = '154,34'; $btnLibSlow.Font = $bold
+# 12.12 rc9 (interface lot C) : un seul bouton, « Ecrire sur disquette », qui ouvre la page « Ecrire » (522, 147) ; le choix
+# rapide, soignee ou sur mesure s y fait. « Ecriture rapide » ($btnLibFast) reste construit, masque (Update-LibLayout)
+$btnLibSlow.Text = (T 'Écrire sur disquette'); $btnLibSlow.Location = '624,262'; $btnLibSlow.Size = '154,34'; $btnLibSlow.Font = $bold
 $btnLibSlow.Enabled = $false
 $tip.SetToolTip($btnLibSlow, (T "Écrit la tête 0 puis la tête 1, chacune avec sa précompensation, puis contrôle toutes les pistes`net réécrit les pistes faibles, 3 passes au plus. Mêmes paramètres que l'écriture rapide.`nSans calibration par tête pour la famille de l'image, chaque tête est d'abord calibrée : la disquette reçoit le motif de test, puis l'image."))
 $tip.SetToolTip($btnLibSlow, $tip.GetToolTip($btnLibSlow) + "`n" + (T "Pas de calibration automatique avec un lecteur cible choisi dans l'onglet Écriture (écriture avec la courbe croisée, ou refus sans elle), au « Test rapide » (mesure de la disquette à la place, écriture refusée sans référence), en haute densité, ni pour une image que la calibration ne mesure pas (flux, FM, GCR, densité non établie)."))   # 12.10 (relecture de la RC) : comme btnLibFast
@@ -37355,7 +38076,8 @@ $tip.SetToolTip($btnLibSlow, $tip.GetToolTip($btnLibSlow) + "`n" + (T 'Test rapi
 $tip.SetToolTip($btnLibSlow, $tip.GetToolTip($btnLibSlow) + "`n" + (T "Avec « complète, au motif » dans la liste « Mesure : » de l'onglet Écriture, cette mesure est une mesure complète de cette disquette, sur tous ses cylindres (26 à 31 min)."))
 # 12.11 (L12a) : la case du prechauffage est dans les options avancees de l onglet Ecriture (lot L9) : l infobulle le dit
 $tip.SetToolTip($btnLibSlow, $tip.GetToolTip($btnLibSlow) + "`n" + (T "Écriture lente : le lecteur est d'abord préchauffé par des lectures sans écriture (case « Préchauffer le lecteur avant l'écriture lente », dans les options avancées de l'onglet Écriture ; bouton « Passer le préchauffage » pendant l'attente)."))
-$btnLibSlow.Add_Click({ Start-UnattendedWrite; Start-LibWrite 'slow' })   # 12.9 (S1) : ecriture sans surveillance
+$tip.SetToolTip($btnLibSlow, (T "Ouvre la page d'écriture de l'image sélectionnée : lecteurs, façon d'écrire (rapide, soignée ou sur mesure), ce qui va se passer, puis ÉCRIRE LA DISQUETTE."))
+$btnLibSlow.Add_Click({ Open-WritePage })                  # 12.12 rc9 : page « Ecrire » ; l ecriture sans surveillance part de son bouton
 
 $btnLibOpen = New-Object System.Windows.Forms.Button
 # 12.12 (lot B) : « Ouvrir » et « Ouvrir le dossier » en icones sur la ligne du titre (une rangee de boutons en moins
@@ -37969,6 +38691,238 @@ foreach ($wPlanCtl in @($chkWPreErase, $chkWPostCheck, $txtWPrecomp, $txtWPrecom
 $chkExpert.Add_CheckedChanged({ Set-WriteTabLayout })
 $chkExpert.Add_EnabledChanged({ $lnkWAdv.Enabled = $chkExpert.Enabled })
 
+# ============================== PAGE « ECRIRE » (12.12 rc9, interface lot C) ==============================
+# Construction de la page d ecriture d un jeu de la Bibliotheque (maquettes validees le 27/11/2026) ; fonctions : 147.
+# Rubrique « Bibliotheque » (540 : page entre la Bibliotheque et l onglet Ecriture, que « Sur mesure » ouvre). Trois vues
+# sur la meme page : choix (sections 1 a 3), ecriture en cours, ecran de fin ; Update-WrPage montre les controles de la
+# vue courante (listes $script:WrFormCtl, WrChoiceCtl, WrRunCtl, WrResCtl).
+$script:WrSel = $null; $script:WrMode = 'slow'; $script:WrRun = $null; $script:WrView = 'form'; $script:WrResult = $null
+$script:WrNote = ''; $script:WrSync = $false; $script:LibOpLast = $null; $script:WriteProgLast = $null
+
+$tabWr = New-TabPage (T 'Écrire'); $tabWr.AutoScroll = $true
+$script:WrBorder = [System.Drawing.Color]::FromArgb(205, 212, 224)
+$script:WrFontHead = New-Object System.Drawing.Font('Segoe UI Semibold', 10.5)
+$script:WrFontCard = New-Object System.Drawing.Font('Segoe UI Semibold', 11)
+$script:WrFontSmall = New-Object System.Drawing.Font('Segoe UI', 9)
+
+function New-WrBox([string]$loc, [string]$size, $back) {
+    # Cadre de la page : panneau a bord fin
+    $p = New-Object System.Windows.Forms.Panel
+    $p.Location = $loc; $p.Size = $size; $p.BackColor = $back
+    $p.Add_Paint({ $pen = New-Object System.Drawing.Pen($script:WrBorder); $_.Graphics.DrawRectangle($pen, 0, 0, ($this.Width - 1), ($this.Height - 1)); $pen.Dispose() })
+    return $p
+}
+function New-WrLabel([string]$text, [string]$loc, $font = $null) {
+    $l = New-Object System.Windows.Forms.Label
+    $l.Text = $text; $l.Location = $loc; $l.AutoSize = $true; $l.UseMnemonic = $false
+    if ($font) { $l.Font = $font }
+    return $l
+}
+
+# --- Section 1 : les lecteurs et la disquette ---------------------------------------------------------------------------
+$pnlWr1 = New-WrBox '12,6' '812,94' ([System.Drawing.Color]::White)
+$pnlWr1.Name = 'pnlWr1'
+$lblWr1 = New-WrLabel (T '1 · Les lecteurs et la disquette') '12,6' $script:WrFontHead
+$lblWr1.ForeColor = $script:Theme.Accent2
+$lblWrDrive = New-WrLabel (T 'Lecteur qui écrit :') '14,36'
+$cmbWrDrive = New-Object System.Windows.Forms.ComboBox
+$cmbWrDrive.Name = 'cmbWrDrive'; $cmbWrDrive.DropDownStyle = 'DropDownList'; $cmbWrDrive.Location = '168,32'; $cmbWrDrive.Width = 180
+$cmbWrDrive.FormattingEnabled = $true
+$cmbWrDrive.Add_Format({ $_.Value = Get-DriveLabel ([string]$_.ListItem) })
+# Choix fait dans la liste deroulee : vaut confirmation du lecteur branche, comme dans le bandeau (Set-DriveHandChoice, 112)
+$cmbWrDrive.Add_SelectionChangeCommitted({
+    if ($script:WrSync -or $cmbWrDrive.SelectedIndex -lt 0) { return }
+    $d = [string]$cmbWrDrive.SelectedItem
+    if ($this.DroppedDown) { $script:DriveChecked = $d }
+    if ([string]$cmbDrive.Text -cne $d) { $cmbDrive.SelectedItem = $d }
+    Update-WrPage
+})
+$lblWrTarget = New-WrLabel (T 'La disquette sera lue par :') '364,36'
+$cmbWrTarget = New-Object System.Windows.Forms.ComboBox
+$cmbWrTarget.Name = 'cmbWrTarget'; $cmbWrTarget.DropDownStyle = 'DropDownList'; $cmbWrTarget.Location = '530,32'; $cmbWrTarget.Width = 160
+$cmbWrTarget.FormattingEnabled = $true
+$cmbWrTarget.Add_Format({ if ($cmbWrTarget.Items.IndexOf($_.ListItem) -gt 0) { $_.Value = Get-DriveLabel ([string]$_.ListItem) } })
+$cmbWrTarget.Add_SelectionChangeCommitted({
+    if ($script:WrSync -or $cmbWrTarget.SelectedIndex -lt 0) { return }
+    if ($cmbWTarget.SelectedIndex -ne $cmbWrTarget.SelectedIndex) { $cmbWTarget.SelectedIndex = $cmbWrTarget.SelectedIndex }
+    Update-WrPage
+})
+$tip.SetToolTip($cmbWrTarget, (T "Lecteur dans lequel la disquette sera lue (l'Amiga, par exemple). « (même lecteur) » : le lecteur qui écrit."))
+$btnWrDrives = New-Object System.Windows.Forms.Button
+$btnWrDrives.Name = 'btnWrDrives'; $btnWrDrives.Text = (T 'Lecteurs…'); $btnWrDrives.Location = '700,30'; $btnWrDrives.Size = '100,30'
+$btnWrDrives.Add_Click({ Show-DrivesDialog; Update-WrPage })
+$tip.SetToolTip($btnWrDrives, (T 'Noms, connexions et calibrations des lecteurs.'))
+$lblWrBrand = New-WrLabel (T 'Marque de la disquette :') '14,66'
+$cmbWrBrand = New-Object System.Windows.Forms.ComboBox
+$cmbWrBrand.Name = 'cmbWrBrand'; $cmbWrBrand.DropDownStyle = 'DropDown'; $cmbWrBrand.Location = '168,62'; $cmbWrBrand.Width = 180
+$cmbWrBrand.Add_SelectionChangeCommitted({ if (-not $script:WrSync -and $cmbWrBrand.SelectedIndex -ge 0) { Set-WrBrand ([string]$cmbWrBrand.SelectedItem) } })
+$cmbWrBrand.Add_Leave({ if (-not $script:WrSync) { Set-WrBrand ([string]$cmbWrBrand.Text) } })
+$cmbWrBrand.Add_KeyDown({ if ($_.KeyCode -eq [System.Windows.Forms.Keys]::Enter) { Set-WrBrand ([string]$cmbWrBrand.Text); $_.SuppressKeyPress = $true } })
+$tip.SetToolTip($cmbWrBrand, (T "Nom libre : marque, année ou lot. Une marque déjà mesurée avec ce lecteur sert à régler l'écriture. Vide : non précisée."))
+$lblWrLine = New-Object System.Windows.Forms.Label
+$lblWrLine.Name = 'lblWrLine'; $lblWrLine.Location = '364,66'; $lblWrLine.Size = '436,20'; $lblWrLine.AutoEllipsis = $true; $lblWrLine.UseMnemonic = $false
+$pnlWr1.Controls.AddRange(@($lblWr1, $lblWrDrive, $cmbWrDrive, $lblWrTarget, $cmbWrTarget, $btnWrDrives, $lblWrBrand, $cmbWrBrand, $lblWrLine))
+
+# --- Section 2 : comment ecrire ? -----------------------------------------------------------------------------------------
+$lblWr2 = New-WrLabel (T '2 · Comment écrire ?') '14,108' $script:WrFontHead
+$lblWr2.ForeColor = $script:Theme.Accent2
+function New-WrCard([string]$mode, [string]$title, [string[]]$lines, [int]$x, [switch]$Badge, [switch]$Options) {
+    # Carte d une facon d ecrire : clic sur toute la carte = choix (Set-WrMode) ; rond de choix et bord dessines a
+    # l etat choisi (Tag.On) ; Tag.Dur : libelle de la duree (Update-WrFormView)
+    $p = New-Object System.Windows.Forms.Panel
+    $p.Name = "pnlWrCard_$mode"; $p.Location = New-Object System.Drawing.Point($x, 132); $p.Size = '264,134'; $p.BackColor = [System.Drawing.Color]::White
+    $p.Cursor = [System.Windows.Forms.Cursors]::Hand
+    $t = New-WrLabel $title '34,8' $script:WrFontCard
+    $t.ForeColor = $script:Theme.Accent2
+    $d = New-WrLabel '' '14,36' $script:WrFontHead
+    $d.ForeColor = $script:Theme.Accent2
+    $p.Controls.AddRange(@($t, $d))
+    $y = 62
+    foreach ($ln in $lines) {
+        $l = New-Object System.Windows.Forms.Label
+        $l.Text = [string][char]0x2022 + '  ' + $ln; $l.Location = New-Object System.Drawing.Point(14, $y); $l.Size = '244,19'; $l.AutoEllipsis = $true
+        $l.Font = $script:WrFontSmall; $l.ForeColor = [System.Drawing.Color]::FromArgb(50, 56, 68); $l.UseMnemonic = $false
+        $p.Controls.Add($l); $y += 20
+    }
+    if ($Badge) {
+        $b = New-Object System.Windows.Forms.Label
+        $b.Text = (T 'Recommandé'); $b.Location = '160,9'; $b.Size = '94,20'; $b.TextAlign = 'MiddleCenter'; $b.UseMnemonic = $false
+        $b.BackColor = $script:Theme.Accent; $b.ForeColor = [System.Drawing.Color]::White; $b.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 8.25)
+        $p.Controls.Add($b)
+    }
+    if ($Options) {
+        $o = New-Object System.Windows.Forms.Button
+        $o.Name = 'btnWrOptions'; $o.Text = (T 'Régler les options…'); $o.Location = New-Object System.Drawing.Point(14, ($y + 2)); $o.Size = '176,28'
+        $o.Add_Click({ Set-WrMode 'custom'; Show-Tab $tabW; Update-NavRail })
+        $tip.SetToolTip($o, (T "Ouvre l'onglet Écriture : pistes, format, essais, effacement, mesure et contrôle. Revenez à cette page par la bande de titre."))
+        $p.Controls.Add($o)
+        $script:WrOptBtn = $o
+    }
+    $p.Tag = @{ Mode = $mode; On = $false; Dur = $d }
+    foreach ($c in @($p.Controls) + @($p)) {
+        if ($c -is [System.Windows.Forms.Button]) { continue }
+        $c.Cursor = [System.Windows.Forms.Cursors]::Hand
+        $c.Add_Click({ $cd = $this; while ($cd -and -not ($cd.Tag -is [hashtable] -and $cd.Tag.ContainsKey('Mode'))) { $cd = $cd.Parent }; if ($cd) { Set-WrMode ([string]$cd.Tag.Mode) } })
+    }
+    $p.Add_Paint({
+        $g = $_.Graphics; $on = [bool]$this.Tag.On
+        $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+        $pen = New-Object System.Drawing.Pen($(if ($on) { $script:Theme.Accent } else { $script:WrBorder }), [single]$(if ($on) { 2 } else { 1 }))
+        $g.DrawRectangle($pen, [single]$(if ($on) { 1 } else { 0 }), [single]$(if ($on) { 1 } else { 0 }), [single]($this.Width - $(if ($on) { 2 } else { 1 })), [single]($this.Height - $(if ($on) { 2 } else { 1 })))
+        $pen.Width = 1.5; $pen.Color = $(if ($on) { $script:Theme.Accent } else { $script:Theme.Muted })
+        $g.DrawEllipse($pen, 13, 14, 14, 14)
+        if ($on) { $b = New-Object System.Drawing.SolidBrush($script:Theme.Accent); $g.FillEllipse($b, 17, 18, 6, 6); $b.Dispose() }
+        $pen.Dispose()
+    })
+    return $p
+}
+$cardWrFast = New-WrCard 'fast' (T 'Rapide') @((T 'Écriture directe des deux faces'), (T 'Chaque piste vérifiée par gw'), (T 'Sans mesure ni contrôle de la disquette')) 12
+$cardWrSlow = New-WrCard 'slow' (T 'Soignée') @((T 'Précompensation de chaque tête'), (T 'Écriture tête par tête'), (T 'Contrôle de toutes les pistes')) 286 -Badge
+$cardWrCustom = New-WrCard 'custom' (T 'Sur mesure') @((T "Réglages de l'onglet Écriture"), (T 'Pistes, format, essais, effacement')) 560 -Options
+$script:WrCards = @($cardWrFast, $cardWrSlow, $cardWrCustom)
+$tip.SetToolTip($cardWrFast, (T "Les deux têtes ensemble, vérification de gw. La plus courte ; la qualité de lecture n'est pas mesurée."))
+$tip.SetToolTip($cardWrSlow, (T "Tête 0 puis tête 1, chacune avec sa précompensation ; toutes les pistes sont ensuite relues, les pistes faibles réécrites. Durée estimée sans les réécritures ni la mesure de la disquette."))
+
+# --- Section 3 : ce qui va se passer ------------------------------------------------------------------------------------
+$pnlWr3 = New-WrBox '12,276' '812,154' ([System.Drawing.Color]::FromArgb(238, 243, 250))
+$pnlWr3.Name = 'pnlWr3'
+$lblWr3 = New-WrLabel (T '3 · Ce qui va se passer') '12,6' $script:WrFontHead
+$lblWr3.ForeColor = $script:Theme.Accent2
+$pnlWr3.Controls.Add($lblWr3)
+$script:WrPlanLabels = @()
+for ($i = 0; $i -lt 8; $i++) {
+    $l = New-Object System.Windows.Forms.Label
+    $l.Location = New-Object System.Drawing.Point(16, (30 + 18 * $i)); $l.Size = '786,18'; $l.AutoEllipsis = $true; $l.UseMnemonic = $false; $l.Visible = $false
+    $pnlWr3.Controls.Add($l); $script:WrPlanLabels += $l
+}
+$btnWrGo = New-Object System.Windows.Forms.Button
+$btnWrGo.Name = 'btnWrGo'; $btnWrGo.Text = (T 'ÉCRIRE LA DISQUETTE'); $btnWrGo.Location = '12,436'; $btnWrGo.Size = '300,42'
+$btnWrGo.Add_Click({ Start-WrWrite })
+$tip.SetToolTip($btnWrGo, (T "Écrit l'image sur la disquette insérée, de la façon choisie. Tout le contenu de la disquette est remplacé."))
+$btnWrCancel = New-Object System.Windows.Forms.Button
+$btnWrCancel.Name = 'btnWrCancel'; $btnWrCancel.Text = (T 'Annuler'); $btnWrCancel.Location = '322,436'; $btnWrCancel.Size = '112,42'
+$btnWrCancel.Add_Click({ Show-NavPage 'Lib' -Entry })
+$lblWrHint = New-Object System.Windows.Forms.Label
+$lblWrHint.Name = 'lblWrHint'; $lblWrHint.Location = '446,436'; $lblWrHint.Size = '378,42'; $lblWrHint.TextAlign = 'MiddleLeft'; $lblWrHint.UseMnemonic = $false; $lblWrHint.AutoEllipsis = $true
+
+# --- Ecriture en cours ---------------------------------------------------------------------------------------------------
+$pnlWrRun = New-WrBox '12,108' '812,150' ([System.Drawing.Color]::White)
+$pnlWrRun.Name = 'pnlWrRun'
+$lblWrRunHead = New-WrLabel (T 'Écriture en cours') '12,10' $script:WrFontCard
+$lblWrRunHead.ForeColor = $script:Theme.Accent2
+$lblWrRunText = New-Object System.Windows.Forms.Label
+$lblWrRunText.Location = '14,42'; $lblWrRunText.Size = '784,40'; $lblWrRunText.UseMnemonic = $false; $lblWrRunText.AutoEllipsis = $true
+$pbWrRun = New-Object System.Windows.Forms.ProgressBar
+$pbWrRun.Location = '14,86'; $pbWrRun.Size = '784,20'; $pbWrRun.Minimum = $pbWCal.Minimum; $pbWrRun.Maximum = $pbWCal.Maximum
+$lblWrRunTime = New-WrLabel '' '14,116'
+$lblWrRunTime.ForeColor = $script:Theme.Muted
+$pnlWrRun.Controls.AddRange(@($lblWrRunHead, $lblWrRunText, $pbWrRun, $lblWrRunTime))
+$btnWrStop = New-Object System.Windows.Forms.Button
+$btnWrStop.Name = 'btnWrStop'; $btnWrStop.Text = (T 'Arrêter'); $btnWrStop.Location = '12,270'; $btnWrStop.Size = '150,42'; $btnWrStop.Enabled = $false
+$btnWrStop.Add_Click({ if ($btnStop.Enabled) { $btnStop.PerformClick() } })
+
+# --- Ecran de fin --------------------------------------------------------------------------------------------------------
+$pnlWrBanner = New-Object System.Windows.Forms.Panel
+$pnlWrBanner.Name = 'pnlWrBanner'; $pnlWrBanner.Location = '12,8'; $pnlWrBanner.Size = '812,88'; $pnlWrBanner.Tag = 'ok'
+$pnlWrBanner.Add_Paint({ Invoke-WrBannerPaint $_.Graphics ([string]$this.Tag) $this.Width $this.Height })
+$lblWrResTitle = New-WrLabel '' '86,12' (New-Object System.Drawing.Font('Segoe UI Semibold', 15))
+$lblWrResTitle.BackColor = [System.Drawing.Color]::Transparent
+$lblWrResText = New-Object System.Windows.Forms.Label
+$lblWrResText.Location = '88,46'; $lblWrResText.Size = '712,38'; $lblWrResText.UseMnemonic = $false; $lblWrResText.AutoEllipsis = $true
+$lblWrResText.BackColor = [System.Drawing.Color]::Transparent
+$pnlWrBanner.Controls.AddRange(@($lblWrResTitle, $lblWrResText))
+$script:WrTiles = @()
+for ($i = 0; $i -lt 4; $i++) {
+    $p = New-WrBox ("$(12 + 205 * $i),106") '197,72' ([System.Drawing.Color]::White)
+    $cap = New-WrLabel '' '12,8' $script:WrFontSmall
+    $cap.ForeColor = $script:Theme.Muted
+    $val = New-WrLabel '' '12,32' (New-Object System.Drawing.Font('Segoe UI Semibold', 14))
+    $p.Controls.AddRange(@($cap, $val))
+    $p.Tag = @{ Cap = $cap; Val = $val }
+    $script:WrTiles += $p
+}
+$pnlWrMap = New-WrBox '12,188' '812,124' ([System.Drawing.Color]::White)
+$pnlWrMap.Name = 'pnlWrMap'
+$lblWrMap = New-WrLabel (T 'Carte des pistes') '12,8' $script:WrFontHead
+$lblWrMap.ForeColor = $script:Theme.Accent2
+$pnlWrMap.Controls.Add($lblWrMap)
+$pnlWrMap.Add_Paint({ Invoke-WrMapPaint $_.Graphics $this.Tag $this.Width })
+$pnlWrAdvice = New-WrBox '12,322' '812,74' ([System.Drawing.Color]::FromArgb(238, 243, 250))
+$lblWrAdvice = New-Object System.Windows.Forms.Label
+$lblWrAdvice.Location = '12,10'; $lblWrAdvice.Size = '788,56'; $lblWrAdvice.UseMnemonic = $false; $lblWrAdvice.AutoEllipsis = $true
+$pnlWrAdvice.Controls.Add($lblWrAdvice)
+$btnWrPrimary = New-Object System.Windows.Forms.Button
+$btnWrPrimary.Name = 'btnWrPrimary'; $btnWrPrimary.Location = '12,408'; $btnWrPrimary.Size = '260,46'
+$btnWrPrimary.Add_Click({ Invoke-WrPrimary })
+$btnWrDetail = New-Object System.Windows.Forms.Button
+$btnWrDetail.Name = 'btnWrDetail'; $btnWrDetail.Text = (T 'Détail par piste'); $btnWrDetail.Location = '282,408'; $btnWrDetail.Size = '160,46'
+$btnWrDetail.Add_Click({ Show-Tab $tabAl; Update-NavRail })
+$btnWrExport = New-Object System.Windows.Forms.Button
+$btnWrExport.Name = 'btnWrExport'; $btnWrExport.Text = (T 'Exporter le rapport'); $btnWrExport.Location = '452,408'; $btnWrExport.Size = '180,46'
+$btnWrExport.Add_Click({ if ($btnAlExport.Enabled) { $btnAlExport.PerformClick() } })
+$tip.SetToolTip($btnWrExport, (T 'Enregistre le tableau des pistes du contrôle (bouton « Exporter le tableau » de « Qualité & alignement »).'))
+$btnWrLib = New-Object System.Windows.Forms.Button
+$btnWrLib.Name = 'btnWrLib'; $btnWrLib.Text = (T 'Bibliothèque'); $btnWrLib.Location = '664,408'; $btnWrLib.Size = '160,46'
+$btnWrLib.Add_Click({ Show-NavPage 'Lib' -Entry })
+$lblWrFoot = New-Object System.Windows.Forms.Label
+$lblWrFoot.Text = (T "Ce résultat reste affiché dans la rubrique « Disquettes », « Qualité & alignement », avec le détail de chaque piste.")
+$lblWrFoot.Location = '12,462'; $lblWrFoot.Size = '812,20'; $lblWrFoot.ForeColor = $script:Theme.Muted; $lblWrFoot.UseMnemonic = $false
+
+$script:WrFormCtl = @($pnlWr1)
+$script:WrChoiceCtl = @($lblWr2, $cardWrFast, $cardWrSlow, $cardWrCustom, $pnlWr3, $btnWrGo, $btnWrCancel, $lblWrHint)
+$script:WrRunCtl = @($pnlWrRun, $btnWrStop)
+$script:WrResCtl = @($pnlWrBanner) + @($script:WrTiles) + @($pnlWrMap, $pnlWrAdvice, $btnWrPrimary, $btnWrDetail, $btnWrExport, $btnWrLib, $lblWrFoot)
+foreach ($c in @($script:WrRunCtl) + @($script:WrResCtl)) { $c.Visible = $false }
+$tabWr.Controls.AddRange(@($script:WrFormCtl) + @($script:WrChoiceCtl) + @($script:WrRunCtl) + @($script:WrResCtl))
+Set-Btn $btnWrDrives 'Usb'
+Set-Btn $script:WrOptBtn 'Setting'
+Set-Btn $btnWrGo 'Save' 'primary'
+Set-Btn $btnWrCancel ''
+Set-Btn $btnWrStop 'Stop' 'danger'
+Set-Btn $btnWrPrimary 'Save' 'primary'
+Set-Btn $btnWrDetail 'Diagnostic'
+Set-Btn $btnWrExport 'Page'
+Set-Btn $btnWrLib 'Library'
 # ============================== LECTURE ========================================
 $tabR = New-TabPage (T 'Lecture / Dump')
 
@@ -38842,11 +39796,13 @@ $tabSet.Controls.AddRange(@((New-PageTitle (T 'Paramètres') (T "Les options de 
 # Pages attachees : toutes en mode expert. 12.12 (interface, lot A) : sans le mode expert, seules les pages « Delais »
 # et « Commande libre » manquent (les six taches de la page « Disquettes » sont pour tous) ; Show-Tab active le mode
 # expert pour montrer l une d elles
-$script:AllTabs = @($tabH, $tabRs, $tabL, $tabW, $tabR, $tabCv, $tabCmp, $tabAl, $tabT, $tabD, $tabC, $tabDk, $tabDr, $tabSet)
-$script:NoviceTabs = @($tabH, $tabRs, $tabL, $tabW, $tabR, $tabCv, $tabCmp, $tabAl, $tabT, $tabDk, $tabDr, $tabSet)
+# 12.12 rc9 : page « Ecrire » ($tabWr, 522) apres la Bibliotheque, pour tous
+$tabWr.Tag = $tabW.Tag
+$script:AllTabs = @($tabH, $tabRs, $tabL, $tabWr, $tabW, $tabR, $tabCv, $tabCmp, $tabAl, $tabT, $tabD, $tabC, $tabDk, $tabDr, $tabSet)
+$script:NoviceTabs = @($tabH, $tabRs, $tabL, $tabWr, $tabW, $tabR, $tabCv, $tabCmp, $tabAl, $tabT, $tabDk, $tabDr, $tabSet)
 # Rubriques du rail : pages de chacune, la premiere etant sa page d entree (Get-NavKey, Show-NavPage, 100)
 $script:NavPages = [ordered]@{
-    Home = @($tabH); Lib = @($tabL, $tabW); Disk = @($tabDk, $tabR, $tabRs, $tabAl, $tabCmp, $tabCv); Drives = @($tabDr, $tabT, $tabC)
+    Home = @($tabH); Lib = @($tabL, $tabWr, $tabW); Disk = @($tabDk, $tabR, $tabRs, $tabAl, $tabCmp, $tabCv); Drives = @($tabDr, $tabT, $tabC)
     Set = @($tabSet, $tabD)
 }
 $chkExpert.Add_CheckedChanged({ Update-TabSet })
@@ -38932,6 +39888,7 @@ $pnlPages.Add_Resize({ Update-PageHost })
 # (plus bas), sur toute la hauteur entre le bandeau et la barre de boutons
 $split.Panel1.Controls.Add($pnlPages); $split.Panel1.Controls.Add($pnlPageBar)
 $tabs.Add_SelectedIndexChanged({ Update-NavRail })
+$tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabWr) { Update-WrPage } })   # 12.12 rc9 : page « Ecrire » a jour a son retour
 # 12.8 (lot 2) : onglet Restauration : cadre « 2. Calibration du lecteur » a jour a l entree dans l onglet
 $tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabRs) { Update-RsCalib } })
 # Onglet Ecriture defilant (fenetre basse) : il s ouvre en haut, sur l image. Selectionne par le code (bibliotheque),
@@ -39739,6 +40696,7 @@ $timer.Add_Tick({
     # 12.11 (L11) : barre et libelle de l onglet Ecriture pendant une ecriture et son controle, puis leur etat de fin
     # (Update-WriteProgress, 160) ; avant Update-HomeProgress et Update-SeqEnd, qui retire le plan au repos
     if ($script:WriteProg) { Update-WriteProgress }
+    if ($script:WrRun) { Update-WrRun }              # 12.12 rc9 : ecriture de la page « Ecrire », puis son ecran de fin (147)
     if ($script:HomeCalBusy) { Update-HomeCalibCard }     # carte Calibration de l Accueil : progression, puis bilan
     # 12.7 : bareme de calibration remis a la double densite une fois l application au repos (filet de securite ; chaque
     # calibration pose le sien a son debut). Fenetre principale (ShowDialog, donc modale) exclue, comme pour Resume-CalibRedo

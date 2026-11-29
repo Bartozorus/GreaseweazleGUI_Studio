@@ -179,7 +179,7 @@ $defsNew = New-Gen $Wt $genNew $fnNew $asgNew @('$script:CalHardMaxNs')
 # 12.11 rc7 (R16) : de meme les fonctions de la correction par zones (170 ; Get-SpecValue et Build-CurveProfile de 230) ;
 # Complete-WriteCheck et (relecture rc7) Stop-WriteCheck reelles, gardees a part (cas Z7, dans une portee avec leurs bouchons)
 $fnX = @('Get-RepAsymExcess', 'Get-RepAsymGain', 'Get-AsymGainText', 'Get-WriteZoneGap', 'Get-WriteZoneScan', 'Get-WriteZoneSpec', 'Get-RepHeadSpec', 'Find-WriteZones', 'Format-WriteZone',
-         'Start-WriteZonePass', 'Complete-WriteZonePass', 'Get-WriteZoneCount', 'Invoke-RepNextCmd', 'Complete-WriteCheck', 'Get-TargetStrictKeys', 'Get-TargetStrictText', 'Set-ContentVerdicts', 'Get-ContentVerdict', 'Get-ContentDiffCounts', 'Set-ContentOff', 'Test-ContentOff', 'Stop-WriteCheck',
+         'Start-WriteZonePass', 'Complete-WriteZonePass', 'Get-WriteZoneCount', 'Invoke-RepNextCmd', 'Complete-WriteCheck', 'Get-TargetStrictKeys', 'Get-TargetStrictText', 'Set-ContentVerdicts', 'Get-ContentVerdict', 'Get-ContentDiffCounts', 'Set-ContentOff', 'Test-ContentOff', 'Get-CheckTrackMap', 'Stop-WriteCheck',
          'Get-WriteZoneHeadAdvice',   # 12.11 (version finale) : conseil des zones qui couvrent presque toute une tete
          'Add-WriteZoneNote',         # 12.12 : zones citees sans correction (case decochee, defaut)
          'Add-ContentCheck', 'Get-ContentCheckText')   # 12.12 : verification du contenu (sans effet sans Rep.Content)

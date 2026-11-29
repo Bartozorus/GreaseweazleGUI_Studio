@@ -269,11 +269,14 @@ function Get-WriteProgEnd($wp) {
     # interrompu, controle sans piste a relire), qui est garde. Ecriture terminee : commandes prevues toutes finies (plan de
     # l ecriture entier, Get-ProgPlanFrac) et la derniere sans echec (ProgFailed : code non nul, gw non lance ;
     # GwLastIncomplete : code 0 mais operation incomplete, 600) ; sinon interrompue (erreur, arret, gw introuvable)
+    # 12.12 rc9 : issue notee (WriteProgEndOk : ecriture terminee), lue par Complete-WriteProgress pour la page « Ecrire »
+    $script:WriteProgEndOk = $false
     if (-not $wp -or [string]$lblWCal.Text -cne [string]$wp.Text) { return $null }
     if ($wp.Seg -ne 'check') {
         $pf = Get-ProgPlanFrac
         if ($null -eq $pf -or [double]$pf -lt 1.0 - 1e-9 -or $script:ProgFailed -or $script:GwLastIncomplete) { return (T 'Écriture interrompue : voir le journal.') }
     }
+    $script:WriteProgEndOk = $true
     return (T 'Écriture terminée.')
 }
 
@@ -282,6 +285,8 @@ function Complete-WriteProgress {
     $wp = $script:WriteProg; $script:WriteProg = $null
     if (-not $wp) { return }
     $t = Get-WriteProgEnd $wp
+    # 12.12 rc9 : issue gardee pour l ecran de fin de la page « Ecrire » (Get-WrResult, 147 : ecriture sans controle)
+    $script:WriteProgLast = @{ Text = [string]$t; Ok = [bool]$script:WriteProgEndOk; Check = [bool]$wp.Check }
     if ($t) { $lblWCal.Text = $t; $lblWCal.Visible = $true }
     $pbWCal.Visible = $false
     if (-not $script:Cal) { $script:ProgPlan = $null }

@@ -162,14 +162,19 @@ function Enter-CheckTab {
     # (Exit-CheckTab). Restauration exclue (E11-3) : pages verrouillees par Set-RsLock, etape « Controler toutes les
     # pistes » de l onglet Restauration
     if ($script:Restore -or $script:CheckTabReturn) { return }
+    # 12.12 rc9 : ecriture suivie sur la page « Ecrire » (147) : elle montre l avancement, puis son ecran de fin
+    if ($tabWr -and $tabs.SelectedTab -eq $tabWr) { return }
     $script:CheckTabReturn = $tabs.SelectedTab
     if ($tabs.SelectedTab -ne $tabAl) { Show-Tab $tabAl }
 }
 
-function Exit-CheckTab {
+function Exit-CheckTab([switch]$Stay) {
     # 12.10 (lot 1, E11) : fin, arret ou erreur du controle : retour a l onglet d avant (E11-1), sauf si l utilisateur en a
     # choisi un autre entre-temps (onglets actifs entre deux commandes gw ; Set-Busy inchange)
+    # 12.12 rc9 (demande de l utilisateur, 29/11/2026) : Stay, fin du controle (Complete-WriteCheck) : l onglet Qualite
+    # reste affiche, avec le resultat de la disquette ecrite ; seul un arret (Stop-WriteCheck) ramene a l onglet d avant
     $t = $script:CheckTabReturn; $script:CheckTabReturn = $null
+    if ($Stay) { return }
     if ($t -and $t -ne $tabAl -and $tabs.SelectedTab -eq $tabAl -and $tabs.TabPages.Contains($t)) { $tabs.SelectedTab = $t }
 }
 
@@ -1193,6 +1198,7 @@ function Show-WriteCheckTable($rep) {
     # 12.8 (lot 3) : resultat du controle sur la carte de l onglet Qualite ; son etat (COPIE SAINE, pistes faibles) suit
     # dans Complete-WriteCheck (Set-QualityCheckState)
     $res = @{ Kind = 'check'; Score = $null; Lvl = 3; Count = $count; Bad = $nBad; Health = -1; CheckLvl = -1; Weak = 0; HealthText = ''; HealthSub = '' }
+    $script:LastCheckScore = $null                        # 12.12 rc9 : score moyen gardee pour le bilan (Complete-WriteCheck)
     if ($count -gt 0) {
         $avg = [math]::Round($total / $count, 0); $lvl = Get-AlLevel 'score' $avg
         $res.Score = $avg; $res.Lvl = $lvl
@@ -1200,6 +1206,7 @@ function Show-WriteCheckTable($rep) {
     } else {
         $res.ScoreText = (T 'Aucune piste analysable')
     }
+    if ($null -ne $res.Score) { $script:LastCheckScore = @{ Score = $res.Score; Lvl = $res.Lvl } }
     # 12.11 : resume de l asymetrie des pistes lisibles (Get-AsymSummary : signe commun, part du score moyen) : infobulle
     # de la carte et journal ; l en-tete de l export le recalcule sur les lignes du tableau, meme fonction
     # 12.11 rc4 (R10) : ecriture pour un lecteur cible avec asymetrie attendue : phrase du jugement de l ecart (-For)
@@ -1298,14 +1305,38 @@ function Complete-WriteCheck([switch]$GwError) {
     # avec l icone d etat (niveau 0 : h0, 2 : h1, 3 : h2) et son encre
     Set-QualityCheckState $lvl $txt $short $weak.Count
     Set-WCalVerdict $txt $(if ($lvl -le 0) { 'h0' } elseif ($lvl -le 2) { 'h1' } else { 'h2' })
-    $script:LastCheck = @{ Ok = ($lvl -eq 0); Level = $lvl; Text = $txt; Short = $short; Weak = $weak; Measured = $n; Rounds = $rep.Round; Rewrites = $nRew; GwError = [bool]$GwError }
+    # 12.12 rc9 : pistes saines, score moyen (Show-WriteCheckTable) et etat de chaque piste (Get-CheckTrackMap), pour
+    # l ecran de fin de la page « Ecrire » (147)
+    $sc = $script:LastCheckScore
+    $script:LastCheck = @{ Ok = ($lvl -eq 0); Level = $lvl; Text = $txt; Short = $short; Weak = $weak; Measured = $n; Rounds = $rep.Round; Rewrites = $nRew; GwError = [bool]$GwError
+                           Healthy = $nOk; Score = $(if ($sc) { $sc.Score } else { $null }); ScoreLvl = $(if ($sc) { [int]$sc.Lvl } else { 3 }); Map = (Get-CheckTrackMap $rep) }
     if ($script:Restore) {
         if ($GwError) { Stop-Restore (T 'erreur gw pendant le contrôle des pistes') } else { Invoke-RestoreNext }
         return
     }
-    # 12.10 (lot 1, E11) : retour a l onglet d avant le controle (verdict dans l onglet Ecriture, detail dans l onglet
-    # Qualite) ; en 12.8, l onglet Qualite restait affiche a la fin
-    Exit-CheckTab
+    # 12.10 (lot 1, E11) : retour a l onglet d avant le controle. 12.12 rc9 : l onglet Qualite reste affiche a la fin
+    # (resultat de la disquette ecrite), comme en 12.8 ; ecriture lancee de la page « Ecrire » : son ecran de fin
+    Exit-CheckTab -Stay
+}
+
+function Get-CheckTrackMap($rep) {
+    # 12.12 rc9 : etat final de chaque piste du controle, pour la carte des pistes de l ecran de fin (page « Ecrire », 147) :
+    # cle 'cylindre.tete' -> 'skip' (non comptee : non reproductible ou deja critique dans la source, zone instable non
+    # jugee), 'weak' (illisible, critique, contenu different de l image), 'watch' (a surveiller), 'rew' (reecrite par le
+    # controle, saine a sa derniere mesure), 'ok'. Derniere mesure de chaque piste (Rep.State), comme le tableau
+    $m = @{}
+    if (-not $rep -or -not $rep.State) { return $m }
+    foreach ($k in @($rep.State.Keys)) {
+        $s = $rep.State[$k]
+        if (-not $s) { continue }
+        $ign = [bool]($rep.Ignore -and $rep.Ignore.ContainsKey($k))
+        if ($ign -or ($s.Unjudged -and -not $s.Bad -and [int]$s.Level -lt 1)) { $m[[string]$k] = 'skip' }
+        elseif ($s.Bad -or [int]$s.Level -ge 2) { $m[[string]$k] = 'weak' }
+        elseif ([int]$s.Level -eq 1) { $m[[string]$k] = 'watch' }
+        elseif ($rep.Rewrites -and $rep.Rewrites.ContainsKey($k)) { $m[[string]$k] = 'rew' }
+        else { $m[[string]$k] = 'ok' }
+    }
+    return $m
 }
 
 function Update-RepPartial {

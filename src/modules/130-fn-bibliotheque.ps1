@@ -1,10 +1,13 @@
 ﻿# ============================== FONCTIONS : BIBLIOTHEQUE =======================
 
-function Start-LibWrite([string]$mode) {
+function Start-LibWrite([string]$mode, $sel = $null) {
     # Ecriture rapide ou lente de l image selectionnee : parametres de l onglet Ecriture appliques, calibration
     # automatique si elle manque pour la famille de l image, puis ecriture (onglet Ecriture affiche pour le suivi).
     # 12.10 : ecriture pour un lecteur cible (liste « Lecteur cible » de l onglet Ecriture) : courbe croisee telle quelle,
     # refusee sans courbe croisee (Test-TargetWriteAllowed, Start-ImageWrite : fenetre et journal), comme le bouton ECRIRE
+    # 12.12 rc9 (page « Ecrire », 147) : $sel, image deja resolue par la page (Get-WrSelection) ; $mode 'custom' (« Sur
+    # mesure ») : reglages de l onglet Ecriture tels quels, ecriture du bouton ECRIRE de l onglet (Start-WriteTabWrite).
+    # Ecriture lancee de la page : suivie sur elle, l onglet Ecriture n est pas affiche
     if ($script:GwProc -and -not $script:GwProc.HasExited) { return }
     # 12.10 (lot 1, R1-corrections-revue, constat e) : surcharge encore active (operation de la Bibliotheque, restauration) :
     # Enter-OpOverride la reprendrait sans remettre son etat (Started, Written, image gardee) et la sequence de la seconde
@@ -14,7 +17,7 @@ function Start-LibWrite([string]$mode) {
         if ($script:OpOverride.Kind -eq 'library' -and $script:OpOverride.Started -and (Test-OpIdle)) { Exit-OpOverride }
         else { Show-LibNotice (T 'Une opération est déjà en cours : attendez sa fin ou cliquez sur « Arrêter ».'); return }
     }
-    $sel = Resolve-LibSelection
+    if (-not $sel) { $sel = Resolve-LibSelection }
     if (-not $sel) { return }
     if (-not $sel.IsImage) {
         # 12.8 (lot 4a) : message dans le journal et le panneau de details, plus de boite de message
@@ -24,11 +27,12 @@ function Start-LibWrite([string]$mode) {
     # 12.8 (D4) : operation suivie par la surcharge ; 12.12 rc8 : le prereglage reste dans l onglet Ecriture a la fin
     # de l operation (Exit-OpOverride, 140), il n est plus retabli
     Enter-OpOverride 'library'
-    Set-WritePreset $mode $sel.Path $sel.Source
+    if ($mode -ne 'custom') { Set-WritePreset $mode $sel.Path $sel.Source }
+    elseif ([string]$txtWFile.Text -cne [string]$sel.Path) { $txtWFile.Text = $sel.Path; $script:PresetSource = $sel.Source }
     Save-LibKeepImg                                 # image de l operation, pour savoir si elle a ete ecrite (avis de fin)
     Update-PrecompForImage $sel.Path
-    Show-Tab $tabW
-    Start-PresetWrite $mode
+    if (-not ($tabWr -and $tabs.SelectedTab -eq $tabWr)) { Show-Tab $tabW }
+    if ($mode -eq 'custom') { Start-WriteTabWrite } else { Start-PresetWrite $mode }
     # Rien de lance (refus, calibration annulee, fichier introuvable) : fin tout de suite. Image secteur sans format :
     # Start-PresetWrite demande de le choisir dans l onglet Ecriture, le prereglage y reste (comme en 12.7)
     if (Test-OpIdle) {
@@ -600,12 +604,12 @@ function Update-LibLayout {
     }
     $treeLib.SetBounds($m, $y, $lw, $lh)
     $lblLibCount.SetBounds($m, ($y + $lh + 3), $lw, 18)
-    # Titre du jeu ; a sa droite, « Ouvrir » et « Ouvrir le dossier » en icones ; en bas, les deux boutons d ecriture
+    # Titre du jeu ; a sa droite, « Ouvrir » et « Ouvrir le dossier » en icones ; en bas, le bouton d ecriture (12.12 rc9 :
+    # « Ecrire sur disquette », qui ouvre la page « Ecrire » ; l ancien bouton « Ecriture rapide » reste masque)
     $lblLibTitle.SetBounds($px, ($y + 3), ($pw - 68), 18)
     $btnLibOpen.SetBounds(($px + $pw - 64), $y, 30, 24); $btnLibExplore.SetBounds(($px + $pw - 30), $y, 30, 24)
-    $bw = [int](($pw - 4) / 2)
     $by = $h - 6 - 34
-    $btnLibFast.SetBounds($px, $by, $bw, 34); $btnLibSlow.SetBounds(($px + $bw + 4), $by, ($pw - $bw - 4), 34)
+    $btnLibSlow.SetBounds($px, $by, $pw, 34)
     Update-LibPanelLayout
 }
 
@@ -2102,7 +2106,7 @@ function Update-LibPanelLayout {
     # affichage du panneau (Set-LibThumb) et au redimensionnement de la page (apres l ancrage des boutons)
     $x = $lblLibTitle.Left; $w = $btnLibSlow.Right - $x     # 12.12 : largeur du panneau (le titre partage sa ligne avec deux icones)
     $top = $btnLibOpen.Bottom + 3
-    $bot = $btnLibFast.Top - 3
+    $bot = $btnLibSlow.Top - 3                         # 12.12 rc9 : bouton d ecriture affiche (« Ecrire sur disquette »)
     # 12.12 (lot B) : fichiers du jeu choisi (variantes et disquettes) sous le titre : en-tete et 3 a 8 lignes selon leur
     # nombre, 45 % de la hauteur au plus ; masquee dans l affichage « Dossiers » et tant qu aucun jeu n est choisi.
     # Colonnes accordees a la largeur du panneau quand elle change : etroit (moins de 470 px), Variante, Disq. et Etat

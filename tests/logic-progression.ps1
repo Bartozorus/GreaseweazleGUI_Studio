@@ -88,7 +88,7 @@ $src = Get-ModuleSet $m
 $want = @('Get-SpecCount', 'Start-Progress', 'Update-Progress', 'Stop-Progress', 'Set-GwLaunchFailedStatus', 'Drain-GwReader', 'Read-GwOutput', 'Get-GwEndRule', 'Get-AppBusy',
           'Get-GwLineInfo', 'Get-GwProgress', 'Show-GwProgress', 'Get-EndRuleTotal', 'Get-GwCmdUnits', 'New-ProgPlan', 'Get-ProgPlanFrac', 'Set-SeqEnd', 'Clear-SeqEnd', 'Update-SeqEnd', 'Complete-DriveDetect',
           'Update-CalibProgress', 'Format-CalDuration', 'Get-WarmupLeft', 'Get-CalibDoneTitle', 'Set-HomeProgDone', 'Get-ContentWriteArgs', 'Format-CylRanges',
-          'Enter-RestoreWait', 'Close-Restore', 'Finish-Restore', 'Fail-Restore', 'Stop-Restore', 'Show-RestoreResult', 'Complete-WriteCheck', 'Get-TargetStrictText', 'Get-ContentCheckText', 'Get-ContentVerdict', 'Set-ContentOff', 'Test-ContentOff',
+          'Enter-RestoreWait', 'Close-Restore', 'Finish-Restore', 'Fail-Restore', 'Stop-Restore', 'Show-RestoreResult', 'Complete-WriteCheck', 'Get-TargetStrictText', 'Get-ContentCheckText', 'Get-ContentVerdict', 'Set-ContentOff', 'Test-ContentOff', 'Get-CheckTrackMap',
           'Stop-PrecompCalib', 'Complete-DriveProbe',   # corrections de relecture : cas E23 a E25
           # 12.11 (lot L11) : barre de l onglet Ecriture pendant l ecriture et son controle (serie W)
           'Get-WriteProgUnits', 'Get-WriteProgText', 'Start-WriteProgress', 'Step-WriteProgress', 'Get-WriteProgPct', 'Update-WriteProgress', 'Get-WriteProgEnd', 'Complete-WriteProgress',
@@ -1232,8 +1232,9 @@ foreach ($mn in @($src.Ast.Keys)) {
     }
 }
 $rdWl = (@($rdW.Keys | Sort-Object) -join ', ')
+# 12.12 rc9 : page « Ecrire » (147) : Update-WrRun attend la fin de la barre, Update-WrRunView en montre la sienne (affichage)
 Chk 'W18' ($cmWl -ceq 'Complete-WriteProgress, Get-GwCmdUnits, Get-ProgPlanFrac, Get-SpecCount, Get-WarmupLeft, Get-WriteProgEnd, Get-WriteProgPct, Get-WriteProgText, Get-WriteProgUnits, New-Object, New-ProgPlan, T' -and $wrWl -ceq 'lblWCal.Text, lblWCal.Visible, pbWCal.Value, pbWCal.Visible, wp.Done, wp.F, wp.Max, wp.Pass, wp.Seg, wp.Text, wp.Warm' -and $stW.Count -eq 0 -and
-          $rdWl -ceq '(040), (600), Complete-WriteProgress, Get-WriteProgPct, New-WriteCheck, Start-WriteProgress, Step-WriteProgress, Update-WriteProgress, Update-WriteWarmupProgress') "affichage seulement : les $($fnW.Count) fonctions du lot n appellent que $cmWl ; elles n ecrivent que $wrWl ; barre d etat jamais lue ni ecrite (elle garde sa hauteur, lot SB) ; etat de l ecriture lu par $rdWl : aucune decision d ecriture ni de controle"
+          $rdWl -ceq '(040), (600), Complete-WriteProgress, Get-WriteProgPct, New-WriteCheck, Start-WriteProgress, Step-WriteProgress, Update-WriteProgress, Update-WriteWarmupProgress, Update-WrRun, Update-WrRunView') "affichage seulement : les $($fnW.Count) fonctions du lot n appellent que $cmWl ; elles n ecrivent que $wrWl ; barre d etat jamais lue ni ecrite (elle garde sa hauteur, lot SB) ; etat de l ecriture lu par $rdWl : aucune decision d ecriture ni de controle"
 # W19 a W23 (lot L12b) : passage du minuteur entre la sortie de gw et le traitement de sa fin. Le minuteur (600) traite la
 # fin d une commande en tete de son passage, quand il voit gw sorti ; gw peut sortir juste apres, et Update-SeqEnd, plus
 # bas dans le meme passage, voyait l application au repos (Get-AppBusy ne compte que gw non sorti) : plan et commande
@@ -1384,7 +1385,7 @@ $expCall = @{
     'Show-GwProgress'    = 'Read-GwOutput, Stop-Progress, Update-Progress'
     'Get-EndRuleTotal'   = '(600)'
     # 12.11 (lot L11) : adapte a dessein : poids, plans et fraction de la barre de l onglet Ecriture (160)
-    'Get-GwCmdUnits'     = 'Get-WriteProgUnits, New-ProgPlan, Start-Progress'
+    'Get-GwCmdUnits'     = 'Get-WriteProgUnits, Get-WrModeMinutes, New-ProgPlan, Start-Progress'   # 12.12 rc9 : durees des cartes de la page « Ecrire » (affichage)
     'New-ProgPlan'       = 'New-CalibPass, New-ContentPass, Start-CalibCondition, Start-WriteProgress, Step-WriteProgress'
     'Get-ProgPlanFrac'   = 'Get-WriteProgEnd, Get-WriteProgPct, Update-CalibProgress'
     'Set-SeqEnd'         = 'Close-Restore, Complete-DriveDetect, Complete-WriteCheck, Set-HomeProgDone'

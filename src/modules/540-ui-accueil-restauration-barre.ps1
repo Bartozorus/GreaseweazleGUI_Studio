@@ -240,11 +240,13 @@ $tabSet.Controls.AddRange(@((New-PageTitle (T 'Paramètres') (T "Les options de 
 # Pages attachees : toutes en mode expert. 12.12 (interface, lot A) : sans le mode expert, seules les pages « Delais »
 # et « Commande libre » manquent (les six taches de la page « Disquettes » sont pour tous) ; Show-Tab active le mode
 # expert pour montrer l une d elles
-$script:AllTabs = @($tabH, $tabRs, $tabL, $tabW, $tabR, $tabCv, $tabCmp, $tabAl, $tabT, $tabD, $tabC, $tabDk, $tabDr, $tabSet)
-$script:NoviceTabs = @($tabH, $tabRs, $tabL, $tabW, $tabR, $tabCv, $tabCmp, $tabAl, $tabT, $tabDk, $tabDr, $tabSet)
+# 12.12 rc9 : page « Ecrire » ($tabWr, 522) apres la Bibliotheque, pour tous
+$tabWr.Tag = $tabW.Tag
+$script:AllTabs = @($tabH, $tabRs, $tabL, $tabWr, $tabW, $tabR, $tabCv, $tabCmp, $tabAl, $tabT, $tabD, $tabC, $tabDk, $tabDr, $tabSet)
+$script:NoviceTabs = @($tabH, $tabRs, $tabL, $tabWr, $tabW, $tabR, $tabCv, $tabCmp, $tabAl, $tabT, $tabDk, $tabDr, $tabSet)
 # Rubriques du rail : pages de chacune, la premiere etant sa page d entree (Get-NavKey, Show-NavPage, 100)
 $script:NavPages = [ordered]@{
-    Home = @($tabH); Lib = @($tabL, $tabW); Disk = @($tabDk, $tabR, $tabRs, $tabAl, $tabCmp, $tabCv); Drives = @($tabDr, $tabT, $tabC)
+    Home = @($tabH); Lib = @($tabL, $tabWr, $tabW); Disk = @($tabDk, $tabR, $tabRs, $tabAl, $tabCmp, $tabCv); Drives = @($tabDr, $tabT, $tabC)
     Set = @($tabSet, $tabD)
 }
 $chkExpert.Add_CheckedChanged({ Update-TabSet })
@@ -330,6 +332,7 @@ $pnlPages.Add_Resize({ Update-PageHost })
 # (plus bas), sur toute la hauteur entre le bandeau et la barre de boutons
 $split.Panel1.Controls.Add($pnlPages); $split.Panel1.Controls.Add($pnlPageBar)
 $tabs.Add_SelectedIndexChanged({ Update-NavRail })
+$tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabWr) { Update-WrPage } })   # 12.12 rc9 : page « Ecrire » a jour a son retour
 # 12.8 (lot 2) : onglet Restauration : cadre « 2. Calibration du lecteur » a jour a l entree dans l onglet
 $tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabRs) { Update-RsCalib } })
 # Onglet Ecriture defilant (fenetre basse) : il s ouvre en haut, sur l image. Selectionne par le code (bibliotheque),

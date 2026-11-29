@@ -942,7 +942,8 @@ if ($Before) {
 '--- T : barre d onglets (TabControl reel, poignee creee sans fenetre visible)'
 $eoG = New-EoGen $Wt 'eo'
 $tabVars = @()
-foreach ($px in @('510', '520', '530', '540')) {
+# 12.12 rc9 : 522, page « Ecrire »
+foreach ($px in @('510', '520', '522', '530', '540')) {
     foreach ($s in (Get-Ast (Get-EoMod $Wt $px)).EndBlock.Statements) {
         $t = $s.Extent.Text
         if ($t -match "^\`$(tab\w+) = New-TabPage \(T '([^']+)'\)$") { $tabVars += @{ Var = $Matches[1]; Key = $Matches[2]; T = $true } }
@@ -998,7 +999,7 @@ foreach ($r in $tRows) { "  T $($r.L) : $($r.N) onglets, barre de $($r.H) px : $
 # exactement la zone sous la bande de titre ; sans le mode expert, seules les pages « Delais » et « Commande libre » manquent
 $t1 = @($tRows | Where-Object { -not $_.Hid -or $_.Err -or $_.PageH -ne ($_.H - $barH) -or $_.PageW -ne 800 -or $_.X -ne 0 -or $_.Y -ne 0 })
 $novMiss = @($allV | Where-Object { $novV -notcontains $_ } | Sort-Object)
-Chk 'T1' ($tRows.Count -eq 8 -and $t1.Count -eq 0 -and $hideSt.Count -eq 4 -and $hostSt.Count -eq 7 -and $phFn.Count -eq 1 -and $barH -gt 0 -and $zone0 -gt 0 -and $allV.Count -eq 14 -and $novV.Count -eq 12 -and ($novMiss -join ',') -ceq 'tabC,tabD') "instructions reelles de 510 et de 540 : en-tetes des onglets masques (onglets en boutons de hauteur nulle), bande de titre de $barH px ; dans le panneau hote reel (540, Update-PageHost), la page prend exactement la zone sous la bande de titre, pour les $($allV.Count) pages du mode expert comme pour les $($novV.Count) pages courantes (absentes : $($novMiss -join ', ')), en francais et en anglais"
+Chk 'T1' ($tRows.Count -eq 8 -and $t1.Count -eq 0 -and $hideSt.Count -eq 4 -and $hostSt.Count -eq 7 -and $phFn.Count -eq 1 -and $barH -gt 0 -and $zone0 -gt 0 -and $allV.Count -eq 15 -and $novV.Count -eq 13 -and ($novMiss -join ',') -ceq 'tabC,tabD')   # 12.12 rc9 : page « Ecrire » "instructions reelles de 510 et de 540 : en-tetes des onglets masques (onglets en boutons de hauteur nulle), bande de titre de $barH px ; dans le panneau hote reel (540, Update-PageHost), la page prend exactement la zone sous la bande de titre, pour les $($allV.Count) pages du mode expert comme pour les $($novV.Count) pages courantes (absentes : $($novMiss -join ', ')), en francais et en anglais"
 $p6 = @($tRows | Where-Object { $_.K -eq 'nov' -and $_.H -eq $zone0 }); $p11 = @($tRows | Where-Object { $_.K -eq 'all' -and $_.H -eq $zone0 })
 $t2 = @($p6 | Where-Object { $_.PageH -lt $btnWrite.Bottom })
 "  T2 : journal affiche (zone des pages de $zone0 px, place posee a la construction du separateur, 510) : page de $(@($p6 | ForEach-Object { $_.PageH }) -join '/') px en mode courant, $(@($p11 | ForEach-Object { $_.PageH }) -join '/') px en mode expert ; bas du bouton ECRIRE a $($btnWrite.Bottom) px"

@@ -1326,7 +1326,10 @@ $fn112 = @((Get-LbFnAsts (Get-LbModule $mods '112')) | ForEach-Object { $_.Name 
 $allow = @('110 Get-CommonArgs Get-DriveConn', '110 Start-DriveDetect Get-DriveConn', '240 Get-CalibDriveArgsFor Get-DriveConn', '140 Get-DriveIds Get-DriveIds',
            '120 Save-Config Export-DriveRegistry', '120 Save-Config Save-DriveRescue', '120 Load-Config Import-DriveRegistry', '120 Load-Config Repair-DriveRegistry', '120 Load-Config Restore-DriveRescueTargets',
            '120 Register-SettingCtl Get-DriveConn', '240 Get-CalibBackInfo Resolve-DriveOfEra', '510  Set-DriveHandChoice', '510  Show-DrivesDialog', '520  Update-DriveChoice', '540  Get-DrivesCardText', '540  Show-DrivesDialog', '600  Update-DriveLock',
-           '145 Update-WSourceLabel Get-WriteSourceText', '145 Get-WritePlan Get-WriteSourceText', '145 Get-WritePlanSig Get-DriveLabel')
+           '145 Update-WSourceLabel Get-WriteSourceText', '145 Get-WritePlan Get-WriteSourceText', '145 Get-WritePlanSig Get-DriveLabel',
+           '147 Get-WrDriveLine Get-DriveLabel', '147 Get-WrResult Get-DriveLabel', '522  Get-DriveLabel', '522  Show-DrivesDialog')
+# 12.12 rc9 : page « Ecrire » (147, 522), pour tous : libelles des lecteurs (Get-DriveLabel rend le code du lecteur sans
+# registre) et bouton « Lecteurs… » (fenetre des lecteurs, comme le bouton du bandeau et la carte de 540) ; ajoutes a dessein
 # 12.11 (lot L10) : ligne « Ce qui va se passer » de l onglet Ecriture (module 145, absent de la 12.10), pour tous : son
 # premier segment est le texte de Get-WriteSourceText, et sa memoire est invalidee par le libelle du lecteur du bandeau
 # (Get-DriveLabel : identite et connexion), comme le demande l amendement du plan (lot L10) ; ajoutes a dessein
