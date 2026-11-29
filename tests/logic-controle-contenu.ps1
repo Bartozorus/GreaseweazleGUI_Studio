@@ -29,9 +29,11 @@ $Wt = Get-TestRoot $Wt
 #           compte pas.
 #  D7, D8   ecriture sans la verification de gw sans comparaison lancee : erreur, verification de gw gardee ensuite ;
 #           arret du controle avec des pistes encore differentes : dit au journal (vraie Stop-WriteCheck).
-#  D5, D6   piste que gw a acceptee a sa reecriture (Rep.GwOk) : plus tenue pour differente ; plus de la moitie des
-#           pistes differentes sous garde-fou : verdict propre, la comparaison ne decide plus pour l image ensuite.
-#  G4       Get-GwVerifyBase : options d une passe reecrite avec la verification de gw.
+#  D5, D6   rc10 : la comparaison decide seule (un accord de gw de la rc9, Rep.GwOk, ne change plus rien : la piste
+#           differente est illisible) ; plus de la moitie des pistes differentes sous garde-fou : verdict propre, la
+#           comparaison ne decide plus pour l image ensuite.
+#  G4       rc10 : plus de passe confiee a la verification de gw (Get-GwVerifyBase, Rep.GwOk, PassGw, GwRetries retires).
+#  G5       rc10 : facteur extrapole de la 4e passe de la mesure sur l image, au journal (Format-ContentKGuess).
 #  W2       cablage de l etape 2 (statique) : ordre dans Invoke-WriteCheckAnalysis, verdict, arret du controle, passe
 #           interrompue, lancement de la reference des le clic.
 # Fonctions reelles extraites par l arbre syntaxique, bloc C# ScpStats de 030 copie tel quel ; aucun gw, aucune fenetre.
@@ -65,7 +67,7 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-
 }
 $new = @('Get-ContentRefArgs', 'Start-ContentRef', 'Get-ContentRef', 'Get-FluxTrimmed', 'Compare-TrackContent', 'Add-ContentCheck', 'Get-ContentCheckText')
 # rc9 (etape 2) : fonctions ajoutees, et celles qu elles lisent (images, champ Pistes)
-$new2 = @('Test-ContentRefApplies', 'Get-ContentSureKeys', 'Test-RefIndexGap', 'Test-ContentOff', 'Set-ContentOff', 'Get-ContentDiffCounts', 'Set-ContentVerdicts', 'Get-ContentVerdict', 'Get-WriteContentPlan', 'Get-GwVerifyBase')
+$new2 = @('Test-ContentRefApplies', 'Get-ContentSureKeys', 'Test-RefIndexGap', 'Test-ContentOff', 'Set-ContentOff', 'Get-ContentDiffCounts', 'Set-ContentVerdicts', 'Get-ContentVerdict', 'Get-WriteContentPlan')
 $load = @($new + $new2 + @('Read-ScpTrackRevs', 'Get-ScpRevTable', 'Get-TSpecExtras', 'Get-TrackKeyOrder', 'Sort-TrackKeys', 'Format-TrackList', 'Format-CylList', 'Add-UiTiming',
                            'Get-ImageTrackSet', 'Get-ImageCylinders', 'Get-IpfTrackInfo', 'Get-BE32', 'Get-TSpecSelection', 'Get-TSpecHeads', 'Test-TSpecKey'))
 $miss = @($load | Where-Object { -not $all.ContainsKey($_) })
@@ -462,9 +464,9 @@ $df1 = @(Set-ContentVerdicts $r1d $keys2)
 $v1 = Get-ContentVerdict $r1d $false
 $t1d = Get-ContentCheckText $r1d
 $w1d = "Vérification du contenu : 4 piste(s) comparée(s) au flux que gw tire de l'image, 1 différente(s) : 0.1 ; 1 piste(s) non comparée(s). La comparaison décide pour 3 piste(s) ordinaire(s) ; pour 1 autre(s) piste(s), ce constat ne change ni l'état ni les réécritures."
-$wv1 = " ; contenu différent de l'image sur 1 piste(s) : 0.1  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette"
+$wv1 = " ; 1 piste(s) illisible(s), contenu différent de l'image : 0.1  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette"
 Set-ContentOff $r1d
-Chk 'D1' (($df1 -join ',') -ceq '0.1' -and (& $stOf $r1d) -ceq '0.0=-0 0.1=diff2 1.0=-0 2.0=-0 3.0=-0' -and $r1d.Content.Unsure.ContainsKey('3.0') -and -not $r1d.Content.Sure.ContainsKey('3.0') -and $r1d.Content.Sure.ContainsKey('0.0') -and $t1d -ceq $w1d -and $v1.Text -ceq $wv1 -and $v1.Level -eq 3 -and $v1.Short -ceq "contenu différent de l'image sur 1 piste(s) : 0.1" -and $script:ContentOff.Count -eq 0) "piste sure dont le contenu differe de l image : critique ($(& $stOf $r1d)) ; piste 3.0 : pas de blanc a l index sur le flux de reference, elle n est plus sure, son constat ne change rien ; piste 1.0 absente de la reference : rien ; ligne : $t1d ; verdict : $($v1.Text) ; rien de memorise pour la suite"
+Chk 'D1' (($df1 -join ',') -ceq '0.1' -and (& $stOf $r1d) -ceq '0.0=-0 0.1=diff2 1.0=-0 2.0=-0 3.0=-0' -and $r1d.Content.Unsure.ContainsKey('3.0') -and -not $r1d.Content.Sure.ContainsKey('3.0') -and $r1d.Content.Sure.ContainsKey('0.0') -and $t1d -ceq $w1d -and $v1.Text -ceq $wv1 -and $v1.Level -eq 3 -and $v1.Short -ceq "1 piste(s) illisible(s) : 0.1" -and $script:ContentOff.Count -eq 0) "piste sure dont le contenu differe de l image : critique ($(& $stOf $r1d)) ; piste 3.0 : pas de blanc a l index sur le flux de reference, elle n est plus sure, son constat ne change rien ; piste 1.0 absente de la reference : rien ; ligne : $t1d ; verdict : $($v1.Text) ; rien de memorise pour la suite"
 
 # D2 : passe de reecriture : la piste 0.1, relue identique, n est plus marquee ; le verdict n ajoute rien
 $r1d.State['0.1'] = @{ Cell = 2020.0; Missing = $false; Bad = $false; Level = 0 }
@@ -503,16 +505,17 @@ $wt4b = "Vérification du contenu : non faite, gw convert a rendu le code 1. La 
 $wv4b = " ; contenu non vérifié (gw convert a rendu le code 1), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"
 Chk 'D4' ($df4a.Count -eq 0 -and $v4a.Text -ceq '' -and $t4a -ceq $wt4a -and $off4a -eq 0 -and $df4b.Count -eq 0 -and (& $stOf $r4b) -ceq '0.0=-0 0.1=-0 1.0=-0 2.0=-0 3.0=-0' -and $v4b.Text -ceq $wv4b -and $v4b.Level -eq 3 -and $v4b.Short -ceq 'contenu de la disquette non vérifié' -and $t4b -ceq $wt4b -and $off4b -ceq '1/True/True') "reference non obtenue : avec la verification de gw, constat seul ($t4a) ; sans elle, erreur du verdict ($($v4b.Text)) et verification de gw gardee ensuite pour toute image ($off4b)"
 
-# D5 : piste que la comparaison donne differente, mais que gw a acceptee a sa derniere reecriture (Rep.GwOk)
+# D5 (rc10) : la comparaison decide seule : une piste differente est illisible, meme avec l accord de gw de la rc9 a sa
+# derniere reecriture (Rep.GwOk, pose ici a la main : plus lu)
 $r5d = New-CcRep2 $true
 $r5d.GwOk = @{ '0.1' = $true }; $r5d.State['1.0'].Bad = $true; $r5d.State['1.0'].Level = 2; $r5d.Content.Sure.Remove('3.0')
 Add-ContentCheck $r5d $keys2
 $df5 = @(Set-ContentVerdicts $r5d $keys2)
 $v5 = Get-ContentVerdict $r5d $false
 $t5d = Get-ContentCheckText $r5d
-$w5d = "Vérification du contenu : 4 piste(s) comparée(s) au flux que gw tire de l'image, aucune différence ; 1 piste(s) non comparée(s) ; 1 piste(s) acceptée(s) par la vérification de gw à leur réécriture : 0.1. La comparaison décide pour 3 piste(s) ordinaire(s) ; pour 1 autre(s) piste(s), ce constat ne change ni l'état ni les réécritures."
+$w5d = "Vérification du contenu : 4 piste(s) comparée(s) au flux que gw tire de l'image, 1 différente(s) : 0.1 ; 1 piste(s) non comparée(s). La comparaison décide pour 3 piste(s) ordinaire(s) ; pour 1 autre(s) piste(s), ce constat ne change ni l'état ni les réécritures."
 $dc5 = Get-ContentDiffCounts $r5d @('0.0', '0.1')
-Chk 'D5' ($df5.Count -eq 0 -and "$($r5d.State['0.1'].Content)/$($r5d.State['0.1'].Level)" -ceq 'gw/0' -and $t5d -ceq $w5d -and $v5.Text -clike " ; contenu non vérifié sur 1 piste(s) : 3.0, alors que*" -and $dc5 -clike '0.0 = 0, 0.1 = *' -and [int]$r5d.Content.Done['0.1'] -ge 1) "piste differente pour la comparaison mais acceptee par gw a sa reecriture : etat « gw », niveau inchange, hors des pistes differentes ; ligne : $t5d ; blocs au journal : $dc5"
+Chk 'D5' (($df5 -join ',') -ceq '0.1' -and "$($r5d.State['0.1'].Content)/$($r5d.State['0.1'].Level)" -ceq 'diff/2' -and $t5d -ceq $w5d -and $v5.Text -clike " ; 1 piste(s) illisible(s), contenu différent de l'image : 0.1  ->  *" -and $v5.Text -clike "* ; contenu non vérifié sur 1 piste(s) : 3.0, alors que*" -and $v5.Short -ceq '1 piste(s) illisible(s) : 0.1' -and $v5.Level -eq 3 -and $dc5 -clike '0.0 = 0, 0.1 = *' -and [int]$r5d.Content.Done['0.1'] -ge 1) "la comparaison decide seule : piste differente illisible ($($r5d.State['0.1'].Content)/$($r5d.State['0.1'].Level)) meme avec un accord de gw (rc9), citee par le verdict ; ligne : $t5d ; blocs au journal : $dc5"
 
 # D6 : plus de la moitie des pistes differentes sous garde-fou : verdict propre ; la comparaison ne decide plus pour l image
 $r6d = New-CcRep2 $false
@@ -529,15 +532,21 @@ $r6e = New-CcRep2 $false; foreach ($k in '0.0', '0.1') { $r6e.State[$k].Content 
 $r6f = New-CcRep2 $false; foreach ($k in '0.0', '0.1', '1.0') { $r6f.State[$k].Content = 'diff' }; Set-ContentOff $r6f; $off6f = $script:ContentOff.Count
 Chk 'D6' ($v6.Text -ceq $w6 -and $v6.Level -eq 3 -and $v6.Short -ceq "contenu différent de l'image sur 3 piste(s) sur 5" -and $off6 -ceq '1/True' -and $sureOff -eq 0 -and $sureOn -eq 160 -and $off6e -eq 0 -and $off6f -eq 0) "plus de la moitie des pistes differentes sous garde-fou (3 sur 5) : verdict : $($v6.Text) ; la comparaison ne decide plus pour cette image pendant la seance ($off6 ; pistes sures au lancement suivant : $sureOff, contre $sureOn sans cela) ; 2 sur 5, ou sans garde-fou : rien de memorise ($off6e, $off6f)"
 
-# G4 : options d une passe du controle reecrite avec la verification de gw
-$g4 = [ordered]@{
-    '--no-verify remplace par --retries, a sa place' = ((@(Get-GwVerifyBase @('write', '--drive=A', '--erase-empty', '--no-verify', '--format=amiga.amigados') 7) -join ' ') -ceq 'write --drive=A --erase-empty --retries=7 --format=amiga.amigados')
-    '--no-verify retire, --retries garde' = ((@(Get-GwVerifyBase @('write', '--no-verify', '--retries=4', '--precomp', '0=1') 7) -join ' ') -ceq 'write --retries=4 --precomp 0=1')
-    'verification deja demandee : inchangee' = ((@(Get-GwVerifyBase @('write', '--retries=10', '--pre-erase') 7) -join ' ') -ceq 'write --retries=10 --pre-erase')
-    'zero essai' = ((@(Get-GwVerifyBase @('write', '--no-verify') 0) -join ' ') -ceq 'write --retries=0')
-}
-$g4Bad = @($g4.Keys | Where-Object { -not $g4[$_] })
-Chk 'G4' ($g4Bad.Count -eq 0) "passe reecrite avec la verification de gw : --no-verify retire de la base de l ecriture, --retries garde s il y est, sinon pose a sa place avec les essais du champ ; ecarts : $(if ($g4Bad.Count) { $g4Bad -join ', ' } else { 'aucun' })"
+# G4 (rc10) : plus de passe confiee a la verification de gw : ni Get-GwVerifyBase, ni accord de gw (GwOk, PassGw), ni
+# essais de gw du controle (GwRetries) dans les modules ; plus d etat « gw » d une piste
+$srcAll = (@(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File) | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }) -join "`n"
+$g4Hits = @([regex]::Matches($srcAll, 'Get-GwVerifyBase|GwOk|PassGw|GwRetries|Content -ceq ''gw''') | ForEach-Object { $_.Value } | Sort-Object -Unique)
+Chk 'G4' (-not $all.ContainsKey('Get-GwVerifyBase') -and $g4Hits.Count -eq 0) "la comparaison decide seule : aucune passe reecrite avec la verification de gw ni accord de gw dans les modules (restes : $(if ($g4Hits.Count) { $g4Hits -join ', ' } else { 'aucun' }))"
+
+# G5 (rc10) : facteur extrapole de la 4e passe de la mesure sur l image, au journal (Format-ContentKGuess, 276)
+$g5f = Join-Path $here 'gen-facteur-extrapole.ps1'
+[System.IO.File]::WriteAllText($g5f, [string]$all['Format-ContentKGuess'].Extent.Text, (New-Object System.Text.UTF8Encoding($true)))
+. $g5f
+Remove-Item -LiteralPath $g5f -Force
+$ci5 = [System.Globalization.CultureInfo]::CurrentCulture
+$g5 = @((Format-ContentKGuess 1.234), (Format-ContentKGuess 3.0), (Format-ContentKGuess 3.01), (Format-ContentKGuess 500.0), (Format-ContentKGuess ([double]::NaN)), (Format-ContentKGuess ([double]::PositiveInfinity)))
+$w5 = @(('k ≈ ' + (1.234).ToString('0.00', $ci5)), ('k ≈ ' + (3.0).ToString('0.00', $ci5)), 'k au-delà de 3', 'k au-delà de 3', 'k au-delà de 3', 'k au-delà de 3')
+Chk 'G5' (($g5 -join ' | ') -ceq ($w5 -join ' | ')) "facteur estime au journal de la 4e passe : $($g5 -join ' | ')"
 
 # D7 : ecriture sans la verification de gw, comparaison non lancee (Rep.Content absent) : erreur, et la verification de gw
 # est gardee ensuite pour toute image ; avec la verification de gw : rien
@@ -591,10 +600,10 @@ $w2 = [ordered]@{
     'garde-fou : les pistes differentes comptent' = $iwa.Contains("`$s.Bad -or [string]`$s.Content -ceq 'diff' -or (Get-HealthLevel")
     'verdict : contenu avant le critere renforce, niveau releve, bilan court' = ($ja -gt 0 -and $jb -gt $ja -and $cwc.Contains('if ($cv.Text) { $txt += $cv.Text; if ([int]$cv.Level -gt $lvl) { $lvl = [int]$cv.Level } }') -and $cwc.Contains('if ($cv.Short) { $short = [string]$cv.Short }') -and $cwc.Contains('if (-not $GwError) { Set-ContentOff $rep }'))
     'controle abandonne avant toute comparaison, sans la verification de gw : dit' = ($stw.Contains('if ($rep.ByContent -and (-not $rep.Content -or $rep.Content.Done.Count -eq 0)) { Append-Log (T "La vérification de gw n''était pas demandée pour cette écriture : le contenu de la disquette n''est pas vérifié. Réécrivez l''image.") }'.Replace("''", "'")))
-    'passe d une piste differente : reecrite avec la verification de gw, accord garde pour la derniere reecriture' = ($iwa.Contains('$wbase = @(Get-GwVerifyBase $wbase ([int]$rep.GwRetries))') -and $iwa.Contains('$rep.PassGw = $true') -and $iwa.Contains('foreach ($k in @($rep.Weak)) { if ($rep.PassGw) { $rep.GwOk[[string]$k] = $true } else { $rep.GwOk.Remove([string]$k) } }') -and $iwa.IndexOf('$rep.PassGw = $false') -lt $iwa.IndexOf('Add-ContentCheck $rep $expected') -and $siw.Contains('$script:Rep.GwRetries = [int]$vp.Retries'))
+    'passe d une piste differente : options de l ecriture, sans la verification de gw (rc10)' = (-not $iwa.Contains('Get-GwVerifyBase') -and -not $iwa.Contains('PassGw') -and -not $siw.Contains('GwRetries') -and $iwa.Contains('# 12.12 rc10 : une piste dont le contenu differe de l image est reecrite avec les options de l ecriture'))
     'etat du contenu sous garde : une erreur arrete la comparaison, pas le controle' = $iwa.Contains('try { $cdiff = @(Set-ContentVerdicts $rep $expected) } catch { if ($rep.Content) { $rep.Content.Why = "$($_.Exception.Message)" } }')
     'passe interrompue : la piste differente reste critique' = $urp.Contains("if (`$rep.State[`$k] -and [string]`$rep.State[`$k].Content -ceq 'diff') { `$mm.Content = 'diff'; if ([int]`$mm.Level -lt 2) { `$mm.Level = 2 } }")
-    'tableau : etat du contenu a la suite de l etat' = ($swt.Contains("if ([string]`$m.Content -ceq 'diff') { `$mark += (T `", contenu différent de l'image`") }") -and $swt.Contains("elseif ([string]`$m.Content -ceq 'none') { `$mark += (T ', contenu non vérifié') }") -and $swt.Contains("elseif ([string]`$m.Content -ceq 'gw') { `$mark += (T ', contenu accepté par la vérification de gw') }"))
+    'tableau : etat du contenu a la suite de l etat (illisible)' = ($swt.Contains("if ([string]`$m.Content -ceq 'diff') { `$mark += (T `", illisible : contenu différent de l'image`") }") -and $swt.Contains("elseif ([string]`$m.Content -ceq 'none') { `$mark += (T ', contenu non vérifié') }") -and -not $swt.Contains('accepté par la vérification de gw'))
     'ecriture : reference lancee des le clic, avant la chaine' = ($ka -gt 0 -and $kb -gt $ka -and $kc -gt $kb)
     'debut du controle : reference seulement si elle n est pas lancee' = $swc.Contains('if (-not $rep.Content) { Start-ContentRef $rep }')
 }

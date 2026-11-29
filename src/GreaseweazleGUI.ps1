@@ -2270,7 +2270,7 @@ $script:I18n['{0}/{1} pistes saines, disquette déconseillée pour le lecteur ci
 $script:I18n["Décoché : les pages « Délais » et « Commande libre » ne sont pas proposées.`nCoché : toutes les pages le sont."] = "Unchecked: the `"Delays`" and `"Free command`" pages are not offered.`nChecked: all pages are."
 $script:I18n["Dossier temporaire : {0} dossier(s) d'archives extraites lors de séances précédentes supprimé(s)."] = 'Temporary folder: {0} folder(s) of archives extracted during previous sessions deleted.'
 # rc9 : verification du contenu par l application, etape 2 (170, 140)
-$script:I18n["Vérification du contenu : le contenu de {0} piste(s) diffère de l'image, piste(s) traitée(s) comme critique(s) : {1} (blocs différents : {2})"] = 'Content verification: the content of {0} track(s) differs from the image, track(s) treated as critical: {1} (different blocks: {2})'
+$script:I18n["Vérification du contenu : le contenu de {0} piste(s) diffère de l'image, piste(s) traitée(s) comme illisible(s) : {1} (blocs différents : {2})"] = 'Content verification: the content of {0} track(s) differs from the image, track(s) treated as unreadable: {1} (differing blocks: {2})'
 $script:I18n['fichier de référence occupé'] = 'reference file in use'
 $script:I18n["Vérification du contenu : non faite, {0}. La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié."] = 'Content verification: not done, {0}. The gw verification was not requested for this write: the content of the disk is not verified.'
 $script:I18n[" La comparaison décide pour {0} piste(s) ordinaire(s) ; pour {1} autre(s) piste(s), ce constat ne change ni l'état ni les réécritures."] = ' The comparison decides for {0} ordinary track(s); for {1} other track(s), this finding changes neither the state nor the rewrites.'
@@ -2278,23 +2278,19 @@ $script:I18n["Vérification du contenu : {0} piste(s) comparée(s) au flux que g
 $script:I18n["Vérification du contenu : {0} piste(s) comparée(s) au flux que gw tire de l'image, {1} différente(s) : {2}{3}."] = 'Content verification: {0} track(s) compared with the flux gw derives from the image, {1} different: {2}{3}.'
 $script:I18n[" ; contenu non vérifié ({0}), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"] = ' ; content not verified ({0}), although the gw verification was not requested  ->  write the image again: the gw verification will be kept'
 $script:I18n['contenu de la disquette non vérifié'] = 'content of the disk not verified'
-$script:I18n[" ; contenu différent de l'image sur {0} piste(s) : {1}  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette"] = ' ; content different from the image on {0} track(s): {1}  ->  do not use this disk as it is, write the image to another disk'
-$script:I18n["contenu différent de l'image sur {0} piste(s) : {1}"] = 'content different from the image on {0} track(s): {1}'
+$script:I18n[" ; {0} piste(s) illisible(s), contenu différent de l'image : {1}  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette"] = ' ; {0} unreadable track(s), content different from the image: {1}  ->  do not use this disk as it is, write the image to another disk'
+$script:I18n['{0} piste(s) illisible(s) : {1}'] = '{0} unreadable track(s): {1}'
 $script:I18n[" ; contenu non vérifié sur {0} piste(s) : {1}, alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"] = ' ; content not verified on {0} track(s): {1}, although the gw verification was not requested  ->  write the image again: the gw verification will be kept'
 $script:I18n['contenu non vérifié sur {0} piste(s)'] = 'content not verified on {0} track(s)'
-$script:I18n[", contenu différent de l'image"] = ', content different from the image'
+$script:I18n[", illisible : contenu différent de l'image"] = ', unreadable: content different from the image'
 $script:I18n[', contenu non vérifié'] = ', content not verified'
 $script:I18n["La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image."] = 'The gw verification was not requested for this write: the content of the disk is not verified. Write the image again.'
 $script:I18n["contenu vérifié par l'application"] = 'content verified by the application'
-$script:I18n["Vérification du contenu par l'application : chaque piste relue par le contrôle est comparée à l'image ; une piste différente est réécrite avec la vérification de gw, qui tranche. L'écriture elle-même se fait sans la vérification de gw (--no-verify), qui ferait double emploi."] = 'Content verification by the application: each track read back by the check is compared with the image; a different track is rewritten with the gw verification, which decides. The write itself is done without the gw verification (--no-verify), which would duplicate it.'
-$script:I18n["Pour cette écriture : essais de gw quand le contrôle réécrit, avec la vérification de gw, une piste dont le contenu diffère de l'image."] = 'For this write: gw retries when the check rewrites, with the gw verification, a track whose content differs from the image.'
-$script:I18n["Sans objet pour cette écriture : le contrôle de toutes les pistes compare le contenu de chaque piste à l'image ; la vérification de gw ne sert qu'à réécrire une piste qui diffère."] = 'Not applicable to this write: the check of all tracks compares the content of each track with the image; the gw verification is only used to rewrite a track that differs.'
-$script:I18n["Vérification du contenu : {0} piste(s) que la comparaison donne encore différente(s) ont été acceptée(s) par la vérification de gw à leur réécriture : {1}. Leur contenu est tenu pour bon (raccord d'écriture hors de la zone de l'index, probablement)."] = 'Content verification: {0} track(s) that the comparison still finds different were accepted by the gw verification when rewritten: {1}. Their content is considered good (write splice outside the index zone, probably).'
-$script:I18n["Vérification du contenu : passe {0}/{1} réécrite avec la vérification de gw, qui tranche pour {2} piste(s) dont le contenu diffère de l'image : {3}"] = 'Content verification: pass {0}/{1} rewritten with the gw verification, which decides for {2} track(s) whose content differs from the image: {3}'
-$script:I18n[' ; {0} piste(s) acceptée(s) par la vérification de gw à leur réécriture : {1}'] = ' ; {0} track(s) accepted by the gw verification when rewritten: {1}'
+$script:I18n["Vérification du contenu par l'application : chaque piste relue par le contrôle est comparée à l'image ; une piste différente est réécrite, puis relue et comparée de nouveau ; encore différente après la dernière passe, elle est déclarée illisible. gw ne vérifie pas l'écriture (--no-verify) : sa vérification, qui réessaie jusqu'à une lecture réussie, accepterait une piste qui ne se relit pas de façon fiable."] = 'Content verification by the application: each track read back by the check is compared with the image; a differing track is rewritten, then read back and compared again; still different after the last pass, it is declared unreadable. gw does not verify the write (--no-verify): its verification, which retries until one read succeeds, would accept a track that does not read back reliably.'
+$script:I18n["Sans objet pour cette écriture : gw ne vérifie pas, le contrôle réécrit lui-même les pistes dont le contenu diffère de l'image."] = 'Not applicable to this write: gw does not verify, the check itself rewrites the tracks whose content differs from the image.'
+$script:I18n["Sans objet pour cette écriture : le contrôle de toutes les pistes compare le contenu de chaque piste à l'image et réécrit celles qui diffèrent."] = 'Not applicable to this write: the check of all tracks compares the content of each track with the image and rewrites those that differ.'
 $script:I18n[" ; contenu différent de l'image sur {0} piste(s) sur {1} : la comparaison de l'application ne convient sans doute pas à cette image  ->  réécrivez l'image : la vérification de gw sera gardée et la comparaison ne décidera plus pour elle"] = ' ; content different from the image on {0} track(s) out of {1}: the comparison by the application probably does not suit this image  ->  write the image again: the gw verification will be kept and the comparison will no longer decide for it'
 $script:I18n["contenu différent de l'image sur {0} piste(s) sur {1}"] = 'content different from the image on {0} track(s) out of {1}'
-$script:I18n[', contenu accepté par la vérification de gw'] = ', content accepted by the gw verification'
 $script:I18n[" ; contenu non vérifié (comparaison non lancée), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"] = ' ; content not verified (comparison not started), although the gw verification was not requested  ->  write the image again: the gw verification will be kept'
 $script:I18n["Contrôle interrompu : le contenu de {0} piste(s) diffère encore de l'image : {1}. Réécrivez l'image."] = 'Check interrupted: the content of {0} track(s) still differs from the image: {1}. Write the image again.'
 # rc9 : page « Ecrire » (147, 522), bouton « Ecrire sur disquette » de la Bibliotheque (510)
@@ -2397,10 +2393,35 @@ $script:I18n['Écriture en cours'] = 'Write in progress'
 $script:I18n['Carte des pistes'] = 'Track map'
 $script:I18n['Détail par piste'] = 'Details per track'
 $script:I18n['Exporter le rapport'] = 'Export the report'
-$script:I18n['Enregistre le tableau des pistes du contrôle (bouton « Exporter le tableau » de « Qualité & alignement »).'] = 'Saves the track table of the check (“Export the table” button of “Quality & alignment”).'
+$script:I18n['Enregistre le journal et le tableau des pistes du contrôle (gw-log-… .txt et gw-qualite-… .csv, même date et heure), dans le dossier choisi.'] = 'Saves the log and the track table of the check (gw-log-… .txt and gw-qualite-… .csv, same date and time), in the chosen folder.'
 $script:I18n['Ce résultat reste affiché dans la rubrique « Disquettes », « Qualité & alignement », avec le détail de chaque piste.'] = 'This result stays displayed in the “Disks” section, “Quality & alignment”, with the details of each track.'
 $script:I18n['Écrire sur disquette'] = 'Write to disk'
 $script:I18n['Ouvre la page d''écriture de l''image sélectionnée : lecteurs, façon d''écrire (rapide, soignée ou sur mesure), ce qui va se passer, puis ÉCRIRE LA DISQUETTE.'] = 'Opens the write page of the selected image: drives, way of writing (fast, careful or custom), what will happen, then WRITE THE DISK.'
+$script:I18n['k au-delà de 3'] = 'k beyond 3'
+$script:I18n['k ≈ {0}'] = 'k ≈ {0}'
+$script:I18n[" ; pour le lecteur cible {0} : asymétrie éloignée de l'attendu sur une disquette dont le facteur n'a pas été mesuré, sa lecture par le lecteur {0} n'est pas assurée  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas"] = ' ; for target drive {0}: asymmetry far from the expected one on a disk whose factor was not measured, reading by drive {0} is not assured  ->  prefer another disk for a drive the application will not read back'
+$script:I18n['Calibration du lecteur…'] = 'Calibrating the drive…'
+$script:I18n['Lecteur calibré.'] = 'Drive calibrated.'
+$script:I18n['Mesure de la disquette…'] = 'Measuring the disk…'
+$script:I18n['Disquette mesurée.'] = 'Disk measured.'
+$script:I18n['Effacement des pistes…'] = 'Erasing the tracks…'
+$script:I18n['Pistes effacées.'] = 'Tracks erased.'
+$script:I18n["Écriture de l'image…"] = 'Writing the image…'
+$script:I18n['Image écrite sur la disquette.'] = 'Image written to the disk.'
+$script:I18n['Relecture et contrôle de toutes les pistes…'] = 'Reading back and checking all tracks…'
+$script:I18n['Toutes les pistes relues et contrôlées.'] = 'All tracks read back and checked.'
+$script:I18n["Comparaison du contenu à l'image…"] = 'Comparing the content with the image…'
+$script:I18n['Vérification de chaque piste par gw…'] = 'gw verifying each track…'
+$script:I18n['Chaque piste vérifiée par gw.'] = 'Each track verified by gw.'
+$script:I18n['Réécriture des pistes faibles, passe {0}/{1}…'] = 'Rewriting the weak tracks, pass {0}/{1}…'
+$script:I18n["Contenu non comparé à l'image."] = 'Content not compared with the image.'
+$script:I18n["Contenu non comparé à l'image ({0})."] = 'Content not compared with the image ({0}).'
+$script:I18n["Contenu comparé à l'image : aucune différence."] = 'Content compared with the image: no difference.'
+$script:I18n["Contenu comparé à l'image : {0} piste(s) différente(s) : {1}."] = 'Content compared with the image: {0} differing track(s): {1}.'
+$script:I18n['Rapport : journal enregistré dans {0} ; tableau des pistes dans {1}.'] = 'Report: log saved to {0}; track table to {1}.'
+$script:I18n['Rapport : journal enregistré dans {0} (aucun tableau de pistes pour cette écriture).'] = 'Report: log saved to {0} (no track table for this write).'
+$script:I18n['Rapport : enregistrement impossible : {0}'] = 'Report: cannot save: {0}'
+$script:I18n['Qualité des pistes lisibles'] = 'Quality of the readable tracks'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -2503,7 +2524,7 @@ $script:I18n["Case « Effacer avant d'écrire » (auparavant « Pré-effacer cha
 $script:I18n["Effacement haute fréquence avant l'écriture (disquette double densité, lecteur {0}) : pistes {1}, puis écriture sans pré-effacement."] = 'High-frequency erase before writing (double-density disk, drive {0}): tracks {1}, then write without pre-erase.'
 $script:I18n["Effacement avant l'écriture : pistes de l'image {0} inconnues, l'effacement haute fréquence ne peut pas les viser : pré-effacement de chaque piste (--pre-erase), comme avant."] = 'Erase before writing: tracks of image {0} unknown, the high-frequency erase cannot target them: each track is pre-erased (--pre-erase), as before.'
 $script:I18n["Effacement avant l'écriture : secteurs durs ou lecteur 8 pouces (TG43), que gw erase ne prend pas en charge : pré-effacement de chaque piste (--pre-erase), comme avant."] = 'Erase before writing: hard sectors or 8-inch drive (TG43), not supported by gw erase: each track is pre-erased (--pre-erase), as before.'
-$script:I18n["Écriture lente : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, vérification gw, 10 essais, tête 0 puis tête 1, contrôle de toutes les pistes, 3 passes de réécriture."] = 'Slow write: whole image, Auto profile, erase before writing (high-frequency on double density, pre-erase on high density), erase empty tracks, gw verification, 10 retries, head 0 then head 1, full track check, 3 rewrite passes.'
+$script:I18n["Écriture lente : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, tête 0 puis tête 1, contrôle de toutes les pistes, 3 passes de réécriture ; vérification du contenu par l'application quand elle s'applique, sinon vérification gw, 10 essais."] = 'Slow write: whole image, Auto profile, erase before writing (high frequency for double density, pre-erase for high density), erase empty tracks, head 0 then head 1, check of all tracks, 3 rewrite passes; content verification by the application when it applies, otherwise gw verification, 10 retries.'
 $script:I18n["Écriture rapide : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, vérification gw, 10 essais, les deux têtes ensemble, sans contrôle complet des pistes."] = 'Fast write: whole image, Auto profile, erase before writing (high-frequency on double density, pre-erase on high density), erase empty tracks, gw verification, 10 retries, both heads together, no full track check.'
 $script:I18n["Écrit l'image sélectionnée en une passe, les deux têtes ensemble : image entière, profil de précompensation Auto,`neffacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, vérification gw, 10 essais, sans contrôle complet des pistes.`nSans calibration commune pour la famille de l'image, le lecteur est d'abord calibré : la disquette reçoit le motif de test, puis l'image."] = "Writes the selected image in one pass, both heads together: whole image, Auto precompensation profile,`nerase before writing (high-frequency on double density, pre-erase on high density), erase empty tracks, gw verification, 10 retries, no full track check.`nWithout a common calibration for the image family, the drive is calibrated first: the disk receives the test pattern, then the image."
 # Controle apres ecriture (170, 520)
@@ -2575,12 +2596,12 @@ $script:I18n["Mesure de la disquette : fenêtre non affichée (écriture sans su
 $script:I18n["=== Mesure de la disquette sur l'image : lecteur {0}, marque « {1} », image {2} ({3}) ; {4} cylindres ({5}), niveaux {6} × courbe du lecteur ; calibration du lecteur inchangée ==="] = '=== Disk measurement on the image: drive {0}, brand "{1}", image {2} ({3}); {4} cylinders ({5}), levels {6} × drive curve; drive calibration unchanged ==='
 $script:I18n["Mesure sur l'image : relectures gardées dans {0} ({1} ; {2} dernières mesures conservées)."] = 'Measurement on the image: re-reads kept in {0} ({1}; last {2} measurements kept).'
 $script:I18n["Mesure sur l'image : relectures gardées dans {0} ({1} ; seule cette mesure est conservée)."] = 'Measurement on the image: re-reads kept in {0} ({1}; only this measurement is kept).'
-$script:I18n["Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : k ≈ {1}) : 4e passe aux niveaux 1,6 et 1 (environ {2} min de plus)."] = 'Measurement on the image: optimum above the measured levels (head {0}: k ≈ {1}): 4th pass at levels 1.6 and 1 (about {2} more min).'
+$script:I18n["Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : {1}) : 4e passe aux niveaux 1,6 et 1 (environ {2} min de plus)."] = 'Measurement on the image: optimum above the measured levels (head {0}: {1}): 4th pass at levels 1.6 and 1 (about {2} more min).'
 $script:I18n["Mesure sur l'image : marge sans sommet dans les niveaux mesurés (tête {0}) : 4e passe aux niveaux 1,6 et 1 (environ {1} min de plus)."] = 'Measurement on the image: margin without a peak in the measured levels (head {0}): 4th pass at levels 1.6 and 1 (about {1} more min).'
 # Banc 12.9 (30/10/2026, defaut 3) : les deux tetes demandent la 4e passe : une seule ligne (276)
 $script:I18n["Mesure sur l'image : marge sans sommet dans les niveaux mesurés (têtes {0} et {1}) : 4e passe aux niveaux 1,6 et 1 (environ {2} min de plus)."] = 'Measurement on the image: margin without a peak in the measured levels (heads {0} and {1}): 4th pass at levels 1.6 and 1 (about {2} more min).'
-$script:I18n["Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : k ≈ {1} ; tête {2} : k ≈ {3}) : 4e passe aux niveaux 1,6 et 1 (environ {4} min de plus)."] = 'Measurement on the image: optimum above the measured levels (head {0}: k ≈ {1}; head {2}: k ≈ {3}): 4th pass at levels 1.6 and 1 (about {4} more min).'
-$script:I18n["Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : k ≈ {1}) et marge sans sommet (tête {2}) : 4e passe aux niveaux 1,6 et 1 (environ {3} min de plus)."] = 'Measurement on the image: optimum above the measured levels (head {0}: k ≈ {1}) and margin without a peak (head {2}): 4th pass at levels 1.6 and 1 (about {3} more min).'
+$script:I18n["Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : {1} ; tête {2} : {3}) : 4e passe aux niveaux 1,6 et 1 (environ {4} min de plus)."] = 'Measurement on the image: optimum above the measured levels (head {0}: {1}; head {2}: {3}): 4th pass at levels 1.6 and 1 (about {4} more min).'
+$script:I18n["Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : {1}) et marge sans sommet (tête {2}) : 4e passe aux niveaux 1,6 et 1 (environ {3} min de plus)."] = 'Measurement on the image: optimum above the measured levels (head {0}: {1}) and margin without a peak (head {2}): 4th pass at levels 1.6 and 1 (about {3} more min).'
 $script:I18n['{0}Facteur mesuré : k = {1} ± {2} (courbure commune en ns {3} /ns, t = {4} ; écart entre zones χ²/ddl {5} ; {6} cylindres, {7} pistes dont {8} pondérées ; écart-type résiduel {9} ns).'] = '{0}Measured factor: k = {1} ± {2} (common curvature in ns {3} /ns, t = {4}; zone spread χ²/df {5}; {6} cylinders, {7} tracks, {8} down-weighted; residual SD {9} ns).'
 $script:I18n['{0}Optimums par zone (cylindres : k) : {1}.'] = '{0}Optimum per zone (cylinders: k): {1}.'
 $script:I18n["{0}Marge plate : la marge de lecture varie trop peu avec le niveau de précompensation pour situer l'optimum (t = {1}, il faut au moins 2). Facteur appliqué : {2}."] = '{0}Flat margin: the read margin varies too little with the precompensation level to locate the optimum (t = {1}, at least 2 needed). Factor applied: {2}.'
@@ -13375,7 +13396,7 @@ function Get-WriteVerifyPlan($cp = $null, $ctp = $null) {
     # controle de toutes les pistes, dont toutes les pistes ecrites sont « sures ») : le controle compare chaque piste
     # relue a l image et reecrit celles qui different, la verification de gw ferait double emploi : --no-verify, et pas
     # de --retries (gw ne reecrit une piste que sur un echec de sa verification), pour l ecriture comme pour les
-    # reecritures du controle (Rep.Base, 170). Sinon (ecriture rapide, haute densite, restauration, controle non
+    # reecritures du controle (Rep.Base, 170 ; rc10 : celles d une piste dont le contenu differe aussi). Sinon (ecriture rapide, haute densite, restauration, controle non
     # demande ou non applicable, image dont une piste n est pas sure, comparaison en defaut pendant la seance) : case
     # « Sans verification » et champ « Essais », comme en 12.10 (--no-verify si elle est cochee, --retries toujours).
     # Sans $ctp (onglet sans image, ecriture refusee) : case et champ seuls. Args : options de gw write, a leur place de
@@ -13389,19 +13410,6 @@ function Get-WriteVerifyPlan($cp = $null, $ctp = $null) {
     if ($r.NoVerify) { $r.Args += '--no-verify' }
     if (-not $by) { $r.Args += "--retries=$($numWRetries.Value)" }
     return $r
-}
-
-function Get-GwVerifyBase($base, [int]$retries) {
-    # 12.12 rc9 : options d une reecriture du controle faite avec la verification de gw (passe qui porte une piste dont
-    # le contenu differe de l image : Invoke-WriteCheckAnalysis, 170), tirees de la base de l ecriture : --no-verify
-    # retire ; --retries garde s il y est, sinon pose a sa place avec $retries (champ « Essais », Rep.GwRetries)
-    $has = (@(@($base) | Where-Object { "$_" -like '--retries=*' }).Count -gt 0)
-    $out = @()
-    foreach ($a in @($base)) {
-        if ("$a" -ceq '--no-verify') { if (-not $has) { $out += "--retries=$retries"; $has = $true }; continue }
-        $out += $a
-    }
-    return $out
 }
 
 function Get-WriteZonePlan([bool]$xfer, $cp, [int]$passes) {
@@ -13428,14 +13436,14 @@ function Get-WriteVerifyText($vp, [string]$kind) {
         return (T 'vérification gw, sans nouvel essai')
     }
     if ($kind -eq 'log') {
-        if ($vp.ByCheck) { return (T "Vérification du contenu par l'application : chaque piste relue par le contrôle est comparée à l'image ; une piste différente est réécrite avec la vérification de gw, qui tranche. L'écriture elle-même se fait sans la vérification de gw (--no-verify), qui ferait double emploi.") }
+        if ($vp.ByCheck) { return (T "Vérification du contenu par l'application : chaque piste relue par le contrôle est comparée à l'image ; une piste différente est réécrite, puis relue et comparée de nouveau ; encore différente après la dernière passe, elle est déclarée illisible. gw ne vérifie pas l'écriture (--no-verify) : sa vérification, qui réessaie jusqu'à une lecture réussie, accepterait une piste qui ne se relit pas de façon fiable.") }
         return ''
     }
     if ($kind -eq 'tipn') {
-        if ($vp.ByCheck) { return (T "Pour cette écriture : essais de gw quand le contrôle réécrit, avec la vérification de gw, une piste dont le contenu diffère de l'image.") }
+        if ($vp.ByCheck) { return (T "Sans objet pour cette écriture : gw ne vérifie pas, le contrôle réécrit lui-même les pistes dont le contenu diffère de l'image.") }
         return (T '--retries : nombre de réécritures d''une piste dont la vérification échoue.')
     }
-    if ($vp.ByCheck) { return (T "Sans objet pour cette écriture : le contrôle de toutes les pistes compare le contenu de chaque piste à l'image ; la vérification de gw ne sert qu'à réécrire une piste qui diffère.") }
+    if ($vp.ByCheck) { return (T "Sans objet pour cette écriture : le contrôle de toutes les pistes compare le contenu de chaque piste à l'image et réécrit celles qui diffèrent.") }
     return (T '--no-verify : DÉCONSEILLÉ. Supprime la relecture de contrôle de chaque piste.')
 }
 
@@ -13679,7 +13687,6 @@ function Start-ImageWrite([switch]$NoWarmup) {
         $readOpts = @(Get-DriveReadArgs)
         New-WriteCheck $base $txtWFile.Text $userTs ([int]$numWRepair.Value) $readOpts $headPc $emCheck
         $script:Rep.ByContent = [bool]$vp.ByCheck          # 12.12 rc9 : ecriture sans la verification de gw (170)
-        $script:Rep.GwRetries = [int]$vp.Retries           # essais de gw d une passe reecrite avec sa verification (Get-GwVerifyBase)
         # 12.10 : ecriture pour un lecteur cible : le controle relit avec le lecteur qui a ecrit (pas de relecture par la
         # cible) ; reecritures gardees (les pistes faibles pour la source le sont tres probablement pour la cible) ; verdict
         # complete par Complete-WriteCheck (170)
@@ -13775,7 +13782,8 @@ function Set-WritePreset([string]$mode, [string]$path, [string]$source = '', [sw
     # avant d ecrire » ; 12.8.2 : haute frequence en double densite, pre-effacement en haute densite), effacement des
     # pistes vides, verification gw, 10 essais, precomp transmise. Rapide : une commande pour les deux tetes, sans controle complet.
     # Lente : tete 0 puis tete 1 (profils par tete), controle de toutes les pistes, 3 passes de reecriture, verification gw
-    # gardee (12.11 rc4 : R9 retire). Les options
+    # gardee (12.11 rc4 : R9 retire ; 12.12 rc9 : remplacee par celle du contenu quand elle s applique, Get-WriteVerifyPlan,
+    # ce que dit la ligne de journal). Les options
     # de lecteur (flippy, densel, fake index, diskdefs, secteurs durs, TG43) decrivent le materiel : conservees, comme
     # les elements step, h0.off, h1.off et hswap du champ Pistes (seuls c= et h= sont retires : image entiere).
     # Format : ADF -> amiga.amigados, ou amiga.amigados_hd d apres la taille ; image secteur brute (IMG, IMA, ST, DSK
@@ -13810,7 +13818,7 @@ function Set-WritePreset([string]$mode, [string]$path, [string]$source = '', [sw
     $chkWSlow.Checked = ($mode -eq 'slow')
     if ($mode -eq 'slow') {
         $chkWPostCheck.Checked = $true; $numWRepair.Value = 3
-        if (-not $Quiet) { Append-Log (T "Écriture lente : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, vérification gw, 10 essais, tête 0 puis tête 1, contrôle de toutes les pistes, 3 passes de réécriture.") }
+        if (-not $Quiet) { Append-Log (T "Écriture lente : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, tête 0 puis tête 1, contrôle de toutes les pistes, 3 passes de réécriture ; vérification du contenu par l'application quand elle s'applique, sinon vérification gw, 10 essais.") }
     } else {
         $chkWPostCheck.Checked = $false
         if (-not $Quiet) { Append-Log (T "Écriture rapide : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, vérification gw, 10 essais, les deux têtes ensemble, sans contrôle complet des pistes.") }
@@ -15236,12 +15244,14 @@ function Get-WritePlan {
     $wh = Get-WriteHeads $img $userTs $slow ([bool]$chkWEraseEmpty.Checked)
     if ($wh.Err) { $r.Refuse = ([string]$wh.Err).Replace("`n", ' '); return $r }
     $sg = New-Object System.Collections.ArrayList
-    [void]$sg.Add(@{ T = (Get-WriteSourceText); Crit = $false })
+    # 12.12 rc10 : chaque segment porte sa cle (K) et, pour une etape qui n aura pas lieu, Skip : le suivi de l ecriture
+    # de la page « Ecrire » (147) reprend ces lignes avec l etat de chaque etape
+    [void]$sg.Add(@{ T = (Get-WriteSourceText); Crit = $false; K = 'src' })
     # Effacement. 12.11 (L10, revue J) : effacement haute frequence sans piste a effacer (champ Pistes hors des pistes de
     # l image) : aucune commande gw erase ni --pre-erase (Start-ImageWrite, New-HfreqEraseCmds), « sans effacement »
     $ep = Get-WriteErasePlan $img $fmt $userTs ([int[]]@($wh.Heads)) ([bool]$chkWPreErase.Checked)
     $et = if ($ep.Mode -eq 'hfreq' -and @($ep.EraseKeys).Count -gt 0) { (T 'effacement haute fréquence des pistes') } elseif ($ep.Mode -eq 'pre') { (T 'pré-effacement de chaque piste') } else { (T 'sans effacement') }
-    [void]$sg.Add(@{ T = $et; Crit = $false })
+    [void]$sg.Add(@{ T = $et; Crit = $false; K = 'erase'; Skip = (-not ($ep.Mode -eq 'hfreq' -and @($ep.EraseKeys).Count -gt 0) -and $ep.Mode -ne 'pre') })
     # Mesure de la disquette : omise quand aucune n est demandee. Forme courte d un segment critique (S, sans sa raison) :
     # employee par la coupe quand les segments critiques ne tiennent pas entiers (Show-WritePlan)
     $mt = ''; $mc = $true; $ms = ''; $nw = ''
@@ -15267,15 +15277,15 @@ function Get-WritePlan {
         }
     }
     if ($nw) { $mt = (T 'sans mesure de la disquette ({0})') -f "$nw"; $ms = (T 'sans mesure de la disquette') }
-    if ($mt) { [void]$sg.Add(@{ T = $mt; Crit = $mc; S = $ms }) }
+    if ($mt) { [void]$sg.Add(@{ T = $mt; Crit = $mc; S = $ms; K = 'measure'; Skip = [bool]$nw }) }
     # 12.11 (version finale, R12) : facteur de la marque disperse (Get-WriteFactorAdvice, 140 : memes gardes, memes mesures
     # et meme consigne que la ligne de journal de l ecriture) ; segment critique, forme courte sans les valeurs
     $fa = Get-WriteFactorAdvice $img $fmt $slow
-    if ($fa) { [void]$sg.Add(@{ T = [string]$fa.Seg; Crit = $true; S = [string]$fa.Short }); $r.Spread = [string]$fa.Line }
+    if ($fa) { [void]$sg.Add(@{ T = [string]$fa.Seg; Crit = $true; S = [string]$fa.Short; K = 'factor' }); $r.Spread = [string]$fa.Line }
     # Tetes
     $hs = @($wh.Gw)
     $ht = if ($hs.Count -eq 1) { (T 'écriture de la tête {0} seule') -f "$($hs[0])" } elseif ($hs.Count -ge 2 -and -not $slow) { (T 'écriture des deux têtes ensemble') } elseif ($hs.Count -ge 2) { (T 'écriture tête 0 puis tête 1') } else { '' }
-    if ($ht) { [void]$sg.Add(@{ T = $ht; Crit = $false }) }
+    if ($ht) { [void]$sg.Add(@{ T = $ht; Crit = $false; K = 'heads' }) }
     # Controle : profils transmis par Start-ImageWrite (avant le facteur), pour la courbe adaptee qui l impose ; drapeau
     # de la calibration rapide qui precede (LevelPostForce), lu comme Start-ImageWrite le lit
     $sp = Get-WriteSpecPlan $img $fmt $slow (Get-ImageEncoding $img $fmt)
@@ -15290,10 +15300,10 @@ function Get-WritePlan {
     $fresh = ($lp -and @('quick', 'complete') -contains [string]$lp.Kind)
     $cp = if ($fresh) { Get-WriteCheckPlan $img $fmt $slow $wh.Heads @{ 0 = $null; 1 = $null } $null $false } else { Get-WriteCheckPlan $img $fmt $slow $wh.Heads $hr $p0 ([bool]$script:LevelPostForce) }
     $rep = [int]$numWRepair.Value
-    if ($cp.Blocker) { [void]$sg.Add(@{ T = ((T 'contrôle de toutes les pistes non applicable ({0})') -f "$($cp.Blocker)"); Crit = $true; S = (T 'contrôle de toutes les pistes non applicable') }) }
-    elseif ($cp.Forced -and -not $chkWPostCheck.Checked) { [void]$sg.Add(@{ T = $(if ($rep -gt 0) { (T 'contrôle de toutes les pistes imposé par la courbe adaptée à cette disquette, {0} passe(s) de réécriture au plus') -f "$rep" } else { (T 'contrôle de toutes les pistes imposé par la courbe adaptée à cette disquette, sans réécriture') }); Crit = $true; S = (T 'contrôle de toutes les pistes imposé') }) }
-    elseif ($cp.Post) { [void]$sg.Add(@{ T = $(if ($rep -gt 0) { (T 'contrôle de toutes les pistes, {0} passe(s) de réécriture au plus') -f "$rep" } else { (T 'contrôle de toutes les pistes, sans réécriture') }); Crit = $false }) }
-    else { [void]$sg.Add(@{ T = (T 'contrôle complet non demandé'); Crit = $false }) }
+    if ($cp.Blocker) { [void]$sg.Add(@{ T = ((T 'contrôle de toutes les pistes non applicable ({0})') -f "$($cp.Blocker)"); Crit = $true; S = (T 'contrôle de toutes les pistes non applicable'); K = 'check'; Skip = $true }) }
+    elseif ($cp.Forced -and -not $chkWPostCheck.Checked) { [void]$sg.Add(@{ T = $(if ($rep -gt 0) { (T 'contrôle de toutes les pistes imposé par la courbe adaptée à cette disquette, {0} passe(s) de réécriture au plus') -f "$rep" } else { (T 'contrôle de toutes les pistes imposé par la courbe adaptée à cette disquette, sans réécriture') }); Crit = $true; S = (T 'contrôle de toutes les pistes imposé'); K = 'check' }) }
+    elseif ($cp.Post) { [void]$sg.Add(@{ T = $(if ($rep -gt 0) { (T 'contrôle de toutes les pistes, {0} passe(s) de réécriture au plus') -f "$rep" } else { (T 'contrôle de toutes les pistes, sans réécriture') }); Crit = $false; K = 'check' }) }
+    else { [void]$sg.Add(@{ T = (T 'contrôle complet non demandé'); Crit = $false; K = 'check'; Skip = $true }) }
     # 12.11 rc4 (R9) : verification de gw (Get-WriteVerifyPlan, sur le meme controle $cp : celle de Start-ImageWrite), apres
     # le segment du controle : si la phrase ne tient pas, la coupe le retire avant lui. Plan garde ($r.Verify) : etat et
     # infobulle de la case « Sans verification » et du champ « Essais » (Update-WVerifyUi)
@@ -15302,30 +15312,33 @@ function Get-WritePlan {
     $r.Verify = Get-WriteVerifyPlan $cp (Get-WriteContentPlan $img $slow $cp ([string]$ep.Check) $userTs (@(Get-CommonArgs) + @(Get-WriteFormatArgs)))
     # Image flux ecrite telle quelle (Test-RawFluxWrite, 140) : gw ne verifie que les pistes MasterTrack (tools/write.py),
     # jamais un flux brut, quels que soient la case « Sans verification » et le champ « Essais » : la ligne le dit
-    $vseg = if (-not $r.Verify.NoVerify -and (Test-RawFluxWrite $img $fmt)) { (T 'sans vérification gw (image flux écrite telle quelle)') } else { Get-WriteVerifyText $r.Verify 'seg' }
-    [void]$sg.Add(@{ T = $vseg; Crit = $false })
+    $vraw = (-not $r.Verify.NoVerify -and (Test-RawFluxWrite $img $fmt))
+    $vseg = if ($vraw) { (T 'sans vérification gw (image flux écrite telle quelle)') } else { Get-WriteVerifyText $r.Verify 'seg' }
+    # rc10 : verification faite au controle (contenu compare par l application) ou pendant l ecriture (gw) ; sans objet
+    # sans aucune des deux
+    [void]$sg.Add(@{ T = $vseg; Crit = $false; K = 'verify'; Skip = ($vraw -or ([bool]$r.Verify.NoVerify -and -not [bool]$r.Verify.ByCheck)); Tie = $(if ($r.Verify.ByCheck) { 'check' } else { 'heads' }) })
     # Lecteur cible : courbes croisees ecrites (texte du journal de Start-ImageWrite), ou sans effet (meme texte). 12.11
     # (rc2) : avec la courbe propre du lecteur qui ecrit (Xfer, Get-TargetWriteInfo) : courbe de cette disquette x facteur
     # par cylindre de la calibration croisee (Get-TargetTransferPlan) ; sans elle, texte de la rc1. Segment critique (la
     # courbe ecrite n est pas celle du lecteur qui ecrit) : jamais retire par la coupe, forme courte sans les lecteurs
-    if ($tw.Xfer) { [void]$sg.Add(@{ T = ((T 'pour le lecteur cible {0} : courbe de cette disquette × facteur par cylindre de la calibration croisée {1} → {0}') -f "$($tw.Tgt)", "$($tw.Src)"); Crit = $true; S = ((T 'pour le lecteur cible {0} : facteur par cylindre de la calibration croisée') -f "$($tw.Tgt)") }) }
+    if ($tw.Xfer) { [void]$sg.Add(@{ T = ((T 'pour le lecteur cible {0} : courbe de cette disquette × facteur par cylindre de la calibration croisée {1} → {0}') -f "$($tw.Tgt)", "$($tw.Src)"); Crit = $true; S = ((T 'pour le lecteur cible {0} : facteur par cylindre de la calibration croisée') -f "$($tw.Tgt)"); K = 'target' }) }
     elseif ($tw.Applies -and $tw.ViewWhy) {
         # 12.11 rc2.1 (garde ; relecture : accord de « telle quelle » avec « courbes croisees ... par tete », Get-TargetCurvesText)
         $vt = if (@($tw.Curves | Where-Object { $_ }).Count -ge 2) { (T 'pour le lecteur cible {0} : {1} telles quelles, sans le facteur par cylindre ({2})') } else { (T 'pour le lecteur cible {0} : {1} telle quelle, sans le facteur par cylindre ({2})') }
-        [void]$sg.Add(@{ T = ($vt -f "$($tw.Tgt)", (Get-TargetCurvesText ([string]$tw.Src) ([string]$tw.Tgt) ([string]$tw.Fam) $tw.Curves), "$($tw.ViewWhy)"); Crit = $true; S = ((T 'pour le lecteur cible {0} : courbe croisée telle quelle') -f "$($tw.Tgt)") })
+        [void]$sg.Add(@{ T = ($vt -f "$($tw.Tgt)", (Get-TargetCurvesText ([string]$tw.Src) ([string]$tw.Tgt) ([string]$tw.Fam) $tw.Curves), "$($tw.ViewWhy)"); Crit = $true; S = ((T 'pour le lecteur cible {0} : courbe croisée telle quelle') -f "$($tw.Tgt)"); K = 'target' })
     }
-    elseif ($tw.Applies) { [void]$sg.Add(@{ T = ((T 'pour le lecteur cible {0} : {1}') -f "$($tw.Tgt)", (Get-TargetCurvesText ([string]$tw.Src) ([string]$tw.Tgt) ([string]$tw.Fam) $tw.Curves)); Crit = $false }) }
+    elseif ($tw.Applies) { [void]$sg.Add(@{ T = ((T 'pour le lecteur cible {0} : {1}') -f "$($tw.Tgt)", (Get-TargetCurvesText ([string]$tw.Src) ([string]$tw.Tgt) ([string]$tw.Fam) $tw.Curves)); Crit = $false; K = 'target' }) }
     elseif ($tw.Tgt -and $tw.Why) {
         $x = (T "Lecteur cible {0} sans effet sur cette écriture : {1}.") -f "$($tw.Tgt)", "$($tw.Why)"
         if ($x.EndsWith('.')) { $x = $x.Substring(0, $x.Length - 1) }
-        [void]$sg.Add(@{ T = ($x.Substring(0, 1).ToLower() + $x.Substring(1)); Crit = $true; S = ((T 'lecteur cible {0} sans effet') -f "$($tw.Tgt)") })
+        [void]$sg.Add(@{ T = ($x.Substring(0, 1).ToLower() + $x.Substring(1)); Crit = $true; S = ((T 'lecteur cible {0} sans effet') -f "$($tw.Tgt)"); K = 'target' })
     }
     # 12.11 rc7 (R16) : correction par zones au controle (Get-WriteZonePlan, 140, sur le meme controle $cp : celle de
     # Start-ImageWrite), apres le lecteur cible ; descriptif (retire par la coupe avant les segments critiques)
-    if ((Get-WriteZonePlan ([bool]$tw.Xfer) $cp $rep).On) { [void]$sg.Add(@{ T = (T "correction des zones écartées de l'attendu, d'après la relecture par le lecteur qui écrit"); Crit = $false }) }
+    if ((Get-WriteZonePlan ([bool]$tw.Xfer) $cp $rep).On) { [void]$sg.Add(@{ T = (T "correction des zones écartées de l'attendu, d'après la relecture par le lecteur qui écrit"); Crit = $false; K = 'zones' }) }
     # Options avancees modifiees (le lien les compte)
     $ch = @(Get-WriteAdvChanges)
-    if ($ch.Count -gt 0) { [void]$sg.Add(@{ T = ((T 'options avancées : {0}') -f ($ch -join ', ')); Crit = $false }) }
+    if ($ch.Count -gt 0) { [void]$sg.Add(@{ T = ((T 'options avancées : {0}') -f ($ch -join ', ')); Crit = $false; K = 'adv' }) }
     $r.Segs = @($sg)
     return $r
 }
@@ -15480,14 +15493,14 @@ function Update-WLevelSpreadTip([string]$line) {
 function Update-WVerifyUi($vp = $null) {
     # Case « Sans verification », libelle et champ « Essais » des options avancees, d apres la decision de l ecriture
     # (Get-WriteVerifyPlan, 140). 12.12 rc9 : quand la verification du contenu par l application remplace celle de gw
-    # (ByCheck) : case grisee, avec une infobulle qui le dit ; champ « Essais » et son libelle actifs (essais de gw de la
-    # passe qui reecrit une piste differente), infobulle accordee ; sinon actifs, infobulles de 520. Appel :
+    # (ByCheck) : case grisee, avec une infobulle qui le dit ; rc10 : champ « Essais » et son libelle grises aussi (les
+    # reecritures du controle se font sans la verification de gw), infobulle accordee ; sinon actifs, infobulles de 520. Appel :
     # Update-WritePlanUi ; affichage seulement
     if (-not $chkWNoVerify -or -not $numWRetries) { return }
     if ($null -eq $vp) { $vp = Get-WriteVerifyPlan }
     $on = -not [bool]$vp.ByCheck
     if ($chkWNoVerify -and [bool]$chkWNoVerify.Enabled -ne $on) { $chkWNoVerify.Enabled = $on }
-    foreach ($c in @($lblWRetries, $numWRetries)) { if ($c -and -not [bool]$c.Enabled) { $c.Enabled = $true } }
+    foreach ($c in @($lblWRetries, $numWRetries)) { if ($c -and [bool]$c.Enabled -ne $on) { $c.Enabled = $on } }
     $t = Get-WriteVerifyText $vp 'tip'
     if ([string]$tip.GetToolTip($chkWNoVerify) -cne $t) { $tip.SetToolTip($chkWNoVerify, $t) }
     $t = Get-WriteVerifyText $vp 'tipn'
@@ -15618,6 +15631,9 @@ function Set-WriteTabLayout {
 # Trois vues ($script:WrView) : 'form' (choix), 'run' (ecriture en cours : texte et barre de l onglet Ecriture recopies,
 # Update-WrRun au minuteur), 'result' (ecran de fin : verdict du controle de toutes les pistes, ou celui de gw seul pour
 # une ecriture sans controle, Get-WrResult).
+# rc10 : pendant l ecriture, les lignes de « Ce qui va se passer » restent affichees, chacune avec l etat de son etape
+# (New-WrSteps, Update-WrSteps, Get-WrStepView) ; « Exporter le rapport » enregistre le journal et le tableau des pistes
+# (Export-WrReport).
 
 function Get-WrTitle($sel) {
     # Titre de la page (bande de titre) : « Ecrire « titre », disque 1 sur 3 » ; numero sans total : « disque 2 »
@@ -15801,16 +15817,34 @@ function Get-WrModeMinutes([string]$mode) {
 function Get-WrPlanLines($p, [string]$mode) {
     # Lignes de « Ce qui va se passer » : refus seul (encre d erreur) ; sinon un segment du plan par ligne (majuscule, point
     # final ; segment critique a l encre d avertissement), la calibration automatique de la Bibliotheque en tete
-    # (Get-WrCalibNote), et le remplacement du contenu de la disquette en dernier. @( @{ T ; Ink } )
+    # (Get-WrCalibNote), et le remplacement du contenu de la disquette en dernier. @( @{ T ; Ink ; K ; Skip ; Tie } )
+    # rc10 : chaque ligne porte la cle de son segment (K, Get-WritePlan, 145 : 'calib', 'src', 'measure', 'factor', 'erase',
+    # 'heads', 'target', 'check', 'verify', 'zones', 'adv', 'replace' ; 'info' sans cle), Skip (etape sans objet) et Tie
+    # (verification : 'check', faite au controle, ou 'heads', par gw pendant l ecriture) ; les lignes suivent l ordre ou
+    # les etapes se font (Get-WrLineRank) : le suivi de l ecriture les reprend dans le meme ordre
     $out = [System.Collections.Generic.List[object]]::new()
     $cap = { param($s) $s = ([string]$s).Trim(); if ($s.Length -gt 0) { $s = $s.Substring(0, 1).ToUpper() + $s.Substring(1) }; if ($s -and -not $s.EndsWith('.')) { $s += '.' }; $s }
     if (-not $p) { return @() }
-    if ($p.Refuse) { $out.Add(@{ T = [string]$p.Refuse; Ink = 'err' }); return @($out) }
+    if ($p.Refuse) { $out.Add(@{ T = [string]$p.Refuse; Ink = 'err'; K = 'refuse'; Skip = $false; Tie = '' }); return @($out) }
     $cn = Get-WrCalibNote $mode
-    if ($cn) { $out.Add(@{ T = (& $cap $cn); Ink = 'warn' }) }
-    foreach ($s in @($p.Segs)) { if ($s -and [string]$s.T) { $out.Add(@{ T = (& $cap ([string]$s.T)); Ink = $(if ($s.Crit) { 'warn' } else { 'text' }) }) } }
-    $out.Add(@{ T = (T 'Tout ce que contient la disquette sera remplacé.'); Ink = 'text' })
-    return @($out)
+    if ($cn) { $out.Add(@{ T = (& $cap $cn); Ink = 'warn'; K = 'calib'; Skip = $false; Tie = '' }) }
+    foreach ($s in @($p.Segs)) { if ($s -and [string]$s.T) { $out.Add(@{ T = (& $cap ([string]$s.T)); Ink = $(if ($s.Crit) { 'warn' } else { 'text' }); K = $(if ($s.K) { [string]$s.K } else { 'info' }); Skip = [bool]$s.Skip; Tie = [string]$s.Tie }) } }
+    $out.Add(@{ T = (T 'Tout ce que contient la disquette sera remplacé.'); Ink = 'text'; K = 'replace'; Skip = $false; Tie = '' })
+    $sorted = [System.Collections.Generic.List[object]]::new()
+    for ($rk = 0; $rk -le 12; $rk++) { foreach ($x in $out) { if ((Get-WrLineRank $x) -eq $rk) { $sorted.Add($x) } } }
+    return @($sorted)
+}
+
+function Get-WrLineRank($l) {
+    # rc10 : rang d une ligne de « Ce qui va se passer » dans l ordre ou les etapes se font : calibration, image, mesure
+    # de la disquette (et son facteur), effacement, ecriture (et la verification de gw qu elle fait), lecteur cible,
+    # controle, verification du contenu, zones, options et autres lignes, remplacement du contenu
+    switch ([string]$l.K) {
+        'calib' { return 0 } 'src' { return 1 } 'measure' { return 2 } 'factor' { return 3 } 'erase' { return 4 } 'heads' { return 5 }
+        'verify' { if ([string]$l.Tie -ceq 'check') { return 9 } else { return 6 } }
+        'target' { return 7 } 'check' { return 8 } 'zones' { return 10 } 'replace' { return 12 }
+    }
+    return 11
 }
 
 function Start-WrWrite {
@@ -15826,7 +15860,10 @@ function Start-WrWrite {
     if ($p -and $p.Refuse) { return }
     $script:WrNote = ''
     $script:WriteProgLast = $null; $script:LibOpLast = $null
-    $script:WrRun = @{ Start = (Get-Date); Mode = [string]$script:WrMode; Sel = $s; Last = $script:LastCheck; Done = $false; Drive = [string]$cmbDrive.Text; Target = [string](Get-TargetDrive); Text0 = [string]$lblWCal.Text }
+    # rc10 : Steps, lignes du suivi (New-WrSteps : celles de « Ce qui va se passer ») ; Reach, rang de l etape la plus
+    # avancee vue (Update-WrSteps) ; VerT, resultat de la verification du contenu une fois faite
+    $script:WrRun = @{ Start = (Get-Date); Mode = [string]$script:WrMode; Sel = $s; Last = $script:LastCheck; Done = $false; Drive = [string]$cmbDrive.Text; Target = [string](Get-TargetDrive); Text0 = [string]$lblWCal.Text
+                       Steps = @(New-WrSteps $p ([string]$script:WrMode)); Reach = -1; VerT = '' }
     $script:WrView = 'run'
     Update-WrPage
     Start-UnattendedWrite
@@ -15845,6 +15882,7 @@ function Update-WrRun {
     # tourne, barre de l ecriture retiree) : ecran de fin (Get-WrResult), ou retour aux choix quand rien n a ete ecrit
     $r = $script:WrRun
     if (-not $r -or $r.Done) { return }
+    Update-WrSteps $r                                     # rc10 : etat des etapes, meme page non affichee
     if ($script:WrView -eq 'run' -and $tabs.SelectedTab -eq $tabWr) { Update-WrRunView }
     if ($script:OpOverride -and [string]$script:OpOverride.Kind -eq 'library') { return }
     if ($script:WriteProg -or -not (Test-OpIdle)) { return }
@@ -15860,6 +15898,149 @@ function Update-WrRun {
     $script:WrResult = $res
     $script:WrView = 'result'
     Update-WrPage
+}
+
+function New-WrSteps($p, [string]$mode) {
+    # rc10 (demande de l utilisateur du 29/11/2026) : lignes du suivi d une ecriture lancee de la page : celles de « Ce qui
+    # va se passer » (Get-WrPlanLines), dans le meme ordre, chacune avec son etat (State : 'todo', 'run', 'done', 'skip' ;
+    # Update-WrSteps) et ses textes pendant (RunT) et apres (DoneT) l etape ; lignes d information sans eux (texte du
+    # plan). Au plus autant de lignes que d etiquettes ($script:WrStepLabels, 522) : lignes d information retirees d abord
+    # (options, zones, facteur, image, remplacement), puis les dernieres
+    $out = [System.Collections.Generic.List[object]]::new()
+    foreach ($l in @(Get-WrPlanLines $p $mode)) {
+        $k = [string]$l.K
+        $s = @{ K = $k; T = [string]$l.T; Ink = [string]$l.Ink; Skip = [bool]$l.Skip; Tie = [string]$l.Tie; State = $(if ($l.Skip) { 'skip' } else { 'todo' }); RunT = ''; DoneT = '' }
+        switch ($k) {
+            'calib'   { $s.RunT = (T 'Calibration du lecteur…'); $s.DoneT = (T 'Lecteur calibré.') }
+            'measure' { $s.RunT = (T 'Mesure de la disquette…'); $s.DoneT = (T 'Disquette mesurée.') }
+            'erase'   { $s.RunT = (T 'Effacement des pistes…'); $s.DoneT = (T 'Pistes effacées.') }
+            'heads'   { $s.RunT = (T "Écriture de l'image…"); $s.DoneT = (T "Image écrite sur la disquette.") }
+            'check'   { $s.RunT = (T 'Relecture et contrôle de toutes les pistes…'); $s.DoneT = (T 'Toutes les pistes relues et contrôlées.') }
+            'verify'  { if ([string]$l.Tie -ceq 'check') { $s.RunT = (T "Comparaison du contenu à l'image…") } else { $s.RunT = (T 'Vérification de chaque piste par gw…'); $s.DoneT = (T 'Chaque piste vérifiée par gw.') } }
+        }
+        $out.Add($s)
+    }
+    $max = if ($script:WrStepLabels) { @($script:WrStepLabels).Count } else { 10 }
+    foreach ($drop in @('adv', 'zones', 'factor', 'src', 'replace', 'info')) {
+        for ($i = $out.Count - 1; $i -ge 0 -and $out.Count -gt $max; $i--) { if ([string]$out[$i].K -ceq $drop) { $out.RemoveAt($i) } }
+    }
+    while ($out.Count -gt $max) { $out.RemoveAt($out.Count - 1) }
+    return @($out)
+}
+
+function Get-WrPhase {
+    # rc10 : etape en cours d une ecriture lancee de la page, lue dans l etat de l application (affichage seulement : rien
+    # n est lance ni arrete) : @{ K ; Round ; Head }. K : 'calib' (calibration du lecteur, $script:Cal en mode complet),
+    # 'measure' (mesure de la disquette : Cal en mode 'content', sur l image, ou 'level', test rapide), 'check' (barre de
+    # l ecriture a l etape du controle ; Round : passe de reecriture, 0 a la relecture de toutes les pistes), 'warm'
+    # (prechauffage), 'erase' ou 'heads' (commande gw en cours : effacement ou ecriture ; Head : tete de son --tracks, -1
+    # sans h= seul) ; '' sinon (entre deux commandes, avant la premiere)
+    $r = @{ K = ''; Round = 0; Head = -1 }
+    $cal = $script:Cal
+    if ($cal) { $r.K = $(if (@('content', 'level') -contains [string]$cal.Mode) { 'measure' } else { 'calib' }); return $r }
+    $wp = $script:WriteProg
+    if (-not $wp) { return $r }
+    if ([string]$wp.Seg -ceq 'check') { $r.K = 'check'; if ($script:Rep) { $r.Round = [int]$script:Rep.Round }; return $r }
+    if ($script:WriteWarm) { $r.K = 'warm'; return $r }
+    if (-not ($script:GwProc -and -not $script:GwProc.HasExited)) { return $r }
+    $a = @(@($script:GwLastArgs) | ForEach-Object { [string]$_ })
+    if ($a.Count -eq 0) { return $r }
+    if ($a[0] -ceq 'erase') { $r.K = 'erase' }
+    elseif ($a[0] -ceq 'write') {
+        $r.K = 'heads'
+        foreach ($x in $a) { if ($x -match '^--tracks=(?:.*:)?h=([01])(?::|$)') { $r.Head = [int]$Matches[1] } }
+    }
+    return $r
+}
+
+function Update-WrSteps($r) {
+    # rc10 : etat de chaque ligne du suivi (Run.Steps) d apres l etape en cours (Get-WrPhase) ; les etapes ne font
+    # qu avancer (Run.Reach : rang de la plus avancee vue ; calibration 0, mesure 2, effacement 4, ecriture 5, controle 7).
+    # Prechauffage : rang de l etape d ecriture qui le suit (effacement, s il a lieu, sinon ecriture). Etape d un rang
+    # inferieur : faite ; egal : en cours ; superieur : a venir ; sans objet : le reste. Verification par gw : avec
+    # l ecriture ; verification du contenu : en cours pendant le controle, faite a sa premiere analyse (Rep.Measured), avec
+    # son resultat (Run.VerT, Get-WrVerifyDoneText). Lignes d information : faites avec l etape qu elles decrivent (facteur :
+    # mesure ; zones : controle ; autres : ecriture). Controle en cours : passe de reecriture dite
+    if (-not $r -or -not $r.Steps) { return }
+    $rk = @{ calib = 0; measure = 2; erase = 4; heads = 5; check = 7 }
+    $ph = Get-WrPhase
+    $k = [string]$ph.K
+    if ($k -ceq 'warm') { $k = $(if (@(@($r.Steps) | Where-Object { [string]$_.K -ceq 'erase' -and -not $_.Skip }).Count -gt 0) { 'erase' } else { 'heads' }) }
+    if ($rk.ContainsKey($k) -and [int]$rk[$k] -gt [int]$r.Reach) { $r.Reach = [int]$rk[$k] }
+    $reach = [int]$r.Reach
+    $rep = $script:Rep
+    if (-not $r.VerT -and $reach -ge 7 -and $rep -and [int]$rep.Measured -gt 0) { $r.VerT = Get-WrVerifyDoneText $rep }
+    foreach ($s in @($r.Steps)) {
+        $sk = [string]$s.K
+        if ($s.Skip) { $s.State = 'skip'; continue }
+        if ($rk.ContainsKey($sk)) {
+            $n = [int]$rk[$sk]
+            $s.State = $(if ($n -lt $reach) { 'done' } elseif ($n -eq $reach) { 'run' } else { 'todo' })
+            if ($sk -ceq 'check' -and $s.State -ceq 'run' -and $rep -and [int]$rep.Round -gt 0) { $s.RunT = (T 'Réécriture des pistes faibles, passe {0}/{1}…') -f "$($rep.Round)", "$($rep.Max)" }
+            continue
+        }
+        if ($sk -ceq 'verify') {
+            if ([string]$s.Tie -ceq 'check') {
+                $s.State = $(if ($r.VerT) { 'done' } elseif ($reach -ge 7) { 'run' } else { 'todo' })
+                if ($r.VerT) { $s.DoneT = [string]$r.VerT }
+            } else { $s.State = $(if ($reach -gt 5) { 'done' } elseif ($reach -eq 5) { 'run' } else { 'todo' }) }
+            continue
+        }
+        $tie = switch ($sk) { 'factor' { 2 } 'zones' { 7 } default { 5 } }
+        $s.State = $(if ($reach -gt $tie) { 'done' } else { 'todo' })
+    }
+}
+
+function Get-WrVerifyDoneText($rep) {
+    # rc10 : resultat de la verification du contenu a la premiere analyse du controle, pour sa ligne du suivi : aucune
+    # difference, pistes differentes (illisibles tant qu une reecriture ne les corrige pas), ou comparaison non faite
+    $c = $rep.Content
+    if (-not $c) { return (T "Contenu non comparé à l'image.") }
+    if ($c.Why) { return ((T "Contenu non comparé à l'image ({0}).") -f "$($c.Why)") }
+    $d = Sort-TrackKeys @(@($rep.State.Keys) | Where-Object { $rep.State[$_] -and [string]$rep.State[$_].Content -ceq 'diff' })
+    if ($d.Count -eq 0) { return (T "Contenu comparé à l'image : aucune différence.") }
+    return ((T "Contenu comparé à l'image : {0} piste(s) différente(s) : {1}.") -f "$($d.Count)", "$(Format-TrackList $d)")
+}
+
+function Get-WrStepView($s) {
+    # rc10 : presentation d une ligne du suivi (Update-WrRunView) : @{ Text (signe, deux espaces, texte) ; Ink ; Bold }.
+    # 'done' : coche, texte au passe (DoneT, sinon celui du plan), vert ; 'run' : triangle, texte de l etape en cours
+    # (RunT, sinon celui du plan), en gras, couleur d accent ; 'skip' : tiret ; 'todo' : rond ; texte du plan en gris pour
+    # ces deux derniers (encre d avertissement gardee pour un segment critique)
+    $st = [string]$s.State
+    $g = [char]0x25CB; $t = [string]$s.T; $ink = $(if ([string]$s.Ink -ceq 'warn') { 'warn' } else { 'muted' })
+    if ($st -ceq 'done') { $g = [char]0x2713; $ink = 'ok'; if ($s.DoneT) { $t = [string]$s.DoneT } }
+    elseif ($st -ceq 'run') { $g = [char]0x25B6; $ink = 'accent'; if ($s.RunT) { $t = [string]$s.RunT } }
+    elseif ($st -ceq 'skip') { $g = [char]0x2013 }
+    return @{ Text = ([string]$g + '  ' + $t); Ink = $ink; Bold = ($st -ceq 'run') }
+}
+
+function Export-WrReport([string]$path = '') {
+    # rc10 : bouton « Exporter le rapport » de l ecran de fin. La rc9 cliquait le bouton « Exporter le tableau » de
+    # l onglet Qualite (PerformClick) : sans effet, Windows ignore ce clic tant que l onglet n est pas affiche. Ici : une
+    # boite d enregistrement (dossier de l application, « gw-log-AAAAMMJJ-HHMMSS.txt »), puis le tableau des pistes du
+    # controle de cette ecriture (ecran de fin avec carte : Export-AlignTable, 190) a cote, meme date et heure
+    # (« gw-qualite-… .csv »), une ligne de journal, et le journal (Export-LogFile, 110), qui contient donc ces lignes.
+    # $path (tests) : sans boite. Rend @{ Log ; Table } : chemins ecrits, '' sinon
+    $r = @{ Log = ''; Table = '' }
+    if (-not $path) {
+        $d = New-Object System.Windows.Forms.SaveFileDialog
+        $d.Filter = (T 'Texte|*.txt'); $d.InitialDirectory = $script:AppDir
+        $d.FileName = "gw-log-$(Get-Date -Format 'yyyyMMdd-HHmmss').txt"
+        if ($d.ShowDialog() -ne 'OK') { return $r }
+        $path = $d.FileName
+    }
+    try {
+        $dir = [System.IO.Path]::GetDirectoryName($path); $nm = [System.IO.Path]::GetFileNameWithoutExtension($path)
+        $tn = if ($nm -like 'gw-log-*') { 'gw-qualite-' + $nm.Substring(7) } else { $nm + '-pistes' }
+        $tp = Join-Path $dir ($tn + '.csv')
+        if ($script:WrResult -and $script:WrResult.Map -and $lvAl.Items.Count -gt 0) { if ([int](Export-AlignTable $tp) -gt 0) { $r.Table = $tp } }
+        if ($r.Table) { Append-Log ((T 'Rapport : journal enregistré dans {0} ; tableau des pistes dans {1}.') -f "$path", "$($r.Table)") }
+        else { Append-Log ((T 'Rapport : journal enregistré dans {0} (aucun tableau de pistes pour cette écriture).') -f "$path") }
+        Export-LogFile $path
+        $r.Log = $path
+    } catch { Append-Log ((T 'Rapport : enregistrement impossible : {0}') -f "$($_.Exception.Message)") }
+    return $r
 }
 
 function Format-WrDuration([TimeSpan]$d) {
@@ -15924,8 +16105,12 @@ function Get-WrResult($run) {
         $r.Title = switch ($r.Kind) { 'ok' { (T 'Écriture réussie') } 'watch' { (T 'Écriture à vérifier') } default { (T 'Écriture à refaire') } }
         $r.Text = (T '{0}. Contrôle : {1}.') -f "$by", "$($chk.Short)"
         $q = if ($null -ne $chk.Score) { '{0} · {1}' -f "$($chk.Score)", (Get-WrScoreWord ([int]$chk.ScoreLvl)) } else { (T 'non mesurée') }
+        # rc10 : ecriture a refaire : score des pistes lisibles, sans qualificatif (« bonne » laissait croire le resultat
+        # acceptable)
+        $qc = (T 'Qualité de lecture'); $qi = 'text'
+        if ($r.Kind -eq 'redo' -and $null -ne $chk.Score) { $qc = (T 'Qualité des pistes lisibles'); $q = "$($chk.Score)"; $qi = 'muted' }
         $r.Tiles = @(@{ Cap = (T 'Pistes saines'); Val = ((T '{0} sur {1}') -f "$ok", "$n"); Ink = $(if ($ok -ge $n -and $n -gt 0) { 'ok' } else { 'err' }) },
-                     @{ Cap = (T 'Qualité de lecture'); Val = $q; Ink = 'text' },
+                     @{ Cap = $qc; Val = $q; Ink = $qi },
                      @{ Cap = (T 'Pistes réécrites'); Val = "$([int]$chk.Rewrites)"; Ink = 'text' },
                      @{ Cap = (T 'Durée'); Val = $dur; Ink = 'text' })
         $r.Map = $chk.Map
@@ -15982,7 +16167,7 @@ function Invoke-WrPrimary {
 
 # --- Affichage de la page ----------------------------------------------------------------------------------------------
 function Get-WrInk([string]$ink) {
-    switch ($ink) { 'ok' { return $script:Theme.Ok } 'err' { return $script:Theme.Danger } 'warn' { return $script:Theme.WarnInk } 'muted' { return $script:Theme.Muted } default { return [System.Drawing.Color]::FromArgb(40, 46, 58) } }
+    switch ($ink) { 'ok' { return $script:Theme.Ok } 'err' { return $script:Theme.Danger } 'warn' { return $script:Theme.WarnInk } 'muted' { return $script:Theme.Muted } 'accent' { return $script:Theme.Accent } default { return [System.Drawing.Color]::FromArgb(40, 46, 58) } }
 }
 
 function Update-WrDrives {
@@ -16030,7 +16215,8 @@ function Update-WrPage {
 }
 
 function Update-WrFormView {
-    # Vue des choix : listes, ligne du lecteur, cartes (choisie, durees), « Ce qui va se passer », bouton et consigne
+    # Vue des choix : listes, ligne du lecteur, cartes (choisie, durees), « Ce qui va se passer », bouton et consigne.
+    # rc10 : puce neutre devant chaque ligne (la coche est celle d une etape faite, dans le suivi de l ecriture)
     Update-WrDrives
     $dl = Get-WrDriveLine
     $lblWrLine.Text = [string]$dl.Text; $lblWrLine.ForeColor = Get-WrInk ([string]$dl.Ink)
@@ -16053,7 +16239,7 @@ function Update-WrFormView {
         if ($i -lt $lines.Count) {
             $t = [string]$lines[$i].T
             if ($i -eq $max - 1 -and $lines.Count -gt $max) { $t = (T "… et {0} autre(s) point(s) : voir la ligne « Ce qui va se passer » de l'onglet Écriture.") -f "$($lines.Count - $max + 1)" }
-            $l.Text = [string][char]0x2713 + '  ' + $t; $l.ForeColor = Get-WrInk ([string]$lines[$i].Ink); $l.Visible = $true
+            $l.Text = [string][char]0x2022 + '  ' + $t; $l.ForeColor = Get-WrInk ([string]$lines[$i].Ink); $l.Visible = $true
             $tip.SetToolTip($l, $t)
         } elseif ($l.Visible) { $l.Visible = $false }
     }
@@ -16072,18 +16258,43 @@ function Update-WrFormView {
 }
 
 function Update-WrRunView {
-    # Vue de l ecriture en cours : texte et barre de l onglet Ecriture (ecriture, calibration, mesure, controle), duree
-    # ecoulee, bouton « Arreter » actif comme celui de la barre du bas. L onglet Ecriture n est pas affiche : la
-    # visibilite de ses controles ne se lit pas (toujours fausse) ; texte repris des qu il change apres le lancement
-    # (Run.Text0 : texte d avant), barre montree pendant l ecriture ou une calibration (WriteProg, Cal)
+    # Vue de l ecriture en cours. rc10 (demande de l utilisateur du 29/11/2026) : les lignes de « Ce qui va se passer »,
+    # dans le meme ordre (Run.Steps : New-WrSteps au lancement ; etat pose par Update-WrSteps au minuteur), presentees par
+    # Get-WrStepView : coche verte et texte au passe une fois l etape faite ; triangle et texte en gras pendant qu elle se
+    # fait, avec le detail de l avancement sous elle ; rond gris a venir ; tiret sans objet. Detail : texte de l onglet
+    # Ecriture (ecriture, calibration, mesure, controle), repris des qu il change apres le lancement (Run.Text0 : texte
+    # d avant ; l onglet n est pas affiche, la visibilite de ses controles ne se lit pas). Puis la barre (pendant
+    # l ecriture ou une calibration : WriteProg, Cal), la duree ecoulee, le bouton « Arreter » actif comme celui de la
+    # barre du bas ; hauteurs posees ici
     $r = $script:WrRun
     $t0 = if ($r) { [string]$r.Text0 } else { '' }
     $t = if ([string]$lblWCal.Text -and [string]$lblWCal.Text -cne $t0) { [string]$lblWCal.Text } else { (T "Préparation de l'écriture…") }
-    if ($lblWrRunText.Text -cne $t) { $lblWrRunText.Text = $t }
+    $steps = if ($r -and $r.Steps) { @($r.Steps) } else { @() }
+    $y = 40; $dy = -1
+    for ($i = 0; $i -lt @($script:WrStepLabels).Count; $i++) {
+        $l = $script:WrStepLabels[$i]
+        if ($i -ge $steps.Count) { $l.Visible = $false; continue }
+        $v = Get-WrStepView $steps[$i]
+        $l.Top = $y
+        if ($l.Text -cne [string]$v.Text) { $l.Text = [string]$v.Text; $tip.SetToolTip($l, [string]$v.Text) }
+        $l.ForeColor = Get-WrInk ([string]$v.Ink)
+        $fn = if ($v.Bold) { $script:WrFontStep } else { $script:WrFontStepN }
+        if (-not [object]::ReferenceEquals($l.Font, $fn)) { $l.Font = $fn }
+        $l.Visible = $true
+        $y += 20
+        if ($v.Bold -and $dy -lt 0) { $dy = $y; $y += 20 }
+    }
+    if ($dy -lt 0) { $dy = $y; $y += 20 }
+    $lblWrRunText.Top = $dy
+    if ($lblWrRunText.Text -cne $t) { $lblWrRunText.Text = $t; $tip.SetToolTip($lblWrRunText, $t) }
+    $pbWrRun.Top = $y + 6
     $pv = [bool]($script:WriteProg -or $script:Cal)
     if ($pbWrRun.Visible -ne $pv) { $pbWrRun.Visible = $pv }
     if ($pv) { $x = [math]::Max($pbWrRun.Minimum, [math]::Min($pbWrRun.Maximum, [int]$pbWCal.Value)); if ($pbWrRun.Value -ne $x) { $pbWrRun.Value = $x } }
+    $lblWrRunTime.Top = $pbWrRun.Top + $pbWrRun.Height + 8
     if ($r) { $e = (T 'Écoulé : {0}') -f (Format-WrDuration ((Get-Date) - [datetime]$r.Start)); if ($lblWrRunTime.Text -cne $e) { $lblWrRunTime.Text = $e } }
+    $pnlWrRun.Height = $lblWrRunTime.Top + 30
+    $btnWrStop.Top = $pnlWrRun.Top + $pnlWrRun.Height + 12
     $on = [bool]$btnStop.Enabled
     if ($btnWrStop.Enabled -ne $on) { $btnWrStop.Enabled = $on }
 }
@@ -16116,7 +16327,7 @@ function Show-WrResultView($res) {
     $glyph = if ([string]$res.Primary.Act -eq 'next') { 'Save' } else { 'Refresh' }
     Set-Btn $btnWrPrimary $glyph 'primary'
     foreach ($c in @($btnWrPrimary, $btnWrDetail, $btnWrExport, $btnWrLib)) { $c.Top = $y }
-    $btnWrDetail.Enabled = $hasMap; $btnWrExport.Enabled = $hasMap
+    $btnWrDetail.Enabled = $hasMap; $btnWrExport.Enabled = $true   # rc10 : le journal s enregistre toujours
     $lblWrFoot.Top = $btnWrPrimary.Bottom + 8
     $lblWrFoot.Visible = $hasMap
 }
@@ -16124,11 +16335,12 @@ function Show-WrResultView($res) {
 function Invoke-WrMapPaint($g, $map, [int]$w) {
     # Carte des pistes : deux rangees (tete 0, tete 1), une case par cylindre (80 au moins ; au-dela, les cases se
     # resserrent), a la couleur de l etat de la piste (Get-CheckTrackMap, 170) ; piste absente du controle : case claire ;
-    # graduations et legende. $g : Graphics du panneau, $w : sa largeur
+    # graduations et legende. $g : Graphics du panneau, $w : sa largeur. rc10 : piste illisible (contenu different de
+    # l image, ou piste sans flux), rouge fonce
     $nc = 80
     if ($map) { foreach ($k in @($map.Keys)) { $c = [int](([string]$k -split '\.')[0]); if ($c + 1 -gt $nc) { $nc = $c + 1 } } }
     $x0 = 66.0; $x1 = [double]$w - 16; $cw = ($x1 - $x0) / $nc
-    $col = @{ ok = $script:Theme.Ok; rew = [System.Drawing.Color]::FromArgb(140, 200, 160); watch = $script:Theme.Warn; weak = $script:Theme.Danger; skip = [System.Drawing.Color]::FromArgb(170, 178, 192); none = [System.Drawing.Color]::FromArgb(232, 236, 242) }
+    $col = @{ ok = $script:Theme.Ok; rew = [System.Drawing.Color]::FromArgb(140, 200, 160); watch = $script:Theme.Warn; weak = $script:Theme.Danger; bad = [System.Drawing.Color]::FromArgb(120, 16, 16); skip = [System.Drawing.Color]::FromArgb(170, 178, 192); none = [System.Drawing.Color]::FromArgb(232, 236, 242) }
     $f = New-Object System.Drawing.Font('Segoe UI', 8.25)
     $ink = New-Object System.Drawing.SolidBrush($script:Theme.Muted)
     try {
@@ -16145,7 +16357,7 @@ function Invoke-WrMapPaint($g, $map, [int]$w) {
         }
         foreach ($c in @(0, 20, 40, 60, ($nc - 1))) { $g.DrawString("$c", $f, $ink, [single]($x0 + $c * $cw - 2), [single]80) }
         $lx = 66
-        foreach ($lg in @(@('ok', (T 'saine')), @('rew', (T 'réécrite, puis saine')), @('watch', (T 'à surveiller')), @('weak', (T 'faible')), @('skip', (T 'non jugée')))) {
+        foreach ($lg in @(@('ok', (T 'saine')), @('rew', (T 'réécrite, puis saine')), @('watch', (T 'à surveiller')), @('weak', (T 'faible')), @('bad', (T 'illisible')), @('skip', (T 'non jugée')))) {
             $b = New-Object System.Drawing.SolidBrush($col[$lg[0]]); $g.FillRectangle($b, $lx, 102, 12, 12); $b.Dispose()
             $g.DrawString([string]$lg[1], $f, $ink, [single]($lx + 16), [single]100)
             $lx += 22 + [int]$g.MeasureString([string]$lg[1], $f).Width
@@ -17169,10 +17381,8 @@ function New-WriteCheck([string[]]$base, [string]$image, [string]$userTSpec, [in
         Round = 0; Scope = $null; Weak = @(); State = @{}; Retries = @{}; Rewrites = @{}
         Pending = (New-Object System.Collections.Queue); Scps = @(); Safety = $false; Measured = 0
         StrictLeft = @(); StrictOff = 0                        # 12.12 rc8 : critere renforce d une ecriture pour un lecteur cible (Get-TargetStrictKeys)
-        # 12.12 rc9 (verification du contenu, etape 2) : ByContent, ecriture sans la verification de gw ; GwRetries, essais
-        # de gw de l onglet ; PassGw, passe en cours reecrite avec la verification de gw ; GwOk, pistes que gw a
-        # acceptees a leur derniere reecriture (Start-ImageWrite, Invoke-WriteCheckAnalysis)
-        ByContent = $false; GwRetries = 0; PassGw = $false; GwOk = @{}
+        # 12.12 rc9 (verification du contenu, etape 2) : ByContent, ecriture sans la verification de gw (Start-ImageWrite)
+        ByContent = $false
         # Zone instable relue sur la copie = defaut de la copie, sauf source capable d en porter (voir Set-CopyUnstable)
         UnstDefect = (-not (Test-SourceMayHaveWeak $image)); NoJudge = $null; SrcWeak = $null
         SrcOver = $null                                        # 12.8.2 : pistes deja hors norme dans la source (Test-SrcOverErr)
@@ -17413,6 +17623,26 @@ function Get-TargetStrictText($rep, [bool]$gwError = $false) {
     return $r
 }
 
+function Get-TargetAsymWarn($rep, [bool]$gwError = $false) {
+    # 12.12 rc10 (decision de l utilisateur du 29/11/2026) : ecriture pour un lecteur cible (Rep.Target, facteur par
+    # cylindre : Rep.AsymExcess) dont l asymetrie relue par le lecteur qui ecrit est « eloignee de l attendu »
+    # (Get-AsymSummary, 190 : Judge 'off'), alors que le facteur d une tete ecrite n a pas ete mesure sur la disquette
+    # elle-meme (memoire en attente, $script:TargetWritePending, 172 : origine KSrc autre que 'mesure') : l application
+    # ne peut pas dire que le lecteur cible la lira bien. @{ Text (suite du verdict, '' sinon) ; Warn (le verdict passe
+    # au niveau « a surveiller » : disquette deconseillee pour le lecteur cible) }. Rien apres une erreur de gw
+    $r = @{ Text = ''; Warn = $false }
+    if ($gwError -or -not $rep -or -not $rep.Target -or -not $rep.AsymExcess) { return $r }
+    $p = $script:TargetWritePending
+    if (-not $p -or -not $p.H) { return $r }
+    $nm = @(@($p.H.Keys) | Where-Object { $p.H[$_] -and [string]$p.H[$_].KSrc -cne 'mesure' })
+    if ($nm.Count -eq 0) { return $r }
+    $s = Get-AsymSummary @(@($rep.State.Keys) | ForEach-Object { $rep.State[$_] })
+    if (-not $s -or [int]$s.NExp -le 0 -or [string]$s.Judge -cne 'off') { return $r }
+    $r.Warn = $true
+    $r.Text = (T " ; pour le lecteur cible {0} : asymétrie éloignée de l'attendu sur une disquette dont le facteur n'a pas été mesuré, sa lecture par le lecteur {0} n'est pas assurée  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas") -f "$($rep.Target)"
+    return $r
+}
+
 function Invoke-WriteCheckAnalysis {
     $rep = $script:Rep
     if (-not $rep) { return }
@@ -17420,12 +17650,7 @@ function Invoke-WriteCheckAnalysis {
     if ($rep.Round -gt 0) {
         # Passe terminee : toutes ses ecritures et relectures ont rendu le code 0
         foreach ($k in @($rep.Weak)) { $rep.Rewrites[$k] = 1 + $(if ($rep.Rewrites.ContainsKey($k)) { [int]$rep.Rewrites[$k] } else { 0 }) }
-        # 12.12 rc9 : passe reecrite avec la verification de gw (PassGw) : gw a accepte chacune de ses pistes ; sans
-        # elle, une piste reecrite n a plus cet accord (il vaut pour la derniere reecriture seulement)
-        if (-not $rep.GwOk) { $rep.GwOk = @{} }
-        foreach ($k in @($rep.Weak)) { if ($rep.PassGw) { $rep.GwOk[[string]$k] = $true } else { $rep.GwOk.Remove([string]$k) } }
     }
-    $rep.PassGw = $false
     $swChk = [System.Diagnostics.Stopwatch]::StartNew()   # 12.12 (vitesse) : duree au journal, case « Chrono » (Add-UiTiming, 110)
     $tracks = @{}
     $fake = Test-RepFakeIndex $rep
@@ -17447,15 +17672,14 @@ function Invoke-WriteCheckAnalysis {
     }
     if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T 'analyse des pistes relues au contrôle') $swChk.Elapsed.TotalMilliseconds }
     # 12.12 : contenu compare au flux de reference. rc9 (etape 2) : une piste sure dont le contenu differe de l image
-    # devient critique (Set-ContentVerdicts), avant le classement : elle est reecrite avec les pistes faibles, et sa
-    # passe l est avec la verification de gw, qui tranche (plus bas). Une erreur ici arrete la comparaison
-    # (Rep.Content.Why), jamais le controle
+    # devient illisible (critique, Set-ContentVerdicts), avant le classement : elle est reecrite avec les pistes faibles,
+    # puis relue et comparee de nouveau. rc10 : la comparaison decide seule (la verification de gw, qui reessaie jusqu a
+    # une lecture reussie, acceptait des pistes que la relecture du controle trouvait encore differentes a chaque tour).
+    # Une erreur ici arrete la comparaison (Rep.Content.Why), jamais le controle
     Add-ContentCheck $rep $expected
     $cdiff = @()
     try { $cdiff = @(Set-ContentVerdicts $rep $expected) } catch { if ($rep.Content) { $rep.Content.Why = "$($_.Exception.Message)" } }
-    if ($cdiff.Count -gt 0) { Append-Log ((T "Vérification du contenu : le contenu de {0} piste(s) diffère de l'image, piste(s) traitée(s) comme critique(s) : {1} (blocs différents : {2})") -f "$($cdiff.Count)", "$(Format-TrackList $cdiff)", (Get-ContentDiffCounts $rep $cdiff)) }
-    $cgw = @($expected | Where-Object { $rep.State[$_] -and [string]$rep.State[$_].Content -ceq 'gw' })
-    if ($cgw.Count -gt 0) { Append-Log ((T "Vérification du contenu : {0} piste(s) que la comparaison donne encore différente(s) ont été acceptée(s) par la vérification de gw à leur réécriture : {1}. Leur contenu est tenu pour bon (raccord d'écriture hors de la zone de l'index, probablement).") -f "$($cgw.Count)", "$(Format-TrackList $cgw)") }
+    if ($cdiff.Count -gt 0) { Append-Log ((T "Vérification du contenu : le contenu de {0} piste(s) diffère de l'image, piste(s) traitée(s) comme illisible(s) : {1} (blocs différents : {2})") -f "$($cdiff.Count)", "$(Format-TrackList $cdiff)", (Get-ContentDiffCounts $rep $cdiff)) }
     foreach ($k in $expected) {
         $m = $rep.State[$k]
         if ($m.Bad -or $m.Level -ge 2) { $crit += $k } elseif ($m.Level -eq 1) { $watch += $k }
@@ -17551,15 +17775,9 @@ function Invoke-WriteCheckAnalysis {
     $hf = ([string]$rep.EraseMode -eq 'hfreq')
     $wbase = @($rep.Base)
     if ($hf) { $wbase = @($wbase | Where-Object { $_ -ne '--pre-erase' }) } elseif ($wbase -notcontains '--pre-erase') { $wbase += '--pre-erase' }
-    # 12.12 rc9 : piste dont le contenu differe de l image dans la passe : toute la passe est reecrite avec la
-    # verification de gw (Get-GwVerifyBase, 140), qui tranche : une piste qu elle refuse arrete la passe (erreur de gw,
-    # verdict du controle interrompu) ; une piste qu elle accepte n est plus tenue pour differente (Rep.GwOk)
-    $cd = @($weak | Where-Object { $rep.State[$_] -and [string]$rep.State[$_].Content -ceq 'diff' })
-    if ($cd.Count -gt 0) {
-        $wbase = @(Get-GwVerifyBase $wbase ([int]$rep.GwRetries))
-        $rep.PassGw = $true
-        Append-Log ((T "Vérification du contenu : passe {0}/{1} réécrite avec la vérification de gw, qui tranche pour {2} piste(s) dont le contenu diffère de l'image : {3}") -f "$($rep.Round)", "$($rep.Max)", "$($cd.Count)", "$(Format-TrackList $cd)")
-    }
+    # 12.12 rc10 : une piste dont le contenu differe de l image est reecrite avec les options de l ecriture (Rep.Base :
+    # sans la verification de gw quand la comparaison la remplace), puis la relecture la compare de nouveau. rc9 : sa
+    # passe etait ecrite avec la verification de gw, qui tranchait ; retire (decision de l utilisateur du 29/11/2026)
     $rep.Pending.Clear()
     # Lecteur et port memorises au clic (Rep.Common, comme les relectures) et --fake-index de l ecriture (Rep.Base)
     $eda = @(@($rep.Common) + @(@($rep.Base) | Where-Object { $_ -match '^--fake-index=' }))
@@ -17595,11 +17813,11 @@ function Invoke-WriteCheckAnalysis {
 # flux. Ici, le flux que gw tire de l image (gw convert, sans materiel) sert de reference : chaque piste relue par le
 # controle lui est comparee, bloc par bloc. Etape 1 (rc2) : le resultat va au journal, une ligne.
 # Etape 2 (rc9) : pour une piste « sure » (Get-ContentSureKeys : la zone de l index, que la comparaison ecarte, n y porte
-# que le blanc de piste), la comparaison decide : contenu different = piste critique, reecrite avec les pistes faibles ;
-# sa passe est ecrite avec la verification de gw, qui tranche : refusee, la passe s arrete sur une erreur de gw ;
-# acceptee, la piste n est plus tenue pour differente (Rep.GwOk : un raccord d ecriture hors de la zone de l index se
-# lit comme une difference). Une piste encore differente a la fin (aucune passe : reecriture desactivee, garde-fou) est
-# citee par le verdict (Set-ContentVerdicts, Get-ContentVerdict). Plus de la moitie des pistes differentes : la
+# que le blanc de piste), la comparaison decide : contenu different = piste illisible (critique), reecrite avec les
+# pistes faibles puis comparee de nouveau. rc10 : elle decide seule ; la passe n est plus confiee a la verification de
+# gw (essais repetes jusqu a une lecture reussie : elle acceptait des pistes que la relecture du controle trouvait encore
+# differentes a chaque tour). Une piste encore differente a la fin (derniere passe, reecriture desactivee, garde-fou) est
+# citee comme illisible par le verdict (Set-ContentVerdicts, Get-ContentVerdict). Plus de la moitie des pistes differentes : la
 # comparaison ne convient pas a l image, elle ne decide plus pour elle (Set-ContentOff). Quand toutes les pistes ecrites sont
 # sures, l ecriture lente se fait sans la verification de gw (Get-WriteContentPlan, 140 ; Rep.ByContent) : une
 # comparaison qui fait alors defaut (reference non obtenue, piste non comparable) est une erreur du verdict, et la
@@ -17856,11 +18074,8 @@ function Get-ContentCheckText($rep) {
     }
     $n = $c.Done.Count
     if ($n -eq 0) { return '' }
-    # rc9 : pistes sures que la comparaison donne differentes mais que gw a acceptees a leur reecriture (Rep.GwOk) : a part
-    $acc = Sort-TrackKeys @(@($c.Done.Keys) | Where-Object { [int]$c.Done[$_] -gt 0 -and $c.Sure -and $c.Sure.ContainsKey([string]$_) -and $rep.GwOk -and $rep.GwOk.ContainsKey([string]$_) })
-    $bad = Sort-TrackKeys @(@($c.Done.Keys) | Where-Object { [int]$c.Done[$_] -gt 0 -and $acc -notcontains $_ })   # tableau, vide compris (pas de @() autour)
+    $bad = Sort-TrackKeys @(@($c.Done.Keys) | Where-Object { [int]$c.Done[$_] -gt 0 })   # tableau, vide compris (pas de @() autour)
     $sk = if ($c.Skip.Count -gt 0) { (T ' ; {0} piste(s) non comparée(s)') -f "$($c.Skip.Count)" } else { '' }
-    if ($acc.Count -gt 0) { $sk += ((T ' ; {0} piste(s) acceptée(s) par la vérification de gw à leur réécriture : {1}') -f "$($acc.Count)", "$(Format-TrackList $acc)") }
     $ns = if ($c.Sure) { @(@($c.Done.Keys) | Where-Object { $c.Sure.ContainsKey([string]$_) }).Count } else { 0 }
     if ($ns -eq 0) {
         if ($bad.Count -eq 0) { return ((T "Vérification du contenu (à l'essai) : {0} piste(s) comparée(s) au flux que gw tire de l'image, aucune différence{1}.") -f "$n", $sk) }
@@ -17873,9 +18088,9 @@ function Get-ContentCheckText($rep) {
 
 function Set-ContentVerdicts($rep, $expected) {
     # rc9 (etape 2) : apres la comparaison d une passe (Add-ContentCheck) : etat du contenu des pistes attendues,
-    # State[k].Content. 'diff' : piste sure dont le contenu differe de l image : critique (Level 2), reecrite avec les
-    # pistes faibles, dans une passe ecrite avec la verification de gw. 'gw' : piste encore differente pour la
-    # comparaison, mais que gw a acceptee a sa derniere reecriture (Rep.GwOk) : son etat ne change pas. 'none' : ecriture sans la verification de gw (Rep.Content.By) dont la piste,
+    # State[k].Content. 'diff' : piste sure dont le contenu differe de l image : illisible (critique, Level 2),
+    # reecrite avec les pistes faibles puis comparee de nouveau (rc10 : plus d accord de gw qui la tiendrait pour bonne).
+    # 'none' : ecriture sans la verification de gw (Rep.Content.By) dont la piste,
     # lisible, n a pas pu etre comparee (reference sans blanc a l index, piste absente de la reference, relecture non
     # comparable) : non reecrite (une reecriture n y change rien), dite par le verdict (Get-ContentVerdict). Rien sans
     # comparaison lancee, ni quand la reference a fait defaut (Rep.Content.Why : le verdict le dit pour toute
@@ -17887,10 +18102,7 @@ function Set-ContentVerdicts($rep, $expected) {
         $k2 = [string]$k; $m = $rep.State[$k2]
         if (-not $m -or ($rep.Ignore -and $rep.Ignore.ContainsKey($k2))) { continue }
         if ($c.Sure.ContainsKey($k2) -and $c.Done.ContainsKey($k2)) {
-            if ([int]$c.Done[$k2] -gt 0) {
-                if ($rep.GwOk -and $rep.GwOk.ContainsKey($k2)) { $m.Content = 'gw' }
-                else { $m.Content = 'diff'; if ([int]$m.Level -lt 2) { $m.Level = 2 }; $out += $k2 }
-            }
+            if ([int]$c.Done[$k2] -gt 0) { $m.Content = 'diff'; if ([int]$m.Level -lt 2) { $m.Level = 2 }; $out += $k2 }
         } elseif ($c.By -and -not $m.Bad) { $m.Content = 'none' }
     }
     # Sort-TrackKeys rend son tableau enveloppe : affecte d abord, puis rendu a plat
@@ -17929,8 +18141,9 @@ function Get-ContentVerdict($rep, [bool]$gwError = $false) {
         $r.Text = ((T " ; contenu différent de l'image sur {0} piste(s) sur {1} : la comparaison de l'application ne convient sans doute pas à cette image  ->  réécrivez l'image : la vérification de gw sera gardée et la comparaison ne décidera plus pour elle") -f "$($diff.Count)", "$nSt")
         $r.Level = 3; $r.Short = ((T "contenu différent de l'image sur {0} piste(s) sur {1}") -f "$($diff.Count)", "$nSt")
     } elseif ($diff.Count -gt 0) {
-        $r.Text = ((T " ; contenu différent de l'image sur {0} piste(s) : {1}  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette") -f "$($diff.Count)", "$(Format-TrackList $diff)")
-        $r.Level = 3; $r.Short = ((T "contenu différent de l'image sur {0} piste(s) : {1}") -f "$($diff.Count)", "$(Format-TrackList $diff)")
+        # rc10 : piste dont le contenu differe encore de l image a la fin : illisible
+        $r.Text = ((T " ; {0} piste(s) illisible(s), contenu différent de l'image : {1}  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette") -f "$($diff.Count)", "$(Format-TrackList $diff)")
+        $r.Level = 3; $r.Short = ((T "{0} piste(s) illisible(s) : {1}") -f "$($diff.Count)", "$(Format-TrackList $diff)")
     }
     if ($none.Count -gt 0) {
         $r.Text += ((T " ; contenu non vérifié sur {0} piste(s) : {1}, alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée") -f "$($none.Count)", "$(Format-TrackList $none)")
@@ -18299,9 +18512,8 @@ function Show-WriteCheckTable($rep) {
             $mark = ''
             if ($rep.Rewrites.ContainsKey($k)) { $mark = ((T " (réécrite x{0})") -f "$($rep.Rewrites[$k])") }
             elseif ($rep.Retries.ContainsKey($k)) { $mark = ((T " (essais x{0})") -f "$($rep.Retries[$k])") }
-            if ([string]$m.Content -ceq 'diff') { $mark += (T ", contenu différent de l'image") }
+            if ([string]$m.Content -ceq 'diff') { $mark += (T ", illisible : contenu différent de l'image") }
             elseif ([string]$m.Content -ceq 'none') { $mark += (T ', contenu non vérifié') }
-            elseif ([string]$m.Content -ceq 'gw') { $mark += (T ', contenu accepté par la vérification de gw') }
             $row = New-AlignRow $k $m $mark '-' -1
             if ($expCols) { $row = Add-AlExpCells $row $m }
             [void]$lvAl.Items.Add($row)
@@ -18410,6 +18622,10 @@ function Complete-WriteCheck([switch]$GwError) {
     if (-not $GwError) { Set-ContentOff $rep }
     $stx = Get-TargetStrictText $rep ([bool]$GwError)
     if ($stx.Text) { $txt += $stx.Text; if ($stx.Warn -and $lvl -lt 2) { $lvl = 2 } }
+    # 12.12 rc10 : ecriture pour un lecteur cible au facteur non mesure sur la disquette et a l asymetrie eloignee de
+    # l attendu (Get-TargetAsymWarn) : disquette deconseillee pour le lecteur cible, comme le critere renforce
+    $taw = Get-TargetAsymWarn $rep ([bool]$GwError)
+    if ($taw.Text) { $txt += $taw.Text; if ($lvl -lt 2) { $lvl = 2 } }
     $zc = Get-WriteZoneCount $rep
     if ($zc.Pend -gt 0) { $txt += ((T " ; zones écartées de l'attendu : {0} corrigée(s) sur {1}, {2} non jugée(s), leurs pistes ont pu être réécrites avec la correction") -f "$($zc.Ok)", "$($zc.N)", "$($zc.Pend)") }
     elseif ($zc.N -gt 0) { $txt += ((T " ; zones écartées de l'attendu corrigées : {0} sur {1}") -f "$($zc.Ok)", "$($zc.N)") }
@@ -18425,6 +18641,7 @@ function Complete-WriteCheck([switch]$GwError) {
     # 12.12 rc8 : pistes toutes saines, mais critere renforce non satisfait : le bilan court le dit (sans lui, « 0 piste
     # faible » au niveau 2)
     if ($stx.Warn -and -not $GwError -and $n -gt 0 -and $weak.Count -eq 0) { $short = (T "{0}/{1} pistes saines, disquette déconseillée pour le lecteur cible") -f "$nOk", "$n" }
+    if ($taw.Warn -and -not $GwError -and $n -gt 0 -and $weak.Count -eq 0) { $short = (T "{0}/{1} pistes saines, disquette déconseillée pour le lecteur cible") -f "$nOk", "$n" }
     if ($cv.Short) { $short = [string]$cv.Short }         # rc9 : le contenu d abord (different de l image, ou non verifie)
     # 12.11 : barre d etat en fin de sequence (Set-SeqEnd, 110) : le bilan court du controle, a la place de « Lecture
     # termine(e) » et du compteur de la derniere relecture ; icone du niveau (0 : ok, 3 : err, sinon neutre). En
@@ -18435,10 +18652,11 @@ function Complete-WriteCheck([switch]$GwError) {
     Set-QualityCheckState $lvl $txt $short $weak.Count
     Set-WCalVerdict $txt $(if ($lvl -le 0) { 'h0' } elseif ($lvl -le 2) { 'h1' } else { 'h2' })
     # 12.12 rc9 : pistes saines, score moyen (Show-WriteCheckTable) et etat de chaque piste (Get-CheckTrackMap), pour
-    # l ecran de fin de la page « Ecrire » (147)
+    # l ecran de fin de la page « Ecrire » (147). rc10 : pistes saines = pistes comptees moins les pistes encore faibles
+    # (la rc9 ne les retirait pas : « 160 sur 160 » sous un verdict « a refaire »)
     $sc = $script:LastCheckScore
     $script:LastCheck = @{ Ok = ($lvl -eq 0); Level = $lvl; Text = $txt; Short = $short; Weak = $weak; Measured = $n; Rounds = $rep.Round; Rewrites = $nRew; GwError = [bool]$GwError
-                           Healthy = $nOk; Score = $(if ($sc) { $sc.Score } else { $null }); ScoreLvl = $(if ($sc) { [int]$sc.Lvl } else { 3 }); Map = (Get-CheckTrackMap $rep) }
+                           Healthy = [math]::Max(0, $nOk - $weak.Count); Score = $(if ($sc) { $sc.Score } else { $null }); ScoreLvl = $(if ($sc) { [int]$sc.Lvl } else { 3 }); Map = (Get-CheckTrackMap $rep) }
     if ($script:Restore) {
         if ($GwError) { Stop-Restore (T 'erreur gw pendant le contrôle des pistes') } else { Invoke-RestoreNext }
         return
@@ -18451,16 +18669,19 @@ function Complete-WriteCheck([switch]$GwError) {
 function Get-CheckTrackMap($rep) {
     # 12.12 rc9 : etat final de chaque piste du controle, pour la carte des pistes de l ecran de fin (page « Ecrire », 147) :
     # cle 'cylindre.tete' -> 'skip' (non comptee : non reproductible ou deja critique dans la source, zone instable non
-    # jugee), 'weak' (illisible, critique, contenu different de l image), 'watch' (a surveiller), 'rew' (reecrite par le
-    # controle, saine a sa derniere mesure), 'ok'. Derniere mesure de chaque piste (Rep.State), comme le tableau
+    # jugee), 'bad' (rc10 : illisible, ou contenu different de l image), 'weak' (critique, ou encore faible a la fin :
+    # Rep.Weak, comme le verdict), 'watch' (a surveiller), 'rew' (reecrite par le controle, saine a sa derniere mesure),
+    # 'ok'. Derniere mesure de chaque piste (Rep.State), comme le tableau
     $m = @{}
     if (-not $rep -or -not $rep.State) { return $m }
+    $wk = @{}; foreach ($k in @($rep.Weak)) { if ($k) { $wk[[string]$k] = $true } }
     foreach ($k in @($rep.State.Keys)) {
         $s = $rep.State[$k]
         if (-not $s) { continue }
         $ign = [bool]($rep.Ignore -and $rep.Ignore.ContainsKey($k))
         if ($ign -or ($s.Unjudged -and -not $s.Bad -and [int]$s.Level -lt 1)) { $m[[string]$k] = 'skip' }
-        elseif ($s.Bad -or [int]$s.Level -ge 2) { $m[[string]$k] = 'weak' }
+        elseif ($s.Bad -or [string]$s.Content -ceq 'diff') { $m[[string]$k] = 'bad' }
+        elseif ([int]$s.Level -ge 2 -or $wk.ContainsKey([string]$k)) { $m[[string]$k] = 'weak' }
         elseif ([int]$s.Level -eq 1) { $m[[string]$k] = 'watch' }
         elseif ($rep.Rewrites -and $rep.Rewrites.ContainsKey($k)) { $m[[string]$k] = 'rew' }
         else { $m[[string]$k] = 'ok' }
@@ -35520,6 +35741,13 @@ function Start-ContentMeasure($chk) {
     Start-CalibWarmup      # prechauffage du lecteur s il y a lieu, puis premiere passe (New-CalibPass, stade 'content')
 }
 
+function Format-ContentKGuess([double]$k) {
+    # 12.12 rc10 : facteur estime d une tete dont l optimum est au-dessus des niveaux mesures, pour la ligne de la 4e
+    # passe : « k ≈ 1,23 » ; au-dela de 3 (marge presque plate : le sommet extrapole n a pas de sens), « k au-delà de 3 »
+    if ([double]::IsNaN($k) -or [double]::IsInfinity($k) -or $k -gt 3.0) { return (T 'k au-delà de 3') }
+    return ((T 'k ≈ {0}') -f (Format-UiNum $k '0.00'))
+}
+
 function New-ContentPass {
     # Passe suivante de la mesure (New-CalibPass au stade 'content', apres le prechauffage ou la passe precedente) : file des
     # commandes, tete 0 puis tete 1 comme l ecriture lente (cylindres de la passe dans le plan, sans les pistes exclues
@@ -35707,14 +35935,14 @@ function Invoke-ContentAnalysis {
             if ($hs.Count -ge 2) {
                 $hp = [int[]]@($hs | Where-Object { -not [double]::IsNaN([double]$nf.K[$_]) }); $hn = [int[]]@($hs | Where-Object { [double]::IsNaN([double]$nf.K[$_]) })
                 if ($hp.Count -eq 0) { Append-Log ((T "Mesure sur l'image : marge sans sommet dans les niveaux mesurés (têtes {0} et {1}) : 4e passe aux niveaux 1,6 et 1 (environ {2} min de plus).") -f "$($hn[0])", "$($hn[1])", "$m4") }
-                elseif ($hn.Count -eq 0) { Append-Log ((T "Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : k ≈ {1} ; tête {2} : k ≈ {3}) : 4e passe aux niveaux 1,6 et 1 (environ {4} min de plus).") -f "$($hp[0])", (Format-UiNum ([double]$nf.K[$hp[0]]) '0.00'), "$($hp[1])", (Format-UiNum ([double]$nf.K[$hp[1]]) '0.00'), "$m4") }
-                else { Append-Log ((T "Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : k ≈ {1}) et marge sans sommet (tête {2}) : 4e passe aux niveaux 1,6 et 1 (environ {3} min de plus).") -f "$($hp[0])", (Format-UiNum ([double]$nf.K[$hp[0]]) '0.00'), "$($hn[0])", "$m4") }
+                elseif ($hn.Count -eq 0) { Append-Log ((T "Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : {1} ; tête {2} : {3}) : 4e passe aux niveaux 1,6 et 1 (environ {4} min de plus).") -f "$($hp[0])", (Format-ContentKGuess ([double]$nf.K[$hp[0]])), "$($hp[1])", (Format-ContentKGuess ([double]$nf.K[$hp[1]])), "$m4") }
+                else { Append-Log ((T "Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : {1}) et marge sans sommet (tête {2}) : 4e passe aux niveaux 1,6 et 1 (environ {3} min de plus).") -f "$($hp[0])", (Format-ContentKGuess ([double]$nf.K[$hp[0]])), "$($hn[0])", "$m4") }
             }
             else {
                 foreach ($h in $hs) {
                     $kh = [double]$nf.K[$h]
                     if ([double]::IsNaN($kh)) { Append-Log ((T "Mesure sur l'image : marge sans sommet dans les niveaux mesurés (tête {0}) : 4e passe aux niveaux 1,6 et 1 (environ {1} min de plus).") -f "$h", "$m4") }
-                    else { Append-Log ((T "Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : k ≈ {1}) : 4e passe aux niveaux 1,6 et 1 (environ {2} min de plus).") -f "$h", (Format-UiNum $kh '0.00'), "$m4") }
+                    else { Append-Log ((T "Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : {1}) : 4e passe aux niveaux 1,6 et 1 (environ {2} min de plus).") -f "$h", (Format-ContentKGuess $kh), "$m4") }
                 }
             }
             New-ContentPass
@@ -38846,12 +39074,25 @@ $lblWrHint = New-Object System.Windows.Forms.Label
 $lblWrHint.Name = 'lblWrHint'; $lblWrHint.Location = '446,436'; $lblWrHint.Size = '378,42'; $lblWrHint.TextAlign = 'MiddleLeft'; $lblWrHint.UseMnemonic = $false; $lblWrHint.AutoEllipsis = $true
 
 # --- Ecriture en cours ---------------------------------------------------------------------------------------------------
+# rc10 : une etiquette par ligne de « Ce qui va se passer » ($script:WrStepLabels : etat de chaque etape, Update-WrRunView,
+# 147), le detail de l etape en cours sous elle ($lblWrRunText), puis la barre et la duree ; positions et hauteur du cadre
+# posees a chaque mise a jour
 $pnlWrRun = New-WrBox '12,108' '812,150' ([System.Drawing.Color]::White)
 $pnlWrRun.Name = 'pnlWrRun'
 $lblWrRunHead = New-WrLabel (T 'Écriture en cours') '12,10' $script:WrFontCard
 $lblWrRunHead.ForeColor = $script:Theme.Accent2
+$script:WrFontStep = New-Object System.Drawing.Font('Segoe UI Semibold', 9)
+$script:WrFontStepN = New-Object System.Drawing.Font('Segoe UI', 9)
+$script:WrStepLabels = @()
+for ($i = 0; $i -lt 10; $i++) {
+    $l = New-Object System.Windows.Forms.Label
+    $l.Location = New-Object System.Drawing.Point(16, (40 + 20 * $i)); $l.Size = '782,20'; $l.AutoEllipsis = $true; $l.UseMnemonic = $false; $l.Visible = $false
+    $l.Font = $script:WrFontStepN
+    $pnlWrRun.Controls.Add($l); $script:WrStepLabels += $l
+}
 $lblWrRunText = New-Object System.Windows.Forms.Label
-$lblWrRunText.Location = '14,42'; $lblWrRunText.Size = '784,40'; $lblWrRunText.UseMnemonic = $false; $lblWrRunText.AutoEllipsis = $true
+$lblWrRunText.Location = '40,60'; $lblWrRunText.Size = '758,20'; $lblWrRunText.UseMnemonic = $false; $lblWrRunText.AutoEllipsis = $true
+$lblWrRunText.ForeColor = $script:Theme.Muted; $lblWrRunText.Font = $script:WrFontStepN
 $pbWrRun = New-Object System.Windows.Forms.ProgressBar
 $pbWrRun.Location = '14,86'; $pbWrRun.Size = '784,20'; $pbWrRun.Minimum = $pbWCal.Minimum; $pbWrRun.Maximum = $pbWCal.Maximum
 $lblWrRunTime = New-WrLabel '' '14,116'
@@ -38899,8 +39140,9 @@ $btnWrDetail.Name = 'btnWrDetail'; $btnWrDetail.Text = (T 'Détail par piste'); 
 $btnWrDetail.Add_Click({ Show-Tab $tabAl; Update-NavRail })
 $btnWrExport = New-Object System.Windows.Forms.Button
 $btnWrExport.Name = 'btnWrExport'; $btnWrExport.Text = (T 'Exporter le rapport'); $btnWrExport.Location = '452,408'; $btnWrExport.Size = '180,46'
-$btnWrExport.Add_Click({ if ($btnAlExport.Enabled) { $btnAlExport.PerformClick() } })
-$tip.SetToolTip($btnWrExport, (T 'Enregistre le tableau des pistes du contrôle (bouton « Exporter le tableau » de « Qualité & alignement »).'))
+# rc10 : la fonction elle-meme (la rc9 cliquait le bouton de l onglet Qualite, sans effet quand cet onglet n est pas affiche)
+$btnWrExport.Add_Click({ [void](Export-WrReport) })
+$tip.SetToolTip($btnWrExport, (T 'Enregistre le journal et le tableau des pistes du contrôle (gw-log-… .txt et gw-qualite-… .csv, même date et heure), dans le dossier choisi.'))
 $btnWrLib = New-Object System.Windows.Forms.Button
 $btnWrLib.Name = 'btnWrLib'; $btnWrLib.Text = (T 'Bibliothèque'); $btnWrLib.Location = '664,408'; $btnWrLib.Size = '160,46'
 $btnWrLib.Add_Click({ Show-NavPage 'Lib' -Entry })

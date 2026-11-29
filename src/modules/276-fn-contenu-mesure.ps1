@@ -309,6 +309,13 @@ function Start-ContentMeasure($chk) {
     Start-CalibWarmup      # prechauffage du lecteur s il y a lieu, puis premiere passe (New-CalibPass, stade 'content')
 }
 
+function Format-ContentKGuess([double]$k) {
+    # 12.12 rc10 : facteur estime d une tete dont l optimum est au-dessus des niveaux mesures, pour la ligne de la 4e
+    # passe : « k ≈ 1,23 » ; au-dela de 3 (marge presque plate : le sommet extrapole n a pas de sens), « k au-delà de 3 »
+    if ([double]::IsNaN($k) -or [double]::IsInfinity($k) -or $k -gt 3.0) { return (T 'k au-delà de 3') }
+    return ((T 'k ≈ {0}') -f (Format-UiNum $k '0.00'))
+}
+
 function New-ContentPass {
     # Passe suivante de la mesure (New-CalibPass au stade 'content', apres le prechauffage ou la passe precedente) : file des
     # commandes, tete 0 puis tete 1 comme l ecriture lente (cylindres de la passe dans le plan, sans les pistes exclues
@@ -496,14 +503,14 @@ function Invoke-ContentAnalysis {
             if ($hs.Count -ge 2) {
                 $hp = [int[]]@($hs | Where-Object { -not [double]::IsNaN([double]$nf.K[$_]) }); $hn = [int[]]@($hs | Where-Object { [double]::IsNaN([double]$nf.K[$_]) })
                 if ($hp.Count -eq 0) { Append-Log ((T "Mesure sur l'image : marge sans sommet dans les niveaux mesurés (têtes {0} et {1}) : 4e passe aux niveaux 1,6 et 1 (environ {2} min de plus).") -f "$($hn[0])", "$($hn[1])", "$m4") }
-                elseif ($hn.Count -eq 0) { Append-Log ((T "Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : k ≈ {1} ; tête {2} : k ≈ {3}) : 4e passe aux niveaux 1,6 et 1 (environ {4} min de plus).") -f "$($hp[0])", (Format-UiNum ([double]$nf.K[$hp[0]]) '0.00'), "$($hp[1])", (Format-UiNum ([double]$nf.K[$hp[1]]) '0.00'), "$m4") }
-                else { Append-Log ((T "Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : k ≈ {1}) et marge sans sommet (tête {2}) : 4e passe aux niveaux 1,6 et 1 (environ {3} min de plus).") -f "$($hp[0])", (Format-UiNum ([double]$nf.K[$hp[0]]) '0.00'), "$($hn[0])", "$m4") }
+                elseif ($hn.Count -eq 0) { Append-Log ((T "Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : {1} ; tête {2} : {3}) : 4e passe aux niveaux 1,6 et 1 (environ {4} min de plus).") -f "$($hp[0])", (Format-ContentKGuess ([double]$nf.K[$hp[0]])), "$($hp[1])", (Format-ContentKGuess ([double]$nf.K[$hp[1]])), "$m4") }
+                else { Append-Log ((T "Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : {1}) et marge sans sommet (tête {2}) : 4e passe aux niveaux 1,6 et 1 (environ {3} min de plus).") -f "$($hp[0])", (Format-ContentKGuess ([double]$nf.K[$hp[0]])), "$($hn[0])", "$m4") }
             }
             else {
                 foreach ($h in $hs) {
                     $kh = [double]$nf.K[$h]
                     if ([double]::IsNaN($kh)) { Append-Log ((T "Mesure sur l'image : marge sans sommet dans les niveaux mesurés (tête {0}) : 4e passe aux niveaux 1,6 et 1 (environ {1} min de plus).") -f "$h", "$m4") }
-                    else { Append-Log ((T "Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : k ≈ {1}) : 4e passe aux niveaux 1,6 et 1 (environ {2} min de plus).") -f "$h", (Format-UiNum $kh '0.00'), "$m4") }
+                    else { Append-Log ((T "Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : {1}) : 4e passe aux niveaux 1,6 et 1 (environ {2} min de plus).") -f "$h", (Format-ContentKGuess $kh), "$m4") }
                 }
             }
             New-ContentPass

@@ -241,7 +241,7 @@ function Get-WriteVerifyPlan($cp = $null, $ctp = $null) {
     # controle de toutes les pistes, dont toutes les pistes ecrites sont « sures ») : le controle compare chaque piste
     # relue a l image et reecrit celles qui different, la verification de gw ferait double emploi : --no-verify, et pas
     # de --retries (gw ne reecrit une piste que sur un echec de sa verification), pour l ecriture comme pour les
-    # reecritures du controle (Rep.Base, 170). Sinon (ecriture rapide, haute densite, restauration, controle non
+    # reecritures du controle (Rep.Base, 170 ; rc10 : celles d une piste dont le contenu differe aussi). Sinon (ecriture rapide, haute densite, restauration, controle non
     # demande ou non applicable, image dont une piste n est pas sure, comparaison en defaut pendant la seance) : case
     # « Sans verification » et champ « Essais », comme en 12.10 (--no-verify si elle est cochee, --retries toujours).
     # Sans $ctp (onglet sans image, ecriture refusee) : case et champ seuls. Args : options de gw write, a leur place de
@@ -255,19 +255,6 @@ function Get-WriteVerifyPlan($cp = $null, $ctp = $null) {
     if ($r.NoVerify) { $r.Args += '--no-verify' }
     if (-not $by) { $r.Args += "--retries=$($numWRetries.Value)" }
     return $r
-}
-
-function Get-GwVerifyBase($base, [int]$retries) {
-    # 12.12 rc9 : options d une reecriture du controle faite avec la verification de gw (passe qui porte une piste dont
-    # le contenu differe de l image : Invoke-WriteCheckAnalysis, 170), tirees de la base de l ecriture : --no-verify
-    # retire ; --retries garde s il y est, sinon pose a sa place avec $retries (champ « Essais », Rep.GwRetries)
-    $has = (@(@($base) | Where-Object { "$_" -like '--retries=*' }).Count -gt 0)
-    $out = @()
-    foreach ($a in @($base)) {
-        if ("$a" -ceq '--no-verify') { if (-not $has) { $out += "--retries=$retries"; $has = $true }; continue }
-        $out += $a
-    }
-    return $out
 }
 
 function Get-WriteZonePlan([bool]$xfer, $cp, [int]$passes) {
@@ -294,14 +281,14 @@ function Get-WriteVerifyText($vp, [string]$kind) {
         return (T 'vérification gw, sans nouvel essai')
     }
     if ($kind -eq 'log') {
-        if ($vp.ByCheck) { return (T "Vérification du contenu par l'application : chaque piste relue par le contrôle est comparée à l'image ; une piste différente est réécrite avec la vérification de gw, qui tranche. L'écriture elle-même se fait sans la vérification de gw (--no-verify), qui ferait double emploi.") }
+        if ($vp.ByCheck) { return (T "Vérification du contenu par l'application : chaque piste relue par le contrôle est comparée à l'image ; une piste différente est réécrite, puis relue et comparée de nouveau ; encore différente après la dernière passe, elle est déclarée illisible. gw ne vérifie pas l'écriture (--no-verify) : sa vérification, qui réessaie jusqu'à une lecture réussie, accepterait une piste qui ne se relit pas de façon fiable.") }
         return ''
     }
     if ($kind -eq 'tipn') {
-        if ($vp.ByCheck) { return (T "Pour cette écriture : essais de gw quand le contrôle réécrit, avec la vérification de gw, une piste dont le contenu diffère de l'image.") }
+        if ($vp.ByCheck) { return (T "Sans objet pour cette écriture : gw ne vérifie pas, le contrôle réécrit lui-même les pistes dont le contenu diffère de l'image.") }
         return (T '--retries : nombre de réécritures d''une piste dont la vérification échoue.')
     }
-    if ($vp.ByCheck) { return (T "Sans objet pour cette écriture : le contrôle de toutes les pistes compare le contenu de chaque piste à l'image ; la vérification de gw ne sert qu'à réécrire une piste qui diffère.") }
+    if ($vp.ByCheck) { return (T "Sans objet pour cette écriture : le contrôle de toutes les pistes compare le contenu de chaque piste à l'image et réécrit celles qui diffèrent.") }
     return (T '--no-verify : DÉCONSEILLÉ. Supprime la relecture de contrôle de chaque piste.')
 }
 
@@ -545,7 +532,6 @@ function Start-ImageWrite([switch]$NoWarmup) {
         $readOpts = @(Get-DriveReadArgs)
         New-WriteCheck $base $txtWFile.Text $userTs ([int]$numWRepair.Value) $readOpts $headPc $emCheck
         $script:Rep.ByContent = [bool]$vp.ByCheck          # 12.12 rc9 : ecriture sans la verification de gw (170)
-        $script:Rep.GwRetries = [int]$vp.Retries           # essais de gw d une passe reecrite avec sa verification (Get-GwVerifyBase)
         # 12.10 : ecriture pour un lecteur cible : le controle relit avec le lecteur qui a ecrit (pas de relecture par la
         # cible) ; reecritures gardees (les pistes faibles pour la source le sont tres probablement pour la cible) ; verdict
         # complete par Complete-WriteCheck (170)
@@ -641,7 +627,8 @@ function Set-WritePreset([string]$mode, [string]$path, [string]$source = '', [sw
     # avant d ecrire » ; 12.8.2 : haute frequence en double densite, pre-effacement en haute densite), effacement des
     # pistes vides, verification gw, 10 essais, precomp transmise. Rapide : une commande pour les deux tetes, sans controle complet.
     # Lente : tete 0 puis tete 1 (profils par tete), controle de toutes les pistes, 3 passes de reecriture, verification gw
-    # gardee (12.11 rc4 : R9 retire). Les options
+    # gardee (12.11 rc4 : R9 retire ; 12.12 rc9 : remplacee par celle du contenu quand elle s applique, Get-WriteVerifyPlan,
+    # ce que dit la ligne de journal). Les options
     # de lecteur (flippy, densel, fake index, diskdefs, secteurs durs, TG43) decrivent le materiel : conservees, comme
     # les elements step, h0.off, h1.off et hswap du champ Pistes (seuls c= et h= sont retires : image entiere).
     # Format : ADF -> amiga.amigados, ou amiga.amigados_hd d apres la taille ; image secteur brute (IMG, IMA, ST, DSK
@@ -676,7 +663,7 @@ function Set-WritePreset([string]$mode, [string]$path, [string]$source = '', [sw
     $chkWSlow.Checked = ($mode -eq 'slow')
     if ($mode -eq 'slow') {
         $chkWPostCheck.Checked = $true; $numWRepair.Value = 3
-        if (-not $Quiet) { Append-Log (T "Écriture lente : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, vérification gw, 10 essais, tête 0 puis tête 1, contrôle de toutes les pistes, 3 passes de réécriture.") }
+        if (-not $Quiet) { Append-Log (T "Écriture lente : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, tête 0 puis tête 1, contrôle de toutes les pistes, 3 passes de réécriture ; vérification du contenu par l'application quand elle s'applique, sinon vérification gw, 10 essais.") }
     } else {
         $chkWPostCheck.Checked = $false
         if (-not $Quiet) { Append-Log (T "Écriture rapide : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, vérification gw, 10 essais, les deux têtes ensemble, sans contrôle complet des pistes.") }

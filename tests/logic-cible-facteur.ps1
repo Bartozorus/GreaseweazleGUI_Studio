@@ -312,9 +312,11 @@ $scH = @{ Id = 'H1'; T = 'lente, facteur de marque 1,25, hswap'; Fn = 'tab'; Do 
 # avec le controle de toutes les pistes sur l image ADF (A1 a A4, A6 ; B1, B3, B4) : commandes gw write et base du
 # controle avec --no-verify, sans --retries (T), et une ligne « Verification du contenu par l application : ... » au
 # journal (J) ; ecriture rapide (A5, B2) inchangee
+# 12.12 rc10 (adapte a dessein, la comparaison decide seule) : texte de cette ligne de journal (A1 a A4, A6) ; releves
+# compares ligne a ligne avec la rc9 (-Before) : aucune autre ligne ni commande ne change
 $fkRef = @{
-    A1 = '49da47cc2c13219f/a1769dab77c6c581'; A2 = 'fb5bd7ff478f9c7c/d06e9cb62e73c254'; A3 = '395461e032852bbd/ee5ad8e8a58ce83e'; A4 = 'a56f0dab51b8190f/cc0d72af2cbfde4b'
-    A5 = '2c1217c5a7aaaf6f/dbd4f275b33fea04'; A6 = '49da47cc2c13219f/a1769dab77c6c581'
+    A1 = '49da47cc2c13219f/d80cbb8fc5427711'; A2 = 'fb5bd7ff478f9c7c/3212651c86ccfb22'; A3 = '395461e032852bbd/eac0a58eced17aef'; A4 = 'a56f0dab51b8190f/685be1b930145a2d'
+    A5 = '2c1217c5a7aaaf6f/dbd4f275b33fea04'; A6 = '49da47cc2c13219f/d80cbb8fc5427711'
     B1 = 'cfe5c21e858255c1'; B2 = '137929dfbaab410b'; B3 = 'cfe5c21e858255c1'; B4 = 'cfe5c21e858255c1'
 }
 

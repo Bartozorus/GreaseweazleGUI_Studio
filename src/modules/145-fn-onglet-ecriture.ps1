@@ -150,12 +150,14 @@ function Get-WritePlan {
     $wh = Get-WriteHeads $img $userTs $slow ([bool]$chkWEraseEmpty.Checked)
     if ($wh.Err) { $r.Refuse = ([string]$wh.Err).Replace("`n", ' '); return $r }
     $sg = New-Object System.Collections.ArrayList
-    [void]$sg.Add(@{ T = (Get-WriteSourceText); Crit = $false })
+    # 12.12 rc10 : chaque segment porte sa cle (K) et, pour une etape qui n aura pas lieu, Skip : le suivi de l ecriture
+    # de la page « Ecrire » (147) reprend ces lignes avec l etat de chaque etape
+    [void]$sg.Add(@{ T = (Get-WriteSourceText); Crit = $false; K = 'src' })
     # Effacement. 12.11 (L10, revue J) : effacement haute frequence sans piste a effacer (champ Pistes hors des pistes de
     # l image) : aucune commande gw erase ni --pre-erase (Start-ImageWrite, New-HfreqEraseCmds), « sans effacement »
     $ep = Get-WriteErasePlan $img $fmt $userTs ([int[]]@($wh.Heads)) ([bool]$chkWPreErase.Checked)
     $et = if ($ep.Mode -eq 'hfreq' -and @($ep.EraseKeys).Count -gt 0) { (T 'effacement haute fréquence des pistes') } elseif ($ep.Mode -eq 'pre') { (T 'pré-effacement de chaque piste') } else { (T 'sans effacement') }
-    [void]$sg.Add(@{ T = $et; Crit = $false })
+    [void]$sg.Add(@{ T = $et; Crit = $false; K = 'erase'; Skip = (-not ($ep.Mode -eq 'hfreq' -and @($ep.EraseKeys).Count -gt 0) -and $ep.Mode -ne 'pre') })
     # Mesure de la disquette : omise quand aucune n est demandee. Forme courte d un segment critique (S, sans sa raison) :
     # employee par la coupe quand les segments critiques ne tiennent pas entiers (Show-WritePlan)
     $mt = ''; $mc = $true; $ms = ''; $nw = ''
@@ -181,15 +183,15 @@ function Get-WritePlan {
         }
     }
     if ($nw) { $mt = (T 'sans mesure de la disquette ({0})') -f "$nw"; $ms = (T 'sans mesure de la disquette') }
-    if ($mt) { [void]$sg.Add(@{ T = $mt; Crit = $mc; S = $ms }) }
+    if ($mt) { [void]$sg.Add(@{ T = $mt; Crit = $mc; S = $ms; K = 'measure'; Skip = [bool]$nw }) }
     # 12.11 (version finale, R12) : facteur de la marque disperse (Get-WriteFactorAdvice, 140 : memes gardes, memes mesures
     # et meme consigne que la ligne de journal de l ecriture) ; segment critique, forme courte sans les valeurs
     $fa = Get-WriteFactorAdvice $img $fmt $slow
-    if ($fa) { [void]$sg.Add(@{ T = [string]$fa.Seg; Crit = $true; S = [string]$fa.Short }); $r.Spread = [string]$fa.Line }
+    if ($fa) { [void]$sg.Add(@{ T = [string]$fa.Seg; Crit = $true; S = [string]$fa.Short; K = 'factor' }); $r.Spread = [string]$fa.Line }
     # Tetes
     $hs = @($wh.Gw)
     $ht = if ($hs.Count -eq 1) { (T 'écriture de la tête {0} seule') -f "$($hs[0])" } elseif ($hs.Count -ge 2 -and -not $slow) { (T 'écriture des deux têtes ensemble') } elseif ($hs.Count -ge 2) { (T 'écriture tête 0 puis tête 1') } else { '' }
-    if ($ht) { [void]$sg.Add(@{ T = $ht; Crit = $false }) }
+    if ($ht) { [void]$sg.Add(@{ T = $ht; Crit = $false; K = 'heads' }) }
     # Controle : profils transmis par Start-ImageWrite (avant le facteur), pour la courbe adaptee qui l impose ; drapeau
     # de la calibration rapide qui precede (LevelPostForce), lu comme Start-ImageWrite le lit
     $sp = Get-WriteSpecPlan $img $fmt $slow (Get-ImageEncoding $img $fmt)
@@ -204,10 +206,10 @@ function Get-WritePlan {
     $fresh = ($lp -and @('quick', 'complete') -contains [string]$lp.Kind)
     $cp = if ($fresh) { Get-WriteCheckPlan $img $fmt $slow $wh.Heads @{ 0 = $null; 1 = $null } $null $false } else { Get-WriteCheckPlan $img $fmt $slow $wh.Heads $hr $p0 ([bool]$script:LevelPostForce) }
     $rep = [int]$numWRepair.Value
-    if ($cp.Blocker) { [void]$sg.Add(@{ T = ((T 'contrôle de toutes les pistes non applicable ({0})') -f "$($cp.Blocker)"); Crit = $true; S = (T 'contrôle de toutes les pistes non applicable') }) }
-    elseif ($cp.Forced -and -not $chkWPostCheck.Checked) { [void]$sg.Add(@{ T = $(if ($rep -gt 0) { (T 'contrôle de toutes les pistes imposé par la courbe adaptée à cette disquette, {0} passe(s) de réécriture au plus') -f "$rep" } else { (T 'contrôle de toutes les pistes imposé par la courbe adaptée à cette disquette, sans réécriture') }); Crit = $true; S = (T 'contrôle de toutes les pistes imposé') }) }
-    elseif ($cp.Post) { [void]$sg.Add(@{ T = $(if ($rep -gt 0) { (T 'contrôle de toutes les pistes, {0} passe(s) de réécriture au plus') -f "$rep" } else { (T 'contrôle de toutes les pistes, sans réécriture') }); Crit = $false }) }
-    else { [void]$sg.Add(@{ T = (T 'contrôle complet non demandé'); Crit = $false }) }
+    if ($cp.Blocker) { [void]$sg.Add(@{ T = ((T 'contrôle de toutes les pistes non applicable ({0})') -f "$($cp.Blocker)"); Crit = $true; S = (T 'contrôle de toutes les pistes non applicable'); K = 'check'; Skip = $true }) }
+    elseif ($cp.Forced -and -not $chkWPostCheck.Checked) { [void]$sg.Add(@{ T = $(if ($rep -gt 0) { (T 'contrôle de toutes les pistes imposé par la courbe adaptée à cette disquette, {0} passe(s) de réécriture au plus') -f "$rep" } else { (T 'contrôle de toutes les pistes imposé par la courbe adaptée à cette disquette, sans réécriture') }); Crit = $true; S = (T 'contrôle de toutes les pistes imposé'); K = 'check' }) }
+    elseif ($cp.Post) { [void]$sg.Add(@{ T = $(if ($rep -gt 0) { (T 'contrôle de toutes les pistes, {0} passe(s) de réécriture au plus') -f "$rep" } else { (T 'contrôle de toutes les pistes, sans réécriture') }); Crit = $false; K = 'check' }) }
+    else { [void]$sg.Add(@{ T = (T 'contrôle complet non demandé'); Crit = $false; K = 'check'; Skip = $true }) }
     # 12.11 rc4 (R9) : verification de gw (Get-WriteVerifyPlan, sur le meme controle $cp : celle de Start-ImageWrite), apres
     # le segment du controle : si la phrase ne tient pas, la coupe le retire avant lui. Plan garde ($r.Verify) : etat et
     # infobulle de la case « Sans verification » et du champ « Essais » (Update-WVerifyUi)
@@ -216,30 +218,33 @@ function Get-WritePlan {
     $r.Verify = Get-WriteVerifyPlan $cp (Get-WriteContentPlan $img $slow $cp ([string]$ep.Check) $userTs (@(Get-CommonArgs) + @(Get-WriteFormatArgs)))
     # Image flux ecrite telle quelle (Test-RawFluxWrite, 140) : gw ne verifie que les pistes MasterTrack (tools/write.py),
     # jamais un flux brut, quels que soient la case « Sans verification » et le champ « Essais » : la ligne le dit
-    $vseg = if (-not $r.Verify.NoVerify -and (Test-RawFluxWrite $img $fmt)) { (T 'sans vérification gw (image flux écrite telle quelle)') } else { Get-WriteVerifyText $r.Verify 'seg' }
-    [void]$sg.Add(@{ T = $vseg; Crit = $false })
+    $vraw = (-not $r.Verify.NoVerify -and (Test-RawFluxWrite $img $fmt))
+    $vseg = if ($vraw) { (T 'sans vérification gw (image flux écrite telle quelle)') } else { Get-WriteVerifyText $r.Verify 'seg' }
+    # rc10 : verification faite au controle (contenu compare par l application) ou pendant l ecriture (gw) ; sans objet
+    # sans aucune des deux
+    [void]$sg.Add(@{ T = $vseg; Crit = $false; K = 'verify'; Skip = ($vraw -or ([bool]$r.Verify.NoVerify -and -not [bool]$r.Verify.ByCheck)); Tie = $(if ($r.Verify.ByCheck) { 'check' } else { 'heads' }) })
     # Lecteur cible : courbes croisees ecrites (texte du journal de Start-ImageWrite), ou sans effet (meme texte). 12.11
     # (rc2) : avec la courbe propre du lecteur qui ecrit (Xfer, Get-TargetWriteInfo) : courbe de cette disquette x facteur
     # par cylindre de la calibration croisee (Get-TargetTransferPlan) ; sans elle, texte de la rc1. Segment critique (la
     # courbe ecrite n est pas celle du lecteur qui ecrit) : jamais retire par la coupe, forme courte sans les lecteurs
-    if ($tw.Xfer) { [void]$sg.Add(@{ T = ((T 'pour le lecteur cible {0} : courbe de cette disquette × facteur par cylindre de la calibration croisée {1} → {0}') -f "$($tw.Tgt)", "$($tw.Src)"); Crit = $true; S = ((T 'pour le lecteur cible {0} : facteur par cylindre de la calibration croisée') -f "$($tw.Tgt)") }) }
+    if ($tw.Xfer) { [void]$sg.Add(@{ T = ((T 'pour le lecteur cible {0} : courbe de cette disquette × facteur par cylindre de la calibration croisée {1} → {0}') -f "$($tw.Tgt)", "$($tw.Src)"); Crit = $true; S = ((T 'pour le lecteur cible {0} : facteur par cylindre de la calibration croisée') -f "$($tw.Tgt)"); K = 'target' }) }
     elseif ($tw.Applies -and $tw.ViewWhy) {
         # 12.11 rc2.1 (garde ; relecture : accord de « telle quelle » avec « courbes croisees ... par tete », Get-TargetCurvesText)
         $vt = if (@($tw.Curves | Where-Object { $_ }).Count -ge 2) { (T 'pour le lecteur cible {0} : {1} telles quelles, sans le facteur par cylindre ({2})') } else { (T 'pour le lecteur cible {0} : {1} telle quelle, sans le facteur par cylindre ({2})') }
-        [void]$sg.Add(@{ T = ($vt -f "$($tw.Tgt)", (Get-TargetCurvesText ([string]$tw.Src) ([string]$tw.Tgt) ([string]$tw.Fam) $tw.Curves), "$($tw.ViewWhy)"); Crit = $true; S = ((T 'pour le lecteur cible {0} : courbe croisée telle quelle') -f "$($tw.Tgt)") })
+        [void]$sg.Add(@{ T = ($vt -f "$($tw.Tgt)", (Get-TargetCurvesText ([string]$tw.Src) ([string]$tw.Tgt) ([string]$tw.Fam) $tw.Curves), "$($tw.ViewWhy)"); Crit = $true; S = ((T 'pour le lecteur cible {0} : courbe croisée telle quelle') -f "$($tw.Tgt)"); K = 'target' })
     }
-    elseif ($tw.Applies) { [void]$sg.Add(@{ T = ((T 'pour le lecteur cible {0} : {1}') -f "$($tw.Tgt)", (Get-TargetCurvesText ([string]$tw.Src) ([string]$tw.Tgt) ([string]$tw.Fam) $tw.Curves)); Crit = $false }) }
+    elseif ($tw.Applies) { [void]$sg.Add(@{ T = ((T 'pour le lecteur cible {0} : {1}') -f "$($tw.Tgt)", (Get-TargetCurvesText ([string]$tw.Src) ([string]$tw.Tgt) ([string]$tw.Fam) $tw.Curves)); Crit = $false; K = 'target' }) }
     elseif ($tw.Tgt -and $tw.Why) {
         $x = (T "Lecteur cible {0} sans effet sur cette écriture : {1}.") -f "$($tw.Tgt)", "$($tw.Why)"
         if ($x.EndsWith('.')) { $x = $x.Substring(0, $x.Length - 1) }
-        [void]$sg.Add(@{ T = ($x.Substring(0, 1).ToLower() + $x.Substring(1)); Crit = $true; S = ((T 'lecteur cible {0} sans effet') -f "$($tw.Tgt)") })
+        [void]$sg.Add(@{ T = ($x.Substring(0, 1).ToLower() + $x.Substring(1)); Crit = $true; S = ((T 'lecteur cible {0} sans effet') -f "$($tw.Tgt)"); K = 'target' })
     }
     # 12.11 rc7 (R16) : correction par zones au controle (Get-WriteZonePlan, 140, sur le meme controle $cp : celle de
     # Start-ImageWrite), apres le lecteur cible ; descriptif (retire par la coupe avant les segments critiques)
-    if ((Get-WriteZonePlan ([bool]$tw.Xfer) $cp $rep).On) { [void]$sg.Add(@{ T = (T "correction des zones écartées de l'attendu, d'après la relecture par le lecteur qui écrit"); Crit = $false }) }
+    if ((Get-WriteZonePlan ([bool]$tw.Xfer) $cp $rep).On) { [void]$sg.Add(@{ T = (T "correction des zones écartées de l'attendu, d'après la relecture par le lecteur qui écrit"); Crit = $false; K = 'zones' }) }
     # Options avancees modifiees (le lien les compte)
     $ch = @(Get-WriteAdvChanges)
-    if ($ch.Count -gt 0) { [void]$sg.Add(@{ T = ((T 'options avancées : {0}') -f ($ch -join ', ')); Crit = $false }) }
+    if ($ch.Count -gt 0) { [void]$sg.Add(@{ T = ((T 'options avancées : {0}') -f ($ch -join ', ')); Crit = $false; K = 'adv' }) }
     $r.Segs = @($sg)
     return $r
 }
@@ -394,14 +399,14 @@ function Update-WLevelSpreadTip([string]$line) {
 function Update-WVerifyUi($vp = $null) {
     # Case « Sans verification », libelle et champ « Essais » des options avancees, d apres la decision de l ecriture
     # (Get-WriteVerifyPlan, 140). 12.12 rc9 : quand la verification du contenu par l application remplace celle de gw
-    # (ByCheck) : case grisee, avec une infobulle qui le dit ; champ « Essais » et son libelle actifs (essais de gw de la
-    # passe qui reecrit une piste differente), infobulle accordee ; sinon actifs, infobulles de 520. Appel :
+    # (ByCheck) : case grisee, avec une infobulle qui le dit ; rc10 : champ « Essais » et son libelle grises aussi (les
+    # reecritures du controle se font sans la verification de gw), infobulle accordee ; sinon actifs, infobulles de 520. Appel :
     # Update-WritePlanUi ; affichage seulement
     if (-not $chkWNoVerify -or -not $numWRetries) { return }
     if ($null -eq $vp) { $vp = Get-WriteVerifyPlan }
     $on = -not [bool]$vp.ByCheck
     if ($chkWNoVerify -and [bool]$chkWNoVerify.Enabled -ne $on) { $chkWNoVerify.Enabled = $on }
-    foreach ($c in @($lblWRetries, $numWRetries)) { if ($c -and -not [bool]$c.Enabled) { $c.Enabled = $true } }
+    foreach ($c in @($lblWRetries, $numWRetries)) { if ($c -and [bool]$c.Enabled -ne $on) { $c.Enabled = $on } }
     $t = Get-WriteVerifyText $vp 'tip'
     if ([string]$tip.GetToolTip($chkWNoVerify) -cne $t) { $tip.SetToolTip($chkWNoVerify, $t) }
     $t = Get-WriteVerifyText $vp 'tipn'

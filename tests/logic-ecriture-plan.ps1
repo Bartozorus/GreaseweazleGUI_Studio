@@ -343,19 +343,21 @@ $scP2 = @(
 # S18, S28, W02, W03, W18 : commandes gw write et base du controle avec --no-verify, sans --retries (T) ; une ligne
 # « Verification du contenu par l application : ... » au journal (J). Releves compares avant et apres le lot : aucune
 # autre ligne ne change (hors ces options et cette ligne, les deux releves sont identiques)
+# 12.12 rc10 (adapte a dessein, la comparaison decide seule) : texte de cette ligne de journal (J) des memes scenarios ;
+# releves compares avant et apres : aucune autre ligne ne change, aucune commande non plus
 $plRef = @{
     S01 = 'e624a56728551b44/f6f818805418477f'; S02 = 'f40a6d209d3a2a39/e3b0c44298fc1c14'; S03 = '968e88fda3a51d8b/e3b0c44298fc1c14'; S04 = '23c1adced9b9ae13/e3b0c44298fc1c14'
-    S05 = '2cd3a03cd88b533c/5b814566e5ebaa3e'; S06 = 'f7728a08a4f467ef/bafd5731497abed4'; S07 = '4264e5a894649ae0/f04ebfa4c0808b08'; S08 = '968e88fda3a51d8b/84382efb09734831'
-    S09 = 'f40a6d209d3a2a39/e3b0c44298fc1c14'; S10 = 'da2ab98beb44b267/ff92a80a43c59a57'; S11 = 'b7bf5f6845004cfa/f42f0a5eafa1c47a'; S12 = '7b68ef52a893307b/e086a6737fbfc731'
-    S13 = '0ff1729b6eb66c48/a7bb4bdeb3cdc1cb'; S14 = 'f1ce6b44d56f0d8b/6ff328e433b75cae'; S15 = '4264e5a894649ae0/a7b4b0056a9d143b'; S16 = '6b8a641bfe821a31/d4d834aa61971a3f'
-    S17 = 'd27150aaff6556e3/b20e5e2c2b962b4d'; S18 = '91a7527881bf8cb8/825cdaa104ff4270'; S19 = '4512b35f0a0fe8ea/85f77b15dba62aee'; S20 = '6d55d92b00395b21/42f903eeeb3050be'
+    S05 = '2cd3a03cd88b533c/5b814566e5ebaa3e'; S06 = 'f7728a08a4f467ef/bafd5731497abed4'; S07 = '4264e5a894649ae0/afc57b4bfb294e70'; S08 = '968e88fda3a51d8b/84382efb09734831'
+    S09 = 'f40a6d209d3a2a39/e3b0c44298fc1c14'; S10 = 'da2ab98beb44b267/83b6b889443b5cdc'; S11 = 'b7bf5f6845004cfa/f42f0a5eafa1c47a'; S12 = '7b68ef52a893307b/e086a6737fbfc731'
+    S13 = '0ff1729b6eb66c48/a7bb4bdeb3cdc1cb'; S14 = 'f1ce6b44d56f0d8b/6ff328e433b75cae'; S15 = '4264e5a894649ae0/3130cbff5310df5e'; S16 = '6b8a641bfe821a31/949a9fde37376151'
+    S17 = 'd27150aaff6556e3/7df37206663639b7'; S18 = '91a7527881bf8cb8/0b2ff0eadb63a547'; S19 = '4512b35f0a0fe8ea/85f77b15dba62aee'; S20 = '6d55d92b00395b21/42f903eeeb3050be'
     S21 = '23c1adced9b9ae13/e3b0c44298fc1c14'; S22 = '2cd3a03cd88b533c/1a467b75756caa51'; S23 = '968e88fda3a51d8b/5b814566e5ebaa3e'; S24 = '4e59ff6e2740cda2/9878de4f89dfd731'
-    S25 = '063cf1106f68eb1e/80ef31cbde4c622b'; S26 = '2cd3a03cd88b533c/5b814566e5ebaa3e'; S27 = 'f7728a08a4f467ef/d879a545c51c9f65'; S28 = '4264e5a894649ae0/5e2da060ef7bc149'
-    W01 = '4e59ff6e2740cda2/d91545fc0d919c4c'; W02 = '4264e5a894649ae0/dc91fb96091c9252'; W03 = 'f837a40b96b449c3/6cbc3d2f24bf046a'; W04 = 'a450c9ef2015e382/82edac566160419d'
+    S25 = '063cf1106f68eb1e/80ef31cbde4c622b'; S26 = '2cd3a03cd88b533c/5b814566e5ebaa3e'; S27 = 'f7728a08a4f467ef/d879a545c51c9f65'; S28 = '4264e5a894649ae0/ab727ceb6d4a1e48'
+    W01 = '4e59ff6e2740cda2/d91545fc0d919c4c'; W02 = '4264e5a894649ae0/801c1e11130e95dc'; W03 = 'f837a40b96b449c3/0aa0e78ab8f3dfdd'; W04 = 'a450c9ef2015e382/82edac566160419d'
     W05 = '6a04d07d425ab285/8580e0c719eed7d4'; W06 = '6d55d92b00395b21/42f903eeeb3050be'; W07 = '6d55d92b00395b21/54ccdbaeb3d51156'; W08 = 'a44563feaafaef93/75c5cb21d5795c23'
     W09 = '987bf20fc91b5ea8/72a8a435aff7675d'; W10 = '2fa1cb915576554b/4cac8bbd5a99794b'; W11 = 'f0cb9b7c4d43e004/ab11bfe34801aca8'; W12 = 'c3f776a698bd39b8/45acba1492f3302e'
     W13 = 'a4536535963d9f2e/c6892cfe17a87002'; W14 = '05dbbd27c6d38abe/90659da571963047'; W15 = '9650771b5d762b87/441ec90c93b63b50'; W16 = 'e624a56728551b44/d91545fc0d919c4c'
-    W17 = '631ffd0518b95c25/e3b0c44298fc1c14'; W18 = '1cfe42640f288722/f57378d9b9f2c5c9'; W19 = '00c2c1d301a051bd/14c560e888fadc45'; W20 = '2c592b23d3f7552e/b1fcd512270daf7a'
+    W17 = '631ffd0518b95c25/e3b0c44298fc1c14'; W18 = '1cfe42640f288722/2af5cb3a6a6c2816'; W19 = '00c2c1d301a051bd/14c560e888fadc45'; W20 = '2c592b23d3f7552e/b1fcd512270daf7a'
     W21 = '6540067d6f40bfc7/3ced2d52945403b0'
     S29 = 'f7728a08a4f467ef/1668d9ade2f6b50f'; S30 = '6d55d92b00395b21/1f4b7b28e2112e12'; S31 = 'e165044055d3712d/49d2313f53684812'; S32 = '968e88fda3a51d8b/5b814566e5ebaa3e'
     W22 = 'f4bee6cfa440639f/75c5cb21d5795c23'; W23 = '9650771b5d762b87/d91545fc0d919c4c'; W24 = 'e6be3a723ef94bfe/e3b0c44298fc1c14'

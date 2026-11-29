@@ -153,12 +153,25 @@ $lblWrHint = New-Object System.Windows.Forms.Label
 $lblWrHint.Name = 'lblWrHint'; $lblWrHint.Location = '446,436'; $lblWrHint.Size = '378,42'; $lblWrHint.TextAlign = 'MiddleLeft'; $lblWrHint.UseMnemonic = $false; $lblWrHint.AutoEllipsis = $true
 
 # --- Ecriture en cours ---------------------------------------------------------------------------------------------------
+# rc10 : une etiquette par ligne de « Ce qui va se passer » ($script:WrStepLabels : etat de chaque etape, Update-WrRunView,
+# 147), le detail de l etape en cours sous elle ($lblWrRunText), puis la barre et la duree ; positions et hauteur du cadre
+# posees a chaque mise a jour
 $pnlWrRun = New-WrBox '12,108' '812,150' ([System.Drawing.Color]::White)
 $pnlWrRun.Name = 'pnlWrRun'
 $lblWrRunHead = New-WrLabel (T 'Écriture en cours') '12,10' $script:WrFontCard
 $lblWrRunHead.ForeColor = $script:Theme.Accent2
+$script:WrFontStep = New-Object System.Drawing.Font('Segoe UI Semibold', 9)
+$script:WrFontStepN = New-Object System.Drawing.Font('Segoe UI', 9)
+$script:WrStepLabels = @()
+for ($i = 0; $i -lt 10; $i++) {
+    $l = New-Object System.Windows.Forms.Label
+    $l.Location = New-Object System.Drawing.Point(16, (40 + 20 * $i)); $l.Size = '782,20'; $l.AutoEllipsis = $true; $l.UseMnemonic = $false; $l.Visible = $false
+    $l.Font = $script:WrFontStepN
+    $pnlWrRun.Controls.Add($l); $script:WrStepLabels += $l
+}
 $lblWrRunText = New-Object System.Windows.Forms.Label
-$lblWrRunText.Location = '14,42'; $lblWrRunText.Size = '784,40'; $lblWrRunText.UseMnemonic = $false; $lblWrRunText.AutoEllipsis = $true
+$lblWrRunText.Location = '40,60'; $lblWrRunText.Size = '758,20'; $lblWrRunText.UseMnemonic = $false; $lblWrRunText.AutoEllipsis = $true
+$lblWrRunText.ForeColor = $script:Theme.Muted; $lblWrRunText.Font = $script:WrFontStepN
 $pbWrRun = New-Object System.Windows.Forms.ProgressBar
 $pbWrRun.Location = '14,86'; $pbWrRun.Size = '784,20'; $pbWrRun.Minimum = $pbWCal.Minimum; $pbWrRun.Maximum = $pbWCal.Maximum
 $lblWrRunTime = New-WrLabel '' '14,116'
@@ -206,8 +219,9 @@ $btnWrDetail.Name = 'btnWrDetail'; $btnWrDetail.Text = (T 'Détail par piste'); 
 $btnWrDetail.Add_Click({ Show-Tab $tabAl; Update-NavRail })
 $btnWrExport = New-Object System.Windows.Forms.Button
 $btnWrExport.Name = 'btnWrExport'; $btnWrExport.Text = (T 'Exporter le rapport'); $btnWrExport.Location = '452,408'; $btnWrExport.Size = '180,46'
-$btnWrExport.Add_Click({ if ($btnAlExport.Enabled) { $btnAlExport.PerformClick() } })
-$tip.SetToolTip($btnWrExport, (T 'Enregistre le tableau des pistes du contrôle (bouton « Exporter le tableau » de « Qualité & alignement »).'))
+# rc10 : la fonction elle-meme (la rc9 cliquait le bouton de l onglet Qualite, sans effet quand cet onglet n est pas affiche)
+$btnWrExport.Add_Click({ [void](Export-WrReport) })
+$tip.SetToolTip($btnWrExport, (T 'Enregistre le journal et le tableau des pistes du contrôle (gw-log-… .txt et gw-qualite-… .csv, même date et heure), dans le dossier choisi.'))
 $btnWrLib = New-Object System.Windows.Forms.Button
 $btnWrLib.Name = 'btnWrLib'; $btnWrLib.Text = (T 'Bibliothèque'); $btnWrLib.Location = '664,408'; $btnWrLib.Size = '160,46'
 $btnWrLib.Add_Click({ Show-NavPage 'Lib' -Entry })

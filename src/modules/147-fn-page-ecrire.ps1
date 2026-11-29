@@ -9,6 +9,9 @@
 # Trois vues ($script:WrView) : 'form' (choix), 'run' (ecriture en cours : texte et barre de l onglet Ecriture recopies,
 # Update-WrRun au minuteur), 'result' (ecran de fin : verdict du controle de toutes les pistes, ou celui de gw seul pour
 # une ecriture sans controle, Get-WrResult).
+# rc10 : pendant l ecriture, les lignes de « Ce qui va se passer » restent affichees, chacune avec l etat de son etape
+# (New-WrSteps, Update-WrSteps, Get-WrStepView) ; « Exporter le rapport » enregistre le journal et le tableau des pistes
+# (Export-WrReport).
 
 function Get-WrTitle($sel) {
     # Titre de la page (bande de titre) : « Ecrire « titre », disque 1 sur 3 » ; numero sans total : « disque 2 »
@@ -192,16 +195,34 @@ function Get-WrModeMinutes([string]$mode) {
 function Get-WrPlanLines($p, [string]$mode) {
     # Lignes de « Ce qui va se passer » : refus seul (encre d erreur) ; sinon un segment du plan par ligne (majuscule, point
     # final ; segment critique a l encre d avertissement), la calibration automatique de la Bibliotheque en tete
-    # (Get-WrCalibNote), et le remplacement du contenu de la disquette en dernier. @( @{ T ; Ink } )
+    # (Get-WrCalibNote), et le remplacement du contenu de la disquette en dernier. @( @{ T ; Ink ; K ; Skip ; Tie } )
+    # rc10 : chaque ligne porte la cle de son segment (K, Get-WritePlan, 145 : 'calib', 'src', 'measure', 'factor', 'erase',
+    # 'heads', 'target', 'check', 'verify', 'zones', 'adv', 'replace' ; 'info' sans cle), Skip (etape sans objet) et Tie
+    # (verification : 'check', faite au controle, ou 'heads', par gw pendant l ecriture) ; les lignes suivent l ordre ou
+    # les etapes se font (Get-WrLineRank) : le suivi de l ecriture les reprend dans le meme ordre
     $out = [System.Collections.Generic.List[object]]::new()
     $cap = { param($s) $s = ([string]$s).Trim(); if ($s.Length -gt 0) { $s = $s.Substring(0, 1).ToUpper() + $s.Substring(1) }; if ($s -and -not $s.EndsWith('.')) { $s += '.' }; $s }
     if (-not $p) { return @() }
-    if ($p.Refuse) { $out.Add(@{ T = [string]$p.Refuse; Ink = 'err' }); return @($out) }
+    if ($p.Refuse) { $out.Add(@{ T = [string]$p.Refuse; Ink = 'err'; K = 'refuse'; Skip = $false; Tie = '' }); return @($out) }
     $cn = Get-WrCalibNote $mode
-    if ($cn) { $out.Add(@{ T = (& $cap $cn); Ink = 'warn' }) }
-    foreach ($s in @($p.Segs)) { if ($s -and [string]$s.T) { $out.Add(@{ T = (& $cap ([string]$s.T)); Ink = $(if ($s.Crit) { 'warn' } else { 'text' }) }) } }
-    $out.Add(@{ T = (T 'Tout ce que contient la disquette sera remplacé.'); Ink = 'text' })
-    return @($out)
+    if ($cn) { $out.Add(@{ T = (& $cap $cn); Ink = 'warn'; K = 'calib'; Skip = $false; Tie = '' }) }
+    foreach ($s in @($p.Segs)) { if ($s -and [string]$s.T) { $out.Add(@{ T = (& $cap ([string]$s.T)); Ink = $(if ($s.Crit) { 'warn' } else { 'text' }); K = $(if ($s.K) { [string]$s.K } else { 'info' }); Skip = [bool]$s.Skip; Tie = [string]$s.Tie }) } }
+    $out.Add(@{ T = (T 'Tout ce que contient la disquette sera remplacé.'); Ink = 'text'; K = 'replace'; Skip = $false; Tie = '' })
+    $sorted = [System.Collections.Generic.List[object]]::new()
+    for ($rk = 0; $rk -le 12; $rk++) { foreach ($x in $out) { if ((Get-WrLineRank $x) -eq $rk) { $sorted.Add($x) } } }
+    return @($sorted)
+}
+
+function Get-WrLineRank($l) {
+    # rc10 : rang d une ligne de « Ce qui va se passer » dans l ordre ou les etapes se font : calibration, image, mesure
+    # de la disquette (et son facteur), effacement, ecriture (et la verification de gw qu elle fait), lecteur cible,
+    # controle, verification du contenu, zones, options et autres lignes, remplacement du contenu
+    switch ([string]$l.K) {
+        'calib' { return 0 } 'src' { return 1 } 'measure' { return 2 } 'factor' { return 3 } 'erase' { return 4 } 'heads' { return 5 }
+        'verify' { if ([string]$l.Tie -ceq 'check') { return 9 } else { return 6 } }
+        'target' { return 7 } 'check' { return 8 } 'zones' { return 10 } 'replace' { return 12 }
+    }
+    return 11
 }
 
 function Start-WrWrite {
@@ -217,7 +238,10 @@ function Start-WrWrite {
     if ($p -and $p.Refuse) { return }
     $script:WrNote = ''
     $script:WriteProgLast = $null; $script:LibOpLast = $null
-    $script:WrRun = @{ Start = (Get-Date); Mode = [string]$script:WrMode; Sel = $s; Last = $script:LastCheck; Done = $false; Drive = [string]$cmbDrive.Text; Target = [string](Get-TargetDrive); Text0 = [string]$lblWCal.Text }
+    # rc10 : Steps, lignes du suivi (New-WrSteps : celles de « Ce qui va se passer ») ; Reach, rang de l etape la plus
+    # avancee vue (Update-WrSteps) ; VerT, resultat de la verification du contenu une fois faite
+    $script:WrRun = @{ Start = (Get-Date); Mode = [string]$script:WrMode; Sel = $s; Last = $script:LastCheck; Done = $false; Drive = [string]$cmbDrive.Text; Target = [string](Get-TargetDrive); Text0 = [string]$lblWCal.Text
+                       Steps = @(New-WrSteps $p ([string]$script:WrMode)); Reach = -1; VerT = '' }
     $script:WrView = 'run'
     Update-WrPage
     Start-UnattendedWrite
@@ -236,6 +260,7 @@ function Update-WrRun {
     # tourne, barre de l ecriture retiree) : ecran de fin (Get-WrResult), ou retour aux choix quand rien n a ete ecrit
     $r = $script:WrRun
     if (-not $r -or $r.Done) { return }
+    Update-WrSteps $r                                     # rc10 : etat des etapes, meme page non affichee
     if ($script:WrView -eq 'run' -and $tabs.SelectedTab -eq $tabWr) { Update-WrRunView }
     if ($script:OpOverride -and [string]$script:OpOverride.Kind -eq 'library') { return }
     if ($script:WriteProg -or -not (Test-OpIdle)) { return }
@@ -251,6 +276,149 @@ function Update-WrRun {
     $script:WrResult = $res
     $script:WrView = 'result'
     Update-WrPage
+}
+
+function New-WrSteps($p, [string]$mode) {
+    # rc10 (demande de l utilisateur du 29/11/2026) : lignes du suivi d une ecriture lancee de la page : celles de « Ce qui
+    # va se passer » (Get-WrPlanLines), dans le meme ordre, chacune avec son etat (State : 'todo', 'run', 'done', 'skip' ;
+    # Update-WrSteps) et ses textes pendant (RunT) et apres (DoneT) l etape ; lignes d information sans eux (texte du
+    # plan). Au plus autant de lignes que d etiquettes ($script:WrStepLabels, 522) : lignes d information retirees d abord
+    # (options, zones, facteur, image, remplacement), puis les dernieres
+    $out = [System.Collections.Generic.List[object]]::new()
+    foreach ($l in @(Get-WrPlanLines $p $mode)) {
+        $k = [string]$l.K
+        $s = @{ K = $k; T = [string]$l.T; Ink = [string]$l.Ink; Skip = [bool]$l.Skip; Tie = [string]$l.Tie; State = $(if ($l.Skip) { 'skip' } else { 'todo' }); RunT = ''; DoneT = '' }
+        switch ($k) {
+            'calib'   { $s.RunT = (T 'Calibration du lecteur…'); $s.DoneT = (T 'Lecteur calibré.') }
+            'measure' { $s.RunT = (T 'Mesure de la disquette…'); $s.DoneT = (T 'Disquette mesurée.') }
+            'erase'   { $s.RunT = (T 'Effacement des pistes…'); $s.DoneT = (T 'Pistes effacées.') }
+            'heads'   { $s.RunT = (T "Écriture de l'image…"); $s.DoneT = (T "Image écrite sur la disquette.") }
+            'check'   { $s.RunT = (T 'Relecture et contrôle de toutes les pistes…'); $s.DoneT = (T 'Toutes les pistes relues et contrôlées.') }
+            'verify'  { if ([string]$l.Tie -ceq 'check') { $s.RunT = (T "Comparaison du contenu à l'image…") } else { $s.RunT = (T 'Vérification de chaque piste par gw…'); $s.DoneT = (T 'Chaque piste vérifiée par gw.') } }
+        }
+        $out.Add($s)
+    }
+    $max = if ($script:WrStepLabels) { @($script:WrStepLabels).Count } else { 10 }
+    foreach ($drop in @('adv', 'zones', 'factor', 'src', 'replace', 'info')) {
+        for ($i = $out.Count - 1; $i -ge 0 -and $out.Count -gt $max; $i--) { if ([string]$out[$i].K -ceq $drop) { $out.RemoveAt($i) } }
+    }
+    while ($out.Count -gt $max) { $out.RemoveAt($out.Count - 1) }
+    return @($out)
+}
+
+function Get-WrPhase {
+    # rc10 : etape en cours d une ecriture lancee de la page, lue dans l etat de l application (affichage seulement : rien
+    # n est lance ni arrete) : @{ K ; Round ; Head }. K : 'calib' (calibration du lecteur, $script:Cal en mode complet),
+    # 'measure' (mesure de la disquette : Cal en mode 'content', sur l image, ou 'level', test rapide), 'check' (barre de
+    # l ecriture a l etape du controle ; Round : passe de reecriture, 0 a la relecture de toutes les pistes), 'warm'
+    # (prechauffage), 'erase' ou 'heads' (commande gw en cours : effacement ou ecriture ; Head : tete de son --tracks, -1
+    # sans h= seul) ; '' sinon (entre deux commandes, avant la premiere)
+    $r = @{ K = ''; Round = 0; Head = -1 }
+    $cal = $script:Cal
+    if ($cal) { $r.K = $(if (@('content', 'level') -contains [string]$cal.Mode) { 'measure' } else { 'calib' }); return $r }
+    $wp = $script:WriteProg
+    if (-not $wp) { return $r }
+    if ([string]$wp.Seg -ceq 'check') { $r.K = 'check'; if ($script:Rep) { $r.Round = [int]$script:Rep.Round }; return $r }
+    if ($script:WriteWarm) { $r.K = 'warm'; return $r }
+    if (-not ($script:GwProc -and -not $script:GwProc.HasExited)) { return $r }
+    $a = @(@($script:GwLastArgs) | ForEach-Object { [string]$_ })
+    if ($a.Count -eq 0) { return $r }
+    if ($a[0] -ceq 'erase') { $r.K = 'erase' }
+    elseif ($a[0] -ceq 'write') {
+        $r.K = 'heads'
+        foreach ($x in $a) { if ($x -match '^--tracks=(?:.*:)?h=([01])(?::|$)') { $r.Head = [int]$Matches[1] } }
+    }
+    return $r
+}
+
+function Update-WrSteps($r) {
+    # rc10 : etat de chaque ligne du suivi (Run.Steps) d apres l etape en cours (Get-WrPhase) ; les etapes ne font
+    # qu avancer (Run.Reach : rang de la plus avancee vue ; calibration 0, mesure 2, effacement 4, ecriture 5, controle 7).
+    # Prechauffage : rang de l etape d ecriture qui le suit (effacement, s il a lieu, sinon ecriture). Etape d un rang
+    # inferieur : faite ; egal : en cours ; superieur : a venir ; sans objet : le reste. Verification par gw : avec
+    # l ecriture ; verification du contenu : en cours pendant le controle, faite a sa premiere analyse (Rep.Measured), avec
+    # son resultat (Run.VerT, Get-WrVerifyDoneText). Lignes d information : faites avec l etape qu elles decrivent (facteur :
+    # mesure ; zones : controle ; autres : ecriture). Controle en cours : passe de reecriture dite
+    if (-not $r -or -not $r.Steps) { return }
+    $rk = @{ calib = 0; measure = 2; erase = 4; heads = 5; check = 7 }
+    $ph = Get-WrPhase
+    $k = [string]$ph.K
+    if ($k -ceq 'warm') { $k = $(if (@(@($r.Steps) | Where-Object { [string]$_.K -ceq 'erase' -and -not $_.Skip }).Count -gt 0) { 'erase' } else { 'heads' }) }
+    if ($rk.ContainsKey($k) -and [int]$rk[$k] -gt [int]$r.Reach) { $r.Reach = [int]$rk[$k] }
+    $reach = [int]$r.Reach
+    $rep = $script:Rep
+    if (-not $r.VerT -and $reach -ge 7 -and $rep -and [int]$rep.Measured -gt 0) { $r.VerT = Get-WrVerifyDoneText $rep }
+    foreach ($s in @($r.Steps)) {
+        $sk = [string]$s.K
+        if ($s.Skip) { $s.State = 'skip'; continue }
+        if ($rk.ContainsKey($sk)) {
+            $n = [int]$rk[$sk]
+            $s.State = $(if ($n -lt $reach) { 'done' } elseif ($n -eq $reach) { 'run' } else { 'todo' })
+            if ($sk -ceq 'check' -and $s.State -ceq 'run' -and $rep -and [int]$rep.Round -gt 0) { $s.RunT = (T 'Réécriture des pistes faibles, passe {0}/{1}…') -f "$($rep.Round)", "$($rep.Max)" }
+            continue
+        }
+        if ($sk -ceq 'verify') {
+            if ([string]$s.Tie -ceq 'check') {
+                $s.State = $(if ($r.VerT) { 'done' } elseif ($reach -ge 7) { 'run' } else { 'todo' })
+                if ($r.VerT) { $s.DoneT = [string]$r.VerT }
+            } else { $s.State = $(if ($reach -gt 5) { 'done' } elseif ($reach -eq 5) { 'run' } else { 'todo' }) }
+            continue
+        }
+        $tie = switch ($sk) { 'factor' { 2 } 'zones' { 7 } default { 5 } }
+        $s.State = $(if ($reach -gt $tie) { 'done' } else { 'todo' })
+    }
+}
+
+function Get-WrVerifyDoneText($rep) {
+    # rc10 : resultat de la verification du contenu a la premiere analyse du controle, pour sa ligne du suivi : aucune
+    # difference, pistes differentes (illisibles tant qu une reecriture ne les corrige pas), ou comparaison non faite
+    $c = $rep.Content
+    if (-not $c) { return (T "Contenu non comparé à l'image.") }
+    if ($c.Why) { return ((T "Contenu non comparé à l'image ({0}).") -f "$($c.Why)") }
+    $d = Sort-TrackKeys @(@($rep.State.Keys) | Where-Object { $rep.State[$_] -and [string]$rep.State[$_].Content -ceq 'diff' })
+    if ($d.Count -eq 0) { return (T "Contenu comparé à l'image : aucune différence.") }
+    return ((T "Contenu comparé à l'image : {0} piste(s) différente(s) : {1}.") -f "$($d.Count)", "$(Format-TrackList $d)")
+}
+
+function Get-WrStepView($s) {
+    # rc10 : presentation d une ligne du suivi (Update-WrRunView) : @{ Text (signe, deux espaces, texte) ; Ink ; Bold }.
+    # 'done' : coche, texte au passe (DoneT, sinon celui du plan), vert ; 'run' : triangle, texte de l etape en cours
+    # (RunT, sinon celui du plan), en gras, couleur d accent ; 'skip' : tiret ; 'todo' : rond ; texte du plan en gris pour
+    # ces deux derniers (encre d avertissement gardee pour un segment critique)
+    $st = [string]$s.State
+    $g = [char]0x25CB; $t = [string]$s.T; $ink = $(if ([string]$s.Ink -ceq 'warn') { 'warn' } else { 'muted' })
+    if ($st -ceq 'done') { $g = [char]0x2713; $ink = 'ok'; if ($s.DoneT) { $t = [string]$s.DoneT } }
+    elseif ($st -ceq 'run') { $g = [char]0x25B6; $ink = 'accent'; if ($s.RunT) { $t = [string]$s.RunT } }
+    elseif ($st -ceq 'skip') { $g = [char]0x2013 }
+    return @{ Text = ([string]$g + '  ' + $t); Ink = $ink; Bold = ($st -ceq 'run') }
+}
+
+function Export-WrReport([string]$path = '') {
+    # rc10 : bouton « Exporter le rapport » de l ecran de fin. La rc9 cliquait le bouton « Exporter le tableau » de
+    # l onglet Qualite (PerformClick) : sans effet, Windows ignore ce clic tant que l onglet n est pas affiche. Ici : une
+    # boite d enregistrement (dossier de l application, « gw-log-AAAAMMJJ-HHMMSS.txt »), puis le tableau des pistes du
+    # controle de cette ecriture (ecran de fin avec carte : Export-AlignTable, 190) a cote, meme date et heure
+    # (« gw-qualite-… .csv »), une ligne de journal, et le journal (Export-LogFile, 110), qui contient donc ces lignes.
+    # $path (tests) : sans boite. Rend @{ Log ; Table } : chemins ecrits, '' sinon
+    $r = @{ Log = ''; Table = '' }
+    if (-not $path) {
+        $d = New-Object System.Windows.Forms.SaveFileDialog
+        $d.Filter = (T 'Texte|*.txt'); $d.InitialDirectory = $script:AppDir
+        $d.FileName = "gw-log-$(Get-Date -Format 'yyyyMMdd-HHmmss').txt"
+        if ($d.ShowDialog() -ne 'OK') { return $r }
+        $path = $d.FileName
+    }
+    try {
+        $dir = [System.IO.Path]::GetDirectoryName($path); $nm = [System.IO.Path]::GetFileNameWithoutExtension($path)
+        $tn = if ($nm -like 'gw-log-*') { 'gw-qualite-' + $nm.Substring(7) } else { $nm + '-pistes' }
+        $tp = Join-Path $dir ($tn + '.csv')
+        if ($script:WrResult -and $script:WrResult.Map -and $lvAl.Items.Count -gt 0) { if ([int](Export-AlignTable $tp) -gt 0) { $r.Table = $tp } }
+        if ($r.Table) { Append-Log ((T 'Rapport : journal enregistré dans {0} ; tableau des pistes dans {1}.') -f "$path", "$($r.Table)") }
+        else { Append-Log ((T 'Rapport : journal enregistré dans {0} (aucun tableau de pistes pour cette écriture).') -f "$path") }
+        Export-LogFile $path
+        $r.Log = $path
+    } catch { Append-Log ((T 'Rapport : enregistrement impossible : {0}') -f "$($_.Exception.Message)") }
+    return $r
 }
 
 function Format-WrDuration([TimeSpan]$d) {
@@ -315,8 +483,12 @@ function Get-WrResult($run) {
         $r.Title = switch ($r.Kind) { 'ok' { (T 'Écriture réussie') } 'watch' { (T 'Écriture à vérifier') } default { (T 'Écriture à refaire') } }
         $r.Text = (T '{0}. Contrôle : {1}.') -f "$by", "$($chk.Short)"
         $q = if ($null -ne $chk.Score) { '{0} · {1}' -f "$($chk.Score)", (Get-WrScoreWord ([int]$chk.ScoreLvl)) } else { (T 'non mesurée') }
+        # rc10 : ecriture a refaire : score des pistes lisibles, sans qualificatif (« bonne » laissait croire le resultat
+        # acceptable)
+        $qc = (T 'Qualité de lecture'); $qi = 'text'
+        if ($r.Kind -eq 'redo' -and $null -ne $chk.Score) { $qc = (T 'Qualité des pistes lisibles'); $q = "$($chk.Score)"; $qi = 'muted' }
         $r.Tiles = @(@{ Cap = (T 'Pistes saines'); Val = ((T '{0} sur {1}') -f "$ok", "$n"); Ink = $(if ($ok -ge $n -and $n -gt 0) { 'ok' } else { 'err' }) },
-                     @{ Cap = (T 'Qualité de lecture'); Val = $q; Ink = 'text' },
+                     @{ Cap = $qc; Val = $q; Ink = $qi },
                      @{ Cap = (T 'Pistes réécrites'); Val = "$([int]$chk.Rewrites)"; Ink = 'text' },
                      @{ Cap = (T 'Durée'); Val = $dur; Ink = 'text' })
         $r.Map = $chk.Map
@@ -373,7 +545,7 @@ function Invoke-WrPrimary {
 
 # --- Affichage de la page ----------------------------------------------------------------------------------------------
 function Get-WrInk([string]$ink) {
-    switch ($ink) { 'ok' { return $script:Theme.Ok } 'err' { return $script:Theme.Danger } 'warn' { return $script:Theme.WarnInk } 'muted' { return $script:Theme.Muted } default { return [System.Drawing.Color]::FromArgb(40, 46, 58) } }
+    switch ($ink) { 'ok' { return $script:Theme.Ok } 'err' { return $script:Theme.Danger } 'warn' { return $script:Theme.WarnInk } 'muted' { return $script:Theme.Muted } 'accent' { return $script:Theme.Accent } default { return [System.Drawing.Color]::FromArgb(40, 46, 58) } }
 }
 
 function Update-WrDrives {
@@ -421,7 +593,8 @@ function Update-WrPage {
 }
 
 function Update-WrFormView {
-    # Vue des choix : listes, ligne du lecteur, cartes (choisie, durees), « Ce qui va se passer », bouton et consigne
+    # Vue des choix : listes, ligne du lecteur, cartes (choisie, durees), « Ce qui va se passer », bouton et consigne.
+    # rc10 : puce neutre devant chaque ligne (la coche est celle d une etape faite, dans le suivi de l ecriture)
     Update-WrDrives
     $dl = Get-WrDriveLine
     $lblWrLine.Text = [string]$dl.Text; $lblWrLine.ForeColor = Get-WrInk ([string]$dl.Ink)
@@ -444,7 +617,7 @@ function Update-WrFormView {
         if ($i -lt $lines.Count) {
             $t = [string]$lines[$i].T
             if ($i -eq $max - 1 -and $lines.Count -gt $max) { $t = (T "… et {0} autre(s) point(s) : voir la ligne « Ce qui va se passer » de l'onglet Écriture.") -f "$($lines.Count - $max + 1)" }
-            $l.Text = [string][char]0x2713 + '  ' + $t; $l.ForeColor = Get-WrInk ([string]$lines[$i].Ink); $l.Visible = $true
+            $l.Text = [string][char]0x2022 + '  ' + $t; $l.ForeColor = Get-WrInk ([string]$lines[$i].Ink); $l.Visible = $true
             $tip.SetToolTip($l, $t)
         } elseif ($l.Visible) { $l.Visible = $false }
     }
@@ -463,18 +636,43 @@ function Update-WrFormView {
 }
 
 function Update-WrRunView {
-    # Vue de l ecriture en cours : texte et barre de l onglet Ecriture (ecriture, calibration, mesure, controle), duree
-    # ecoulee, bouton « Arreter » actif comme celui de la barre du bas. L onglet Ecriture n est pas affiche : la
-    # visibilite de ses controles ne se lit pas (toujours fausse) ; texte repris des qu il change apres le lancement
-    # (Run.Text0 : texte d avant), barre montree pendant l ecriture ou une calibration (WriteProg, Cal)
+    # Vue de l ecriture en cours. rc10 (demande de l utilisateur du 29/11/2026) : les lignes de « Ce qui va se passer »,
+    # dans le meme ordre (Run.Steps : New-WrSteps au lancement ; etat pose par Update-WrSteps au minuteur), presentees par
+    # Get-WrStepView : coche verte et texte au passe une fois l etape faite ; triangle et texte en gras pendant qu elle se
+    # fait, avec le detail de l avancement sous elle ; rond gris a venir ; tiret sans objet. Detail : texte de l onglet
+    # Ecriture (ecriture, calibration, mesure, controle), repris des qu il change apres le lancement (Run.Text0 : texte
+    # d avant ; l onglet n est pas affiche, la visibilite de ses controles ne se lit pas). Puis la barre (pendant
+    # l ecriture ou une calibration : WriteProg, Cal), la duree ecoulee, le bouton « Arreter » actif comme celui de la
+    # barre du bas ; hauteurs posees ici
     $r = $script:WrRun
     $t0 = if ($r) { [string]$r.Text0 } else { '' }
     $t = if ([string]$lblWCal.Text -and [string]$lblWCal.Text -cne $t0) { [string]$lblWCal.Text } else { (T "Préparation de l'écriture…") }
-    if ($lblWrRunText.Text -cne $t) { $lblWrRunText.Text = $t }
+    $steps = if ($r -and $r.Steps) { @($r.Steps) } else { @() }
+    $y = 40; $dy = -1
+    for ($i = 0; $i -lt @($script:WrStepLabels).Count; $i++) {
+        $l = $script:WrStepLabels[$i]
+        if ($i -ge $steps.Count) { $l.Visible = $false; continue }
+        $v = Get-WrStepView $steps[$i]
+        $l.Top = $y
+        if ($l.Text -cne [string]$v.Text) { $l.Text = [string]$v.Text; $tip.SetToolTip($l, [string]$v.Text) }
+        $l.ForeColor = Get-WrInk ([string]$v.Ink)
+        $fn = if ($v.Bold) { $script:WrFontStep } else { $script:WrFontStepN }
+        if (-not [object]::ReferenceEquals($l.Font, $fn)) { $l.Font = $fn }
+        $l.Visible = $true
+        $y += 20
+        if ($v.Bold -and $dy -lt 0) { $dy = $y; $y += 20 }
+    }
+    if ($dy -lt 0) { $dy = $y; $y += 20 }
+    $lblWrRunText.Top = $dy
+    if ($lblWrRunText.Text -cne $t) { $lblWrRunText.Text = $t; $tip.SetToolTip($lblWrRunText, $t) }
+    $pbWrRun.Top = $y + 6
     $pv = [bool]($script:WriteProg -or $script:Cal)
     if ($pbWrRun.Visible -ne $pv) { $pbWrRun.Visible = $pv }
     if ($pv) { $x = [math]::Max($pbWrRun.Minimum, [math]::Min($pbWrRun.Maximum, [int]$pbWCal.Value)); if ($pbWrRun.Value -ne $x) { $pbWrRun.Value = $x } }
+    $lblWrRunTime.Top = $pbWrRun.Top + $pbWrRun.Height + 8
     if ($r) { $e = (T 'Écoulé : {0}') -f (Format-WrDuration ((Get-Date) - [datetime]$r.Start)); if ($lblWrRunTime.Text -cne $e) { $lblWrRunTime.Text = $e } }
+    $pnlWrRun.Height = $lblWrRunTime.Top + 30
+    $btnWrStop.Top = $pnlWrRun.Top + $pnlWrRun.Height + 12
     $on = [bool]$btnStop.Enabled
     if ($btnWrStop.Enabled -ne $on) { $btnWrStop.Enabled = $on }
 }
@@ -507,7 +705,7 @@ function Show-WrResultView($res) {
     $glyph = if ([string]$res.Primary.Act -eq 'next') { 'Save' } else { 'Refresh' }
     Set-Btn $btnWrPrimary $glyph 'primary'
     foreach ($c in @($btnWrPrimary, $btnWrDetail, $btnWrExport, $btnWrLib)) { $c.Top = $y }
-    $btnWrDetail.Enabled = $hasMap; $btnWrExport.Enabled = $hasMap
+    $btnWrDetail.Enabled = $hasMap; $btnWrExport.Enabled = $true   # rc10 : le journal s enregistre toujours
     $lblWrFoot.Top = $btnWrPrimary.Bottom + 8
     $lblWrFoot.Visible = $hasMap
 }
@@ -515,11 +713,12 @@ function Show-WrResultView($res) {
 function Invoke-WrMapPaint($g, $map, [int]$w) {
     # Carte des pistes : deux rangees (tete 0, tete 1), une case par cylindre (80 au moins ; au-dela, les cases se
     # resserrent), a la couleur de l etat de la piste (Get-CheckTrackMap, 170) ; piste absente du controle : case claire ;
-    # graduations et legende. $g : Graphics du panneau, $w : sa largeur
+    # graduations et legende. $g : Graphics du panneau, $w : sa largeur. rc10 : piste illisible (contenu different de
+    # l image, ou piste sans flux), rouge fonce
     $nc = 80
     if ($map) { foreach ($k in @($map.Keys)) { $c = [int](([string]$k -split '\.')[0]); if ($c + 1 -gt $nc) { $nc = $c + 1 } } }
     $x0 = 66.0; $x1 = [double]$w - 16; $cw = ($x1 - $x0) / $nc
-    $col = @{ ok = $script:Theme.Ok; rew = [System.Drawing.Color]::FromArgb(140, 200, 160); watch = $script:Theme.Warn; weak = $script:Theme.Danger; skip = [System.Drawing.Color]::FromArgb(170, 178, 192); none = [System.Drawing.Color]::FromArgb(232, 236, 242) }
+    $col = @{ ok = $script:Theme.Ok; rew = [System.Drawing.Color]::FromArgb(140, 200, 160); watch = $script:Theme.Warn; weak = $script:Theme.Danger; bad = [System.Drawing.Color]::FromArgb(120, 16, 16); skip = [System.Drawing.Color]::FromArgb(170, 178, 192); none = [System.Drawing.Color]::FromArgb(232, 236, 242) }
     $f = New-Object System.Drawing.Font('Segoe UI', 8.25)
     $ink = New-Object System.Drawing.SolidBrush($script:Theme.Muted)
     try {
@@ -536,7 +735,7 @@ function Invoke-WrMapPaint($g, $map, [int]$w) {
         }
         foreach ($c in @(0, 20, 40, 60, ($nc - 1))) { $g.DrawString("$c", $f, $ink, [single]($x0 + $c * $cw - 2), [single]80) }
         $lx = 66
-        foreach ($lg in @(@('ok', (T 'saine')), @('rew', (T 'réécrite, puis saine')), @('watch', (T 'à surveiller')), @('weak', (T 'faible')), @('skip', (T 'non jugée')))) {
+        foreach ($lg in @(@('ok', (T 'saine')), @('rew', (T 'réécrite, puis saine')), @('watch', (T 'à surveiller')), @('weak', (T 'faible')), @('bad', (T 'illisible')), @('skip', (T 'non jugée')))) {
             $b = New-Object System.Drawing.SolidBrush($col[$lg[0]]); $g.FillRectangle($b, $lx, 102, 12, 12); $b.Dispose()
             $g.DrawString([string]$lg[1], $f, $ink, [single]($lx + 16), [single]100)
             $lx += 22 + [int]$g.MeasureString([string]$lg[1], $f).Width
