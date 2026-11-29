@@ -2255,11 +2255,9 @@ $script:I18n["Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'
 $script:I18n["Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image {0} et les réglages de l'opération ({1})."] = 'Library: nothing was written. The Write tab keeps the image {0} and the settings of the operation ({1}).'
 $script:I18n["Bibliothèque : opération terminée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}."] = 'Library: operation finished. The Write tab keeps the image and the settings of the operation: {0}, {1}.'
 $script:I18n["Bibliothèque terminée : l'onglet Écriture garde l'image {0} et les réglages de l'opération ({1})."] = 'Library finished: the Write tab keeps the image {0} and the settings of the operation ({1}).'
-# rc8 : rail (retour a l operation en cours), page de la rubrique « Aide »
+# rc8 : rail (retour a l operation en cours)
 $script:I18n['En cours…'] = 'In progress…'
 $script:I18n["Revient à la page de l'opération en cours (écriture, lecture, mesure, calibration)."] = 'Goes back to the page of the operation in progress (write, read, measurement, calibration).'
-$script:I18n['Par où commencer ?'] = 'Where to start?'
-$script:I18n["Le guide pas à pas explique chaque étape ; F1 ouvre l'aide de la page affichée. Les tâches courantes sont rappelées ici."] = 'The step-by-step guide explains each step; F1 opens the help of the page shown. The common tasks are listed here as a reminder.'
 # rc8 : critere renforce du controle d une ecriture pour un lecteur cible
 $script:I18n["Écriture pour le lecteur cible {0} : {1} piste(s) saine(s) où le contrôle compte des erreurs, réécrite(s) aussi, passe {2}/{3} : {4}"] = 'Write for the target drive {0}: {1} healthy track(s) on which the check counts errors, rewritten too, pass {2}/{3}: {4}'
 $script:I18n[" ; pour le lecteur cible {0} : {1} pistes saines comptent des erreurs, trop pour les réécrire (plus de {2}) : disquette ou lecteur bruité  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas"] = '; for the target drive {0}: {1} healthy tracks count errors, too many to rewrite them (more than {2}): noisy disk or drive  ->  prefer another disk for a drive that the application will not read back'
@@ -2268,6 +2266,9 @@ $script:I18n[" ; pour le lecteur cible {0} : {1} piste(s) comptent des erreurs e
 $script:I18n['Écriture pour le lecteur cible {0} : aucune erreur comptée sur les pistes relues.'] = 'Write for the target drive {0}: no error counted on the tracks read back.'
 $script:I18n['Écriture pour le lecteur cible {0} : aucune erreur comptée sur les pistes jugées ({1} non jugée(s)).'] = 'Write for the target drive {0}: no error counted on the tracks judged ({1} not judged).'
 $script:I18n['{0}/{1} pistes saines, disquette déconseillée pour le lecteur cible'] = '{0}/{1} healthy tracks, disk not advised for the target drive'
+# rc9 : mode expert, nettoyage du dossier temporaire
+$script:I18n["Décoché : les pages « Délais » et « Commande libre » ne sont pas proposées.`nCoché : toutes les pages le sont."] = "Unchecked: the `"Delays`" and `"Free command`" pages are not offered.`nChecked: all pages are."
+$script:I18n["Dossier temporaire : {0} dossier(s) d'archives extraites lors de séances précédentes supprimé(s)."] = 'Temporary folder: {0} folder(s) of archives extracted during previous sessions deleted.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -9826,6 +9827,25 @@ function Expand-ZipEntry([string]$zipPath, [string]$entry) {
         [System.IO.Compression.ZipFileExtensions]::ExtractToFile($e, $dest, $true)
     } finally { $zip.Dispose() }
     return $dest
+}
+
+function Clear-ZipTemp {
+    # 12.12 rc9 (demarrage) : dossiers des entrees d archive extraites lors des seances precedentes (zip-<10 chiffres
+    # hexadecimaux>, crees par Expand-ZipEntry dans le dossier temporaire) supprimes, sauf celui de l image encore affichee
+    # dans l onglet Ecriture, qui la garde depuis la rc8. Rien d autre n est touche. Rend le nombre de dossiers supprimes
+    $n = 0
+    try {
+        if (-not $script:TempDir -or -not (Test-Path -LiteralPath $script:TempDir)) { return 0 }
+        $keep = ''
+        $img = [string]$txtWFile.Text
+        if ($img) { try { $keep = [string][System.IO.Path]::GetDirectoryName($img) } catch { $keep = '' } }
+        foreach ($d in @(Get-ChildItem -LiteralPath $script:TempDir -Directory -ErrorAction SilentlyContinue)) {
+            if ($d.Name -notmatch '^zip-[0-9A-F]{10}$') { continue }
+            if ($keep -and $d.FullName -ieq $keep) { continue }
+            try { Remove-Item -LiteralPath $d.FullName -Recurse -Force -ErrorAction Stop; $n++ } catch { }
+        }
+    } catch { }
+    return $n
 }
 
 function Get-LibWriteTarget {
@@ -36746,11 +36766,11 @@ $chkTime.Text = (T 'Chrono'); $chkTime.Location = '712,35'; $chkTime.Width = 70;
 $chkTime.BackColor = [System.Drawing.Color]::Transparent; $chkTime.ForeColor = [System.Drawing.Color]::White
 $tip.SetToolTip($chkTime, (T 'Affiche le temps écoulé après chaque commande gw (option --time).'))
 
-# Mode expert : affiche aussi les onglets techniques (Conversion, Comparaison, Outils, Délais, Commande libre)
+# Mode expert : propose aussi les pages « Delais » et « Commande libre » (12.12 : les autres pages techniques sont pour tous)
 $chkExpert = New-Object System.Windows.Forms.CheckBox
 $chkExpert.Text = (T 'Mode expert'); $chkExpert.Location = '404,5'; $chkExpert.AutoSize = $true; $chkExpert.Anchor = 'Top,Right'
 $chkExpert.BackColor = [System.Drawing.Color]::Transparent; $chkExpert.ForeColor = [System.Drawing.Color]::White
-$tip.SetToolTip($chkExpert, (T "Décoché : seuls les onglets utiles au quotidien sont affichés (Accueil, Restauration, Bibliothèque, Écriture, Lecture, Qualité).`nCoché : tous les onglets, y compris Conversion, Comparaison, Outils, Délais et Commande libre.") + "`n" + (T "Coché : affiche aussi les options avancées de l'onglet Écriture."))   # 12.11 (L9) : options avancees de l onglet Ecriture (Set-WriteTabLayout, 145)
+$tip.SetToolTip($chkExpert, (T "Décoché : les pages « Délais » et « Commande libre » ne sont pas proposées.`nCoché : toutes les pages le sont.") + "`n" + (T "Coché : affiche aussi les options avancées de l'onglet Écriture."))   # 12.11 (L9) : options avancees de l onglet Ecriture (Set-WriteTabLayout, 145)
 
 # Aide en ligne (wiki) pour l onglet affiche ; touche F1. 12.8 (lot 5) : hauteur de 34 px (deux hauteurs de bouton, 34 et
 # 40 px), centree sur la rangee du lecteur ; case « Mode expert » remontee de 4 px au-dessus
@@ -38211,16 +38231,16 @@ $tabC.Controls.AddRange(@((New-Label (T 'Arguments passés à gw (sans "gw") :')
 
 # ============================== ACCUEIL ========================================
 # Point d entree pour un debutant : une carte par tache courante, qui ouvre l onglet adapte ou lance l action.
-# 12.12 rc8 : la page est celle de la rubrique « Aide » du rail : elle en porte le nom (elle s appelait « Accueil », et
-# la bande de titre ne disait pas la meme chose que le rail) ; le guide pas a pas vient en premier
-$tabH = New-TabPage (T 'Aide')
+# 12.12 rc9 : la page et son entree du rail s appellent « Accueil », premiere entree du rail (la rc8 l avait nommee
+# « Aide », a tort : c est la page d accueil ; l aide en ligne reste au bouton « Aide » du bandeau et a la touche F1)
+$tabH = New-TabPage (T 'Accueil')
 $tabH.AutoScroll = $true
 
 $lblHTitle = New-Object System.Windows.Forms.Label
-$lblHTitle.Text = (T 'Par où commencer ?'); $lblHTitle.Location = '14,8'; $lblHTitle.AutoSize = $true
+$lblHTitle.Text = (T 'Que voulez-vous faire ?'); $lblHTitle.Location = '14,8'; $lblHTitle.AutoSize = $true
 $lblHTitle.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 13); $lblHTitle.ForeColor = $script:Theme.Accent2
 $lblHSub = New-Object System.Windows.Forms.Label
-$lblHSub.Text = (T "Le guide pas à pas explique chaque étape ; F1 ouvre l'aide de la page affichée. Les tâches courantes sont rappelées ici.")
+$lblHSub.Text = (T "Choisissez une tâche : l'application règle les options pour vous. F1 ouvre l'aide de l'onglet affiché.")
 $lblHSub.Location = '16,38'; $lblHSub.AutoSize = $true; $lblHSub.ForeColor = $script:Theme.Muted
 
 # 12.7 : zone de progression de la calibration, a la place du titre et du sous-titre (14,4, largeur des deux colonnes de
@@ -38249,7 +38269,7 @@ $lnkHProgClose.Add_LinkClicked({ Clear-HomeProgress })
 $pnlHomeProg.Controls.AddRange(@($lblHProgTitle, $pbHProg, $lblHProgDetail, $lnkHProgLog, $lnkHProgCurve, $lnkHProgClose))
 foreach ($lk in @($lnkHProgLog, $lnkHProgCurve, $lnkHProgClose)) { $lk.BringToFront() }
 
-$cardRestore = New-HomeCard 'History' (T 'Restaurer une disquette') (T "Copier une disquette d'origine sur une disquette vierge, avec les contrôles les plus stricts.") '397,340' { Show-Tab $tabRs }
+$cardRestore = New-HomeCard 'History' (T 'Restaurer une disquette') (T "Copier une disquette d'origine sur une disquette vierge, avec les contrôles les plus stricts.") '14,64' { Show-Tab $tabRs }
 $cardWrite   = New-HomeCard 'Save' (T 'Écrire une image sur une disquette') (T "Choisir un fichier (ADF, IPF, SCP...) dans votre bibliothèque et l'écrire sur une disquette.") '397,64' { Show-Tab $tabL }
 $cardRead    = New-HomeCard 'Download' (T 'Sauvegarder une disquette') (T "Lire une disquette et l'enregistrer dans un fichier : SCP pour archiver, ADF pour un émulateur.") '14,156' { Show-Tab $tabR }
 $cardCheck   = New-HomeCard 'Diagnostic' (T 'Vérifier une disquette ou un lecteur') (T 'Mesurer la qualité de lecture piste par piste, ou guider le réglage de l''alignement.') '397,156' { Show-Tab $tabAl }
@@ -38263,7 +38283,7 @@ $cardTest    = New-HomeCard 'Usb' (T 'Tester le Greaseweazle') (T 'Vérifier que
     $script:Chain.Enqueue({ Start-DriveDetect })
     Invoke-NextChainStep
 }
-$cardHelp    = New-HomeCard 'Help' (T 'Guide pas à pas') (T 'Ouvrir l''aide en ligne : premiers pas, glossaire des termes, dépannage.') '14,64' { Open-Help 'Premiers-pas' }
+$cardHelp    = New-HomeCard 'Help' (T 'Guide pas à pas') (T 'Ouvrir l''aide en ligne : premiers pas, glossaire des termes, dépannage.') '397,340' { Open-Help 'Premiers-pas' }
 $cardClean   = New-HomeCard 'Repair' (T 'Nettoyer les têtes du lecteur') (T 'Procédure en images. Disquette de nettoyage uniquement, jamais une vraie disquette.') '397,248' { Show-CleanDialog }
 $cardJitter  = New-HomeCard 'Setting' (T 'Régler le jitter') (T "Choisir le jitter maximal d'une piste saine : plus il est strict, plus l'écriture lente réécrit de pistes.") '14,432' { Show-JitterSettings }
 $script:HomeCalDesc = $cardCalib.Controls[3].Text      # description d origine, remplacee par la progression (Update-HomeCalibCard)
@@ -38276,7 +38296,7 @@ $cardCalib.Controls[3].Add_TextChanged({ Update-HomeCalDescTip })
 # de Get-DrivesCardText (fiches sans connexion comptees), mise a jour par Update-DriveList
 $cardDrives  = New-HomeCard 'Pin' (T 'Lecteurs') (Get-DrivesCardText) '397,432' { Show-DrivesDialog }
 $script:DrvDlg = $null
-$tabH.Controls.AddRange(@($lblHTitle, $lblHSub, $pnlHomeProg, $cardHelp, $cardWrite, $cardRead, $cardCheck, $cardCalib, $cardClean, $cardTest, $cardRestore, $cardJitter, $cardDrives))
+$tabH.Controls.AddRange(@($lblHTitle, $lblHSub, $pnlHomeProg, $cardRestore, $cardWrite, $cardRead, $cardCheck, $cardCalib, $cardClean, $cardTest, $cardHelp, $cardJitter, $cardDrives))
 
 # ============================== RESTAURATION : INTERFACE =======================
 # Assistant : lecture de l original, changement de disquette, ecriture stricte, controle et comparaison. La logique
@@ -38455,8 +38475,8 @@ $script:AllTabs = @($tabH, $tabRs, $tabL, $tabW, $tabR, $tabCv, $tabCmp, $tabAl,
 $script:NoviceTabs = @($tabH, $tabRs, $tabL, $tabW, $tabR, $tabCv, $tabCmp, $tabAl, $tabT, $tabDk, $tabDr, $tabSet)
 # Rubriques du rail : pages de chacune, la premiere etant sa page d entree (Get-NavKey, Show-NavPage, 100)
 $script:NavPages = [ordered]@{
-    Lib = @($tabL, $tabW); Disk = @($tabDk, $tabR, $tabRs, $tabAl, $tabCmp, $tabCv); Drives = @($tabDr, $tabT, $tabC)
-    Set = @($tabSet, $tabD); Help = @($tabH)
+    Home = @($tabH); Lib = @($tabL, $tabW); Disk = @($tabDk, $tabR, $tabRs, $tabAl, $tabCmp, $tabCv); Drives = @($tabDr, $tabT, $tabC)
+    Set = @($tabSet, $tabD)
 }
 $chkExpert.Add_CheckedChanged({ Update-TabSet })
 
@@ -38503,12 +38523,12 @@ $pnlRail.Name = 'pnlRail'; $pnlRail.Dock = 'Left'; $pnlRail.Width = 148; $pnlRai
 $flowRail = New-Object System.Windows.Forms.FlowLayoutPanel
 $flowRail.Name = 'flowRail'; $flowRail.Dock = 'Fill'; $flowRail.FlowDirection = 'TopDown'; $flowRail.WrapContents = $false
 $flowRail.Padding = New-Object System.Windows.Forms.Padding(0, 10, 0, 0); $flowRail.BackColor = $script:NavBack
+$btnNavHome = New-NavButton 'Home' 'Home' (T 'Accueil')
 $btnNavLib = New-NavButton 'Lib' 'Library' (T 'Bibliothèque'); $btnNavDisk = New-NavButton 'Disk' 'Save' (T 'Disquettes')
 $btnNavDrives = New-NavButton 'Drives' 'Usb' (T 'Lecteurs'); $btnNavSet = New-NavButton 'Set' 'Setting' (T 'Paramètres')
-$btnNavHelp = New-NavButton 'Help' 'Help' (T 'Aide')
 $btnNavLog = New-NavButton 'Log' 'Page' (T 'Journal'); $btnNavLog.Dock = 'Bottom'
 $tip.SetToolTip($btnNavLog, (T 'Affiche ou masque le journal.'))
-$script:NavButtons = @($btnNavLib, $btnNavDisk, $btnNavDrives, $btnNavSet, $btnNavHelp)
+$script:NavButtons = @($btnNavHome, $btnNavLib, $btnNavDisk, $btnNavDrives, $btnNavSet)
 $flowRail.Controls.AddRange($script:NavButtons)
 # 12.12 rc8 : entree « En cours… », montree pendant une operation quand une autre page est affichee : elle ramene a la
 # page de l operation (Update-NavOp au minuteur, Show-NavPage 'Op'). Sans elle, quitter la page d ecriture pendant une
@@ -39483,8 +39503,8 @@ Set-WriteTabLayout
 Set-Defaults
 $loaded = Load-Config
 Update-TabSet
-# 12.12 (interface, lot A) : l application s ouvre sur la Bibliotheque quand son dossier est regle, sinon sur l Accueil
-# (rubrique « Aide ») ; rail accorde a la page
+# 12.12 (interface, lot A) : l application s ouvre sur la Bibliotheque quand son dossier est regle, sinon sur l Accueil ;
+# rail accorde a la page
 if ($txtLibRoot.Text.Trim()) { $tabs.SelectedTab = $tabL }
 Update-NavRail
 Update-PageHost
@@ -39497,6 +39517,9 @@ else { Append-Log (T 'gw.exe      : ABSENT - placez ce script dans le répertoir
 if ($loaded) { Append-Log (T 'Config      : chargée depuis GreaseweazleGUI.json') }
 else         { Append-Log (T 'Config      : aucune, valeurs par défaut') }
 Append-Log ((T "Extraction  : {0}") -f "$($script:TempDir)")
+# 12.12 rc9 : entrees d archive extraites lors des seances precedentes supprimees du dossier temporaire (Clear-ZipTemp, 130)
+$zipGone = Clear-ZipTemp
+if ($zipGone -gt 0) { Append-Log ((T "Dossier temporaire : {0} dossier(s) d'archives extraites lors de séances précédentes supprimé(s).") -f "$zipGone") }
 Append-Log ((T "Index       : {0}") -f "$(if ($script:FastIndexOk) { $script:IndexDir } else { (T 'module indisponible, recherche directe') })")
 Append-Log ''
 

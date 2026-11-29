@@ -696,6 +696,20 @@ $wasR = $script:LibRendering; $script:LibRendering = $true; $chkLibOrig.Checked 
 Chk 'G15' ($dbl -and $fnAdd -and $fnAdd -notmatch '\$lvGames\.Invalidate\(\)' -and $fnAdd -match 'Update-LibGameRow \$g' -and $fnList -match [regex]::Escape('if (-not $same) { $lvGames.VirtualListSize = $arr.Length }') -and $mid -ceq 'True/True' -and $end15 -ceq 'False/False') "double tampon des deux listes ($dbl) ; un fichier de plus dans un jeu affiche : sa seule ligne est redessinee ; la liste n est redimensionnee que si son nombre de jeux change ; lecture finie pendant l analyse des noms : liste pas relancee ($mid) ; fin de l analyse : liste a refaire refaite ($end15)"
 Invoke-BjSearch '' $true
 
+'--- G16. nettoyage au demarrage des entrees d archive extraites (rc9)'
+$tz = $script:TempDir
+foreach ($d in 'zip-0123456789', 'zip-ABCDEF0123', 'zip-court', 'zip-0123456789-autre', 'autre', 'mesures-image') { [void](New-Item -ItemType Directory -Path (Join-Path $tz $d) -Force); [System.IO.File]::WriteAllText((Join-Path (Join-Path $tz $d) 'jeu.adf'), 'x') }
+[System.IO.File]::WriteAllText((Join-Path $tz 'zip-FFFFFFFFFF'), 'fichier, pas dossier')
+$zipBefore = @(Get-ChildItem -LiteralPath $tz -Directory | Where-Object { $_.Name -match '^zip-[0-9A-F]{10}$' }).Count
+$txtWFile = [pscustomobject]@{ Text = (Join-Path (Join-Path $tz 'zip-ABCDEF0123') 'jeu.adf') }
+$gone1 = Clear-ZipTemp
+$left1 = (@(Get-ChildItem -LiteralPath $tz | Sort-Object Name | ForEach-Object { $_.Name }) -join ',')
+$txtWFile.Text = ''
+$gone2 = Clear-ZipTemp
+$left2 = (@(Get-ChildItem -LiteralPath $tz | Sort-Object Name | ForEach-Object { $_.Name }) -join ',')
+$keepT = $script:TempDir; $script:TempDir = (Join-Path $tz 'absent'); $gone3 = Clear-ZipTemp; $script:TempDir = $keepT
+Chk 'G16' ($zipBefore -ge 2 -and $gone1 -eq ($zipBefore - 1) -and $left1 -match '(^|,)zip-ABCDEF0123(,|$)' -and $left1 -notmatch 'zip-0123456789(,|$)' -and $left1 -match 'autre' -and $left1 -match 'mesures-image' -and $left1 -match 'zip-court' -and $left1 -match 'zip-0123456789-autre' -and $left1 -match 'zip-FFFFFFFFFF' -and $gone2 -eq 1 -and $left2 -notmatch '(^|,)zip-ABCDEF0123(,|$)' -and $gone3 -eq 0) "dossiers zip-<10 chiffres hexadecimaux> supprimes ($gone1 sur $zipBefore), sauf celui de l image de l onglet Ecriture ; onglet sans image : celui-la aussi ($gone2) ; rien d autre n est touche (autres dossiers, noms voisins, fichier du meme nom : $left2) ; dossier temporaire absent : rien ($gone3)"
+
 Stop-LibWork
 Clear-LibGdi
 try { $hostP.Dispose(); $form.Dispose() } catch { }

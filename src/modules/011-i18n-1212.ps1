@@ -103,11 +103,9 @@ $script:I18n["Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'
 $script:I18n["Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image {0} et les réglages de l'opération ({1})."] = 'Library: nothing was written. The Write tab keeps the image {0} and the settings of the operation ({1}).'
 $script:I18n["Bibliothèque : opération terminée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}."] = 'Library: operation finished. The Write tab keeps the image and the settings of the operation: {0}, {1}.'
 $script:I18n["Bibliothèque terminée : l'onglet Écriture garde l'image {0} et les réglages de l'opération ({1})."] = 'Library finished: the Write tab keeps the image {0} and the settings of the operation ({1}).'
-# rc8 : rail (retour a l operation en cours), page de la rubrique « Aide »
+# rc8 : rail (retour a l operation en cours)
 $script:I18n['En cours…'] = 'In progress…'
 $script:I18n["Revient à la page de l'opération en cours (écriture, lecture, mesure, calibration)."] = 'Goes back to the page of the operation in progress (write, read, measurement, calibration).'
-$script:I18n['Par où commencer ?'] = 'Where to start?'
-$script:I18n["Le guide pas à pas explique chaque étape ; F1 ouvre l'aide de la page affichée. Les tâches courantes sont rappelées ici."] = 'The step-by-step guide explains each step; F1 opens the help of the page shown. The common tasks are listed here as a reminder.'
 # rc8 : critere renforce du controle d une ecriture pour un lecteur cible
 $script:I18n["Écriture pour le lecteur cible {0} : {1} piste(s) saine(s) où le contrôle compte des erreurs, réécrite(s) aussi, passe {2}/{3} : {4}"] = 'Write for the target drive {0}: {1} healthy track(s) on which the check counts errors, rewritten too, pass {2}/{3}: {4}'
 $script:I18n[" ; pour le lecteur cible {0} : {1} pistes saines comptent des erreurs, trop pour les réécrire (plus de {2}) : disquette ou lecteur bruité  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas"] = '; for the target drive {0}: {1} healthy tracks count errors, too many to rewrite them (more than {2}): noisy disk or drive  ->  prefer another disk for a drive that the application will not read back'
@@ -116,3 +114,6 @@ $script:I18n[" ; pour le lecteur cible {0} : {1} piste(s) comptent des erreurs e
 $script:I18n['Écriture pour le lecteur cible {0} : aucune erreur comptée sur les pistes relues.'] = 'Write for the target drive {0}: no error counted on the tracks read back.'
 $script:I18n['Écriture pour le lecteur cible {0} : aucune erreur comptée sur les pistes jugées ({1} non jugée(s)).'] = 'Write for the target drive {0}: no error counted on the tracks judged ({1} not judged).'
 $script:I18n['{0}/{1} pistes saines, disquette déconseillée pour le lecteur cible'] = '{0}/{1} healthy tracks, disk not advised for the target drive'
+# rc9 : mode expert, nettoyage du dossier temporaire
+$script:I18n["Décoché : les pages « Délais » et « Commande libre » ne sont pas proposées.`nCoché : toutes les pages le sont."] = "Unchecked: the `"Delays`" and `"Free command`" pages are not offered.`nChecked: all pages are."
+$script:I18n["Dossier temporaire : {0} dossier(s) d'archives extraites lors de séances précédentes supprimé(s)."] = 'Temporary folder: {0} folder(s) of archives extracted during previous sessions deleted.'

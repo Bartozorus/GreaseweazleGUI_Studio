@@ -360,6 +360,25 @@ function Expand-ZipEntry([string]$zipPath, [string]$entry) {
     return $dest
 }
 
+function Clear-ZipTemp {
+    # 12.12 rc9 (demarrage) : dossiers des entrees d archive extraites lors des seances precedentes (zip-<10 chiffres
+    # hexadecimaux>, crees par Expand-ZipEntry dans le dossier temporaire) supprimes, sauf celui de l image encore affichee
+    # dans l onglet Ecriture, qui la garde depuis la rc8. Rien d autre n est touche. Rend le nombre de dossiers supprimes
+    $n = 0
+    try {
+        if (-not $script:TempDir -or -not (Test-Path -LiteralPath $script:TempDir)) { return 0 }
+        $keep = ''
+        $img = [string]$txtWFile.Text
+        if ($img) { try { $keep = [string][System.IO.Path]::GetDirectoryName($img) } catch { $keep = '' } }
+        foreach ($d in @(Get-ChildItem -LiteralPath $script:TempDir -Directory -ErrorAction SilentlyContinue)) {
+            if ($d.Name -notmatch '^zip-[0-9A-F]{10}$') { continue }
+            if ($keep -and $d.FullName -ieq $keep) { continue }
+            try { Remove-Item -LiteralPath $d.FullName -Recurse -Force -ErrorAction Stop; $n++ } catch { }
+        }
+    } catch { }
+    return $n
+}
+
 function Get-LibWriteTarget {
     # 12.8 (lot 4a) : element vise par l ecriture : ligne de la liste (recherche saisie) ou noeud de l arborescence ;
     # archive ZIP : entree image choisie dans la liste des documents et entrees du panneau

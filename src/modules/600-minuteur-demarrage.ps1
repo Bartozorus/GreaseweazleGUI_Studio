@@ -252,8 +252,8 @@ Set-WriteTabLayout
 Set-Defaults
 $loaded = Load-Config
 Update-TabSet
-# 12.12 (interface, lot A) : l application s ouvre sur la Bibliotheque quand son dossier est regle, sinon sur l Accueil
-# (rubrique « Aide ») ; rail accorde a la page
+# 12.12 (interface, lot A) : l application s ouvre sur la Bibliotheque quand son dossier est regle, sinon sur l Accueil ;
+# rail accorde a la page
 if ($txtLibRoot.Text.Trim()) { $tabs.SelectedTab = $tabL }
 Update-NavRail
 Update-PageHost
@@ -266,6 +266,9 @@ else { Append-Log (T 'gw.exe      : ABSENT - placez ce script dans le répertoir
 if ($loaded) { Append-Log (T 'Config      : chargée depuis GreaseweazleGUI.json') }
 else         { Append-Log (T 'Config      : aucune, valeurs par défaut') }
 Append-Log ((T "Extraction  : {0}") -f "$($script:TempDir)")
+# 12.12 rc9 : entrees d archive extraites lors des seances precedentes supprimees du dossier temporaire (Clear-ZipTemp, 130)
+$zipGone = Clear-ZipTemp
+if ($zipGone -gt 0) { Append-Log ((T "Dossier temporaire : {0} dossier(s) d'archives extraites lors de séances précédentes supprimé(s).") -f "$zipGone") }
 Append-Log ((T "Index       : {0}") -f "$(if ($script:FastIndexOk) { $script:IndexDir } else { (T 'module indisponible, recherche directe') })")
 Append-Log ''
 

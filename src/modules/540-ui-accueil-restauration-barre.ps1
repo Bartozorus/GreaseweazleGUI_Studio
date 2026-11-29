@@ -1,15 +1,15 @@
 ﻿# ============================== ACCUEIL ========================================
 # Point d entree pour un debutant : une carte par tache courante, qui ouvre l onglet adapte ou lance l action.
-# 12.12 rc8 : la page est celle de la rubrique « Aide » du rail : elle en porte le nom (elle s appelait « Accueil », et
-# la bande de titre ne disait pas la meme chose que le rail) ; le guide pas a pas vient en premier
-$tabH = New-TabPage (T 'Aide')
+# 12.12 rc9 : la page et son entree du rail s appellent « Accueil », premiere entree du rail (la rc8 l avait nommee
+# « Aide », a tort : c est la page d accueil ; l aide en ligne reste au bouton « Aide » du bandeau et a la touche F1)
+$tabH = New-TabPage (T 'Accueil')
 $tabH.AutoScroll = $true
 
 $lblHTitle = New-Object System.Windows.Forms.Label
-$lblHTitle.Text = (T 'Par où commencer ?'); $lblHTitle.Location = '14,8'; $lblHTitle.AutoSize = $true
+$lblHTitle.Text = (T 'Que voulez-vous faire ?'); $lblHTitle.Location = '14,8'; $lblHTitle.AutoSize = $true
 $lblHTitle.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 13); $lblHTitle.ForeColor = $script:Theme.Accent2
 $lblHSub = New-Object System.Windows.Forms.Label
-$lblHSub.Text = (T "Le guide pas à pas explique chaque étape ; F1 ouvre l'aide de la page affichée. Les tâches courantes sont rappelées ici.")
+$lblHSub.Text = (T "Choisissez une tâche : l'application règle les options pour vous. F1 ouvre l'aide de l'onglet affiché.")
 $lblHSub.Location = '16,38'; $lblHSub.AutoSize = $true; $lblHSub.ForeColor = $script:Theme.Muted
 
 # 12.7 : zone de progression de la calibration, a la place du titre et du sous-titre (14,4, largeur des deux colonnes de
@@ -38,7 +38,7 @@ $lnkHProgClose.Add_LinkClicked({ Clear-HomeProgress })
 $pnlHomeProg.Controls.AddRange(@($lblHProgTitle, $pbHProg, $lblHProgDetail, $lnkHProgLog, $lnkHProgCurve, $lnkHProgClose))
 foreach ($lk in @($lnkHProgLog, $lnkHProgCurve, $lnkHProgClose)) { $lk.BringToFront() }
 
-$cardRestore = New-HomeCard 'History' (T 'Restaurer une disquette') (T "Copier une disquette d'origine sur une disquette vierge, avec les contrôles les plus stricts.") '397,340' { Show-Tab $tabRs }
+$cardRestore = New-HomeCard 'History' (T 'Restaurer une disquette') (T "Copier une disquette d'origine sur une disquette vierge, avec les contrôles les plus stricts.") '14,64' { Show-Tab $tabRs }
 $cardWrite   = New-HomeCard 'Save' (T 'Écrire une image sur une disquette') (T "Choisir un fichier (ADF, IPF, SCP...) dans votre bibliothèque et l'écrire sur une disquette.") '397,64' { Show-Tab $tabL }
 $cardRead    = New-HomeCard 'Download' (T 'Sauvegarder une disquette') (T "Lire une disquette et l'enregistrer dans un fichier : SCP pour archiver, ADF pour un émulateur.") '14,156' { Show-Tab $tabR }
 $cardCheck   = New-HomeCard 'Diagnostic' (T 'Vérifier une disquette ou un lecteur') (T 'Mesurer la qualité de lecture piste par piste, ou guider le réglage de l''alignement.') '397,156' { Show-Tab $tabAl }
@@ -52,7 +52,7 @@ $cardTest    = New-HomeCard 'Usb' (T 'Tester le Greaseweazle') (T 'Vérifier que
     $script:Chain.Enqueue({ Start-DriveDetect })
     Invoke-NextChainStep
 }
-$cardHelp    = New-HomeCard 'Help' (T 'Guide pas à pas') (T 'Ouvrir l''aide en ligne : premiers pas, glossaire des termes, dépannage.') '14,64' { Open-Help 'Premiers-pas' }
+$cardHelp    = New-HomeCard 'Help' (T 'Guide pas à pas') (T 'Ouvrir l''aide en ligne : premiers pas, glossaire des termes, dépannage.') '397,340' { Open-Help 'Premiers-pas' }
 $cardClean   = New-HomeCard 'Repair' (T 'Nettoyer les têtes du lecteur') (T 'Procédure en images. Disquette de nettoyage uniquement, jamais une vraie disquette.') '397,248' { Show-CleanDialog }
 $cardJitter  = New-HomeCard 'Setting' (T 'Régler le jitter') (T "Choisir le jitter maximal d'une piste saine : plus il est strict, plus l'écriture lente réécrit de pistes.") '14,432' { Show-JitterSettings }
 $script:HomeCalDesc = $cardCalib.Controls[3].Text      # description d origine, remplacee par la progression (Update-HomeCalibCard)
@@ -65,7 +65,7 @@ $cardCalib.Controls[3].Add_TextChanged({ Update-HomeCalDescTip })
 # de Get-DrivesCardText (fiches sans connexion comptees), mise a jour par Update-DriveList
 $cardDrives  = New-HomeCard 'Pin' (T 'Lecteurs') (Get-DrivesCardText) '397,432' { Show-DrivesDialog }
 $script:DrvDlg = $null
-$tabH.Controls.AddRange(@($lblHTitle, $lblHSub, $pnlHomeProg, $cardHelp, $cardWrite, $cardRead, $cardCheck, $cardCalib, $cardClean, $cardTest, $cardRestore, $cardJitter, $cardDrives))
+$tabH.Controls.AddRange(@($lblHTitle, $lblHSub, $pnlHomeProg, $cardRestore, $cardWrite, $cardRead, $cardCheck, $cardCalib, $cardClean, $cardTest, $cardHelp, $cardJitter, $cardDrives))
 
 # ============================== RESTAURATION : INTERFACE =======================
 # Assistant : lecture de l original, changement de disquette, ecriture stricte, controle et comparaison. La logique
@@ -244,8 +244,8 @@ $script:AllTabs = @($tabH, $tabRs, $tabL, $tabW, $tabR, $tabCv, $tabCmp, $tabAl,
 $script:NoviceTabs = @($tabH, $tabRs, $tabL, $tabW, $tabR, $tabCv, $tabCmp, $tabAl, $tabT, $tabDk, $tabDr, $tabSet)
 # Rubriques du rail : pages de chacune, la premiere etant sa page d entree (Get-NavKey, Show-NavPage, 100)
 $script:NavPages = [ordered]@{
-    Lib = @($tabL, $tabW); Disk = @($tabDk, $tabR, $tabRs, $tabAl, $tabCmp, $tabCv); Drives = @($tabDr, $tabT, $tabC)
-    Set = @($tabSet, $tabD); Help = @($tabH)
+    Home = @($tabH); Lib = @($tabL, $tabW); Disk = @($tabDk, $tabR, $tabRs, $tabAl, $tabCmp, $tabCv); Drives = @($tabDr, $tabT, $tabC)
+    Set = @($tabSet, $tabD)
 }
 $chkExpert.Add_CheckedChanged({ Update-TabSet })
 
@@ -292,12 +292,12 @@ $pnlRail.Name = 'pnlRail'; $pnlRail.Dock = 'Left'; $pnlRail.Width = 148; $pnlRai
 $flowRail = New-Object System.Windows.Forms.FlowLayoutPanel
 $flowRail.Name = 'flowRail'; $flowRail.Dock = 'Fill'; $flowRail.FlowDirection = 'TopDown'; $flowRail.WrapContents = $false
 $flowRail.Padding = New-Object System.Windows.Forms.Padding(0, 10, 0, 0); $flowRail.BackColor = $script:NavBack
+$btnNavHome = New-NavButton 'Home' 'Home' (T 'Accueil')
 $btnNavLib = New-NavButton 'Lib' 'Library' (T 'Bibliothèque'); $btnNavDisk = New-NavButton 'Disk' 'Save' (T 'Disquettes')
 $btnNavDrives = New-NavButton 'Drives' 'Usb' (T 'Lecteurs'); $btnNavSet = New-NavButton 'Set' 'Setting' (T 'Paramètres')
-$btnNavHelp = New-NavButton 'Help' 'Help' (T 'Aide')
 $btnNavLog = New-NavButton 'Log' 'Page' (T 'Journal'); $btnNavLog.Dock = 'Bottom'
 $tip.SetToolTip($btnNavLog, (T 'Affiche ou masque le journal.'))
-$script:NavButtons = @($btnNavLib, $btnNavDisk, $btnNavDrives, $btnNavSet, $btnNavHelp)
+$script:NavButtons = @($btnNavHome, $btnNavLib, $btnNavDisk, $btnNavDrives, $btnNavSet)
 $flowRail.Controls.AddRange($script:NavButtons)
 # 12.12 rc8 : entree « En cours… », montree pendant une operation quand une autre page est affichee : elle ramene a la
 # page de l operation (Update-NavOp au minuteur, Show-NavPage 'Op'). Sans elle, quitter la page d ecriture pendant une
