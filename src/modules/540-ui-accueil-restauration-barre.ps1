@@ -1,13 +1,15 @@
 ﻿# ============================== ACCUEIL ========================================
 # Point d entree pour un debutant : une carte par tache courante, qui ouvre l onglet adapte ou lance l action.
-$tabH = New-TabPage (T 'Accueil')
+# 12.12 rc8 : la page est celle de la rubrique « Aide » du rail : elle en porte le nom (elle s appelait « Accueil », et
+# la bande de titre ne disait pas la meme chose que le rail) ; le guide pas a pas vient en premier
+$tabH = New-TabPage (T 'Aide')
 $tabH.AutoScroll = $true
 
 $lblHTitle = New-Object System.Windows.Forms.Label
-$lblHTitle.Text = (T 'Que voulez-vous faire ?'); $lblHTitle.Location = '14,8'; $lblHTitle.AutoSize = $true
+$lblHTitle.Text = (T 'Par où commencer ?'); $lblHTitle.Location = '14,8'; $lblHTitle.AutoSize = $true
 $lblHTitle.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 13); $lblHTitle.ForeColor = $script:Theme.Accent2
 $lblHSub = New-Object System.Windows.Forms.Label
-$lblHSub.Text = (T "Choisissez une tâche : l'application règle les options pour vous. F1 ouvre l'aide de l'onglet affiché.")
+$lblHSub.Text = (T "Le guide pas à pas explique chaque étape ; F1 ouvre l'aide de la page affichée. Les tâches courantes sont rappelées ici.")
 $lblHSub.Location = '16,38'; $lblHSub.AutoSize = $true; $lblHSub.ForeColor = $script:Theme.Muted
 
 # 12.7 : zone de progression de la calibration, a la place du titre et du sous-titre (14,4, largeur des deux colonnes de
@@ -36,7 +38,7 @@ $lnkHProgClose.Add_LinkClicked({ Clear-HomeProgress })
 $pnlHomeProg.Controls.AddRange(@($lblHProgTitle, $pbHProg, $lblHProgDetail, $lnkHProgLog, $lnkHProgCurve, $lnkHProgClose))
 foreach ($lk in @($lnkHProgLog, $lnkHProgCurve, $lnkHProgClose)) { $lk.BringToFront() }
 
-$cardRestore = New-HomeCard 'History' (T 'Restaurer une disquette') (T "Copier une disquette d'origine sur une disquette vierge, avec les contrôles les plus stricts.") '14,64' { Show-Tab $tabRs }
+$cardRestore = New-HomeCard 'History' (T 'Restaurer une disquette') (T "Copier une disquette d'origine sur une disquette vierge, avec les contrôles les plus stricts.") '397,340' { Show-Tab $tabRs }
 $cardWrite   = New-HomeCard 'Save' (T 'Écrire une image sur une disquette') (T "Choisir un fichier (ADF, IPF, SCP...) dans votre bibliothèque et l'écrire sur une disquette.") '397,64' { Show-Tab $tabL }
 $cardRead    = New-HomeCard 'Download' (T 'Sauvegarder une disquette') (T "Lire une disquette et l'enregistrer dans un fichier : SCP pour archiver, ADF pour un émulateur.") '14,156' { Show-Tab $tabR }
 $cardCheck   = New-HomeCard 'Diagnostic' (T 'Vérifier une disquette ou un lecteur') (T 'Mesurer la qualité de lecture piste par piste, ou guider le réglage de l''alignement.') '397,156' { Show-Tab $tabAl }
@@ -50,7 +52,7 @@ $cardTest    = New-HomeCard 'Usb' (T 'Tester le Greaseweazle') (T 'Vérifier que
     $script:Chain.Enqueue({ Start-DriveDetect })
     Invoke-NextChainStep
 }
-$cardHelp    = New-HomeCard 'Help' (T 'Guide pas à pas') (T 'Ouvrir l''aide en ligne : premiers pas, glossaire des termes, dépannage.') '397,340' { Open-Help 'Premiers-pas' }
+$cardHelp    = New-HomeCard 'Help' (T 'Guide pas à pas') (T 'Ouvrir l''aide en ligne : premiers pas, glossaire des termes, dépannage.') '14,64' { Open-Help 'Premiers-pas' }
 $cardClean   = New-HomeCard 'Repair' (T 'Nettoyer les têtes du lecteur') (T 'Procédure en images. Disquette de nettoyage uniquement, jamais une vraie disquette.') '397,248' { Show-CleanDialog }
 $cardJitter  = New-HomeCard 'Setting' (T 'Régler le jitter') (T "Choisir le jitter maximal d'une piste saine : plus il est strict, plus l'écriture lente réécrit de pistes.") '14,432' { Show-JitterSettings }
 $script:HomeCalDesc = $cardCalib.Controls[3].Text      # description d origine, remplacee par la progression (Update-HomeCalibCard)
@@ -63,7 +65,7 @@ $cardCalib.Controls[3].Add_TextChanged({ Update-HomeCalDescTip })
 # de Get-DrivesCardText (fiches sans connexion comptees), mise a jour par Update-DriveList
 $cardDrives  = New-HomeCard 'Pin' (T 'Lecteurs') (Get-DrivesCardText) '397,432' { Show-DrivesDialog }
 $script:DrvDlg = $null
-$tabH.Controls.AddRange(@($lblHTitle, $lblHSub, $pnlHomeProg, $cardRestore, $cardWrite, $cardRead, $cardCheck, $cardCalib, $cardClean, $cardTest, $cardHelp, $cardJitter, $cardDrives))
+$tabH.Controls.AddRange(@($lblHTitle, $lblHSub, $pnlHomeProg, $cardHelp, $cardWrite, $cardRead, $cardCheck, $cardCalib, $cardClean, $cardTest, $cardRestore, $cardJitter, $cardDrives))
 
 # ============================== RESTAURATION : INTERFACE =======================
 # Assistant : lecture de l original, changement de disquette, ecriture stricte, controle et comparaison. La logique
@@ -224,14 +226,16 @@ $cardDrList  = New-HomeCard 'Pin' (T 'Lecteurs enregistrés') (T 'Noms, connexio
 $cardDrCalib = New-HomeCard 'Stopwatch' (T 'Calibrer le lecteur') (T 'Choisir un type de disquette, voir sa courbe et calibrer le lecteur : complète ou rapide.') '397,64' $cardCalib.Tag
 $cardDrTest  = New-HomeCard 'Usb' (T 'Tester le Greaseweazle') (T 'Vérifier que la carte répond (gw info), puis détecter les lecteurs branchés (A, B, 0 à 3).') '14,156' $cardTest.Tag
 $cardDrClean = New-HomeCard 'Repair' (T 'Nettoyer les têtes du lecteur') (T 'Procédure en images. Disquette de nettoyage uniquement, jamais une vraie disquette.') '397,156' $cardClean.Tag
-$tabDr.Controls.AddRange(@((New-PageTitle (T 'Vos lecteurs') (T "Le lecteur branché se choisit dans le bandeau ; le lecteur auquel une disquette est destinée, dans la page d'écriture.")) + @($cardDrList, $cardDrCalib, $cardDrTest, $cardDrClean)))
+# 12.12 rc8 : « Outils de la carte et du lecteur » et « Commande libre » quittent « Parametres », ou ils n etaient pas des
+# reglages : ils agissent sur la carte et le lecteur
+$cardDrTools = New-HomeCard 'Repair' (T 'Outils de la carte et du lecteur') (T 'Tester la carte, mesurer la vitesse du lecteur, effacer une disquette, mettre à jour le firmware.') '14,248' { Show-Tab $tabT }
+$cardDrCmd   = New-HomeCard 'Cmd' (T 'Commande libre') (T 'Lancer une commande gw écrite à la main. Réservé au mode expert.') '397,248' { Show-Tab $tabC }
+$tabDr.Controls.AddRange(@((New-PageTitle (T 'Vos lecteurs') (T "Le lecteur branché se choisit dans le bandeau ; le lecteur auquel une disquette est destinée, dans la page d'écriture.")) + @($cardDrList, $cardDrCalib, $cardDrTest, $cardDrClean, $cardDrTools, $cardDrCmd)))
 
 $tabSet = New-TabPage (T 'Paramètres'); $tabSet.AutoScroll = $true; $tabSet.Tag = 'Premiers-pas'
 $cardSetJitter = New-HomeCard 'Setting' (T 'Régler le jitter') (T "Choisir le jitter maximal d'une piste saine : plus il est strict, plus l'écriture lente réécrit de pistes.") '14,64' $cardJitter.Tag
-$cardSetTools  = New-HomeCard 'Repair' (T 'Outils de la carte et du lecteur') (T 'Tester la carte, mesurer la vitesse du lecteur, effacer une disquette, mettre à jour le firmware.') '397,64' { Show-Tab $tabT }
-$cardSetDelays = New-HomeCard 'Stopwatch' (T 'Délais du lecteur') (T 'Régler les délais que le Greaseweazle applique au lecteur. Réservé au mode expert.') '14,156' { Show-Tab $tabD }
-$cardSetCmd    = New-HomeCard 'Cmd' (T 'Commande libre') (T 'Lancer une commande gw écrite à la main. Réservé au mode expert.') '397,156' { Show-Tab $tabC }
-$tabSet.Controls.AddRange(@((New-PageTitle (T 'Paramètres') (T "Les options de l'écriture se règlent dans la page d'écriture, lien « Options avancées… ».")) + @($cardSetJitter, $cardSetTools, $cardSetDelays, $cardSetCmd)))
+$cardSetDelays = New-HomeCard 'Stopwatch' (T 'Délais du lecteur') (T 'Régler les délais que le Greaseweazle applique au lecteur. Réservé au mode expert.') '397,64' { Show-Tab $tabD }
+$tabSet.Controls.AddRange(@((New-PageTitle (T 'Paramètres') (T "Les options de l'écriture se règlent dans la page d'écriture, lien « Options avancées… ».")) + @($cardSetJitter, $cardSetDelays)))
 
 # Pages attachees : toutes en mode expert. 12.12 (interface, lot A) : sans le mode expert, seules les pages « Delais »
 # et « Commande libre » manquent (les six taches de la page « Disquettes » sont pour tous) ; Show-Tab active le mode
@@ -240,8 +244,8 @@ $script:AllTabs = @($tabH, $tabRs, $tabL, $tabW, $tabR, $tabCv, $tabCmp, $tabAl,
 $script:NoviceTabs = @($tabH, $tabRs, $tabL, $tabW, $tabR, $tabCv, $tabCmp, $tabAl, $tabT, $tabDk, $tabDr, $tabSet)
 # Rubriques du rail : pages de chacune, la premiere etant sa page d entree (Get-NavKey, Show-NavPage, 100)
 $script:NavPages = [ordered]@{
-    Lib = @($tabL, $tabW); Disk = @($tabDk, $tabR, $tabRs, $tabAl, $tabCmp, $tabCv); Drives = @($tabDr)
-    Set = @($tabSet, $tabT, $tabD, $tabC); Help = @($tabH)
+    Lib = @($tabL, $tabW); Disk = @($tabDk, $tabR, $tabRs, $tabAl, $tabCmp, $tabCv); Drives = @($tabDr, $tabT, $tabC)
+    Set = @($tabSet, $tabD); Help = @($tabH)
 }
 $chkExpert.Add_CheckedChanged({ Update-TabSet })
 
@@ -295,6 +299,14 @@ $btnNavLog = New-NavButton 'Log' 'Page' (T 'Journal'); $btnNavLog.Dock = 'Bottom
 $tip.SetToolTip($btnNavLog, (T 'Affiche ou masque le journal.'))
 $script:NavButtons = @($btnNavLib, $btnNavDisk, $btnNavDrives, $btnNavSet, $btnNavHelp)
 $flowRail.Controls.AddRange($script:NavButtons)
+# 12.12 rc8 : entree « En cours… », montree pendant une operation quand une autre page est affichee : elle ramene a la
+# page de l operation (Update-NavOp au minuteur, Show-NavPage 'Op'). Sans elle, quitter la page d ecriture pendant une
+# ecriture ne laissait aucun moyen d y revenir
+$btnNavOp = New-NavButton 'Op' 'Play' (T 'En cours…')
+$btnNavOp.Visible = $false; $btnNavOp.Tag.Shown = $false
+$btnNavOp.ForeColor = $script:Theme.Accent2; $btnNavOp.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 10); $btnNavOp.Image = New-GlyphBitmap 'Play' 20 $script:Theme.Accent
+$tip.SetToolTip($btnNavOp, (T "Revient à la page de l'opération en cours (écriture, lecture, mesure, calibration)."))
+$flowRail.Controls.Add($btnNavOp)
 $pnlRail.Controls.Add($flowRail); $pnlRail.Controls.Add($btnNavLog)
 $pnlRail.Add_Paint({ $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(214, 219, 228)); $_.Graphics.DrawLine($pen, ($this.Width - 1), 0, ($this.Width - 1), $this.Height); $pen.Dispose() })
 $pnlPageBar = New-Object System.Windows.Forms.Panel
@@ -302,7 +314,7 @@ $pnlPageBar.Name = 'pnlPageBar'; $pnlPageBar.Dock = 'Top'; $pnlPageBar.Height = 
 $lnkPageBack = New-Object System.Windows.Forms.LinkLabel
 $lnkPageBack.Name = 'lnkPageBack'; $lnkPageBack.Location = '12,8'; $lnkPageBack.AutoSize = $true; $lnkPageBack.Visible = $false; $lnkPageBack.UseMnemonic = $false
 $lnkPageBack.LinkColor = $script:Theme.Accent; $lnkPageBack.ActiveLinkColor = $script:Theme.Accent2; $lnkPageBack.LinkBehavior = 'HoverUnderline'
-$lnkPageBack.Add_LinkClicked({ Show-NavPage ([string]$this.Tag) })
+$lnkPageBack.Add_LinkClicked({ Show-NavPage ([string]$this.Tag) -Entry })
 $lblPageTitle = New-Object System.Windows.Forms.Label
 $lblPageTitle.Name = 'lblPageTitle'; $lblPageTitle.Location = '12,6'; $lblPageTitle.AutoSize = $true; $lblPageTitle.UseMnemonic = $false
 $lblPageTitle.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 11); $lblPageTitle.ForeColor = $script:Theme.Accent2

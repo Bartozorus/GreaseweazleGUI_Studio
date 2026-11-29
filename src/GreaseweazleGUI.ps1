@@ -2229,10 +2229,9 @@ $script:I18n['Toutes les langues'] = 'All languages'
 $script:I18n['Affichage :'] = 'View:'
 $script:I18n['Grandes icônes'] = 'Large icons'
 $script:I18n['Petites icônes'] = 'Small icons'
-$script:I18n['Liste'] = 'List'
 $script:I18n['Détails'] = 'Details'
 $script:I18n['Dossiers'] = 'Folders'
-$script:I18n["Affichage de la Bibliothèque : les jeux en grandes icônes, en petites icônes, en liste ou avec leurs colonnes (Détails).`n« Dossiers » montre l'arborescence des dossiers, des fichiers et du contenu des archives ZIP."] = "Library view: the games as large icons, as small icons, as a list or with their columns (Details).`n""Folders"" shows the tree of folders, files and ZIP archive contents."
+$script:I18n["Affichage de la Bibliothèque : les jeux en grandes icônes, en petites icônes ou avec leurs colonnes (Détails).`n« Dossiers » montre l'arborescence des dossiers, des fichiers et du contenu des archives ZIP."] = "Library view: the games as large icons, as small icons or with their columns (Details).`n`"Folders`" shows the tree of folders, files and ZIP archive contents."
 $script:I18n['Jeu'] = 'Game'
 $script:I18n['Langues'] = 'Languages'
 $script:I18n['Dossier et options'] = 'Folder and options'
@@ -2245,6 +2244,22 @@ $script:I18n['{0} jeu(x), {1} fichier(s) affiché(s), {2} masqué(s)'] = '{0} ga
 $script:I18n['analyse des noms {0}/{1}'] = 'analysing names {0}/{1}'
 $script:I18n['{0} archive(s) ZIP non examinée(s) : précisez la recherche'] = '{0} ZIP archive(s) not examined: narrow the search'
 $script:I18n["{0} fichier(s) dont le nom correspond ; {1} analysé(s) ; {2} masqué(s) par les filtres ; {3} affiché(s), dans {4} jeu(x)."] = '{0} file(s) with a matching name; {1} analysed; {2} hidden by the filters; {3} shown, in {4} game(s).'
+# rc8 : separateurs de la Bibliotheque ; fin d une operation de la Bibliotheque (l onglet Ecriture garde l image et les reglages)
+$script:I18n['Faites glisser pour élargir ou rétrécir le panneau du jeu. Double-clic : largeur automatique.'] = 'Drag to widen or narrow the game panel. Double-click: automatic width.'
+$script:I18n['Faites glisser pour agrandir ou réduire la liste des fichiers du jeu. Double-clic : hauteur automatique.'] = "Drag to enlarge or reduce the list of the game's files. Double-click: automatic height."
+$script:I18n["Bibliothèque : écriture refusée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}."] = 'Library: write refused. The Write tab keeps the image and the settings of the operation: {0}, {1}.'
+$script:I18n["Bibliothèque : écriture refusée. L'onglet Écriture garde l'image {0} et les réglages de l'opération ({1})."] = 'Library: write refused. The Write tab keeps the image {0} and the settings of the operation ({1}).'
+$script:I18n["Bibliothèque : opération arrêtée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}. L'écriture de {0} n'est peut-être pas complète : pour la reprendre, cliquez sur ÉCRIRE LA DISQUETTE dans l'onglet Écriture, ou relancez-la depuis la Bibliothèque."] = 'Library: operation stopped. The Write tab keeps the image and the settings of the operation: {0}, {1}. The write of {0} may be incomplete: to resume it, click WRITE THE DISK in the Write tab, or start it again from the Library.'
+$script:I18n["Bibliothèque arrêtée : l'image {0} n'est peut-être pas entièrement écrite. Pour reprendre : ÉCRIRE LA DISQUETTE, les réglages de l'opération sont gardés ({1})."] = 'Library stopped: the image {0} may not be entirely written. To resume: WRITE THE DISK, the settings of the operation are kept ({1}).'
+$script:I18n["Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}."] = 'Library: nothing was written. The Write tab keeps the image and the settings of the operation: {0}, {1}.'
+$script:I18n["Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image {0} et les réglages de l'opération ({1})."] = 'Library: nothing was written. The Write tab keeps the image {0} and the settings of the operation ({1}).'
+$script:I18n["Bibliothèque : opération terminée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}."] = 'Library: operation finished. The Write tab keeps the image and the settings of the operation: {0}, {1}.'
+$script:I18n["Bibliothèque terminée : l'onglet Écriture garde l'image {0} et les réglages de l'opération ({1})."] = 'Library finished: the Write tab keeps the image {0} and the settings of the operation ({1}).'
+# rc8 : rail (retour a l operation en cours), page de la rubrique « Aide »
+$script:I18n['En cours…'] = 'In progress…'
+$script:I18n["Revient à la page de l'opération en cours (écriture, lecture, mesure, calibration)."] = 'Goes back to the page of the operation in progress (write, read, measurement, calibration).'
+$script:I18n['Par où commencer ?'] = 'Where to start?'
+$script:I18n["Le guide pas à pas explique chaque étape ; F1 ouvre l'aide de la page affichée. Les tâches courantes sont rappelées ici."] = 'The step-by-step guide explains each step; F1 opens the help of the page shown. The common tasks are listed here as a reminder.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -4066,7 +4081,7 @@ $script:LibPendingSearch = $false
 # 12.8 (lot 4a) : liste groupee des resultats, panneau de details, travail differe (bloc INFO des IPF, jeux incomplets)
 $script:LibListMode    = $false            # liste des jeux affichee (12.12 : selon l affichage choisi) ; sinon arborescence
 # 12.12 (interface, lot B) : liste des jeux en quatre affichages, arborescence dans l affichage « Dossiers »
-$script:LibView        = 'large'           # large, small, list, details (liste des jeux) ou tree (dossiers)
+$script:LibView        = 'large'           # large, small, details (liste des jeux) ou tree (dossiers) ; rc8 : 'list' retire
 $script:LibViewGames   = 'large'           # dernier affichage en liste de jeux (repris quand une recherche part de « Dossiers »)
 $script:LibGames       = @()               # jeux affiches, dans l ordre des titres (un jeu : les fichiers d un meme titre)
 $script:LibGameByKey   = @{}               # jeux par cle de titre
@@ -4093,6 +4108,20 @@ $script:LibCoverAsk    = New-Object System.Collections.Generic.List[object]   # 
 $script:LibCoverTick   = 0
 $script:LibTileCount   = 0                 # images fixes au debut des listes d images (initiales, document)
 $script:LibRootShown   = $false            # bandeau « Dossier et options » deplie
+# 12.12 rc8
+$script:LibIconW       = 104               # largeur du pave dessine en grandes icones (image fixe ou vignette)
+$script:LibIconCellW   = 140               # largeur de l image de la liste en grandes icones : Windows en tire celle des cases et des titres
+$script:LibTitleW      = 0                 # largeur du plus long titre de la liste des jeux (colonne des petites icones)
+$script:LibTitleLens   = New-Object 'int[]' 160   # nombre de jeux par longueur de titre (caracteres), pour la colonne des petites icones
+$script:LibTitleN      = 0                 # jeux comptes dans LibTitleLens
+$script:LibSmallColMax = 520               # largeur maximale de la colonne des petites icones
+$script:LibPaneW       = 0                 # largeur du panneau du jeu reglee a la souris (0 : automatique)
+$script:LibFilesH      = 0                 # hauteur de la liste des fichiers du jeu reglee a la souris (0 : automatique)
+$script:LibDrag        = $null             # separateur en cours de glissement : position de depart de la souris et taille de depart
+$script:LibPicMap      = $null; $script:LibPicStamp = ''   # images de la Bibliotheque par dossier, d apres l index (Get-LibPicMap)
+$script:NavOpPage      = $null             # page de l operation en cours, pour y revenir depuis le rail (Update-NavOp, 100)
+$script:NavOpIdle      = 0                 # tours de minuteur au repos depuis la fin de l operation
+$script:IoPathExt      = $null             # forme etendue des chemins (\\?\) acceptee par .NET : essayee au premier chemin long (Get-IoPath)
 $script:LibAll         = $null             # chemins relatifs retenus par la regle des mots, avant filtres et plafond
 $script:LibCand        = $null             # candidats de l index ou de la recherche de repli (Rel, Size, Kind)
 $script:LibRoot        = ''; $script:LibRootLeaf = ''
@@ -4884,12 +4913,39 @@ function New-NavButton([string]$key, [string]$glyph, [string]$text) {
     return $b
 }
 
-function Show-NavPage([string]$key) {
-    # Rubrique du rail : sa page d entree ; 'Log' : journal affiche ou masque (comme le bouton de la barre du bas)
+function Show-NavPage([string]$key, [switch]$Entry) {
+    # Rubrique du rail : sa page d entree ; 'Log' : journal affiche ou masque (comme le bouton de la barre du bas).
+    # 12.12 rc8 : 'Op' : page de l operation en cours (entree « En cours… » du rail). Operation en cours dans la rubrique
+    # demandee, et clic venu d une autre rubrique : la page de l operation, pas la page d entree (pendant une ecriture
+    # lancee de la Bibliotheque, « Bibliotheque » ramene a l ecriture : les pages sont desactivees pendant une commande,
+    # aucun lien d une page n y ramenait). -Entry (lien de retour de la bande de titre) : toujours la page d entree
     if ($key -ceq 'Log') { Set-LogVisible ($split.Panel2Collapsed); return }
+    if ($key -ceq 'Op') { if ($script:NavOpPage) { Show-Tab $script:NavOpPage }; Update-NavRail; return }
     $pg = @($script:NavPages[$key])
-    if ($pg.Count -gt 0 -and $pg[0]) { Show-Tab $pg[0] }
+    $target = if ($pg.Count -gt 0) { $pg[0] } else { $null }
+    if (-not $Entry -and $script:NavOpPage -and (Get-NavKey $script:NavOpPage) -ceq $key -and (Get-NavKey $tabs.SelectedTab) -cne $key) { $target = $script:NavOpPage }
+    if ($target) { Show-Tab $target }
     Update-NavRail
+}
+
+function Update-NavOp {
+    # 12.12 rc8 (minuteur principal) : page de l operation en cours, pour y revenir. Notee quand une operation commence :
+    # la page affichee a ce moment, celle d ou elle est lancee (la page d ecriture pour une ecriture de la Bibliotheque).
+    # Oubliee apres cinq tours de repos (1 s : les etapes d une meme operation s enchainent avec de courts repos). La
+    # detection des lecteurs n est pas une operation a laquelle revenir. L entree « En cours… » du rail n est montree que
+    # sur une autre page que celle de l operation
+    $k = [string](Get-AppBusy)
+    $busy = [bool](($k -and $k -cne 'detect') -or ($script:OpOverride -and $script:OpOverride.Started))
+    if ($busy) {
+        $script:NavOpIdle = 0
+        if (-not $script:NavOpPage) { $script:NavOpPage = $tabs.SelectedTab }
+    } elseif ($script:NavOpPage) {
+        $script:NavOpIdle++
+        if ($script:NavOpIdle -ge 5) { $script:NavOpPage = $null; $script:NavOpIdle = 0 }
+    }
+    if (-not $btnNavOp) { return }
+    $show = [bool]($script:NavOpPage -and $tabs.SelectedTab -ne $script:NavOpPage)
+    if ([bool]$btnNavOp.Tag.Shown -ne $show) { $btnNavOp.Tag.Shown = $show; $btnNavOp.Visible = $show }
 }
 
 function Update-NavRail {
@@ -8630,7 +8686,7 @@ function Set-Defaults {
     if ($cmbLibFmt.Items.Count -gt 0) { $cmbLibFmt.SelectedIndex = 0 }
     if ($cmbLibLang.Items.Count -gt 0) { $cmbLibLang.SelectedIndex = 0 }
     # 12.12 (lot B) : affichage de la Bibliotheque (applique par Update-Library)
-    $script:LibView = 'large'; $script:LibGameColW = 0; $script:LibGameColUser = $false
+    $script:LibView = 'large'; $script:LibGameColW = 0; $script:LibGameColUser = $false; $script:LibPaneW = 0; $script:LibFilesH = 0
 
     $txtWFile.Text = ''
     $cmbWFmt.SelectedIndex = 0
@@ -8977,7 +9033,8 @@ function Save-Config {
             logVisible = -not $split.Panel2Collapsed
         }
         global   = @{ device = $txtDev.Text; time = [bool]$chkTime.Checked }   # 12.11 rc3 (R3) : detectNone retire (plus de detection au demarrage)
-        library  = @{ root = $txtLibRoot.Text; imagesOnly = [bool]$chkLibImgOnly.Checked; view = [string]$script:LibView }      # 12.12 (lot B) : affichage choisi
+        # 12.12 (lot B) : affichage choisi ; rc8 : panneau du jeu et liste de ses fichiers regles a la souris (0 : automatique)
+        library  = @{ root = $txtLibRoot.Text; imagesOnly = [bool]$chkLibImgOnly.Checked; view = [string]$script:LibView; paneW = [int]$script:LibPaneW; filesH = [int]$script:LibFilesH }
         write    = @{
             file = $txtWFile.Text; format = $cmbWFmt.Text
             preErase = [bool]$chkWPreErase.Checked; eraseEmpty = [bool]$chkWEraseEmpty.Checked
@@ -9109,7 +9166,13 @@ function Load-Config {
     $txtLibRoot.Text = [string](Get-Cfg $l 'root' '')
     # 12.12 (lot B) : affichage de la Bibliotheque (grandes icones par defaut) ; pose avant la case qui relance la liste
     $libViewCfg = [string](Get-Cfg $l 'view' 'large')
-    $script:LibView = $(if (@('large', 'small', 'list', 'details', 'tree') -contains $libViewCfg) { $libViewCfg } else { 'large' })
+    # rc8 : « Liste » de la rc7 retire : petites icones
+    if ($libViewCfg -eq 'list') { $libViewCfg = 'small' }
+    $script:LibView = $(if (@('large', 'small', 'details', 'tree') -contains $libViewCfg) { $libViewCfg } else { 'large' })
+    $libPaneCfg = 0; $libFilesCfg = 0
+    try { $libPaneCfg = [int](Get-Cfg $l 'paneW' 0); $libFilesCfg = [int](Get-Cfg $l 'filesH' 0) } catch { $libPaneCfg = 0; $libFilesCfg = 0 }
+    $script:LibPaneW = $(if ($libPaneCfg -ge 260 -and $libPaneCfg -le 4000) { $libPaneCfg } else { 0 })
+    $script:LibFilesH = $(if ($libFilesCfg -ge 46 -and $libFilesCfg -le 4000) { $libFilesCfg } else { 0 })
     $chkLibImgOnly.Checked = [bool](Get-Cfg $l 'imagesOnly' $false)
 
     $w = Get-Cfg $cfg 'write' $null
@@ -9414,10 +9477,11 @@ function Start-LibWrite([string]$mode) {
         Show-LibNotice (T 'Ce fichier n''est pas un format image reconnu par gw.'); return
     }
     Append-Log ((T "Image sélectionnée : {0}") -f "$($sel.Path)")
-    # 12.8 (D4) : prereglage en surcharge temporaire de l onglet Ecriture, retabli a la fin de l operation
+    # 12.8 (D4) : operation suivie par la surcharge ; 12.12 rc8 : le prereglage reste dans l onglet Ecriture a la fin
+    # de l operation (Exit-OpOverride, 140), il n est plus retabli
     Enter-OpOverride 'library'
     Set-WritePreset $mode $sel.Path $sel.Source
-    Save-LibKeepImg                                 # 12.10 (lot 1, E9-image) : image gardee si elle est ecrite (R1, constat d)
+    Save-LibKeepImg                                 # image de l operation, pour savoir si elle a ete ecrite (avis de fin)
     Update-PrecompForImage $sel.Path
     Show-Tab $tabW
     Start-PresetWrite $mode
@@ -9454,11 +9518,34 @@ function Get-FileKind([string]$name) {
 
 function Get-KindPrefix([string]$kind) { return '' }   # remplace par les icones de l'arborescence
 
+function Get-IoPath([string]$p) {
+    # 12.12 : chemin donne aux lectures de .NET. A partir de 248 caracteres, forme etendue (\\?\C:\..., ou
+    # \\?\UNC\serveur\partage\...) : sans elle, Windows refuse a l exe (.NET Framework) tout chemin de 260 caracteres et
+    # plus, ce qui est le cas de la plupart des archives d une collection TOSEC rangee sur un partage. Forme etendue
+    # essayee une fois ; refusee (anciennes regles de chemin de .NET) : chemin rendu tel quel, comme avant la 12.12
+    if (-not $p -or $p.Length -lt 248 -or $p.StartsWith('\\?\')) { return $p }
+    if ($null -eq $script:IoPathExt) {
+        try { $script:IoPathExt = ([System.IO.Path]::GetFullPath('\\?\C:\a') -ceq '\\?\C:\a') } catch { $script:IoPathExt = $false }
+    }
+    if (-not $script:IoPathExt) { return $p }
+    $q = $p.Replace('/', '\')
+    if ($q.StartsWith('\\')) { return '\\?\UNC\' + $q.Substring(2) }
+    if ($q.Length -ge 3 -and $q.Substring(1, 2) -ceq ':\') { return '\\?\' + $q }
+    return $p
+}
+
+function Get-PlainPath([string]$p) {
+    # Chemin rendu par .NET pour une forme etendue (Get-IoPath) : forme courante, celle des fiches et de l affichage
+    if (-not $p -or -not $p.StartsWith('\\?\')) { return $p }
+    if ($p.StartsWith('\\?\UNC\')) { return '\\' + $p.Substring(8) }
+    return $p.Substring(4)
+}
+
 function Get-ZipEntries([string]$zipPath) {
     # Entrees d une archive (dossiers exclus) ; Index : rang dans l archive, celui du repertoire central (12.8, lot 4b)
     $out = @()
     try {
-        $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+        $zip = [System.IO.Compression.ZipFile]::OpenRead((Get-IoPath $zipPath))
         try {
             $ix = 0
             foreach ($e in $zip.Entries) {
@@ -9712,9 +9799,15 @@ function Show-LibSelection($node) {
 }
 
 function Expand-ZipEntry([string]$zipPath, [string]$entry) {
-    if (-not (Test-Path -LiteralPath $script:TempDir)) { [void](New-Item -ItemType Directory -Path $script:TempDir -Force) }
-    $dest = Join-Path $script:TempDir ([System.IO.Path]::GetFileName($entry))
-    $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+    # Entree d une archive extraite dans le dossier temporaire. 12.12 : un sous-dossier par archive (empreinte de son
+    # chemin) : deux archives peuvent contenir une entree du meme nom, et le fichier extrait de l une n est plus jamais
+    # remplace par celui de l autre (l onglet Ecriture garde desormais l image d une operation de la Bibliotheque)
+    $md5 = [System.Security.Cryptography.MD5]::Create()
+    try { $h = [BitConverter]::ToString($md5.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($zipPath.ToLowerInvariant()))).Replace('-', '').Substring(0, 10) } finally { $md5.Dispose() }
+    $dir = Join-Path $script:TempDir ('zip-' + $h)
+    if (-not (Test-Path -LiteralPath $dir)) { [void](New-Item -ItemType Directory -Path $dir -Force) }
+    $dest = Join-Path $dir ([System.IO.Path]::GetFileName($entry))
+    $zip = [System.IO.Compression.ZipFile]::OpenRead((Get-IoPath $zipPath))
     try {
         $e = $zip.Entries | Where-Object { $_.FullName -eq $entry } | Select-Object -First 1
         if (-not $e) { throw ((T "Entrée introuvable dans l'archive : {0}") -f "$entry") }
@@ -9777,13 +9870,14 @@ function Resolve-LibSelection {
 # originaux. Travail differe (bloc INFO des IPF, disquettes manquantes) par tranches au minuteur principal : ni runspace
 # ni bloc C# nouveau, l interface reste disponible pendant la lecture d un partage.
 
-function Get-LibViewCodes { return @('large', 'small', 'list', 'details', 'tree') }
+function Get-LibViewCodes { return @('large', 'small', 'details', 'tree') }
 
 function Set-LibView([string]$v) {
     # 12.12 (lot B) : affichage de la Bibliotheque. Liste des jeux $lvGames (virtuelle) : large, grandes icones ; small,
-    # petites icones (images de 24 px, un titre par ligne) ; list, liste (images de 16 px) ; details, colonnes Jeu,
-    # Disquettes, Format, Langues, Etat. tree : arborescence des dossiers. Colonnes de l affichage « List » : largeur de la
-    # premiere colonne, a regler apres le changement de liste d images et d affichage (sinon Windows la remet a 120 px)
+    # petites icones (images de 24 px, un titre par ligne, colonne a la largeur du plus long titre : Update-LibGameColumn) ;
+    # details, colonnes Jeu, Disquettes, Format, Langues, Etat. tree : arborescence des dossiers. rc8 : l affichage
+    # « Liste » de la rc7 (images de 16 px), trop proche des petites icones, est retire ('list' vaut 'small')
+    if ($v -eq 'list') { $v = 'small' }
     if ((Get-LibViewCodes) -notcontains $v) { $v = 'large' }
     $was = $script:LibView
     $script:LibView = $v
@@ -9795,8 +9889,8 @@ function Set-LibView([string]$v) {
         if (-not [object]::ReferenceEquals($lvGames.SmallImageList, $small)) { $lvGames.SmallImageList = $small }
         $view = switch ($v) { 'large' { [System.Windows.Forms.View]::LargeIcon } 'details' { [System.Windows.Forms.View]::Details } default { [System.Windows.Forms.View]::List } }
         if ($lvGames.View -ne $view) { $lvGames.View = $view }
-        if ($lvGames.Columns.Count -gt 0 -and $v -ne 'large') {
-            $cw = switch ($v) { 'small' { 210 } 'list' { 200 } default { $(if ($script:LibGameColW -gt 0) { $script:LibGameColW } else { 230 }) } }
+        if ($v -eq 'details' -and $lvGames.Columns.Count -gt 0) {
+            $cw = if ($script:LibGameColW -gt 0) { [int]$script:LibGameColW } else { 230 }
             $wasR = $script:LibRendering; $script:LibRendering = $true
             try { $lvGames.Columns[0].Width = $cw } finally { $script:LibRendering = $wasR }
         }
@@ -9811,6 +9905,49 @@ function Set-LibView([string]$v) {
         try { $cmbLibView.SelectedIndex = $i } finally { $script:LibRendering = $wasR }
     }
     Update-LibLayout
+}
+
+function Get-LibTitleFitWidth {
+    # Largeur de titre (px) que la colonne des petites icones doit montrer en entier : le plus long titre jusqu a 100 jeux ;
+    # au-dela, celle de 98 % des titres (longueurs comptees a l arrivee des jeux, 6,4 px par caractere), sans depasser le
+    # plus long : sur 23 000 jeux, quelques titres de 800 px regleraient sinon la colonne de tous les autres (116 px de
+    # mediane). Un titre plus long est coupe ; il reste entier dans son infobulle
+    $n = [int]$script:LibTitleN; $w = [int]$script:LibTitleW
+    if ($n -lt 100) { return $w }
+    $skip = [int][math]::Floor($n * 0.02); $h = $script:LibTitleLens; $c = 0
+    for ($i = $h.Length - 1; $i -ge 0; $i--) {
+        $c += $h[$i]
+        if ($c -gt $skip) { return [int][math]::Min($w, [math]::Ceiling($i * 6.4)) }
+    }
+    return $w
+}
+
+function Update-LibGameColumn {
+    # 12.12 rc8 : petites icones (affichage « List » de Windows, rempli colonne par colonne) : la colonne prend la largeur
+    # des titres (Get-LibTitleFitWidth), image de 24 px et marges comprises, bornee a $script:LibSmallColMax et a la
+    # largeur de la liste. La rc7 la fixait a 210 px : des titres coupes a cote d une place vide. A regler apres le
+    # changement de liste d images et d affichage (sinon Windows la remet a 120 px)
+    if ($script:LibView -ne 'small' -or $lvGames.Columns.Count -eq 0) { return }
+    $max = [int][math]::Max(160, [math]::Min([int]$script:LibSmallColMax, $lvGames.ClientSize.Width - 6))
+    $cw = [int][math]::Max(160, [math]::Min($max, (Get-LibTitleFitWidth) + 36))
+    if ($lvGames.Columns[0].Width -eq $cw) { return }
+    $wasR = $script:LibRendering; $script:LibRendering = $true
+    try { $lvGames.Columns[0].Width = $cw } finally { $script:LibRendering = $wasR }
+}
+
+function Set-LibPaneWidth([int]$w) {
+    # 12.12 rc8 : largeur du panneau du jeu reglee a la souris (separateur entre la liste et le panneau), bornee a la
+    # page d aujourd hui (260 px au moins, 220 px laisses a la liste) ; 0 : largeur automatique
+    if ($w -gt 0) { $w = [int][math]::Max(260, [math]::Min($w, [int]$tabL.ClientSize.Width - 248)) }
+    $script:LibPaneW = [int][math]::Max(0, $w)
+    Update-LibLayout
+}
+
+function Set-LibFilesHeight([int]$h) {
+    # 12.12 rc8 : hauteur de la liste des fichiers du jeu reglee a la souris (separateur sous la liste) ; 0 : hauteur
+    # automatique. Bornes appliquees par Update-LibPanelLayout
+    $script:LibFilesH = [int][math]::Max(0, $h)
+    Update-LibPanelLayout
 }
 
 function Set-LibSearchView {
@@ -9872,13 +10009,24 @@ function Update-LibLayout {
     $y += 30
     # Liste et panneau
     $pw = [int][math]::Max(304, [math]::Min(560, [math]::Round($w * 0.35)))
+    # rc8 : largeur reglee a la souris (Set-LibPaneWidth), tant que la page la permet
+    if ($script:LibPaneW -gt 0) { $pw = [int][math]::Max(260, [math]::Min([int]$script:LibPaneW, [math]::Max(260, $w - 248))) }
     $px = $w - $m - $pw
     $lw = [int][math]::Max(120, $px - 8 - $m)
     $lh = [int][math]::Max(40, $h - $y - 24)
     $lvGames.SetBounds($m, $y, $lw, $lh)
+    $splLibV.SetBounds(($px - 7), $y, 6, $lh)
+    Update-LibGameColumn
     # Affichage « Details » : la colonne « Jeu » prend la place que laissent les autres (150 px au moins), tant que
     # l utilisateur ne l a pas reglee
     if ($script:LibView -eq 'details' -and -not $script:LibGameColUser -and $lvGames.Columns.Count -eq 5) {
+        # rc8 : la colonne « Etat » suit aussi la largeur de la liste (18 %, de 110 a 230 px) : a 110 px, un etat
+        # comme « inconnu [cr ABC] » etait coupe dans une liste large
+        $sw = [int][math]::Max(110, [math]::Min(230, [math]::Round($lw * 0.18)))
+        if ($lvGames.Columns[4].Width -ne $sw) {
+            $wasR = $script:LibRendering; $script:LibRendering = $true
+            try { $lvGames.Columns[4].Width = $sw } finally { $script:LibRendering = $wasR }
+        }
         $rest = 0; for ($j = 1; $j -lt 5; $j++) { $rest += $lvGames.Columns[$j].Width }
         $cw = [int][math]::Max(150, $lw - $rest - 22)
         if ($lvGames.Columns[0].Width -ne $cw) {
@@ -9967,12 +10115,12 @@ function Read-LibBytes($r, [long[]]$at, [int[]]$len) {
     $zip = $null; $s = $null
     try {
         if ($r.Kind -eq 'zipentry') {
-            $zip = [System.IO.Compression.ZipFile]::OpenRead($r.ZipPath)
+            $zip = [System.IO.Compression.ZipFile]::OpenRead((Get-IoPath $r.ZipPath))
             $e = $zip.GetEntry($r.Entry)
             if (-not $e) { return ,$res }
             $s = $e.Open()
         } else {
-            $s = [System.IO.File]::Open($r.Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+            $s = [System.IO.File]::Open((Get-IoPath $r.Path), [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
         }
         $pos = [long]0
         for ($i = 0; $i -lt $at.Count; $i++) {
@@ -10349,7 +10497,7 @@ function Clear-LibGames {
     $script:LibScan = $null
     $script:LibGames = @(); $script:LibGameByKey = @{}; $script:LibGameCur = $null; $script:LibGameDirty = $false
     $script:LibGameKeys.Clear(); $script:LibGameList.Clear(); $script:LibResolved.Clear(); $script:LibCoverAsk.Clear()
-    $script:LibZipSkipped = 0
+    $script:LibZipSkipped = 0; $script:LibTitleW = 0; $script:LibTitleN = 0; [Array]::Clear($script:LibTitleLens, 0, $script:LibTitleLens.Length)
     $was = $script:LibRendering; $script:LibRendering = $true
     try {
         if ($lvGames.IsHandleCreated) { $lvGames.SelectedIndices.Clear() }
@@ -10379,7 +10527,9 @@ function Test-LibRecShown($r, $f) {
 }
 
 function Add-LibGameRec($r) {
-    # Fiche rangee dans le jeu de son titre (cree au besoin : titre de son premier fichier) ; colonnes du jeu a recalculer
+    # Fiche rangee dans le jeu de son titre (cree au besoin : titre de son premier fichier) ; colonnes du jeu a recalculer.
+    # rc8 : largeur du plus long titre tenue a jour pour les petites icones (seuls les titres assez longs pour le depasser
+    # sont mesures) ; jeu deja affiche : sa seule ligne est redessinee
     $k = [string]$r.Info.Key
     $g = $script:LibGameByKey[$k]
     if (-not $g) {
@@ -10387,9 +10537,14 @@ function Add-LibGameRec($r) {
         $script:LibGameByKey[$k] = $g
         $script:LibGameKeys.Add(([string]$r.Info.SortKey + [char]1 + $k)); $script:LibGameList.Add($g)
         $script:LibGameDirty = $true
+        $script:LibTitleLens[[math]::Min(159, $g.Title.Length)]++; $script:LibTitleN++
+        if ($g.Title.Length * 11 -gt $script:LibTitleW) {
+            $tw = [System.Windows.Forms.TextRenderer]::MeasureText([string]$g.Title, $lvGames.Font, [System.Drawing.Size]::new(8000, 100), [System.Windows.Forms.TextFormatFlags]::NoPrefix).Width
+            if ($tw -gt $script:LibTitleW) { $script:LibTitleW = [int]$tw }
+        }
     } elseif ($g.Sum -or $g.Item) {
         $g.Sum = $null; $g.Item = $null
-        if (-not $script:LibGameDirty -and $lvGames.IsHandleCreated) { $lvGames.Invalidate() }
+        if (-not $script:LibGameDirty) { Update-LibGameRow $g }
     }
     $g.Recs.Add($r)
     return $g
@@ -10464,15 +10619,17 @@ function Step-LibScan([int]$budgetMs = 80) {
     return ($sc.Pos -lt $n)
 }
 
-function Step-LibScanTick {
-    # Tour de minuteur pendant l analyse des noms : une tranche de 80 ms ; liste, choix de langue et compteur rafraichis
-    # au plus toutes les 600 ms, et a la fin
-    $more = Step-LibScan 80
+function Step-LibScanTick([int]$budgetMs = 80) {
+    # Tour de minuteur pendant l analyse des noms : une tranche de $budgetMs ; liste, choix de langue et compteur rafraichis
+    # au plus toutes les 600 ms, et a la fin. rc8 : les lectures de fichiers ont leur tranche au meme tour (minuteur, 600) ;
+    # liste a refaire apres une identification (FIX4B, C4) : a la fin de l analyse si les lectures sont deja finies
+    $more = Step-LibScan $budgetMs
     if ($more -and ((Get-Date) - $script:LibScanShownAt).TotalMilliseconds -lt 600) { return }
     $script:LibScanShownAt = Get-Date
     Update-LibGameList
     if (-not $more) { Update-LibScanLangs }
     Update-LibCountText
+    if (-not $more -and $script:LibWork.Count -eq 0 -and $script:LibOrigPending -and $chkLibOrig.Checked) { $script:LibOrigPending = $false; Show-LibResults -Keep }
 }
 
 function Update-LibScanLangs {
@@ -10540,12 +10697,19 @@ function Update-LibGameList([switch]$Force) {
     if ($cur) { $i = [Array]::IndexOf($arr, $cur) }
     $was = $script:LibRendering; $script:LibRendering = $true
     try {
-        if ($lvGames.IsHandleCreated) { $lvGames.SelectedIndices.Clear() }
-        $lvGames.VirtualListSize = $arr.Length
-        if ($lvGames.IsHandleCreated) {
-            if ($i -ge 0) { [void]$lvGames.SelectedIndices.Add($i) }
-            $lvGames.Invalidate()
+        # rc8 : la liste n est plus redessinee d office a chaque rafraichissement (clignotement pendant toute l analyse
+        # des noms) : Windows la redessine quand son nombre de lignes change, dans son double tampon (510) ; la
+        # selection n est refaite que si le rang du jeu choisi a change
+        $same = ($lvGames.VirtualListSize -eq $arr.Length)
+        $selNow = -1
+        if ($lvGames.IsHandleCreated -and $lvGames.SelectedIndices.Count -eq 1) { $selNow = [int]$lvGames.SelectedIndices[0] }
+        if ($selNow -ne $i -or -not $same) {
+            if ($lvGames.IsHandleCreated) { $lvGames.SelectedIndices.Clear() }
+            if (-not $same) { $lvGames.VirtualListSize = $arr.Length }
+            if ($lvGames.IsHandleCreated -and $i -ge 0) { [void]$lvGames.SelectedIndices.Add($i) }
         }
+        if ($same -and $lvGames.IsHandleCreated) { $lvGames.Invalidate() }
+        Update-LibGameColumn
     } finally { $script:LibRendering = $was }
     if ($back -and $i -ge 0) {
         Show-LibGame $back -Keep
@@ -10818,7 +10982,9 @@ function Step-LibWork([int]$budgetMs = 60) {
         $script:LibWorkTotal = 0
         Update-LibPending -Force
         # FIX4B (C4) : etat garde d un fichier modifie depuis, identification refaite : liste refaite a la fin des lectures
-        if ($script:LibOrigPending -and $chkLibOrig.Checked) { $script:LibOrigPending = $false; Show-LibResults -Keep; return }
+        # rc8 : pas pendant l analyse des noms (les lectures n attendent plus sa fin) : Step-LibScanTick s en charge
+        $scanOn = ($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length)
+        if (-not $scanOn -and $script:LibOrigPending -and $chkLibOrig.Checked) { $script:LibOrigPending = $false; Show-LibResults -Keep; return }
     } else { Update-LibPending }
     Update-LibCountText
 }
@@ -10853,8 +11019,17 @@ function New-LibTileBitmap([int]$w, [int]$h, [string]$text, [System.Drawing.Colo
     return $bmp
 }
 
+function Get-LibDrawWidth($il) {
+    # Largeur du pave dessine dans une image de la liste : $script:LibIconW en grandes icones, toute l image sinon
+    $w = [int]$il.ImageSize.Width
+    if ([object]::ReferenceEquals($il, $imgLibGameL)) { return [int][math]::Min($w, [int]$script:LibIconW) }
+    return $w
+}
+
 function Initialize-LibTiles {
-    # Images fixes, creees au premier affichage d un jeu : rangs 0 a 25, lettres A a Z ; 26, « # » ; 27, document
+    # Images fixes, creees au premier affichage d un jeu : rangs 0 a 25, lettres A a Z ; 26, « # » ; 27, document.
+    # rc8 : en grandes icones, l image de la liste est plus large que le pave dessine ($script:LibIconW au centre, le
+    # reste transparent) : Windows regle la largeur des cases, donc celle des titres, sur celle de l image
     if ($script:LibTileCount -gt 0) { return }
     $pal = @($script:Theme.Accent, [System.Drawing.Color]::FromArgb(62, 132, 104), $script:Theme.Zip, [System.Drawing.Color]::FromArgb(176, 84, 74),
              [System.Drawing.Color]::FromArgb(58, 124, 150), [System.Drawing.Color]::FromArgb(186, 132, 44))
@@ -10865,7 +11040,15 @@ function Initialize-LibTiles {
     for ($i = 0; $i -lt $texts.Count; $i++) {
         $c = if ($texts[$i] -eq 'doc') { $script:Theme.Muted } else { $pal[$i % $pal.Count] }
         foreach ($il in @($imgLibGameL, $imgLibGameM, $imgLibGameS)) {
-            $b = New-LibTileBitmap $il.ImageSize.Width $il.ImageSize.Height $texts[$i] $c
+            $w = [int]$il.ImageSize.Width; $h = [int]$il.ImageSize.Height
+            $iw = Get-LibDrawWidth $il
+            $b = New-LibTileBitmap $iw $h $texts[$i] $c
+            if ($iw -lt $w) {
+                $cv = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+                $gc = [System.Drawing.Graphics]::FromImage($cv)
+                try { $gc.DrawImage($b, [int](($w - $iw) / 2), 0, $iw, $h) } finally { $gc.Dispose(); $b.Dispose() }
+                $b = $cv
+            }
             try { $il.Images.Add($b) } finally { $b.Dispose() }
         }
     }
@@ -10904,16 +11087,16 @@ function Read-LibCoverBitmaps([string]$path) {
     # Image d un jeu reduite aux trois tailles, centree sur fond transparent ; lue par un flux en memoire (le fichier n est
     # jamais verrouille), 16 Mo au plus. $null si elle est illisible
     try {
-        $fi = New-Object System.IO.FileInfo($path)
+        $fi = New-Object System.IO.FileInfo((Get-IoPath $path))
         if (-not $fi.Exists -or $fi.Length -gt 16MB) { return $null }
-        $ms = New-Object System.IO.MemoryStream(, [System.IO.File]::ReadAllBytes($path))
+        $ms = New-Object System.IO.MemoryStream(, [System.IO.File]::ReadAllBytes((Get-IoPath $path)))
         try {
             $img = [System.Drawing.Image]::FromStream($ms)
             try {
                 $out = @()
                 foreach ($il in @($imgLibGameL, $imgLibGameM, $imgLibGameS)) {
                     $w = $il.ImageSize.Width; $h = $il.ImageSize.Height
-                    $sc = [math]::Min($w / $img.Width, $h / $img.Height)
+                    $sc = [math]::Min((Get-LibDrawWidth $il) / $img.Width, $h / $img.Height)
                     $tw = [math]::Max(1, [int]($img.Width * $sc)); $th = [math]::Max(1, [int]($img.Height * $sc))
                     $bmp = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
                     $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -10951,16 +11134,99 @@ function Get-LibCoverSlot([string]$key) {
     return $at
 }
 
+function New-LibPicMap([string[]]$rels) {
+    # Images (jpg, png, gif) d une liste de chemins relatifs, rangees par dossier (chemin relatif en minuscules, '' pour la
+    # racine)
+    $map = @{}
+    if ($null -eq $rels -or $rels.Count -eq 0) { return $map }
+    foreach ($rel in @($rels -match '(?i)\.(jpe?g|png|gif)$')) {
+        $i = $rel.LastIndexOf('\')
+        $d = if ($i -ge 0) { $rel.Substring(0, $i).ToLowerInvariant() } else { '' }
+        $l = $map[$d]
+        if (-not $l) { $l = [System.Collections.Generic.List[string]]::new(); $map[$d] = $l }
+        $l.Add($rel)
+    }
+    return $map
+}
+
+function Get-LibPicMap {
+    # 12.12 rc8 : images de la Bibliotheque rangees par dossier, d apres l index : aucun acces au partage. Refaite quand
+    # l index change (reindexation, autre dossier) ; les vignettes deja cherchees sont alors oubliees. $null sans index
+    if (-not $script:FastIndexOk -or [FastIndex]::Count -eq 0) { return $null }
+    $stamp = "$([FastIndex]::Root)|$([FastIndex]::Built.Ticks)|$([FastIndex]::Count)"
+    if ($null -ne $script:LibPicMap -and $script:LibPicStamp -ceq $stamp) { return $script:LibPicMap }
+    [string[]]$rels = @()
+    $res = [FastIndex]::Search('', $false, [int]::MaxValue)
+    if ($res.Count -gt 0) { $rels = [string[]]@($res.Rel) }
+    if ($null -ne $script:LibPicMap) { $script:LibCoverInfo = @{} }
+    $script:LibPicMap = New-LibPicMap $rels; $script:LibPicStamp = $stamp
+    return $script:LibPicMap
+}
+
+function Find-LibCoverPath($g, $map, [string]$root) {
+    # 12.12 rc8 : vignette d un jeu d apres la carte des images (New-LibPicMap) : images de TOUS les dossiers de ses
+    # fichiers. La rc7 ne regardait que le dossier de son premier fichier : un jeu publie plusieurs fois, ou present aussi
+    # dans une collection d archives, n avait presque jamais d image. Memes regles que les documents associes
+    # (Get-LibRelatedDocs) : dossier du jeu (publication SPS, ou dossier au titre du jeu) : toutes ses images ; dossier
+    # partage : images au titre du jeu ; medias (media\<titre ou nom>, a cote de l image ou a la racine). Choix par
+    # Select-LibThumb. '' si aucune
+    $key = [string]$g.Key
+    $docs = [System.Collections.Generic.List[object]]::new()
+    $seen = @{}
+    foreach ($r in $g.Recs) {
+        if ($r.Kind -ne 'image' -and $r.Kind -ne 'zip') { continue }
+        if ($seen.Count -gt 240 -or $docs.Count -ge 60) { break }
+        $rd = [string]$r.RelDir
+        $dk = $rd.ToLowerInvariant()
+        if (-not $seen.ContainsKey($dk)) {
+            $seen[$dk] = $true
+            $pics = $map[$dk]
+            if ($pics) {
+                $dirName = if ($rd) { $rd.Substring($rd.LastIndexOf('\') + 1) } else { [string]$script:LibRootLeaf }
+                $gameDir = ($r.Info.Source -eq 'dir') -or ((Get-LibNameInfo $dirName '').Key -eq $key)
+                foreach ($p in $pics) {
+                    if ($docs.Count -ge 60) { break }
+                    if (-not $gameDir -and (Get-LibNameInfo $p.Substring($p.LastIndexOf('\') + 1) $dirName).Key -ne $key) { continue }
+                    $docs.Add(@{ Path = ($root + '\' + $p) })
+                }
+            }
+        }
+        foreach ($nm in @([string]$r.Info.Title, [string]$r.Info.Base)) {
+            if (-not $nm) { continue }
+            $ml = 'media\' + $nm.ToLowerInvariant()
+            foreach ($mk in @($(if ($dk) { $dk + '\' + $ml } else { $ml }), $ml)) {
+                if ($seen.ContainsKey("m|$mk")) { continue }
+                $seen["m|$mk"] = $true
+                $pics = $map[$mk]
+                if ($pics) { foreach ($p in $pics) { if ($docs.Count -lt 60) { $docs.Add(@{ Path = ($root + '\' + $p) }) } } }
+            }
+        }
+    }
+    if ($docs.Count -eq 0) { return '' }
+    return [string](Select-LibThumb $docs)
+}
+
 function Set-LibGameCover($g) {
-    # Vignette d un jeu : image choisie parmi les documents associes a sa premiere image de disquette (Select-LibThumb),
+    # Vignette d un jeu : image choisie parmi celles de tous ses dossiers (Find-LibCoverPath, rc8 ; Select-LibThumb),
     # cherchee une fois par titre ; chargee dans les trois listes d images, puis la ligne du jeu est redessinee
     $key = [string]$g.Key
     $ci = $script:LibCoverInfo[$key]
     if (-not $ci) {
-        $path = ''; $rec = $null
-        foreach ($r in $g.Recs) { if ($r.Kind -eq 'image') { $rec = $r; break } }
-        if (-not $rec) { foreach ($r in $g.Recs) { if ($r.Kind -eq 'zip') { $rec = $r; break } } }
-        if ($rec) { try { $path = [string](Select-LibThumb (Get-LibRelatedDocs $rec)) } catch { $path = '' } }
+        $path = ''
+        $map = Get-LibPicMap
+        if ($null -ne $map) { try { $path = Find-LibCoverPath $g $map ([string]$script:LibRoot) } catch { $path = '' } }
+        else {
+            # Sans index : documents associes lus sur le disque, pour les quatre premiers dossiers du jeu
+            $dirs = @{}
+            foreach ($r in $g.Recs) {
+                if ($r.Kind -ne 'image' -and $r.Kind -ne 'zip') { continue }
+                $dk = ([string]$r.RelDir).ToLowerInvariant()
+                if ($dirs.ContainsKey($dk)) { continue }
+                $dirs[$dk] = $true
+                try { $path = [string](Select-LibThumb (Get-LibRelatedDocs $r)) } catch { $path = '' }
+                if ($path -or $dirs.Count -ge 4) { break }
+            }
+        }
         $ci = @{ Path = $path; Slot = -1 }
         $script:LibCoverInfo[$key] = $ci
     }
@@ -11030,8 +11296,9 @@ function Get-LibSetMissing($r) {
         if ($pat) {
             $dirName = [System.IO.Path]::GetFileName($dir)
             $list = [System.Collections.Generic.List[object]]::new(); $n = 0; $unknown = 0
-            foreach ($f in [System.IO.Directory]::EnumerateFiles($dir, $pat)) {
+            foreach ($f0 in [System.IO.Directory]::EnumerateFiles((Get-IoPath $dir), $pat)) {
                 $n++; if ($n -gt 500) { break }
+                $f = Get-PlainPath $f0
                 $i2 = Get-LibNameInfo ([System.IO.Path]::GetFileName($f)) $dirName
                 if ($i2.SetKey -ne $r.Info.SetKey) { continue }
                 if ($i2.DiskNo -gt 0) { $list.Add(@{ DiskNo = $i2.DiskNo; DiskTot = $i2.DiskTot; Letter = $i2.DiskLetter }); continue }
@@ -11041,7 +11308,7 @@ function Get-LibSetMissing($r) {
                 $dn = 0
                 if ($i2.Ext -eq '.ipf') {
                     try {
-                        $ipf = Get-LibIpf @{ Kind = 'image'; Path = $f; Size = (New-Object System.IO.FileInfo($f)).Length }
+                        $ipf = Get-LibIpf @{ Kind = 'image'; Path = $f; Size = (New-Object System.IO.FileInfo((Get-IoPath $f))).Length }
                         if (($ipf.Kind -eq 'sps' -or $ipf.Kind -eq 'user') -and $ipf.DiskNumber -gt 0 -and $ipf.DiskNumber -le 99) { $dn = [int]$ipf.DiskNumber }
                     } catch { }
                 }
@@ -11188,8 +11455,9 @@ function Get-LibRelatedDocs($r) {
         $gameDir = ($r.Info.Source -eq 'dir') -or ((Get-LibNameInfo $dirName '').Key -eq $key)
         $pat = if ($gameDir) { '*' } elseif ($r.Info.Prefix) { $r.Info.Prefix + '*' } else { '' }
         if ($pat) {
-            foreach ($f in [System.IO.Directory]::EnumerateFiles($dir, $pat)) {
+            foreach ($f0 in [System.IO.Directory]::EnumerateFiles((Get-IoPath $dir), $pat)) {
                 if ($out.Count -ge 60) { break }
+                $f = Get-PlainPath $f0
                 if ($script:DocExt -notcontains [System.IO.Path]::GetExtension($f).ToLowerInvariant()) { continue }
                 $nm = [System.IO.Path]::GetFileName($f)
                 if (-not $gameDir -and (Get-LibNameInfo $nm $dirName).Key -ne $key) { continue }
@@ -11203,9 +11471,10 @@ function Get-LibRelatedDocs($r) {
             foreach ($nm in @($r.Info.Title, $r.Info.Base | Select-Object -Unique)) {
                 if (-not $nm) { continue }
                 $md = [System.IO.Path]::Combine($mr, 'media', $nm)
-                if (-not [System.IO.Directory]::Exists($md)) { continue }
-                foreach ($f in [System.IO.Directory]::EnumerateFiles($md)) {
+                if (-not [System.IO.Directory]::Exists((Get-IoPath $md))) { continue }
+                foreach ($f0 in [System.IO.Directory]::EnumerateFiles((Get-IoPath $md))) {
                     if ($out.Count -ge 60) { break }
+                    $f = Get-PlainPath $f0
                     if (-not (Test-LibPicture $f) -or $seen.ContainsKey($f.ToLowerInvariant())) { continue }
                     $seen[$f.ToLowerInvariant()] = $true
                     $out.Add(@{ Kind = 'doc'; Path = $f; Name = ('media\' + $nm + '\' + [System.IO.Path]::GetFileName($f)); Media = $true })
@@ -11234,9 +11503,9 @@ function Set-LibThumb([string]$path) {
     $ok = $false
     if ($path) {
         try {
-            $fi = New-Object System.IO.FileInfo($path)
+            $fi = New-Object System.IO.FileInfo((Get-IoPath $path))
             if ($fi.Exists -and $fi.Length -le 16MB) {
-                $bytes = [System.IO.File]::ReadAllBytes($path)
+                $bytes = [System.IO.File]::ReadAllBytes((Get-IoPath $path))
                 $ms = New-Object System.IO.MemoryStream(,$bytes)
                 try {
                     $img = [System.Drawing.Image]::FromStream($ms)
@@ -11276,17 +11545,28 @@ function Update-LibPanelLayout {
     # Colonnes accordees a la largeur du panneau quand elle change : etroit (moins de 470 px), Variante, Disq. et Etat
     # seulement (le format est dans le badge de la ligne) ; sinon Version, Langue et Format en plus ; la premiere prend
     # la place restante. Taille et dossier : dans le texte du panneau et dans l infobulle de la ligne
-    $files = ($script:LibListMode -and $lvLib.Items.Count -gt 0)
+    $files = ($script:LibListMode -and $lvLib.Items.Count -gt 0); $split = $false
     if ($files) {
         $avail = [int][math]::Max(0, $bot - $top)
-        $rows = [math]::Max(3, [math]::Min(8, $lvLib.Items.Count))
-        $fh = [int][math]::Min(27 + 19 * $rows, [math]::Max(64, [math]::Round($avail * 0.45)))
+        # rc8 : hauteur reglee a la souris (Set-LibFilesHeight), sinon toutes les lignes jusqu a 12 (4 au moins), 55 % de
+        # la hauteur au plus. Hauteur d une ligne et de l en-tete mesurees sur la liste affichee (19 et 26 px sinon : a
+        # l ecran, une ligne fait 21 px, et trois fichiers ne tenaient pas dans la liste de la rc7)
+        $rh = 19; $hh = 26
+        if ($lvLib.IsHandleCreated) { try { $ir = $lvLib.GetItemRect(0); $rh = [int][math]::Max(17, $ir.Height); if ($ir.Top -gt 0) { $hh = [int]$ir.Top + 2 } } catch { } }
+        if ($script:LibFilesH -gt 0) { $fh = [int]$script:LibFilesH }
+        else {
+            $rows = [math]::Max(4, [math]::Min(12, $lvLib.Items.Count))
+            $fh = [int][math]::Min($hh + $rh * $rows + 4, [math]::Max(64, [math]::Round($avail * 0.55)))
+        }
         # Page tres basse : le texte garde deux lignes (34 px) tant que la liste garde son en-tete et une ligne (46 px) ;
         # en dessous, la liste prend toute la hauteur et le texte est masque. Rien ne se recouvre jamais
-        if ($avail - $fh - 3 -lt 34) { $fh = [int][math]::Max(46, $avail - 37) }
+        if ($avail - $fh - 6 -lt 34) { $fh = [int][math]::Max(46, $avail - 40) }
         if ($fh -gt $avail) { $fh = $avail }
         $lvLib.SetBounds($x, $top, $w, $fh)
-        $top += $fh + 3
+        # Separateur sous la liste (5 px), quand il reste de la place pour le texte
+        $split = ($avail - $fh -ge 6)
+        if ($split) { $splLibH.SetBounds($x, ($top + $fh), $w, 5) }
+        $top += $fh + 6
         if ($script:LibColsFor -ne $w -and $lvLib.Columns.Count -eq 8 -and $script:LibColW.Count -eq 8) {
             $script:LibColsFor = $w
             $narrow = ($w -lt 470)
@@ -11296,11 +11576,16 @@ function Update-LibPanelLayout {
                 $lvLib.Columns[$j].Width = $cw; $rest += $cw
             }
             # 22 px : bordures et barre de defilement verticale, pour que la liste n ait pas de barre horizontale
-            $lvLib.Columns[0].Width = [int][math]::Max(70, $w - $rest - 22)
+            $c0 = [int][math]::Max(70, $w - $rest - 22)
+            # rc8 : premiere colonne au-dela de 220 px : la colonne « Etat » en prend jusqu a 120 px (« inconnu [cr ABC] »
+            # y etait coupe)
+            if ($c0 -gt 220) { $add = [int][math]::Min(120, $c0 - 220); $lvLib.Columns[4].Width = [int]$script:LibColW[4] + $add; $c0 -= $add }
+            $lvLib.Columns[0].Width = $c0
         }
     }
     # Visible affecte sans le relire (voir plus bas)
     $lvLib.Visible = $files
+    $splLibH.Visible = [bool]($files -and $split)
     $docs = ($lstLibDocs.Items.Count -gt 0)
     if ($docs) {
         $dh = $(if ($bot - $top -ge 170) { 3 } else { 2 }) * $lstLibDocs.ItemHeight + 4
@@ -11622,7 +11907,7 @@ function Save-LibHash([string]$path, [long]$size, [long]$ticks, $h) {
 function Get-LibZipDat([string]$zipPath) {
     # Archive ZIP identifiee, en cache par chemin, taille et date : repertoire central, etat de chaque entree image et de
     # l archive. Entree dont la liste n a pas de CRC-32 : SHA-1 ou MD5 calcules sur le flux decompresse. $null si illisible
-    $fi = New-Object System.IO.FileInfo($zipPath)
+    $fi = New-Object System.IO.FileInfo((Get-IoPath $zipPath))
     if (-not $fi.Exists) { return $null }
     $ck = "$zipPath|$($fi.Length)|$($fi.LastWriteTimeUtc.Ticks)"
     if ($script:LibDatZip.ContainsKey($ck)) { return $script:LibDatZip[$ck] }
@@ -11632,7 +11917,7 @@ function Get-LibZipDat([string]$zipPath) {
     if ($null -ne $ents) {
         $z = Get-LibZipDatState $script:LibDat $ents
         if ($z.State -eq 'wait') {
-            $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+            $zip = [System.IO.Compression.ZipFile]::OpenRead((Get-IoPath $zipPath))
             try {
                 for ($i = 0; $i -lt $ents.Count; $i++) {
                     $s = $z.Entries[$i]
@@ -11678,7 +11963,7 @@ function Test-LibDatFresh($r, $s) {
     if (-not $s -or $null -eq $s.Ticks) { return $true }
     try {
         $p = if ($r.Kind -eq 'zipentry') { [string]$r.ZipPath } else { [string]$r.Path }
-        $fi = New-Object System.IO.FileInfo($p)
+        $fi = New-Object System.IO.FileInfo((Get-IoPath $p))
         return [bool]($fi.Exists -and $fi.Length -eq [long]$s.Len -and $fi.LastWriteTimeUtc.Ticks -eq [long]$s.Ticks)
     } catch { return $false }
 }
@@ -11704,14 +11989,14 @@ function Resolve-LibDatState($r) {
         } elseif ($r.Kind -eq 'zipentry') {
             $s = Get-LibZipEntryState (Get-LibZipDat $r.ZipPath) $r
         } else {
-            $fi = New-Object System.IO.FileInfo($r.Path)
+            $fi = New-Object System.IO.FileInfo((Get-IoPath $r.Path))
             if (-not $fi.Exists) { $s = @{ State = 'unk'; Err = (T 'fichier introuvable') } }
             else {
                 $tk = $fi.LastWriteTimeUtc.Ticks
                 $h = Get-LibHashCached $r.Path $fi.Length $tk
                 $s = Get-LibDatMatch $dat $fi.Length $r.Name $h; $n = 0
                 while ($s.State -eq 'wait' -and $s.Need -ne 'Crc' -and $n -lt 3) {
-                    $fs = [System.IO.File]::Open($r.Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+                    $fs = [System.IO.File]::Open((Get-IoPath $r.Path), [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
                     try { $h[$s.Need] = Get-LibHashText $s.Need $fs } finally { $fs.Dispose() }
                     Save-LibHash $r.Path $fi.Length $tk $h
                     $s = Get-LibDatMatch $dat $fi.Length $r.Name $h; $n++
@@ -11748,7 +12033,7 @@ function Step-LibDatWork($w) {
     $s = Resolve-LibDatState $r
     if (-not $s -or $s.State -ne 'wait') { Complete-LibDatItem $r; return }
     try {
-        $fi = New-Object System.IO.FileInfo($r.Path)
+        $fi = New-Object System.IO.FileInfo((Get-IoPath $r.Path))
         if ($fi.Length -gt 32MB) { throw (T 'fichier trop gros pour le calcul du CRC-32') }
         $tk = $fi.LastWriteTimeUtc.Ticks
         $h = Get-LibHashCached $r.Path $fi.Length $tk
@@ -12399,11 +12684,11 @@ function Read-LibDat([string]$path) {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $dat = New-LibDatIndex ''
     try {
-        $fi = New-Object System.IO.FileInfo($path)
+        $fi = New-Object System.IO.FileInfo((Get-IoPath $path))
         if (-not $fi.Exists) { $dat.Error = (T 'fichier introuvable') }
         elseif ($fi.Length -gt 256MB) { $dat.Error = ((T 'fichier trop gros ({0})') -f (Format-Size $fi.Length)) }
         else {
-            $fs = [System.IO.File]::Open($path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+            $fs = [System.IO.File]::Open((Get-IoPath $path), [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
             try {
                 $head = New-Object byte[] 4096
                 $n = $fs.Read($head, 0, 4096)
@@ -12517,7 +12802,7 @@ function Get-LibDatMatch($dat, [long]$size, [string]$name, $h, [switch]$Common) 
 function Get-LibFileCrc32([string]$path) {
     # CRC-32 d un fichier entier, lu en flux et calcule par la bibliotheque ZIP native de .NET (Get-Crc32), sans calcul
     # en PowerShell : 8 chiffres hexadecimaux en majuscules
-    $fs = [System.IO.File]::Open($path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+    $fs = [System.IO.File]::Open((Get-IoPath $path), [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
     try { return ('{0:X8}' -f (Get-Crc32 -Stream $fs)) } finally { $fs.Dispose() }
 }
 
@@ -12552,7 +12837,7 @@ function ConvertFrom-LibZipDir([byte[]]$cd, [int]$count) {
 function Read-LibZipDir([string]$path) {
     # Repertoire central d une archive ZIP, sans decompression : fin d archive (0x06054B50, commentaire compris) cherchee
     # dans les 65 557 derniers octets, puis repertoire lu d un bloc. $null si illisible ou ZIP64 (non pris en charge)
-    $fs = [System.IO.File]::Open($path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+    $fs = [System.IO.File]::Open((Get-IoPath $path), [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
     try {
         $len = $fs.Length
         if ($len -lt 22) { return $null }
@@ -13276,7 +13561,7 @@ function Set-WritePreset([string]$mode, [string]$path, [string]$source = '') {
     $cmbWProfile.SelectedIndex = 0
     # Faces de l image : effacement des pistes vides et h= d une image a une face (Get-FaceSafeWrite). 12.10 (lot 1,
     # E9-image, constat I-3) : calcul sorti dans Get-ImageFaces et Get-FaceSafeWrite, repris pour l image gardee a la fin
-    # d une operation de la Bibliotheque (Merge-LibKeepState)
+    # d une operation de la Bibliotheque (12.10 ; rc8 : l onglet garde tout le prereglage)
     $extras = Get-TSpecExtras $txtWTracks.Text
     $fc = Get-ImageFaces $path
     $fw = Get-FaceSafeWrite $fc ($mode -eq 'slow') $extras $true
@@ -13298,7 +13583,7 @@ function Set-WritePreset([string]$mode, [string]$path, [string]$source = '') {
 
 function Get-FaceSafeWrite($faces, [bool]$slow, [string]$extras, [bool]$empty) {
     # 12.10 (lot 1, E9-image, constat I-3) : reglages de securite des faces d une image (faces : Get-ImageFaces), communs a
-    # Set-WritePreset et a l image gardee apres la Bibliotheque (Merge-LibKeepState). Faces inconnues -> pas d effacement
+    # Set-WritePreset (et, de la 12.10 a la rc7, a l image gardee apres la Bibliotheque). Faces inconnues -> pas d effacement
     # des pistes vides, qui effacerait la face 1 d une image simple face (gw n ecrit alors que les pistes presentes) ; une
     # seule face en ecriture rapide -> h= de cette face dans Pistes (en lente, Start-ImageWrite n ecrit deja que les faces
     # de l image). extras : elements de lecteur du champ Pistes (Get-TSpecExtras) ; empty : effacement voulu sinon.
@@ -13309,16 +13594,17 @@ function Get-FaceSafeWrite($faces, [bool]$slow, [string]$extras, [bool]$empty) {
 }
 
 # --- Surcharge d operation (12.8, D4) -------------------------------------------
-# Une ecriture depuis la Bibliotheque applique son prereglage aux controles de l onglet Ecriture (Set-WritePreset), le
-# temps de l operation seulement : l etat d avant (Save-WriteTabState) est ecrit a sa place dans la configuration
-# (Save-Config, Set-OpOverrideConfig), puis retabli quand plus rien ne tourne (Update-OpOverride, minuteur principal).
-# 12.7 : le prereglage devenait la configuration de l onglet Ecriture. 12.8, lot 2 : la restauration passe aussi par
-# cette surcharge (Kind 'restore', Started jamais pose : seule Close-Restore la termine). 12.10 (lot 1, E9-image,
-# decisions E9-1 a E9-3) : operation de la Bibliotheque lancee : l onglet garde l image de l operation (Save-LibKeepImg,
-# Merge-LibKeepState), dans l onglet comme dans la configuration ; le reste du prereglage reste temporaire.
-# 12.10 (lot 1, R1-corrections-revue, constat d) : image gardee seulement si elle a ete ecrite (Written, pose par Start-Gw
-# au premier gw write de l image, Set-LibImageWritten) : un arret pendant la calibration, la mesure ou le prechauffage
-# retablit tout (E9-2). Constat e : Start-LibWrite refuse une seconde operation tant que la surcharge est active.
+# Une ecriture depuis la Bibliotheque applique son prereglage aux controles de l onglet Ecriture (Set-WritePreset).
+# 12.8 a 12.12 rc7 : le temps de l operation seulement ; l etat d avant (Save-WriteTabState) etait retabli a sa fin, sauf
+# l image quand elle avait ete ecrite (12.10, E9).
+# 12.12 rc8 : plus rien n est retabli (retablir obligeait a tout regler de nouveau pour reprendre une ecriture en
+# echec). A la fin d une operation de la Bibliotheque, reussie, en echec, arretee ou refusee, l onglet Ecriture garde
+# l image et les reglages appliques, et la configuration les enregistre : reprendre l ecriture ne demande plus de tout
+# regler de nouveau. La surcharge ne sert plus qu a suivre l operation (Started, Written, Stopped, Refused) pour l avis
+# de fin (Show-LibEndNotice). Image d une archive ZIP : gardee aussi, son fichier extrait a desormais un dossier propre a
+# l archive (Expand-ZipEntry, 130), qu une autre archive ne remplace plus.
+# La restauration (Kind 'restore', 12.8, lot 2) garde sa surcharge temporaire : seule Close-Restore la termine, et
+# l onglet Ecriture est retabli.
 
 function Enter-OpOverride([string]$kind) {
     # Surcharge deja active (operation precedente non terminee) : l etat d origine est garde
@@ -13329,32 +13615,24 @@ function Enter-OpOverride([string]$kind) {
 }
 
 function Exit-OpOverride([switch]$Keep) {
-    # Fin de la surcharge : onglet Ecriture retabli et configuration enregistree. Keep : prereglage garde dans l onglet,
-    # sans rien retablir (image secteur dont le format est a choisir dans l onglet Ecriture, comme en 12.7)
+    # Fin de la surcharge. Bibliotheque (12.12 rc8) : rien n est retabli, l onglet Ecriture garde l image et les reglages
+    # de l operation ; avis de fin et configuration enregistree. Restauration : onglet Ecriture retabli (reglages retablis
+    # sans ligne de journal, comme en 12.7), configuration enregistree. Keep : fin sans avis ni enregistrement (image
+    # secteur dont le format est a choisir dans l onglet Ecriture, comme en 12.7)
     $o = $script:OpOverride
     if (-not $o) { return }
     $script:OpOverride = $null
     if ($Keep) { return }
-    $opImg = $txtWFile.Text                                   # image de l operation, avant le retour de celle de l onglet
-    # 12.10 (lot 1, E9-image) : Bibliotheque : image de l operation gardee si elle a ete ecrite (Merge-LibKeepState ;
-    # R1, constat d : Written, et non plus Started)
-    $m = if ($o.Kind -eq 'library') { Merge-LibKeepState $o.Saved $o.KeepImg ([bool]$o.Written) } else { $null }
-    Restore-WriteTabState $(if ($m) { $m.State } else { $o.Saved })
-    # Restauration (12.8, lot 2) : reglages retablis sans ligne de journal, comme en 12.7
-    if ($o.Kind -eq 'library') { Show-LibEndNotice $o $opImg $m }
+    if ($o.Kind -eq 'library') { Show-LibEndNotice $o } else { Restore-WriteTabState $o.Saved }
     [void](Save-Config)
 }
 
 function Save-LibKeepImg {
-    # 12.10 (lot 1, E9-image) : apres Set-WritePreset (Start-LibWrite) : image de l operation de la Bibliotheque, son format,
-    # sa source et ses faces (Get-ImageFaces), memorises dans la surcharge pour Merge-LibKeepState
+    # 12.10 (lot 1, E9-image) : apres Set-WritePreset (Start-LibWrite) : image de l operation de la Bibliotheque, memorisee
+    # dans la surcharge pour savoir si elle a ete ecrite (Set-LibImageWritten, avis de fin)
     $o = $script:OpOverride
     if (-not $o -or $o.Kind -ne 'library') { return }
-    # 12.10 (lot 1, R1-corrections-revue, constat b) : entree d une archive ZIP (source « archive|entree ») : fichier extrait
-    # dans TempDir sous le nom de l entree, qu une autre archive peut remplacer : Archive, image jamais gardee (tout
-    # retabli, comme en 12.8), dit par l avis de fin (Show-LibEndNotice)
-    $o.KeepImg = @{ File = $txtWFile.Text; Fmt = $cmbWFmt.Text; Source = $script:PresetSource; Faces = (Get-ImageFaces $txtWFile.Text)
-                    Archive = "$($script:PresetSource)".Contains('|') }
+    $o.KeepImg = @{ File = $txtWFile.Text; Fmt = $cmbWFmt.Text; Source = $script:PresetSource }
 }
 
 function Set-LibImageWritten([string[]]$gwArgs) {
@@ -13368,51 +13646,6 @@ function Set-LibImageWritten([string[]]$gwArgs) {
     return $true
 }
 
-function Merge-LibKeepState($saved, $keep, [bool]$written) {
-    # 12.10 (lot 1, E9-image, decisions E9-1 (a) et E9-2) : etat de l onglet Ecriture a la fin d une operation de la
-    # Bibliotheque (Restore-WriteTabState), et a sa place dans la configuration pendant l operation (E9-3). Image ecrite
-    # (written : R1, constat d) et memorisee (keep, Save-LibKeepImg) : image, format et source de l operation gardes ; champ
-    # Pistes de l onglet d avant sans c= ni h=, qui visaient l image precedente ; le reste retabli de l onglet d avant (saved).
-    # Constat I-3 : effacement des pistes vides et h= d une image a une face recalcules pour l image gardee, dans le mode
-    # de l onglet d avant (Get-FaceSafeWrite, comme Set-WritePreset) : sinon ECRIRE pourrait effacer la face 1. Non ecrite
-    # (refus, calibration annulee ou arretee) : tout retabli. R1, constat b : entree d archive ZIP (keep.Archive) : tout
-    # retabli, Archive vrai si l image a ete ecrite. R1, constat c : l onglet d avant avait deja cette image et cette source :
-    # son champ Pistes est garde (c= et h= visent la meme image), securite des faces seule (h= ajoute s il n en a pas).
-    # Renvoie @{ State : etat a retablir ; Kept : image gardee ; Cut : c= et h= retires du champ d avant ; Head : tete de
-    # h= pose, $null sinon ; EmptyOff : effacement des pistes vides de l onglet d avant desactive (faces inconnues) ;
-    # Archive : image ecrite d une archive ZIP, non gardee }
-    $r = @{ State = $saved; Kept = $false; Cut = ''; Head = $null; EmptyOff = $false; Archive = $false }
-    if (-not $written -or -not $keep -or -not $saved) { return $r }
-    if ($keep.Archive) { $r.Archive = $true; return $r }
-    $s = $saved.Clone()
-    $s.File = $keep.File; $s.Fmt = $keep.Fmt; $s.Source = $keep.Source
-    # Meme image : meme fichier et meme source (source vide : onglet relu de la configuration, qui ne garde pas la source ;
-    # une entree d archive est deja ecartee ci-dessus)
-    # 12.10 (lot 1, revue2, R-4) : source comparee seulement si celle de l onglet d avant designe une entree d archive ou
-    # une restauration (« | ») : hors archive, la source est le chemin du fichier (Resolve-LibSelection, Parcourir), et
-    # une saisie a la main du chemin ne la met pas a jour. Entree d archive ou restauration dans l onglet d avant : pas la
-    # meme image (keep.Source n a pas de « | » ici)
-    $same = ("$($saved.File)" -eq "$($keep.File)" -and -not "$($saved.Source)".Contains('|'))
-    if ($same) {
-        $t = "$($saved.Tracks)"
-        $hasH = [regex]::IsMatch(":$t", ':\s*h\s*=')
-        $fw = Get-FaceSafeWrite $keep.Faces ([bool]$saved.Slow) '' ([bool]$saved.Empty)
-        if ($null -ne $fw.Head -and -not $hasH) { $t = if ($t.Trim()) { "h=$($fw.Head):$($t.Trim())" } else { "h=$($fw.Head)" } }
-        else { $fw.Head = $null }
-        # 12.10 (lot 1, revue2, R-3) : h= explicite garde dans le champ Pistes : gw n ecrit et n efface que les pistes des
-        # faces choisies, l effacement des pistes vides de l onglet d avant est garde meme si les faces sont inconnues
-        if ($hasH) { $fw.Empty = [bool]$saved.Empty }
-        $s.Tracks = $t; $s.Empty = $fw.Empty
-    } else {
-        $fw = Get-FaceSafeWrite $keep.Faces ([bool]$saved.Slow) (Get-TSpecExtras "$($saved.Tracks)") ([bool]$saved.Empty)
-        $s.Tracks = $fw.Tracks; $s.Empty = $fw.Empty
-        $r.Cut = Get-TSpecCH "$($saved.Tracks)"
-    }
-    $r.State = $s; $r.Kept = $true; $r.Head = $fw.Head
-    $r.EmptyOff = ([bool]$saved.Empty -and -not $fw.Empty)
-    return $r
-}
-
 function Get-WriteModeText($s) {
     # 12.10 (lot 1, E9-image) : mode d ecriture d un etat de l onglet Ecriture (Save-WriteTabState), pour l avis de fin de
     # la Bibliotheque
@@ -13421,63 +13654,26 @@ function Get-WriteModeText($s) {
     return $t
 }
 
-function Show-LibEndNotice($o, [string]$opImg, $m = $null) {
-    # 12.8 (FIX-PISTES, essai du 21/10/2026) : fin d une operation de la Bibliotheque, terminee ou arretee (Stopped : bouton
-    # Arreter) : l onglet Ecriture a repris SON image et SON champ Pistes (D4). Ligne de journal et avis a cote du bouton
-    # ECRIRE (Set-WTabNotice), qui nomment l image retablie ; apres un arret, comment reprendre : depuis la Bibliotheque,
-    # le bouton ECRIRE ecrivant l image de l onglet
-    # 12.10 (lot 1, E9-image) : operation lancee (m.Kept, Merge-LibKeepState) : l onglet garde l image de l operation, avec
-    # ses autres reglages ; lignes de journal du retrait de c= et h= et de la securite des faces (constat I-3), reprises
-    # dans l avis. Non lancee : textes de la 12.8 (tout retabli)
-    if ($m -and $m.Kept) {
-        $k = $m.State
-        $img = if ("$($k.File)".Trim()) { [System.IO.Path]::GetFileName("$($k.File)") } else { (T '(aucune image)') }
-        $md = Get-WriteModeText $k
-        $fx = ''
-        if ($null -ne $m.Head) { $fx += (T " ; h={0} dans le champ Pistes (image à une seule face)") -f "$($m.Head)" }
-        if ($m.EmptyOff) { $fx += (T " ; effacement des pistes vides désactivé (faces de l'image inconnues)") }
-        if ($o.Stopped) {
-            Append-Log ((T "Bibliothèque : opération arrêtée. L'onglet Écriture garde l'image de l'opération, {0} ; ses autres réglages sont rétablis ({1}) et le préréglage de la Bibliothèque n'est pas enregistré. L'écriture de {0} n'est peut-être pas complète : pour la reprendre avec le préréglage de la Bibliothèque, relancez-la depuis la Bibliothèque ; le bouton ÉCRIRE LA DISQUETTE l'écrirait avec les réglages de l'onglet Écriture.") -f "$img", "$md")
-        } else {
-            Append-Log ((T "Bibliothèque : opération terminée. L'onglet Écriture garde l'image de l'opération, {0} ; ses autres réglages sont rétablis ({1}) et le préréglage de la Bibliothèque n'est pas enregistré.") -f "$img", "$md")
-        }
-        if ($m.Cut) {
-            # Image precedente nommee si l onglet en avait une
-            if ("$($o.Saved.File)".Trim()) { Append-Log ((T "Champ Pistes : « {0} » retiré, il visait l'image précédente ({1}).") -f "$($m.Cut)", "$([System.IO.Path]::GetFileName("$($o.Saved.File)"))") }
-            else { Append-Log ((T "Champ Pistes : « {0} » retiré, il visait l'image précédente.") -f "$($m.Cut)") }
-        }
-        if ($null -ne $m.Head) { Append-Log ((T "Image {0} à une seule face : h={1} placé dans le champ Pistes, le bouton ÉCRIRE LA DISQUETTE n'écrit que la tête {1}.") -f "$img", "$($m.Head)") }
-        if ($m.EmptyOff) { Append-Log ((T "Nombre de faces de {0} inconnu : effacement des pistes vides désactivé dans l'onglet Écriture (il effacerait la face 1 d'une image à une seule face).") -f "$img") }
-        if ($o.Stopped) {
-            Set-WTabNotice ((T "Bibliothèque arrêtée : l'image {0} n'est peut-être pas entièrement écrite ; pour reprendre, relancez l'écriture depuis la Bibliothèque. Onglet Écriture : vos réglages d'écriture ({1}){2}.") -f "$img", "$md", "$fx")
-        } else {
-            Set-WTabNotice ((T "Bibliothèque terminée : l'image {0} reste dans l'onglet Écriture, avec vos réglages d'écriture ({1}){2}.") -f "$img", "$md", "$fx")
-        }
-        return
-    }
-    $s = $o.Saved
-    $tab = if ("$($s.File)".Trim()) { [System.IO.Path]::GetFileName("$($s.File)") } else { (T '(aucune image)') }
-    $trk = if ("$($s.Tracks)".Trim()) { (T ", champ Pistes « {0} »") -f "$("$($s.Tracks)".Trim())" } else { '' }
-    $op = if ("$opImg".Trim()) { [System.IO.Path]::GetFileName("$opImg") } else { (T '(aucune image)') }
-    # 12.10 (lot 1, R1-corrections-revue, constat b) : image ecrite d une archive ZIP, non gardee (Merge-LibKeepState) :
-    # ligne de journal en plus, avis qui le dit. Finalisation 12.10 : ecriture pour un lecteur cible refusee (Refused, pose par
-    # Test-TargetWriteAllowed) : rien n a ete lance, journal et avis le disent (avant : operation terminee)
-    $arc = ($m -and $m.Archive)
+function Show-LibEndNotice($o) {
+    # Fin d une operation de la Bibliotheque : terminee ; arretee (Stopped : bouton Arreter) ; refusee (Refused : ecriture
+    # pour un lecteur cible sans courbe croisee, Test-TargetWriteAllowed) ; rien d ecrit (Written faux : calibration
+    # annulee, image introuvable). 12.12 rc8 : l onglet Ecriture garde l image et les reglages que l operation a
+    # appliques : la ligne de journal et l avis a cote du bouton ECRIRE (Set-WTabNotice) le disent, et comment reprendre
+    # apres un arret
+    $img = if ("$($txtWFile.Text)".Trim()) { [System.IO.Path]::GetFileName("$($txtWFile.Text)") } else { (T '(aucune image)') }
+    $md = Get-WriteModeText @{ Slow = [bool]$chkWSlow.Checked; Post = [bool]$chkWPostCheck.Checked }
     if ($o.Refused) {
-        Append-Log ((T "Bibliothèque : écriture refusée, réglages de l'onglet Écriture rétablis (le préréglage de la Bibliothèque n'est pas enregistré) : {0}{1}.") -f "$tab", "$trk")
+        Append-Log ((T "Bibliothèque : écriture refusée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md")
+        Set-WTabNotice ((T "Bibliothèque : écriture refusée. L'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md")
     } elseif ($o.Stopped) {
-        Append-Log ((T "Bibliothèque : opération arrêtée, réglages de l'onglet Écriture rétablis (le préréglage de la Bibliothèque n'est pas enregistré) : {0}{1}. Pour reprendre l'écriture de {2}, relancez-la depuis la Bibliothèque : le bouton ÉCRIRE LA DISQUETTE écrit l'image de l'onglet Écriture.") -f "$tab", "$trk", "$op")
+        Append-Log ((T "Bibliothèque : opération arrêtée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}. L'écriture de {0} n'est peut-être pas complète : pour la reprendre, cliquez sur ÉCRIRE LA DISQUETTE dans l'onglet Écriture, ou relancez-la depuis la Bibliothèque.") -f "$img", "$md")
+        Set-WTabNotice ((T "Bibliothèque arrêtée : l'image {0} n'est peut-être pas entièrement écrite. Pour reprendre : ÉCRIRE LA DISQUETTE, les réglages de l'opération sont gardés ({1}).") -f "$img", "$md")
+    } elseif (-not $o.Written) {
+        Append-Log ((T "Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md")
+        Set-WTabNotice ((T "Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md")
     } else {
-        Append-Log ((T "Bibliothèque : opération terminée, réglages de l'onglet Écriture rétablis (le préréglage de la Bibliothèque n'est pas enregistré) : {0}{1}.") -f "$tab", "$trk")
-    }
-    if ($arc) { Append-Log ((T "Image {0} extraite d'une archive ZIP : l'onglet Écriture ne la garde pas, son fichier extrait est temporaire et une autre archive peut le remplacer. Pour l'écrire de nouveau, relancez-la depuis la Bibliothèque.") -f "$op") }
-    if ($o.Refused) { Set-WTabNotice ((T "Bibliothèque : écriture refusée. Onglet Écriture rétabli : {0}{1}.") -f "$tab", "$trk") }
-    elseif ($o.Stopped) {
-        if ($arc) { Set-WTabNotice ((T "Bibliothèque arrêtée : l'image {0}, extraite d'une archive ZIP, n'est pas gardée dans l'onglet Écriture ; pour reprendre, relancez l'écriture depuis la Bibliothèque. Onglet Écriture rétabli : {1}{2}.") -f "$op", "$tab", "$trk") }
-        else { Set-WTabNotice ((T "Bibliothèque arrêtée : pour reprendre, relancez l'écriture depuis la Bibliothèque. Onglet Écriture rétabli : {0}{1}.") -f "$tab", "$trk") }
-    } else {
-        if ($arc) { Set-WTabNotice ((T "Bibliothèque terminée : l'image {0}, extraite d'une archive ZIP, n'est pas gardée dans l'onglet Écriture. Onglet Écriture rétabli : {1}{2}.") -f "$op", "$tab", "$trk") }
-        else { Set-WTabNotice ((T "Bibliothèque terminée. Onglet Écriture rétabli : {0}{1}.") -f "$tab", "$trk") }
+        Append-Log ((T "Bibliothèque : opération terminée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md")
+        Set-WTabNotice ((T "Bibliothèque terminée : l'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md")
     }
 }
 
@@ -13541,11 +13737,11 @@ function Update-OpOverride([bool]$gwDone) {
 }
 
 function Set-OpOverrideConfig($cfg) {
-    # Save-Config pendant une operation surchargee : reglages de l onglet Ecriture d avant l operation. 12.10 (lot 1,
-    # E9-image, decision E9-3) : operation de la Bibliotheque lancee : image de l operation, comme a sa fin (Merge-LibKeepState ;
-    # R1, constat d : des le premier gw write de l image, Written pose par Start-Gw avant son Save-Config)
+    # Save-Config pendant une operation surchargee : reglages de l onglet Ecriture d avant l operation
+    # 12.12 rc8 : Bibliotheque : la configuration enregistre l onglet tel qu il est, pendant l operation comme apres (le
+    # prereglage n est plus temporaire) ; seule la restauration enregistre encore l etat d avant
     $o = $script:OpOverride; $s = $o.Saved; $w = $cfg['write']
-    if ($o.Kind -eq 'library') { $s = (Merge-LibKeepState $s $o.KeepImg ([bool]$o.Written)).State }
+    if ($o.Kind -eq 'library') { return }
     $w['file'] = [string]$s.File; $w['format'] = [string]$s.Fmt; $w['preErase'] = [bool]$s.Pre; $w['eraseEmpty'] = [bool]$s.Empty
     $w['noVerify'] = [bool]$s.NoVer; $w['retries'] = [int]$s.Retries; $w['precompOn'] = [bool]$s.Precomp; $w['precomp'] = [string]$s.P0
     $w['precomp1'] = [string]$s.P1; $w['tracks'] = [string]$s.Tracks; $w['postCheck'] = [bool]$s.Post; $w['repairMax'] = [int]$s.Repair
@@ -36705,15 +36901,19 @@ $btnLibExplore.Add_Click({
     if ($p -and (Test-Path -LiteralPath $p)) {
         if ((Get-Item -LiteralPath $p).PSIsContainer) { Start-Process explorer.exe "`"$p`"" }
         else { Start-Process explorer.exe "/select,`"$p`"" }
+    } elseif ($p) {
+        # 12.12 rc8 : fichier au chemin de 260 caracteres et plus, que ces commandes n atteignent pas : son dossier
+        $libExpDir = [System.IO.Path]::GetDirectoryName($p)
+        if ($libExpDir -and (Test-Path -LiteralPath $libExpDir)) { Start-Process explorer.exe "`"$libExpDir`"" }
     }
 })
 
-# 12.12 (interface, lot B) : liste des jeux en quatre affichages, comme l Explorateur de Windows (grandes icones, petites
-# icones, liste, details) ; l arborescence devient l affichage « Dossiers ». Liste virtuelle : une ligne n est creee que
+# 12.12 (interface, lot B) : liste des jeux en trois affichages, comme l Explorateur de Windows (grandes icones, petites
+# icones, details ; rc8 : « Liste » retire) ; l arborescence devient l affichage « Dossiers ». Liste virtuelle : une ligne n est creee que
 # pour un jeu affiche (Get-LibGameItem, 130). Trois listes d images de meme rang : initiales, puis vignettes des jeux
 # affiches (Initialize-LibTiles, Set-LibGameCover)
 $imgLibGameL = New-Object System.Windows.Forms.ImageList
-$imgLibGameL.ColorDepth = [System.Windows.Forms.ColorDepth]::Depth32Bit; $imgLibGameL.ImageSize = New-Object System.Drawing.Size(104, 78)
+$imgLibGameL.ColorDepth = [System.Windows.Forms.ColorDepth]::Depth32Bit; $imgLibGameL.ImageSize = New-Object System.Drawing.Size([int]$script:LibIconCellW, 78)      # rc8 : image plus large que le pave dessine (Initialize-LibTiles)
 $imgLibGameM = New-Object System.Windows.Forms.ImageList
 $imgLibGameM.ColorDepth = [System.Windows.Forms.ColorDepth]::Depth32Bit; $imgLibGameM.ImageSize = New-Object System.Drawing.Size(24, 24)
 $imgLibGameS = New-Object System.Windows.Forms.ImageList
@@ -36735,6 +36935,13 @@ $lvGames.Add_ColumnWidthChanged({
     $script:LibGameColUser = $true; $script:LibGameColW = [int]$lvGames.Columns[0].Width
 })
 $lvGames.View = [System.Windows.Forms.View]::LargeIcon
+# 12.12 rc8 : double tampon des deux listes (LVS_EX_DOUBLEBUFFER) : la liste des jeux, redessinee a chaque arrivee de
+# jeux pendant l analyse des noms, clignotait. Propriete protegee de Control, posee par reflexion (ni classe derivee ni
+# Add-Type) ; sans elle, les listes restent comme avant
+try {
+    $libDblProp = [System.Windows.Forms.Control].GetProperty('DoubleBuffered', [System.Reflection.BindingFlags]'NonPublic, Instance')
+    foreach ($libDblList in @($lvGames, $lvLib)) { $libDblProp.SetValue($libDblList, $true, $null) }
+} catch { }
 $lvGames.Add_RetrieveVirtualItem({
     $libI = $_.ItemIndex
     if ($libI -ge 0 -and $libI -lt $script:LibGames.Length) { $_.Item = Get-LibGameItem $script:LibGames[$libI] }
@@ -36753,9 +36960,9 @@ $lvGames.Add_SearchForVirtualItem({ if ($_.IsTextSearch) { $_.Index = Find-LibGa
 $lblLibView = New-Label (T 'Affichage :') '560,43'
 $cmbLibView = New-Object System.Windows.Forms.ComboBox
 $cmbLibView.DropDownStyle = 'DropDownList'; $cmbLibView.Width = 150; $cmbLibView.Location = '628,39'
-foreach ($libViewText in @((T 'Grandes icônes'), (T 'Petites icônes'), (T 'Liste'), (T 'Détails'), (T 'Dossiers'))) { [void]$cmbLibView.Items.Add($libViewText) }
+foreach ($libViewText in @((T 'Grandes icônes'), (T 'Petites icônes'), (T 'Détails'), (T 'Dossiers'))) { [void]$cmbLibView.Items.Add($libViewText) }
 $cmbLibView.SelectedIndex = 0
-$tip.SetToolTip($cmbLibView, (T "Affichage de la Bibliothèque : les jeux en grandes icônes, en petites icônes, en liste ou avec leurs colonnes (Détails).`n« Dossiers » montre l'arborescence des dossiers, des fichiers et du contenu des archives ZIP."))
+$tip.SetToolTip($cmbLibView, (T "Affichage de la Bibliothèque : les jeux en grandes icônes, en petites icônes ou avec leurs colonnes (Détails).`n« Dossiers » montre l'arborescence des dossiers, des fichiers et du contenu des archives ZIP."))
 $cmbLibView.Add_SelectedIndexChanged({
     if ($script:LibRendering) { return }
     $libV = (Get-LibViewCodes)[[math]::Max(0, $cmbLibView.SelectedIndex)]
@@ -36777,7 +36984,26 @@ $pnlLibRoot.Location = '6,8'; $pnlLibRoot.Size = '770,62'; $pnlLibRoot.Visible =
 $lblLibRoot = New-Label (T 'Dossier :') '4,7'
 $pnlLibRoot.Controls.AddRange(@($lblLibRoot, $txtLibRoot, $btnLibRoot, $btnLibRefresh, $btnLibReindex, $btnLibDat, $lblLibDat, $btnLibDatClear, $chkLibInDirs, $chkLibImgOnly))
 
-$tabL.Controls.AddRange(@($pnlLibRoot, $txtLibFilter, $btnLibFilter, $cmbLibFmt, $cmbLibLang, $btnLibFolder, $chkLibOrig, $chkLibHideMod, $lblLibView, $cmbLibView,
+# 12.12 rc8 : deux separateurs a faire glisser : entre la liste des jeux et le panneau du jeu (largeur du panneau), sous
+# la liste des fichiers du jeu (sa hauteur). Double-clic : taille automatique. Glissement abandonne si le bouton n est plus
+# tenu (relachement recu par une autre fenetre). La page est placee a la main (Update-LibLayout,
+# sans ancrage ni SplitContainer) : chaque separateur est un panneau etroit qui suit la souris tant que le bouton est tenu
+$splLibV = New-Object System.Windows.Forms.Panel
+$splLibV.Size = '6,100'; $splLibV.Cursor = [System.Windows.Forms.Cursors]::VSplit
+$tip.SetToolTip($splLibV, (T 'Faites glisser pour élargir ou rétrécir le panneau du jeu. Double-clic : largeur automatique.'))
+$splLibV.Add_MouseDown({ if ($_.Button -eq [System.Windows.Forms.MouseButtons]::Left) { $script:LibDrag = @{ At = [int][System.Windows.Forms.Cursor]::Position.X; From = [int]($btnLibSlow.Right - $lblLibTitle.Left) } } })
+$splLibV.Add_MouseMove({ if ($script:LibDrag -and [System.Windows.Forms.Control]::MouseButtons -ne [System.Windows.Forms.MouseButtons]::Left) { $script:LibDrag = $null }; if ($script:LibDrag) { Set-LibPaneWidth ([int]($script:LibDrag.From - ([System.Windows.Forms.Cursor]::Position.X - $script:LibDrag.At))) } })
+$splLibV.Add_MouseUp({ $script:LibDrag = $null })
+$splLibV.Add_DoubleClick({ $script:LibDrag = $null; Set-LibPaneWidth 0 })
+$splLibH = New-Object System.Windows.Forms.Panel
+$splLibH.Size = '100,5'; $splLibH.Cursor = [System.Windows.Forms.Cursors]::HSplit; $splLibH.Visible = $false
+$tip.SetToolTip($splLibH, (T 'Faites glisser pour agrandir ou réduire la liste des fichiers du jeu. Double-clic : hauteur automatique.'))
+$splLibH.Add_MouseDown({ if ($_.Button -eq [System.Windows.Forms.MouseButtons]::Left) { $script:LibDrag = @{ At = [int][System.Windows.Forms.Cursor]::Position.Y; From = [int]$lvLib.Height } } })
+$splLibH.Add_MouseMove({ if ($script:LibDrag -and [System.Windows.Forms.Control]::MouseButtons -ne [System.Windows.Forms.MouseButtons]::Left) { $script:LibDrag = $null }; if ($script:LibDrag) { Set-LibFilesHeight ([int][math]::Max(46, $script:LibDrag.From + ([System.Windows.Forms.Cursor]::Position.Y - $script:LibDrag.At))) } })
+$splLibH.Add_MouseUp({ $script:LibDrag = $null })
+$splLibH.Add_DoubleClick({ $script:LibDrag = $null; Set-LibFilesHeight 0 })
+
+$tabL.Controls.AddRange(@($splLibV, $splLibH, $pnlLibRoot, $txtLibFilter, $btnLibFilter, $cmbLibFmt, $cmbLibLang, $btnLibFolder, $chkLibOrig, $chkLibHideMod, $lblLibView, $cmbLibView,
     $lvGames, $treeLib, $lblLibCount, $lblLibTitle, $lvLib, $picLibThumb, $txtLibInfo, $lstLibDocs, $btnLibFast, $btnLibSlow, $btnLibOpen, $btnLibExplore))
 # 12.12 (lot B) : toute la page est placee d apres sa taille (Update-LibLayout, 130), sans ancrage
 $tabL.Add_Resize({ Update-LibLayout })
@@ -37902,14 +38128,16 @@ $tabC.Controls.AddRange(@((New-Label (T 'Arguments passés à gw (sans "gw") :')
 
 # ============================== ACCUEIL ========================================
 # Point d entree pour un debutant : une carte par tache courante, qui ouvre l onglet adapte ou lance l action.
-$tabH = New-TabPage (T 'Accueil')
+# 12.12 rc8 : la page est celle de la rubrique « Aide » du rail : elle en porte le nom (elle s appelait « Accueil », et
+# la bande de titre ne disait pas la meme chose que le rail) ; le guide pas a pas vient en premier
+$tabH = New-TabPage (T 'Aide')
 $tabH.AutoScroll = $true
 
 $lblHTitle = New-Object System.Windows.Forms.Label
-$lblHTitle.Text = (T 'Que voulez-vous faire ?'); $lblHTitle.Location = '14,8'; $lblHTitle.AutoSize = $true
+$lblHTitle.Text = (T 'Par où commencer ?'); $lblHTitle.Location = '14,8'; $lblHTitle.AutoSize = $true
 $lblHTitle.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 13); $lblHTitle.ForeColor = $script:Theme.Accent2
 $lblHSub = New-Object System.Windows.Forms.Label
-$lblHSub.Text = (T "Choisissez une tâche : l'application règle les options pour vous. F1 ouvre l'aide de l'onglet affiché.")
+$lblHSub.Text = (T "Le guide pas à pas explique chaque étape ; F1 ouvre l'aide de la page affichée. Les tâches courantes sont rappelées ici.")
 $lblHSub.Location = '16,38'; $lblHSub.AutoSize = $true; $lblHSub.ForeColor = $script:Theme.Muted
 
 # 12.7 : zone de progression de la calibration, a la place du titre et du sous-titre (14,4, largeur des deux colonnes de
@@ -37938,7 +38166,7 @@ $lnkHProgClose.Add_LinkClicked({ Clear-HomeProgress })
 $pnlHomeProg.Controls.AddRange(@($lblHProgTitle, $pbHProg, $lblHProgDetail, $lnkHProgLog, $lnkHProgCurve, $lnkHProgClose))
 foreach ($lk in @($lnkHProgLog, $lnkHProgCurve, $lnkHProgClose)) { $lk.BringToFront() }
 
-$cardRestore = New-HomeCard 'History' (T 'Restaurer une disquette') (T "Copier une disquette d'origine sur une disquette vierge, avec les contrôles les plus stricts.") '14,64' { Show-Tab $tabRs }
+$cardRestore = New-HomeCard 'History' (T 'Restaurer une disquette') (T "Copier une disquette d'origine sur une disquette vierge, avec les contrôles les plus stricts.") '397,340' { Show-Tab $tabRs }
 $cardWrite   = New-HomeCard 'Save' (T 'Écrire une image sur une disquette') (T "Choisir un fichier (ADF, IPF, SCP...) dans votre bibliothèque et l'écrire sur une disquette.") '397,64' { Show-Tab $tabL }
 $cardRead    = New-HomeCard 'Download' (T 'Sauvegarder une disquette') (T "Lire une disquette et l'enregistrer dans un fichier : SCP pour archiver, ADF pour un émulateur.") '14,156' { Show-Tab $tabR }
 $cardCheck   = New-HomeCard 'Diagnostic' (T 'Vérifier une disquette ou un lecteur') (T 'Mesurer la qualité de lecture piste par piste, ou guider le réglage de l''alignement.') '397,156' { Show-Tab $tabAl }
@@ -37952,7 +38180,7 @@ $cardTest    = New-HomeCard 'Usb' (T 'Tester le Greaseweazle') (T 'Vérifier que
     $script:Chain.Enqueue({ Start-DriveDetect })
     Invoke-NextChainStep
 }
-$cardHelp    = New-HomeCard 'Help' (T 'Guide pas à pas') (T 'Ouvrir l''aide en ligne : premiers pas, glossaire des termes, dépannage.') '397,340' { Open-Help 'Premiers-pas' }
+$cardHelp    = New-HomeCard 'Help' (T 'Guide pas à pas') (T 'Ouvrir l''aide en ligne : premiers pas, glossaire des termes, dépannage.') '14,64' { Open-Help 'Premiers-pas' }
 $cardClean   = New-HomeCard 'Repair' (T 'Nettoyer les têtes du lecteur') (T 'Procédure en images. Disquette de nettoyage uniquement, jamais une vraie disquette.') '397,248' { Show-CleanDialog }
 $cardJitter  = New-HomeCard 'Setting' (T 'Régler le jitter') (T "Choisir le jitter maximal d'une piste saine : plus il est strict, plus l'écriture lente réécrit de pistes.") '14,432' { Show-JitterSettings }
 $script:HomeCalDesc = $cardCalib.Controls[3].Text      # description d origine, remplacee par la progression (Update-HomeCalibCard)
@@ -37965,7 +38193,7 @@ $cardCalib.Controls[3].Add_TextChanged({ Update-HomeCalDescTip })
 # de Get-DrivesCardText (fiches sans connexion comptees), mise a jour par Update-DriveList
 $cardDrives  = New-HomeCard 'Pin' (T 'Lecteurs') (Get-DrivesCardText) '397,432' { Show-DrivesDialog }
 $script:DrvDlg = $null
-$tabH.Controls.AddRange(@($lblHTitle, $lblHSub, $pnlHomeProg, $cardRestore, $cardWrite, $cardRead, $cardCheck, $cardCalib, $cardClean, $cardTest, $cardHelp, $cardJitter, $cardDrives))
+$tabH.Controls.AddRange(@($lblHTitle, $lblHSub, $pnlHomeProg, $cardHelp, $cardWrite, $cardRead, $cardCheck, $cardCalib, $cardClean, $cardTest, $cardRestore, $cardJitter, $cardDrives))
 
 # ============================== RESTAURATION : INTERFACE =======================
 # Assistant : lecture de l original, changement de disquette, ecriture stricte, controle et comparaison. La logique
@@ -38126,14 +38354,16 @@ $cardDrList  = New-HomeCard 'Pin' (T 'Lecteurs enregistrés') (T 'Noms, connexio
 $cardDrCalib = New-HomeCard 'Stopwatch' (T 'Calibrer le lecteur') (T 'Choisir un type de disquette, voir sa courbe et calibrer le lecteur : complète ou rapide.') '397,64' $cardCalib.Tag
 $cardDrTest  = New-HomeCard 'Usb' (T 'Tester le Greaseweazle') (T 'Vérifier que la carte répond (gw info), puis détecter les lecteurs branchés (A, B, 0 à 3).') '14,156' $cardTest.Tag
 $cardDrClean = New-HomeCard 'Repair' (T 'Nettoyer les têtes du lecteur') (T 'Procédure en images. Disquette de nettoyage uniquement, jamais une vraie disquette.') '397,156' $cardClean.Tag
-$tabDr.Controls.AddRange(@((New-PageTitle (T 'Vos lecteurs') (T "Le lecteur branché se choisit dans le bandeau ; le lecteur auquel une disquette est destinée, dans la page d'écriture.")) + @($cardDrList, $cardDrCalib, $cardDrTest, $cardDrClean)))
+# 12.12 rc8 : « Outils de la carte et du lecteur » et « Commande libre » quittent « Parametres », ou ils n etaient pas des
+# reglages : ils agissent sur la carte et le lecteur
+$cardDrTools = New-HomeCard 'Repair' (T 'Outils de la carte et du lecteur') (T 'Tester la carte, mesurer la vitesse du lecteur, effacer une disquette, mettre à jour le firmware.') '14,248' { Show-Tab $tabT }
+$cardDrCmd   = New-HomeCard 'Cmd' (T 'Commande libre') (T 'Lancer une commande gw écrite à la main. Réservé au mode expert.') '397,248' { Show-Tab $tabC }
+$tabDr.Controls.AddRange(@((New-PageTitle (T 'Vos lecteurs') (T "Le lecteur branché se choisit dans le bandeau ; le lecteur auquel une disquette est destinée, dans la page d'écriture.")) + @($cardDrList, $cardDrCalib, $cardDrTest, $cardDrClean, $cardDrTools, $cardDrCmd)))
 
 $tabSet = New-TabPage (T 'Paramètres'); $tabSet.AutoScroll = $true; $tabSet.Tag = 'Premiers-pas'
 $cardSetJitter = New-HomeCard 'Setting' (T 'Régler le jitter') (T "Choisir le jitter maximal d'une piste saine : plus il est strict, plus l'écriture lente réécrit de pistes.") '14,64' $cardJitter.Tag
-$cardSetTools  = New-HomeCard 'Repair' (T 'Outils de la carte et du lecteur') (T 'Tester la carte, mesurer la vitesse du lecteur, effacer une disquette, mettre à jour le firmware.') '397,64' { Show-Tab $tabT }
-$cardSetDelays = New-HomeCard 'Stopwatch' (T 'Délais du lecteur') (T 'Régler les délais que le Greaseweazle applique au lecteur. Réservé au mode expert.') '14,156' { Show-Tab $tabD }
-$cardSetCmd    = New-HomeCard 'Cmd' (T 'Commande libre') (T 'Lancer une commande gw écrite à la main. Réservé au mode expert.') '397,156' { Show-Tab $tabC }
-$tabSet.Controls.AddRange(@((New-PageTitle (T 'Paramètres') (T "Les options de l'écriture se règlent dans la page d'écriture, lien « Options avancées… ».")) + @($cardSetJitter, $cardSetTools, $cardSetDelays, $cardSetCmd)))
+$cardSetDelays = New-HomeCard 'Stopwatch' (T 'Délais du lecteur') (T 'Régler les délais que le Greaseweazle applique au lecteur. Réservé au mode expert.') '397,64' { Show-Tab $tabD }
+$tabSet.Controls.AddRange(@((New-PageTitle (T 'Paramètres') (T "Les options de l'écriture se règlent dans la page d'écriture, lien « Options avancées… ».")) + @($cardSetJitter, $cardSetDelays)))
 
 # Pages attachees : toutes en mode expert. 12.12 (interface, lot A) : sans le mode expert, seules les pages « Delais »
 # et « Commande libre » manquent (les six taches de la page « Disquettes » sont pour tous) ; Show-Tab active le mode
@@ -38142,8 +38372,8 @@ $script:AllTabs = @($tabH, $tabRs, $tabL, $tabW, $tabR, $tabCv, $tabCmp, $tabAl,
 $script:NoviceTabs = @($tabH, $tabRs, $tabL, $tabW, $tabR, $tabCv, $tabCmp, $tabAl, $tabT, $tabDk, $tabDr, $tabSet)
 # Rubriques du rail : pages de chacune, la premiere etant sa page d entree (Get-NavKey, Show-NavPage, 100)
 $script:NavPages = [ordered]@{
-    Lib = @($tabL, $tabW); Disk = @($tabDk, $tabR, $tabRs, $tabAl, $tabCmp, $tabCv); Drives = @($tabDr)
-    Set = @($tabSet, $tabT, $tabD, $tabC); Help = @($tabH)
+    Lib = @($tabL, $tabW); Disk = @($tabDk, $tabR, $tabRs, $tabAl, $tabCmp, $tabCv); Drives = @($tabDr, $tabT, $tabC)
+    Set = @($tabSet, $tabD); Help = @($tabH)
 }
 $chkExpert.Add_CheckedChanged({ Update-TabSet })
 
@@ -38197,6 +38427,14 @@ $btnNavLog = New-NavButton 'Log' 'Page' (T 'Journal'); $btnNavLog.Dock = 'Bottom
 $tip.SetToolTip($btnNavLog, (T 'Affiche ou masque le journal.'))
 $script:NavButtons = @($btnNavLib, $btnNavDisk, $btnNavDrives, $btnNavSet, $btnNavHelp)
 $flowRail.Controls.AddRange($script:NavButtons)
+# 12.12 rc8 : entree « En cours… », montree pendant une operation quand une autre page est affichee : elle ramene a la
+# page de l operation (Update-NavOp au minuteur, Show-NavPage 'Op'). Sans elle, quitter la page d ecriture pendant une
+# ecriture ne laissait aucun moyen d y revenir
+$btnNavOp = New-NavButton 'Op' 'Play' (T 'En cours…')
+$btnNavOp.Visible = $false; $btnNavOp.Tag.Shown = $false
+$btnNavOp.ForeColor = $script:Theme.Accent2; $btnNavOp.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 10); $btnNavOp.Image = New-GlyphBitmap 'Play' 20 $script:Theme.Accent
+$tip.SetToolTip($btnNavOp, (T "Revient à la page de l'opération en cours (écriture, lecture, mesure, calibration)."))
+$flowRail.Controls.Add($btnNavOp)
 $pnlRail.Controls.Add($flowRail); $pnlRail.Controls.Add($btnNavLog)
 $pnlRail.Add_Paint({ $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(214, 219, 228)); $_.Graphics.DrawLine($pen, ($this.Width - 1), 0, ($this.Width - 1), $this.Height); $pen.Dispose() })
 $pnlPageBar = New-Object System.Windows.Forms.Panel
@@ -38204,7 +38442,7 @@ $pnlPageBar.Name = 'pnlPageBar'; $pnlPageBar.Dock = 'Top'; $pnlPageBar.Height = 
 $lnkPageBack = New-Object System.Windows.Forms.LinkLabel
 $lnkPageBack.Name = 'lnkPageBack'; $lnkPageBack.Location = '12,8'; $lnkPageBack.AutoSize = $true; $lnkPageBack.Visible = $false; $lnkPageBack.UseMnemonic = $false
 $lnkPageBack.LinkColor = $script:Theme.Accent; $lnkPageBack.ActiveLinkColor = $script:Theme.Accent2; $lnkPageBack.LinkBehavior = 'HoverUnderline'
-$lnkPageBack.Add_LinkClicked({ Show-NavPage ([string]$this.Tag) })
+$lnkPageBack.Add_LinkClicked({ Show-NavPage ([string]$this.Tag) -Entry })
 $lblPageTitle = New-Object System.Windows.Forms.Label
 $lblPageTitle.Name = 'lblPageTitle'; $lblPageTitle.Location = '12,6'; $lblPageTitle.AutoSize = $true; $lblPageTitle.UseMnemonic = $false
 $lblPageTitle.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 11); $lblPageTitle.ForeColor = $script:Theme.Accent2
@@ -39016,8 +39254,10 @@ $timer.Add_Tick({
             Append-Log (T 'Calibration rapide : écriture terminée, champs --precomp remis au profil de la référence (le profil décalé ne valait que pour la disquette écrite).')
         }
     }
-    # 12.8 (D4) : ecriture depuis la Bibliotheque terminee : onglet Ecriture retabli (prereglage non enregistre)
+    # 12.8 (D4) : operation de la Bibliotheque ou restauration terminee (12.12 rc8 : apres la Bibliotheque, l onglet
+    # Ecriture garde l image et les reglages appliques)
     if ($script:OpOverride) { Update-OpOverride $gwDoneTick }
+    Update-NavOp      # 12.12 rc8 : page de l operation en cours, et entree « En cours… » du rail pour y revenir
     # 12.9 (S1) : ecriture sans surveillance terminee (fin, annulation, erreur) : case « Sans surveillance » decochee
     if ($script:UnattendedRun) { Update-CalibUnattended $gwDoneTick }
     # Calibration precomp : barre globale et temps restant ; prechauffage d une ecriture lente
@@ -39087,8 +39327,12 @@ $timer.Add_Tick({
     # manquantes, liste de reference)
     if (($script:LibCoverAsk.Count -gt 0 -or $script:LibWork.Count -gt 0 -or ($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length)) -and -not (Get-AppBusy)) {
         if ($script:LibCoverAsk.Count -gt 0) { Step-LibCovers }
-        if ($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length) { Step-LibScanTick }
-        elseif ($script:LibWork.Count -gt 0) { Step-LibWork }
+        # 12.12 rc8 : les lectures de fichiers (jeu choisi, lignes de l affichage « Details », « Originaux seulement »)
+        # n attendent plus la fin de l analyse des noms : sur une grande collection, l etat des jeux affiches restait
+        # « … » plus d une minute. Les deux se partagent le tour (50 et 40 ms ; 80 ou 60 ms quand l une est seule)
+        $libScanOn = [bool]($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length)
+        if ($libScanOn) { Step-LibScanTick $(if ($script:LibWork.Count -gt 0) { 50 } else { 80 }) }
+        if ($script:LibWork.Count -gt 0) { Step-LibWork $(if ($libScanOn) { 40 } else { 60 }) }
     }
 })
 $timer.Start()

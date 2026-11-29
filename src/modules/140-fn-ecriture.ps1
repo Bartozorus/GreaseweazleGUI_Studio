@@ -605,7 +605,7 @@ function Set-WritePreset([string]$mode, [string]$path, [string]$source = '') {
     $cmbWProfile.SelectedIndex = 0
     # Faces de l image : effacement des pistes vides et h= d une image a une face (Get-FaceSafeWrite). 12.10 (lot 1,
     # E9-image, constat I-3) : calcul sorti dans Get-ImageFaces et Get-FaceSafeWrite, repris pour l image gardee a la fin
-    # d une operation de la Bibliotheque (Merge-LibKeepState)
+    # d une operation de la Bibliotheque (12.10 ; rc8 : l onglet garde tout le prereglage)
     $extras = Get-TSpecExtras $txtWTracks.Text
     $fc = Get-ImageFaces $path
     $fw = Get-FaceSafeWrite $fc ($mode -eq 'slow') $extras $true
@@ -627,7 +627,7 @@ function Set-WritePreset([string]$mode, [string]$path, [string]$source = '') {
 
 function Get-FaceSafeWrite($faces, [bool]$slow, [string]$extras, [bool]$empty) {
     # 12.10 (lot 1, E9-image, constat I-3) : reglages de securite des faces d une image (faces : Get-ImageFaces), communs a
-    # Set-WritePreset et a l image gardee apres la Bibliotheque (Merge-LibKeepState). Faces inconnues -> pas d effacement
+    # Set-WritePreset (et, de la 12.10 a la rc7, a l image gardee apres la Bibliotheque). Faces inconnues -> pas d effacement
     # des pistes vides, qui effacerait la face 1 d une image simple face (gw n ecrit alors que les pistes presentes) ; une
     # seule face en ecriture rapide -> h= de cette face dans Pistes (en lente, Start-ImageWrite n ecrit deja que les faces
     # de l image). extras : elements de lecteur du champ Pistes (Get-TSpecExtras) ; empty : effacement voulu sinon.
@@ -638,16 +638,17 @@ function Get-FaceSafeWrite($faces, [bool]$slow, [string]$extras, [bool]$empty) {
 }
 
 # --- Surcharge d operation (12.8, D4) -------------------------------------------
-# Une ecriture depuis la Bibliotheque applique son prereglage aux controles de l onglet Ecriture (Set-WritePreset), le
-# temps de l operation seulement : l etat d avant (Save-WriteTabState) est ecrit a sa place dans la configuration
-# (Save-Config, Set-OpOverrideConfig), puis retabli quand plus rien ne tourne (Update-OpOverride, minuteur principal).
-# 12.7 : le prereglage devenait la configuration de l onglet Ecriture. 12.8, lot 2 : la restauration passe aussi par
-# cette surcharge (Kind 'restore', Started jamais pose : seule Close-Restore la termine). 12.10 (lot 1, E9-image,
-# decisions E9-1 a E9-3) : operation de la Bibliotheque lancee : l onglet garde l image de l operation (Save-LibKeepImg,
-# Merge-LibKeepState), dans l onglet comme dans la configuration ; le reste du prereglage reste temporaire.
-# 12.10 (lot 1, R1-corrections-revue, constat d) : image gardee seulement si elle a ete ecrite (Written, pose par Start-Gw
-# au premier gw write de l image, Set-LibImageWritten) : un arret pendant la calibration, la mesure ou le prechauffage
-# retablit tout (E9-2). Constat e : Start-LibWrite refuse une seconde operation tant que la surcharge est active.
+# Une ecriture depuis la Bibliotheque applique son prereglage aux controles de l onglet Ecriture (Set-WritePreset).
+# 12.8 a 12.12 rc7 : le temps de l operation seulement ; l etat d avant (Save-WriteTabState) etait retabli a sa fin, sauf
+# l image quand elle avait ete ecrite (12.10, E9).
+# 12.12 rc8 : plus rien n est retabli (retablir obligeait a tout regler de nouveau pour reprendre une ecriture en
+# echec). A la fin d une operation de la Bibliotheque, reussie, en echec, arretee ou refusee, l onglet Ecriture garde
+# l image et les reglages appliques, et la configuration les enregistre : reprendre l ecriture ne demande plus de tout
+# regler de nouveau. La surcharge ne sert plus qu a suivre l operation (Started, Written, Stopped, Refused) pour l avis
+# de fin (Show-LibEndNotice). Image d une archive ZIP : gardee aussi, son fichier extrait a desormais un dossier propre a
+# l archive (Expand-ZipEntry, 130), qu une autre archive ne remplace plus.
+# La restauration (Kind 'restore', 12.8, lot 2) garde sa surcharge temporaire : seule Close-Restore la termine, et
+# l onglet Ecriture est retabli.
 
 function Enter-OpOverride([string]$kind) {
     # Surcharge deja active (operation precedente non terminee) : l etat d origine est garde
@@ -658,32 +659,24 @@ function Enter-OpOverride([string]$kind) {
 }
 
 function Exit-OpOverride([switch]$Keep) {
-    # Fin de la surcharge : onglet Ecriture retabli et configuration enregistree. Keep : prereglage garde dans l onglet,
-    # sans rien retablir (image secteur dont le format est a choisir dans l onglet Ecriture, comme en 12.7)
+    # Fin de la surcharge. Bibliotheque (12.12 rc8) : rien n est retabli, l onglet Ecriture garde l image et les reglages
+    # de l operation ; avis de fin et configuration enregistree. Restauration : onglet Ecriture retabli (reglages retablis
+    # sans ligne de journal, comme en 12.7), configuration enregistree. Keep : fin sans avis ni enregistrement (image
+    # secteur dont le format est a choisir dans l onglet Ecriture, comme en 12.7)
     $o = $script:OpOverride
     if (-not $o) { return }
     $script:OpOverride = $null
     if ($Keep) { return }
-    $opImg = $txtWFile.Text                                   # image de l operation, avant le retour de celle de l onglet
-    # 12.10 (lot 1, E9-image) : Bibliotheque : image de l operation gardee si elle a ete ecrite (Merge-LibKeepState ;
-    # R1, constat d : Written, et non plus Started)
-    $m = if ($o.Kind -eq 'library') { Merge-LibKeepState $o.Saved $o.KeepImg ([bool]$o.Written) } else { $null }
-    Restore-WriteTabState $(if ($m) { $m.State } else { $o.Saved })
-    # Restauration (12.8, lot 2) : reglages retablis sans ligne de journal, comme en 12.7
-    if ($o.Kind -eq 'library') { Show-LibEndNotice $o $opImg $m }
+    if ($o.Kind -eq 'library') { Show-LibEndNotice $o } else { Restore-WriteTabState $o.Saved }
     [void](Save-Config)
 }
 
 function Save-LibKeepImg {
-    # 12.10 (lot 1, E9-image) : apres Set-WritePreset (Start-LibWrite) : image de l operation de la Bibliotheque, son format,
-    # sa source et ses faces (Get-ImageFaces), memorises dans la surcharge pour Merge-LibKeepState
+    # 12.10 (lot 1, E9-image) : apres Set-WritePreset (Start-LibWrite) : image de l operation de la Bibliotheque, memorisee
+    # dans la surcharge pour savoir si elle a ete ecrite (Set-LibImageWritten, avis de fin)
     $o = $script:OpOverride
     if (-not $o -or $o.Kind -ne 'library') { return }
-    # 12.10 (lot 1, R1-corrections-revue, constat b) : entree d une archive ZIP (source « archive|entree ») : fichier extrait
-    # dans TempDir sous le nom de l entree, qu une autre archive peut remplacer : Archive, image jamais gardee (tout
-    # retabli, comme en 12.8), dit par l avis de fin (Show-LibEndNotice)
-    $o.KeepImg = @{ File = $txtWFile.Text; Fmt = $cmbWFmt.Text; Source = $script:PresetSource; Faces = (Get-ImageFaces $txtWFile.Text)
-                    Archive = "$($script:PresetSource)".Contains('|') }
+    $o.KeepImg = @{ File = $txtWFile.Text; Fmt = $cmbWFmt.Text; Source = $script:PresetSource }
 }
 
 function Set-LibImageWritten([string[]]$gwArgs) {
@@ -697,51 +690,6 @@ function Set-LibImageWritten([string[]]$gwArgs) {
     return $true
 }
 
-function Merge-LibKeepState($saved, $keep, [bool]$written) {
-    # 12.10 (lot 1, E9-image, decisions E9-1 (a) et E9-2) : etat de l onglet Ecriture a la fin d une operation de la
-    # Bibliotheque (Restore-WriteTabState), et a sa place dans la configuration pendant l operation (E9-3). Image ecrite
-    # (written : R1, constat d) et memorisee (keep, Save-LibKeepImg) : image, format et source de l operation gardes ; champ
-    # Pistes de l onglet d avant sans c= ni h=, qui visaient l image precedente ; le reste retabli de l onglet d avant (saved).
-    # Constat I-3 : effacement des pistes vides et h= d une image a une face recalcules pour l image gardee, dans le mode
-    # de l onglet d avant (Get-FaceSafeWrite, comme Set-WritePreset) : sinon ECRIRE pourrait effacer la face 1. Non ecrite
-    # (refus, calibration annulee ou arretee) : tout retabli. R1, constat b : entree d archive ZIP (keep.Archive) : tout
-    # retabli, Archive vrai si l image a ete ecrite. R1, constat c : l onglet d avant avait deja cette image et cette source :
-    # son champ Pistes est garde (c= et h= visent la meme image), securite des faces seule (h= ajoute s il n en a pas).
-    # Renvoie @{ State : etat a retablir ; Kept : image gardee ; Cut : c= et h= retires du champ d avant ; Head : tete de
-    # h= pose, $null sinon ; EmptyOff : effacement des pistes vides de l onglet d avant desactive (faces inconnues) ;
-    # Archive : image ecrite d une archive ZIP, non gardee }
-    $r = @{ State = $saved; Kept = $false; Cut = ''; Head = $null; EmptyOff = $false; Archive = $false }
-    if (-not $written -or -not $keep -or -not $saved) { return $r }
-    if ($keep.Archive) { $r.Archive = $true; return $r }
-    $s = $saved.Clone()
-    $s.File = $keep.File; $s.Fmt = $keep.Fmt; $s.Source = $keep.Source
-    # Meme image : meme fichier et meme source (source vide : onglet relu de la configuration, qui ne garde pas la source ;
-    # une entree d archive est deja ecartee ci-dessus)
-    # 12.10 (lot 1, revue2, R-4) : source comparee seulement si celle de l onglet d avant designe une entree d archive ou
-    # une restauration (« | ») : hors archive, la source est le chemin du fichier (Resolve-LibSelection, Parcourir), et
-    # une saisie a la main du chemin ne la met pas a jour. Entree d archive ou restauration dans l onglet d avant : pas la
-    # meme image (keep.Source n a pas de « | » ici)
-    $same = ("$($saved.File)" -eq "$($keep.File)" -and -not "$($saved.Source)".Contains('|'))
-    if ($same) {
-        $t = "$($saved.Tracks)"
-        $hasH = [regex]::IsMatch(":$t", ':\s*h\s*=')
-        $fw = Get-FaceSafeWrite $keep.Faces ([bool]$saved.Slow) '' ([bool]$saved.Empty)
-        if ($null -ne $fw.Head -and -not $hasH) { $t = if ($t.Trim()) { "h=$($fw.Head):$($t.Trim())" } else { "h=$($fw.Head)" } }
-        else { $fw.Head = $null }
-        # 12.10 (lot 1, revue2, R-3) : h= explicite garde dans le champ Pistes : gw n ecrit et n efface que les pistes des
-        # faces choisies, l effacement des pistes vides de l onglet d avant est garde meme si les faces sont inconnues
-        if ($hasH) { $fw.Empty = [bool]$saved.Empty }
-        $s.Tracks = $t; $s.Empty = $fw.Empty
-    } else {
-        $fw = Get-FaceSafeWrite $keep.Faces ([bool]$saved.Slow) (Get-TSpecExtras "$($saved.Tracks)") ([bool]$saved.Empty)
-        $s.Tracks = $fw.Tracks; $s.Empty = $fw.Empty
-        $r.Cut = Get-TSpecCH "$($saved.Tracks)"
-    }
-    $r.State = $s; $r.Kept = $true; $r.Head = $fw.Head
-    $r.EmptyOff = ([bool]$saved.Empty -and -not $fw.Empty)
-    return $r
-}
-
 function Get-WriteModeText($s) {
     # 12.10 (lot 1, E9-image) : mode d ecriture d un etat de l onglet Ecriture (Save-WriteTabState), pour l avis de fin de
     # la Bibliotheque
@@ -750,63 +698,26 @@ function Get-WriteModeText($s) {
     return $t
 }
 
-function Show-LibEndNotice($o, [string]$opImg, $m = $null) {
-    # 12.8 (FIX-PISTES, essai du 21/10/2026) : fin d une operation de la Bibliotheque, terminee ou arretee (Stopped : bouton
-    # Arreter) : l onglet Ecriture a repris SON image et SON champ Pistes (D4). Ligne de journal et avis a cote du bouton
-    # ECRIRE (Set-WTabNotice), qui nomment l image retablie ; apres un arret, comment reprendre : depuis la Bibliotheque,
-    # le bouton ECRIRE ecrivant l image de l onglet
-    # 12.10 (lot 1, E9-image) : operation lancee (m.Kept, Merge-LibKeepState) : l onglet garde l image de l operation, avec
-    # ses autres reglages ; lignes de journal du retrait de c= et h= et de la securite des faces (constat I-3), reprises
-    # dans l avis. Non lancee : textes de la 12.8 (tout retabli)
-    if ($m -and $m.Kept) {
-        $k = $m.State
-        $img = if ("$($k.File)".Trim()) { [System.IO.Path]::GetFileName("$($k.File)") } else { (T '(aucune image)') }
-        $md = Get-WriteModeText $k
-        $fx = ''
-        if ($null -ne $m.Head) { $fx += (T " ; h={0} dans le champ Pistes (image à une seule face)") -f "$($m.Head)" }
-        if ($m.EmptyOff) { $fx += (T " ; effacement des pistes vides désactivé (faces de l'image inconnues)") }
-        if ($o.Stopped) {
-            Append-Log ((T "Bibliothèque : opération arrêtée. L'onglet Écriture garde l'image de l'opération, {0} ; ses autres réglages sont rétablis ({1}) et le préréglage de la Bibliothèque n'est pas enregistré. L'écriture de {0} n'est peut-être pas complète : pour la reprendre avec le préréglage de la Bibliothèque, relancez-la depuis la Bibliothèque ; le bouton ÉCRIRE LA DISQUETTE l'écrirait avec les réglages de l'onglet Écriture.") -f "$img", "$md")
-        } else {
-            Append-Log ((T "Bibliothèque : opération terminée. L'onglet Écriture garde l'image de l'opération, {0} ; ses autres réglages sont rétablis ({1}) et le préréglage de la Bibliothèque n'est pas enregistré.") -f "$img", "$md")
-        }
-        if ($m.Cut) {
-            # Image precedente nommee si l onglet en avait une
-            if ("$($o.Saved.File)".Trim()) { Append-Log ((T "Champ Pistes : « {0} » retiré, il visait l'image précédente ({1}).") -f "$($m.Cut)", "$([System.IO.Path]::GetFileName("$($o.Saved.File)"))") }
-            else { Append-Log ((T "Champ Pistes : « {0} » retiré, il visait l'image précédente.") -f "$($m.Cut)") }
-        }
-        if ($null -ne $m.Head) { Append-Log ((T "Image {0} à une seule face : h={1} placé dans le champ Pistes, le bouton ÉCRIRE LA DISQUETTE n'écrit que la tête {1}.") -f "$img", "$($m.Head)") }
-        if ($m.EmptyOff) { Append-Log ((T "Nombre de faces de {0} inconnu : effacement des pistes vides désactivé dans l'onglet Écriture (il effacerait la face 1 d'une image à une seule face).") -f "$img") }
-        if ($o.Stopped) {
-            Set-WTabNotice ((T "Bibliothèque arrêtée : l'image {0} n'est peut-être pas entièrement écrite ; pour reprendre, relancez l'écriture depuis la Bibliothèque. Onglet Écriture : vos réglages d'écriture ({1}){2}.") -f "$img", "$md", "$fx")
-        } else {
-            Set-WTabNotice ((T "Bibliothèque terminée : l'image {0} reste dans l'onglet Écriture, avec vos réglages d'écriture ({1}){2}.") -f "$img", "$md", "$fx")
-        }
-        return
-    }
-    $s = $o.Saved
-    $tab = if ("$($s.File)".Trim()) { [System.IO.Path]::GetFileName("$($s.File)") } else { (T '(aucune image)') }
-    $trk = if ("$($s.Tracks)".Trim()) { (T ", champ Pistes « {0} »") -f "$("$($s.Tracks)".Trim())" } else { '' }
-    $op = if ("$opImg".Trim()) { [System.IO.Path]::GetFileName("$opImg") } else { (T '(aucune image)') }
-    # 12.10 (lot 1, R1-corrections-revue, constat b) : image ecrite d une archive ZIP, non gardee (Merge-LibKeepState) :
-    # ligne de journal en plus, avis qui le dit. Finalisation 12.10 : ecriture pour un lecteur cible refusee (Refused, pose par
-    # Test-TargetWriteAllowed) : rien n a ete lance, journal et avis le disent (avant : operation terminee)
-    $arc = ($m -and $m.Archive)
+function Show-LibEndNotice($o) {
+    # Fin d une operation de la Bibliotheque : terminee ; arretee (Stopped : bouton Arreter) ; refusee (Refused : ecriture
+    # pour un lecteur cible sans courbe croisee, Test-TargetWriteAllowed) ; rien d ecrit (Written faux : calibration
+    # annulee, image introuvable). 12.12 rc8 : l onglet Ecriture garde l image et les reglages que l operation a
+    # appliques : la ligne de journal et l avis a cote du bouton ECRIRE (Set-WTabNotice) le disent, et comment reprendre
+    # apres un arret
+    $img = if ("$($txtWFile.Text)".Trim()) { [System.IO.Path]::GetFileName("$($txtWFile.Text)") } else { (T '(aucune image)') }
+    $md = Get-WriteModeText @{ Slow = [bool]$chkWSlow.Checked; Post = [bool]$chkWPostCheck.Checked }
     if ($o.Refused) {
-        Append-Log ((T "Bibliothèque : écriture refusée, réglages de l'onglet Écriture rétablis (le préréglage de la Bibliothèque n'est pas enregistré) : {0}{1}.") -f "$tab", "$trk")
+        Append-Log ((T "Bibliothèque : écriture refusée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md")
+        Set-WTabNotice ((T "Bibliothèque : écriture refusée. L'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md")
     } elseif ($o.Stopped) {
-        Append-Log ((T "Bibliothèque : opération arrêtée, réglages de l'onglet Écriture rétablis (le préréglage de la Bibliothèque n'est pas enregistré) : {0}{1}. Pour reprendre l'écriture de {2}, relancez-la depuis la Bibliothèque : le bouton ÉCRIRE LA DISQUETTE écrit l'image de l'onglet Écriture.") -f "$tab", "$trk", "$op")
+        Append-Log ((T "Bibliothèque : opération arrêtée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}. L'écriture de {0} n'est peut-être pas complète : pour la reprendre, cliquez sur ÉCRIRE LA DISQUETTE dans l'onglet Écriture, ou relancez-la depuis la Bibliothèque.") -f "$img", "$md")
+        Set-WTabNotice ((T "Bibliothèque arrêtée : l'image {0} n'est peut-être pas entièrement écrite. Pour reprendre : ÉCRIRE LA DISQUETTE, les réglages de l'opération sont gardés ({1}).") -f "$img", "$md")
+    } elseif (-not $o.Written) {
+        Append-Log ((T "Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md")
+        Set-WTabNotice ((T "Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md")
     } else {
-        Append-Log ((T "Bibliothèque : opération terminée, réglages de l'onglet Écriture rétablis (le préréglage de la Bibliothèque n'est pas enregistré) : {0}{1}.") -f "$tab", "$trk")
-    }
-    if ($arc) { Append-Log ((T "Image {0} extraite d'une archive ZIP : l'onglet Écriture ne la garde pas, son fichier extrait est temporaire et une autre archive peut le remplacer. Pour l'écrire de nouveau, relancez-la depuis la Bibliothèque.") -f "$op") }
-    if ($o.Refused) { Set-WTabNotice ((T "Bibliothèque : écriture refusée. Onglet Écriture rétabli : {0}{1}.") -f "$tab", "$trk") }
-    elseif ($o.Stopped) {
-        if ($arc) { Set-WTabNotice ((T "Bibliothèque arrêtée : l'image {0}, extraite d'une archive ZIP, n'est pas gardée dans l'onglet Écriture ; pour reprendre, relancez l'écriture depuis la Bibliothèque. Onglet Écriture rétabli : {1}{2}.") -f "$op", "$tab", "$trk") }
-        else { Set-WTabNotice ((T "Bibliothèque arrêtée : pour reprendre, relancez l'écriture depuis la Bibliothèque. Onglet Écriture rétabli : {0}{1}.") -f "$tab", "$trk") }
-    } else {
-        if ($arc) { Set-WTabNotice ((T "Bibliothèque terminée : l'image {0}, extraite d'une archive ZIP, n'est pas gardée dans l'onglet Écriture. Onglet Écriture rétabli : {1}{2}.") -f "$op", "$tab", "$trk") }
-        else { Set-WTabNotice ((T "Bibliothèque terminée. Onglet Écriture rétabli : {0}{1}.") -f "$tab", "$trk") }
+        Append-Log ((T "Bibliothèque : opération terminée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md")
+        Set-WTabNotice ((T "Bibliothèque terminée : l'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md")
     }
 }
 
@@ -870,11 +781,11 @@ function Update-OpOverride([bool]$gwDone) {
 }
 
 function Set-OpOverrideConfig($cfg) {
-    # Save-Config pendant une operation surchargee : reglages de l onglet Ecriture d avant l operation. 12.10 (lot 1,
-    # E9-image, decision E9-3) : operation de la Bibliotheque lancee : image de l operation, comme a sa fin (Merge-LibKeepState ;
-    # R1, constat d : des le premier gw write de l image, Written pose par Start-Gw avant son Save-Config)
+    # Save-Config pendant une operation surchargee : reglages de l onglet Ecriture d avant l operation
+    # 12.12 rc8 : Bibliotheque : la configuration enregistre l onglet tel qu il est, pendant l operation comme apres (le
+    # prereglage n est plus temporaire) ; seule la restauration enregistre encore l etat d avant
     $o = $script:OpOverride; $s = $o.Saved; $w = $cfg['write']
-    if ($o.Kind -eq 'library') { $s = (Merge-LibKeepState $s $o.KeepImg ([bool]$o.Written)).State }
+    if ($o.Kind -eq 'library') { return }
     $w['file'] = [string]$s.File; $w['format'] = [string]$s.Fmt; $w['preErase'] = [bool]$s.Pre; $w['eraseEmpty'] = [bool]$s.Empty
     $w['noVerify'] = [bool]$s.NoVer; $w['retries'] = [int]$s.Retries; $w['precompOn'] = [bool]$s.Precomp; $w['precomp'] = [string]$s.P0
     $w['precomp1'] = [string]$s.P1; $w['tracks'] = [string]$s.Tracks; $w['postCheck'] = [bool]$s.Post; $w['repairMax'] = [int]$s.Repair

@@ -106,8 +106,10 @@ $timer.Add_Tick({
             Append-Log (T 'Calibration rapide : écriture terminée, champs --precomp remis au profil de la référence (le profil décalé ne valait que pour la disquette écrite).')
         }
     }
-    # 12.8 (D4) : ecriture depuis la Bibliotheque terminee : onglet Ecriture retabli (prereglage non enregistre)
+    # 12.8 (D4) : operation de la Bibliotheque ou restauration terminee (12.12 rc8 : apres la Bibliotheque, l onglet
+    # Ecriture garde l image et les reglages appliques)
     if ($script:OpOverride) { Update-OpOverride $gwDoneTick }
+    Update-NavOp      # 12.12 rc8 : page de l operation en cours, et entree « En cours… » du rail pour y revenir
     # 12.9 (S1) : ecriture sans surveillance terminee (fin, annulation, erreur) : case « Sans surveillance » decochee
     if ($script:UnattendedRun) { Update-CalibUnattended $gwDoneTick }
     # Calibration precomp : barre globale et temps restant ; prechauffage d une ecriture lente
@@ -177,8 +179,12 @@ $timer.Add_Tick({
     # manquantes, liste de reference)
     if (($script:LibCoverAsk.Count -gt 0 -or $script:LibWork.Count -gt 0 -or ($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length)) -and -not (Get-AppBusy)) {
         if ($script:LibCoverAsk.Count -gt 0) { Step-LibCovers }
-        if ($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length) { Step-LibScanTick }
-        elseif ($script:LibWork.Count -gt 0) { Step-LibWork }
+        # 12.12 rc8 : les lectures de fichiers (jeu choisi, lignes de l affichage « Details », « Originaux seulement »)
+        # n attendent plus la fin de l analyse des noms : sur une grande collection, l etat des jeux affiches restait
+        # « … » plus d une minute. Les deux se partagent le tour (50 et 40 ms ; 80 ou 60 ms quand l une est seule)
+        $libScanOn = [bool]($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length)
+        if ($libScanOn) { Step-LibScanTick $(if ($script:LibWork.Count -gt 0) { 50 } else { 80 }) }
+        if ($script:LibWork.Count -gt 0) { Step-LibWork $(if ($libScanOn) { 40 } else { 60 }) }
     }
 })
 $timer.Start()

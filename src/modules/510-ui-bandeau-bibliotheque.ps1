@@ -275,15 +275,19 @@ $btnLibExplore.Add_Click({
     if ($p -and (Test-Path -LiteralPath $p)) {
         if ((Get-Item -LiteralPath $p).PSIsContainer) { Start-Process explorer.exe "`"$p`"" }
         else { Start-Process explorer.exe "/select,`"$p`"" }
+    } elseif ($p) {
+        # 12.12 rc8 : fichier au chemin de 260 caracteres et plus, que ces commandes n atteignent pas : son dossier
+        $libExpDir = [System.IO.Path]::GetDirectoryName($p)
+        if ($libExpDir -and (Test-Path -LiteralPath $libExpDir)) { Start-Process explorer.exe "`"$libExpDir`"" }
     }
 })
 
-# 12.12 (interface, lot B) : liste des jeux en quatre affichages, comme l Explorateur de Windows (grandes icones, petites
-# icones, liste, details) ; l arborescence devient l affichage « Dossiers ». Liste virtuelle : une ligne n est creee que
+# 12.12 (interface, lot B) : liste des jeux en trois affichages, comme l Explorateur de Windows (grandes icones, petites
+# icones, details ; rc8 : « Liste » retire) ; l arborescence devient l affichage « Dossiers ». Liste virtuelle : une ligne n est creee que
 # pour un jeu affiche (Get-LibGameItem, 130). Trois listes d images de meme rang : initiales, puis vignettes des jeux
 # affiches (Initialize-LibTiles, Set-LibGameCover)
 $imgLibGameL = New-Object System.Windows.Forms.ImageList
-$imgLibGameL.ColorDepth = [System.Windows.Forms.ColorDepth]::Depth32Bit; $imgLibGameL.ImageSize = New-Object System.Drawing.Size(104, 78)
+$imgLibGameL.ColorDepth = [System.Windows.Forms.ColorDepth]::Depth32Bit; $imgLibGameL.ImageSize = New-Object System.Drawing.Size([int]$script:LibIconCellW, 78)      # rc8 : image plus large que le pave dessine (Initialize-LibTiles)
 $imgLibGameM = New-Object System.Windows.Forms.ImageList
 $imgLibGameM.ColorDepth = [System.Windows.Forms.ColorDepth]::Depth32Bit; $imgLibGameM.ImageSize = New-Object System.Drawing.Size(24, 24)
 $imgLibGameS = New-Object System.Windows.Forms.ImageList
@@ -305,6 +309,13 @@ $lvGames.Add_ColumnWidthChanged({
     $script:LibGameColUser = $true; $script:LibGameColW = [int]$lvGames.Columns[0].Width
 })
 $lvGames.View = [System.Windows.Forms.View]::LargeIcon
+# 12.12 rc8 : double tampon des deux listes (LVS_EX_DOUBLEBUFFER) : la liste des jeux, redessinee a chaque arrivee de
+# jeux pendant l analyse des noms, clignotait. Propriete protegee de Control, posee par reflexion (ni classe derivee ni
+# Add-Type) ; sans elle, les listes restent comme avant
+try {
+    $libDblProp = [System.Windows.Forms.Control].GetProperty('DoubleBuffered', [System.Reflection.BindingFlags]'NonPublic, Instance')
+    foreach ($libDblList in @($lvGames, $lvLib)) { $libDblProp.SetValue($libDblList, $true, $null) }
+} catch { }
 $lvGames.Add_RetrieveVirtualItem({
     $libI = $_.ItemIndex
     if ($libI -ge 0 -and $libI -lt $script:LibGames.Length) { $_.Item = Get-LibGameItem $script:LibGames[$libI] }
@@ -323,9 +334,9 @@ $lvGames.Add_SearchForVirtualItem({ if ($_.IsTextSearch) { $_.Index = Find-LibGa
 $lblLibView = New-Label (T 'Affichage :') '560,43'
 $cmbLibView = New-Object System.Windows.Forms.ComboBox
 $cmbLibView.DropDownStyle = 'DropDownList'; $cmbLibView.Width = 150; $cmbLibView.Location = '628,39'
-foreach ($libViewText in @((T 'Grandes icônes'), (T 'Petites icônes'), (T 'Liste'), (T 'Détails'), (T 'Dossiers'))) { [void]$cmbLibView.Items.Add($libViewText) }
+foreach ($libViewText in @((T 'Grandes icônes'), (T 'Petites icônes'), (T 'Détails'), (T 'Dossiers'))) { [void]$cmbLibView.Items.Add($libViewText) }
 $cmbLibView.SelectedIndex = 0
-$tip.SetToolTip($cmbLibView, (T "Affichage de la Bibliothèque : les jeux en grandes icônes, en petites icônes, en liste ou avec leurs colonnes (Détails).`n« Dossiers » montre l'arborescence des dossiers, des fichiers et du contenu des archives ZIP."))
+$tip.SetToolTip($cmbLibView, (T "Affichage de la Bibliothèque : les jeux en grandes icônes, en petites icônes ou avec leurs colonnes (Détails).`n« Dossiers » montre l'arborescence des dossiers, des fichiers et du contenu des archives ZIP."))
 $cmbLibView.Add_SelectedIndexChanged({
     if ($script:LibRendering) { return }
     $libV = (Get-LibViewCodes)[[math]::Max(0, $cmbLibView.SelectedIndex)]
@@ -347,7 +358,26 @@ $pnlLibRoot.Location = '6,8'; $pnlLibRoot.Size = '770,62'; $pnlLibRoot.Visible =
 $lblLibRoot = New-Label (T 'Dossier :') '4,7'
 $pnlLibRoot.Controls.AddRange(@($lblLibRoot, $txtLibRoot, $btnLibRoot, $btnLibRefresh, $btnLibReindex, $btnLibDat, $lblLibDat, $btnLibDatClear, $chkLibInDirs, $chkLibImgOnly))
 
-$tabL.Controls.AddRange(@($pnlLibRoot, $txtLibFilter, $btnLibFilter, $cmbLibFmt, $cmbLibLang, $btnLibFolder, $chkLibOrig, $chkLibHideMod, $lblLibView, $cmbLibView,
+# 12.12 rc8 : deux separateurs a faire glisser : entre la liste des jeux et le panneau du jeu (largeur du panneau), sous
+# la liste des fichiers du jeu (sa hauteur). Double-clic : taille automatique. Glissement abandonne si le bouton n est plus
+# tenu (relachement recu par une autre fenetre). La page est placee a la main (Update-LibLayout,
+# sans ancrage ni SplitContainer) : chaque separateur est un panneau etroit qui suit la souris tant que le bouton est tenu
+$splLibV = New-Object System.Windows.Forms.Panel
+$splLibV.Size = '6,100'; $splLibV.Cursor = [System.Windows.Forms.Cursors]::VSplit
+$tip.SetToolTip($splLibV, (T 'Faites glisser pour élargir ou rétrécir le panneau du jeu. Double-clic : largeur automatique.'))
+$splLibV.Add_MouseDown({ if ($_.Button -eq [System.Windows.Forms.MouseButtons]::Left) { $script:LibDrag = @{ At = [int][System.Windows.Forms.Cursor]::Position.X; From = [int]($btnLibSlow.Right - $lblLibTitle.Left) } } })
+$splLibV.Add_MouseMove({ if ($script:LibDrag -and [System.Windows.Forms.Control]::MouseButtons -ne [System.Windows.Forms.MouseButtons]::Left) { $script:LibDrag = $null }; if ($script:LibDrag) { Set-LibPaneWidth ([int]($script:LibDrag.From - ([System.Windows.Forms.Cursor]::Position.X - $script:LibDrag.At))) } })
+$splLibV.Add_MouseUp({ $script:LibDrag = $null })
+$splLibV.Add_DoubleClick({ $script:LibDrag = $null; Set-LibPaneWidth 0 })
+$splLibH = New-Object System.Windows.Forms.Panel
+$splLibH.Size = '100,5'; $splLibH.Cursor = [System.Windows.Forms.Cursors]::HSplit; $splLibH.Visible = $false
+$tip.SetToolTip($splLibH, (T 'Faites glisser pour agrandir ou réduire la liste des fichiers du jeu. Double-clic : hauteur automatique.'))
+$splLibH.Add_MouseDown({ if ($_.Button -eq [System.Windows.Forms.MouseButtons]::Left) { $script:LibDrag = @{ At = [int][System.Windows.Forms.Cursor]::Position.Y; From = [int]$lvLib.Height } } })
+$splLibH.Add_MouseMove({ if ($script:LibDrag -and [System.Windows.Forms.Control]::MouseButtons -ne [System.Windows.Forms.MouseButtons]::Left) { $script:LibDrag = $null }; if ($script:LibDrag) { Set-LibFilesHeight ([int][math]::Max(46, $script:LibDrag.From + ([System.Windows.Forms.Cursor]::Position.Y - $script:LibDrag.At))) } })
+$splLibH.Add_MouseUp({ $script:LibDrag = $null })
+$splLibH.Add_DoubleClick({ $script:LibDrag = $null; Set-LibFilesHeight 0 })
+
+$tabL.Controls.AddRange(@($splLibV, $splLibH, $pnlLibRoot, $txtLibFilter, $btnLibFilter, $cmbLibFmt, $cmbLibLang, $btnLibFolder, $chkLibOrig, $chkLibHideMod, $lblLibView, $cmbLibView,
     $lvGames, $treeLib, $lblLibCount, $lblLibTitle, $lvLib, $picLibThumb, $txtLibInfo, $lstLibDocs, $btnLibFast, $btnLibSlow, $btnLibOpen, $btnLibExplore))
 # 12.12 (lot B) : toute la page est placee d apres sa taille (Update-LibLayout, 130), sans ancrage
 $tabL.Add_Resize({ Update-LibLayout })

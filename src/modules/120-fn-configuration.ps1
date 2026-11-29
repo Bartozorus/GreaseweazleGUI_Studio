@@ -296,7 +296,7 @@ function Set-Defaults {
     if ($cmbLibFmt.Items.Count -gt 0) { $cmbLibFmt.SelectedIndex = 0 }
     if ($cmbLibLang.Items.Count -gt 0) { $cmbLibLang.SelectedIndex = 0 }
     # 12.12 (lot B) : affichage de la Bibliotheque (applique par Update-Library)
-    $script:LibView = 'large'; $script:LibGameColW = 0; $script:LibGameColUser = $false
+    $script:LibView = 'large'; $script:LibGameColW = 0; $script:LibGameColUser = $false; $script:LibPaneW = 0; $script:LibFilesH = 0
 
     $txtWFile.Text = ''
     $cmbWFmt.SelectedIndex = 0
@@ -643,7 +643,8 @@ function Save-Config {
             logVisible = -not $split.Panel2Collapsed
         }
         global   = @{ device = $txtDev.Text; time = [bool]$chkTime.Checked }   # 12.11 rc3 (R3) : detectNone retire (plus de detection au demarrage)
-        library  = @{ root = $txtLibRoot.Text; imagesOnly = [bool]$chkLibImgOnly.Checked; view = [string]$script:LibView }      # 12.12 (lot B) : affichage choisi
+        # 12.12 (lot B) : affichage choisi ; rc8 : panneau du jeu et liste de ses fichiers regles a la souris (0 : automatique)
+        library  = @{ root = $txtLibRoot.Text; imagesOnly = [bool]$chkLibImgOnly.Checked; view = [string]$script:LibView; paneW = [int]$script:LibPaneW; filesH = [int]$script:LibFilesH }
         write    = @{
             file = $txtWFile.Text; format = $cmbWFmt.Text
             preErase = [bool]$chkWPreErase.Checked; eraseEmpty = [bool]$chkWEraseEmpty.Checked
@@ -775,7 +776,13 @@ function Load-Config {
     $txtLibRoot.Text = [string](Get-Cfg $l 'root' '')
     # 12.12 (lot B) : affichage de la Bibliotheque (grandes icones par defaut) ; pose avant la case qui relance la liste
     $libViewCfg = [string](Get-Cfg $l 'view' 'large')
-    $script:LibView = $(if (@('large', 'small', 'list', 'details', 'tree') -contains $libViewCfg) { $libViewCfg } else { 'large' })
+    # rc8 : « Liste » de la rc7 retire : petites icones
+    if ($libViewCfg -eq 'list') { $libViewCfg = 'small' }
+    $script:LibView = $(if (@('large', 'small', 'details', 'tree') -contains $libViewCfg) { $libViewCfg } else { 'large' })
+    $libPaneCfg = 0; $libFilesCfg = 0
+    try { $libPaneCfg = [int](Get-Cfg $l 'paneW' 0); $libFilesCfg = [int](Get-Cfg $l 'filesH' 0) } catch { $libPaneCfg = 0; $libFilesCfg = 0 }
+    $script:LibPaneW = $(if ($libPaneCfg -ge 260 -and $libPaneCfg -le 4000) { $libPaneCfg } else { 0 })
+    $script:LibFilesH = $(if ($libFilesCfg -ge 46 -and $libFilesCfg -le 4000) { $libFilesCfg } else { 0 })
     $chkLibImgOnly.Checked = [bool](Get-Cfg $l 'imagesOnly' $false)
 
     $w = Get-Cfg $cfg 'write' $null

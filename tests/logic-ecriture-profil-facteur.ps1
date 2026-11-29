@@ -158,7 +158,7 @@ foreach ($p in @(
         @('010', @('Format-UiNum')),
         @('140', @('Test-FluxImage', 'Test-RawFluxWrite', 'Get-WriteFactorSrcText', 'Get-WriteFactorPlan', 'Get-WriteFactorHint', 'Get-WriteFactorAdvice', 'Get-WriteFactorNote',
                    'Get-DriveIds', 'Get-TargetDrive', 'Get-TargetCurves', 'Get-TargetCurvesText', 'Get-TargetWriteInfo', 'Get-WriteImageFamily', 'Get-TargetWriteBlock',
-                   'Test-TargetWriteAllowed', 'Enter-OpOverride', 'Merge-LibKeepState', 'Get-WriteModeText', 'Show-LibEndNotice', 'Test-WriteLevelWanted', 'Update-WProfileTip', 'Update-WriteFactorNote')),
+                   'Test-TargetWriteAllowed', 'Enter-OpOverride', 'Exit-OpOverride', 'Save-LibKeepImg', 'Set-OpOverrideConfig', 'Get-WriteModeText', 'Show-LibEndNotice', 'Test-WriteLevelWanted', 'Update-WProfileTip', 'Update-WriteFactorNote')),
         @('100', @('New-Group')),
         @('195', @('Get-QualInk', 'Set-WCalVerdict', 'Clear-WCalVerdict')),
         @('220', @('Get-CurveDate', 'Test-HeadCurvesCurrent', 'Get-FamilyCurves', 'Get-DriveFamilyCurves', 'Get-HeadSpec', 'Set-PrecompFields',
@@ -251,6 +251,7 @@ $script:I18n = Read-I18n '010'
 foreach ($e in (Read-I18n '018').GetEnumerator()) { $script:I18n[$e.Key] = $e.Value }
 # 12.11 (version finale, R12) : textes du facteur de la marque disperse (019)
 foreach ($e in (Read-I18n '019').GetEnumerator()) { $script:I18n[$e.Key] = $e.Value }
+foreach ($e in (Read-I18n '011').GetEnumerator()) { $script:I18n[$e.Key] = $e.Value }      # 12.12 rc8 : fin d une operation de la Bibliotheque
 $script:Lang = 'fr'
 function T([string]$s) {
     if ($script:Lang -eq 'fr') { return $s }
@@ -1298,18 +1299,51 @@ $script:OpOverride = $null; Reset-Run
 $okW2 = Test-TargetWriteAllowed $img['jeu.adf'] '(auto)' $true
 Chk 'B4' (-not $okW2 -and $null -eq $script:OpOverride) "refus hors operation de la Bibliotheque (bouton ECRIRE) : aucune surcharge creee, aucune erreur"
 $script:TargetDrives = @{}
-$sv = @{ File = 'C:\x\tab.adf'; Tracks = 'c=0' }
-$m0 = @{ State = $sv; Kept = $false; Cut = ''; Head = $null; EmptyOff = $false; Archive = $false }
-Reset-Run; Show-LibEndNotice @{ Kind = 'library'; Saved = $sv; Refused = $true; Stopped = $false } 'C:\x\op.adf' $m0
-$b5l = "Bibliothèque : écriture refusée, réglages de l'onglet Écriture rétablis (le préréglage de la Bibliothèque n'est pas enregistré) : tab.adf, champ Pistes « c=0 »."
-$b5n = "Bibliothèque : écriture refusée. Onglet Écriture rétabli : tab.adf, champ Pistes « c=0 »."
-Chk 'B5' (($script:Log -join '|') -eq $b5l -and $script:Notice -eq $b5n) "refus : journal « $($script:Log -join '|') » ; avis « $($script:Notice) »"
-Reset-Run; Show-LibEndNotice @{ Kind = 'library'; Saved = $sv; Refused = $false; Stopped = $false } 'C:\x\op.adf' $m0
-Chk 'B6' (($script:Log -join '|') -eq "Bibliothèque : opération terminée, réglages de l'onglet Écriture rétablis (le préréglage de la Bibliothèque n'est pas enregistré) : tab.adf, champ Pistes « c=0 »." -and $script:Notice -eq "Bibliothèque terminée. Onglet Écriture rétabli : tab.adf, champ Pistes « c=0 ».") "sans refus : textes d avant (« operation terminee »)"
-Reset-Run; Show-LibEndNotice @{ Kind = 'library'; Saved = $sv; Stopped = $true } 'C:\x\op.adf' $m0
-Chk 'B7' (@($script:Log)[0] -like "Bibliothèque : opération arrêtée, réglages*" -and $script:Notice -like "Bibliothèque arrêtée : pour reprendre*") "arret sans refus (surcharge sans cle Refused) : textes d avant (« operation arretee »)"
-$script:Lang = 'en'; Reset-Run; Show-LibEndNotice @{ Kind = 'library'; Saved = $sv; Refused = $true; Stopped = $false } 'C:\x\op.adf' $m0; $script:Lang = 'fr'
-Chk 'B8' (($script:Log -join '|') -like 'Library: write refused, Write tab settings restored*' -and $script:Notice -like 'Library: write refused. Write tab restored*') "anglais : $($script:Log -join '|') / $($script:Notice)"
+# 12.12 rc8 : fin d une operation de la Bibliotheque : l onglet Ecriture garde l image et les reglages appliques (plus
+# rien n est retabli) ; journal et avis le disent, dans les quatre cas (refus, fin, arret, rien d ecrit)
+$chkWPostCheck = [pscustomobject]@{ Checked = $true }
+$txtWFile.Text = 'C:\x\op.adf'; $chkWSlow.Checked = $true
+$mdS = 'écriture lente, contrôle de toutes les pistes'
+Reset-Run; Show-LibEndNotice @{ Kind = 'library'; Refused = $true; Stopped = $false; Written = $false }
+$b5l = "Bibliothèque : écriture refusée. L'onglet Écriture garde l'image et les réglages de l'opération : op.adf, $mdS."
+$b5n = "Bibliothèque : écriture refusée. L'onglet Écriture garde l'image op.adf et les réglages de l'opération ($mdS)."
+Chk 'B5' (($script:Log -join '|') -ceq $b5l -and $script:Notice -ceq $b5n) "refus : journal « $($script:Log -join '|') » ; avis « $($script:Notice) »"
+Reset-Run; Show-LibEndNotice @{ Kind = 'library'; Refused = $false; Stopped = $false; Written = $true }
+Chk 'B6' (($script:Log -join '|') -ceq "Bibliothèque : opération terminée. L'onglet Écriture garde l'image et les réglages de l'opération : op.adf, $mdS." -and $script:Notice -ceq "Bibliothèque terminée : l'onglet Écriture garde l'image op.adf et les réglages de l'opération ($mdS).") "image ecrite, ni refus ni arret : « $($script:Log -join '|') »"
+Reset-Run; Show-LibEndNotice @{ Kind = 'library'; Stopped = $true; Written = $true }
+Chk 'B7' ($script:Log.Count -eq 1 -and @($script:Log)[0] -ceq "Bibliothèque : opération arrêtée. L'onglet Écriture garde l'image et les réglages de l'opération : op.adf, $mdS. L'écriture de op.adf n'est peut-être pas complète : pour la reprendre, cliquez sur ÉCRIRE LA DISQUETTE dans l'onglet Écriture, ou relancez-la depuis la Bibliothèque." -and $script:Notice -ceq "Bibliothèque arrêtée : l'image op.adf n'est peut-être pas entièrement écrite. Pour reprendre : ÉCRIRE LA DISQUETTE, les réglages de l'opération sont gardés ($mdS).") "arret (surcharge sans cle Refused) : la reprise par le bouton ECRIRE est dite : « $($script:Notice) »"
+$chkWSlow.Checked = $false; $chkWPostCheck.Checked = $false; $txtWFile.Text = ''
+Reset-Run; Show-LibEndNotice @{ Kind = 'library'; Refused = $false; Stopped = $false; Written = $false }
+Chk 'B7b' (($script:Log -join '|') -ceq "Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image et les réglages de l'opération : (aucune image), écriture rapide." -and $script:Notice -ceq "Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image (aucune image) et les réglages de l'opération (écriture rapide).") "rien d ecrit (calibration annulee, image introuvable), ecriture rapide, onglet sans image : « $($script:Log -join '|') »"
+$txtWFile.Text = 'C:\x\op.adf'; $chkWSlow.Checked = $true; $chkWPostCheck.Checked = $true
+$script:Lang = 'en'; Reset-Run; Show-LibEndNotice @{ Kind = 'library'; Refused = $true; Stopped = $false; Written = $false }; $script:Lang = 'fr'
+Chk 'B8' (($script:Log -join '|') -clike 'Library: write refused. The Write tab keeps the image and the settings of the operation: op.adf, *' -and $script:Notice -clike 'Library: write refused. The Write tab keeps the image op.adf and the settings of the operation (*' -and ($script:Log -join '|') -notmatch '[éèàùçÉ«»]') "anglais : $($script:Log -join '|') / $($script:Notice)"
+# Fin de la surcharge : Bibliotheque, rien n est retabli ; restauration, onglet retabli ; les deux enregistrent ; -Keep : ni
+# avis ni enregistrement
+$script:B9 = New-Object System.Collections.Generic.List[string]
+function Restore-WriteTabState($s) { $script:B9.Add("retabli:$($s.File)") }
+function Save-Config { $script:B9.Add('enregistre'); return $true }
+$script:OpOverride = $null; Enter-OpOverride 'library'; $script:OpOverride.Written = $true
+$savedB9 = [string]$script:OpOverride.Saved.File
+Reset-Run; Exit-OpOverride
+$b9a = "$($script:B9 -join ',')|$($null -eq $script:OpOverride)|$($script:Log.Count)|$([bool]$script:Notice)"
+$script:B9.Clear(); $script:OpOverride = $null; Enter-OpOverride 'restore'
+Reset-Run; Exit-OpOverride
+$b9b = "$($script:B9 -join ',')|$($null -eq $script:OpOverride)|$($script:Log.Count)"
+$script:B9.Clear(); $script:OpOverride = $null; Enter-OpOverride 'library'
+Reset-Run; Exit-OpOverride -Keep
+$b9c = "$($script:B9 -join ',')|$($null -eq $script:OpOverride)|$($script:Log.Count)"
+Chk 'B9' ($savedB9 -ceq 'C:/x/avant.adf' -and $b9a -ceq 'enregistre|True|1|True' -and $b9b -ceq 'retabli:C:/x/avant.adf,enregistre|True|0' -and $b9c -ceq '|True|0') "fin d une operation de la Bibliotheque : onglet Ecriture jamais retabli, avis de fin, configuration enregistree ($b9a) ; restauration : onglet retabli ($b9b) ; -Keep : rien ($b9c)"
+# Configuration pendant l operation : Bibliotheque, l onglet tel qu il est (rien n est remplace) ; image memorisee pour
+# savoir si elle a ete ecrite
+$script:OpOverride = $null; Enter-OpOverride 'library'
+$script:PresetSource = 'C:\z\a.zip|op.adf'; Save-LibKeepImg
+$cfgB = @{ write = @{ file = 'C:\x\op.adf'; tracks = 'h=0'; slowWrite = $true } }
+Set-OpOverrideConfig $cfgB
+$b10 = "$($cfgB.write.file)|$($cfgB.write.tracks)|$($cfgB.write.slowWrite)|$($cfgB.write.Count)|$($script:OpOverride.KeepImg.File)|$($script:OpOverride.KeepImg.Source)"
+$script:OpOverride = $null; $script:PresetSource = ''
+$s140b = [System.IO.File]::ReadAllText((Get-FMod '140'))
+Chk 'B10' ($b10 -ceq 'C:\x\op.adf|h=0|True|3|C:\x\op.adf|C:\z\a.zip|op.adf' -and $s140b -notmatch 'function Merge-LibKeepState' -and $s140b -notmatch 'Merge-LibKeepState \$') "configuration enregistree pendant une operation de la Bibliotheque : les reglages de l onglet, inchanges ($b10) ; l ancienne fusion avec l etat d avant (Merge-LibKeepState) n existe plus"
 
 "--- C : origine des cylindres de test sans parentheses"
 $c1 = Get-CalibCylinders $img['jeu.adf'] '(auto)'
@@ -1507,8 +1541,7 @@ Chk 'S1' ($s140.Contains('if ($script:OpOverride) { $script:OpOverride.Refused =
 $i010 = Read-I18n '010'; $i018 = Read-I18n '018'
 $newK = @("courbe croisée {0} → {1}, {2}, {3}, calcul {4}", "courbe croisée {0} → {1} pour les deux têtes, {2}, {3}, calcul {4}", "courbes croisées {0} → {1} par tête, {2}, {3}, calcul {4}",
           "courbes croisées {0} → {1} par tête, {2}, tête 0 du {3}, tête 1 du {4}, calcul {5}", "Auto : image {0} -> ",
-          "Bibliothèque : écriture refusée, réglages de l'onglet Écriture rétablis (le préréglage de la Bibliothèque n'est pas enregistré) : {0}{1}.",
-          "Bibliothèque : écriture refusée. Onglet Écriture rétabli : {0}{1}.", "80 cylindres par défaut, nombre non lisible dans l'image",
+          "80 cylindres par défaut, nombre non lisible dans l'image",
           "{0} cylindres pour le format {1} : {2} dans la définition de gw, {0} au moins pour la calibration",
           "Aucun facteur mesuré pour la marque « {0} » sur ce lecteur : en long track, le meilleur facteur s'écarte souvent de 1 ; pour le mesurer, {1}.",
           "cochez « Mesurer la disquette avant l'écriture lente », avec la mesure « sur l'image à écrire »",

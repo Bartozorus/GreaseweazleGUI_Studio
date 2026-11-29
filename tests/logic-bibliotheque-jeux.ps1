@@ -94,6 +94,8 @@ function Set-BjPage([int]$w, [int]$h) {
 
 # --- Bibliotheque factice ------------------------------------------------------------------------------------------
 $bib = Join-Path $here 'bib'
+# Dossier aux chemins longs (G11) laisse par une execution interrompue : supprime par la forme etendue
+try { $bjLong = '\\?\' + (Join-Path $bib 'Longs'); if ([System.IO.Directory]::Exists($bjLong)) { [System.IO.Directory]::Delete($bjLong, $true) } } catch { }
 if (Test-Path -LiteralPath $bib) { Remove-Item -LiteralPath $bib -Recurse -Force }
 function New-BjFile([string]$rel, [int]$size = 1500, [int]$seed = 0) {
     $p = Join-Path $bib $rel
@@ -330,23 +332,24 @@ Chk 'G4c' ($one -ceq $again -and $keptG -ceq 'Quete du Dragon, La' -and $keptF -
 
 '--- G5. affichages'
 $rows = @()
-foreach ($v in 'large', 'small', 'list', 'details', 'tree') {
+foreach ($v in 'large', 'small', 'details', 'tree') {
     Set-LibView $v
-    $rows += ('{0}:{1}/{2}/{3}/{4}{5}/{6}/{7}' -f $v, $lvGames.View, $lvGames.SmallImageList.ImageSize.Width, $(if ($v -eq 'small' -or $v -eq 'list') { $lvGames.Columns[0].Width } else { '-' }), $(if ($lvGames.Visible) { 'L' } else { '-' }), $(if ($treeLib.Visible) { 'A' } else { '-' }), $cmbLibView.SelectedIndex, $(if ($chkLibOrig.Enabled -and $cmbLibFmt.Enabled) { 'f' } else { '-' }))
+    $rows += ('{0}:{1}/{2}/{3}/{4}{5}/{6}/{7}' -f $v, $lvGames.View, $lvGames.SmallImageList.ImageSize.Width, $(if ($v -eq 'small') { $lvGames.Columns[0].Width } else { '-' }), $(if ($lvGames.Visible) { 'L' } else { '-' }), $(if ($treeLib.Visible) { 'A' } else { '-' }), $cmbLibView.SelectedIndex, $(if ($chkLibOrig.Enabled -and $cmbLibFmt.Enabled) { 'f' } else { '-' }))
 }
 $got5 = $rows -join ' '
-$want5 = 'large:LargeIcon/16/-/L-/0/f small:List/24/210/L-/1/f list:List/16/200/L-/2/f details:Details/16/-/L-/3/f tree:Details/16/-/-A/4/-'
-Chk 'G5a' ($got5 -ceq $want5 -and $lvGames.LargeImageList.ImageSize.Width -eq 104 -and $lvGames.VirtualMode -and -not $lvGames.MultiSelect -and $cmbLibView.Items.Count -eq 5 -and (@($cmbLibView.Items) -join ',') -ceq 'Grandes icônes,Petites icônes,Liste,Détails,Dossiers') "chaque affichage : vue, taille des petites images, largeur de colonne des listes, liste (L) ou arborescence (A), rang dans « Affichage », filtres actifs (f) : $got5"
+$want5 = 'large:LargeIcon/16/-/L-/0/f small:List/24/160/L-/1/f details:Details/16/-/L-/2/f tree:Details/16/-/-A/3/-'
+Chk 'G5a' ($got5 -ceq $want5 -and $lvGames.LargeImageList.ImageSize.Width -eq 140 -and $script:LibIconW -eq 104 -and $lvGames.VirtualMode -and -not $lvGames.MultiSelect -and $cmbLibView.Items.Count -eq 4 -and (@($cmbLibView.Items) -join ',') -ceq 'Grandes icônes,Petites icônes,Détails,Dossiers') "chaque affichage : vue, taille des petites images, largeur de colonne des listes, liste (L) ou arborescence (A), rang dans « Affichage », filtres actifs (f) : $got5"
 Set-LibView 'inconnu'
 $unk = $script:LibView
-Set-LibView 'list'; Set-LibView 'tree'
+# « Liste » de la rc7 : retire, vaut « Petites icones »
+Set-LibView 'list'; $old5 = $script:LibView; Set-LibView 'tree'
 $txtLibFilter.Text = ''
 Set-LibSearchView
 $stay = $script:LibView
 $txtLibFilter.Text = 'quete'
 $back = "$($script:LibView)/$($script:LibListMode)"
 $txtLibFilter.Text = ''
-Chk 'G5b' ($unk -ceq 'large' -and $stay -ceq 'tree' -and $back -ceq 'list/True' -and $script:LibViewGames -ceq 'list') "code inconnu : grandes icones ; « Dossiers » sans recherche : inchange ; recherche saisie depuis « Dossiers » : retour au dernier affichage en liste de jeux ($back)"
+Chk 'G5b' ($unk -ceq 'large' -and $old5 -ceq 'small' -and $stay -ceq 'tree' -and $back -ceq 'small/True' -and $script:LibViewGames -ceq 'small') "code inconnu : grandes icones ; ancien code « list » : petites icones ; « Dossiers » sans recherche : inchange ; recherche saisie depuis « Dossiers » : retour au dernier affichage en liste de jeux ($back)"
 Set-LibView 'details'
 $script:LibSearchAt = $null
 
@@ -371,7 +374,8 @@ foreach ($sz in @(@(816, 266), @(816, 300), @(852, 346), @(1772, 484), @(1756, 8
             $page = New-Object System.Drawing.Rectangle(0, 0, $tabL.ClientSize.Width, $tabL.ClientSize.Height)
             if ($page.Width -ne $sz[0] -or $page.Height -ne $sz[1]) { $bad6 += "$tag : page $($page.Width)x$($page.Height)" }
             $list = if ($v -eq 'tree') { $treeLib } else { $lvGames }
-            $vis = @($txtLibFilter, $btnLibFilter, $cmbLibFmt, $cmbLibLang, $btnLibFolder, $chkLibOrig, $chkLibHideMod, $lblLibView, $cmbLibView, $list, $lblLibCount, $lblLibTitle, $btnLibOpen, $btnLibExplore, $btnLibFast, $btnLibSlow)
+            $vis = @($txtLibFilter, $btnLibFilter, $cmbLibFmt, $cmbLibLang, $btnLibFolder, $chkLibOrig, $chkLibHideMod, $lblLibView, $cmbLibView, $list, $lblLibCount, $lblLibTitle, $btnLibOpen, $btnLibExplore, $btnLibFast, $btnLibSlow, $splLibV)
+            if ($splLibH.Visible) { $vis += $splLibH }
             if ($txtLibInfo.Visible) { $vis += $txtLibInfo } elseif ($sz[1] -ge 300) { $bad6 += "$tag : texte du panneau masque" }
             if ($strip) { $vis += @($pnlLibRoot, $txtLibRoot, $btnLibRoot, $btnLibRefresh, $btnLibReindex, $btnLibDat, $lblLibDat, $chkLibInDirs, $chkLibImgOnly) }
             if ($v -ne 'tree') { $vis += $lvLib }
@@ -395,7 +399,7 @@ foreach ($sz in @(@(816, 266), @(816, 300), @(852, 346), @(1772, 484), @(1756, 8
             $pw = $btnLibSlow.Right - $lblLibTitle.Left
             if ($pw -lt 304 -or $pw -gt 560) { $bad6 += "$tag : panneau de $pw px" }
             if ($sz[0] -eq 852 -and -not $strip -and $v -eq 'large') { $pws += "liste de $($lvGames.Width) px, panneau de $pw px" }
-            if ($sz[0] -eq 852 -and $lvGames.Width -lt 519) { $bad6 += "$tag : liste de $($lvGames.Width) px (trois grandes icones demandent 519 px)" }
+            if ($sz[0] -eq 852 -and $lvGames.Width -lt 519) { $bad6 += "$tag : liste de $($lvGames.Width) px (519 px au moins a la taille par defaut : deux grandes icones de 202 px par rangee)" }
             if (($v -eq 'tree') -eq [bool]$lvLib.Visible) { $bad6 += "$tag : liste des fichiers du jeu visible = $($lvLib.Visible)" }
             # Page basse : le texte garde deux lignes tant que la liste des fichiers a plus que son en-tete et une ligne
             if ($lvLib.Visible -and $lvLib.Height -gt 46 -and (-not $txtLibInfo.Visible -or $txtLibInfo.Height -lt 34)) { $bad6 += "$tag : texte de $(if ($txtLibInfo.Visible) { $txtLibInfo.Height } else { 0 }) px a cote d une liste des fichiers de $($lvLib.Height) px" }
@@ -443,7 +447,7 @@ Chk 'G7d' ($filesDesc -ceq 'en3 fr3 en2 fr2 en1 fr1' -and (Get-BjTitles) -ceq $o
 [void]$lvGames.SelectedIndices.Clear()
 [void]$lvGames.SelectedIndices.Add([Array]::IndexOf($script:LibGames, (Get-BjGame 'Tour de garde')))
 $zr = Resolve-LibSelection
-Chk 'G7e' ($script:LibCur -and $script:LibCur.Kind -ceq 'zip' -and $zr -and $zr.IsImage -and $zr.Source -match '\.zip\|Tour de garde' -and (Test-Path -LiteralPath $zr.Path)) "archive ZIP : son entree image est la cible de l ecriture, extraite ($([System.IO.Path]::GetFileName($zr.Path)))"
+Chk 'G7e' ($script:LibCur -and $script:LibCur.Kind -ceq 'zip' -and $zr -and $zr.IsImage -and $zr.Source -match '\.zip\|Tour de garde' -and (Test-Path -LiteralPath $zr.Path) -and [System.IO.Path]::GetFileName([System.IO.Path]::GetDirectoryName($zr.Path)) -match '^zip-[0-9A-F]{10}$') "archive ZIP : son entree image est la cible de l ecriture, extraite dans un dossier propre a l archive ($([System.IO.Path]::GetFileName([System.IO.Path]::GetDirectoryName($zr.Path)))\$([System.IO.Path]::GetFileName($zr.Path)))"
 
 '--- G8. vignettes'
 $gJ = Get-BjGame 'Jardin secret'
@@ -499,13 +503,198 @@ $anch = [regex]::Matches($t510, '\.Anchor\s*=').Count
 $resize = @($page510 | Where-Object { $_ -match '^\$tabL\.Add_Resize\(\{ Update-LibLayout \}\)' }).Count
 Chk 'G10a' ($anch -eq 0 -and $resize -eq 1 -and $t510 -notmatch '\$flpLib') "page Bibliotheque (510) : aucun ancrage ($anch), toute la page placee par Update-LibLayout au changement de taille"
 $t600 = [System.IO.File]::ReadAllText((Get-BjMod '600'), [System.Text.Encoding]::UTF8)
-$m600 = [regex]::Match($t600, '(?s)if \(\(\$script:LibCoverAsk\.Count -gt 0 -or \$script:LibWork\.Count -gt 0 -or \(\$script:LibScan -and \$script:LibScan\.Pos -lt \$script:LibScan\.Ents\.Length\)\) -and -not \(Get-AppBusy\)\) \{\s+if \(\$script:LibCoverAsk\.Count -gt 0\) \{ Step-LibCovers \}\s+if \(\$script:LibScan -and \$script:LibScan\.Pos -lt \$script:LibScan\.Ents\.Length\) \{ Step-LibScanTick \}\s+elseif \(\$script:LibWork\.Count -gt 0\) \{ Step-LibWork \}\s+\}')
-Chk 'G10b' ($m600.Success -and [regex]::Matches($t600, 'Step-LibWork').Count -eq 1) 'minuteur (600) : rien pendant une operation ; sinon vignettes, puis une tranche de l analyse des noms tant qu il en reste, sinon une tranche des lectures de fichiers'
+$blk600 = @('if (($script:LibCoverAsk.Count -gt 0 -or $script:LibWork.Count -gt 0 -or ($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length)) -and -not (Get-AppBusy)) {',
+    'if ($script:LibCoverAsk.Count -gt 0) { Step-LibCovers }',
+    '$libScanOn = [bool]($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length)',
+    'if ($libScanOn) { Step-LibScanTick $(if ($script:LibWork.Count -gt 0) { 50 } else { 80 }) }',
+    'if ($script:LibWork.Count -gt 0) { Step-LibWork $(if ($libScanOn) { 40 } else { 60 }) }')
+$pos600 = -1; $ord600 = $true
+foreach ($ln in $blk600) { $p = $t600.IndexOf($ln, [math]::Max(0, $pos600)); if ($p -lt 0 -or $p -lt $pos600) { $ord600 = $false; break }; $pos600 = $p + $ln.Length }
+Chk 'G10b' ($ord600 -and [regex]::Matches($t600, 'Step-LibWork').Count -eq 1 -and [regex]::Matches($t600, 'Step-LibScanTick').Count -eq 1) 'minuteur (600) : rien pendant une operation ; sinon vignettes, puis une tranche de l analyse des noms tant qu il en reste, ET une tranche des lectures de fichiers au meme tour (rc8 : elles n attendent plus la fin de l analyse)'
 $t120 = [System.IO.File]::ReadAllText((Get-BjMod '120'), [System.Text.Encoding]::UTF8)
 $t130 = [System.IO.File]::ReadAllText((Get-BjMod '130'), [System.Text.Encoding]::UTF8)
-$cfg = ($t120 -match [regex]::Escape('view = [string]$script:LibView') -and $t120 -match [regex]::Escape("`$libViewCfg = [string](Get-Cfg `$l 'view' 'large')") -and $t120 -match [regex]::Escape("`$script:LibView = `$(if (@('large', 'small', 'list', 'details', 'tree') -contains `$libViewCfg) { `$libViewCfg } else { 'large' })") -and ((Get-LibViewCodes) -join ',') -ceq 'large,small,list,details,tree')
+$cfg = ($t120 -match [regex]::Escape('view = [string]$script:LibView') -and $t120 -match [regex]::Escape("`$libViewCfg = [string](Get-Cfg `$l 'view' 'large')") -and $t120 -match [regex]::Escape("if (`$libViewCfg -eq 'list') { `$libViewCfg = 'small' }") -and $t120 -match [regex]::Escape("`$script:LibView = `$(if (@('large', 'small', 'details', 'tree') -contains `$libViewCfg) { `$libViewCfg } else { 'large' })") -and ((Get-LibViewCodes) -join ',') -ceq 'large,small,details,tree' -and $t120 -match [regex]::Escape('paneW = [int]$script:LibPaneW; filesH = [int]$script:LibFilesH') -and $t120 -match [regex]::Escape("`$script:LibPaneW = `$(if (`$libPaneCfg -ge 260 -and `$libPaneCfg -le 4000) { `$libPaneCfg } else { 0 })") -and $t120 -match [regex]::Escape("`$script:LibFilesH = `$(if (`$libFilesCfg -ge 46 -and `$libFilesCfg -le 4000) { `$libFilesCfg } else { 0 })"))
 $empty = ($t130 -match [regex]::Escape('[FastIndex]::Search($filter, ([bool]$chkLibImgOnly.Checked -or -not $filter), [int]::MaxValue)') -and $t130 -match [regex]::Escape('Start-LibSearch $root $filter ([bool]$chkLibImgOnly.Checked -or -not $filter)'))
-Chk 'G10c' ($cfg -and $empty) 'configuration (120) : affichage enregistre et relu, valeur inconnue ramenee aux grandes icones ; recherche vide (130) : images et archives seulement, par l index comme par la recherche de repli'
+Chk 'G10c' ($cfg -and $empty) 'configuration (120) : affichage enregistre et relu, valeur inconnue ramenee aux grandes icones, ancien « list » aux petites icones ; largeur du panneau et hauteur de la liste des fichiers enregistrees et relues (hors bornes : automatique) ; recherche vide (130) : images et archives seulement, par l index comme par la recherche de repli'
+
+'--- G11. chemins longs (rc8)'
+# Forme etendue donnee aux lectures de .NET a partir de 248 caracteres ; fiches et affichage gardent la forme courante
+$shortP = 'C:\court\jeu.zip'
+# Partage factice, compose ici : le controle de source (P1) refuse tout chemin de partage ecrit en clair
+$longU = ('\' * 2) + 'serveur' + '\' + 'partage' + '\' + (('d' * 60 + '\') * 4) + 'jeu.zip'
+$longL = 'C:\' + (('d' * 60 + '\') * 4) + 'jeu.zip'
+$e1 = Get-IoPath $longU; $e2 = Get-IoPath $longL
+Chk 'G11a' ($script:IoPathExt -eq $true -and (Get-IoPath $shortP) -ceq $shortP -and $e1 -ceq ('\\?\UNC\' + $longU.Substring(2)) -and $e2 -ceq ('\\?\' + $longL) -and (Get-IoPath $e1) -ceq $e1 -and (Get-PlainPath $e1) -ceq $longU -and (Get-PlainPath $e2) -ceq $longL -and (Get-PlainPath $shortP) -ceq $shortP -and (Get-IoPath '') -ceq '') "forme etendue acceptee par .NET ($($script:IoPathExt)) ; chemin court inchange ; partage de $($longU.Length) caracteres : $($e1.Substring(0, 8))... ; disque local : $($e2.Substring(0, 9))... ; deja etendu : inchange ; retour a la forme courante exact"
+# Vrais fichiers au chemin de plus de 260 caracteres, crees par la forme etendue (les commandes de fichiers de Windows
+# PowerShell 5.1 ne les atteignent pas toutes) ; candidats donnes a la liste comme l index les rend
+function Get-BjExt([string]$p) { if ($p.StartsWith('\\')) { return '\\?\UNC\' + $p.Substring(2) }; return '\\?\' + $p }
+$deepRel = 'Longs'
+while (($bib.Length + 1 + $deepRel.Length) -lt 236) { $deepRel += '\' + ('Dossier au nom long ' + $deepRel.Length).PadRight(46, 'x') }
+$deepDir = Join-Path $bib $deepRel
+[void][System.IO.Directory]::CreateDirectory((Get-BjExt $deepDir))
+$zipName = 'Voyage au long cours (1991)(Lagon)(fr)[cr ABC].zip'; $entName = 'Voyage au long cours (1991)(Lagon)(fr)[cr ABC].adf'
+$zl = Join-Path $deepDir $zipName
+$zs = [System.IO.Compression.ZipFile]::Open((Get-BjExt $zl), [System.IO.Compression.ZipArchiveMode]::Create)
+try { $ze = $zs.CreateEntry($entName); $zst = $ze.Open(); try { $zb = New-Object 'byte[]' 2000; $zb[0] = 68; $zb[1] = 79; $zb[2] = 83; $zst.Write($zb, 0, $zb.Length) } finally { $zst.Dispose() } } finally { $zs.Dispose() }
+$al = Join-Path $deepDir 'Voyage au long cours (1991)(Lagon)(fr).adf'
+$ab = New-Object 'byte[]' 1500; $ab[10] = 7
+[System.IO.File]::WriteAllBytes((Get-BjExt $al), $ab)
+$pl = Join-Path $deepDir 'Voyage au long cours (1991)(Lagon)(fr).png'
+$bmpL = New-Object System.Drawing.Bitmap(60, 80)
+try { $msL = New-Object System.IO.MemoryStream; $bmpL.Save($msL, [System.Drawing.Imaging.ImageFormat]::Png); [System.IO.File]::WriteAllBytes((Get-BjExt $pl), $msL.ToArray()); $msL.Dispose() } finally { $bmpL.Dispose() }
+$entsL = @(Get-ZipEntries $zl)
+$dirL = Read-LibZipDir $zl
+$crcL = Get-LibFileCrc32 $al
+$bmL = Read-LibCoverBitmaps $pl
+$bmN = if ($bmL) { @($bmL).Count } else { 0 }
+if ($bmL) { foreach ($x in $bmL) { $x.Dispose() } }
+$logL = @($script:BjLog | Where-Object { $_ -match 'ZIP illisible' }).Count
+Chk 'G11b' ($zl.Length -ge 262 -and $al.Length -ge 260 -and $entsL.Count -eq 1 -and $entsL[0].FullName -ceq $entName -and $entsL[0].Kind -ceq 'image' -and $dirL -and @($dirL).Count -eq 1 -and [long]@($dirL)[0].Size -eq 2000 -and $crcL -match '^[0-9A-F]{8}$' -and $bmN -eq 3 -and $logL -eq 0) "archive au chemin de $($zl.Length) caracteres : entrees lues ($($entsL.Count)), repertoire central lu, aucune ligne « ZIP illisible » ; image disque de $($al.Length) caracteres : CRC-32 $crcL ; image de boite : $bmN vignettes"
+# La liste : fiches aux chemins courants, panneau, documents associes, extraction
+$candL = @([pscustomobject]@{ Rel = "$deepRel\$zipName"; Size = [long](New-Object System.IO.FileInfo((Get-BjExt $zl))).Length; Kind = 'zip' },
+           [pscustomobject]@{ Rel = "$deepRel\Voyage au long cours (1991)(Lagon)(fr).adf"; Size = [long]1500; Kind = 'image' })
+Set-LibResults $bib $candL ([string[]]@($candL | ForEach-Object { [string]$_.Rel }))
+Complete-BjScan
+$gL = Get-BjGame 'Voyage au long cours'
+Set-LibView 'details'
+$lvGames.SelectedIndices.Clear(); [void]$lvGames.SelectedIndices.Add([Array]::IndexOf($script:LibGames, $gL))
+if (-not [object]::ReferenceEquals($script:LibGameCur, $gL)) { Show-LibGame $gL }
+Invoke-BjWork
+$recZ = $null; foreach ($r in $gL.Recs) { if ($r.Kind -eq 'zip') { $recZ = $r } }
+foreach ($it in $lvLib.Items) { if ($it.Tag.Kind -eq 'zip') { $it.Selected = $true } }
+if (-not $script:LibCur -or $script:LibCur.Kind -ne 'zip') { Show-LibDetails $recZ }
+$infoL = [string]$txtLibInfo.Text
+$docsL = Get-LibRelatedDocs $recZ
+$docP = @($docsL | ForEach-Object { [string]$_.Path })
+$zrL = Resolve-LibSelection
+$exOk = [bool]($zrL -and $zrL.IsImage -and (Test-Path -LiteralPath $zrL.Path) -and (New-Object System.IO.FileInfo($zrL.Path)).Length -eq 2000 -and $zrL.Path.Length -lt 248)
+Chk 'G11c' ($gL -and $gL.Recs.Count -eq 2 -and $recZ.Path -ceq $zl -and $infoL -match 'Archive ZIP' -and $infoL -match '1 entrée' -and $infoL -notmatch '\\\\\?\\' -and $docP.Count -eq 1 -and $docP[0] -ceq $pl -and $exOk) "jeu d un dossier profond : fiche au chemin courant ; panneau « $(($infoL -split "`r?`n" | Where-Object { $_ -match 'Archive ZIP' } | Select-Object -First 1)) » ; document associe au chemin courant ($($docP.Count)) ; entree extraite pour l ecriture dans le dossier temporaire ($exOk)"
+# Deux archives, meme nom d entree : deux fichiers extraits distincts (l onglet Ecriture garde l image d une operation)
+New-BjZip "$J\Jumelle A (1990)(Plume)(fr).zip" 'jeu.adf'
+New-BjZip "$J\Jumelle B (1990)(Plume)(fr).zip" 'jeu.adf'
+$xa = Expand-ZipEntry (Join-Path $bib "$J\Jumelle A (1990)(Plume)(fr).zip") 'jeu.adf'
+$xb = Expand-ZipEntry (Join-Path $bib "$J\Jumelle B (1990)(Plume)(fr).zip") 'jeu.adf'
+$xa2 = Expand-ZipEntry (Join-Path $bib "$J\Jumelle A (1990)(Plume)(fr).zip") 'jeu.adf'
+Chk 'G11d' ($xa -cne $xb -and $xa -ceq $xa2 -and (Test-Path -LiteralPath $xa) -and (Test-Path -LiteralPath $xb) -and [System.IO.Path]::GetFileName($xa) -ceq 'jeu.adf' -and [System.IO.Path]::GetDirectoryName([System.IO.Path]::GetDirectoryName($xa)) -ceq $script:TempDir) "deux archives qui contiennent « jeu.adf » : deux fichiers extraits ($([System.IO.Path]::GetFileName([System.IO.Path]::GetDirectoryName($xa))), $([System.IO.Path]::GetFileName([System.IO.Path]::GetDirectoryName($xb)))) ; la meme archive : le meme fichier"
+foreach ($x in "$J\Jumelle A (1990)(Plume)(fr).zip", "$J\Jumelle B (1990)(Plume)(fr).zip") { [System.IO.File]::Delete((Join-Path $bib $x)) }
+# Statique : aucune lecture de la Bibliotheque ne contourne Get-IoPath
+$io130 = @(); $nIo = 0
+foreach ($px in '130', '136') {
+    $ln = 0
+    foreach ($line in [System.IO.File]::ReadAllLines((Get-BjMod $px), [System.Text.Encoding]::UTF8)) {
+        $ln++
+        if ($line -notmatch 'ZipFile\]::OpenRead\(|System\.IO\.FileInfo\(|IO\.File\]::Open\(|IO\.File\]::ReadAllBytes\(|Directory\]::EnumerateFiles\(|Directory\]::Exists\(') { continue }
+        if ($line -match 'Directory\]::Exists\(\$dir\)' -or $line -match 'FileInfo\(\$file\)') { continue }      # dossier de l index, fichier extrait : chemins locaux courts
+        $nIo++
+        if ($line -notmatch 'Get-IoPath') { $io130 += "$px`:$ln" }
+    }
+}
+Chk 'G11e' ($io130.Count -eq 0 -and $nIo -ge 20) "modules 130 et 136 : $nIo lectures de fichiers ou de dossiers, toutes par Get-IoPath$(if ($io130.Count) { ' ; SANS : ' + ($io130 -join ', ') })"
+try { [System.IO.Directory]::Delete((Get-BjExt (Join-Path $bib 'Longs')), $true) } catch { "  dossier long non supprime : $($_.Exception.Message)" }
+
+'--- G12. vignette cherchee dans tous les dossiers du jeu (rc8)'
+# « Vol de nuit » : une copie dans un dossier partage (son fichier vient en premier), a cote d une image a son titre et
+# de celle d un autre jeu ; une reedition sans image ; une publication avec la boite
+New-BjFile "$O\Vol de nuit (1993)(Lagon)[budget][0800]\VolDeNuit.ipf" 1500 5
+New-BjFile "$O\Vol de nuit (1991)(Lagon)[0700]\VolDeNuit.ipf" 1500 6
+New-BjPicture "$O\Vol de nuit (1991)(Lagon)[0700]\Box_back.png" 90 90 90
+New-BjPicture "$O\Vol de nuit (1991)(Lagon)[0700]\Box_front.png" 30 60 150
+New-BjFile "$J\Vol de nuit (1991)(Lagon)(fr)[cr ABC].adf"
+New-BjPicture "$J\Vol de nuit (1991)(Lagon)(fr).png" 150 60 30
+New-BjPicture "$J\Tennis Pro (1989)(Filet)(en).png" 10 10 10
+Invoke-BjSearch '' $true
+$gV = Get-BjGame 'Vol de nuit'
+$first12 = ''; foreach ($r in $gV.Recs) { if ($r.Kind -eq 'image') { $first12 = [string]$r.RelDir; break } }
+$rootT = $bib.TrimEnd('\')
+[string[]]$relsV = @(Get-ChildItem -LiteralPath $bib -Recurse -File | ForEach-Object { $_.FullName.Substring($rootT.Length + 1) })
+$mapV = New-LibPicMap $relsV
+$cv1 = Find-LibCoverPath $gV $mapV $rootT
+$mapV2 = New-LibPicMap ([string[]]@($relsV | Where-Object { $_ -notmatch 'Box_' }))
+$cv2 = Find-LibCoverPath $gV $mapV2 $rootT
+$mapV3 = New-LibPicMap ([string[]]@($relsV | Where-Object { $_ -notmatch 'Vol de nuit' }))
+$cv3 = Find-LibCoverPath $gV $mapV3 $rootT
+$mapV5 = New-LibPicMap ([string[]]@($relsV | Where-Object { $_ -notmatch '\(fr\)\.png$' }))
+$cv5 = Find-LibCoverPath $gV $mapV5 $rootT
+$cv4 = Find-LibCoverPath (Get-BjGame 'Course 3000') $mapV $rootT
+$nDir = $mapV.Count
+Chk 'G12a' ($gV -and $gV.Recs.Count -eq 3 -and $first12 -ceq $J -and $cv1 -ceq "$rootT\$O\Vol de nuit (1991)(Lagon)[0700]\Box_front.png" -and $cv5 -ceq $cv1 -and $cv2 -ceq "$rootT\$J\Vol de nuit (1991)(Lagon)(fr).png" -and $cv3 -ceq '' -and $cv4 -ceq "$rootT\media\Course 3000\boxFront.png" -and $mapV.ContainsKey(("$O\Vol de nuit (1991)(Lagon)[0700]").ToLowerInvariant())) "jeu en trois dossiers, premier fichier dans « $first12 » : face avant de la boite d un autre de ses dossiers ($([System.IO.Path]::GetFileName($cv1))), que le premier dossier ait une image ou non ; sans la boite, l image a son titre du dossier partage, jamais celle d un autre jeu ($([System.IO.Path]::GetFileName($cv2))) ; aucune image : aucune vignette ; medias a la racine ($([System.IO.Path]::GetFileName($cv4))) ; carte de $nDir dossiers"
+# Sans index (ce test) : la recherche de repli lit les dossiers du jeu sur le disque, plus seulement le premier ; elle
+# s arrete a la premiere image trouvee (ici celle du dossier partage, deuxieme dossier du jeu)
+$script:LibCoverInfo = @{}; $script:LibCoverSlots.Clear(); $script:LibCoverAsk.Clear()
+Set-LibGameCover $gV
+$ciV = $script:LibCoverInfo[[string]$gV.Key]
+Chk 'G12b' ($null -eq (Get-LibPicMap) -and $ciV -and [string]$ciV.Path -ceq "$rootT\$J\Vol de nuit (1991)(Lagon)(fr).png" -and $ciV.Slot -ge 0 -and $gV.Slot -eq $ciV.Slot) "sans index : vignette trouvee dans le deuxieme dossier du jeu ($([System.IO.Path]::GetFileName([string]$ciV.Path))) et chargee (place $($ciV.Slot))"
+foreach ($x in "$O\Vol de nuit (1993)(Lagon)[budget][0800]", "$O\Vol de nuit (1991)(Lagon)[0700]") { Remove-Item -LiteralPath (Join-Path $bib $x) -Recurse -Force }
+foreach ($x in "$J\Vol de nuit (1991)(Lagon)(fr)[cr ABC].adf", "$J\Vol de nuit (1991)(Lagon)(fr).png", "$J\Tennis Pro (1989)(Filet)(en).png") { [System.IO.File]::Delete((Join-Path $bib $x)) }
+$script:LibCoverInfo = @{}; $script:LibCoverSlots.Clear(); $script:LibCoverAsk.Clear(); $script:LibRecCache = @{}
+
+'--- G13. petites icones : colonne a la largeur des titres (rc8)'
+Invoke-BjSearch '' $true
+Set-LibView 'small'; Set-BjPage 1772 484
+$maxT = 0; $longT = ''
+foreach ($g in $script:LibGames) { $wd = [System.Windows.Forms.TextRenderer]::MeasureText([string]$g.Title, $lvGames.Font, [System.Drawing.Size]::new(8000, 100), [System.Windows.Forms.TextFormatFlags]::NoPrefix).Width; if ($wd -gt $maxT) { $maxT = $wd; $longT = [string]$g.Title } }
+$c13a = $lvGames.Columns[0].Width
+# Un titre long arrive : la colonne s elargit pour lui
+$rLong = Get-LibRecord 'Jeux\Expedition polaire dans les glaces du grand nord et retour par la banquise (1992)(Banquise)(fr).adf' 1500 'image'
+[void](Add-LibGameRec $rLong); Update-LibGameList
+$wLong = [System.Windows.Forms.TextRenderer]::MeasureText([string]$rLong.Info.Title, $lvGames.Font, [System.Drawing.Size]::new(8000, 100), [System.Windows.Forms.TextFormatFlags]::NoPrefix).Width
+$c13b = $lvGames.Columns[0].Width
+$script:LibSmallColMax = 300; Update-LibGameColumn
+$c13c = $lvGames.Columns[0].Width
+$script:LibSmallColMax = 520; Update-LibGameColumn
+$c13d = $lvGames.Columns[0].Width
+# Grande collection : 98 % des titres decident, pas le plus long
+$keepN = $script:LibTitleN; $keepW = $script:LibTitleW; $keepH = [int[]]$script:LibTitleLens.Clone()
+[Array]::Clear($script:LibTitleLens, 0, 160); $script:LibTitleLens[20] = 990; $script:LibTitleLens[100] = 10; $script:LibTitleN = 1000; $script:LibTitleW = 700
+$fitA = Get-LibTitleFitWidth
+$script:LibTitleLens[100] = 30; $script:LibTitleLens[20] = 970
+$fitB = Get-LibTitleFitWidth
+$script:LibTitleN = 99
+$fitC = Get-LibTitleFitWidth
+$script:LibTitleN = $keepN; $script:LibTitleW = $keepW; [Array]::Copy($keepH, $script:LibTitleLens, 160)
+Chk 'G13' ($script:LibTitleN -eq $script:LibGames.Length -and $c13a -eq [math]::Max(160, $maxT + 36) -and $wLong -gt 300 -and $script:LibTitleW -eq $wLong -and $c13b -eq ($wLong + 36) -and $c13c -eq 300 -and $c13d -eq $c13b -and $fitA -eq 128 -and $fitB -eq 640 -and $fitC -eq 700) "colonne des petites icones : $c13a px pour des titres de $maxT px au plus (« $longT ») ; un titre de $wLong px arrive : $c13b px ; largeur maximale de 300 px : $c13c px ; 1 000 jeux dont 10 au titre tres long : $fitA px (98 % des titres) ; dont 30 : $fitB px ; moins de 100 jeux : le plus long ($fitC px)"
+$script:LibRecCache = @{}
+Invoke-BjSearch '' $true
+
+'--- G14. panneau du jeu redimensionnable (rc8)'
+Set-LibView 'details'; Set-BjPage 1772 484
+$script:LibPaneW = 0; $script:LibFilesH = 0
+$iq = [Array]::IndexOf($script:LibGames, (Get-BjGame 'Quete du Dragon, La'))
+$lvGames.SelectedIndices.Clear(); [void]$lvGames.SelectedIndices.Add($iq)
+if (-not [object]::ReferenceEquals($script:LibGameCur, $script:LibGames[$iq])) { Show-LibGame $script:LibGames[$iq] }
+Update-LibLayout
+$pw = { [int]($btnLibSlow.Right - $lblLibTitle.Left) }
+$pAuto = & $pw; $hAuto = $lvLib.Height
+$lastRow = $lvLib.GetItemRect($lvLib.Items.Count - 1)
+$allRows = ($lastRow.Bottom -le $lvLib.ClientSize.Height)
+Set-LibPaneWidth 700; $p700 = & $pw; $gap = $lblLibTitle.Left - $lvGames.Right; $sv = "$($splLibV.Left - $lvGames.Right)/$($lblLibTitle.Left - $splLibV.Right)/$($splLibV.Height -eq $lvGames.Height)"
+Set-LibPaneWidth 5000; $pMax = & $pw; $lMin = $lvGames.Width
+Set-LibPaneWidth 100; $pMin = & $pw
+Set-LibPaneWidth 0; $pBack = & $pw
+Set-LibFilesHeight 200; $h200 = $lvLib.Height; $sh = "$($splLibH.Visible)/$($splLibH.Top - $lvLib.Bottom)/$($txtLibInfo.Top - $splLibH.Bottom)"
+Set-LibFilesHeight 5000; $hMax = $lvLib.Height; $tMin = $txtLibInfo.Height
+Set-LibFilesHeight 0; $hBack = $lvLib.Height
+$drag = ($t510 -match [regex]::Escape('if ($script:LibDrag) { Set-LibPaneWidth ') -and $t510 -match [regex]::Escape('if ($script:LibDrag) { Set-LibFilesHeight ') -and [regex]::Matches($t510, [regex]::Escape('if ($script:LibDrag -and [System.Windows.Forms.Control]::MouseButtons -ne [System.Windows.Forms.MouseButtons]::Left) { $script:LibDrag = $null }')).Count -eq 2 -and $t510 -match [regex]::Escape('$splLibV.Add_DoubleClick({ $script:LibDrag = $null; Set-LibPaneWidth 0 })') -and $t510 -match [regex]::Escape('$splLibH.Add_DoubleClick({ $script:LibDrag = $null; Set-LibFilesHeight 0 })'))
+Chk 'G14' ($pAuto -eq 560 -and $lvLib.Items.Count -eq 6 -and $allRows -and $p700 -eq 700 -and $gap -eq 8 -and $sv -ceq '1/1/True' -and $pMax -eq ($tabL.ClientSize.Width - 248) -and $lMin -ge 200 -and $pMin -eq 260 -and $pBack -eq 560 -and $h200 -eq 200 -and $sh -ceq 'True/0/1' -and $hMax -gt 200 -and $tMin -ge 34 -and $hBack -eq $hAuto -and $drag -and $script:LibPaneW -eq 0 -and $script:LibFilesH -eq 0) "panneau automatique de $pAuto px, liste des fichiers de $hAuto px : ses $($lvLib.Items.Count) lignes sont toutes visibles ($allRows) ; regle a 700 px : $p700 (separateur entre la liste et le panneau : $sv) ; trop large : $pMax px (liste de $lMin px) ; trop etroit : $pMin px ; double-clic : $pBack px ; liste des fichiers reglee a 200 px : $h200 (separateur : $sh) ; trop haute : $hMax px, le texte garde $tMin px ; automatique : $hBack px ; glissement et double-clic cables (510)"
+
+'--- G15. liste sans clignotement, lectures pendant l analyse des noms (rc8)'
+$dbl = $false; try { $dbl = [bool]$libDblProp.GetValue($lvGames, $null) -and [bool]$libDblProp.GetValue($lvLib, $null) } catch { }
+$fnAdd = [regex]::Match($t130, '(?s)\nfunction Add-LibGameRec\(.*?\n\}\r?\n').Value
+$fnList = [regex]::Match($t130, '(?s)\nfunction Update-LibGameList\(.*?\n\}\r?\n').Value
+# Analyse en cours : une lecture finie ne relance pas la liste ; a la fin de l analyse, la liste a refaire est refaite
+Invoke-BjSearch '' $true
+$script:LibScan.Pos = $script:LibScan.Ents.Length - 1
+$script:LibOrigPending = $true
+$wasR = $script:LibRendering; $script:LibRendering = $true; $chkLibOrig.Checked = $true; $script:LibRendering = $wasR
+$scanRef = $script:LibScan
+Step-LibWork 10
+$mid = "$([object]::ReferenceEquals($script:LibScan, $scanRef))/$($script:LibOrigPending)"
+$script:LibScanShownAt = (Get-Date).AddSeconds(-5)
+Step-LibScanTick 1000
+$end15 = "$([object]::ReferenceEquals($script:LibScan, $scanRef))/$($script:LibOrigPending)"
+$wasR = $script:LibRendering; $script:LibRendering = $true; $chkLibOrig.Checked = $false; $script:LibRendering = $wasR
+Chk 'G15' ($dbl -and $fnAdd -and $fnAdd -notmatch '\$lvGames\.Invalidate\(\)' -and $fnAdd -match 'Update-LibGameRow \$g' -and $fnList -match [regex]::Escape('if (-not $same) { $lvGames.VirtualListSize = $arr.Length }') -and $mid -ceq 'True/True' -and $end15 -ceq 'False/False') "double tampon des deux listes ($dbl) ; un fichier de plus dans un jeu affiche : sa seule ligne est redessinee ; la liste n est redimensionnee que si son nombre de jeux change ; lecture finie pendant l analyse des noms : liste pas relancee ($mid) ; fin de l analyse : liste a refaire refaite ($end15)"
+Invoke-BjSearch '' $true
 
 Stop-LibWork
 Clear-LibGdi

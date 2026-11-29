@@ -206,11 +206,11 @@ function Read-LibDat([string]$path) {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $dat = New-LibDatIndex ''
     try {
-        $fi = New-Object System.IO.FileInfo($path)
+        $fi = New-Object System.IO.FileInfo((Get-IoPath $path))
         if (-not $fi.Exists) { $dat.Error = (T 'fichier introuvable') }
         elseif ($fi.Length -gt 256MB) { $dat.Error = ((T 'fichier trop gros ({0})') -f (Format-Size $fi.Length)) }
         else {
-            $fs = [System.IO.File]::Open($path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+            $fs = [System.IO.File]::Open((Get-IoPath $path), [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
             try {
                 $head = New-Object byte[] 4096
                 $n = $fs.Read($head, 0, 4096)
@@ -324,7 +324,7 @@ function Get-LibDatMatch($dat, [long]$size, [string]$name, $h, [switch]$Common) 
 function Get-LibFileCrc32([string]$path) {
     # CRC-32 d un fichier entier, lu en flux et calcule par la bibliotheque ZIP native de .NET (Get-Crc32), sans calcul
     # en PowerShell : 8 chiffres hexadecimaux en majuscules
-    $fs = [System.IO.File]::Open($path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+    $fs = [System.IO.File]::Open((Get-IoPath $path), [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
     try { return ('{0:X8}' -f (Get-Crc32 -Stream $fs)) } finally { $fs.Dispose() }
 }
 
@@ -359,7 +359,7 @@ function ConvertFrom-LibZipDir([byte[]]$cd, [int]$count) {
 function Read-LibZipDir([string]$path) {
     # Repertoire central d une archive ZIP, sans decompression : fin d archive (0x06054B50, commentaire compris) cherchee
     # dans les 65 557 derniers octets, puis repertoire lu d un bloc. $null si illisible ou ZIP64 (non pris en charge)
-    $fs = [System.IO.File]::Open($path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+    $fs = [System.IO.File]::Open((Get-IoPath $path), [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
     try {
         $len = $fs.Length
         if ($len -lt 22) { return $null }

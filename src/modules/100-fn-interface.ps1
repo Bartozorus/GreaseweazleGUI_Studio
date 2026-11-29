@@ -277,12 +277,39 @@ function New-NavButton([string]$key, [string]$glyph, [string]$text) {
     return $b
 }
 
-function Show-NavPage([string]$key) {
-    # Rubrique du rail : sa page d entree ; 'Log' : journal affiche ou masque (comme le bouton de la barre du bas)
+function Show-NavPage([string]$key, [switch]$Entry) {
+    # Rubrique du rail : sa page d entree ; 'Log' : journal affiche ou masque (comme le bouton de la barre du bas).
+    # 12.12 rc8 : 'Op' : page de l operation en cours (entree « En cours… » du rail). Operation en cours dans la rubrique
+    # demandee, et clic venu d une autre rubrique : la page de l operation, pas la page d entree (pendant une ecriture
+    # lancee de la Bibliotheque, « Bibliotheque » ramene a l ecriture : les pages sont desactivees pendant une commande,
+    # aucun lien d une page n y ramenait). -Entry (lien de retour de la bande de titre) : toujours la page d entree
     if ($key -ceq 'Log') { Set-LogVisible ($split.Panel2Collapsed); return }
+    if ($key -ceq 'Op') { if ($script:NavOpPage) { Show-Tab $script:NavOpPage }; Update-NavRail; return }
     $pg = @($script:NavPages[$key])
-    if ($pg.Count -gt 0 -and $pg[0]) { Show-Tab $pg[0] }
+    $target = if ($pg.Count -gt 0) { $pg[0] } else { $null }
+    if (-not $Entry -and $script:NavOpPage -and (Get-NavKey $script:NavOpPage) -ceq $key -and (Get-NavKey $tabs.SelectedTab) -cne $key) { $target = $script:NavOpPage }
+    if ($target) { Show-Tab $target }
     Update-NavRail
+}
+
+function Update-NavOp {
+    # 12.12 rc8 (minuteur principal) : page de l operation en cours, pour y revenir. Notee quand une operation commence :
+    # la page affichee a ce moment, celle d ou elle est lancee (la page d ecriture pour une ecriture de la Bibliotheque).
+    # Oubliee apres cinq tours de repos (1 s : les etapes d une meme operation s enchainent avec de courts repos). La
+    # detection des lecteurs n est pas une operation a laquelle revenir. L entree « En cours… » du rail n est montree que
+    # sur une autre page que celle de l operation
+    $k = [string](Get-AppBusy)
+    $busy = [bool](($k -and $k -cne 'detect') -or ($script:OpOverride -and $script:OpOverride.Started))
+    if ($busy) {
+        $script:NavOpIdle = 0
+        if (-not $script:NavOpPage) { $script:NavOpPage = $tabs.SelectedTab }
+    } elseif ($script:NavOpPage) {
+        $script:NavOpIdle++
+        if ($script:NavOpIdle -ge 5) { $script:NavOpPage = $null; $script:NavOpIdle = 0 }
+    }
+    if (-not $btnNavOp) { return }
+    $show = [bool]($script:NavOpPage -and $tabs.SelectedTab -ne $script:NavOpPage)
+    if ([bool]$btnNavOp.Tag.Shown -ne $show) { $btnNavOp.Tag.Shown = $show; $btnNavOp.Visible = $show }
 }
 
 function Update-NavRail {

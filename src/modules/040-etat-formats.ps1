@@ -5,7 +5,7 @@ $script:LibPendingSearch = $false
 # 12.8 (lot 4a) : liste groupee des resultats, panneau de details, travail differe (bloc INFO des IPF, jeux incomplets)
 $script:LibListMode    = $false            # liste des jeux affichee (12.12 : selon l affichage choisi) ; sinon arborescence
 # 12.12 (interface, lot B) : liste des jeux en quatre affichages, arborescence dans l affichage « Dossiers »
-$script:LibView        = 'large'           # large, small, list, details (liste des jeux) ou tree (dossiers)
+$script:LibView        = 'large'           # large, small, details (liste des jeux) ou tree (dossiers) ; rc8 : 'list' retire
 $script:LibViewGames   = 'large'           # dernier affichage en liste de jeux (repris quand une recherche part de « Dossiers »)
 $script:LibGames       = @()               # jeux affiches, dans l ordre des titres (un jeu : les fichiers d un meme titre)
 $script:LibGameByKey   = @{}               # jeux par cle de titre
@@ -32,6 +32,20 @@ $script:LibCoverAsk    = New-Object System.Collections.Generic.List[object]   # 
 $script:LibCoverTick   = 0
 $script:LibTileCount   = 0                 # images fixes au debut des listes d images (initiales, document)
 $script:LibRootShown   = $false            # bandeau « Dossier et options » deplie
+# 12.12 rc8
+$script:LibIconW       = 104               # largeur du pave dessine en grandes icones (image fixe ou vignette)
+$script:LibIconCellW   = 140               # largeur de l image de la liste en grandes icones : Windows en tire celle des cases et des titres
+$script:LibTitleW      = 0                 # largeur du plus long titre de la liste des jeux (colonne des petites icones)
+$script:LibTitleLens   = New-Object 'int[]' 160   # nombre de jeux par longueur de titre (caracteres), pour la colonne des petites icones
+$script:LibTitleN      = 0                 # jeux comptes dans LibTitleLens
+$script:LibSmallColMax = 520               # largeur maximale de la colonne des petites icones
+$script:LibPaneW       = 0                 # largeur du panneau du jeu reglee a la souris (0 : automatique)
+$script:LibFilesH      = 0                 # hauteur de la liste des fichiers du jeu reglee a la souris (0 : automatique)
+$script:LibDrag        = $null             # separateur en cours de glissement : position de depart de la souris et taille de depart
+$script:LibPicMap      = $null; $script:LibPicStamp = ''   # images de la Bibliotheque par dossier, d apres l index (Get-LibPicMap)
+$script:NavOpPage      = $null             # page de l operation en cours, pour y revenir depuis le rail (Update-NavOp, 100)
+$script:NavOpIdle      = 0                 # tours de minuteur au repos depuis la fin de l operation
+$script:IoPathExt      = $null             # forme etendue des chemins (\\?\) acceptee par .NET : essayee au premier chemin long (Get-IoPath)
 $script:LibAll         = $null             # chemins relatifs retenus par la regle des mots, avant filtres et plafond
 $script:LibCand        = $null             # candidats de l index ou de la recherche de repli (Rel, Size, Kind)
 $script:LibRoot        = ''; $script:LibRootLeaf = ''

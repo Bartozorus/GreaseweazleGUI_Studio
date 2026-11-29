@@ -51,7 +51,7 @@ $st500 = @((Get-IcAst (Get-IcMod '500')).EndBlock.Statements | ForEach-Object { 
 $st600 = @((Get-IcAst (Get-IcMod '600')).EndBlock.Statements | ForEach-Object { [string]$_.Extent.Text })
 $fn100 = @{}
 foreach ($fd in (Get-IcAst (Get-IcMod '100')).FindAll({ param($x) $x -is $tFn }, $false)) { $fn100[$fd.Name] = $fd.Extent.Text }
-$load = @('Get-NavKey', 'New-NavButton', 'Show-NavPage', 'Update-NavRail', 'Update-PageHost', 'New-TaskCard', 'Get-HomeCard', 'New-GlyphBitmap')
+$load = @('Get-NavKey', 'New-NavButton', 'Show-NavPage', 'Update-NavOp', 'Update-NavRail', 'Update-PageHost', 'New-TaskCard', 'Get-HomeCard', 'New-GlyphBitmap')
 $miss = @($load | Where-Object { -not $fn100.ContainsKey($_) })
 if ($miss.Count) { throw "fonctions introuvables : $($miss -join ', ')" }
 $gen = Join-Path $here 'gen-interface-cadre.ps1'
@@ -119,11 +119,59 @@ $b0 = $script:NavButtons[0]
 $n3t = $fn100['New-TaskCard']
 Chk 'N3' ($card.Name -ceq 'HomeCard' -and $card.Size.Width -eq 250 -and $card.Size.Height -eq 120 -and ($kids -join ',') -ceq 'PictureBox,Label,Label' -and $viaChild -eq $card -and $script:Hit -ceq 'action' -and $n3t.Contains('$c.Add_Click({ $card = Get-HomeCard $this; if ($card -and $card.Tag) { Clear-HomeProgress; & $card.Tag } })') -and $b0.Name -ceq 'btnNavLib' -and $b0.Text.Trim() -ceq 'rubrique Lib' -and [string]$b0.Tag.Key -ceq 'Lib' -and [string]$b0.FlatStyle -ceq 'Flat' -and $b0.Width -eq 148) "carte de tache : nommee comme une carte de l Accueil (clic sur toute la carte, par Get-HomeCard), 250 x 120, icone, titre et description, action gardee dans son Tag ; entree du rail : $($b0.Name), bouton plat de $($b0.Width) px, rubrique dans son Tag"
 
+'--- N8. rc8 : retour a l operation en cours, coherence des rubriques'
+# Monde de N2 ; Get-AppBusy et la surcharge de la Bibliotheque sont joues ici
+$script:FakeBusy = ''
+function Get-AppBusy([switch]$Text) { return $script:FakeBusy }
+$script:OpOverride = $null; $script:NavOpPage = $null; $script:NavOpIdle = 0
+$btnNavOp = New-NavButton 'Op' 'Play' 'en cours'; $btnNavOp.Visible = $false; $btnNavOp.Tag.Shown = $false
+$pW = $pg['tabW']; $pL = $pg['tabL']; $pDr = $pg['tabDr']; $pAl = $pg['tabAl']
+$tabs.SelectedTab = $pW; Update-NavRail
+Update-NavOp; $s0 = "$($null -eq $script:NavOpPage)/$($btnNavOp.Tag.Shown)"
+$script:FakeBusy = 'gw'; Update-NavOp
+$s1 = "$($script:NavOpPage -eq $pW)/$($btnNavOp.Tag.Shown)"
+Show-NavPage 'Drives'; Update-NavOp
+$s2 = "$($tabs.SelectedTab -eq $pDr)/$($script:NavOpPage -eq $pW)/$($btnNavOp.Tag.Shown)"
+Show-NavPage 'Lib'; Update-NavOp
+$s3 = "$($tabs.SelectedTab -eq $pW)/$($btnNavOp.Tag.Shown)/$($lnkPageBack.Visible)"
+Show-NavPage 'Lib' -Entry; Update-NavOp
+$s4 = "$($tabs.SelectedTab -eq $pL)/$($btnNavOp.Tag.Shown)"
+Show-NavPage 'Lib'; $s5 = "$($tabs.SelectedTab -eq $pL)"
+Show-NavPage 'Op'; Update-NavOp
+$s6 = "$($tabs.SelectedTab -eq $pW)/$($btnNavOp.Tag.Shown)"
+# Fin de l operation : la page est oubliee apres cinq tours de repos, pas avant (etapes enchainees)
+Show-NavPage 'Drives'
+$script:FakeBusy = ''
+foreach ($i in 1..4) { Update-NavOp }
+$s7 = "$($script:NavOpPage -eq $pW)/$($btnNavOp.Tag.Shown)"
+$script:FakeBusy = 'chain'; Update-NavOp; $script:FakeBusy = ''
+foreach ($i in 1..4) { Update-NavOp }
+$s8 = "$($script:NavOpPage -eq $pW)"
+Update-NavOp
+$s9 = "$($null -eq $script:NavOpPage)/$($btnNavOp.Tag.Shown)"
+Show-NavPage 'Lib'; $s10 = "$($tabs.SelectedTab -eq $pL)"
+Show-NavPage 'Op'; $s11 = "$($tabs.SelectedTab -eq $pL)"
+# Detection des lecteurs : pas une operation a laquelle revenir ; operation de la Bibliotheque suivie par sa surcharge
+$script:FakeBusy = 'detect'; Update-NavOp; $s12 = "$($null -eq $script:NavOpPage)"
+$script:FakeBusy = ''; $tabs.SelectedTab = $pAl; $script:OpOverride = @{ Kind = 'library'; Started = $true }; Update-NavOp
+$s13 = "$($script:NavOpPage -eq $pAl)"
+$script:OpOverride = $null; foreach ($i in 1..5) { Update-NavOp }
+$all8 = "$s0 $s1 $s2 $s3 $s4 $s5 $s6 $s7 $s8 $s9 $s10 $s11 $s12 $s13"
+Chk 'N8a' ($all8 -ceq 'True/False True/False True/True/True True/False/True True/True True True/False True/True True True/False True True True True' -and $null -eq $script:NavOpPage) "operation lancee sur la page d ecriture : page notee, entree « En cours… » masquee tant qu on y est ; autre rubrique : entree montree ; « Bibliotheque » ramene a l ecriture, son lien de retour a la liste, l entree « En cours… » a l ecriture ; page oubliee apres cinq tours de repos seulement ; detection des lecteurs ignoree ; operation de la Bibliotheque suivie ($all8)"
+$navLine = [string]@($st540 | Where-Object { $_ -match '^\$script:NavPages = ' })[0]
+$helpTitle = @($st540 | Where-Object { $_ -ceq '$tabH = New-TabPage (T ''Aide'')' }).Count
+$setAdd = [string]@($st540 | Where-Object { $_.StartsWith('$tabSet.Controls.AddRange(') })[0]
+$drAdd = [string]@($st540 | Where-Object { $_.StartsWith('$tabDr.Controls.AddRange(') })[0]
+$hAdd = [string]@($st540 | Where-Object { $_.StartsWith('$tabH.Controls.AddRange(') })[0]
+$opBtn = @($st540 | Where-Object { $_ -ceq '$btnNavOp = New-NavButton ''Op'' ''Play'' (T ''En cours…'')' -or $_ -ceq '$flowRail.Controls.Add($btnNavOp)' -or $_ -ceq '$lnkPageBack.Add_LinkClicked({ Show-NavPage ([string]$this.Tag) -Entry })' }).Count
+$tick = [regex]::Matches(([System.IO.File]::ReadAllText((Get-IcMod '600'), [System.Text.Encoding]::UTF8)), '(?m)^\s+Update-NavOp\b').Count
+Chk 'N8b' ($helpTitle -eq 1 -and $nav['Drives'] -join ',' -ceq 'tabDr,tabT,tabC' -and $nav['Set'] -join ',' -ceq 'tabSet,tabD' -and $nav['Help'] -join ',' -ceq 'tabH' -and $setAdd.Contains('@($cardSetJitter, $cardSetDelays)') -and $drAdd.Contains('$cardDrTools, $cardDrCmd') -and $hAdd.Contains('$pnlHomeProg, $cardHelp,') -and $opBtn -eq 3 -and $tick -eq 1) "la page de la rubrique « Aide » s appelle « Aide » et commence par le guide pas a pas ; « Outils » et « Commande libre » sont dans la rubrique Lecteurs, « Parametres » ne garde que des reglages (jitter, delais) ; entree « En cours… » dans le rail, lien de retour vers la page d entree, appel au minuteur ($tick)"
+
 '--- pages et assemblage'
 function Get-IcCard([string]$var) { return [string]@($st540 | Where-Object { $_.StartsWith('$' + $var + ' ') -or $_.StartsWith('$' + $var + '=') })[0] }
 $tasks = [ordered]@{ cardDkRead = '{ Show-Tab $tabR }'; cardDkRestore = '{ Show-Tab $tabRs }'; cardDkCheck = '{ Show-Tab $tabAl }'; cardDkCompare = '{ Show-Tab $tabCmp }'; cardDkConvert = '{ Show-Tab $tabCv }'; cardDkClean = '{ Show-CleanDialog }' }
 $n4a = @(foreach ($k in @($tasks.Keys)) { $t = Get-IcCard $k; if (-not $t -or $t -notmatch '^\$' + $k + '\s+= New-TaskCard ' -or -not $t.EndsWith($tasks[$k])) { $k } })
-$reuse = [ordered]@{ cardDrList = '$cardDrives.Tag'; cardDrCalib = '$cardCalib.Tag'; cardDrTest = '$cardTest.Tag'; cardDrClean = '$cardClean.Tag'; cardSetJitter = '$cardJitter.Tag'; cardSetTools = '{ Show-Tab $tabT }'; cardSetDelays = '{ Show-Tab $tabD }'; cardSetCmd = '{ Show-Tab $tabC }' }
+$reuse = [ordered]@{ cardDrList = '$cardDrives.Tag'; cardDrCalib = '$cardCalib.Tag'; cardDrTest = '$cardTest.Tag'; cardDrClean = '$cardClean.Tag'; cardDrTools = '{ Show-Tab $tabT }'; cardDrCmd = '{ Show-Tab $tabC }'; cardSetJitter = '$cardJitter.Tag'; cardSetDelays = '{ Show-Tab $tabD }' }
 $n4b = @(foreach ($k in @($reuse.Keys)) { $t = Get-IcCard $k; if (-not $t -or $t -notmatch '^\$' + $k + '\s+= New-HomeCard ' -or -not $t.EndsWith($reuse[$k])) { $k } })
 $dkAdd = [string]@($st540 | Where-Object { $_.StartsWith('$tabDk.Controls.AddRange(') })[0]
 $n4c = (@($tasks.Keys | Where-Object { -not $dkAdd.Contains('$' + $_) }).Count -eq 0 -and $dkAdd.Contains('$lnkDkWrite') -and @($st540 | Where-Object { $_ -ceq '$lnkDkWrite.Add_LinkClicked({ Show-Tab $tabW })' }).Count -eq 1)
