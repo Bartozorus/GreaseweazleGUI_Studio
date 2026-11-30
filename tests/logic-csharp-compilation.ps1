@@ -69,7 +69,7 @@ else {
         $res = 'reussie'; if ($err) { $res = 'en echec : ' + ($err -replace '\s+', ' ') }
         Chk "C$i" (-not $err) "$($b.Where) : compilation $res"
     }
-    $types = @('GwCompare', 'ScpRev', 'ScpStats', 'CalibPattern', 'CurveFit', 'IdxEntry', 'FastIndex', 'GwUi.Native')
+    $types = @('GwCompare', 'ScpRev', 'ScpStats', 'ContentTrack', 'CalibPattern', 'CurveFit', 'IdxEntry', 'FastIndex', 'GwUi.Native')   # 12.12 finale : ContentTrack
     $miss = @($types | Where-Object { -not ($_ -as [type]) })
     $missTxt = 'aucun'; if ($miss.Count) { $missTxt = $miss -join ', ' }
     Chk 'T1' ($miss.Count -eq 0) "$($types.Count) types attendus apres la compilation ; absents : $missTxt"

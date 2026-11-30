@@ -453,26 +453,61 @@ function Get-ContentTrackAsym($revs) {
     return $o
 }
 
-function Get-ContentPassStats([string]$scp, $ct, [int]$pass) {
+function Get-ContentAsymOfRevs($ls) {
+    # 12.12 finale (vitesse) : asymetrie signee et cellule relue d une piste a partir de ses tours deja analyses
+    # (ScpStats.ContentTracks, Get-ContentPassStats) : meme calcul que la fin de Get-ContentTrackAsym ; aucun tour : NaN
+    $o = @{ A = [double]::NaN; Cell = [double]::NaN }
+    if ($null -eq $ls -or @($ls).Count -eq 0) { return $o }
+    $m = Get-TrackMetrics @($ls)
+    if ($m.Bad) { return $o }
+    $o.A = ([double]$m.R3 - 1.5) + ([double]$m.R4 - 2.0); $o.Cell = [double]$m.Cell
+    return $o
+}
+
+function Get-ContentPassStats([string]$scp, $ct, [int]$pass, [switch]$Ps) {
     # Bilan de la relecture d une passe (point de substitution des fins de test) : tours bruts du SCP (Read-ScpTrackRevs,
     # ScpStats.Decode), puis, pour chaque piste ecrite a la passe (cylindres de chaque tete dans le plan, sans les
     # cylindres non ecrits apres un arret de gw), marge fixe et comptes (Get-ContentTrackStats). Ecrit dans le pipeline une
     # lecture @{ C ; H ; P ; K ; W ; NRev ; Mfix ; N ; Z ; ZFrac ; Cells ; Flux ; A ; Cell (12.11 rc6, Get-ContentTrackAsym) }
     # par piste ; piste absente du SCP : NRev = 0.
     # Fichier sans en-tete SCP : exception (relecture illisible, T-B25 dans Invoke-ContentAnalysis)
+    # 12.12 finale (vitesse : fenetre figee 6 a 10 s apres chaque passe sous Windows PowerShell 5.1) : bilans de toutes les
+    # pistes de la passe en code compile et en parallele (ScpStats.ContentTracks, 030 : memes calculs, dans le meme ordre,
+    # que Get-ContentTrackStats et l analyse des tours de Get-ContentTrackAsym), asymetrie tiree des tours analyses
+    # (Get-ContentAsymOfRevs) ; -Ps ou sans type compile : boucle de toujours, piste par piste
     $revs = Read-ScpTrackRevs $scp
     if ($null -eq $revs) { throw (T 'fichier sans en-tête SCP') }
     $ph = $ct.Plan.Pass[$pass]
+    $jc = @(); $jh = @(); $jt = @()
     foreach ($h in 0, 1) {
         foreach ($c in @($ph.H[$h].Cyls)) {
             if ($ct.Skip.ContainsKey("$pass|$c|$h")) { continue }
             $tn = [int]$c * 2 + $h
             $tr = if ($revs.Tracks.ContainsKey($tn)) { $revs.Tracks[$tn] } else { $null }
-            $st = Get-ContentTrackStats $tr ([int]$revs.Res) ([int]$ct.Ncell0)
-            $as = Get-ContentTrackAsym $tr   # 12.11 rc6 (R15) : asymetrie signee (A) et cellule relue
-            @{ C = [int]$c; H = $h; P = $pass; K = [double]$ph.H[$h].K[[int]$c]; W = [int]$ph.H[$h].W[[int]$c]; NRev = [int]$st.NRev; Mfix = [double]$st.Mfix
-               N = [int64]$st.N; Z = [int64]$st.Z; ZFrac = [double]$st.ZFrac; Cells = $st.Cells; Flux = $st.Flux; A = [double]$as.A; Cell = [double]$as.Cell }
+            $jc += [int]$c; $jh += $h; $jt += , $tr
         }
+    }
+    $cs = $null
+    if (-not $Ps -and $script:ScpStatsOk -and $jc.Count -gt 0) {
+        $fl = New-Object 'int[][][]' $jc.Count; $du = New-Object 'double[][]' $jc.Count
+        for ($i = 0; $i -lt $jc.Count; $i++) {
+            if ($null -eq $jt[$i]) { continue }
+            $rl = @($jt[$i])
+            $a = New-Object 'int[][]' $rl.Count; $b = New-Object 'double[]' $rl.Count
+            for ($j = 0; $j -lt $rl.Count; $j++) { if ($null -ne $rl[$j] -and $null -ne $rl[$j].Flux) { $a[$j] = [int[]]$rl[$j].Flux; $b[$j] = [double]$rl[$j].DurNs } }
+            $fl[$i] = $a; $du[$i] = $b
+        }
+        $cs = [ScpStats]::ContentTracks($fl, $du, [int]$revs.Res, [int]$ct.Ncell0)
+    }
+    for ($i = 0; $i -lt $jc.Count; $i++) {
+        $c = $jc[$i]; $h = $jh[$i]
+        if ($null -ne $cs) { $st = $cs[$i]; $as = Get-ContentAsymOfRevs @($st.Revs) }
+        else {
+            $st = Get-ContentTrackStats $jt[$i] ([int]$revs.Res) ([int]$ct.Ncell0)
+            $as = Get-ContentTrackAsym $jt[$i]   # 12.11 rc6 (R15) : asymetrie signee (A) et cellule relue
+        }
+        @{ C = [int]$c; H = $h; P = $pass; K = [double]$ph.H[$h].K[[int]$c]; W = [int]$ph.H[$h].W[[int]$c]; NRev = [int]$st.NRev; Mfix = [double]$st.Mfix
+           N = [int64]$st.N; Z = [int64]$st.Z; ZFrac = [double]$st.ZFrac; Cells = $st.Cells; Flux = $st.Flux; A = [double]$as.A; Cell = [double]$as.Cell }
     }
 }
 

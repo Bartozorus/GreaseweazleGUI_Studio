@@ -45,6 +45,12 @@ public class ScpRev {
 }
 // 12.12 (vitesse) : une piste d un SCP analysee par ScpStats.AnalyzeFile : numero, tours decodes, tours analyses
 public class ScpTrack { public int Tn; public List<int[]> Flux; public ScpRev[] Revs; }
+// 12.12 finale (vitesse) : bilan d une piste relue de la mesure sur l image (ScpStats.ContentTracks) : champs de
+// Get-ContentTrackStats (192) et tours analyses pour l asymetrie (Get-ContentTrackAsym, 276)
+public class ContentTrack {
+    public int NRev; public double Mfix; public long N; public long Z; public double ZFrac;
+    public long[] Cells; public int[] Flux; public double T; public int It; public string[] T0Src; public ScpRev[] Revs;
+}
 public static class ScpStats {
     public static ScpRev Analyze(int[] flux, double indexNs) { return Analyze(flux, indexNs, 0); }
     // cellsPerRev > 0 : motif connu (calibration) -> cellule = duree du tour / nombre de cellules. La mediane des
@@ -266,6 +272,105 @@ public static class ScpStats {
                 }
                 outp[i] = tk;
             });
+        } catch (AggregateException ae) { throw ae.Flatten().InnerExceptions[0]; }
+        return outp;
+    }
+    // --- 12.12 finale (vitesse) : marge fixe des pistes de la mesure sur l image, compilee -----------------------------
+    // Memes calculs, dans le meme ordre et en doubles, que Get-SortedCountLe / Get-SortedCountLt, Get-FluxRevPrep,
+    // Get-FluxMarginCount, Get-FluxMarginQ et Get-ContentTrackStats (192), qui restent la reference (sans type compile, et
+    // dans les tests) ; Analyze de chaque tour comme Get-ContentTrackAsym (276). Une piste par tache, sans etat partage :
+    // resultats rendus dans l ordre des pistes demandees
+    class FluxPrep { public int[] S; public int N; public double T; public double T0; public string T0Src; public long Cells; public long Z; public int Lt15; public int Lt45; }
+    static int CountLe(int[] s, double y, int res) {
+        double key = Math.Floor(y / res) * res + 1;
+        if (key >= int.MaxValue) return s.Length;
+        if (key <= 0) return 0;
+        int r = Array.BinarySearch(s, (int)key);
+        return -r - 1;
+    }
+    static int CountLt(int[] s, double y, int res) {
+        double key = Math.Ceiling(y / res) * res - 1;
+        if (key >= int.MaxValue) return s.Length;
+        if (key < 0) return 0;
+        int r = Array.BinarySearch(s, (int)key);
+        return -r - 1;
+    }
+    static FluxPrep Prep(int[] flux, double durNs, int res, int ncell0) {
+        if (flux == null || flux.Length < 3 || durNs <= 0 || ncell0 <= 0) return null;
+        int[] s = (int[])flux.Clone(); Array.Sort(s);
+        int n = s.Length;
+        double t0 = durNs / ncell0; string src = "duree";
+        int a = CountLe(s, 3000.0, res); int b = CountLt(s, 5000.0, res);
+        if (b - a >= 50) {
+            double med = (double)s[a + (int)Math.Floor((b - a) / 2.0)] / 2.0;
+            if (Math.Abs(t0 / med - 1.0) > 0.05) { t0 = med; src = "mediane"; }
+        }
+        long cells = 0;
+        int lo = CountLt(s, 0.5 * t0, res);
+        int g = 0;
+        while (lo < n && g < 4096) {
+            double k = Math.Floor(s[lo] / t0 + 0.5);
+            int hi = CountLt(s, (k + 0.5) * t0, res);
+            cells += (long)k * (hi - lo); lo = hi; g++;
+        }
+        if (lo < n || cells <= 0) return null;
+        double T = durNs / cells;
+        int lt15 = CountLt(s, 1.5 * T, res); int lt45 = CountLt(s, 4.5 * T, res);
+        var p = new FluxPrep(); p.S = s; p.N = n; p.T = T; p.T0 = t0; p.T0Src = src; p.Cells = cells; p.Z = (long)(lt15 + (n - lt45)); p.Lt15 = lt15; p.Lt45 = lt45;
+        return p;
+    }
+    static long MarginCount(FluxPrep r, double m, int res) {
+        int[] s = r.S; double T = r.T;
+        long c = r.Z;
+        c += CountLe(s, 1.5 * T + m, res) - r.Lt15;
+        c += r.Lt45 - CountLt(s, 4.5 * T - m, res);
+        c += CountLe(s, 2.5 * T + m, res) - CountLt(s, 2.5 * T - m, res);
+        c += CountLe(s, 3.5 * T + m, res) - CountLt(s, 3.5 * T - m, res);
+        return c;
+    }
+    static ContentTrack ContentOne(int[][] revs, double[] durs, int res, int ncell0) {
+        var o = new ContentTrack(); var preps = new List<FluxPrep>(); var an = new List<ScpRev>();
+        if (revs != null) {
+            for (int j = 0; j < revs.Length; j++) {
+                if (revs[j] == null) continue;
+                FluxPrep p = Prep(revs[j], durs[j], res, ncell0);
+                if (p != null) preps.Add(p);
+                an.Add(Analyze(revs[j], durs[j]));
+            }
+        }
+        o.Revs = an.ToArray();
+        if (preps.Count == 0) {
+            o.NRev = 0; o.Mfix = double.NaN; o.N = 0; o.Z = 0; o.ZFrac = double.NaN; o.Cells = new long[0]; o.Flux = new int[0]; o.T = double.NaN; o.It = 0; o.T0Src = new string[0];
+            return o;
+        }
+        // Get-FluxMarginQ : quantile 1e-3, rang exact, dichotomie a 1e-6 ns, 50 iterations au plus
+        long n = 0, z = 0; double tMax = 0.0;
+        foreach (FluxPrep r in preps) { n += r.N; z += r.Z; if (r.T > tMax) tMax = r.T; }
+        long kq = (long)Math.Floor(1e-3 * n);
+        long c0 = 0; foreach (FluxPrep r in preps) c0 += MarginCount(r, 0.0, res);
+        double mfix; int it = 0;
+        if (c0 >= kq + 1) { mfix = 0.0; }
+        else {
+            double lo = 0.0, hi = 0.5 * tMax;
+            while ((hi - lo) > 1e-6 && it < 50) {
+                double mid = (lo + hi) / 2; long c = 0;
+                foreach (FluxPrep r in preps) c += MarginCount(r, mid, res);
+                if (c >= kq + 1) hi = mid; else lo = mid;
+                it++;
+            }
+            mfix = hi;
+        }
+        double sumT = 0.0; foreach (FluxPrep p in preps) sumT += p.T;
+        o.NRev = preps.Count; o.Mfix = mfix; o.N = n; o.Z = z; o.ZFrac = (double)z / (double)n; o.It = it;
+        o.Cells = new long[preps.Count]; o.Flux = new int[preps.Count]; o.T0Src = new string[preps.Count];
+        for (int i = 0; i < preps.Count; i++) { o.Cells[i] = preps[i].Cells; o.Flux[i] = preps[i].N; o.T0Src[i] = preps[i].T0Src; }
+        o.T = sumT / preps.Count;
+        return o;
+    }
+    public static ContentTrack[] ContentTracks(int[][][] tracks, double[][] durs, int res, int ncell0) {
+        var outp = new ContentTrack[tracks.Length];
+        try {
+            System.Threading.Tasks.Parallel.For(0, tracks.Length, i => { outp[i] = ContentOne(tracks[i], durs[i], res, ncell0); });
         } catch (AggregateException ae) { throw ae.Flatten().InnerExceptions[0]; }
         return outp;
     }

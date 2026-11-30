@@ -45,7 +45,10 @@ $want = @{
     '010-i18n.ps1' = @('Format-UiNum')
     '190-fn-qualite-alignement.ps1' = @('Get-TrackMetrics', 'Get-TrackScore', 'Get-HealthLevel')
     '274-fn-contenu-calcul.ps1' = @('Get-ContentAsymOls', 'Get-ContentAsymFit', 'Get-ContentAsymChoice', 'Get-ContentAppliedK', 'ConvertTo-FiniteOrNull', 'Get-ConfigDouble', 'Get-RecValues', 'ConvertTo-ContentConfig', 'ConvertFrom-ContentConfig')
-    '276-fn-contenu-mesure.ps1' = @('Get-ContentTrackAsym', 'Get-ContentAsymWhyText', 'Get-ContentAsymText', 'Get-ContentAppliedAsymText', 'Format-ContentNum')
+    '276-fn-contenu-mesure.ps1' = @('Get-ContentTrackAsym', 'Get-ContentAsymWhyText', 'Get-ContentAsymText', 'Get-ContentAppliedAsymText', 'Format-ContentNum',
+                                    'Get-ContentAsymOfRevs', 'Get-ContentPassStats')   # 12.12 finale (vitesse) : cas Q
+    # 12.12 finale (vitesse) : bilan d une piste de la boucle de toujours (reference des cas Q)
+    '192-fn-marge-flux.ps1' = @('Get-ScpRevTable', 'Read-ScpTrackRevs', 'Get-SortedCountLe', 'Get-SortedCountLt', 'Get-FluxRevPrep', 'Get-FluxMarginCount', 'Get-FluxMarginQ', 'Get-ContentTrackStats')
     # relecture de la rc6 : memoire par marque (Get-DriveK) et ses aides
     '220-fn-profil-precomp.ps1' = @('Get-CurveDate')
     '230-fn-calib-courbe.ps1' = @('Get-Median')
@@ -197,6 +200,119 @@ $script:ContentMeasures = @((New-K4Rec '01/03/2026 10:00' 0.70 'asym' ([double]:
 $k4d = Get-DriveK 'A' 'std' 0 'X'
 $script:ContentMeasures = @(); $k4e = Get-DriveK 'A' 'std' 0 'X'
 Chk 'K4' ([math]::Abs([double]$k4a.SRel - 0.875) -lt 1e-9 -and [math]::Abs([double]$k4b.SRel - 0.80) -lt 1e-9 -and $null -eq $k4c.SRel -and $null -eq $k4d.SRel -and $null -eq $k4e.SRel -and $k4e.ContainsKey('SRel')) "pentes fictives 0,935, 0,815 et 0,875 par l asymetrie (et une mesure par la marge) : SRel $($k4a.SRel) (mediane 0,875) ; une pente absente sur deux : $($k4b.SRel) ; marge seule, pente absente, aucune mesure : aucune"
+
+'--- Q : bilan compile d une passe de la mesure sur l image (12.12 finale, vitesse)'
+#  Q1  ScpStats.ContentTracks contre Get-ContentTrackStats et Get-ContentTrackAsym, piste par piste, champs au bit pres
+#      (Mfix, ZFrac, T, A, Cell en doubles ; N, Z, NRev, It ; cellules, intervalles et horloge de chaque tour) ; jeu qui
+#      passe par chaque branche : horloge de l image et horloge des 2T, marge nulle suffisante, dichotomie, tour trop
+#      court, tour vide, piste d un seul tour, piste absente ;
+#  Q2  Get-ContentPassStats compilee contre la meme avec -Ps, sur un vrai fichier SCP ecrit par le test (plan sur les deux
+#      tetes, cylindre saute, piste absente du fichier) : memes lectures, dans le meme ordre, memes types de tableaux ;
+#  Q3  sans type compile : la boucle de toujours, memes lectures ;
+#  Q4  un tour d une piste a 1 tour, sans intervalle : NRev 0 et asymetrie NaN des deux cotes
+# Generateur a graine fixe : classes 2 / 3 / 4 (50 / 35 / 15 %), gigue uniforme, intervalles multiples de 25 ns (resolution
+# du SCP ecrit)
+$prnd = New-Object System.Random 4242
+function New-PRev([int]$n, [double]$cell, [int]$jit, [double]$oocFrac = 0.0) {
+    $f = New-Object 'int[]' $n; [double]$t = 0
+    for ($i = 0; $i -lt $n; $i++) {
+        $u = $prnd.NextDouble(); $k = if ($u -lt 0.50) { 2 } elseif ($u -lt 0.85) { 3 } else { 4 }
+        if ($oocFrac -gt 0 -and $prnd.NextDouble() -lt $oocFrac) { $k = 6 }
+        $v = [int]($k * $cell) + $prnd.Next(-$jit, $jit + 1); $v = 25 * [int][math]::Round($v / 25.0); if ($v -lt 25) { $v = 25 }
+        $f[$i] = $v; $t += $v
+    }
+    return @{ Flux = $f; DurNs = $t }
+}
+function New-PRangs {
+    # 1 999 intervalles au centre de leur classe et 4 ecartes de 700, 675, 650 et 625 ns : marges distinctes au bas du
+    # classement, le quantile (rang 3 sur 2 003) donne une marge que le rang 4 ne donne pas
+    $seq = @(4000, 6000, 4000, 8000, 6000); $f = New-Object 'int[]' 2003; [double]$t = 0
+    for ($i = 0; $i -lt 1999; $i++) { $f[$i] = $seq[$i % 5] }
+    $f[1999] = 6700; $f[2000] = 6675; $f[2001] = 6650; $f[2002] = 6625
+    foreach ($v in $f) { $t += $v }
+    return @{ Flux = $f; DurNs = $t }
+}
+$ptr = [ordered]@{
+    'image'     = @((New-PRev 3000 2000 120), (New-PRev 3000 2000 120), (New-PRev 3000 2000 120))
+    'deux-T'    = @((New-PRev 3000 1880 150), (New-PRev 3000 1880 150))
+    'hors-cl'   = @((New-PRev 3000 2000 60 0.02), (New-PRev 3000 2000 60 0.02))
+    'serree'    = @((New-PRev 3000 2000 20), (New-PRev 3000 2000 20), (New-PRev 3000 2000 20))
+    'courte'    = @(@{ Flux = [int[]]@(4000, 6000); DurNs = 10000.0 }, (New-PRev 2000 2000 100))
+    'un-tour'   = @((New-PRev 2500 2000 100))
+    'vide'      = @(@{ Flux = [int[]]@(); DurNs = 1.0 })
+    'rangs'     = @((New-PRangs))
+}
+$ncP = 3000 * 2.85                                       # cellules de l image : 3 000 intervalles de 2,85 cellules en moyenne
+function Get-PBits([double]$x) { return [BitConverter]::DoubleToInt64Bits($x) }
+function Get-PDiff($ps, $pa, $x, $ca) {
+    if ($ps.NRev -ne $x.NRev -or $ps.N -ne $x.N -or $ps.Z -ne $x.Z -or $ps.It -ne $x.It) { return 'comptes' }
+    if ((Get-PBits $ps.Mfix) -ne (Get-PBits $x.Mfix) -or (Get-PBits $ps.ZFrac) -ne (Get-PBits $x.ZFrac) -or (Get-PBits $ps.T) -ne (Get-PBits $x.T)) { return 'doubles' }
+    if ((@($ps.Cells) -join ',') -cne (@($x.Cells) -join ',') -or (@($ps.Flux) -join ',') -cne (@($x.Flux) -join ',') -or (@($ps.T0Src) -join ',') -cne (@($x.T0Src) -join ',')) { return 'tableaux' }
+    if ((Get-PBits $pa.A) -ne (Get-PBits $ca.A) -or (Get-PBits $pa.Cell) -ne (Get-PBits $ca.Cell)) { return 'asymetrie' }
+    return ''
+}
+$names = @($ptr.Keys) + @('absente')
+$fl = New-Object 'int[][][]' $names.Count; $du = New-Object 'double[][]' $names.Count
+for ($i = 0; $i -lt $ptr.Count; $i++) {
+    $rl = @($ptr[$i]); $a = New-Object 'int[][]' $rl.Count; $b = New-Object 'double[]' $rl.Count
+    for ($j = 0; $j -lt $rl.Count; $j++) { $a[$j] = [int[]]$rl[$j].Flux; $b[$j] = [double]$rl[$j].DurNs }
+    $fl[$i] = $a; $du[$i] = $b
+}
+$csP = [ScpStats]::ContentTracks($fl, $du, 25, [int]$ncP)
+$p1 = [ordered]@{}; $seen = @{ duree = 0; mediane = 0; zero = 0; dicho = 0; nrev0 = 0 }
+for ($i = 0; $i -lt $names.Count; $i++) {
+    $tr = if ($i -lt $ptr.Count) { @($ptr[$i]) } else { $null }
+    $ps = Get-ContentTrackStats $tr 25 ([int]$ncP); $pa = Get-ContentTrackAsym $tr
+    $x = $csP[$i]; $ca = Get-ContentAsymOfRevs @($x.Revs)
+    $d = Get-PDiff $ps $pa $x $ca
+    $p1[$names[$i]] = $(if ($d) { $d } else { 'identique' })
+    foreach ($s in @($x.T0Src)) { $seen[$s]++ }
+    if ($x.NRev -gt 0 -and [double]$x.Mfix -eq 0) { $seen.zero++ }
+    if ([int]$x.It -gt 0) { $seen.dicho++ }
+    if ($x.NRev -eq 0) { $seen.nrev0++ }
+}
+$p1Bad = @($p1.Keys | Where-Object { $p1[$_] -cne 'identique' })
+Chk 'Q1' ($p1Bad.Count -eq 0 -and $seen.duree -gt 0 -and $seen.mediane -gt 0 -and $seen.zero -gt 0 -and $seen.dicho -gt 0 -and $seen.nrev0 -ge 2) "pistes $(@($p1.Keys | ForEach-Object { "$_ : $($p1[$_])" }) -join ', ') ; branches : horloge de l image $($seen.duree) tour(s), des 2T $($seen.mediane), marge nulle $($seen.zero), dichotomie $($seen.dicho), sans tour exploitable $($seen.nrev0)"
+# Vrai fichier SCP : pistes 0.0 (image), 0.1 (deux-T), 1.0 (hors-cl), 1.1 (serree), 2.0 (courte), 2.1 (un-tour) ; tete 0
+# cylindre 3 absent du fichier, cylindre 1 de la tete 1 saute
+function Write-PScp([string]$path, $tracks, [int]$revs) {
+    $ms = New-Object System.IO.MemoryStream; $bw = New-Object System.IO.BinaryWriter($ms)
+    $hd = New-Object 'byte[]' (16 + 4 * 168); $hd[0] = 0x53; $hd[1] = 0x43; $hd[2] = 0x50; $hd[5] = [byte]$revs; $hd[8] = 0x03
+    $bw.Write($hd); $offs = @{}
+    foreach ($tn in @($tracks.Keys | Sort-Object)) {
+        $offs[[int]$tn] = [int]$ms.Position; $list = @($tracks[$tn])
+        $bw.Write([byte[]]@(0x54, 0x52, 0x4B, [byte]$tn)); [int]$doff = 4 + 12 * $revs
+        for ($r = 0; $r -lt $revs; $r++) { $rv = $list[[math]::Min($r, $list.Count - 1)]; $f = [int[]]$rv.Flux; $bw.Write([uint32][math]::Round([double]$rv.DurNs / 25)); $bw.Write([uint32]$f.Length); $bw.Write([uint32]$doff); $doff += 2 * $f.Length }
+        for ($r = 0; $r -lt $revs; $r++) {
+            $rv = $list[[math]::Min($r, $list.Count - 1)]; $f = [int[]]$rv.Flux; $b = New-Object 'byte[]' (2 * $f.Length)
+            for ($i = 0; $i -lt $f.Length; $i++) { $v = [int]($f[$i] / 25); $b[2 * $i] = [byte]($v -shr 8); $b[2 * $i + 1] = [byte]($v -band 255) }
+            $bw.Write($b)
+        }
+    }
+    $bw.Flush(); $d = $ms.ToArray(); $bw.Dispose()
+    foreach ($tn in @($offs.Keys)) { [array]::Copy([BitConverter]::GetBytes([uint32]$offs[$tn]), 0, $d, 16 + 4 * $tn, 4) }
+    [System.IO.File]::WriteAllBytes($path, $d)
+}
+$scpP = Join-Path $here 'passe-p1.scp'
+Write-PScp $scpP @{ 0 = $ptr['image']; 1 = $ptr['deux-T']; 2 = $ptr['hors-cl']; 3 = $ptr['serree']; 4 = $ptr['courte']; 5 = $ptr['un-tour'] } 3
+$ctP = @{ Ncell0 = [int]$ncP; Skip = @{ '1|1|1' = $true }
+          Plan = @{ Pass = @{ 1 = @{ H = @{ 0 = @{ Cyls = @(0, 1, 2, 3); K = @{ 0 = 1.0; 1 = 0.6; 2 = 0.25; 3 = 1.0 }; W = @{ 0 = 40; 1 = 24; 2 = 10; 3 = 40 } }
+                                            1 = @{ Cyls = @(0, 1, 2); K = @{ 0 = 1.0; 1 = 0.6; 2 = 0.25 }; W = @{ 0 = 44; 1 = 26; 2 = 11 } } } } } } }
+$rC = @(Get-ContentPassStats $scpP $ctP 1); $rP = @(Get-ContentPassStats $scpP $ctP 1 -Ps)
+$p2 = @(); $keys = @('C', 'H', 'P', 'K', 'W', 'NRev', 'Mfix', 'N', 'Z', 'ZFrac', 'A', 'Cell')
+for ($i = 0; $i -lt [math]::Max($rC.Count, $rP.Count); $i++) {
+    if ($i -ge $rC.Count -or $i -ge $rP.Count) { $p2 += "lecture $i absente"; continue }
+    foreach ($k in $keys) { if ((Get-PBits ([double]$rC[$i][$k])) -ne (Get-PBits ([double]$rP[$i][$k]))) { $p2 += "$($rC[$i].C).$($rC[$i].H) $k" } }
+    if ((@($rC[$i].Cells) -join ',') -cne (@($rP[$i].Cells) -join ',') -or (@($rC[$i].Flux) -join ',') -cne (@($rP[$i].Flux) -join ',')) { $p2 += "$($rC[$i].C).$($rC[$i].H) tableaux" }
+    if ($rC[$i].Cells.GetType().FullName -cne $rP[$i].Cells.GetType().FullName -or $rC[$i].Flux.GetType().FullName -cne $rP[$i].Flux.GetType().FullName) { $p2 += "$($rC[$i].C).$($rC[$i].H) types" }
+}
+$ordre = (@($rC | ForEach-Object { "$($_.C).$($_.H)" }) -join ' ')
+Chk 'Q2' ($p2.Count -eq 0 -and $rC.Count -eq 6 -and $ordre -ceq '0.0 1.0 2.0 3.0 0.1 2.1' -and $rC[3].NRev -eq 0 -and $rC[0].NRev -eq 3) "vrai SCP, plan sur les deux tetes, 1.1 saute, 3.0 absente : $($rC.Count) lectures ($ordre), compilee contre -Ps : $(if ($p2.Count) { $p2 -join ', ' } else { 'identiques au bit pres' })"
+$script:ScpStatsOk = $false; $rN = @(Get-ContentPassStats $scpP $ctP 1); $script:ScpStatsOk = $true
+$p3 = @(for ($i = 0; $i -lt $rN.Count; $i++) { foreach ($k in 'NRev', 'Mfix', 'N', 'Z') { if ((Get-PBits ([double]$rN[$i][$k])) -ne (Get-PBits ([double]$rP[$i][$k]))) { "$i $k" } } })
+Chk 'Q3' ($rN.Count -eq $rP.Count -and $p3.Count -eq 0 -and [double]::IsNaN([double]$rN[0].A)) "sans type compile : boucle de toujours, $($rN.Count) lectures, marges identiques, asymetrie NaN (analyse compilee absente)"
+$v4a = $csP[[array]::IndexOf($names, 'vide')]; $v4b = Get-ContentTrackStats @($ptr['vide']) 25 ([int]$ncP)
+Chk 'Q4' ($v4a.NRev -eq 0 -and [double]::IsNaN($v4a.Mfix) -and $v4b.NRev -eq 0 -and [double]::IsNaN((Get-ContentAsymOfRevs @($v4a.Revs)).A) -and [double]::IsNaN((Get-ContentTrackAsym @($ptr['vide'])).A)) "piste d un tour sans intervalle : NRev 0, Mfix NaN, asymetrie NaN des deux cotes"
 
 $nk = if ($script:Fail) { ' ; NON CONFORMES : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-contenu-asymetrie : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"
