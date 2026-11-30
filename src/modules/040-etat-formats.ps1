@@ -108,12 +108,14 @@ $script:ConfirmDlg     = $null   # 12.8 (D3) : bouton principal de la fenetre fr
 # 12.8 (S3) : reponse de la derniere fenetre frmConfirm ('go', 'alt' : second bouton, 'close'), texte de sa liste de marque
 $script:ConfirmChoice  = ''
 $script:ConfirmComboText = $null
+$script:ConfirmRemember = $false   # 12.12 rc12 : case « Retenir ce choix » de la derniere fenetre frmConfirm cochee (bouton principal ou second)
 
 # Chaine d etapes (convert -> read -> compare, ou read -> analyse d alignement) executee par le timer
 $script:Chain = New-Object System.Collections.Generic.Queue[scriptblock]
 $script:AlignLoop   = $false
 $script:AlignNextAt = $null
 $script:QualPauseBar = $false    # 12.8 (lot 5, D20) : barre de boutons dans l etat « pause d une mesure continue » (Set-Busy)
+$script:PagesBusy = $false       # 12.12 rc12 : commande gw en cours pour la zone des pages (Set-Busy, Update-PagesEnabled)
 $script:AlignBest   = @{}
 $script:AlignPrev   = $null
 $script:AlignTmp    = $null
@@ -374,6 +376,11 @@ $script:SettingDefs = [ordered]@{
     # Ecriture, dans l ordre de ses elements. 12.8.1 (spec-1281 § A.1) : mesure sur l image a ecrire ('content', nouveau
     # defaut) en tete de liste ; une configuration 12.8 a 'quick' passe a 'content' une fois (Update-LegacyLevelMode)
     levelBeforeWriteMode = @{ Sec = 'write'; Key = 'levelBeforeWriteMode'; Type = 'enum'; Def = 'content'; Codes = @('content', 'quick', 'complete') }
+    # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : fenetre « Mesure de la disquette » avant une ecriture lente
+    # (Start-ContentMeasure, 276) : la montrer ('ask'), ou appliquer sans elle le choix retenu, mesurer ('measure') ou ecrire
+    # sans mesure ('nomeasure'), avec la marque de la page « Ecrire » ; liste de la page « Parametres » (540) et case
+    # « Retenir ce choix » de la fenetre. Cle neuve write.measureAsk, ignoree par une version precedente
+    measureAsk         = @{ Sec = 'write';   Key = 'measureAsk';         Type = 'enum';   Def = 'ask';    Codes = @('ask', 'measure', 'nomeasure') }
     # 12.8.1 (spec-1281 § A.4) : niveaux moyen et bas de la mesure sur l image (k x courbe du lecteur, le haut vaut 1),
     # dans la configuration seulement ; controles ensemble au chargement (Test-ContentLevelSettings : bas <= moyen - 0,2)
     contentKMid        = @{ Sec = 'write';   Key = 'contentKMid';        Type = 'double'; Def = 0.6;      Min = 0.3; Max = 0.8; Var = 'ContentKMid' }
@@ -391,6 +398,9 @@ $script:SettingDefs = [ordered]@{
     curveTrend         = @{ Sec = 'ui';      Key = 'curveTrend';         Type = 'bool';   Def = $true }
     alignPreset        = @{ Sec = 'align';   Key = 'presetCode';         Type = 'enum';   Def = 'std';    Codes = @('quick', 'std', 'full', 'custom'); LegacyKey = 'preset'; Text = $true
                             Legacy = @{ 'Rapide (5 cylindres)' = 'quick'; 'Quick (5 cylinders)' = 'quick'; 'Standard (0-70 pas 10)' = 'std'; 'Standard (0-70 by 10)' = 'std'; 'Complet (0-79)' = 'full'; 'Full (0-79)' = 'full'; 'Personnalisé' = 'custom'; 'Custom' = 'custom' } }
+    # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : mesure de l onglet Qualite jugee pour le lecteur cible du
+    # lecteur qui mesure (case chkAlTarget, 530 ; Get-TargetMeasurePlan, 172), cochee par defaut. Cle neuve align.targetJudge
+    alTargetJudge      = @{ Sec = 'align';   Key = 'targetJudge';        Type = 'bool';   Def = $true }
     jitterOk           = @{ Sec = 'quality'; Key = 'jitterOk';           Type = 'int';    Def = $script:JitterStdOk;    Min = 30; Max = 300; Var = 'JitterOk' }
     jitterWatch        = @{ Sec = 'quality'; Key = 'jitterWatch';        Type = 'int';    Def = $script:JitterStdWatch; Min = 40; Max = 600; Var = 'JitterWatch' }
     cleanPasses        = @{ Sec = 'tools';   Key = 'passes';             Type = 'int';    Def = 3;        Min = 1; Max = 20 }

@@ -235,7 +235,23 @@ $tabDr.Controls.AddRange(@((New-PageTitle (T 'Vos lecteurs') (T "Le lecteur bran
 $tabSet = New-TabPage (T 'Paramètres'); $tabSet.AutoScroll = $true; $tabSet.Tag = 'Premiers-pas'
 $cardSetJitter = New-HomeCard 'Setting' (T 'Régler le jitter') (T "Choisir le jitter maximal d'une piste saine : plus il est strict, plus l'écriture lente réécrit de pistes.") '14,64' $cardJitter.Tag
 $cardSetDelays = New-HomeCard 'Stopwatch' (T 'Délais du lecteur') (T 'Régler les délais que le Greaseweazle applique au lecteur. Réservé au mode expert.') '397,64' { Show-Tab $tabD }
-$tabSet.Controls.AddRange(@((New-PageTitle (T 'Paramètres') (T "Les options de l'écriture se règlent dans la page d'écriture, lien « Options avancées… ».")) + @($cardSetJitter, $cardSetDelays)))
+# 12.12 rc12 (demande de l utilisateur du 30/11/2026) : fenetre « Mesure de la disquette » des ecritures soignees,
+# montree a chaque fois ou remplacee par le choix retenu (reglage measureAsk, 040 ; case « Retenir ce choix » de la fenetre)
+$pnlSetMeasure = New-Object System.Windows.Forms.Panel
+$pnlSetMeasure.Name = 'pnlSetMeasure'; $pnlSetMeasure.Location = '14,164'; $pnlSetMeasure.Size = '756,112'; $pnlSetMeasure.BackColor = [System.Drawing.Color]::White
+$pnlSetMeasure.Add_Paint({ $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(205, 212, 224)); $_.Graphics.DrawRectangle($pen, 0, 0, $this.Width - 1, $this.Height - 1); $pen.Dispose() })
+$lblSetMeasure = New-Object System.Windows.Forms.Label
+$lblSetMeasure.Text = (T 'Mesure de la disquette avant une écriture soignée'); $lblSetMeasure.Location = '16,10'; $lblSetMeasure.AutoSize = $true; $lblSetMeasure.UseMnemonic = $false
+$lblSetMeasure.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 10.5); $lblSetMeasure.ForeColor = $script:Theme.Accent2
+$lblSetMeasureD = New-Object System.Windows.Forms.Label
+$lblSetMeasureD.Text = (T "Fenêtre qui demande la marque de la disquette et s'il faut la mesurer avant d'écrire. Sans cette fenêtre, la marque est celle choisie dans la page « Écrire ».")
+$lblSetMeasureD.Location = '16,36'; $lblSetMeasureD.Size = '724,36'; $lblSetMeasureD.ForeColor = $script:Theme.Muted; $lblSetMeasureD.UseMnemonic = $false
+$cmbSetMeasure = New-Object System.Windows.Forms.ComboBox
+$cmbSetMeasure.Name = 'cmbSetMeasure'; $cmbSetMeasure.DropDownStyle = 'DropDownList'; $cmbSetMeasure.Location = '16,76'; $cmbSetMeasure.Width = 420
+[void]$cmbSetMeasure.Items.AddRange(@((T 'Demander à chaque fois'), (T 'Mesurer la disquette, sans demander'), (T 'Écrire sans mesure, sans demander')))
+$pnlSetMeasure.Controls.AddRange(@($lblSetMeasure, $lblSetMeasureD, $cmbSetMeasure))
+Register-SettingCtl 'measureAsk' $cmbSetMeasure
+$tabSet.Controls.AddRange(@((New-PageTitle (T 'Paramètres') (T "Les options de l'écriture se règlent dans la page d'écriture, lien « Options avancées… ».")) + @($cardSetJitter, $cardSetDelays, $pnlSetMeasure)))
 
 # Pages attachees : toutes en mode expert. 12.12 (interface, lot A) : sans le mode expert, seules les pages « Delais »
 # et « Commande libre » manquent (les six taches de la page « Disquettes » sont pour tous) ; Show-Tab active le mode
@@ -331,7 +347,7 @@ $pnlPages.Add_Resize({ Update-PageHost })
 # Ordre des ancrages : la bande de titre prend le haut du volet, les pages le reste ; le rail est ancre a la fenetre
 # (plus bas), sur toute la hauteur entre le bandeau et la barre de boutons
 $split.Panel1.Controls.Add($pnlPages); $split.Panel1.Controls.Add($pnlPageBar)
-$tabs.Add_SelectedIndexChanged({ Update-NavRail })
+$tabs.Add_SelectedIndexChanged({ Update-NavRail; Update-PagesEnabled })   # 12.12 rc12 : zone des pages active selon la page (147)
 $tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabWr) { Update-WrPage } })   # 12.12 rc9 : page « Ecrire » a jour a son retour
 # 12.8 (lot 2) : onglet Restauration : cadre « 2. Calibration du lecteur » a jour a l entree dans l onglet
 $tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabRs) { Update-RsCalib } })

@@ -180,7 +180,11 @@ $lblWrRunTime.ForeColor = $script:Theme.Muted
 $pnlWrRun.Controls.AddRange(@($lblWrRunHead, $lblWrRunText, $pbWrRun, $lblWrRunTime))
 $btnWrStop = New-Object System.Windows.Forms.Button
 $btnWrStop.Name = 'btnWrStop'; $btnWrStop.Text = (T 'Arrêter'); $btnWrStop.Location = '12,270'; $btnWrStop.Size = '150,42'; $btnWrStop.Enabled = $false
-$btnWrStop.Add_Click({ if ($btnStop.Enabled) { $btnStop.PerformClick() } })
+# rc12 : Invoke-WrStop (147) : gestionnaire du bouton du bas, aussi entre deux commandes gw. Hors de la navigation au
+# clavier (TabStop) : la zone des pages reste active pendant l ecriture (Set-Busy, 110) et le bouton d ecriture, masque
+# au lancement, lui passerait le focus : un appui sur Entree arreterait l ecriture
+$btnWrStop.TabStop = $false
+$btnWrStop.Add_Click({ Invoke-WrStop })
 
 # --- Ecran de fin --------------------------------------------------------------------------------------------------------
 $pnlWrBanner = New-Object System.Windows.Forms.Panel

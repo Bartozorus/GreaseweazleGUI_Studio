@@ -310,9 +310,39 @@ function Get-QualStateTitle($r) {
     if ($r.Kind -eq 'check') {
         if ([int]$r.CheckLvl -le 0) { return (T 'COPIE SAINE') }
         if ([int]$r.Weak -gt 0) { return ((T '{0} PISTE(S) FAIBLE(S)') -f "$($r.Weak)") }
+        # 12.12 rc12 (capture de l utilisateur du 30/11/2026 : « Aucune piste analysable » au-dessus de « 160/160 pistes
+        # saines, disquette deconseillee pour le lecteur cible ») : controle a verifier ou a refaire sans piste faible
+        # (lecteur cible, erreur de gw...) : son niveau ; « Aucune piste analysable » seulement sans piste lisible
+        if ([int]$r.Count -gt 0) { if ([int]$r.Health -ge 2) { return (T 'COPIE À REFAIRE') } else { return (T 'COPIE À VÉRIFIER') } }
         return (T 'Aucune piste analysable')
     }
     switch ([int]$r.Health) { 0 { return (T 'SUPPORT SAIN') } 1 { return (T 'SUPPORT À SURVEILLER') } default { return (T 'SUPPORT CRITIQUE') } }
+}
+
+function Update-AlTargetUi {
+    # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : case « Juger pour le lecteur cible » de l onglet Qualite
+    # ($chkAlTarget, 530) : visible quand le lecteur du bandeau a un lecteur cible (Get-TargetDrive, 140), inactive en mode
+    # reglage du lecteur (le guide compare les scores d un alignement des tetes, pas un lecteur cible) ; infobulle au nom
+    # des deux lecteurs ; place (Set-AlTargetLayout). Changement du lecteur du bandeau ou du lecteur cible
+    # (Update-TargetDriveUi, Set-TargetDriveFromUi, 140), case du guide (530)
+    if (-not $chkAlTarget) { return }
+    $src = [string]$cmbDrive.Text
+    $tgt = Get-TargetDrive $src
+    $chkAlTarget.Visible = [bool]$tgt
+    $en = -not ($chkAlGuide -and $chkAlGuide.Checked)
+    if ($chkAlTarget.Enabled -ne $en) { $chkAlTarget.Enabled = $en }
+    if ($tgt -and $tip) { $tip.SetToolTip($chkAlTarget, ((T "Juge la mesure pour une lecture par le lecteur {0}, lecteur cible des écritures du lecteur {1} (« La disquette sera lue par », page « Écrire ») : l'asymétrie relue est comparée à celle qu'une écriture lente de l'application pour le lecteur {0} montrerait au lecteur {1}, sans mesure de la disquette (facteur de la marque choisie dans la page « Écrire », sinon 1), et les pistes saines où le lecteur {1} compte des erreurs sont signalées. Le facteur de la disquette mesurée n'étant pas connu, la lecture par le lecteur {0} n'est pas prédite.") -f "$tgt", "$src") + "`n" + ((T 'Décochée : mesure jugée pour le lecteur {0} lui-même. Inactive en mode réglage du lecteur. Prise en compte à la prochaine mesure.') -f "$src")) }
+    Set-AlTargetLayout
+}
+
+function Set-AlTargetLayout {
+    # 12.12 rc12 : place de la case du lecteur cible sur la ligne de la reference : 16 px apres son texte, au moins a x =
+    # 440 ; largeur jusqu a 8 px avant « Exporter le tableau » (ancre a droite), texte coupe par des points de suspension
+    # au-dela (texte entier dans l infobulle du lecteur cible). Texte de la reference ou taille de l onglet changes (530)
+    if (-not $chkAlTarget -or -not $lblAlRef -or -not $btnAlExport) { return }
+    $x = [math]::Max(440, $lblAlRef.Left + $lblAlRef.Width + 16)
+    $w = [math]::Max(40, [math]::Min([int]$chkAlTarget.GetPreferredSize([System.Drawing.Size]::Empty).Width, $btnAlExport.Left - 8 - $x))
+    $chkAlTarget.SetBounds($x, 78, $w, 20)
 }
 
 function Get-QualityCardModel($v) {
@@ -371,6 +401,7 @@ function Get-QualityCardModel($v) {
                 1 { (T '{0}/{1} piste(s) marginale(s) : {2}') -f "$($keys.Count)", "$($r.NTracks)", "$($keys -join ', ')" }
                 default { (T '{0} piste(s) en erreur : {1}') -f "$($keys.Count)", "$($keys -join ', ')" }
             }
+            if ($r.TargetWarn) { $part += (T ', disquette déconseillée pour le lecteur cible') }   # 12.12 rc12 : mesure jugee pour le lecteur cible (190)
             $m.SubShort = $part + ' · ' + $at
             $m.Sub = if ($r.Ctx) { $part + ' · ' + ((T 'lecteur {0}, têtes {1}, {2} tours · {3}') -f "$($r.Ctx.Drive)", "$($r.Ctx.Heads)", "$($r.Ctx.Revs)", $at) } else { $m.SubShort }
         }
@@ -380,7 +411,7 @@ function Get-QualityCardModel($v) {
         } else {
             $m.Score = "$($r.Score)"; $m.Level = Get-AlName $lvl
             $m.Icon = "q$lvl"
-            if ($hl -ge 2 -or $bad -gt 0) { $m.Badge = 'h2' } elseif ($hl -eq 1) { $m.Badge = 'h1' }
+            if ($hl -ge 2 -or $bad -gt 0) { $m.Badge = 'h2' } elseif ($hl -eq 1 -or $r.TargetWarn) { $m.Badge = 'h1' }
             if ($r.Kind -eq 'check') {
                 # 12.8 (FIX3) : formes courtes (ligne 2 de 272 a 283 px a la taille minimale de la fenetre) : sans le prefixe,
                 # puis le nombre de pistes illisibles non comptees seul (D15)
@@ -408,7 +439,8 @@ function Get-QualityCardModel($v) {
         }
         # 12.11 rc6 (R14) : controle d une ecriture destinee a un lecteur cible : ligne de l asymetrie attendue sous le score et
         # l etat (Res.AsymLine, Show-WriteCheckTable, 170), encre de son jugement ; grise avec le resultat
-        if ($r.Kind -eq 'check' -and $r.AsymLine) {
+        # 12.12 rc12 : aussi pour une mesure jugee pour le lecteur cible (Invoke-AlignAnalysis, 190 : Res.AsymLine)
+        if ($r.AsymLine) {
             $m.Line3 = [string]$r.AsymLine; $m.Line3Short = [string]$r.AsymLineShort
             # Relecture rc7 (R16) : zones corrigees a la suite de la ligne ; forme courte sans elles quand aucune ne tient
             # (Res.AsymLineBare : le nombre de zones reste dans le verdict, infobulle). Rendu de la rc8 : avant elle, la forme
@@ -420,6 +452,7 @@ function Get-QualityCardModel($v) {
             $m.Bar = $(if ($count -le 0) { $th.Danger } else { Get-QualLevelColor $lvl })
             $m.ScoreInk = Get-QualInk $lvl; $m.LevelInk = Get-QualInk $lvl
             $m.StateInk = Get-QualInk $(if ($hl -le 0) { 0 } elseif ($hl -eq 1) { 2 } else { 3 })
+            if ($r.TargetWarn) { $m.SubInk = Get-QualInk 2 }   # 12.12 rc12 : mesure jugee pour le lecteur cible, disquette deconseillee
         } else {
             # Resultat precedent (mesure en cours) ou perime : memes textes en gris, pictogrammes gris ; ligne 2 : la raison
             $m.GreyIcon = $true

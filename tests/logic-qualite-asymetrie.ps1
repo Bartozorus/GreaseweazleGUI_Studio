@@ -60,6 +60,14 @@ $Wt = Get-TestRoot $Wt
 #           efficace : gardee ; pistes devenues faibles hors des deux medianes (reprise ou gardee, nombre de pistes au
 #           journal) ; 7 pistes appariees sur 15 saines : reprise, 8 : gardee ; bords exacts (Get-WriteZoneGap remplacee) :
 #           0,5 x |Dz|, 8 ns de l autre cote, deux sens ; textes ;
+#  M1 a M4  12.12 rc12 (demande de l utilisateur du 30/11/2026) : mesure de l onglet jugee pour le lecteur cible du
+#           lecteur qui mesure. M1 Set-TargetMeasureExpected (attendue par tete et par cylindre, tete posee, piste
+#           illisible, plan inactif) ; M2 Get-TargetMeasureWarn (asymetrie eloignee, pistes saines en erreur, ni piste
+#           a surveiller ni zone instable, plan inactif, anglais) ; M3 vraie Invoke-AlignAnalysis, plan fourni par un
+#           bouchon de Get-TargetMeasurePlan : attendue, colonnes, phrase, ligne de la carte, avis a la suite de l etat du
+#           support, journal ; case decochee, mode reglage du lecteur, plan impossible ou sans lecteur cible : mesure de
+#           toujours ; M4 carte (vraie Get-QualityCardModel) et titre d etat d un controle a verifier ou a refaire sans
+#           piste faible (« Aucune piste analysable » seulement sans piste lisible) ;
 #  Q0 a Q7  equivalence avec la 12.10, avec -Before <racine d une copie de la source de la 12.10> (aucune dans le depot ;
 #           sans elle, une ligne « saute ») : les memes pistes factices passent par les fonctions des deux versions,
 #           chacune chargee dans sa portee. Q1 mesure, deux passes (lignes du tableau au signe pres, derniere mesure,
@@ -133,7 +141,8 @@ $fnCommon = @{
 # fonctions communes, elle empechait de charger la source de la 12.10, qui ne l a pas (cas Q, -Before)
 $fnNew = @('Get-AsymSign', 'Format-AsymCell', 'Get-AsymSummary', 'Get-AsymSummaryText', 'Get-AsymExpected', 'Set-TrackAsymExpected', 'New-AlignLastInfo',
            'Get-AsymExpLine', 'Set-AlExpColumns', 'Add-AlExpCells',   # 12.11 rc6 (R14) : les trois dernieres
-           'Get-AsymExpGain')                                          # 12.11 rc7 (R16)
+           'Get-AsymExpGain',                                          # 12.11 rc7 (R16)
+           'Set-TargetMeasureExpected', 'Get-TargetMeasureWarn')       # 12.12 rc12 : mesure jugee pour le lecteur cible
 $fnOld = @('Get-AsymRefTable', 'Get-AsymRefs', 'Set-TrackAsymRef')
 $asgCommon = @('$script:HealthErrOk', '$script:JitterStdOk', '$script:JitterStdWatch', '$script:ScpStructMax')
 # 12.11 rc7 (R16) : AsymExpGain (2) remplace par AsymExpGainFallback (1,7) ; constantes de la correction par zones
@@ -620,12 +629,15 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Sort-O
     }
 }
 $callX = @($callX | Sort-Object -Unique); $useX = @($useX | Sort-Object -Unique)
-$measX = @(@('Invoke-AlignAnalysis', 'Get-TrackMetrics') | Where-Object { $defsNew[$_] -match 'AsymExp|AsymFor|AsymExcess|AsymDev|AsymGap' })
+# 12.12 rc12 : la mesure de l onglet jugee pour le lecteur cible pose aussi l asymetrie attendue (Set-TargetMeasureExpected),
+# seulement par le plan de Get-TargetMeasurePlan (cas M3) ; les metriques d une piste n en lisent toujours rien
+$measX = @(@('Get-TrackMetrics') | Where-Object { $defsNew[$_] -match 'AsymExp|AsymFor|AsymExcess|AsymDev|AsymGap' })
+$measPlan = ([string]$defsNew['Invoke-AlignAnalysis']).Contains('$nExp = if ($tj -and $tj.On) { [int](Set-TargetMeasureExpected $tj $amk) } else { 0 }') -and -not ([string]$defsNew['Invoke-AlignAnalysis']).Contains('AsymExcess')
 # 12.11 rc7 (R16) : Find-WriteZones lit aussi la presence de l exces (correction par zones d une ecriture pour un lecteur cible)
 # 12.12 : Add-WriteZoneNote aussi (zones citees sans correction) ; rc10 : Get-TargetAsymWarn (presence de l exces :
 # ecriture pour un lecteur cible avec le facteur par cylindre)
-$x7b = (($callX -join ',') -ceq 'Show-WriteCheckTable' -and ($useX -join ',') -ceq 'Add-WriteZoneNote,Find-WriteZones,Get-RepAsymExcess,Get-TargetAsymWarn,Show-WriteCheckTable,Start-ImageWrite' -and $measX.Count -eq 0)
-Chk 'X7' ($x7a -and $x7b) "mesure simple de l onglet sur les memes pistes : score moyen $($resM.Score), cases de la couleur de la valeur mesuree, phrase de toujours, aucune asymetrie attendue ($x7a) ; Set-TrackAsymExpected appelee par : $($callX -join ', ') ; exces memorise ecrit ou lu par : $($useX -join ', ') ; la mesure et les metriques d une piste n en lisent rien ($x7b)"
+$x7b = (($callX -join ',') -ceq 'Set-TargetMeasureExpected,Show-WriteCheckTable' -and $measPlan -and ($useX -join ',') -ceq 'Add-WriteZoneNote,Find-WriteZones,Get-RepAsymExcess,Get-TargetAsymWarn,Show-WriteCheckTable,Start-ImageWrite' -and $measX.Count -eq 0)
+Chk 'X7' ($x7a -and $x7b) "mesure simple de l onglet sur les memes pistes : score moyen $($resM.Score), cases de la couleur de la valeur mesuree, phrase de toujours, aucune asymetrie attendue ($x7a) ; Set-TrackAsymExpected appelee par : $($callX -join ', ') (rc12 : mesure jugee pour le lecteur cible, par son plan seulement : $measPlan) ; exces memorise ecrit ou lu par : $($useX -join ', ') ; les metriques d une piste n en lisent rien ($x7b)"
 # Infobulle de la carte et couleur des lignes au journal
 $resX.At = [datetime]::new(2026, 11, 11, 10, 0, 0)
 $vX = @{ State = 'result'; Kind = 'check'; Reason = ''; At = $resX.At; Has = $true; Pass = 0; Drive = ''; Heads = ''; Revs = 0; NCyl = 0; RunText = ''; Res = $resX }
@@ -1323,6 +1335,84 @@ $bad11 = @($k11 | Where-Object { -not $script:I18n.ContainsKey($_) -or (@([regex
 $z11['f) textes'] = ($bad11.Count -eq 0 -and -not $script:I18n.ContainsKey("Zone écartée de l'attendu, {0} : écart médian {1} ns avant la correction de {2} ns, {3} piste(s) saine(s) relue(s) après, il en faut {4} : correction reprise, courbe d'origine sur ces cylindres, pistes réécrites à la passe suivante.") -and
     [string]$script:I18n[$k11[1]] -ceq 'Zone away from the expected value, {0}: median gap {1} ns before, {2} ns after the {3} ns correction (read back by drive {4}, over the {5} tracks healthy at both read-backs): correction kept.')
 Chk 'Z11' (@($z11.Keys | Where-Object { -not $z11[$_] }).Count -eq 0) "$(@($z11d.Keys | ForEach-Object { "$_ : $($z11d[$_])" }) -join ' || ') ; ecarts : $(@($z11.Keys | Where-Object { -not $z11[$_] }) -join ', ')"
+
+# ---------------------------------------------------------------- M : mesure jugee pour le lecteur cible (12.12 rc12)
+"--- M : mesure de l onglet jugee pour le lecteur cible (12.12 rc12)"
+# M1 : attendue = g x exces / cellule, par tete et par cylindre (au-dela du tableau : sa derniere valeur) ; tete posee ;
+# piste illisible ignoree ; plan inactif ou absent : rien
+$planM = @{ On = $true; Tgt = 'Atelier 2'; Src = '0'; Excess = @{ 0 = @(60, 80); 1 = @(30) }; Gain = @{ 0 = 2.0; 1 = 1.7 } }
+$tkM = @{ '0.0' = (Get-TrackMetrics (New-TrackX 0.016 0.018)); '5.0' = (Get-TrackMetrics (New-TrackX 0.016 0.018)); '3.1' = (Get-TrackMetrics (New-TrackX 0.021 0.023)); '4.1' = (Get-TrackMetrics @()) }
+$nM1 = Set-TargetMeasureExpected $planM $tkM
+$tkOff = @{ '0.0' = (Get-TrackMetrics (New-TrackX 0.016 0.018)) }
+$nOff = Set-TargetMeasureExpected @{ On = $false; Excess = $planM.Excess; Gain = $planM.Gain } $tkOff
+$nNul = Set-TargetMeasureExpected $null $tkOff
+$m1 = ($nM1 -eq 3 -and (Test-NearX $tkM['0.0'].AsymExp 0.06) -and (Test-NearX $tkM['5.0'].AsymExp 0.08) -and (Test-NearX $tkM['3.1'].AsymExp 0.0255) -and [string]$tkM['0.0'].AsymHead -ceq '0' -and [string]$tkM['3.1'].AsymHead -ceq '1' -and
+       (Test-NearX $tkM['0.0'].AsymGain 2.0) -and (Test-NearX $tkM['3.1'].AsymGain 1.7) -and $null -eq $tkM['4.1'].AsymExp -and $nOff -eq 0 -and $nNul -eq 0 -and -not $tkOff['0.0'].ContainsKey('AsymExp') -and $tkM['0.0'].Level -eq 0)
+Chk 'M1' $m1 "attendue posee sur $nM1 pistes (3) : tete 0 c0 0,060 et c5 0,080 (au-dela du tableau : sa derniere valeur), tete 1 avec son gain 0,0255 ; tete de chaque piste ; piste illisible, plan inactif ou absent : rien ; etat inchange"
+# M2 : avis : asymetrie eloignee (Judge 'off'), pistes SAINES ou le lecteur compte des erreurs (ni a surveiller, ni zone
+# instable, ni illisible), les deux ; proche : rien sur l asymetrie ; plan inactif : rien ; anglais
+$kAsymW = " ; pour le lecteur cible {0} : asymétrie éloignée de l'attendu sur une disquette dont le facteur n'a pas été mesuré, sa lecture par le lecteur {0} n'est pas assurée  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas"
+$kErrW = " ; pour le lecteur cible {0} : {1} piste(s) saine(s) comptent des erreurs : {2}  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas"
+$tkW = @{ '0.0' = @{ Level = 0; Ooc = 0.3 }; '1.0' = @{ Level = 0; Ooc = 0.0 }; '2.1' = @{ Level = 1; Ooc = 2.5 }; '3.0' = @{ Level = 0; Ooc = 1.0; Weak = $true }; '10.1' = @{ Level = 0; Ooc = 0.7 }; '4.0' = @{ Bad = $true; Level = 2 } }
+$lstW = Format-TrackList (Sort-TrackKeys @('10.1', '0.0'))
+$w1 = Get-TargetMeasureWarn $planM @{ NExp = 10; Judge = 'off' } $tkW
+$w2 = Get-TargetMeasureWarn $planM @{ NExp = 10; Judge = 'near' } @{ '0.0' = @{ Level = 0; Ooc = 0.0 } }
+$w3 = Get-TargetMeasureWarn @{ On = $false; Tgt = 'Atelier 2' } @{ NExp = 10; Judge = 'off' } $tkW
+$w4 = Get-TargetMeasureWarn $planM @{ NExp = 10; Judge = 'near' } $tkW
+$script:Lang = 'en'; $w5 = Get-TargetMeasureWarn $planM @{ NExp = 10; Judge = 'off' } @{ '0.0' = @{ Level = 0; Ooc = 0.0 } }; $script:Lang = 'fr'
+$m2 = ($w1.Warn -and $w1.Text -ceq (($kAsymW -f 'Atelier 2') + ($kErrW -f 'Atelier 2', '2', $lstW)) -and (@($w1.Keys) -join ',') -ceq '0.0,10.1' -and -not $w2.Warn -and $w2.Text -ceq '' -and
+       -not $w3.Warn -and $w3.Text -ceq '' -and $w4.Warn -and $w4.Text -ceq ($kErrW -f 'Atelier 2', '2', $lstW) -and $w5.Warn -and $w5.Text.StartsWith(' ; for target drive Atelier 2') -and -not $w5.Text.Contains('é'))
+Chk 'M2' $m2 "avis : asymetrie eloignee et pistes saines en erreur ($lstW ; ni a surveiller, ni zone instable, ni illisible) ; proche sans piste en erreur : rien ; plan inactif : rien ; anglais : « $(Get-Short $w5.Text 60) »"
+# M3 : vraie Invoke-AlignAnalysis, plan fourni par un bouchon de Get-TargetMeasurePlan (exces de 60 ns, gain 2), dix
+# pistes de X7 dont une saine en erreur (c4 tete 1, une erreur par tour)
+function Get-TargetMeasurePlan([string]$drive, $tracks, $brand = $null) { $script:M3Calls++; return $script:M3Plan }
+$trM = @{}; foreach ($c in 0..4) { $trM[2 * $c] = New-TrackX 0.016 0.018; $trM[2 * $c + 1] = New-TrackX 0.021 0.023 }
+$trM[9] = @((New-Rev 57.0 1.521 2.023 1 0 2000.0), (New-Rev 57.0 1.521 2.023 1 0 2000.0), (New-Rev 57.0 1.521 2.023 1 0 2000.0))
+$script:M3Plan = @{ On = $true; Why = ''; Tgt = 'Atelier 2'; Src = '0'; Excess = @{ 0 = @(60); 1 = @(60) }; Gain = @{ 0 = 2.0; 1 = 2.0 }; Text = 'Mesure jugée pour une lecture par le lecteur cible Atelier 2 : (texte du plan).' }
+$chkAlTarget = [pscustomobject]@{ Checked = $true }; $chkAlGuide = [pscustomobject]@{ Checked = $false }
+Reset-State; $script:M3Calls = 0
+$script:FakeScp[$script:AlignTmp] = $trM
+$null = Invoke-AlignAnalysis
+$resM3 = $script:LastRes; $logM3 = @($script:RLog)
+$iPlan = [array]::IndexOf($logM3, 'Mesure : Mesure jugée pour une lecture par le lecteur cible Atelier 2 : (texte du plan).')
+$iHealth = -1; for ($i = 0; $i -lt $logM3.Count; $i++) { if ($logM3[$i].StartsWith('Mesure : SUPPORT SAIN')) { $iHealth = $i } }
+$wantH = ($kAsymW -f 'Atelier 2') + ($kErrW -f 'Atelier 2', '1', (Format-TrackList (Sort-TrackKeys @('4.1'))))
+$avgM3 = [math]::Round((@($script:AlignLast.Values | ForEach-Object { [double]$_.Score }) | Measure-Object -Sum).Sum / 10, 0)
+$m3a = ($script:M3Calls -eq 1 -and $lvAl.Columns.Count -eq 12 -and @(@($lvAl.Items) | Where-Object { $_.SubItems.Count -ne 12 }).Count -eq 0 -and @(@($lvAl.Items) | Where-Object { $null -eq $_.Tag.M.AsymExp }).Count -eq 0 -and
+        $script:AlignLast['0.0'].Score -eq 109 -and $script:AlignLast['0.1'].Score -eq 89 -and $resM3.Score -eq $avgM3)
+$m3b = ([string]$resM3.AsymFor.Target -ceq 'Atelier 2' -and [string]$resM3.AsymFor.Src -ceq '0' -and [string]$resM3.AsymJudge -ceq 'off' -and [string]$resM3.AsymLine -ceq $wU -and [bool]$resM3.TargetWarn -and
+        ([string]$resM3.HealthText).EndsWith($wantH) -and ([string]$resM3.HealthText).StartsWith('SUPPORT SAIN') -and $resM3.Health -eq 0 -and ([string]$resM3.AsymText).StartsWith(($kOff -f 'Atelier 2', '+0,060', '+0,039', '0')))
+$m3c = ($iPlan -ge 0 -and $iHealth -eq $iPlan + 1 -and $logM3[$iHealth].EndsWith($wantH))
+# Case decochee, mode reglage du lecteur, plan impossible (une ligne de journal), sans lecteur cible : mesure de toujours
+$m3d = @()
+foreach ($v in 'decochee', 'guide', 'impossible', 'sanscible') {
+    Reset-State; $script:M3Calls = 0
+    $chkAlTarget.Checked = ($v -cne 'decochee'); $chkAlGuide.Checked = ($v -ceq 'guide')
+    $script:M3Plan = if ($v -ceq 'impossible') { @{ On = $false; Why = 'aucune courbe croisée'; Tgt = 'Atelier 2' } } elseif ($v -ceq 'sanscible') { @{ On = $false; Why = ''; Tgt = '' } } else { $script:M3Plan }
+    $script:FakeScp[$script:AlignTmp] = $trX
+    $null = Invoke-AlignAnalysis
+    $r = $script:LastRes
+    $imp = @($script:RLog | Where-Object { $_ -ceq "Mesure : jugement pour le lecteur cible Atelier 2 impossible : aucune courbe croisée ; mesure jugée pour le lecteur 0." }).Count
+    $ok = ((@(Get-CellsX) -join ' ') -ceq ($wantCellsM -join ' ') -and $r.Score -eq 135 -and [string]$r.AsymText -ceq $expL -and -not $r.ContainsKey('AsymFor') -and -not $r.TargetWarn -and $lvAl.Columns.Count -eq 10 -and
+           $imp -eq $(if ($v -ceq 'impossible') { 1 } else { 0 }) -and $script:M3Calls -eq $(if (@('decochee', 'guide') -contains $v) { 0 } else { 1 }))
+    if (-not $ok) { $m3d += $v }
+    $script:M3Plan = @{ On = $true; Why = ''; Tgt = 'Atelier 2'; Src = '0'; Excess = @{ 0 = @(60); 1 = @(60) }; Gain = @{ 0 = 2.0; 1 = 2.0 }; Text = 'x' }
+}
+$chkAlTarget = $null; $chkAlGuide = $null
+Chk 'M3' ($m3a -and $m3b -and $m3c -and $m3d.Count -eq 0) "vraie mesure jugee pour le lecteur cible : plan demande une fois, 12 colonnes, attendue sur chaque piste, scores 109 et 89 (125 et 145 sans), moyenne $($resM3.Score) ($m3a) ; phrase, ligne de la carte, avis a la suite de l etat du support, qui reste SAIN ($m3b) ; ligne du plan juste avant l etat du support au journal ($m3c) ; case decochee, mode reglage, plan impossible (une ligne), sans lecteur cible : mesure de toujours (en defaut : $(if ($m3d.Count) { $m3d -join ', ' } else { 'aucun' }))"
+# M4 : carte d une mesure jugee pour le lecteur cible (vraie Get-QualityCardModel) : ligne de l asymetrie attendue, etat du
+# support suivi de l avis, encre d avertissement, pastille ; mesure de toujours sans eux. Titre d etat d un controle : a
+# verifier ou a refaire sans piste faible ; « Aucune piste analysable » seulement sans piste lisible
+$resM3.At = [datetime]::new(2026, 11, 30, 14, 0, 0)
+$vM4 = @{ State = 'result'; Kind = 'measure'; Reason = ''; At = $resM3.At; Has = $true; Pass = 0; Drive = '0'; Heads = '0+1'; Revs = 3; NCyl = 5; RunText = ''; Res = $resM3 }
+$cM4 = Get-QualityCardModel $vM4
+$resM.At = $resM3.At; $vM5 = @{} + $vM4; $vM5.Res = $resM; $cM5 = Get-QualityCardModel $vM5
+$m4a = ([string]$cM4.Line3 -ceq $wU -and $cM4.Line3Ink.ToArgb() -eq (Get-QualInk 3).ToArgb() -and ([string]$cM4.Sub).Contains('pistes propres, disquette déconseillée pour le lecteur cible') -and $cM4.SubInk.ToArgb() -eq (Get-QualInk 2).ToArgb() -and
+        [string]$cM4.Badge -ceq 'h1' -and [string]$cM4.State -ceq 'SUPPORT SAIN' -and [string]$cM5.Line3 -ceq '' -and [string]$cM5.Badge -ceq '' -and -not ([string]$cM5.Sub).Contains('déconseillée') -and $cM5.SubInk.ToArgb() -ne (Get-QualInk 2).ToArgb())
+$m4b = ((Get-QualStateTitle @{ Kind = 'check'; Health = 1; CheckLvl = 2; Weak = 0; Count = 160 }) -ceq 'COPIE À VÉRIFIER' -and (Get-QualStateTitle @{ Kind = 'check'; Health = 2; CheckLvl = 3; Weak = 0; Count = 158 }) -ceq 'COPIE À REFAIRE' -and
+        (Get-QualStateTitle @{ Kind = 'check'; Health = 2; CheckLvl = 3; Weak = 0; Count = 0 }) -ceq 'Aucune piste analysable' -and (Get-QualStateTitle @{ Kind = 'check'; Health = 1; CheckLvl = 2; Weak = 3; Count = 160 }) -ceq '3 PISTE(S) FAIBLE(S)' -and
+        (Get-QualStateTitle @{ Kind = 'check'; Health = 0; CheckLvl = 0; Weak = 0; Count = 160 }) -ceq 'COPIE SAINE')
+Chk 'M4' ($m4a -and $m4b) "carte de la mesure jugee pour le lecteur cible : ligne « $(Get-Short $cM4.Line3 50) » en rouge, « … pistes propres, disquette déconseillée pour le lecteur cible » en orange, pastille ; mesure de toujours sans eux ($m4a) ; titre d etat d un controle : a verifier, a refaire, sans piste lisible, pistes faibles, copie saine ($m4b)"
 
 # ---------------------------------------------------------------- Q : equivalence avec la source d avant
 "--- Q : equivalence avec la 12.10 (-Before)"

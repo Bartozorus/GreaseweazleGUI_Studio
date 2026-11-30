@@ -1917,6 +1917,7 @@ function Update-TargetDriveUi {
     Set-TargetDriveLayout
     # 12.11 (L9) : libelle « Lecteur qui ecrit » du cadre 2, au-dessus de la liste (Update-WSourceLabel, 145)
     if ($lblWSource) { Update-WSourceLabel }
+    if ($chkAlTarget) { Update-AlTargetUi }               # 12.12 rc12 : case « Juger pour le lecteur cible » de l onglet Qualite (195)
 }
 
 function Set-TargetDriveFromUi {
@@ -1936,4 +1937,5 @@ function Set-TargetDriveFromUi {
     }
     Update-SlowUi
     Update-PrecompForImage $txtWFile.Text
+    if ($chkAlTarget) { Update-AlTargetUi }               # 12.12 rc12 : case « Juger pour le lecteur cible » de l onglet Qualite (195)
 }

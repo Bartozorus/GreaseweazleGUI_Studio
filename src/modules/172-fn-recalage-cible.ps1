@@ -523,6 +523,72 @@ function Get-TargetReadFamily($tracks) {
     return @{ Fam = $f; Cell = $c }
 }
 
+function Get-TargetMeasurePlan([string]$drive, $tracks, $brand = $null) {
+    # 12.12 rc12 (demande de l utilisateur du 30/11/2026 : un test de qualite a part, fait par le lecteur qui ecrit, ne
+    # tenait pas compte de la relecture par le lecteur cible) : mesure de l onglet Qualite par le lecteur $drive, jugee pour
+    # son lecteur cible (Get-TargetDrive, 140 : « La disquette sera lue par ») : asymetrie qu une ecriture lente de
+    # l application pour le lecteur cible, sans mesure de la disquette, montrerait aujourd hui au lecteur qui mesure. Memes
+    # fonctions et memes regles que l ecriture (Get-TargetTransferPlan, 140) : courbe propre du lecteur (Sp, par tete si
+    # elle est a jour) mise a l echelle par le facteur de la marque ($brand ; $null : derniere marque choisie, Get-DriveK ;
+    # sans mesure de la marque : 1), courbe croisee (X), recalage du lecteur cible (Get-TargetRecalPlan), regle unique
+    # (Get-TargetTransferSpec). Excess, par tete physique (courbe ecrite - D, ns par cylindre), et Gain (2 x pente de la
+    # marque, sinon le repli, Get-AsymExpGain), comme Rep.AsymExcess et Rep.AsymGain d une ecriture (Start-ImageWrite).
+    # Famille d apres la cellule mediane des pistes mesurees ($tracks : cle 'cylindre.tete' -> metriques,
+    # Get-TargetReadFamily). Rend @{ On ; Why ; Tgt ; Src ; Fam ; Cell ; Excess = @{ 0 ; 1 } ; Gain = @{ 0 ; 1 } ;
+    # K, KSrc = @{ 0 ; 1 } ; Brand ; Text (ligne de journal) }. On faux : aucun lecteur cible (Why vide), ou Why :
+    # disquette haute densite ou sans piste lisible, aucune courbe croisee, aucune courbe propre (une ecriture ecrirait la
+    # courbe croisee telle quelle, sans asymetrie attendue). Le facteur de la disquette mesuree n est pas connu : l avis
+    # en tient compte (Get-TargetMeasureWarn, 190)
+    $r = @{ On = $false; Why = ''; Tgt = ''; Src = $drive; Fam = ''; Cell = 0.0; Excess = @{}; Gain = @{}; K = @{ 0 = 1.0; 1 = 1.0 }; KSrc = @{ 0 = 'defaut'; 1 = 'defaut' }; Brand = ''; Text = '' }
+    $tgt = Get-TargetDrive $drive
+    if (-not $tgt) { return $r }
+    $r.Tgt = $tgt
+    $rf = Get-TargetReadFamily $tracks
+    $r.Fam = [string]$rf.Fam; $r.Cell = [double]$rf.Cell
+    if (@('std', 'long') -notcontains $r.Fam) {
+        $r.Why = if ($r.Fam) { (T "disquette haute densité (cellule médiane {0} ns) : la calibration croisée n'existe qu'en double densité") -f (Format-UiNum $r.Cell '0') } else { (T 'aucune piste lisible') }
+        return $r
+    }
+    $xc = @(Get-TargetCurves $r.Fam $true $drive $tgt)
+    if ($xc.Count -eq 0) { $r.Why = (T 'aucune courbe croisée {0} → {1} pour la famille {2}') -f "$drive", "$tgt", (Get-CalibFamilyName $r.Fam); return $r }
+    # Tableau protege par la virgule : pas de @() autour de l appel
+    $own = Get-DriveFamilyCurves $drive $r.Fam $true
+    if (@($own).Count -eq 0) { $r.Why = (T "aucune courbe du lecteur {0} pour la famille {1} : une écriture pour le lecteur {2} écrirait la courbe croisée telle quelle, sans asymétrie attendue") -f "$drive", (Get-CalibFamilyName $r.Fam), "$tgt"; return $r }
+    # Borne de la courbe ecrite : celle de Get-WriteFactorPlan (long track en reglage automatique : CalHardMaxNs)
+    $hard = [int]$script:CalHardNsUser; if ($hard -le 0) { $hard = [int]$script:CalHardNs }
+    if ([bool]$script:CalHardAuto -and $r.Fam -eq 'long') { $hard = [int]$script:CalHardMaxNs }
+    $br = if ($null -eq $brand) { [string]$script:LevelBrand } else { [string]$brand }
+    $r.Brand = $br
+    # Facteur de la disquette comme une ecriture « Ecrire sans mesure » (Get-WriteFactorPlan sans $next) : Get-DriveK de la
+    # marque, ramene a [0 ; ContentFMax] ; pente de la marque quand son facteur vient de l asymetrie
+    $wf = @{ Apply = $true; Hard = $hard; F0 = 1.0; F1 = 1.0; K = @{}; Src = @{}; SRel = @{ 0 = $null; 1 = $null } }
+    $st = @{}
+    foreach ($h in 0, 1) {
+        $dk = Get-DriveK $drive $r.Fam $h $br
+        $k = [double]$dk.K
+        $fv = [double](Limit-WriteFactor $k ([double]$script:ContentFMax)).F
+        if ($h -eq 0) { $wf.F0 = $fv } else { $wf.F1 = $fv }
+        $wf.K[$h] = $k; $wf.Src[$h] = [string]$dk.Src
+        $r.K[$h] = $k; $r.KSrc[$h] = [string]$dk.Src
+        if ([string]$dk.Src -eq 'lecteur' -and $null -ne $dk.SRel -and [double]$dk.SRel -gt 0) { $wf.SRel[$h] = [double]$dk.SRel }
+        $st[$h] = Get-WriteFactorSrcText $drive $r.Fam $h $k ([string]$dk.Src) $br
+    }
+    $rc = Get-TargetRecalPlan @{ Src = $drive; Tgt = $tgt; Fam = $r.Fam } $wf $xc $true
+    $ol = @($own)
+    foreach ($h in 0, 1) {
+        $base = [string]$ol[$(if ($h -eq 0) { 0 } else { $ol.Count - 1 })].Spec
+        $fv = if ($h -eq 0) { [double]$wf.F0 } else { [double]$wf.F1 }
+        $d = ConvertTo-ScaledSpec $base $fv $hard
+        $t = Get-TargetTransferSpec $d $base ([string]$xc[$(if ($h -eq 0) { 0 } else { $xc.Count - 1 })].Spec) 0 $hard ([double]$rc.O[$h]) $base $fv $hard
+        $r.Excess[$h] = @($t.Excess)
+        $r.Gain[$h] = [double](Get-AsymExpGain $(if ($null -ne $wf.SRel[$h]) { 2 * [double]$wf.SRel[$h] } else { [double]::NaN }))
+    }
+    $r.On = $true
+    $r.Text = (T "Mesure jugée pour une lecture par le lecteur cible {0} : asymétrie attendue d'une écriture lente de l'application pour lui, par le lecteur {1} et sans mesure de la disquette, marque « {2} » : tête 0 × {3} ({4}) ; tête 1 × {5} ({6}). Le facteur de la disquette mesurée n'est pas connu.") -f "$tgt", "$drive", (Format-ContentBrand $br), (Format-UiNum ([double]$wf.F0) '0.00'), "$($st[0])", (Format-UiNum ([double]$wf.F1) '0.00'), "$($st[1])"
+    if ($rc.Text) { $rt = [string]$rc.Text; $r.Text += ' ' + $rt.Substring(0, 1).ToUpper() + $rt.Substring(1) + '.' }
+    return $r
+}
+
 function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$drive, [string]$tgt, [string]$src = '') {
     # Relecture par le lecteur cible d une disquette ecrite pour lui, jugee par la regle R17 sans rien changer. $mem :
     # memoire de l ecriture (New-TargetWriteMemory) ; $tracks : cle 'cylindre.tete' -> metriques de la mesure (Get-TrackMetrics,

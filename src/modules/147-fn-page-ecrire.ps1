@@ -700,8 +700,8 @@ function Update-WrRunView {
     # ligne d information (rc11). Detail : texte de l onglet
     # Ecriture (ecriture, calibration, mesure, controle), repris des qu il change apres le lancement (Run.Text0 : texte
     # d avant ; l onglet n est pas affiche, la visibilite de ses controles ne se lit pas). Puis la barre (pendant
-    # l ecriture ou une calibration : WriteProg, Cal), la duree ecoulee, le bouton « Arreter » actif comme celui de la
-    # barre du bas ; hauteurs posees ici
+    # l ecriture ou une calibration : WriteProg, Cal), la duree ecoulee, le bouton « Arreter » (rc12 : actif aussi entre
+    # deux commandes gw tant que l operation continue, Invoke-WrStop) ; hauteurs posees ici
     $r = $script:WrRun
     $t0 = if ($r) { [string]$r.Text0 } else { '' }
     $t = if ([string]$lblWCal.Text -and [string]$lblWCal.Text -cne $t0) { [string]$lblWCal.Text } else { (T "Préparation de l'écriture…") }
@@ -731,8 +731,34 @@ function Update-WrRunView {
     if ($r) { $e = (T 'Écoulé : {0}') -f (Format-WrDuration ((Get-Date) - [datetime]$r.Start)); if ($lblWrRunTime.Text -cne $e) { $lblWrRunTime.Text = $e } }
     $pnlWrRun.Height = $lblWrRunTime.Top + 30
     $btnWrStop.Top = $pnlWrRun.Top + $pnlWrRun.Height + 12
-    $on = [bool]$btnStop.Enabled
+    $on = [bool]$btnStop.Enabled -or (@('', 'quality') -notcontains [string](Get-AppBusy))
     if ($btnWrStop.Enabled -ne $on) { $btnWrStop.Enabled = $on }
+}
+
+function Invoke-WrStop {
+    # rc12 (essai de l utilisateur du 30/11/2026 : « Arreter » de la page sans effet) : arret par le gestionnaire du bouton
+    # « Arreter » de la barre du bas ($btnStop, 540), le meme pour les deux boutons. Entre deux commandes gw, ce bouton est
+    # inactif (Set-Busy) alors que l operation continue (mesure, controle, sequence d etapes : Get-AppBusy) : il est active
+    # le temps du clic, puis remis inactif. Rien a arreter : rien
+    $was = [bool]$btnStop.Enabled
+    if (-not $was -and @('', 'quality') -contains [string](Get-AppBusy)) { return }
+    if (-not $was) { $btnStop.Enabled = $true }
+    try { $btnStop.PerformClick() } finally { if (-not $was) { $btnStop.Enabled = $false } }
+}
+
+function Test-WrRunShown {
+    # rc12 : la page « Ecrire » est affichee et montre une ecriture lancee d elle, pas encore finie (vue 'run') : la zone
+    # des pages reste active pendant les commandes gw (Set-Busy, 110 ; Update-PagesEnabled), pour son bouton « Arreter » et
+    # pour les couleurs des lignes du suivi (grisees par une zone inactive). Rien d autre n y est actif : section 1 inactive
+    # (Update-WrPage), choix et ecran de fin masques
+    return [bool]($tabWr -and [string]$script:WrView -eq 'run' -and $script:WrRun -and -not $script:WrRun.Done -and $tabs.SelectedTab -eq $tabWr)
+}
+
+function Update-PagesEnabled {
+    # rc12 : changement de page (gestionnaire de $tabs, 540) : zone des pages active au repos ; pendant une commande gw
+    # ($script:PagesBusy, Set-Busy), seulement sur la page « Ecrire » qui montre l ecriture en cours
+    $on = -not $script:PagesBusy -or (Test-WrRunShown)
+    if ($tabs.Enabled -ne $on) { $tabs.Enabled = $on }
 }
 
 function Show-WrResultView($res) {

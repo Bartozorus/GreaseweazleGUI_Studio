@@ -25,6 +25,9 @@ $Wt = Get-TestRoot $Wt
 #     d invalidation (image, date du fichier, format, lecteur et sa connexion, lecteur cible, listes, courbes, passes de
 #     reecriture, option avancee, courbe adaptee, controle impose) recalcule ; temps medians. U1 : avant l affichage de la
 #     fenetre (UiReady faux), aucun calcul.
+#  P9 12.12 rc12 : choix retenu « ecrire sans mesure » de la fenetre de la mesure sur l image (reglage measureAsk) :
+#     segment de la mesure « sans mesure de la disquette (choix retenu dans Parametres) », etape sans objet ; demander
+#     ou mesurer sans demander : mesure sur l image annoncee.
 #  P8 12.12 rc11 : segment du controle : texte du controle seul (TC) et passes de reecriture (Rep), pour les deux lignes
 #     de la page « Ecrire » ; la phrase de l onglet (T) les reprend.
 #  L  deux lecteurs enregistres sur A : la phrase change avec le lecteur et avec sa connexion ; le clic aussi.
@@ -832,6 +835,24 @@ foreach ($sc in @($scP1 + $scP2)) {
     }
 }
 Chk 'P8' ($p8n -gt 0 -and $p8r -gt 0 -and $p8.Count -eq 0) "segment du controle : texte du controle seul et passes de reecriture pour la page « Ecrire » : $p8n segment(s), dont $p8r avec passes ; ecarts : $(if ($p8.Count) { $p8 -join ' ; ' } else { 'aucun' })"
+# P9 (12.12 rc12) : choix retenu de la fenetre de la mesure sur l image (reglage measureAsk), scenario S02 (ecriture
+# lente, mesure sur l image) : « ecrire sans mesure » : segment de la mesure sans objet, qui dit pourquoi ; « demander » et
+# « mesurer sans demander » : mesure sur l image annoncee
+$p9 = [ordered]@{}
+$p9Want = (T 'sans mesure de la disquette ({0})') -f (T 'choix retenu dans Paramètres')
+$p9Mes = (T 'mesure de la disquette : {0}') -f (Get-SettingText 'levelBeforeWriteMode' 'content')
+foreach ($v in 'nomeasure', 'ask', 'measure') {
+    $script:P9Ask = $v
+    $sc = @{ Id = 'P9'; T = 'lente, mesure sur l image, choix retenu'; Img = $imAdf; Fmt = 'amiga.amigados'; Do = { Set-PlCurves 'motif'; $chkWSlow.Checked = $true; $chkWLevel.Checked = $true; Set-Setting 'measureAsk' $script:P9Ask } }
+    try {
+        $r = Invoke-PlScenario $sc 'image' $true
+        $seg = @(@($r.Plan.Segs) | Where-Object { [string]$_.K -ceq 'measure' })
+        $p9[$v] = if ($seg.Count -eq 1) { if ($v -ceq 'nomeasure') { [bool]$seg[0].Skip -and [string]$seg[0].T -ceq $p9Want } else { -not $seg[0].Skip -and ([string]$seg[0].T).StartsWith($p9Mes) } } else { $false }
+    } catch { $p9["$v : $($_.Exception.Message)"] = $false }
+}
+Set-Setting 'measureAsk' 'ask'
+$p9Bad = @($p9.Keys | Where-Object { -not $p9[$_] })
+Chk 'P9' ($p9Bad.Count -eq 0) "segment de la mesure selon le choix retenu de sa fenetre (nomeasure : « $p9Want », sans objet ; ask, measure : « $p9Mes… ») ; ecarts : $(if ($p9Bad.Count) { $p9Bad -join ', ' } else { 'aucun' })"
 if ($Before) {
     $ra = $res['avant-fr']
     $eb = @()

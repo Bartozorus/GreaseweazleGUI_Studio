@@ -2429,6 +2429,28 @@ $script:I18n['Calibration du lecteur non faite.'] = 'Drive calibration not done.
 $script:I18n['Mesure de la disquette non faite.'] = 'Disk measurement not done.'
 $script:I18n['Disquette mesurée : facteur mesuré sur cette disquette.'] = 'Disk measured: factor measured on this disk.'
 $script:I18n['Disquette mesurée : tête 0 {0} ; tête 1 {1}.'] = 'Disk measured: head 0 {0}; head 1 {1}.'
+$script:I18n['Mesure de la disquette avant une écriture soignée'] = 'Disk measurement before a careful write'
+$script:I18n["Fenêtre qui demande la marque de la disquette et s'il faut la mesurer avant d'écrire. Sans cette fenêtre, la marque est celle choisie dans la page « Écrire »."] = 'Window that asks for the disk brand and whether to measure the disk before writing. Without this window, the brand is the one chosen on the Write page.'
+$script:I18n['Demander à chaque fois'] = 'Ask every time'
+$script:I18n['Mesurer la disquette, sans demander'] = 'Measure the disk, without asking'
+$script:I18n['Écrire sans mesure, sans demander'] = 'Write without measuring, without asking'
+$script:I18n['Retenir ce choix et ne plus afficher cette fenêtre (modifiable dans Paramètres)'] = 'Remember this choice and do not show this window again (can be changed in Settings)'
+$script:I18n['Mesure de la disquette : fenêtre non affichée, choix retenu dans Paramètres : « {0} », marque « {1} ».'] = 'Disk measurement: window not shown, choice remembered in Settings: "{0}", brand "{1}".'
+$script:I18n["Mesure de la disquette : choix retenu, « {0} » ; cette fenêtre ne s'affichera plus. Pour la retrouver : page « Paramètres », « Mesure de la disquette avant une écriture soignée »."] = 'Disk measurement: choice remembered, "{0}"; this window will not be shown again. To get it back: Settings page, "Disk measurement before a careful write".'
+$script:I18n['choix retenu dans Paramètres'] = 'choice remembered in Settings'
+$script:I18n["disquette haute densité (cellule médiane {0} ns) : la calibration croisée n'existe qu'en double densité"] = 'high-density disk (median cell {0} ns): cross calibration only exists for double density'
+$script:I18n['aucune piste lisible'] = 'no readable track'
+$script:I18n['aucune courbe croisée {0} → {1} pour la famille {2}'] = 'no cross curve {0} → {1} for the {2} family'
+$script:I18n['aucune courbe du lecteur {0} pour la famille {1} : une écriture pour le lecteur {2} écrirait la courbe croisée telle quelle, sans asymétrie attendue'] = 'no curve of drive {0} for the {1} family: a write for drive {2} would write the cross curve as is, with no expected asymmetry'
+$script:I18n["Mesure jugée pour une lecture par le lecteur cible {0} : asymétrie attendue d'une écriture lente de l'application pour lui, par le lecteur {1} et sans mesure de la disquette, marque « {2} » : tête 0 × {3} ({4}) ; tête 1 × {5} ({6}). Le facteur de la disquette mesurée n'est pas connu."] = 'Measurement judged for reading by target drive {0}: asymmetry expected from a slow write by the application for it, by drive {1} and without measuring the disk, brand "{2}": head 0 × {3} ({4}); head 1 × {5} ({6}). The factor of the measured disk is not known.'
+$script:I18n['Mesure : jugement pour le lecteur cible {0} impossible : {1} ; mesure jugée pour le lecteur {2}.'] = 'Measurement: judgement for target drive {0} impossible: {1}; measurement judged for drive {2}.'
+$script:I18n[" ; pour le lecteur cible {0} : {1} piste(s) saine(s) comptent des erreurs : {2}  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas"] = '; for target drive {0}: {1} healthy track(s) count errors: {2}  ->  prefer another disk for a drive the application will not read back'
+$script:I18n[', disquette déconseillée pour le lecteur cible'] = ', disk not advised for the target drive'
+$script:I18n['COPIE À VÉRIFIER'] = 'COPY TO CHECK'
+$script:I18n['COPIE À REFAIRE'] = 'COPY TO REDO'
+$script:I18n['Juger pour le lecteur cible'] = 'Judge for the target drive'
+$script:I18n["Juge la mesure pour une lecture par le lecteur {0}, lecteur cible des écritures du lecteur {1} (« La disquette sera lue par », page « Écrire ») : l'asymétrie relue est comparée à celle qu'une écriture lente de l'application pour le lecteur {0} montrerait au lecteur {1}, sans mesure de la disquette (facteur de la marque choisie dans la page « Écrire », sinon 1), et les pistes saines où le lecteur {1} compte des erreurs sont signalées. Le facteur de la disquette mesurée n'étant pas connu, la lecture par le lecteur {0} n'est pas prédite."] = 'Judges the measurement for reading by drive {0}, target drive of the writes of drive {1} ("The disk will be read by", Write page): the asymmetry read back is compared with the one a slow write by the application for drive {0} would show drive {1}, without measuring the disk (factor of the brand chosen on the Write page, otherwise 1), and healthy tracks where drive {1} counts errors are reported. As the factor of the measured disk is not known, reading by drive {0} is not predicted.'
+$script:I18n['Décochée : mesure jugée pour le lecteur {0} lui-même. Inactive en mode réglage du lecteur. Prise en compte à la prochaine mesure.'] = 'Unchecked: measurement judged for drive {0} itself. Inactive in drive adjustment mode. Applies to the next measurement.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -4353,12 +4375,14 @@ $script:ConfirmDlg     = $null   # 12.8 (D3) : bouton principal de la fenetre fr
 # 12.8 (S3) : reponse de la derniere fenetre frmConfirm ('go', 'alt' : second bouton, 'close'), texte de sa liste de marque
 $script:ConfirmChoice  = ''
 $script:ConfirmComboText = $null
+$script:ConfirmRemember = $false   # 12.12 rc12 : case « Retenir ce choix » de la derniere fenetre frmConfirm cochee (bouton principal ou second)
 
 # Chaine d etapes (convert -> read -> compare, ou read -> analyse d alignement) executee par le timer
 $script:Chain = New-Object System.Collections.Generic.Queue[scriptblock]
 $script:AlignLoop   = $false
 $script:AlignNextAt = $null
 $script:QualPauseBar = $false    # 12.8 (lot 5, D20) : barre de boutons dans l etat « pause d une mesure continue » (Set-Busy)
+$script:PagesBusy = $false       # 12.12 rc12 : commande gw en cours pour la zone des pages (Set-Busy, Update-PagesEnabled)
 $script:AlignBest   = @{}
 $script:AlignPrev   = $null
 $script:AlignTmp    = $null
@@ -4619,6 +4643,11 @@ $script:SettingDefs = [ordered]@{
     # Ecriture, dans l ordre de ses elements. 12.8.1 (spec-1281 § A.1) : mesure sur l image a ecrire ('content', nouveau
     # defaut) en tete de liste ; une configuration 12.8 a 'quick' passe a 'content' une fois (Update-LegacyLevelMode)
     levelBeforeWriteMode = @{ Sec = 'write'; Key = 'levelBeforeWriteMode'; Type = 'enum'; Def = 'content'; Codes = @('content', 'quick', 'complete') }
+    # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : fenetre « Mesure de la disquette » avant une ecriture lente
+    # (Start-ContentMeasure, 276) : la montrer ('ask'), ou appliquer sans elle le choix retenu, mesurer ('measure') ou ecrire
+    # sans mesure ('nomeasure'), avec la marque de la page « Ecrire » ; liste de la page « Parametres » (540) et case
+    # « Retenir ce choix » de la fenetre. Cle neuve write.measureAsk, ignoree par une version precedente
+    measureAsk         = @{ Sec = 'write';   Key = 'measureAsk';         Type = 'enum';   Def = 'ask';    Codes = @('ask', 'measure', 'nomeasure') }
     # 12.8.1 (spec-1281 § A.4) : niveaux moyen et bas de la mesure sur l image (k x courbe du lecteur, le haut vaut 1),
     # dans la configuration seulement ; controles ensemble au chargement (Test-ContentLevelSettings : bas <= moyen - 0,2)
     contentKMid        = @{ Sec = 'write';   Key = 'contentKMid';        Type = 'double'; Def = 0.6;      Min = 0.3; Max = 0.8; Var = 'ContentKMid' }
@@ -4636,6 +4665,9 @@ $script:SettingDefs = [ordered]@{
     curveTrend         = @{ Sec = 'ui';      Key = 'curveTrend';         Type = 'bool';   Def = $true }
     alignPreset        = @{ Sec = 'align';   Key = 'presetCode';         Type = 'enum';   Def = 'std';    Codes = @('quick', 'std', 'full', 'custom'); LegacyKey = 'preset'; Text = $true
                             Legacy = @{ 'Rapide (5 cylindres)' = 'quick'; 'Quick (5 cylinders)' = 'quick'; 'Standard (0-70 pas 10)' = 'std'; 'Standard (0-70 by 10)' = 'std'; 'Complet (0-79)' = 'full'; 'Full (0-79)' = 'full'; 'Personnalisé' = 'custom'; 'Custom' = 'custom' } }
+    # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : mesure de l onglet Qualite jugee pour le lecteur cible du
+    # lecteur qui mesure (case chkAlTarget, 530 ; Get-TargetMeasurePlan, 172), cochee par defaut. Cle neuve align.targetJudge
+    alTargetJudge      = @{ Sec = 'align';   Key = 'targetJudge';        Type = 'bool';   Def = $true }
     jitterOk           = @{ Sec = 'quality'; Key = 'jitterOk';           Type = 'int';    Def = $script:JitterStdOk;    Min = 30; Max = 300; Var = 'JitterOk' }
     jitterWatch        = @{ Sec = 'quality'; Key = 'jitterWatch';        Type = 'int';    Def = $script:JitterStdWatch; Min = 40; Max = 600; Var = 'JitterWatch' }
     cleanPasses        = @{ Sec = 'tools';   Key = 'passes';             Type = 'int';    Def = 3;        Min = 1; Max = 20 }
@@ -5311,7 +5343,7 @@ function Get-ConfirmShort([string]$heading, [string]$text, [int]$max = 100) {
     return $q
 }
 
-function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null) {
+function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '') {
     # 12.8 (S3) : AltText : second bouton d action (btnConfirmAlt), a gauche du bouton principal, soumis a la meme case ;
     # Combo = @{ Label ; Items ; Text ; Tip ; Map } : liste modifiable sous la case (cmbConfirmCombo, marque de la disquette).
     # Reponse dans $script:ConfirmChoice ('go', 'alt', 'close') et texte de la liste dans $script:ConfirmComboText ; la
@@ -5395,6 +5427,17 @@ function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [strin
         if ($Combo.Tip -and $tip) { $tip.SetToolTip($cmb, [string]$Combo.Tip) }
         $y = $cmb.Bottom + 12
     }
+    # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : case « Retenir ce choix » (chkConfirmRemember), sous la liste,
+    # sans effet sur les boutons ; cochee, $script:ConfirmRemember vaut vrai apres le bouton principal ou le second
+    $rem = $null
+    if ($Remember) {
+        $rem = New-Object System.Windows.Forms.CheckBox
+        $rem.Name = 'chkConfirmRemember'; $rem.Text = $Remember; $rem.UseMnemonic = $false; $rem.Font = $dlg.Font
+        $rem.CheckAlign = 'TopLeft'; $rem.TextAlign = 'TopLeft'
+        $hR = [System.Windows.Forms.TextRenderer]::MeasureText($Remember, $dlg.Font, (New-Object System.Drawing.Size(($W - 24), 10000)), $tf).Height
+        $rem.Location = New-Object System.Drawing.Point(16, $y); $rem.Size = New-Object System.Drawing.Size($W, ($hR + 6))
+        $y = $rem.Bottom + 12
+    }
     # Boutons en bas a droite : action principale avec glyphe, puis Fermer (110 px, CancelButton)
     $btnGo = New-Object System.Windows.Forms.Button
     $btnGo.Name = 'btnConfirmGo'; $btnGo.Text = $GoText; $btnGo.DialogResult = [System.Windows.Forms.DialogResult]::OK
@@ -5420,19 +5463,21 @@ function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [strin
     $dlg.Controls.Add($pnl); if ($chk) { $dlg.Controls.Add($chk) }; $dlg.Controls.AddRange(@($btnGo, $btnCl))
     if ($btnAlt) { $dlg.Controls.Add($btnAlt) }
     if ($cmb) { $dlg.Controls.Add($lblCmb); $dlg.Controls.Add($cmb) }
+    if ($rem) { $dlg.Controls.Add($rem) }
     [void](Set-CleanDlgFit $dlg ([System.Windows.Forms.Screen]::FromControl($form).WorkingArea))
     $prev = $script:ConfirmDlg
     $script:ConfirmDlg = @{ Go = $btnGo; Glyph = $GoGlyph; GoStyle = ''; Alt = $btnAlt }
     Set-ConfirmGo (-not $chk)
     if ($chk) { $chk.Add_CheckedChanged({ Set-ConfirmGo $this.Checked; if ($script:ConfirmDlg.Alt) { $script:ConfirmDlg.Alt.Enabled = $this.Checked } }); $dlg.ActiveControl = $chk }
     else { $dlg.ActiveControl = $btnCl }
-    $script:ConfirmChoice = 'close'; $script:ConfirmComboText = $null
+    $script:ConfirmChoice = 'close'; $script:ConfirmComboText = $null; $script:ConfirmRemember = $false
     try {
         $dr = if ($form.Visible) { $dlg.ShowDialog($form) } else { $dlg.ShowDialog() }
         $ok = [bool]($dr -eq [System.Windows.Forms.DialogResult]::OK -and (-not $chk -or $chk.Checked))
         $alt = [bool]($btnAlt -and $dr -eq [System.Windows.Forms.DialogResult]::Retry -and (-not $chk -or $chk.Checked))
         $script:ConfirmChoice = if ($ok) { 'go' } elseif ($alt) { 'alt' } else { 'close' }
         if ($cmb) { $script:ConfirmComboText = [string]$cmb.Text }
+        $script:ConfirmRemember = [bool]($rem -and $rem.Checked -and ($ok -or $alt))
         $ans = if ($ok) { (T 'confirmée') } elseif ($alt) { (T 'autre choix : « {0} »') -f "$AltText" } else { (T 'refusée (Fermer)') }
         Append-Log ((T "Confirmation : {0} : {1}") -f (Get-ConfirmShort $Heading $Text), $ans)
         return $ok
@@ -5642,7 +5687,12 @@ function Set-Busy([bool]$busy) {
     # minuteur principal rappelle Set-Busy quand Get-AppBusy ne correspond plus a $script:QualPauseBar
     $loop = (-not $busy) -and (Get-AppBusy) -eq 'quality'
     $script:QualPauseBar = $loop
-    $tabs.Enabled = -not $busy
+    # 12.12 rc12 (essai de l utilisateur du 30/11/2026 : « Arreter » de la page « Ecrire » sans effet, lignes de son suivi
+    # grisees pendant chaque commande gw) : zone des pages gardee active quand la page « Ecrire » montre l ecriture en
+    # cours (Test-WrRunShown, 147 : seul son bouton « Arreter » y est actif) ; $script:PagesBusy : etat repris a chaque
+    # changement de page (Update-PagesEnabled)
+    $script:PagesBusy = $busy
+    $tabs.Enabled = -not $busy -or [bool](Test-WrRunShown)
     $btnStop.Enabled = $busy -or $loop
     $btnCfgSave.Enabled = -not $busy -and -not $script:Restore
     $btnCfgReset.Enabled = -not $busy -and -not $script:Restore -and -not $loop
@@ -15079,6 +15129,7 @@ function Update-TargetDriveUi {
     Set-TargetDriveLayout
     # 12.11 (L9) : libelle « Lecteur qui ecrit » du cadre 2, au-dessus de la liste (Update-WSourceLabel, 145)
     if ($lblWSource) { Update-WSourceLabel }
+    if ($chkAlTarget) { Update-AlTargetUi }               # 12.12 rc12 : case « Juger pour le lecteur cible » de l onglet Qualite (195)
 }
 
 function Set-TargetDriveFromUi {
@@ -15098,6 +15149,7 @@ function Set-TargetDriveFromUi {
     }
     Update-SlowUi
     Update-PrecompForImage $txtWFile.Text
+    if ($chkAlTarget) { Update-AlTargetUi }               # 12.12 rc12 : case « Juger pour le lecteur cible » de l onglet Qualite (195)
 }
 # ============================== FONCTIONS : ONGLET ECRITURE ====================
 # 12.11 (L9) : onglet Ecriture en trois etapes (cadre « 1. Image a ecrire », cadre « 2. Disquette et lecteur », bouton
@@ -15274,6 +15326,8 @@ function Get-WritePlan {
     elseif ($sk -eq 'face') { $nw = (T 'image à une seule face') }
     elseif (-not $sk -and $lp) {
         if ($lp.Kind -eq 'none') { $nw = [string]$lp.Why }
+        # 12.12 rc12 : mesure sur l image remplacee par le choix retenu « ecrire sans mesure » (reglage measureAsk, 276)
+        elseif ([string]$lp.Kind -eq 'content' -and [string](Get-Setting 'measureAsk') -ceq 'nomeasure') { $nw = (T 'choix retenu dans Paramètres') }
         else {
             $kt = Get-SettingText 'levelBeforeWriteMode' ([string]$lp.Kind)
             if ($lp.Cm -and $lp.Kind -ne 'content') {
@@ -15380,7 +15434,7 @@ function Get-WritePlanSig {
     $parts = @([string]$script:Lang, $img, $fi, [string]$cmbWFmt.Text, [string]$cmbDrive.Text, (Get-DriveLabel ([string]$cmbDrive.Text)), (Get-TargetDrive),
                "$($chkWSlow.Checked)|$($chkWPreErase.Checked)|$($chkWEraseEmpty.Checked)|$($chkWPostCheck.Checked)|$($numWRepair.Value)|$($chkWLevel.Checked)|$($cmbWCalMode.SelectedIndex)",
                "$($cmbWProfile.SelectedIndex)|$($chkWPrecomp.Checked)|$($chkWHard.Checked)|$($chkWTG43.Checked)", [string]$txtWPrecomp.Text, [string]$txtWPrecomp1.Text, [string]$txtWTracks.Text, [string]$cmbWDensel.Text,
-               [string](Get-Setting 'calMode'), [string](Get-Setting 'levelBeforeWriteMode'), (@(Get-WriteAdvChanges) -join '|'),
+               [string](Get-Setting 'calMode'), [string](Get-Setting 'levelBeforeWriteMode'), [string](Get-Setting 'measureAsk'), (@(Get-WriteAdvChanges) -join '|'),
                $rs, "$($script:ScpStatsOk)|$($script:CalHardNsUser)", $cv.ToString(), $ls, [string]$script:LevelBrand, $km.ToString())
     return ($parts -join "`n")
 }
@@ -16331,8 +16385,8 @@ function Update-WrRunView {
     # ligne d information (rc11). Detail : texte de l onglet
     # Ecriture (ecriture, calibration, mesure, controle), repris des qu il change apres le lancement (Run.Text0 : texte
     # d avant ; l onglet n est pas affiche, la visibilite de ses controles ne se lit pas). Puis la barre (pendant
-    # l ecriture ou une calibration : WriteProg, Cal), la duree ecoulee, le bouton « Arreter » actif comme celui de la
-    # barre du bas ; hauteurs posees ici
+    # l ecriture ou une calibration : WriteProg, Cal), la duree ecoulee, le bouton « Arreter » (rc12 : actif aussi entre
+    # deux commandes gw tant que l operation continue, Invoke-WrStop) ; hauteurs posees ici
     $r = $script:WrRun
     $t0 = if ($r) { [string]$r.Text0 } else { '' }
     $t = if ([string]$lblWCal.Text -and [string]$lblWCal.Text -cne $t0) { [string]$lblWCal.Text } else { (T "Préparation de l'écriture…") }
@@ -16362,8 +16416,34 @@ function Update-WrRunView {
     if ($r) { $e = (T 'Écoulé : {0}') -f (Format-WrDuration ((Get-Date) - [datetime]$r.Start)); if ($lblWrRunTime.Text -cne $e) { $lblWrRunTime.Text = $e } }
     $pnlWrRun.Height = $lblWrRunTime.Top + 30
     $btnWrStop.Top = $pnlWrRun.Top + $pnlWrRun.Height + 12
-    $on = [bool]$btnStop.Enabled
+    $on = [bool]$btnStop.Enabled -or (@('', 'quality') -notcontains [string](Get-AppBusy))
     if ($btnWrStop.Enabled -ne $on) { $btnWrStop.Enabled = $on }
+}
+
+function Invoke-WrStop {
+    # rc12 (essai de l utilisateur du 30/11/2026 : « Arreter » de la page sans effet) : arret par le gestionnaire du bouton
+    # « Arreter » de la barre du bas ($btnStop, 540), le meme pour les deux boutons. Entre deux commandes gw, ce bouton est
+    # inactif (Set-Busy) alors que l operation continue (mesure, controle, sequence d etapes : Get-AppBusy) : il est active
+    # le temps du clic, puis remis inactif. Rien a arreter : rien
+    $was = [bool]$btnStop.Enabled
+    if (-not $was -and @('', 'quality') -contains [string](Get-AppBusy)) { return }
+    if (-not $was) { $btnStop.Enabled = $true }
+    try { $btnStop.PerformClick() } finally { if (-not $was) { $btnStop.Enabled = $false } }
+}
+
+function Test-WrRunShown {
+    # rc12 : la page « Ecrire » est affichee et montre une ecriture lancee d elle, pas encore finie (vue 'run') : la zone
+    # des pages reste active pendant les commandes gw (Set-Busy, 110 ; Update-PagesEnabled), pour son bouton « Arreter » et
+    # pour les couleurs des lignes du suivi (grisees par une zone inactive). Rien d autre n y est actif : section 1 inactive
+    # (Update-WrPage), choix et ecran de fin masques
+    return [bool]($tabWr -and [string]$script:WrView -eq 'run' -and $script:WrRun -and -not $script:WrRun.Done -and $tabs.SelectedTab -eq $tabWr)
+}
+
+function Update-PagesEnabled {
+    # rc12 : changement de page (gestionnaire de $tabs, 540) : zone des pages active au repos ; pendant une commande gw
+    # ($script:PagesBusy, Set-Busy), seulement sur la page « Ecrire » qui montre l ecriture en cours
+    $on = -not $script:PagesBusy -or (Test-WrRunShown)
+    if ($tabs.Enabled -ne $on) { $tabs.Enabled = $on }
 }
 
 function Show-WrResultView($res) {
@@ -18738,10 +18818,14 @@ function Get-CheckTrackMap($rep) {
     # cle 'cylindre.tete' -> 'skip' (non comptee : non reproductible ou deja critique dans la source, zone instable non
     # jugee), 'bad' (rc10 : illisible, ou contenu different de l image), 'weak' (critique, ou encore faible a la fin :
     # Rep.Weak, comme le verdict), 'watch' (a surveiller), 'rew' (reecrite par le controle, saine a sa derniere mesure),
-    # 'ok'. Derniere mesure de chaque piste (Rep.State), comme le tableau
+    # 'ok'. Derniere mesure de chaque piste (Rep.State), comme le tableau. rc12 (essai de l utilisateur du 30/11/2026 :
+    # piste verte sur la carte, le verdict la disant encore en erreur) : piste d une ecriture pour un lecteur cible qui
+    # compte encore des erreurs apres les passes de reecriture (Rep.StrictLeft, critere renforce) : a surveiller, comme
+    # le verdict (Get-TargetStrictText)
     $m = @{}
     if (-not $rep -or -not $rep.State) { return $m }
     $wk = @{}; foreach ($k in @($rep.Weak)) { if ($k) { $wk[[string]$k] = $true } }
+    $sl = @{}; if ([int]$rep.Round -gt 0) { foreach ($k in @($rep.StrictLeft)) { if ($k) { $sl[[string]$k] = $true } } }
     foreach ($k in @($rep.State.Keys)) {
         $s = $rep.State[$k]
         if (-not $s) { continue }
@@ -18749,7 +18833,7 @@ function Get-CheckTrackMap($rep) {
         if ($ign -or ($s.Unjudged -and -not $s.Bad -and [int]$s.Level -lt 1)) { $m[[string]$k] = 'skip' }
         elseif ($s.Bad -or [string]$s.Content -ceq 'diff') { $m[[string]$k] = 'bad' }
         elseif ([int]$s.Level -ge 2 -or $wk.ContainsKey([string]$k)) { $m[[string]$k] = 'weak' }
-        elseif ([int]$s.Level -eq 1) { $m[[string]$k] = 'watch' }
+        elseif ([int]$s.Level -eq 1 -or $sl.ContainsKey([string]$k)) { $m[[string]$k] = 'watch' }
         elseif ($rep.Rewrites -and $rep.Rewrites.ContainsKey($k)) { $m[[string]$k] = 'rew' }
         else { $m[[string]$k] = 'ok' }
     }
@@ -19337,6 +19421,72 @@ function Get-TargetReadFamily($tracks) {
     $c = [double](Get-Median $cs)
     $f = if ($c -lt 1500) { 'hd' } elseif ($c -lt [double]$script:PrecompThresholdNs) { 'long' } else { 'std' }
     return @{ Fam = $f; Cell = $c }
+}
+
+function Get-TargetMeasurePlan([string]$drive, $tracks, $brand = $null) {
+    # 12.12 rc12 (demande de l utilisateur du 30/11/2026 : un test de qualite a part, fait par le lecteur qui ecrit, ne
+    # tenait pas compte de la relecture par le lecteur cible) : mesure de l onglet Qualite par le lecteur $drive, jugee pour
+    # son lecteur cible (Get-TargetDrive, 140 : « La disquette sera lue par ») : asymetrie qu une ecriture lente de
+    # l application pour le lecteur cible, sans mesure de la disquette, montrerait aujourd hui au lecteur qui mesure. Memes
+    # fonctions et memes regles que l ecriture (Get-TargetTransferPlan, 140) : courbe propre du lecteur (Sp, par tete si
+    # elle est a jour) mise a l echelle par le facteur de la marque ($brand ; $null : derniere marque choisie, Get-DriveK ;
+    # sans mesure de la marque : 1), courbe croisee (X), recalage du lecteur cible (Get-TargetRecalPlan), regle unique
+    # (Get-TargetTransferSpec). Excess, par tete physique (courbe ecrite - D, ns par cylindre), et Gain (2 x pente de la
+    # marque, sinon le repli, Get-AsymExpGain), comme Rep.AsymExcess et Rep.AsymGain d une ecriture (Start-ImageWrite).
+    # Famille d apres la cellule mediane des pistes mesurees ($tracks : cle 'cylindre.tete' -> metriques,
+    # Get-TargetReadFamily). Rend @{ On ; Why ; Tgt ; Src ; Fam ; Cell ; Excess = @{ 0 ; 1 } ; Gain = @{ 0 ; 1 } ;
+    # K, KSrc = @{ 0 ; 1 } ; Brand ; Text (ligne de journal) }. On faux : aucun lecteur cible (Why vide), ou Why :
+    # disquette haute densite ou sans piste lisible, aucune courbe croisee, aucune courbe propre (une ecriture ecrirait la
+    # courbe croisee telle quelle, sans asymetrie attendue). Le facteur de la disquette mesuree n est pas connu : l avis
+    # en tient compte (Get-TargetMeasureWarn, 190)
+    $r = @{ On = $false; Why = ''; Tgt = ''; Src = $drive; Fam = ''; Cell = 0.0; Excess = @{}; Gain = @{}; K = @{ 0 = 1.0; 1 = 1.0 }; KSrc = @{ 0 = 'defaut'; 1 = 'defaut' }; Brand = ''; Text = '' }
+    $tgt = Get-TargetDrive $drive
+    if (-not $tgt) { return $r }
+    $r.Tgt = $tgt
+    $rf = Get-TargetReadFamily $tracks
+    $r.Fam = [string]$rf.Fam; $r.Cell = [double]$rf.Cell
+    if (@('std', 'long') -notcontains $r.Fam) {
+        $r.Why = if ($r.Fam) { (T "disquette haute densité (cellule médiane {0} ns) : la calibration croisée n'existe qu'en double densité") -f (Format-UiNum $r.Cell '0') } else { (T 'aucune piste lisible') }
+        return $r
+    }
+    $xc = @(Get-TargetCurves $r.Fam $true $drive $tgt)
+    if ($xc.Count -eq 0) { $r.Why = (T 'aucune courbe croisée {0} → {1} pour la famille {2}') -f "$drive", "$tgt", (Get-CalibFamilyName $r.Fam); return $r }
+    # Tableau protege par la virgule : pas de @() autour de l appel
+    $own = Get-DriveFamilyCurves $drive $r.Fam $true
+    if (@($own).Count -eq 0) { $r.Why = (T "aucune courbe du lecteur {0} pour la famille {1} : une écriture pour le lecteur {2} écrirait la courbe croisée telle quelle, sans asymétrie attendue") -f "$drive", (Get-CalibFamilyName $r.Fam), "$tgt"; return $r }
+    # Borne de la courbe ecrite : celle de Get-WriteFactorPlan (long track en reglage automatique : CalHardMaxNs)
+    $hard = [int]$script:CalHardNsUser; if ($hard -le 0) { $hard = [int]$script:CalHardNs }
+    if ([bool]$script:CalHardAuto -and $r.Fam -eq 'long') { $hard = [int]$script:CalHardMaxNs }
+    $br = if ($null -eq $brand) { [string]$script:LevelBrand } else { [string]$brand }
+    $r.Brand = $br
+    # Facteur de la disquette comme une ecriture « Ecrire sans mesure » (Get-WriteFactorPlan sans $next) : Get-DriveK de la
+    # marque, ramene a [0 ; ContentFMax] ; pente de la marque quand son facteur vient de l asymetrie
+    $wf = @{ Apply = $true; Hard = $hard; F0 = 1.0; F1 = 1.0; K = @{}; Src = @{}; SRel = @{ 0 = $null; 1 = $null } }
+    $st = @{}
+    foreach ($h in 0, 1) {
+        $dk = Get-DriveK $drive $r.Fam $h $br
+        $k = [double]$dk.K
+        $fv = [double](Limit-WriteFactor $k ([double]$script:ContentFMax)).F
+        if ($h -eq 0) { $wf.F0 = $fv } else { $wf.F1 = $fv }
+        $wf.K[$h] = $k; $wf.Src[$h] = [string]$dk.Src
+        $r.K[$h] = $k; $r.KSrc[$h] = [string]$dk.Src
+        if ([string]$dk.Src -eq 'lecteur' -and $null -ne $dk.SRel -and [double]$dk.SRel -gt 0) { $wf.SRel[$h] = [double]$dk.SRel }
+        $st[$h] = Get-WriteFactorSrcText $drive $r.Fam $h $k ([string]$dk.Src) $br
+    }
+    $rc = Get-TargetRecalPlan @{ Src = $drive; Tgt = $tgt; Fam = $r.Fam } $wf $xc $true
+    $ol = @($own)
+    foreach ($h in 0, 1) {
+        $base = [string]$ol[$(if ($h -eq 0) { 0 } else { $ol.Count - 1 })].Spec
+        $fv = if ($h -eq 0) { [double]$wf.F0 } else { [double]$wf.F1 }
+        $d = ConvertTo-ScaledSpec $base $fv $hard
+        $t = Get-TargetTransferSpec $d $base ([string]$xc[$(if ($h -eq 0) { 0 } else { $xc.Count - 1 })].Spec) 0 $hard ([double]$rc.O[$h]) $base $fv $hard
+        $r.Excess[$h] = @($t.Excess)
+        $r.Gain[$h] = [double](Get-AsymExpGain $(if ($null -ne $wf.SRel[$h]) { 2 * [double]$wf.SRel[$h] } else { [double]::NaN }))
+    }
+    $r.On = $true
+    $r.Text = (T "Mesure jugée pour une lecture par le lecteur cible {0} : asymétrie attendue d'une écriture lente de l'application pour lui, par le lecteur {1} et sans mesure de la disquette, marque « {2} » : tête 0 × {3} ({4}) ; tête 1 × {5} ({6}). Le facteur de la disquette mesurée n'est pas connu.") -f "$tgt", "$drive", (Format-ContentBrand $br), (Format-UiNum ([double]$wf.F0) '0.00'), "$($st[0])", (Format-UiNum ([double]$wf.F1) '0.00'), "$($st[1])"
+    if ($rc.Text) { $rt = [string]$rc.Text; $r.Text += ' ' + $rt.Substring(0, 1).ToUpper() + $rt.Substring(1) + '.' }
+    return $r
 }
 
 function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$drive, [string]$tgt, [string]$src = '') {
@@ -21463,6 +21613,55 @@ function Set-TrackAsymExpected($m, [double]$excessNs, [double]$gain = [double]::
     $m.Score = Get-TrackScore $m
 }
 
+function Set-TargetMeasureExpected($plan, $tracks) {
+    # 12.12 rc12 : mesure de l onglet Qualite jugee pour le lecteur cible (Get-TargetMeasurePlan, 172) : chaque piste
+    # lisible recoit l asymetrie attendue de sa tete et de son cylindre (Excess, Gain ; au-dela du tableau : sa derniere
+    # valeur, les profils y sont constants) et sa tete (AsymHead), comme au controle d une ecriture pour un lecteur cible
+    # (Show-WriteCheckTable, 170) : le score et la couleur de la case « Asym. » jugent l ecart a l attendu ; l etat de la
+    # piste ne change pas. $tracks : cle 'cylindre.tete' -> metriques (Get-TrackMetrics). Rend le nombre de pistes qui la
+    # portent
+    if (-not $plan -or -not $plan.On -or -not $tracks) { return 0 }
+    $n = 0
+    foreach ($k in @($tracks.Keys)) {
+        $m = $tracks[$k]
+        $p = @(([string]$k) -split '\.')
+        if (-not $m -or $m.Bad -or $p.Count -ne 2) { continue }
+        $h = [int]$p[1]
+        $ex = $plan.Excess[$h]
+        if ($null -eq $ex) { continue }
+        $ex = @($ex)
+        if ($ex.Count -eq 0) { continue }
+        Set-TrackAsymExpected $m ([double]$ex[[math]::Min([int]$p[0], $ex.Count - 1)]) ([double]$plan.Gain[$h])
+        if ($null -ne $m.AsymExp) { $m.AsymHead = "$h"; $n++ }
+    }
+    return $n
+}
+
+function Get-TargetMeasureWarn($plan, $s, $tracks) {
+    # 12.12 rc12 : avis d une mesure jugee pour le lecteur cible (Get-TargetMeasurePlan, 172 ; $s : Get-AsymSummary des
+    # pistes et de leur asymetrie attendue ; $tracks : cle -> metriques), memes raisons qu a la fin du controle d une
+    # ecriture pour un lecteur cible (170 : Get-TargetAsymWarn, Get-TargetStrictText), sans reecriture possible :
+    # asymetrie eloignee de l attendu (Judge 'off' ; le facteur de la disquette mesuree n est jamais connu ici) ; pistes
+    # SAINES ou le lecteur qui mesure compte des erreurs (Ooc > 0 : ni la zone de l index ni les intervalles
+    # reproductibles, comme l etat de la piste). @{ Warn ; Text (suite de l etat du support, '' sinon) ; Keys (pistes saines
+    # en erreur) }
+    $r = @{ Warn = $false; Text = ''; Keys = @() }
+    if (-not $plan -or -not $plan.On) { return $r }
+    $tgt = [string]$plan.Tgt
+    $parts = @()
+    if ($s -and [int]$s.NExp -gt 0 -and [string]$s.Judge -ceq 'off') { $parts += (T " ; pour le lecteur cible {0} : asymétrie éloignée de l'attendu sur une disquette dont le facteur n'a pas été mesuré, sa lecture par le lecteur {0} n'est pas assurée  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas") -f $tgt }
+    $ek = @(foreach ($k in @($tracks.Keys)) { $m = $tracks[$k]; if ($m -and -not $m.Bad -and -not $m.Weak -and [int]$m.Level -eq 0 -and [double]$m.Ooc -gt 0) { [string]$k } })
+    if ($ek.Count -gt 0) {
+        # Sort-TrackKeys rend deja un tableau protege : pas de @() autour
+        $sk = Sort-TrackKeys $ek
+        $r.Keys = $sk
+        $parts += (T " ; pour le lecteur cible {0} : {1} piste(s) saine(s) comptent des erreurs : {2}  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas") -f $tgt, "$($ek.Count)", (Format-TrackList $sk)
+    }
+    $r.Warn = ($parts.Count -gt 0)
+    $r.Text = $parts -join ''
+    return $r
+}
+
 function Get-AsymSign($m) {
     # 12.11 : signe de l asymetrie d une piste, d apres les ecarts des rapports moyens 3T/2T et 4T/2T a leurs valeurs
     # nominales (1,5 et 2) : +1 si les deux sont positifs (intervalles longs relus trop longs), -1 si les deux sont
@@ -21833,25 +22032,34 @@ function Invoke-AlignAnalysis {
     $last = @{}; $watch = @(); $crit = @(); $weakL = @(); $critK = @(); $nBad = 0
     $res = @{ Kind = 'measure'; Score = $null; Lvl = 3; Count = 0; Bad = 0; Health = 0; NTracks = 0; WatchKeys = @(); CritKeys = @()
               HealthText = ''; ScoreText = ''; Prev = $null; Best = $null; RefAvg = $null; AsymText = '' }
+    # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : metriques de toutes les pistes d abord ($amk, cle
+    # 'cylindre.tete' : aussi pour le recalage, 172), d ou la famille de la disquette ; mesure jugee pour le lecteur cible
+    # du lecteur qui mesure (case « Juger pour le lecteur cible », hors mode reglage du lecteur : Get-TargetMeasurePlan,
+    # 172), asymetrie attendue posee sur les pistes (Set-TargetMeasureExpected) ; sans elle, mesure de toujours
+    $drvM = if ($script:QualView.Drive) { [string]$script:QualView.Drive } else { [string]$cmbDrive.Text }
+    $amk = @{}
+    foreach ($tn in @($tracks.Keys)) { $amk["$([math]::Floor($tn / 2)).$($tn % 2)"] = Get-TrackMetrics $tracks[$tn] }
+    $tj = $null
+    if ($chkAlTarget -and $chkAlTarget.Checked -and -not ($chkAlGuide -and $chkAlGuide.Checked)) { $tj = Get-TargetMeasurePlan $drvM $amk }
+    $nExp = if ($tj -and $tj.On) { [int](Set-TargetMeasureExpected $tj $amk) } else { 0 }
     $lvAl.Columns[1].Width = 222                          # 12.8 (lot 3b) : icone d etat de 16 px devant le texte
-    Set-AlExpColumns $false                               # 12.11 rc6 (R14) : colonnes d un controle pour un lecteur cible retirees
+    Set-AlExpColumns ($nExp -gt 0)                        # 12.11 rc6 (R14) : colonnes « Attendue » et « Ecart » d un jugement pour le lecteur cible seulement
     $lvAl.BeginUpdate()
     try {
         $lvAl.Items.Clear()
         $total = 0.0; $count = 0; $zo = 0; $zt = 0; $zf = 0; $fb = @(); $so = 0; $sot = 0; $sov = @()   # 12.10 (S13) : so / sot / sov
         $ams = New-Object System.Collections.Generic.List[object]     # 12.11 : metriques des pistes, pour le resume de l asymetrie
-        $amk = @{}                                                    # 12.11 rc8 (R17) : metriques par piste, pour le recalage (172)
         foreach ($tn in ($tracks.Keys | Sort-Object)) {
             $st = $tracks[$tn]; $cyl = [math]::Floor($tn / 2); $hd = $tn % 2; $key = "$cyl.$hd"
             $lab = "$cyl.$hd"
-            $m = Get-TrackMetrics $st
-            $ams.Add($m); $amk[$key] = $m
+            $m = $amk[$key]                               # 12.12 rc12 : metriques de la premiere passe sur les pistes
+            $ams.Add($m)
             if ($m.ZoneOoc -gt 0) { $zo += $m.ZoneOoc; $zt++; if ($m.ZoneFarNs -gt $zf) { $zf = $m.ZoneFarNs } }
             if ($m.StructOoc -gt 0) { $so += $m.StructOoc; $sot++ }
             if ($m.StructOver -gt 0) { $sov += $lab }
             if ($m.StabFallback) { $fb += $lab }
             if ($m.Bad) {
-                [void]$lvAl.Items.Add((New-AlignRow $lab $m '' '-' -1))
+                $row = New-AlignRow $lab $m '' '-' -1; if ($nExp -gt 0) { $row = Add-AlExpCells $row $m }; [void]$lvAl.Items.Add($row)
                 $last[$key] = @{ Score = 9999; Jitter = 0; Asym = 0; Err = 0; Stab = 0; Cell = 0 }
                 $crit += ((T "{0} (illisible)") -f "$lab"); $critK += $lab; $nBad++; continue
             }
@@ -21870,14 +22078,25 @@ function Invoke-AlignAnalysis {
                 $pct = ($sc - $script:AlignRef[$key].Score) / $script:AlignRef[$key].Score * 100
                 $delta = ('{0:+0;-0;0} %' -f $pct); $deltaLvl = Get-AlLevel 'delta' $pct
             }
-            [void]$lvAl.Items.Add((New-AlignRow $lab $m '' $delta $deltaLvl))
+            $row = New-AlignRow $lab $m '' $delta $deltaLvl; if ($nExp -gt 0) { $row = Add-AlExpCells $row $m }; [void]$lvAl.Items.Add($row)
             $total += $sc; $count++
         }
         $script:AlignLast = $last
         $script:AlignLastInfo = New-AlignLastInfo $last $(if ($script:QualView.Drive) { [string]$script:QualView.Drive } else { [string]$cmbDrive.Text })   # 12.11 rc3 (R7) : lecteur au lancement de la mesure (Start-AlignCycle)
         # 12.11 : resume de l asymetrie (Get-AsymSummary : signe commun, part du score moyen) pour l infobulle de la carte et
         # le journal (apres le score moyen) ; l en-tete de l export le recalcule sur les lignes du tableau, meme fonction
-        $res.AsymText = Get-AsymSummaryText (Get-AsymSummary $ams)
+        # 12.12 rc12 : mesure jugee pour le lecteur cible : phrase du jugement de l ecart a l attendu (-For), ligne de la
+        # carte et son jugement, comme pour le controle d une ecriture pour un lecteur cible (Show-WriteCheckTable, 170),
+        # et avis (Get-TargetMeasureWarn) a la suite de l etat du support
+        $asum = Get-AsymSummary $ams
+        $asymFor = if ($nExp -gt 0) { @{ Target = [string]$tj.Tgt; Src = $drvM } } else { $null }
+        $res.AsymText = Get-AsymSummaryText $asum -For $asymFor
+        $tgW = $null
+        if ($asymFor) {
+            $res.AsymFor = $asymFor
+            $res.AsymLine = Get-AsymExpLine $asum $asymFor; $res.AsymLineShort = Get-AsymExpLine $asum $asymFor -Short
+            $res.AsymJudge = $(if ($res.AsymLine) { [string]$asum.Judge } else { '' })
+        }
         $nTracks = $tracks.Count
 
         # --- Verdict 1 : etat du support (12.8, lot 3b : carte de resultat ; texte complet dans l infobulle et le journal)
@@ -21888,6 +22107,18 @@ function Invoke-AlignAnalysis {
             $res.Health = 1; $res.HealthText = ((T "SUPPORT À SURVEILLER  -  {0}/{1} piste(s) marginale(s) : {2}   ->  dump flux recommandé") -f "$($watch.Count)", "$nTracks", "$($watch -join ', ')")
         } else {
             $res.Health = 0; $res.HealthText = ((T "SUPPORT SAIN  -  {0}/{1} pistes propres (erreurs, trous, stabilité, jitter dans les normes)") -f "$nTracks", "$nTracks")
+        }
+        # 12.12 rc12 : jugement pour le lecteur cible : ce sur quoi il repose (premiere passe d une mesure continue), puis
+        # son avis a la suite de l etat du support (journal, infobulle, export) ; l etat du support ne change pas
+        if ($tj -and (-not $script:AlignLoop -or [int]$script:QualView.Pass -le 1)) {
+            if ($tj.On) { Append-Log ((T 'Mesure : {0}') -f [string]$tj.Text) }
+            elseif ($tj.Why) { Append-Log ((T 'Mesure : jugement pour le lecteur cible {0} impossible : {1} ; mesure jugée pour le lecteur {2}.') -f "$($tj.Tgt)", "$($tj.Why)", $drvM) }
+        }
+        if ($asymFor) {
+            # Etats de toutes les pistes poses (zone instable comprise) : avis sur les pistes saines en erreur
+            $tgW = Get-TargetMeasureWarn $tj $asum $amk
+            $res.TargetWarn = [bool]$tgW.Warn
+            if ($tgW.Text) { $res.HealthText += [string]$tgW.Text }
         }
         Append-Log ((T "Mesure : {0}") -f "$($res.HealthText)")
         # 12.8.2 (S11, S12) : hors classe du raccord ecartes (distance a l index la plus grande), pistes sans tours alignes ;
@@ -22405,9 +22636,39 @@ function Get-QualStateTitle($r) {
     if ($r.Kind -eq 'check') {
         if ([int]$r.CheckLvl -le 0) { return (T 'COPIE SAINE') }
         if ([int]$r.Weak -gt 0) { return ((T '{0} PISTE(S) FAIBLE(S)') -f "$($r.Weak)") }
+        # 12.12 rc12 (capture de l utilisateur du 30/11/2026 : « Aucune piste analysable » au-dessus de « 160/160 pistes
+        # saines, disquette deconseillee pour le lecteur cible ») : controle a verifier ou a refaire sans piste faible
+        # (lecteur cible, erreur de gw...) : son niveau ; « Aucune piste analysable » seulement sans piste lisible
+        if ([int]$r.Count -gt 0) { if ([int]$r.Health -ge 2) { return (T 'COPIE À REFAIRE') } else { return (T 'COPIE À VÉRIFIER') } }
         return (T 'Aucune piste analysable')
     }
     switch ([int]$r.Health) { 0 { return (T 'SUPPORT SAIN') } 1 { return (T 'SUPPORT À SURVEILLER') } default { return (T 'SUPPORT CRITIQUE') } }
+}
+
+function Update-AlTargetUi {
+    # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : case « Juger pour le lecteur cible » de l onglet Qualite
+    # ($chkAlTarget, 530) : visible quand le lecteur du bandeau a un lecteur cible (Get-TargetDrive, 140), inactive en mode
+    # reglage du lecteur (le guide compare les scores d un alignement des tetes, pas un lecteur cible) ; infobulle au nom
+    # des deux lecteurs ; place (Set-AlTargetLayout). Changement du lecteur du bandeau ou du lecteur cible
+    # (Update-TargetDriveUi, Set-TargetDriveFromUi, 140), case du guide (530)
+    if (-not $chkAlTarget) { return }
+    $src = [string]$cmbDrive.Text
+    $tgt = Get-TargetDrive $src
+    $chkAlTarget.Visible = [bool]$tgt
+    $en = -not ($chkAlGuide -and $chkAlGuide.Checked)
+    if ($chkAlTarget.Enabled -ne $en) { $chkAlTarget.Enabled = $en }
+    if ($tgt -and $tip) { $tip.SetToolTip($chkAlTarget, ((T "Juge la mesure pour une lecture par le lecteur {0}, lecteur cible des écritures du lecteur {1} (« La disquette sera lue par », page « Écrire ») : l'asymétrie relue est comparée à celle qu'une écriture lente de l'application pour le lecteur {0} montrerait au lecteur {1}, sans mesure de la disquette (facteur de la marque choisie dans la page « Écrire », sinon 1), et les pistes saines où le lecteur {1} compte des erreurs sont signalées. Le facteur de la disquette mesurée n'étant pas connu, la lecture par le lecteur {0} n'est pas prédite.") -f "$tgt", "$src") + "`n" + ((T 'Décochée : mesure jugée pour le lecteur {0} lui-même. Inactive en mode réglage du lecteur. Prise en compte à la prochaine mesure.') -f "$src")) }
+    Set-AlTargetLayout
+}
+
+function Set-AlTargetLayout {
+    # 12.12 rc12 : place de la case du lecteur cible sur la ligne de la reference : 16 px apres son texte, au moins a x =
+    # 440 ; largeur jusqu a 8 px avant « Exporter le tableau » (ancre a droite), texte coupe par des points de suspension
+    # au-dela (texte entier dans l infobulle du lecteur cible). Texte de la reference ou taille de l onglet changes (530)
+    if (-not $chkAlTarget -or -not $lblAlRef -or -not $btnAlExport) { return }
+    $x = [math]::Max(440, $lblAlRef.Left + $lblAlRef.Width + 16)
+    $w = [math]::Max(40, [math]::Min([int]$chkAlTarget.GetPreferredSize([System.Drawing.Size]::Empty).Width, $btnAlExport.Left - 8 - $x))
+    $chkAlTarget.SetBounds($x, 78, $w, 20)
 }
 
 function Get-QualityCardModel($v) {
@@ -22466,6 +22727,7 @@ function Get-QualityCardModel($v) {
                 1 { (T '{0}/{1} piste(s) marginale(s) : {2}') -f "$($keys.Count)", "$($r.NTracks)", "$($keys -join ', ')" }
                 default { (T '{0} piste(s) en erreur : {1}') -f "$($keys.Count)", "$($keys -join ', ')" }
             }
+            if ($r.TargetWarn) { $part += (T ', disquette déconseillée pour le lecteur cible') }   # 12.12 rc12 : mesure jugee pour le lecteur cible (190)
             $m.SubShort = $part + ' · ' + $at
             $m.Sub = if ($r.Ctx) { $part + ' · ' + ((T 'lecteur {0}, têtes {1}, {2} tours · {3}') -f "$($r.Ctx.Drive)", "$($r.Ctx.Heads)", "$($r.Ctx.Revs)", $at) } else { $m.SubShort }
         }
@@ -22475,7 +22737,7 @@ function Get-QualityCardModel($v) {
         } else {
             $m.Score = "$($r.Score)"; $m.Level = Get-AlName $lvl
             $m.Icon = "q$lvl"
-            if ($hl -ge 2 -or $bad -gt 0) { $m.Badge = 'h2' } elseif ($hl -eq 1) { $m.Badge = 'h1' }
+            if ($hl -ge 2 -or $bad -gt 0) { $m.Badge = 'h2' } elseif ($hl -eq 1 -or $r.TargetWarn) { $m.Badge = 'h1' }
             if ($r.Kind -eq 'check') {
                 # 12.8 (FIX3) : formes courtes (ligne 2 de 272 a 283 px a la taille minimale de la fenetre) : sans le prefixe,
                 # puis le nombre de pistes illisibles non comptees seul (D15)
@@ -22503,7 +22765,8 @@ function Get-QualityCardModel($v) {
         }
         # 12.11 rc6 (R14) : controle d une ecriture destinee a un lecteur cible : ligne de l asymetrie attendue sous le score et
         # l etat (Res.AsymLine, Show-WriteCheckTable, 170), encre de son jugement ; grise avec le resultat
-        if ($r.Kind -eq 'check' -and $r.AsymLine) {
+        # 12.12 rc12 : aussi pour une mesure jugee pour le lecteur cible (Invoke-AlignAnalysis, 190 : Res.AsymLine)
+        if ($r.AsymLine) {
             $m.Line3 = [string]$r.AsymLine; $m.Line3Short = [string]$r.AsymLineShort
             # Relecture rc7 (R16) : zones corrigees a la suite de la ligne ; forme courte sans elles quand aucune ne tient
             # (Res.AsymLineBare : le nombre de zones reste dans le verdict, infobulle). Rendu de la rc8 : avant elle, la forme
@@ -22515,6 +22778,7 @@ function Get-QualityCardModel($v) {
             $m.Bar = $(if ($count -le 0) { $th.Danger } else { Get-QualLevelColor $lvl })
             $m.ScoreInk = Get-QualInk $lvl; $m.LevelInk = Get-QualInk $lvl
             $m.StateInk = Get-QualInk $(if ($hl -le 0) { 0 } elseif ($hl -eq 1) { 2 } else { 3 })
+            if ($r.TargetWarn) { $m.SubInk = Get-QualInk 2 }   # 12.12 rc12 : mesure jugee pour le lecteur cible, disquette deconseillee
         } else {
             # Resultat precedent (mesure en cours) ou perime : memes textes en gris, pictogrammes gris ; ligne 2 : la raison
             $m.GreyIcon = $true
@@ -35708,7 +35972,10 @@ function Start-ContentMeasure($chk) {
     # au mode et au stade 'content' (barre, bouton Arreter, prechauffage et minuteur communs ; champs lus par
     # Update-CalibProgress, Start-CalibWarmup, Invoke-CalibWarmup, Stop-PrecompCalib), ecriture apres la mesure
     # (AfterCalib 'write', Complete-ContentMeasure), puis prechauffage s il y a lieu et premiere passe. Refus (gw en cours,
-    # avant ou apres la confirmation) : ecriture annulee, une ligne de journal (revue 12.8.1, point 7)
+    # avant ou apres la confirmation) : ecriture annulee, une ligne de journal (revue 12.8.1, point 7). 12.12 rc12
+    # (demande de l utilisateur du 30/11/2026) : choix retenu (reglage measureAsk : page « Parametres », ou case « Retenir
+    # ce choix » de la fenetre) : fenetre non affichee, mesure ou ecriture sans mesure avec la marque de la page « Ecrire »
+    # (derniere marque choisie) ; il passe avant l ecriture sans surveillance
     $refusTxt = (T 'Écriture annulée : une commande gw est déjà en cours, mesure de la disquette non lancée.')
     if ($script:GwProc -and -not $script:GwProc.HasExited) { $script:AfterCalib = ''; Append-Log $refusTxt; return }
     # 12.11 (lot LN-b) : avec des lecteurs enregistres, lecteur branche confirme s il y a lieu (Confirm-DriveIdentity, 112) ;
@@ -35721,7 +35988,12 @@ function Start-ContentMeasure($chk) {
     $lvTxt = Format-ContentLevels $lv
     # 12.9 (D3) : duree d une 4e passe adaptative, annoncee en plus
     $min4 = Get-ContentMeasureMinutes ([int]$plan.NCylHead[0] + [int]$plan.NCylHead[1]) 1 -NoWarmup
-    if ([bool]$script:CalibUnattended) {
+    $ask = [string](Get-Setting 'measureAsk')
+    if (@('measure', 'nomeasure') -contains $ask) {
+        $go = ($ask -ceq 'measure')
+        $script:ConfirmChoice = $(if ($go) { 'go' } else { 'alt' })
+        Append-Log ((T "Mesure de la disquette : fenêtre non affichée, choix retenu dans Paramètres : « {0} », marque « {1} ».") -f (Get-SettingText 'measureAsk' $ask), (Format-ContentBrand ([string]$script:LevelBrand)))
+    } elseif ([bool]$script:CalibUnattended) {
         # 12.9 (S1, decision du 30/10/2026) : ecriture sans surveillance : fenetre non affichee, mesure avec la derniere marque
         $go = $true
         Append-Log ((T "Mesure de la disquette : fenêtre non affichée (écriture sans surveillance) : mesure sur l'image, marque « {0} ».") -f (Format-ContentBrand ([string]$script:LevelBrand)))
@@ -35732,7 +36004,8 @@ function Start-ContentMeasure($chk) {
                  Text = ((T "Avant l'écriture lente, la précompensation est mesurée sur le contenu même de l'image, sur le lecteur {0} : {1} cylindres répartis sur le disque sont écrits 3 fois, à 3 niveaux de la courbe du lecteur ({2}), et relus après chaque passe. L'image est ensuite écrite avec, pour chaque tête, le niveau qui donne la meilleure marge de lecture.`n`nDurée : environ {3} min avant l'écriture de l'image (+ environ {4} min si l'optimum dépasse le plan). Ces pistes reçoivent 3 écritures de plus (4 si l'optimum dépasse le plan).`n`n« Écrire sans mesure » : facteur mémorisé pour ce lecteur et la marque choisie ci-dessous ; sans mesure de cette marque, courbe du lecteur telle quelle (× 1).") -f "$drive", "$($cyls.Count)", "$lvTxt", "$min", "$min4")
                  GoText = (T 'Mesurer puis écrire'); GoGlyph = 'Diagnostic'; AltText = (T 'Écrire sans mesure')
                  Combo = @{ Label = (T 'Marque de la disquette insérée :'); Items = $bi.Items; Text = [string]$script:LevelBrand
-                            Tip = (T "Nom libre : marque, année ou lot. Le facteur mesuré est mémorisé pour ce lecteur et cette marque ; « Écrire sans mesure » applique celui de la marque choisie (courbe du lecteur telle quelle si la marque n'a pas de mesure).") } }
+                            Tip = (T "Nom libre : marque, année ou lot. Le facteur mesuré est mémorisé pour ce lecteur et cette marque ; « Écrire sans mesure » applique celui de la marque choisie (courbe du lecteur telle quelle si la marque n'a pas de mesure).") }
+                 Remember = (T 'Retenir ce choix et ne plus afficher cette fenêtre (modifiable dans Paramètres)') }
         # 12.11 (rc2, relecture B5) : ecriture pour un lecteur cible avec la courbe propre de ce lecteur (Get-TargetWriteInfo,
         # Xfer) : la courbe obtenue est ensuite multipliee par le facteur par cylindre (Get-TargetTransferPlan, 140)
         $twc = Get-TargetWriteInfo $img $cmbWFmt.Text $true
@@ -35742,6 +36015,11 @@ function Start-ContentMeasure($chk) {
         $script:ConfirmChoice = $null
         $go = [bool](Show-AppConfirm @cq)
         if ($go -or [string]$script:ConfirmChoice -eq 'alt') { $script:LevelBrand = Get-LevelBrandName ([string]$script:ConfirmComboText) $bi.Map }
+        if ($script:ConfirmRemember -and ($go -or [string]$script:ConfirmChoice -eq 'alt')) {
+            $code = $(if ($go) { 'measure' } else { 'nomeasure' })
+            Set-Setting 'measureAsk' $code
+            Append-Log ((T "Mesure de la disquette : choix retenu, « {0} » ; cette fenêtre ne s'affichera plus. Pour la retrouver : page « Paramètres », « Mesure de la disquette avant une écriture soignée ».") -f (Get-SettingText 'measureAsk' $code))
+        }
     }
     if (-not $go) {
         $script:AfterCalib = ''
@@ -39171,7 +39449,11 @@ $lblWrRunTime.ForeColor = $script:Theme.Muted
 $pnlWrRun.Controls.AddRange(@($lblWrRunHead, $lblWrRunText, $pbWrRun, $lblWrRunTime))
 $btnWrStop = New-Object System.Windows.Forms.Button
 $btnWrStop.Name = 'btnWrStop'; $btnWrStop.Text = (T 'Arrêter'); $btnWrStop.Location = '12,270'; $btnWrStop.Size = '150,42'; $btnWrStop.Enabled = $false
-$btnWrStop.Add_Click({ if ($btnStop.Enabled) { $btnStop.PerformClick() } })
+# rc12 : Invoke-WrStop (147) : gestionnaire du bouton du bas, aussi entre deux commandes gw. Hors de la navigation au
+# clavier (TabStop) : la zone des pages reste active pendant l ecriture (Set-Busy, 110) et le bouton d ecriture, masque
+# au lancement, lui passerait le focus : un appui sur Entree arreterait l ecriture
+$btnWrStop.TabStop = $false
+$btnWrStop.Add_Click({ Invoke-WrStop })
 
 # --- Ecran de fin --------------------------------------------------------------------------------------------------------
 $pnlWrBanner = New-Object System.Windows.Forms.Panel
@@ -39568,6 +39850,16 @@ $chkAlGuide.Add_CheckedChanged({
 # 12.11 finale (affichage) : sous le bouton MESURER, sans le chevaucher (y = 78 en 12.10 : 2 px sur lui)
 $lblAlRef = New-Object System.Windows.Forms.Label
 $lblAlRef.Location = '10,80'; $lblAlRef.AutoSize = $true; $lblAlRef.Text = (T 'Aucune référence'); $lblAlRef.ForeColor = 'Gray'
+# 12.12 rc12 (demande de l utilisateur du 30/11/2026) : mesure jugee pour le lecteur cible du lecteur du bandeau (« La
+# disquette sera lue par », page « Ecrire ») : case visible seulement quand ce lecteur a un lecteur cible, inactive en
+# mode reglage du lecteur (Update-AlTargetUi, 195), sur la ligne de la reference, apres elle (Set-AlTargetLayout) ;
+# reglage alTargetJudge (040), cochee par defaut
+$chkAlTarget = New-Object System.Windows.Forms.CheckBox
+$chkAlTarget.Name = 'chkAlTarget'; $chkAlTarget.Text = (T 'Juger pour le lecteur cible'); $chkAlTarget.Location = '440,78'; $chkAlTarget.Size = '200,20'
+$chkAlTarget.AutoEllipsis = $true; $chkAlTarget.UseMnemonic = $false; $chkAlTarget.Visible = $false
+Register-SettingCtl 'alTargetJudge' $chkAlTarget
+$lblAlRef.Add_SizeChanged({ Set-AlTargetLayout })
+$chkAlGuide.Add_CheckedChanged({ Update-AlTargetUi })
 
 # 12.10 : export du tableau des pistes (Export-AlignTable, 190) : bouton de 26 px a droite de la ligne de la reference, seule
 # place libre (ligne des boutons pleine jusqu a x = 776, carte de resultat des y = 126), a la hauteur des boutons du guide
@@ -39682,11 +39974,12 @@ $lvAl.Add_KeyDown({
 
 $tabAl.Controls.AddRange(@((New-Label (T 'Mesure :') '10,14'), $cmbAlPreset, (New-Label (T 'Cylindres :') '248,14'), $txtAlCyls,
     (New-Label (T 'Têtes :') '488,14'), $cmbAlHead, (New-Label (T 'Tours :') '600,14'), $numAlRevs, $chkAlLoop, $numAlPause,
-    $btnAlStart, $btnAlRef, $btnAlReset, $chkAlGuide, $lblAlRef, $btnAlExport,
+    $btnAlStart, $btnAlRef, $btnAlReset, $chkAlGuide, $lblAlRef, $btnAlExport, $chkAlTarget,
     $btnAlPos0, $btnAlPlus, $btnAlMinus, $lblAlPos, $pnlQualCard, $lblAlReco, $lvAl))
 # 12.11 (version finale, relecture du rendu) : marge sous le tableau retablie a chaque changement de taille de l onglet
 # (apres une hauteur ramenee a 0 dans un onglet trop court, l ancrage seul la gardait fausse)
 $tabAl.Add_Resize({ Set-QualityTableHeight })
+$tabAl.Add_Resize({ Set-AlTargetLayout })                # 12.12 rc12 : case du lecteur cible avant « Exporter le tableau »
 Update-QualityView                                        # 12.8 (lot 3) : carte vide (« Aucune mesure »)
 
 # ============================== OUTILS =========================================
@@ -40104,7 +40397,23 @@ $tabDr.Controls.AddRange(@((New-PageTitle (T 'Vos lecteurs') (T "Le lecteur bran
 $tabSet = New-TabPage (T 'Paramètres'); $tabSet.AutoScroll = $true; $tabSet.Tag = 'Premiers-pas'
 $cardSetJitter = New-HomeCard 'Setting' (T 'Régler le jitter') (T "Choisir le jitter maximal d'une piste saine : plus il est strict, plus l'écriture lente réécrit de pistes.") '14,64' $cardJitter.Tag
 $cardSetDelays = New-HomeCard 'Stopwatch' (T 'Délais du lecteur') (T 'Régler les délais que le Greaseweazle applique au lecteur. Réservé au mode expert.') '397,64' { Show-Tab $tabD }
-$tabSet.Controls.AddRange(@((New-PageTitle (T 'Paramètres') (T "Les options de l'écriture se règlent dans la page d'écriture, lien « Options avancées… ».")) + @($cardSetJitter, $cardSetDelays)))
+# 12.12 rc12 (demande de l utilisateur du 30/11/2026) : fenetre « Mesure de la disquette » des ecritures soignees,
+# montree a chaque fois ou remplacee par le choix retenu (reglage measureAsk, 040 ; case « Retenir ce choix » de la fenetre)
+$pnlSetMeasure = New-Object System.Windows.Forms.Panel
+$pnlSetMeasure.Name = 'pnlSetMeasure'; $pnlSetMeasure.Location = '14,164'; $pnlSetMeasure.Size = '756,112'; $pnlSetMeasure.BackColor = [System.Drawing.Color]::White
+$pnlSetMeasure.Add_Paint({ $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(205, 212, 224)); $_.Graphics.DrawRectangle($pen, 0, 0, $this.Width - 1, $this.Height - 1); $pen.Dispose() })
+$lblSetMeasure = New-Object System.Windows.Forms.Label
+$lblSetMeasure.Text = (T 'Mesure de la disquette avant une écriture soignée'); $lblSetMeasure.Location = '16,10'; $lblSetMeasure.AutoSize = $true; $lblSetMeasure.UseMnemonic = $false
+$lblSetMeasure.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 10.5); $lblSetMeasure.ForeColor = $script:Theme.Accent2
+$lblSetMeasureD = New-Object System.Windows.Forms.Label
+$lblSetMeasureD.Text = (T "Fenêtre qui demande la marque de la disquette et s'il faut la mesurer avant d'écrire. Sans cette fenêtre, la marque est celle choisie dans la page « Écrire ».")
+$lblSetMeasureD.Location = '16,36'; $lblSetMeasureD.Size = '724,36'; $lblSetMeasureD.ForeColor = $script:Theme.Muted; $lblSetMeasureD.UseMnemonic = $false
+$cmbSetMeasure = New-Object System.Windows.Forms.ComboBox
+$cmbSetMeasure.Name = 'cmbSetMeasure'; $cmbSetMeasure.DropDownStyle = 'DropDownList'; $cmbSetMeasure.Location = '16,76'; $cmbSetMeasure.Width = 420
+[void]$cmbSetMeasure.Items.AddRange(@((T 'Demander à chaque fois'), (T 'Mesurer la disquette, sans demander'), (T 'Écrire sans mesure, sans demander')))
+$pnlSetMeasure.Controls.AddRange(@($lblSetMeasure, $lblSetMeasureD, $cmbSetMeasure))
+Register-SettingCtl 'measureAsk' $cmbSetMeasure
+$tabSet.Controls.AddRange(@((New-PageTitle (T 'Paramètres') (T "Les options de l'écriture se règlent dans la page d'écriture, lien « Options avancées… ».")) + @($cardSetJitter, $cardSetDelays, $pnlSetMeasure)))
 
 # Pages attachees : toutes en mode expert. 12.12 (interface, lot A) : sans le mode expert, seules les pages « Delais »
 # et « Commande libre » manquent (les six taches de la page « Disquettes » sont pour tous) ; Show-Tab active le mode
@@ -40200,7 +40509,7 @@ $pnlPages.Add_Resize({ Update-PageHost })
 # Ordre des ancrages : la bande de titre prend le haut du volet, les pages le reste ; le rail est ancre a la fenetre
 # (plus bas), sur toute la hauteur entre le bandeau et la barre de boutons
 $split.Panel1.Controls.Add($pnlPages); $split.Panel1.Controls.Add($pnlPageBar)
-$tabs.Add_SelectedIndexChanged({ Update-NavRail })
+$tabs.Add_SelectedIndexChanged({ Update-NavRail; Update-PagesEnabled })   # 12.12 rc12 : zone des pages active selon la page (147)
 $tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabWr) { Update-WrPage } })   # 12.12 rc9 : page « Ecrire » a jour a son retour
 # 12.8 (lot 2) : onglet Restauration : cadre « 2. Calibration du lecteur » a jour a l entree dans l onglet
 $tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabRs) { Update-RsCalib } })

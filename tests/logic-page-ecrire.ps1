@@ -4,7 +4,8 @@ $Wt = Get-TestRoot $Wt
 # 12.12 rc9 (interface, lot C) : page « Ecrire » (147, 522) et fin d une ecriture avec controle (lot B, 170).
 #  T1  Get-WrTitle : titre de la page, avec et sans numero de disque.
 #  M1  Get-CheckTrackMap (170) : etat de chaque piste pour la carte (non jugee, illisible, faible, a surveiller, reecrite,
-#      saine ; rc10 : piste sans flux ou au contenu different = illisible, piste encore faible a la fin = faible).
+#      saine ; rc10 : piste sans flux ou au contenu different = illisible, piste encore faible a la fin = faible ;
+#      rc12 : piste d une ecriture pour un lecteur cible encore en erreur apres les passes = a surveiller).
 #  R1  Get-WrResult : ecran de fin d apres l issue de l operation de la Bibliotheque ($script:LibOpLast), le bilan du
 #      controle pose pendant l ecriture ($script:LastCheck) et la fin de la barre de l ecriture ($script:WriteProgLast) :
 #      rien d ecrit, arret, reussie (disque suivant ou non), a verifier, a refaire, erreur de gw, ecriture rapide terminee ou
@@ -33,6 +34,10 @@ $Wt = Get-TestRoot $Wt
 #  S1  cablage (statique) : bouton unique de la Bibliotheque, rubrique, minuteur, ligne de l onglet, barre de l ecriture,
 #      export du rapport sans PerformClick d un bouton d un autre onglet ; rc11 : resume de la mesure sur l image, dix
 #      lignes avant et pendant l ecriture (huit etiquettes avant le lancement, selection commune).
+#  A1  rc12 (essai de l utilisateur du 30/11/2026) : bouton « Arreter » de la page (Invoke-WrStop) : clic du bouton du
+#      bas pendant une commande gw, et entre deux commandes tant que l operation continue ; rien sinon.
+#  A2  rc12 : zone des pages active pendant une commande gw quand la page « Ecrire » montre l ecriture en cours (vraies
+#      Set-Busy et Get-AppBusy, Test-WrRunShown, Update-PagesEnabled) ; inactive sur une autre page, apres l ecriture.
 # Fonctions reelles extraites par l arbre syntaxique ; controles WinForms reels jamais affiches. Non couvert : le rendu de la
 # page (verifie hors ecran a la preparation de la preversion) et une ecriture reelle (essai sur materiel).
 function Chk([string]$id, [bool]$ok, [string]$d) {
@@ -62,7 +67,7 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-
     foreach ($fd in (Get-PeAst $f.FullName).FindAll({ param($x) $x -is $tFn }, $false)) { $all[$fd.Name] = $fd }
 }
 $p147 = @((Get-PeAst (Join-Path $mods '147-fn-page-ecrire.ps1')).FindAll({ param($x) $x -is $tFn }, $false) | ForEach-Object { $_.Name })
-$load = @($p147 + @('Get-CheckTrackMap', 'Exit-CheckTab', 'Enter-CheckTab', 'Start-LibWrite', 'Set-WritePreset', 'Get-FaceSafeWrite', 'Exit-OpOverride', 'Complete-WriteProgress', 'Get-TSpecExtras', 'Get-GwCmdUnits', 'Sort-TrackKeys', 'Format-TrackList', 'Get-TrackKeyOrder', 'Format-CylList'))
+$load = @($p147 + @('Set-Busy', 'Get-AppBusy', 'Get-CheckTrackMap', 'Exit-CheckTab', 'Enter-CheckTab', 'Start-LibWrite', 'Set-WritePreset', 'Get-FaceSafeWrite', 'Exit-OpOverride', 'Complete-WriteProgress', 'Get-TSpecExtras', 'Get-GwCmdUnits', 'Sort-TrackKeys', 'Format-TrackList', 'Get-TrackKeyOrder', 'Format-CylList'))
 $miss = @($load | Where-Object { -not $all.ContainsKey($_) })
 if ($miss.Count) { throw "fonctions introuvables : $($miss -join ', ')" }
 $sb = New-Object System.Text.StringBuilder
@@ -96,7 +101,13 @@ $mm = Get-CheckTrackMap $repM
 $mt = (@($mm.Keys | Sort-Object) | ForEach-Object { "$_=$($mm[$_])" }) -join ' '
 $mm2 = Get-CheckTrackMap @{ State = @{ '5.0' = @{ Level = 1 }; '5.1' = @{ Level = 1 } }; Weak = @('5.0'); Rewrites = @{ '5.0' = 3 } }
 $mt2 = (@($mm2.Keys | Sort-Object) | ForEach-Object { "$_=$($mm2[$_])" }) -join ' '
-Chk 'M1' ($mt -ceq '0.0=ok 0.1=rew 1.0=watch 1.1=weak 2.0=bad 2.1=skip 3.0=skip 3.1=bad' -and $mt2 -ceq '5.0=weak 5.1=watch' -and (Get-CheckTrackMap $null).Count -eq 0) "etat de chaque piste du controle pour la carte : $mt (reecrite puis saine, a surveiller, critique, piste sans flux et contenu different de l image : illisibles, non jugee, ignoree) ; piste encore faible a la fin (Rep.Weak) : faible, comme le verdict ($mt2)"
+# rc12 : ecriture pour un lecteur cible : piste saine qui compte encore des erreurs apres les passes (Rep.StrictLeft) : a
+# surveiller ; sans passe de reecriture (Round 0) : inchangee, comme le verdict
+$mm3 = Get-CheckTrackMap @{ State = @{ '6.0' = @{ Level = 0 }; '6.1' = @{ Level = 0 } }; StrictLeft = @('6.1'); Round = 3; Rewrites = @{ '6.1' = 3 } }
+$mt3 = (@($mm3.Keys | Sort-Object) | ForEach-Object { "$_=$($mm3[$_])" }) -join ' '
+$mm4 = Get-CheckTrackMap @{ State = @{ '6.1' = @{ Level = 0 } }; StrictLeft = @('6.1'); Round = 0 }
+$mt4 = (@($mm4.Keys | Sort-Object) | ForEach-Object { "$_=$($mm4[$_])" }) -join ' '
+Chk 'M1' ($mt -ceq '0.0=ok 0.1=rew 1.0=watch 1.1=weak 2.0=bad 2.1=skip 3.0=skip 3.1=bad' -and $mt2 -ceq '5.0=weak 5.1=watch' -and $mt3 -ceq '6.0=ok 6.1=watch' -and $mt4 -ceq '6.1=ok' -and (Get-CheckTrackMap $null).Count -eq 0) "etat de chaque piste du controle pour la carte : $mt (reecrite puis saine, a surveiller, critique, piste sans flux et contenu different de l image : illisibles, non jugee, ignoree) ; piste encore faible a la fin (Rep.Weak) : faible, comme le verdict ($mt2) ; rc12 : encore en erreur apres les passes d une ecriture pour un lecteur cible : a surveiller ($mt3), sans passe : inchangee ($mt4)"
 
 # =====================================================================================================================
 '--- R : ecran de fin'
@@ -467,6 +478,50 @@ Chk 'E1' ($e1Bad.Count -eq 0) "export du rapport : $(@($e1.Keys) -join ' ; ') ; 
 
 # =====================================================================================================================
 '--- S : cablage'
+'--- rc12 : bouton « Arreter » de la page, zone des pages pendant l ecriture'
+# A1 : Invoke-WrStop, bouton du bas reel dont le gestionnaire compte les clics, vraie Get-AppBusy : actif (commande gw en
+# cours) : un clic, il reste actif ; inactif entre deux commandes d une operation en cours (sequence d etapes) : un clic,
+# remis inactif ; inactif, rien en cours : aucun clic
+$script:Restore = $null; $script:Cal = $null; $script:Rep = $null; $script:WriteWarm = $null; $script:Detect = $null
+$script:GwProc = $null; $script:GwPortRetry = $null; $script:AlignLoop = $false
+$script:Chain = [System.Collections.Generic.List[object]]::new()
+$btnStop = New-Object System.Windows.Forms.Button
+$script:StopClicks = 0
+$btnStop.Add_Click({ $script:StopClicks++ })
+$a1 = [ordered]@{}
+$btnStop.Enabled = $true; Invoke-WrStop
+$a1['commande gw en cours : un clic, bouton du bas actif'] = ($script:StopClicks -eq 1 -and $btnStop.Enabled)
+$btnStop.Enabled = $false; $script:Chain.Add(@('read')); Invoke-WrStop
+$a1['entre deux commandes, sequence en cours : un clic, bouton du bas remis inactif'] = ($script:StopClicks -eq 2 -and -not $btnStop.Enabled)
+$script:Chain.Clear(); Invoke-WrStop
+$a1['rien en cours : aucun clic'] = ($script:StopClicks -eq 2 -and -not $btnStop.Enabled)
+$a1Bad = @($a1.Keys | Where-Object { -not $a1[$_] })
+Chk 'A1' ($a1Bad.Count -eq 0) "bouton « Arreter » de la page (Invoke-WrStop) : $(@($a1.Keys) -join ' ; ') ; ecarts : $(if ($a1Bad.Count) { $a1Bad -join ', ' } else { 'aucun' })"
+# A2 : vraies Set-Busy (110) et Get-AppBusy, Test-WrRunShown, Update-PagesEnabled, onglets reels : page « Ecrire »
+# affichee pendant une ecriture lancee d elle : zone active pendant une commande gw ; autre page : inactive ; retour :
+# active ; ecriture finie ou ecran de fin : inactive pendant une commande ; au repos : active
+$btnCfgSave = New-Object System.Windows.Forms.Button; $btnCfgReset = New-Object System.Windows.Forms.Button
+$tabX = New-Object System.Windows.Forms.TabPage
+$tabs.TabPages.Add($tabX)
+$script:WrView = 'run'; $script:WrRun = @{ Done = $false; Steps = @() }
+$tabs.SelectedTab = $tabWr
+$a2 = [ordered]@{}
+Set-Busy $true
+$a2['ecriture en cours affichee : active pendant la commande, bouton du bas actif'] = ($tabs.Enabled -and $btnStop.Enabled)
+$tabs.SelectedTab = $tabX; Update-PagesEnabled
+$a2['autre page : inactive'] = (-not $tabs.Enabled)
+$tabs.SelectedTab = $tabWr; Update-PagesEnabled
+$a2['retour a la page : active'] = [bool]$tabs.Enabled
+$script:WrRun.Done = $true; Set-Busy $true
+$a2['ecriture finie : inactive pendant une commande'] = (-not $tabs.Enabled)
+$script:WrRun.Done = $false; $script:WrView = 'result'; Set-Busy $true
+$a2['ecran de fin : inactive pendant une commande'] = (-not $tabs.Enabled)
+Set-Busy $false
+$a2['au repos : active, bouton du bas inactif'] = ($tabs.Enabled -and -not $btnStop.Enabled)
+$a2Bad = @($a2.Keys | Where-Object { -not $a2[$_] })
+Chk 'A2' ($a2Bad.Count -eq 0) "zone des pages pendant une commande gw (Set-Busy, Update-PagesEnabled) : $(@($a2.Keys) -join ' ; ') ; ecarts : $(if ($a2Bad.Count) { $a2Bad -join ', ' } else { 'aucun' })"
+$script:WrView = 'form'; $script:WrRun = $null
+
 function Get-PeText([string]$n) { return [System.IO.File]::ReadAllText((Get-ChildItem -LiteralPath $mods -Filter "$n-*.ps1" | Select-Object -First 1).FullName, [System.Text.Encoding]::UTF8) }
 $t510 = Get-PeText '510'; $t540 = Get-PeText '540'; $t600 = Get-PeText '600'; $t522 = Get-PeText '522'
 $ccm = [string]$all['Complete-ContentMeasure'].Extent.Text
@@ -477,8 +532,8 @@ $s1 = [ordered]@{
     'minuteur : apres la barre de l ecriture' = ($t600.IndexOf('if ($script:WrRun) { Update-WrRun }') -gt $t600.IndexOf('if ($script:WriteProg) { Update-WriteProgress }') -and $t600.IndexOf('if ($script:WriteProg) { Update-WriteProgress }') -gt 0)
     'ligne de l onglet : page a jour' = ([string]$all['Update-WritePlanUi'].Extent.Text).Contains('Update-WrFormView')
     'barre de l ecriture : issue gardee' = ([string]$all['Complete-WriteProgress'].Extent.Text).Contains('$script:WriteProgLast = @{')
-    'page : bouton d ecriture, annuler, arreter' = ($t522.Contains('$btnWrGo.Add_Click({ Start-WrWrite })') -and $t522.Contains("`$btnWrCancel.Add_Click({ Show-NavPage 'Lib' -Entry })") -and $t522.Contains('$btnWrStop.Add_Click({ if ($btnStop.Enabled) { $btnStop.PerformClick() } })'))
-    'export du rapport : la fonction elle-meme, aucun PerformClick hors du bouton Arreter de la barre' = ($t522.Contains('$btnWrExport.Add_Click({ [void](Export-WrReport) })') -and [regex]::Matches($t522, '\.PerformClick\(\)').Count -eq 1 -and -not $t522.Contains('btnAlExport'))
+    'page : bouton d ecriture, annuler, arreter' = ($t522.Contains('$btnWrGo.Add_Click({ Start-WrWrite })') -and $t522.Contains("`$btnWrCancel.Add_Click({ Show-NavPage 'Lib' -Entry })") -and $t522.Contains('$btnWrStop.Add_Click({ Invoke-WrStop })') -and $t522.Contains('$btnWrStop.TabStop = $false'))
+    'export du rapport : la fonction elle-meme, aucun PerformClick dans la page (rc12 : celui du bouton Arreter dans Invoke-WrStop)' = ($t522.Contains('$btnWrExport.Add_Click({ [void](Export-WrReport) })') -and [regex]::Matches($t522, '\.PerformClick\(\)').Count -eq 0 -and -not $t522.Contains('btnAlExport'))
     'suivi : etats mis a jour au minuteur, lignes du plan au lancement' = (([string]$all['Update-WrRun'].Extent.Text).Contains('Update-WrSteps $r') -and ([string]$all['Start-WrWrite'].Extent.Text).Contains('Steps = @(New-WrSteps $p ([string]$script:WrMode)); Reach = -1'))
     'ecriture de la page : Start-LibWrite, sans surveillance' = ([string]$all['Start-WrWrite'].Extent.Text).Contains('Start-UnattendedWrite') -and ([string]$all['Start-WrWrite'].Extent.Text).Contains('Start-LibWrite ([string]$script:WrMode) $s')
     # rc11 : resume de la mesure sur l image pose avant la fin de la mesure, apres le facteur de chaque tete ; memes lignes

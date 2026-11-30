@@ -209,7 +209,10 @@ function Start-ContentMeasure($chk) {
     # au mode et au stade 'content' (barre, bouton Arreter, prechauffage et minuteur communs ; champs lus par
     # Update-CalibProgress, Start-CalibWarmup, Invoke-CalibWarmup, Stop-PrecompCalib), ecriture apres la mesure
     # (AfterCalib 'write', Complete-ContentMeasure), puis prechauffage s il y a lieu et premiere passe. Refus (gw en cours,
-    # avant ou apres la confirmation) : ecriture annulee, une ligne de journal (revue 12.8.1, point 7)
+    # avant ou apres la confirmation) : ecriture annulee, une ligne de journal (revue 12.8.1, point 7). 12.12 rc12
+    # (demande de l utilisateur du 30/11/2026) : choix retenu (reglage measureAsk : page « Parametres », ou case « Retenir
+    # ce choix » de la fenetre) : fenetre non affichee, mesure ou ecriture sans mesure avec la marque de la page « Ecrire »
+    # (derniere marque choisie) ; il passe avant l ecriture sans surveillance
     $refusTxt = (T 'Écriture annulée : une commande gw est déjà en cours, mesure de la disquette non lancée.')
     if ($script:GwProc -and -not $script:GwProc.HasExited) { $script:AfterCalib = ''; Append-Log $refusTxt; return }
     # 12.11 (lot LN-b) : avec des lecteurs enregistres, lecteur branche confirme s il y a lieu (Confirm-DriveIdentity, 112) ;
@@ -222,7 +225,12 @@ function Start-ContentMeasure($chk) {
     $lvTxt = Format-ContentLevels $lv
     # 12.9 (D3) : duree d une 4e passe adaptative, annoncee en plus
     $min4 = Get-ContentMeasureMinutes ([int]$plan.NCylHead[0] + [int]$plan.NCylHead[1]) 1 -NoWarmup
-    if ([bool]$script:CalibUnattended) {
+    $ask = [string](Get-Setting 'measureAsk')
+    if (@('measure', 'nomeasure') -contains $ask) {
+        $go = ($ask -ceq 'measure')
+        $script:ConfirmChoice = $(if ($go) { 'go' } else { 'alt' })
+        Append-Log ((T "Mesure de la disquette : fenêtre non affichée, choix retenu dans Paramètres : « {0} », marque « {1} ».") -f (Get-SettingText 'measureAsk' $ask), (Format-ContentBrand ([string]$script:LevelBrand)))
+    } elseif ([bool]$script:CalibUnattended) {
         # 12.9 (S1, decision du 30/10/2026) : ecriture sans surveillance : fenetre non affichee, mesure avec la derniere marque
         $go = $true
         Append-Log ((T "Mesure de la disquette : fenêtre non affichée (écriture sans surveillance) : mesure sur l'image, marque « {0} ».") -f (Format-ContentBrand ([string]$script:LevelBrand)))
@@ -233,7 +241,8 @@ function Start-ContentMeasure($chk) {
                  Text = ((T "Avant l'écriture lente, la précompensation est mesurée sur le contenu même de l'image, sur le lecteur {0} : {1} cylindres répartis sur le disque sont écrits 3 fois, à 3 niveaux de la courbe du lecteur ({2}), et relus après chaque passe. L'image est ensuite écrite avec, pour chaque tête, le niveau qui donne la meilleure marge de lecture.`n`nDurée : environ {3} min avant l'écriture de l'image (+ environ {4} min si l'optimum dépasse le plan). Ces pistes reçoivent 3 écritures de plus (4 si l'optimum dépasse le plan).`n`n« Écrire sans mesure » : facteur mémorisé pour ce lecteur et la marque choisie ci-dessous ; sans mesure de cette marque, courbe du lecteur telle quelle (× 1).") -f "$drive", "$($cyls.Count)", "$lvTxt", "$min", "$min4")
                  GoText = (T 'Mesurer puis écrire'); GoGlyph = 'Diagnostic'; AltText = (T 'Écrire sans mesure')
                  Combo = @{ Label = (T 'Marque de la disquette insérée :'); Items = $bi.Items; Text = [string]$script:LevelBrand
-                            Tip = (T "Nom libre : marque, année ou lot. Le facteur mesuré est mémorisé pour ce lecteur et cette marque ; « Écrire sans mesure » applique celui de la marque choisie (courbe du lecteur telle quelle si la marque n'a pas de mesure).") } }
+                            Tip = (T "Nom libre : marque, année ou lot. Le facteur mesuré est mémorisé pour ce lecteur et cette marque ; « Écrire sans mesure » applique celui de la marque choisie (courbe du lecteur telle quelle si la marque n'a pas de mesure).") }
+                 Remember = (T 'Retenir ce choix et ne plus afficher cette fenêtre (modifiable dans Paramètres)') }
         # 12.11 (rc2, relecture B5) : ecriture pour un lecteur cible avec la courbe propre de ce lecteur (Get-TargetWriteInfo,
         # Xfer) : la courbe obtenue est ensuite multipliee par le facteur par cylindre (Get-TargetTransferPlan, 140)
         $twc = Get-TargetWriteInfo $img $cmbWFmt.Text $true
@@ -243,6 +252,11 @@ function Start-ContentMeasure($chk) {
         $script:ConfirmChoice = $null
         $go = [bool](Show-AppConfirm @cq)
         if ($go -or [string]$script:ConfirmChoice -eq 'alt') { $script:LevelBrand = Get-LevelBrandName ([string]$script:ConfirmComboText) $bi.Map }
+        if ($script:ConfirmRemember -and ($go -or [string]$script:ConfirmChoice -eq 'alt')) {
+            $code = $(if ($go) { 'measure' } else { 'nomeasure' })
+            Set-Setting 'measureAsk' $code
+            Append-Log ((T "Mesure de la disquette : choix retenu, « {0} » ; cette fenêtre ne s'affichera plus. Pour la retrouver : page « Paramètres », « Mesure de la disquette avant une écriture soignée ».") -f (Get-SettingText 'measureAsk' $code))
+        }
     }
     if (-not $go) {
         $script:AfterCalib = ''

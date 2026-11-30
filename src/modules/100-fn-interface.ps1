@@ -493,7 +493,7 @@ function Get-ConfirmShort([string]$heading, [string]$text, [int]$max = 100) {
     return $q
 }
 
-function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null) {
+function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '') {
     # 12.8 (S3) : AltText : second bouton d action (btnConfirmAlt), a gauche du bouton principal, soumis a la meme case ;
     # Combo = @{ Label ; Items ; Text ; Tip ; Map } : liste modifiable sous la case (cmbConfirmCombo, marque de la disquette).
     # Reponse dans $script:ConfirmChoice ('go', 'alt', 'close') et texte de la liste dans $script:ConfirmComboText ; la
@@ -577,6 +577,17 @@ function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [strin
         if ($Combo.Tip -and $tip) { $tip.SetToolTip($cmb, [string]$Combo.Tip) }
         $y = $cmb.Bottom + 12
     }
+    # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : case « Retenir ce choix » (chkConfirmRemember), sous la liste,
+    # sans effet sur les boutons ; cochee, $script:ConfirmRemember vaut vrai apres le bouton principal ou le second
+    $rem = $null
+    if ($Remember) {
+        $rem = New-Object System.Windows.Forms.CheckBox
+        $rem.Name = 'chkConfirmRemember'; $rem.Text = $Remember; $rem.UseMnemonic = $false; $rem.Font = $dlg.Font
+        $rem.CheckAlign = 'TopLeft'; $rem.TextAlign = 'TopLeft'
+        $hR = [System.Windows.Forms.TextRenderer]::MeasureText($Remember, $dlg.Font, (New-Object System.Drawing.Size(($W - 24), 10000)), $tf).Height
+        $rem.Location = New-Object System.Drawing.Point(16, $y); $rem.Size = New-Object System.Drawing.Size($W, ($hR + 6))
+        $y = $rem.Bottom + 12
+    }
     # Boutons en bas a droite : action principale avec glyphe, puis Fermer (110 px, CancelButton)
     $btnGo = New-Object System.Windows.Forms.Button
     $btnGo.Name = 'btnConfirmGo'; $btnGo.Text = $GoText; $btnGo.DialogResult = [System.Windows.Forms.DialogResult]::OK
@@ -602,19 +613,21 @@ function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [strin
     $dlg.Controls.Add($pnl); if ($chk) { $dlg.Controls.Add($chk) }; $dlg.Controls.AddRange(@($btnGo, $btnCl))
     if ($btnAlt) { $dlg.Controls.Add($btnAlt) }
     if ($cmb) { $dlg.Controls.Add($lblCmb); $dlg.Controls.Add($cmb) }
+    if ($rem) { $dlg.Controls.Add($rem) }
     [void](Set-CleanDlgFit $dlg ([System.Windows.Forms.Screen]::FromControl($form).WorkingArea))
     $prev = $script:ConfirmDlg
     $script:ConfirmDlg = @{ Go = $btnGo; Glyph = $GoGlyph; GoStyle = ''; Alt = $btnAlt }
     Set-ConfirmGo (-not $chk)
     if ($chk) { $chk.Add_CheckedChanged({ Set-ConfirmGo $this.Checked; if ($script:ConfirmDlg.Alt) { $script:ConfirmDlg.Alt.Enabled = $this.Checked } }); $dlg.ActiveControl = $chk }
     else { $dlg.ActiveControl = $btnCl }
-    $script:ConfirmChoice = 'close'; $script:ConfirmComboText = $null
+    $script:ConfirmChoice = 'close'; $script:ConfirmComboText = $null; $script:ConfirmRemember = $false
     try {
         $dr = if ($form.Visible) { $dlg.ShowDialog($form) } else { $dlg.ShowDialog() }
         $ok = [bool]($dr -eq [System.Windows.Forms.DialogResult]::OK -and (-not $chk -or $chk.Checked))
         $alt = [bool]($btnAlt -and $dr -eq [System.Windows.Forms.DialogResult]::Retry -and (-not $chk -or $chk.Checked))
         $script:ConfirmChoice = if ($ok) { 'go' } elseif ($alt) { 'alt' } else { 'close' }
         if ($cmb) { $script:ConfirmComboText = [string]$cmb.Text }
+        $script:ConfirmRemember = [bool]($rem -and $rem.Checked -and ($ok -or $alt))
         $ans = if ($ok) { (T 'confirmée') } elseif ($alt) { (T 'autre choix : « {0} »') -f "$AltText" } else { (T 'refusée (Fermer)') }
         Append-Log ((T "Confirmation : {0} : {1}") -f (Get-ConfirmShort $Heading $Text), $ans)
         return $ok

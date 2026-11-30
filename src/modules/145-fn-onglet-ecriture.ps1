@@ -173,6 +173,8 @@ function Get-WritePlan {
     elseif ($sk -eq 'face') { $nw = (T 'image à une seule face') }
     elseif (-not $sk -and $lp) {
         if ($lp.Kind -eq 'none') { $nw = [string]$lp.Why }
+        # 12.12 rc12 : mesure sur l image remplacee par le choix retenu « ecrire sans mesure » (reglage measureAsk, 276)
+        elseif ([string]$lp.Kind -eq 'content' -and [string](Get-Setting 'measureAsk') -ceq 'nomeasure') { $nw = (T 'choix retenu dans Paramètres') }
         else {
             $kt = Get-SettingText 'levelBeforeWriteMode' ([string]$lp.Kind)
             if ($lp.Cm -and $lp.Kind -ne 'content') {
@@ -279,7 +281,7 @@ function Get-WritePlanSig {
     $parts = @([string]$script:Lang, $img, $fi, [string]$cmbWFmt.Text, [string]$cmbDrive.Text, (Get-DriveLabel ([string]$cmbDrive.Text)), (Get-TargetDrive),
                "$($chkWSlow.Checked)|$($chkWPreErase.Checked)|$($chkWEraseEmpty.Checked)|$($chkWPostCheck.Checked)|$($numWRepair.Value)|$($chkWLevel.Checked)|$($cmbWCalMode.SelectedIndex)",
                "$($cmbWProfile.SelectedIndex)|$($chkWPrecomp.Checked)|$($chkWHard.Checked)|$($chkWTG43.Checked)", [string]$txtWPrecomp.Text, [string]$txtWPrecomp1.Text, [string]$txtWTracks.Text, [string]$cmbWDensel.Text,
-               [string](Get-Setting 'calMode'), [string](Get-Setting 'levelBeforeWriteMode'), (@(Get-WriteAdvChanges) -join '|'),
+               [string](Get-Setting 'calMode'), [string](Get-Setting 'levelBeforeWriteMode'), [string](Get-Setting 'measureAsk'), (@(Get-WriteAdvChanges) -join '|'),
                $rs, "$($script:ScpStatsOk)|$($script:CalHardNsUser)", $cv.ToString(), $ls, [string]$script:LevelBrand, $km.ToString())
     return ($parts -join "`n")
 }

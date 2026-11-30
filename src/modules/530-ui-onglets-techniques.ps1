@@ -330,6 +330,16 @@ $chkAlGuide.Add_CheckedChanged({
 # 12.11 finale (affichage) : sous le bouton MESURER, sans le chevaucher (y = 78 en 12.10 : 2 px sur lui)
 $lblAlRef = New-Object System.Windows.Forms.Label
 $lblAlRef.Location = '10,80'; $lblAlRef.AutoSize = $true; $lblAlRef.Text = (T 'Aucune référence'); $lblAlRef.ForeColor = 'Gray'
+# 12.12 rc12 (demande de l utilisateur du 30/11/2026) : mesure jugee pour le lecteur cible du lecteur du bandeau (« La
+# disquette sera lue par », page « Ecrire ») : case visible seulement quand ce lecteur a un lecteur cible, inactive en
+# mode reglage du lecteur (Update-AlTargetUi, 195), sur la ligne de la reference, apres elle (Set-AlTargetLayout) ;
+# reglage alTargetJudge (040), cochee par defaut
+$chkAlTarget = New-Object System.Windows.Forms.CheckBox
+$chkAlTarget.Name = 'chkAlTarget'; $chkAlTarget.Text = (T 'Juger pour le lecteur cible'); $chkAlTarget.Location = '440,78'; $chkAlTarget.Size = '200,20'
+$chkAlTarget.AutoEllipsis = $true; $chkAlTarget.UseMnemonic = $false; $chkAlTarget.Visible = $false
+Register-SettingCtl 'alTargetJudge' $chkAlTarget
+$lblAlRef.Add_SizeChanged({ Set-AlTargetLayout })
+$chkAlGuide.Add_CheckedChanged({ Update-AlTargetUi })
 
 # 12.10 : export du tableau des pistes (Export-AlignTable, 190) : bouton de 26 px a droite de la ligne de la reference, seule
 # place libre (ligne des boutons pleine jusqu a x = 776, carte de resultat des y = 126), a la hauteur des boutons du guide
@@ -444,11 +454,12 @@ $lvAl.Add_KeyDown({
 
 $tabAl.Controls.AddRange(@((New-Label (T 'Mesure :') '10,14'), $cmbAlPreset, (New-Label (T 'Cylindres :') '248,14'), $txtAlCyls,
     (New-Label (T 'Têtes :') '488,14'), $cmbAlHead, (New-Label (T 'Tours :') '600,14'), $numAlRevs, $chkAlLoop, $numAlPause,
-    $btnAlStart, $btnAlRef, $btnAlReset, $chkAlGuide, $lblAlRef, $btnAlExport,
+    $btnAlStart, $btnAlRef, $btnAlReset, $chkAlGuide, $lblAlRef, $btnAlExport, $chkAlTarget,
     $btnAlPos0, $btnAlPlus, $btnAlMinus, $lblAlPos, $pnlQualCard, $lblAlReco, $lvAl))
 # 12.11 (version finale, relecture du rendu) : marge sous le tableau retablie a chaque changement de taille de l onglet
 # (apres une hauteur ramenee a 0 dans un onglet trop court, l ancrage seul la gardait fausse)
 $tabAl.Add_Resize({ Set-QualityTableHeight })
+$tabAl.Add_Resize({ Set-AlTargetLayout })                # 12.12 rc12 : case du lecteur cible avant « Exporter le tableau »
 Update-QualityView                                        # 12.8 (lot 3) : carte vide (« Aucune mesure »)
 
 # ============================== OUTILS =========================================

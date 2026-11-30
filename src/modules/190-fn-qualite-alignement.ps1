@@ -819,6 +819,55 @@ function Set-TrackAsymExpected($m, [double]$excessNs, [double]$gain = [double]::
     $m.Score = Get-TrackScore $m
 }
 
+function Set-TargetMeasureExpected($plan, $tracks) {
+    # 12.12 rc12 : mesure de l onglet Qualite jugee pour le lecteur cible (Get-TargetMeasurePlan, 172) : chaque piste
+    # lisible recoit l asymetrie attendue de sa tete et de son cylindre (Excess, Gain ; au-dela du tableau : sa derniere
+    # valeur, les profils y sont constants) et sa tete (AsymHead), comme au controle d une ecriture pour un lecteur cible
+    # (Show-WriteCheckTable, 170) : le score et la couleur de la case « Asym. » jugent l ecart a l attendu ; l etat de la
+    # piste ne change pas. $tracks : cle 'cylindre.tete' -> metriques (Get-TrackMetrics). Rend le nombre de pistes qui la
+    # portent
+    if (-not $plan -or -not $plan.On -or -not $tracks) { return 0 }
+    $n = 0
+    foreach ($k in @($tracks.Keys)) {
+        $m = $tracks[$k]
+        $p = @(([string]$k) -split '\.')
+        if (-not $m -or $m.Bad -or $p.Count -ne 2) { continue }
+        $h = [int]$p[1]
+        $ex = $plan.Excess[$h]
+        if ($null -eq $ex) { continue }
+        $ex = @($ex)
+        if ($ex.Count -eq 0) { continue }
+        Set-TrackAsymExpected $m ([double]$ex[[math]::Min([int]$p[0], $ex.Count - 1)]) ([double]$plan.Gain[$h])
+        if ($null -ne $m.AsymExp) { $m.AsymHead = "$h"; $n++ }
+    }
+    return $n
+}
+
+function Get-TargetMeasureWarn($plan, $s, $tracks) {
+    # 12.12 rc12 : avis d une mesure jugee pour le lecteur cible (Get-TargetMeasurePlan, 172 ; $s : Get-AsymSummary des
+    # pistes et de leur asymetrie attendue ; $tracks : cle -> metriques), memes raisons qu a la fin du controle d une
+    # ecriture pour un lecteur cible (170 : Get-TargetAsymWarn, Get-TargetStrictText), sans reecriture possible :
+    # asymetrie eloignee de l attendu (Judge 'off' ; le facteur de la disquette mesuree n est jamais connu ici) ; pistes
+    # SAINES ou le lecteur qui mesure compte des erreurs (Ooc > 0 : ni la zone de l index ni les intervalles
+    # reproductibles, comme l etat de la piste). @{ Warn ; Text (suite de l etat du support, '' sinon) ; Keys (pistes saines
+    # en erreur) }
+    $r = @{ Warn = $false; Text = ''; Keys = @() }
+    if (-not $plan -or -not $plan.On) { return $r }
+    $tgt = [string]$plan.Tgt
+    $parts = @()
+    if ($s -and [int]$s.NExp -gt 0 -and [string]$s.Judge -ceq 'off') { $parts += (T " ; pour le lecteur cible {0} : asymétrie éloignée de l'attendu sur une disquette dont le facteur n'a pas été mesuré, sa lecture par le lecteur {0} n'est pas assurée  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas") -f $tgt }
+    $ek = @(foreach ($k in @($tracks.Keys)) { $m = $tracks[$k]; if ($m -and -not $m.Bad -and -not $m.Weak -and [int]$m.Level -eq 0 -and [double]$m.Ooc -gt 0) { [string]$k } })
+    if ($ek.Count -gt 0) {
+        # Sort-TrackKeys rend deja un tableau protege : pas de @() autour
+        $sk = Sort-TrackKeys $ek
+        $r.Keys = $sk
+        $parts += (T " ; pour le lecteur cible {0} : {1} piste(s) saine(s) comptent des erreurs : {2}  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas") -f $tgt, "$($ek.Count)", (Format-TrackList $sk)
+    }
+    $r.Warn = ($parts.Count -gt 0)
+    $r.Text = $parts -join ''
+    return $r
+}
+
 function Get-AsymSign($m) {
     # 12.11 : signe de l asymetrie d une piste, d apres les ecarts des rapports moyens 3T/2T et 4T/2T a leurs valeurs
     # nominales (1,5 et 2) : +1 si les deux sont positifs (intervalles longs relus trop longs), -1 si les deux sont
@@ -1189,25 +1238,34 @@ function Invoke-AlignAnalysis {
     $last = @{}; $watch = @(); $crit = @(); $weakL = @(); $critK = @(); $nBad = 0
     $res = @{ Kind = 'measure'; Score = $null; Lvl = 3; Count = 0; Bad = 0; Health = 0; NTracks = 0; WatchKeys = @(); CritKeys = @()
               HealthText = ''; ScoreText = ''; Prev = $null; Best = $null; RefAvg = $null; AsymText = '' }
+    # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : metriques de toutes les pistes d abord ($amk, cle
+    # 'cylindre.tete' : aussi pour le recalage, 172), d ou la famille de la disquette ; mesure jugee pour le lecteur cible
+    # du lecteur qui mesure (case « Juger pour le lecteur cible », hors mode reglage du lecteur : Get-TargetMeasurePlan,
+    # 172), asymetrie attendue posee sur les pistes (Set-TargetMeasureExpected) ; sans elle, mesure de toujours
+    $drvM = if ($script:QualView.Drive) { [string]$script:QualView.Drive } else { [string]$cmbDrive.Text }
+    $amk = @{}
+    foreach ($tn in @($tracks.Keys)) { $amk["$([math]::Floor($tn / 2)).$($tn % 2)"] = Get-TrackMetrics $tracks[$tn] }
+    $tj = $null
+    if ($chkAlTarget -and $chkAlTarget.Checked -and -not ($chkAlGuide -and $chkAlGuide.Checked)) { $tj = Get-TargetMeasurePlan $drvM $amk }
+    $nExp = if ($tj -and $tj.On) { [int](Set-TargetMeasureExpected $tj $amk) } else { 0 }
     $lvAl.Columns[1].Width = 222                          # 12.8 (lot 3b) : icone d etat de 16 px devant le texte
-    Set-AlExpColumns $false                               # 12.11 rc6 (R14) : colonnes d un controle pour un lecteur cible retirees
+    Set-AlExpColumns ($nExp -gt 0)                        # 12.11 rc6 (R14) : colonnes « Attendue » et « Ecart » d un jugement pour le lecteur cible seulement
     $lvAl.BeginUpdate()
     try {
         $lvAl.Items.Clear()
         $total = 0.0; $count = 0; $zo = 0; $zt = 0; $zf = 0; $fb = @(); $so = 0; $sot = 0; $sov = @()   # 12.10 (S13) : so / sot / sov
         $ams = New-Object System.Collections.Generic.List[object]     # 12.11 : metriques des pistes, pour le resume de l asymetrie
-        $amk = @{}                                                    # 12.11 rc8 (R17) : metriques par piste, pour le recalage (172)
         foreach ($tn in ($tracks.Keys | Sort-Object)) {
             $st = $tracks[$tn]; $cyl = [math]::Floor($tn / 2); $hd = $tn % 2; $key = "$cyl.$hd"
             $lab = "$cyl.$hd"
-            $m = Get-TrackMetrics $st
-            $ams.Add($m); $amk[$key] = $m
+            $m = $amk[$key]                               # 12.12 rc12 : metriques de la premiere passe sur les pistes
+            $ams.Add($m)
             if ($m.ZoneOoc -gt 0) { $zo += $m.ZoneOoc; $zt++; if ($m.ZoneFarNs -gt $zf) { $zf = $m.ZoneFarNs } }
             if ($m.StructOoc -gt 0) { $so += $m.StructOoc; $sot++ }
             if ($m.StructOver -gt 0) { $sov += $lab }
             if ($m.StabFallback) { $fb += $lab }
             if ($m.Bad) {
-                [void]$lvAl.Items.Add((New-AlignRow $lab $m '' '-' -1))
+                $row = New-AlignRow $lab $m '' '-' -1; if ($nExp -gt 0) { $row = Add-AlExpCells $row $m }; [void]$lvAl.Items.Add($row)
                 $last[$key] = @{ Score = 9999; Jitter = 0; Asym = 0; Err = 0; Stab = 0; Cell = 0 }
                 $crit += ((T "{0} (illisible)") -f "$lab"); $critK += $lab; $nBad++; continue
             }
@@ -1226,14 +1284,25 @@ function Invoke-AlignAnalysis {
                 $pct = ($sc - $script:AlignRef[$key].Score) / $script:AlignRef[$key].Score * 100
                 $delta = ('{0:+0;-0;0} %' -f $pct); $deltaLvl = Get-AlLevel 'delta' $pct
             }
-            [void]$lvAl.Items.Add((New-AlignRow $lab $m '' $delta $deltaLvl))
+            $row = New-AlignRow $lab $m '' $delta $deltaLvl; if ($nExp -gt 0) { $row = Add-AlExpCells $row $m }; [void]$lvAl.Items.Add($row)
             $total += $sc; $count++
         }
         $script:AlignLast = $last
         $script:AlignLastInfo = New-AlignLastInfo $last $(if ($script:QualView.Drive) { [string]$script:QualView.Drive } else { [string]$cmbDrive.Text })   # 12.11 rc3 (R7) : lecteur au lancement de la mesure (Start-AlignCycle)
         # 12.11 : resume de l asymetrie (Get-AsymSummary : signe commun, part du score moyen) pour l infobulle de la carte et
         # le journal (apres le score moyen) ; l en-tete de l export le recalcule sur les lignes du tableau, meme fonction
-        $res.AsymText = Get-AsymSummaryText (Get-AsymSummary $ams)
+        # 12.12 rc12 : mesure jugee pour le lecteur cible : phrase du jugement de l ecart a l attendu (-For), ligne de la
+        # carte et son jugement, comme pour le controle d une ecriture pour un lecteur cible (Show-WriteCheckTable, 170),
+        # et avis (Get-TargetMeasureWarn) a la suite de l etat du support
+        $asum = Get-AsymSummary $ams
+        $asymFor = if ($nExp -gt 0) { @{ Target = [string]$tj.Tgt; Src = $drvM } } else { $null }
+        $res.AsymText = Get-AsymSummaryText $asum -For $asymFor
+        $tgW = $null
+        if ($asymFor) {
+            $res.AsymFor = $asymFor
+            $res.AsymLine = Get-AsymExpLine $asum $asymFor; $res.AsymLineShort = Get-AsymExpLine $asum $asymFor -Short
+            $res.AsymJudge = $(if ($res.AsymLine) { [string]$asum.Judge } else { '' })
+        }
         $nTracks = $tracks.Count
 
         # --- Verdict 1 : etat du support (12.8, lot 3b : carte de resultat ; texte complet dans l infobulle et le journal)
@@ -1244,6 +1313,18 @@ function Invoke-AlignAnalysis {
             $res.Health = 1; $res.HealthText = ((T "SUPPORT À SURVEILLER  -  {0}/{1} piste(s) marginale(s) : {2}   ->  dump flux recommandé") -f "$($watch.Count)", "$nTracks", "$($watch -join ', ')")
         } else {
             $res.Health = 0; $res.HealthText = ((T "SUPPORT SAIN  -  {0}/{1} pistes propres (erreurs, trous, stabilité, jitter dans les normes)") -f "$nTracks", "$nTracks")
+        }
+        # 12.12 rc12 : jugement pour le lecteur cible : ce sur quoi il repose (premiere passe d une mesure continue), puis
+        # son avis a la suite de l etat du support (journal, infobulle, export) ; l etat du support ne change pas
+        if ($tj -and (-not $script:AlignLoop -or [int]$script:QualView.Pass -le 1)) {
+            if ($tj.On) { Append-Log ((T 'Mesure : {0}') -f [string]$tj.Text) }
+            elseif ($tj.Why) { Append-Log ((T 'Mesure : jugement pour le lecteur cible {0} impossible : {1} ; mesure jugée pour le lecteur {2}.') -f "$($tj.Tgt)", "$($tj.Why)", $drvM) }
+        }
+        if ($asymFor) {
+            # Etats de toutes les pistes poses (zone instable comprise) : avis sur les pistes saines en erreur
+            $tgW = Get-TargetMeasureWarn $tj $asum $amk
+            $res.TargetWarn = [bool]$tgW.Warn
+            if ($tgW.Text) { $res.HealthText += [string]$tgW.Text }
         }
         Append-Log ((T "Mesure : {0}") -f "$($res.HealthText)")
         # 12.8.2 (S11, S12) : hors classe du raccord ecartes (distance a l index la plus grande), pistes sans tours alignes ;

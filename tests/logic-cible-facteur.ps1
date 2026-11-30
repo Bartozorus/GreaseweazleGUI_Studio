@@ -800,6 +800,49 @@ $x5Want = [ordered]@{ Z1 = 'mesure/mesure mesure'; Z2 = 'defaut/defaut quickslow
 $x5Bad = @(foreach ($id in @($x5Want.Keys)) { $v = Get-FkZoneAdv $cur[$id]; if ($v -cne $x5Want[$id]) { "$id : $v" } })
 foreach ($id in @($scA | ForEach-Object { $_.Id })) { if ($cur[$id].Rep -and $cur[$id].Rep.ContainsKey('ZoneAdvice')) { $x5Bad += "$id : conseil des zones pour le meme lecteur" } }
 Chk 'X5' ($x5Bad.Count -eq 0) "origine du facteur par tete relue et consigne (vraie Start-ImageWrite) : $(@($x5Want.Keys | ForEach-Object { "$_ $(Get-FkZoneAdv $cur[$_])" }) -join ' ; ') ; ecarts : $(Get-List $x5Bad)"
+# X6 (12.12 rc12, demande de l utilisateur du 30/11/2026) : mesure de l onglet Qualite par le lecteur A, jugee pour son
+# lecteur cible 0 (vraie Get-TargetMeasurePlan) : exces et gain de chaque tete = ceux qu une vraie ecriture lente pour le
+# lecteur cible, sans mesure de la disquette, memorise avec son controle (Rep.AsymExcess, Rep.AsymGain) : facteur de marque
+# 1,25 (C4), sans mesure de la marque (B1, facteur 1), facteur de marque avec un recalage du lecteur cible valable (+4 et
+# -6 ns, qui change l exces). Puis sans jugement : sans lecteur cible (aucune raison), haute densite, aucune piste lisible,
+# sans courbe croisee, sans courbe propre (une raison chacun)
+$script:Lang = 'fr'
+$tkStd = @{}; foreach ($c in 0..79) { foreach ($h in 0, 1) { $tkStd["$c.$h"] = @{ Cell = 2000.0; Bad = $false } } }
+$recX6 = {
+    $script:TargetRecal = @{}
+    foreach ($h in 0, 1) {
+        $ns = if ($h -eq 0) { 4.0 } else { -6.0 }
+        $script:TargetRecal["A>0|std_h$h"] = @{ Ns = $ns; N = 1; Items = @(@{ WriteId = 'W1'; Date = '03/11/2026 10:00'; Est = $ns; Tracks = 160; NR = 1; Read = '2026-11-03 10:30:00'; K = 1.25 }); XDate = '02/11/2026 11:00'; XKey = "std_h$h"; Calc = [string]$script:CalibCalc; At = '2026-11-03 10:30:00' }
+    }
+}
+$trSaveX6 = $script:TargetRecal
+$x6Bad = @(); $x6Rc = ''; $x6Ex = @{}
+foreach ($cs in @(@{ Id = 'C4'; Sc = $scA[3]; D = $null }, @{ Id = 'B1'; Sc = $scB[0]; D = $null }, @{ Id = 'C4R'; Sc = $scA[3]; D = $recX6 })) {
+    $script:TargetRecal = @{}
+    $rw = if ($cs.D) { Invoke-FkScenario $cs.Sc $true $true $false $cs.D } else { Invoke-FkScenario $cs.Sc $true $true $false }
+    $pl = Get-TargetMeasurePlan 'A' $tkStd
+    if (-not $pl.On -or [string]$pl.Tgt -cne '0' -or [string]$pl.Fam -cne 'std') { $x6Bad += "$($cs.Id) : plan $($pl.On) $($pl.Tgt) $($pl.Fam) $($pl.Why)"; continue }
+    foreach ($h in 0, 1) {
+        $a = @($pl.Excess[$h]) -join ','; $b = $(if ($rw.Rep -and $rw.Rep.AsymExcess) { @($rw.Rep.AsymExcess[$h]) -join ',' } else { '' })
+        if (-not $b -or $a -cne $b) { $x6Bad += "$($cs.Id) tete $h : exces $($a.Substring(0, [math]::Min(40, $a.Length))) / ecriture $($b.Substring(0, [math]::Min(40, $b.Length)))" }
+        $gw = if ($rw.Rep -and $rw.Rep.AsymGain) { [double]$rw.Rep.AsymGain[$h] } else { [double]::NaN }
+        if ([math]::Abs([double]$pl.Gain[$h] - $gw) -gt 1e-9) { $x6Bad += "$($cs.Id) tete $h : gain $($pl.Gain[$h]) / $gw" }
+        $x6Ex["$($cs.Id)|$h"] = $a
+    }
+    if ($cs.D) { $x6Rc = [string]$pl.Text }
+}
+$x6Diff = ($x6Ex['C4|0'] -and $x6Ex['C4R|0'] -and $x6Ex['C4|0'] -cne $x6Ex['C4R|0'] -and $x6Ex['C4|1'] -cne $x6Ex['C4R|1'] -and $x6Ex['C4|0'] -cne $x6Ex['B1|0'])
+$script:TargetRecal = $trSaveX6
+Reset-FkState; Set-FkCurves $true $true
+$pN = Get-TargetMeasurePlan 'A' $tkStd
+$script:TargetDrives['A'] = '0'
+$pH = Get-TargetMeasurePlan 'A' @{ '0.0' = @{ Cell = 1000.0 }; '0.1' = @{ Cell = 1000.0 } }
+$pE = Get-TargetMeasurePlan 'A' @{ '0.0' = @{ Bad = $true; Cell = 0.0 } }
+Set-FkCurves $true $false; $pX = Get-TargetMeasurePlan 'A' $tkStd
+Set-FkCurves $false $true; $pO = Get-TargetMeasurePlan 'A' $tkStd
+$x6b = (-not $pN.On -and [string]$pN.Why -ceq '' -and -not $pH.On -and ([string]$pH.Why).Contains('haute densité') -and -not $pE.On -and [string]$pE.Why -ceq 'aucune piste lisible' -and
+        -not $pX.On -and ([string]$pX.Why).StartsWith('aucune courbe croisée A → 0') -and -not $pO.On -and ([string]$pO.Why).StartsWith('aucune courbe du lecteur A'))
+Chk 'X6' ($x6Bad.Count -eq 0 -and $x6Diff -and $x6Rc.Contains('Recalage du lecteur cible') -and $x6b) "mesure par A jugee pour le lecteur cible 0 (vraie Get-TargetMeasurePlan) : exces et gain par tete identiques a ceux d une vraie ecriture lente pour lui sans mesure (C4 facteur de marque 1,25, B1 facteur 1, C4 avec recalage +4/-6 ns, qui change l exces : $x6Diff) ; ecarts : $(Get-List $x6Bad) ; sans lecteur cible, haute densite, sans piste lisible, sans courbe croisee, sans courbe propre : pas de jugement, raison ($x6b) : « $($pX.Why) »"
 
 # =====================================================================================================================
 '--- D : phrase, case de la mesure et journal tires de la meme decision'
@@ -883,7 +926,7 @@ Chk 'D4' (@($dW | Where-Object { $_ -eq 'PLUS LARGE' }).Count -eq 0) "case de la
 # D5 (relecture B5) : vraie fenetre « Mesure de la disquette sur l image » (vraie Start-ContentMeasure ; Show-AppConfirm
 # bouchon qui garde le texte et ferme la fenetre : ecriture annulee) : lecteur cible 0 avec la courbe propre de A,
 # paragraphe du facteur par cylindre ; meme lecteur : absent ; anglais
-function script:Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null) { [void]$script:FkLog.Add("FENETRE $Text"); $script:ConfirmChoice = $null; return $false }
+function script:Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '') { [void]$script:FkLog.Add("FENETRE $Text"); $script:ConfirmChoice = $null; return $false }
 $d5 = @(); $d5Txt = ''
 foreach ($x in @(@{ L = 'fr'; Tg = $true }, @{ L = 'fr'; Tg = $false }, @{ L = 'en'; Tg = $true })) {
     $script:Lang = $x.L
@@ -903,6 +946,46 @@ foreach ($x in @(@{ L = 'fr'; Tg = $true }, @{ L = 'fr'; Tg = $false }, @{ L = '
 $script:Lang = 'fr'
 Set-FkStubs
 Chk 'D5' ($d5.Count -eq 0) "vraie fenetre de la mesure sur l image : paragraphe du facteur par cylindre avec le lecteur cible 0 (francais, anglais), absent pour le meme lecteur : « $d5Txt » ; ecarts : $(Get-List $d5)"
+# D6 (rc12, demande de l utilisateur du 30/11/2026) : choix retenu de la fenetre « Mesure de la disquette » (reglage
+# measureAsk, vraie Start-ContentMeasure). 'nomeasure' : aucune fenetre, ligne de journal, ecriture sans mesure ;
+# 'measure' : aucune fenetre, ligne de journal, puis la suite de la mesure (arretee ici par une commande gw simulee qui
+# demarre pendant la ligne : refus « mesure de la disquette non lancee », que seule la mesure atteint) ; 'ask' : fenetre
+# avec la case « Retenir ce choix » ; cochee avec « Ecrire sans mesure » : reglage 'nomeasure' et ligne de journal ;
+# decochee : reglage inchange
+function script:Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '') { [void]$script:FkLog.Add("FENETRE $Remember"); $script:ConfirmChoice = 'alt'; $script:ConfirmComboText = [string]$Combo.Text; $script:ConfirmRemember = [bool]$script:FkRemember; return $false }
+$d6 = [ordered]@{}
+$d6Skip = (T "Mesure de la disquette : fenêtre non affichée, choix retenu dans Paramètres : « {0} », marque « {1} ».")
+$d6Skip = $d6Skip.Substring(0, $d6Skip.IndexOf('{0}'))
+$d6Rem = (T "Mesure de la disquette : choix retenu, « {0} » ; cette fenêtre ne s'affichera plus. Pour la retrouver : page « Paramètres », « Mesure de la disquette avant une écriture soignée ».") -f 'nomeasure'
+$d6Alt = (T "Mesure sur l'image non faite à votre demande : écriture avec le facteur du lecteur.")
+$d6Refus = (T 'Écriture annulée : une commande gw est déjà en cours, mesure de la disquette non lancée.')
+foreach ($x in @('nomeasure', 'measure', 'ask-rem', 'ask')) {
+    Reset-FkState; $txtWFile.Text = $imAdf; $cmbWFmt.SelectedItem = 'amiga.amigados'; Set-FkCurves $true $true
+    $chkWSlow.Checked = $true; $chkWLevel.Checked = $true; $cmbWLevelMode.SelectedIndex = 0
+    Set-Setting 'measureAsk' $(if ($x -like 'ask*') { 'ask' } else { $x })
+    $script:FkRemember = ($x -ceq 'ask-rem')
+    $cm = Test-ContentMeasurable $imAdf 'amiga.amigados'
+    $script:FkTrace.Clear(); $script:FkLog.Clear(); $script:GwProc = $null
+    if ($x -ceq 'measure') { function script:Append-Log($t) { [void]$script:FkLog.Add([string]$t); if ([string]$t -like ($d6Skip + '*')) { $script:GwProc = [pscustomobject]@{ HasExited = $false } } } }
+    try { & $fkRealCm $cm } catch { [void]$script:FkLog.Add("ERREUR $($_.Exception.Message)") }
+    $script:GwProc = $null
+    if ($x -ceq 'measure') { function script:Append-Log($t) { [void]$script:FkLog.Add([string]$t) } }
+    $win = @($script:FkLog | Where-Object { $_.StartsWith('FENETRE ') })
+    $skip = @($script:FkLog | Where-Object { $_.StartsWith($d6Skip) }).Count
+    $err = @($script:FkLog | Where-Object { $_ -like 'ERREUR*' })
+    $set = [string](Get-Setting 'measureAsk')
+    switch ($x) {
+        'nomeasure' { $d6['nomeasure : sans fenetre, ligne, ecriture sans mesure'] = ($cm.Ok -and $win.Count -eq 0 -and $skip -eq 1 -and $script:FkLog.Contains($d6Alt) -and $err.Count -eq 0) }
+        'measure'   { $d6['measure : sans fenetre, ligne, suite de la mesure'] = ($cm.Ok -and $win.Count -eq 0 -and $skip -eq 1 -and $script:FkLog.Contains($d6Refus) -and -not $script:FkLog.Contains($d6Alt) -and $err.Count -eq 0) }
+        'ask-rem'   { $d6['case cochee : fenetre avec la case, reglage nomeasure, ligne'] = ($win.Count -eq 1 -and $win[0].Length -gt 9 -and $skip -eq 0 -and $set -ceq 'nomeasure' -and $script:FkLog.Contains($d6Rem) -and $script:FkLog.Contains($d6Alt) -and $err.Count -eq 0) }
+        'ask'       { $d6['case decochee : reglage inchange'] = ($win.Count -eq 1 -and $set -ceq 'ask' -and -not $script:FkLog.Contains($d6Rem) -and $err.Count -eq 0) }
+    }
+    if ($err.Count) { $d6["$x : $($err -join ' ')"] = $false }
+}
+Set-Setting 'measureAsk' 'ask'; $script:FkRemember = $false
+Set-FkStubs
+$d6Bad = @($d6.Keys | Where-Object { -not $d6[$_] })
+Chk 'D6' ($d6Bad.Count -eq 0) "choix retenu de la fenetre de la mesure sur l image (reglage measureAsk) : $(@($d6.Keys) -join ' ; ') ; ecarts : $(if ($d6Bad.Count) { $d6Bad -join ', ' } else { 'aucun' })"
 
 # =====================================================================================================================
 '--- E : le lecteur cible n intervient dans aucune mesure ni commande'

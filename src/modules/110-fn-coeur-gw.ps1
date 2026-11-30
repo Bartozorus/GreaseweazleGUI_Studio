@@ -38,7 +38,12 @@ function Set-Busy([bool]$busy) {
     # minuteur principal rappelle Set-Busy quand Get-AppBusy ne correspond plus a $script:QualPauseBar
     $loop = (-not $busy) -and (Get-AppBusy) -eq 'quality'
     $script:QualPauseBar = $loop
-    $tabs.Enabled = -not $busy
+    # 12.12 rc12 (essai de l utilisateur du 30/11/2026 : « Arreter » de la page « Ecrire » sans effet, lignes de son suivi
+    # grisees pendant chaque commande gw) : zone des pages gardee active quand la page « Ecrire » montre l ecriture en
+    # cours (Test-WrRunShown, 147 : seul son bouton « Arreter » y est actif) ; $script:PagesBusy : etat repris a chaque
+    # changement de page (Update-PagesEnabled)
+    $script:PagesBusy = $busy
+    $tabs.Enabled = -not $busy -or [bool](Test-WrRunShown)
     $btnStop.Enabled = $busy -or $loop
     $btnCfgSave.Enabled = -not $busy -and -not $script:Restore
     $btnCfgReset.Enabled = -not $busy -and -not $script:Restore -and -not $loop

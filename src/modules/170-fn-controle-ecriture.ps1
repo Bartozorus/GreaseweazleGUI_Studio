@@ -1330,10 +1330,14 @@ function Get-CheckTrackMap($rep) {
     # cle 'cylindre.tete' -> 'skip' (non comptee : non reproductible ou deja critique dans la source, zone instable non
     # jugee), 'bad' (rc10 : illisible, ou contenu different de l image), 'weak' (critique, ou encore faible a la fin :
     # Rep.Weak, comme le verdict), 'watch' (a surveiller), 'rew' (reecrite par le controle, saine a sa derniere mesure),
-    # 'ok'. Derniere mesure de chaque piste (Rep.State), comme le tableau
+    # 'ok'. Derniere mesure de chaque piste (Rep.State), comme le tableau. rc12 (essai de l utilisateur du 30/11/2026 :
+    # piste verte sur la carte, le verdict la disant encore en erreur) : piste d une ecriture pour un lecteur cible qui
+    # compte encore des erreurs apres les passes de reecriture (Rep.StrictLeft, critere renforce) : a surveiller, comme
+    # le verdict (Get-TargetStrictText)
     $m = @{}
     if (-not $rep -or -not $rep.State) { return $m }
     $wk = @{}; foreach ($k in @($rep.Weak)) { if ($k) { $wk[[string]$k] = $true } }
+    $sl = @{}; if ([int]$rep.Round -gt 0) { foreach ($k in @($rep.StrictLeft)) { if ($k) { $sl[[string]$k] = $true } } }
     foreach ($k in @($rep.State.Keys)) {
         $s = $rep.State[$k]
         if (-not $s) { continue }
@@ -1341,7 +1345,7 @@ function Get-CheckTrackMap($rep) {
         if ($ign -or ($s.Unjudged -and -not $s.Bad -and [int]$s.Level -lt 1)) { $m[[string]$k] = 'skip' }
         elseif ($s.Bad -or [string]$s.Content -ceq 'diff') { $m[[string]$k] = 'bad' }
         elseif ([int]$s.Level -ge 2 -or $wk.ContainsKey([string]$k)) { $m[[string]$k] = 'weak' }
-        elseif ([int]$s.Level -eq 1) { $m[[string]$k] = 'watch' }
+        elseif ([int]$s.Level -eq 1 -or $sl.ContainsKey([string]$k)) { $m[[string]$k] = 'watch' }
         elseif ($rep.Rewrites -and $rep.Rewrites.ContainsKey($k)) { $m[[string]$k] = 'rew' }
         else { $m[[string]$k] = 'ok' }
     }
