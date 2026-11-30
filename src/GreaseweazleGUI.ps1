@@ -2531,6 +2531,25 @@ $script:I18n['Nettoyage des têtes : temps de contact par pas, en ms'] = 'Head c
 $script:I18n['Temps passé sur chaque piste à chaque passe.'] = 'Time spent on each track at each pass.'
 $script:I18n['Délais que le Greaseweazle applique au lecteur. Réservé au mode expert : la page les montre.'] = 'Delays the Greaseweazle applies to the drive. Expert mode: the page shows them.'
 $script:I18n['Ouvrir…'] = 'Open…'
+$script:I18n['Aucun lecteur choisi'] = 'No drive chosen'
+$script:I18n['Lecture par le même lecteur'] = 'Read by the same drive'
+$script:I18n['Les disquettes écrites par {0} sont réglées pour lui-même ; aucune calibration croisée.'] = 'Disks written by {0} are set for itself; no cross calibration.'
+$script:I18n['Calibration croisée : faite'] = 'Cross calibration: done'
+$script:I18n['{0}. Les disquettes écrites par {1} sont réglées pour être lues par {2}.'] = '{0}. Disks written by {1} are set to be read by {2}.'
+$script:I18n['Calibration croisée : à faire'] = 'Cross calibration: to do'
+$script:I18n['« Calibrer pour {1}… » règle les écritures du lecteur {0} pour une lecture par {1}.'] = '“Calibrate for {1}…” sets the writes of drive {0} for a read by {1}.'
+$script:I18n['Qui écrit, qui lira'] = 'Who writes, who will read'
+$script:I18n['Lecteur qui écrit les disquettes :'] = 'Drive that writes the disks:'
+$script:I18n['Les disquettes seront lues par :'] = 'The disks will be read by:'
+$script:I18n['Greaseweazle'] = 'Greaseweazle'
+$script:I18n['Outils de la carte et du lecteur…'] = 'Board and drive tools…'
+$script:I18n['Calibrer le lecteur qui écrit…'] = 'Calibrate the writing drive…'
+$script:I18n['Calibrer pour le lecteur qui lira…'] = 'Calibrate for the reading drive…'
+$script:I18n['Calibration précédente…'] = 'Previous calibration…'
+$script:I18n['{0} ; port : {1}'] = '{0}; port: {1}'
+$script:I18n['Calibrer pour {0}…'] = 'Calibrate for {0}…'
+$script:I18n['Nettoyer les têtes du lecteur…'] = 'Clean the drive heads…'
+$script:I18n['Commande libre…'] = 'Free command…'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -17009,6 +17028,240 @@ function Invoke-SettingsReset {
         Update-Library
         if (Save-Config) { Append-Log (T 'Valeurs par défaut restaurées ; lecteurs et calibrations gardés, configuration réenregistrée.') }
         else { Append-Log (T 'Valeurs par défaut restaurées ; configuration non réenregistrée (voir le journal).') }
+    }
+}
+# ============================== FONCTIONS : PAGE « LECTEURS » (12.12 FINALE) ===============================
+
+# 12.12 finale (lot D, maquette ui2-01 validee par l utilisateur le 27/11/2026) : page « Lecteurs » ($tabDr, construite par
+# 540 avec New-DrvPage). En haut, « Qui ecrit, qui lira » : le lecteur qui ecrit (miroir de la liste du bandeau, $cmbDrive)
+# et le lecteur qui lira (miroir de la liste « La disquette sera lue par » de l onglet Ecriture, $cmbWTarget), etat de la
+# calibration croisee. A gauche, les lecteurs enregistres et la carte Greaseweazle ; a droite, la fiche du lecteur choisi
+# et les calibrations. La liste et la fiche sont celles de la fenetre « Lecteurs » (112) : memes fonctions
+# (Update-DrivesDialog, Set-DrivesDialogDetail, Invoke-DrivesDialogGesture, Show-DrivesDialogCurve,
+# Undo-TargetRecalGesture), sur un etat de meme forme ($script:DrvPage) dont les controles sont dans la page. Les deux
+# listes du haut ne decident rien : un choix y est rejoue dans la liste d origine, dont les gestionnaires font le reste.
+
+function Get-DrvCrossState([string]$src, [string]$tgt) {
+    # Calibration croisee du lecteur qui ecrit pour le lecteur qui lira : familles qui ont leurs courbes croisees
+    # (Get-TargetCurves, 140), titre, explication, encre ('ok', 'warn', 'muted')
+    if (-not $src) { return @{ Done = @(); Title = (T 'Aucun lecteur choisi'); Sub = ''; Ink = 'muted' } }
+    if (-not $tgt) { return @{ Done = @(); Title = (T 'Lecture par le même lecteur'); Sub = ((T 'Les disquettes écrites par {0} sont réglées pour lui-même ; aucune calibration croisée.') -f $src); Ink = 'muted' } }
+    $done = @(foreach ($fam in 'std', 'long') { if (@(Get-TargetCurves $fam $true $src $tgt).Count -gt 0) { $fam } })
+    if ($done.Count -gt 0) {
+        $names = @($done | ForEach-Object { Get-CalibFamilyName $_ }) -join ', '
+        return @{ Done = $done; Title = (T 'Calibration croisée : faite'); Sub = ((T '{0}. Les disquettes écrites par {1} sont réglées pour être lues par {2}.') -f $names, $src, $tgt); Ink = 'ok' }
+    }
+    return @{ Done = @(); Title = (T 'Calibration croisée : à faire'); Sub = ((T '« Calibrer pour {1}… » règle les écritures du lecteur {0} pour une lecture par {1}.') -f $src, $tgt); Ink = 'warn' }
+}
+
+function New-DrvPageLabel([string]$name, [string]$text, $font = $null, $ink = $null) {
+    $l = New-Object System.Windows.Forms.Label
+    $l.Name = $name; $l.Text = $text; $l.AutoSize = $false; $l.UseMnemonic = $false
+    if ($font) { $l.Font = $font }
+    if ($ink) { $l.ForeColor = $ink }
+    return $l
+}
+
+function New-DrvPageButton([string]$name, [string]$text, [string]$glyph, [string]$style = 'normal') {
+    $b = New-Object System.Windows.Forms.Button
+    $b.Name = $name; $b.Text = $text; $b.Height = 34; $b.Width = Get-DlgButtonWidth $text $glyph 120
+    Set-Btn $b $glyph $style
+    return $b
+}
+
+function New-DrvPage($page) {
+    # Controles de la page dans $page ; etat de meme forme que celui de la fenetre « Lecteurs » (New-DrivesDialog), plus
+    # les controles propres a la page ; gestionnaires sur $script:DrvPage
+    $f = $form.Font
+    $fS = New-Object System.Drawing.Font('Segoe UI Semibold', 9.75)
+    $fT = New-Object System.Drawing.Font('Segoe UI Semibold', 12)
+    $fB = New-Object System.Drawing.Font($f, [System.Drawing.FontStyle]::Bold)
+    $box = New-Object System.Windows.Forms.Panel
+    $box.Name = 'pnlDrWho'; $box.BackColor = [System.Drawing.Color]::White
+    $box.Add_Paint({ $p = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(205, 212, 224)); $_.Graphics.DrawRectangle($p, 0, 0, $this.Width - 1, $this.Height - 1); $p.Dispose() })
+    $who = New-DrvPageLabel 'lblDrWho' (T 'Qui écrit, qui lira') $fS $script:Theme.Accent2
+    $lW = New-DrvPageLabel 'lblDrWriter' (T 'Lecteur qui écrit les disquettes :')
+    $lR = New-DrvPageLabel 'lblDrReader' (T 'Les disquettes seront lues par :')
+    $cW = New-Object System.Windows.Forms.ComboBox; $cW.Name = 'cmbDrWriter'; $cW.DropDownStyle = 'DropDownList'
+    $cR = New-Object System.Windows.Forms.ComboBox; $cR.Name = 'cmbDrReader'; $cR.DropDownStyle = 'DropDownList'
+    $xT = New-DrvPageLabel 'lblDrCross' '' $fS
+    $xS = New-DrvPageLabel 'lblDrCrossSub' '' $null $script:Theme.Muted
+    $box.Controls.AddRange(@($who, $lW, $cW, $lR, $cR, $xT, $xS))
+    $lblL = New-DrvPageLabel 'lblDrListTitle' (T 'Lecteurs enregistrés') $fS $script:Theme.Accent2
+    $lv = New-Object System.Windows.Forms.ListView
+    $lv.Name = 'lvDrPage'; $lv.View = 'Details'; $lv.FullRowSelect = $true; $lv.MultiSelect = $false; $lv.HideSelection = $false
+    $lv.HeaderStyle = 'Nonclickable'; $lv.Font = $f; $lv.ShowGroups = $true
+    [void]$lv.Columns.Add((T 'Lecteur'), 150); [void]$lv.Columns.Add((T 'Calibrations'), 150)
+    $bAdd = New-DrvPageButton 'btnDrPageAdd' (T 'Ajouter un lecteur…') 'Add' 'normal'
+    $st = New-DrvPageLabel 'lblDrPageState' ''
+    $gw = New-Object System.Windows.Forms.Panel
+    $gw.Name = 'pnlDrGw'; $gw.BackColor = [System.Drawing.Color]::White
+    $gw.Add_Paint({ $p = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(205, 212, 224)); $_.Graphics.DrawRectangle($p, 0, 0, $this.Width - 1, $this.Height - 1); $p.Dispose() })
+    $gT = New-DrvPageLabel 'lblDrGwTitle' (T 'Greaseweazle') $fS $script:Theme.Accent2
+    $gS = New-DrvPageLabel 'lblDrGwState' ''
+    $gTest = New-DrvPageButton 'btnDrGwTest' (T 'Tester le Greaseweazle') 'Usb' 'normal'
+    $gTools = New-Object System.Windows.Forms.LinkLabel
+    $gTools.Name = 'lnkDrGwTools'; $gTools.Text = (T 'Outils de la carte et du lecteur…'); $gTools.AutoSize = $true; $gTools.UseMnemonic = $false
+    $gTools.LinkColor = $script:Theme.Accent; $gTools.ActiveLinkColor = $script:Theme.Accent2
+    $gw.Controls.AddRange(@($gT, $gS, $gTest, $gTools))
+    $title = New-DrvPageLabel 'lblDrPageTitle' '' $fT $script:Theme.Accent2
+    $sub = New-DrvPageLabel 'lblDrPageSub' '' $null $script:Theme.Muted
+    $bA = New-Object System.Windows.Forms.Button; $bA.Name = 'btnDrPageA'; $bA.Height = 34; $bA.Width = 130
+    $bB = New-Object System.Windows.Forms.Button; $bB.Name = 'btnDrPageB'; $bB.Height = 34; $bB.Width = 210
+    $bC = New-Object System.Windows.Forms.Button; $bC.Name = 'btnDrPageC'; $bC.Height = 34; $bC.Width = 140
+    $lblC = New-DrvPageLabel 'lblDrPageCurves' (T 'Ses calibrations') $fS $script:Theme.Accent2
+    $bV = New-DrvPageButton 'btnDrPageView' (T 'Voir la courbe') 'Diagnostic' 'normal'
+    $bR = New-DrvPageButton 'btnDrPageRecal' (T 'Annuler le recalage…') 'Delete' 'normal'; $bR.Enabled = $false
+    $lvC = New-Object System.Windows.Forms.ListView
+    $lvC.Name = 'lvDrPageCurves'; $lvC.View = 'Details'; $lvC.FullRowSelect = $true; $lvC.MultiSelect = $false; $lvC.HideSelection = $false
+    $lvC.HeaderStyle = 'Nonclickable'; $lvC.Font = $f; $lvC.ShowGroups = $true
+    # Colonnes de la fenetre « Lecteurs » : mesurees sur leur en-tete et leurs textes les plus larges ; « Famille » prend
+    # le reste (Update-DrvPageLayout)
+    # Page : Famille, Courbe, Test, Date (la fiche remplit aussi Calcul et Borne, sous-elements sans colonne ici : ils
+    # restent dans la fenetre Courbe et dans la fenetre « Lecteurs »)
+    $cs = @(@((T 'Courbe'), (T 'commune'), ((T 'tête {0}') -f '1')), @((T 'Test'), (T 'test standard'), (T 'test fin'), (T 'non convergée')), @((T 'Date'), '30/10/2026 09:00'))
+    [void]$lvC.Columns.Add((T 'Famille'), 120)
+    foreach ($cd in $cs) { $m = 0; foreach ($t in $cd) { $w0 = [System.Windows.Forms.TextRenderer]::MeasureText([string]$t, $f).Width; if ($w0 -gt $m) { $m = $w0 } }; [void]$lvC.Columns.Add([string]$cd[0], [int]($m + 8)) }
+    $info = New-DrvPageLabel 'lblDrPageInfo' ''
+    $help = New-DrvPageLabel 'lblDrPageHelp' ''
+    $help.BackColor = [System.Drawing.Color]::FromArgb(236, 242, 250); $help.Padding = New-Object System.Windows.Forms.Padding(10, 8, 10, 8)
+    $kCal = New-DrvPageButton 'btnDrCalib' (T 'Calibrer le lecteur qui écrit…') 'Stopwatch' 'primary'
+    $kCross = New-DrvPageButton 'btnDrCross' (T 'Calibrer pour le lecteur qui lira…') 'Switch' 'normal'
+    $kBack = New-DrvPageButton 'btnDrCalBack' (T 'Calibration précédente…') 'History' 'normal'
+    $page.Controls.AddRange(@($box, $lblL, $lv, $bAdd, $st, $gw, $title, $sub, $bA, $bB, $bC, $lblC, $bR, $bV, $lvC, $info, $help, $kCal, $kCross, $kBack))
+    $s = @{ Dlg = $form; Lv = $lv; Title = $title; Sub = $sub; A = $bA; B = $bB; C = $bC; View = $bV; Recal = $bR; Curves = $lvC; Info = $info; Help = $help; Add = $bAdd; State = $st
+            Gdi = @($fS, $fT, $fB); Bold = $fB; Rows = @(); CRows = @(); Busy = $false; InfoBase = ''
+            Page = $page; Who = $box; WhoTitle = $who; WriterLbl = $lW; ReaderLbl = $lR; Writer = $cW; Reader = $cR; CrossTitle = $xT; CrossSub = $xS; ListTitle = $lblL
+            Gw = $gw; GwTitle = $gT; GwState = $gS; GwTest = $gTest; GwTools = $gTools; CurvesTitle = $lblC; Calib = $kCal; Cross = $kCross; Back = $kBack; Sync = $false }
+    $script:DrvPage = $s
+    $lv.Add_SelectedIndexChanged({ $s = $script:DrvPage; if ($s -and -not $s.Busy -and $s.Lv.SelectedItems.Count -gt 0) { Set-DrivesDialogDetail $s; Update-DrvPageLayout } })
+    $lvC.Add_SelectedIndexChanged({ $s = $script:DrvPage; if ($s -and -not $s.Busy) { Update-DrivesDialogRecal $s; Update-DrvPageLayout } })
+    $bR.Add_Click({ $s = $script:DrvPage; if ($s) { [void](Undo-TargetRecalGesture $s); Show-DrvPage } })
+    $bA.Add_Click({ $s = $script:DrvPage; if ($s) { $r = Get-DrivesDialogRow $s; if ($r) { [void](Invoke-DrivesDialogGesture $s $(if ($r.Kind -eq 'rec') { 'rename' } else { 'name' })); Show-DrvPage } } })
+    $bB.Add_Click({ $s = $script:DrvPage; if ($s) { $r = Get-DrivesDialogRow $s; if ($r) { [void](Invoke-DrivesDialogGesture $s $(if ($r.Kind -eq 'rec') { 'move' } else { 'purge' })); Show-DrvPage } } })
+    $bC.Add_Click({ $s = $script:DrvPage; if ($s) { [void](Invoke-DrivesDialogGesture $s 'delete'); Show-DrvPage } })
+    $bAdd.Add_Click({ $s = $script:DrvPage; if ($s) { [void](Invoke-DrivesDialogGesture $s 'add'); Show-DrvPage } })
+    $bV.Add_Click({ $s = $script:DrvPage; if ($s) { [void](Show-DrivesDialogCurve $s) } })
+    $cW.Add_SelectedIndexChanged({ Set-DrvPageWriter })
+    $cR.Add_SelectedIndexChanged({ Set-DrvPageReader })
+    $kCal.Add_Click({ Show-HomeCalib })
+    $kCross.Add_Click({ [void](Start-CrossCalib); Show-DrvPage })
+    $kBack.Add_Click({ [void](Start-CalibBack); Show-DrvPage })
+    $gTools.Add_LinkClicked({ Show-Tab $tabT })
+    return $s
+}
+
+function Sync-DrvPageCombos {
+    # Listes du haut : elements et choix de la liste du bandeau et de la liste « La disquette sera lue par » (onglet
+    # Ecriture), actives comme elles ; sous la garde de la page (aucun choix rejoue)
+    $s = $script:DrvPage
+    if (-not $s -or -not $cmbDrive -or -not $cmbWTarget) { return }
+    $sv = $s.Sync; $s.Sync = $true
+    try {
+        foreach ($pair in @(@($cmbDrive, $s.Writer), @($cmbWTarget, $s.Reader))) {
+            $o = $pair[0]; $c = $pair[1]
+            $want = @($o.Items | ForEach-Object { [string]$_ }); $cur = @($c.Items | ForEach-Object { [string]$_ })
+            if (($want -join "`n") -cne ($cur -join "`n")) { $c.Items.Clear(); foreach ($x in $want) { [void]$c.Items.Add($x) } }
+            if ($c.SelectedIndex -ne $o.SelectedIndex) { $c.SelectedIndex = $o.SelectedIndex }
+            if ($c.Enabled -ne $o.Enabled) { $c.Enabled = $o.Enabled }
+        }
+    } finally { $s.Sync = $sv }
+}
+
+function Set-DrvPageWriter {
+    # Choix dans la liste « Lecteur qui ecrit » : rejoue dans la liste du bandeau (confirmation d identite, lecteur cible,
+    # courbes : ses gestionnaires), puis page a jour
+    $s = $script:DrvPage
+    if (-not $s -or $s.Sync -or $s.Writer.SelectedIndex -lt 0) { return }
+    if ($cmbDrive.SelectedIndex -ne $s.Writer.SelectedIndex -and $s.Writer.SelectedIndex -lt $cmbDrive.Items.Count) { $cmbDrive.SelectedIndex = $s.Writer.SelectedIndex }
+    Show-DrvPage
+}
+
+function Set-DrvPageReader {
+    # Choix dans la liste « Les disquettes seront lues par » : rejoue dans la liste de l onglet Ecriture (Set-TargetDriveFromUi)
+    $s = $script:DrvPage
+    if (-not $s -or $s.Sync -or $s.Reader.SelectedIndex -lt 0) { return }
+    if ($cmbWTarget.SelectedIndex -ne $s.Reader.SelectedIndex -and $s.Reader.SelectedIndex -lt $cmbWTarget.Items.Count) { $cmbWTarget.SelectedIndex = $s.Reader.SelectedIndex }
+    Show-DrvPage
+}
+
+function Show-DrvPage {
+    # Page a jour : listes du haut, etat de la calibration croisee, lecteurs (ligne choisie gardee), fiche, Greaseweazle,
+    # boutons des calibrations ; puis disposition
+    $s = $script:DrvPage
+    if (-not $s) { return }
+    Sync-DrvPageCombos
+    $src = [string]$cmbDrive.Text; $tgt = [string](Get-TargetDrive $src)
+    $x = Get-DrvCrossState $src $tgt
+    $s.CrossTitle.Text = [string]$x.Title; $s.CrossSub.Text = [string]$x.Sub
+    $s.CrossTitle.ForeColor = switch ([string]$x.Ink) { 'ok' { $script:Theme.Ok } 'warn' { $script:Theme.WarnInk } default { $script:Theme.Muted } }
+    $keep = ''; $r = Get-DrivesDialogRow $s; if ($r) { $keep = [string]$r.Drive }
+    Update-DrivesDialog $s $keep
+    $gwTxt = if ($lblGwStatus) { ([string]$lblGwStatus.Text) -replace '^[^\w]+', '' } else { '' }
+    $port = if ([string]$txtDev.Text) { [string]$txtDev.Text } else { 'auto' }
+    $s.GwState.Text = (T '{0} ; port : {1}') -f $gwTxt, $port
+    $s.Cross.Text = $(if ($tgt) { (T 'Calibrer pour {0}…') -f $tgt } else { (T 'Calibrer pour le lecteur qui lira…') })
+    $s.Cross.Width = Get-DlgButtonWidth $s.Cross.Text 'Switch' 120
+    $s.Cross.Enabled = [bool]$tgt
+    Update-DrvPageLayout
+}
+
+function Update-DrvPageLayout {
+    # Place des controles : cadre « Qui ecrit, qui lira » sur toute la largeur ; a gauche (320 px) la liste des lecteurs,
+    # « Ajouter un lecteur… », l etat du dernier geste et la carte Greaseweazle ; a droite la fiche du lecteur choisi, ses
+    # calibrations et les boutons des calibrations. Hauteurs des textes de la fiche : celles des plus longs textes possibles
+    # (Get-DrivesDetailSamples, comme la fenetre « Lecteurs ») : la page ne saute pas d un lecteur a l autre
+    $s = $script:DrvPage
+    if (-not $s) { return }
+    $f = $form.Font
+    $W = [math]::Max(820, [int]$s.Page.ClientSize.Width - 2)
+    $sx = $s.Page.AutoScrollPosition.X; $sy = $s.Page.AutoScrollPosition.Y
+    $s.Who.SetBounds((14 + $sx), (10 + $sy), ($W - 28), 92)
+    $s.WhoTitle.SetBounds(14, 8, 300, 20)
+    $s.WriterLbl.SetBounds(14, 36, 214, 22); $s.Writer.SetBounds(230, 32, 250, 24)
+    $s.ReaderLbl.SetBounds(14, 64, 214, 22); $s.Reader.SetBounds(230, 60, 250, 24)
+    $xw = [math]::Max(120, $W - 28 - 500 - 14)
+    $s.CrossTitle.SetBounds(500, 10, $xw, 20)
+    $s.CrossSub.SetBounds(500, 32, $xw, 56)
+    $y0 = 114 + $sy
+    $wL = 300
+    $s.ListTitle.SetBounds((14 + $sx), $y0, $wL, 20)
+    $s.Lv.SetBounds((14 + $sx), ($y0 + 24), $wL, 214)
+    $c0 = [math]::Min(190, [System.Windows.Forms.TextRenderer]::MeasureText((Get-DriveWidestName $s.Bold), $s.Bold).Width + 8)
+    $s.Lv.Columns[0].Width = $c0; $s.Lv.Columns[1].Width = [math]::Max(60, $wL - 4 - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth - $c0)
+    $s.Add.Location = New-Object System.Drawing.Point((14 + $sx), ($s.Lv.Bottom + 8))
+    $s.State.SetBounds((14 + $sx), ($s.Add.Bottom + 4), $wL, [math]::Max(40, (Get-DrvTextHeight (Get-DrivesStateSamples $f) $f $wL)))
+    $s.Gw.SetBounds((14 + $sx), ($s.State.Bottom + 8), $wL, $(if ($s.GwClean) { 160 } else { 120 }))
+    $s.GwTitle.SetBounds(12, 8, 200, 20); $s.GwState.SetBounds(12, 32, ($wL - 24), 22)
+    $s.GwTest.Location = New-Object System.Drawing.Point(12, 58)
+    $ly = $s.GwTest.Bottom + 8
+    foreach ($k in @($s.GwTools, $s.GwClean, $s.GwCmd)) { if ($k) { $k.Location = New-Object System.Drawing.Point(12, $ly); $ly = $k.Bottom + 2 } }
+    $s.Gw.Height = $ly + 8
+    $xR = 14 + $wL + 18 + $sx; $wR = $W - 14 - 18 - $wL - 14
+    $s.Title.SetBounds($xR, $y0, $wR, 26); $s.Sub.SetBounds($xR, ($y0 + 28), $wR, 20)
+    # Gestes du lecteur (textes et largeurs poses par Set-DrivesDialogDetail) a la suite, ligne suivante au besoin
+    $bx = $xR; $by = $y0 + 54; $bBot = $by + 34
+    foreach ($b in @($s.A, $s.B, $s.C)) {
+        if (-not $b.Visible -and $b -eq $s.C -and $s.C.Text -eq '') { continue }
+        if ($bx -gt $xR -and $bx + $b.Width -gt $xR + $wR) { $bx = $xR; $by += $b.Height + 8 }
+        $b.Location = New-Object System.Drawing.Point($bx, $by); $bx = $b.Right + 8; $bBot = [math]::Max($bBot, $b.Bottom)
+    }
+    $yC = $bBot + 12
+    $s.View.Location = New-Object System.Drawing.Point(($xR + $wR - $s.View.Width), $yC)
+    $s.Recal.Location = New-Object System.Drawing.Point(($s.View.Left - 8 - $s.Recal.Width), $yC)
+    $s.CurvesTitle.SetBounds($xR, ($yC + 8), [math]::Max(80, $s.Recal.Left - 8 - $xR), 20)
+    $s.Curves.SetBounds($xR, ($yC + 40), $wR, 150)
+    $sum = 0; for ($k = 1; $k -lt $s.Curves.Columns.Count; $k++) { $sum += $s.Curves.Columns[$k].Width }
+    $s.Curves.Columns[0].Width = [math]::Max(80, $wR - 4 - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth - $sum)
+    # Textes de la fiche a la hauteur de leur texte (la page defile ; la fenetre « Lecteurs » garde des hauteurs fixes)
+    $s.Info.SetBounds($xR, ($s.Curves.Bottom + 8), $wR, [math]::Max(20, (Get-DrvTextHeight @([string]$s.Info.Text) $f $wR)))
+    $s.Help.SetBounds($xR, ($s.Info.Bottom + 8), $wR, ([math]::Max(20, (Get-DrvTextHeight @([string]$s.Help.Text) $f ($wR - 20))) + 16))
+    $s.Calib.Location = New-Object System.Drawing.Point($xR, ($s.Help.Bottom + 12))
+    # Boutons suivants a la suite, sur la ligne d apres quand ils ne tiennent pas dans la colonne
+    $bx = $s.Calib.Right + 8; $by = $s.Calib.Top
+    foreach ($b in @($s.Cross, $s.Back)) {
+        if ($bx + $b.Width -gt $xR + $wR) { $bx = $xR; $by += $b.Height + 8 }
+        $b.Location = New-Object System.Drawing.Point($bx, $by); $bx = $b.Right + 8
     }
 }
 # ============================== FONCTIONS : PISTES, OPTIONS DE LECTURE, HAUTE DENSITE ===
@@ -39036,7 +39289,7 @@ $btnDrivesTop.Name = 'btnDrivesTop'; $btnDrivesTop.Text = (T 'Lecteurs…'); $bt
 $btnDrivesTop.FlatStyle = 'Flat'; $btnDrivesTop.FlatAppearance.BorderSize = 1; $btnDrivesTop.UseVisualStyleBackColor = $false
 $btnDrivesTop.BackColor = [System.Drawing.Color]::White; $btnDrivesTop.ForeColor = [System.Drawing.Color]::FromArgb(40, 46, 58)
 $btnDrivesTop.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(196, 204, 216)
-$btnDrivesTop.Add_Click({ Show-DrivesDialog })
+$btnDrivesTop.Add_Click({ Show-NavPage 'Drives' -Entry })   # 12.12 finale : page « Lecteurs » (la page « Écrire » garde la fenêtre)
 $tip.SetToolTip($btnDrivesTop, (T 'Lecteurs : noms, connexions et calibrations de chaque lecteur'))
 
 # 12.11 (lot LN-b) : libelles nommes : texte et place du libelle du lecteur, place de « COM : » selon les lecteurs
@@ -40809,7 +41062,7 @@ $cardCalib.Controls[3].AutoEllipsis = $true
 $cardCalib.Controls[3].Add_TextChanged({ Update-HomeCalDescTip })
 # 12.11 (lot LN-b) : lecteurs enregistres (fenetre frmDrives, 112), dernier emplacement libre de l Accueil ; description
 # de Get-DrivesCardText (fiches sans connexion comptees), mise a jour par Update-DriveList
-$cardDrives  = New-HomeCard 'Pin' (T 'Lecteurs') (Get-DrivesCardText) '397,432' { Show-DrivesDialog }
+$cardDrives  = New-HomeCard 'Pin' (T 'Lecteurs') (Get-DrivesCardText) '397,432' { Show-NavPage 'Drives' -Entry }   # 12.12 finale : page « Lecteurs »
 $script:DrvDlg = $null
 $tabH.Controls.AddRange(@($lblHTitle, $lblHSub, $pnlHomeProg, $cardRestore, $cardWrite, $cardRead, $cardCheck, $cardCalib, $cardClean, $cardTest, $cardHelp, $cardJitter, $cardDrives))
 
@@ -40968,15 +41221,28 @@ $lnkDkWrite.Add_LinkClicked({ Show-Tab $tabW })
 $tabDk.Controls.AddRange(@((New-PageTitle (T 'Que voulez-vous faire avec une disquette ?') (T 'Pour écrire un jeu sur une disquette, passez par la Bibliothèque.')) + @($cardDkRead, $cardDkRestore, $cardDkCheck, $cardDkCompare, $cardDkConvert, $cardDkClean, $lnkDkWrite)))
 
 $tabDr = New-TabPage (T 'Lecteurs'); $tabDr.AutoScroll = $true; $tabDr.Tag = 'Premiers-pas'
-$cardDrList  = New-HomeCard 'Pin' (T 'Lecteurs enregistrés') (T 'Noms, connexions et calibrations de chaque lecteur.') '14,64' $cardDrives.Tag
-$cardDrCalib = New-HomeCard 'Stopwatch' (T 'Calibrer le lecteur') (T 'Choisir un type de disquette, voir sa courbe et calibrer le lecteur : complète ou rapide.') '397,64' $cardCalib.Tag
-$cardDrTest  = New-HomeCard 'Usb' (T 'Tester le Greaseweazle') (T 'Vérifier que la carte répond (gw info), puis détecter les lecteurs branchés (A, B, 0 à 3).') '14,156' $cardTest.Tag
-$cardDrClean = New-HomeCard 'Repair' (T 'Nettoyer les têtes du lecteur') (T 'Procédure en images. Disquette de nettoyage uniquement, jamais une vraie disquette.') '397,156' $cardClean.Tag
-# 12.12 rc8 : « Outils de la carte et du lecteur » et « Commande libre » quittent « Parametres », ou ils n etaient pas des
-# reglages : ils agissent sur la carte et le lecteur
-$cardDrTools = New-HomeCard 'Repair' (T 'Outils de la carte et du lecteur') (T 'Tester la carte, mesurer la vitesse du lecteur, effacer une disquette, mettre à jour le firmware.') '14,248' { Show-Tab $tabT }
-$cardDrCmd   = New-HomeCard 'Cmd' (T 'Commande libre') (T 'Lancer une commande gw écrite à la main. Réservé au mode expert.') '397,248' { Show-Tab $tabC }
-$tabDr.Controls.AddRange(@((New-PageTitle (T 'Vos lecteurs') (T "Le lecteur branché se choisit dans le bandeau ; le lecteur auquel une disquette est destinée, dans la page d'écriture.")) + @($cardDrList, $cardDrCalib, $cardDrTest, $cardDrClean, $cardDrTools, $cardDrCmd)))
+# 12.12 finale (lot D, maquette ui2-01 validee le 27/11/2026) : page definitive (149). « Qui ecrit, qui lira » (listes
+# miroirs de celle du bandeau et de « La disquette sera lue par »), lecteurs enregistres et fiche du lecteur choisi (memes
+# fonctions que la fenetre « Lecteurs »), calibrations, carte Greaseweazle. Les cartes provisoires deviennent des boutons et
+# des liens de la page
+$drvPage = New-DrvPage $tabDr
+$drvPage.GwTest.Tag = $cardTest.Tag
+$drvPage.GwTest.Add_Click({ if ($this.Tag -and -not (Get-AppBusy)) { & $this.Tag } })
+$lnkDrClean = New-Object System.Windows.Forms.LinkLabel
+$lnkDrClean.Name = 'lnkDrClean'; $lnkDrClean.Text = (T 'Nettoyer les têtes du lecteur…'); $lnkDrClean.AutoSize = $true; $lnkDrClean.UseMnemonic = $false
+$lnkDrClean.LinkColor = $script:Theme.Accent; $lnkDrClean.ActiveLinkColor = $script:Theme.Accent2
+$lnkDrClean.Add_LinkClicked({ Show-CleanDialog })
+$lnkDrCmd = New-Object System.Windows.Forms.LinkLabel
+$lnkDrCmd.Name = 'lnkDrCmd'; $lnkDrCmd.Text = (T 'Commande libre…'); $lnkDrCmd.AutoSize = $true; $lnkDrCmd.UseMnemonic = $false
+$lnkDrCmd.LinkColor = $script:Theme.Accent; $lnkDrCmd.ActiveLinkColor = $script:Theme.Accent2
+$lnkDrCmd.Add_LinkClicked({ Show-Tab $tabC })
+$drvPage.Gw.Controls.AddRange(@($lnkDrClean, $lnkDrCmd))
+$drvPage.GwClean = $lnkDrClean; $drvPage.GwCmd = $lnkDrCmd
+$tabDr.Add_Resize({ Update-DrvPageLayout })
+# Page montree, ou lecteur du bandeau ou lecteur cible changes pendant qu elle l est : page a jour
+$tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })
+$cmbDrive.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })
+$cmbWTarget.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })
 
 $tabSet = New-TabPage (T 'Paramètres'); $tabSet.Tag = 'Premiers-pas'
 # 12.12 finale (lot E, maquette ui2-02 validee le 27/11/2026) : page definitive. Recherche et « Retablir les reglages par

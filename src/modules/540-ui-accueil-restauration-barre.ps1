@@ -63,7 +63,7 @@ $cardCalib.Controls[3].AutoEllipsis = $true
 $cardCalib.Controls[3].Add_TextChanged({ Update-HomeCalDescTip })
 # 12.11 (lot LN-b) : lecteurs enregistres (fenetre frmDrives, 112), dernier emplacement libre de l Accueil ; description
 # de Get-DrivesCardText (fiches sans connexion comptees), mise a jour par Update-DriveList
-$cardDrives  = New-HomeCard 'Pin' (T 'Lecteurs') (Get-DrivesCardText) '397,432' { Show-DrivesDialog }
+$cardDrives  = New-HomeCard 'Pin' (T 'Lecteurs') (Get-DrivesCardText) '397,432' { Show-NavPage 'Drives' -Entry }   # 12.12 finale : page « Lecteurs »
 $script:DrvDlg = $null
 $tabH.Controls.AddRange(@($lblHTitle, $lblHSub, $pnlHomeProg, $cardRestore, $cardWrite, $cardRead, $cardCheck, $cardCalib, $cardClean, $cardTest, $cardHelp, $cardJitter, $cardDrives))
 
@@ -222,15 +222,28 @@ $lnkDkWrite.Add_LinkClicked({ Show-Tab $tabW })
 $tabDk.Controls.AddRange(@((New-PageTitle (T 'Que voulez-vous faire avec une disquette ?') (T 'Pour écrire un jeu sur une disquette, passez par la Bibliothèque.')) + @($cardDkRead, $cardDkRestore, $cardDkCheck, $cardDkCompare, $cardDkConvert, $cardDkClean, $lnkDkWrite)))
 
 $tabDr = New-TabPage (T 'Lecteurs'); $tabDr.AutoScroll = $true; $tabDr.Tag = 'Premiers-pas'
-$cardDrList  = New-HomeCard 'Pin' (T 'Lecteurs enregistrés') (T 'Noms, connexions et calibrations de chaque lecteur.') '14,64' $cardDrives.Tag
-$cardDrCalib = New-HomeCard 'Stopwatch' (T 'Calibrer le lecteur') (T 'Choisir un type de disquette, voir sa courbe et calibrer le lecteur : complète ou rapide.') '397,64' $cardCalib.Tag
-$cardDrTest  = New-HomeCard 'Usb' (T 'Tester le Greaseweazle') (T 'Vérifier que la carte répond (gw info), puis détecter les lecteurs branchés (A, B, 0 à 3).') '14,156' $cardTest.Tag
-$cardDrClean = New-HomeCard 'Repair' (T 'Nettoyer les têtes du lecteur') (T 'Procédure en images. Disquette de nettoyage uniquement, jamais une vraie disquette.') '397,156' $cardClean.Tag
-# 12.12 rc8 : « Outils de la carte et du lecteur » et « Commande libre » quittent « Parametres », ou ils n etaient pas des
-# reglages : ils agissent sur la carte et le lecteur
-$cardDrTools = New-HomeCard 'Repair' (T 'Outils de la carte et du lecteur') (T 'Tester la carte, mesurer la vitesse du lecteur, effacer une disquette, mettre à jour le firmware.') '14,248' { Show-Tab $tabT }
-$cardDrCmd   = New-HomeCard 'Cmd' (T 'Commande libre') (T 'Lancer une commande gw écrite à la main. Réservé au mode expert.') '397,248' { Show-Tab $tabC }
-$tabDr.Controls.AddRange(@((New-PageTitle (T 'Vos lecteurs') (T "Le lecteur branché se choisit dans le bandeau ; le lecteur auquel une disquette est destinée, dans la page d'écriture.")) + @($cardDrList, $cardDrCalib, $cardDrTest, $cardDrClean, $cardDrTools, $cardDrCmd)))
+# 12.12 finale (lot D, maquette ui2-01 validee le 27/11/2026) : page definitive (149). « Qui ecrit, qui lira » (listes
+# miroirs de celle du bandeau et de « La disquette sera lue par »), lecteurs enregistres et fiche du lecteur choisi (memes
+# fonctions que la fenetre « Lecteurs »), calibrations, carte Greaseweazle. Les cartes provisoires deviennent des boutons et
+# des liens de la page
+$drvPage = New-DrvPage $tabDr
+$drvPage.GwTest.Tag = $cardTest.Tag
+$drvPage.GwTest.Add_Click({ if ($this.Tag -and -not (Get-AppBusy)) { & $this.Tag } })
+$lnkDrClean = New-Object System.Windows.Forms.LinkLabel
+$lnkDrClean.Name = 'lnkDrClean'; $lnkDrClean.Text = (T 'Nettoyer les têtes du lecteur…'); $lnkDrClean.AutoSize = $true; $lnkDrClean.UseMnemonic = $false
+$lnkDrClean.LinkColor = $script:Theme.Accent; $lnkDrClean.ActiveLinkColor = $script:Theme.Accent2
+$lnkDrClean.Add_LinkClicked({ Show-CleanDialog })
+$lnkDrCmd = New-Object System.Windows.Forms.LinkLabel
+$lnkDrCmd.Name = 'lnkDrCmd'; $lnkDrCmd.Text = (T 'Commande libre…'); $lnkDrCmd.AutoSize = $true; $lnkDrCmd.UseMnemonic = $false
+$lnkDrCmd.LinkColor = $script:Theme.Accent; $lnkDrCmd.ActiveLinkColor = $script:Theme.Accent2
+$lnkDrCmd.Add_LinkClicked({ Show-Tab $tabC })
+$drvPage.Gw.Controls.AddRange(@($lnkDrClean, $lnkDrCmd))
+$drvPage.GwClean = $lnkDrClean; $drvPage.GwCmd = $lnkDrCmd
+$tabDr.Add_Resize({ Update-DrvPageLayout })
+# Page montree, ou lecteur du bandeau ou lecteur cible changes pendant qu elle l est : page a jour
+$tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })
+$cmbDrive.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })
+$cmbWTarget.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })
 
 $tabSet = New-TabPage (T 'Paramètres'); $tabSet.Tag = 'Premiers-pas'
 # 12.12 finale (lot E, maquette ui2-02 validee le 27/11/2026) : page definitive. Recherche et « Retablir les reglages par

@@ -96,6 +96,7 @@ $want = [ordered]@{
               'Get-DlgButtonWidth', 'Set-DlgFit', 'Clear-DlgGdi', 'Fit-ControlText')
     '110' = @('Get-CommonArgs', 'Get-AppBusy', 'Complete-DriveDetect', 'Get-LogExportHeader')
     '112' = @('*')
+    '149' = @('*')                    # 12.12 finale (lot D) : page « Lecteurs » (cas G)
     '120' = @('ConvertTo-SettingValue', 'Get-Setting', 'Set-SettingStore', 'Set-SettingCtlValue', 'Set-Setting', 'Register-SettingCtl', 'Update-SettingDependents', 'Get-SettingText', 'Reset-Settings', 'Import-Settings', 'Export-Settings',
               'Update-LegacyCleanDefault', 'Update-LegacyLevelMode', 'Update-LegacyEraseMode', 'Update-LegacyZoneFix', 'Test-ContentLevelSettings', 'Backup-ConfigBeforeRef', 'Export-CurveView', 'Export-DriveCurves', 'Import-DriveCurves',
               'Export-TargetDrives', 'Import-TargetDrives', 'Save-Config', 'Get-Cfg', 'Set-Num', 'Set-Combo', 'Load-Config')
@@ -1242,6 +1243,81 @@ $p5t = (@($p5.Keys | Where-Object { -not $p5[$_] }) -join ', ')
 if ($p5t) { $p5t += " [rows A : $((@(Get-DriveRows | Where-Object { $_.Conn -ceq 'A' } | ForEach-Object { $_.Text }) -join ','))] [gA : $(Get-DriveConnGroupText 'A')] [g0 : $(Get-DriveConnGroupText '0')] [view : $v5 / $($script:CurveShown.Count) / $(@($script:CurveShown | ForEach-Object { @($_ | ForEach-Object { [string]$_.Target }) -join '+' }) -join '|')]" }
 Chk 'P5' ($p5t -eq '') "rc4 (R1) : lignes par connexion (deux lecteurs nommes et « A (sans nom) » sur A), en-tetes de connexion, detail des courbes d un jeu fictif (propres, croisees dans les deux sens, non convergee), textes du detail, « Voir la courbe » d un autre lecteur sans changer le bandeau, « Supprimer ses calibrations... » (refus puis copie), renommer, changer de connexion, supprimer, ajouter avec « Oui », ajouter et choisir dans le bandeau, refus pendant une operation sans fenetre, fenetre d un geste (refus, question, « Non » par defaut, « Donner un nom ») ; en defaut : $(if ($p5t) { $p5t } else { 'aucun' })"
 
+# ================================================================ G. page « Lecteurs » (12.12 finale, lot D)
+'--- G. page « Lecteurs » (12.12 finale, lot D)'
+#  G1  etat de la page de meme forme que celui de la fenetre (cles de New-DrivesDialog sauf « Fermer ») ;
+#  G2  vraie Show-DrvPage : memes lignes que la fenetre construite au meme moment, ligne du lecteur du bandeau choisie, meme
+#      fiche (titre, gestes, courbes) ;
+#  G3  listes du haut : elements et choix de la liste du bandeau et de la liste « La disquette sera lue par » ; un choix
+#      dans la page est rejoue dans la liste d origine ;
+#  G4  etat de la calibration croisee : meme lecteur, courbes croisees presentes, absentes ;
+#  G5  disposition (vraie Update-DrvPageLayout) a 836 x 495 et 1 772 x 700 : colonnes sans chevauchement, rien hors de la
+#      page, boutons des calibrations sur une ligne ou deux sans chevauchement ;
+#  G6  statique : bouton « Lecteurs… » du bandeau et carte de l Accueil vers la page, la page « Ecrire » garde la fenetre.
+$script:PgCalls = New-Object System.Collections.Generic.List[string]
+function Show-HomeCalib { $script:PgCalls.Add('Show-HomeCalib') }
+function Start-CalibBack { $script:PgCalls.Add('Start-CalibBack'); return $false }
+$tabDrG = New-Object System.Windows.Forms.TabPage; $tabDrG.AutoScroll = $true; $tabDrG.Size = New-Object System.Drawing.Size(836, 495)
+$sD = New-DrivesDialog
+$sP = New-DrvPage $tabDrG
+Show-DrvPage
+$g1miss = @($sD.Keys | Where-Object { $_ -ne 'Close' -and -not $sP.ContainsKey($_) })
+Chk 'G1' ($g1miss.Count -eq 0 -and [object]::ReferenceEquals($script:DrvPage, $sP) -and [object]::ReferenceEquals($sP.Dlg, $form)) "etat de la page : cles de la fenetre absentes : $(if ($g1miss.Count) { $g1miss -join ', ' } else { 'aucune' }) ; proprietaire de la fenetre Courbe : la fenetre principale"
+$rowsD = (@($sD.Lv.Items | ForEach-Object { "$($_.Text)/$($_.SubItems[1].Text)" }) -join ' ; ')
+$rowsP = (@($sP.Lv.Items | ForEach-Object { "$($_.Text)/$($_.SubItems[1].Text)" }) -join ' ; ')
+$selP = [string](Get-DrivesDialogRow $sP).Drive
+$g2 = ($rowsP -ceq $rowsD -and $sP.Lv.Groups.Count -eq $sD.Lv.Groups.Count -and $selP -ceq [string]$cmbDrive.Text -and [string]$sP.Title.Text -ceq [string]$sD.Title.Text -and "$($sP.A.Text)|$($sP.B.Text)|$($sP.C.Text)" -ceq "$($sD.A.Text)|$($sD.B.Text)|$($sD.C.Text)" -and $sP.Curves.Items.Count -eq $sD.Curves.Items.Count)
+Chk 'G2' $g2 "lignes de la page et de la fenetre : $(@($sP.Lv.Items).Count) / $(@($sD.Lv.Items).Count) ; ligne choisie : $selP (bandeau : $($cmbDrive.Text)) ; fiche : « $($sP.Title.Text) », gestes « $($sP.A.Text) | $($sP.B.Text) | $($sP.C.Text) », $($sP.Curves.Items.Count) courbe(s)"
+Clear-DlgGdi $sD.Dlg $sD.Gdi
+$wItems = (@($sP.Writer.Items | ForEach-Object { [string]$_ }) -join '|'); $bItems = (@($cmbDrive.Items | ForEach-Object { [string]$_ }) -join '|')
+$rItems = (@($sP.Reader.Items | ForEach-Object { [string]$_ }) -join '|'); $tItems = (@($cmbWTarget.Items | ForEach-Object { [string]$_ }) -join '|')
+$g3a = ($wItems -ceq $bItems -and $sP.Writer.SelectedIndex -eq $cmbDrive.SelectedIndex -and $rItems -ceq $tItems -and $sP.Reader.SelectedIndex -eq $cmbWTarget.SelectedIndex)
+$g3b = $true
+if ($cmbWTarget.Items.Count -ge 2) {
+    $t0 = $cmbWTarget.SelectedIndex; $t1 = $(if ($t0 -eq 0) { 1 } else { 0 })
+    $sP.Reader.SelectedIndex = $t1; $g3b = ($cmbWTarget.SelectedIndex -eq $t1)
+    $cmbWTarget.SelectedIndex = $t0; Sync-DrvPageCombos; $g3b = ($g3b -and $sP.Reader.SelectedIndex -eq $t0)
+}
+$sP.Sync = $true; $sP.Writer.SelectedIndex = -1; $sP.Sync = $false; Sync-DrvPageCombos
+$g3c = ($sP.Writer.SelectedIndex -eq $cmbDrive.SelectedIndex)
+Chk 'G3' ($g3a -and $g3b -and $g3c) "listes du haut : elements et choix de la liste du bandeau ($($sP.Writer.Items.Count)) et de la liste du lecteur cible ($($sP.Reader.Items.Count)) ($g3a) ; choix rejoue dans la liste d origine et repris ($g3b) ; resynchronisation ($g3c)"
+$srcG = [string]$cmbDrive.Text
+$x0 = Get-DrvCrossState $srcG ''
+$x2 = Get-DrvCrossState $srcG 'Lecteur absent'
+$tgtG = [string](Get-TargetDrive $srcG)
+$x1 = if ($tgtG) { Get-DrvCrossState $srcG $tgtG } else { $null }
+$hasCross = ($tgtG -and @(Get-TargetCurves 'std' $true $srcG $tgtG).Count + @(Get-TargetCurves 'long' $true $srcG $tgtG).Count -gt 0)
+$g4 = ([string]$x0.Title -ceq 'Lecture par le même lecteur' -and $x0.Ink -ceq 'muted' -and [string]$x2.Title -ceq 'Calibration croisée : à faire' -and $x2.Ink -ceq 'warn' -and ([string]$x2.Sub).Contains('« Calibrer pour Lecteur absent… »'))
+if ($x1) { $g4 = ($g4 -and $(if ($hasCross) { [string]$x1.Title -ceq 'Calibration croisée : faite' -and $x1.Ink -ceq 'ok' -and ([string]$x1.Sub).Contains("sont réglées pour être lues par $tgtG.") } else { $x1.Ink -ceq 'warn' })) }
+Chk 'G4' $g4 "meme lecteur : « $($x0.Title) » ; lecteur cible $(if ($tgtG) { $tgtG } else { 'aucun' }) : « $(if ($x1) { $x1.Title }) » ; lecteur sans courbe croisee : « $($x2.Title) »"
+$g5 = @()
+foreach ($sz in @(@(836, 495), @(1772, 700))) {
+    $tabDrG.Size = New-Object System.Drawing.Size($sz[0], $sz[1]); Update-DrvPageLayout
+    $w = "$($sz[0])x$($sz[1])"
+    $right = @($sP.Title, $sP.Sub, $sP.Curves, $sP.Info, $sP.Help, $sP.View, $sP.Calib)
+    $left = @($sP.ListTitle, $sP.Lv, $sP.Add, $sP.State, $sP.Gw)
+    $maxL = ($left | ForEach-Object { $_.Right } | Measure-Object -Maximum).Maximum
+    $minR = ($right | ForEach-Object { $_.Left } | Measure-Object -Minimum).Minimum
+    if ($maxL -ge $minR) { $g5 += "$w colonnes" }
+    foreach ($c in @($sP.Who) + $left + $right + @($sP.Cross, $sP.Back, $sP.Recal)) { if ($c.Right -gt $tabDrG.ClientSize.Width) { $g5 += "$w $($c.Name) hors de la page" } }
+    if ($sP.Cross.Left -lt $sP.Calib.Right -and $sP.Cross.Top -eq $sP.Calib.Top) { $g5 += "$w boutons des calibrations" }
+    if ($sP.Back.Top -eq $sP.Cross.Top -and $sP.Back.Left -lt $sP.Cross.Right) { $g5 += "$w calibration precedente" }
+    if ($sP.Back.Top -gt $sP.Cross.Top -and $sP.Back.Top -lt $sP.Calib.Bottom) { $g5 += "$w seconde ligne" }
+    if ($sP.Recal.Left -lt $sP.CurvesTitle.Left -or $sP.Recal.Right -gt $sP.View.Left) { $g5 += "$w boutons des courbes" }
+    foreach ($b in @($sP.A, $sP.B, $sP.C)) { if ($b.Right -gt $sP.Curves.Right) { $g5 += "$w geste $($b.Text) hors de la colonne" } }
+    if (($sP.B.Top -eq $sP.A.Top -and $sP.B.Left -lt $sP.A.Right) -or ($sP.C.Top -eq $sP.B.Top -and $sP.C.Left -lt $sP.B.Right) -or $sP.View.Top -lt [math]::Max($sP.B.Bottom, $sP.C.Bottom)) { $g5 += "$w gestes" }
+    if ($sP.Writer.Right -gt $sP.CrossTitle.Left -or $sP.Reader.Right -gt $sP.CrossTitle.Left) { $g5 += "$w listes du haut sur l etat" }
+    if ($sP.Info.Height -le 0 -or $sP.Help.Height -le 0 -or $sP.Help.Top -lt $sP.Info.Bottom -or $sP.Calib.Top -lt $sP.Help.Bottom) { $g5 += "$w fiche" }
+    if ($sP.GwTools.Right -gt $sP.Gw.Width -or $sP.GwTest.Right -gt $sP.Gw.Width -or $sP.Gw.Height -lt $sP.GwTools.Bottom + 4) { $g5 += "$w carte Greaseweazle" }
+}
+Chk 'G5' ($g5.Count -eq 0) "disposition (vraie Update-DrvPageLayout) a 836 x 495 et 1 772 x 700 : $(if ($g5.Count) { $g5 -join ' ; ' } else { 'colonnes separees, rien hors de la page, boutons sans chevauchement' })"
+$sb510 = [string]@((Get-LbAst (Get-LbModule $mods '510')).EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$btnDrivesTop.Add_Click(') })[0].Extent.Text
+$sb522 = [string]@((Get-LbAst (Get-LbModule $mods '522')).EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$btnWrDrives.Add_Click(') })[0].Extent.Text
+$sb540 = [string]@((Get-LbAst (Get-LbModule $mods '540')).EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$cardDrives ') })[0].Extent.Text
+$pg540 = @((Get-LbAst (Get-LbModule $mods '540')).EndBlock.Statements | Where-Object { $_.Extent.Text -ceq '$drvPage = New-DrvPage $tabDr' }).Count
+Chk 'G6' ($sb510.Contains("Show-NavPage 'Drives' -Entry") -and -not $sb510.Contains('Show-DrivesDialog') -and $sb540.Contains("{ Show-NavPage 'Drives' -Entry }") -and $sb522.Contains('Show-DrivesDialog') -and $pg540 -eq 1) "bouton « Lecteurs… » du bandeau et carte de l Accueil : page « Lecteurs » ; bouton de la page « Ecrire » : fenetre ; page construite par New-DrvPage ($pg540)"
+$script:DrvPage = $null
+
 # ================================================================ Y. textes completes pour un lecteur enregistre
 '--- Y. textes completes : un lecteur enregistre en jeu, sinon ceux de la 12.10'
 $fW = Get-LbFnAst $mods '140' 'Update-WLevelUi'
@@ -1327,7 +1403,12 @@ $allow = @('110 Get-CommonArgs Get-DriveConn', '110 Start-DriveDetect Get-DriveC
            '120 Save-Config Export-DriveRegistry', '120 Save-Config Save-DriveRescue', '120 Load-Config Import-DriveRegistry', '120 Load-Config Repair-DriveRegistry', '120 Load-Config Restore-DriveRescueTargets',
            '120 Register-SettingCtl Get-DriveConn', '240 Get-CalibBackInfo Resolve-DriveOfEra', '510  Set-DriveHandChoice', '510  Show-DrivesDialog', '520  Update-DriveChoice', '540  Get-DrivesCardText', '540  Show-DrivesDialog', '600  Update-DriveLock',
            '145 Update-WSourceLabel Get-WriteSourceText', '145 Get-WritePlan Get-WriteSourceText', '145 Get-WritePlanSig Get-DriveLabel',
-           '147 Get-WrDriveLine Get-DriveLabel', '147 Get-WrResult Get-DriveLabel', '522  Get-DriveLabel', '522  Show-DrivesDialog')
+           '147 Get-WrDriveLine Get-DriveLabel', '147 Get-WrResult Get-DriveLabel', '522  Get-DriveLabel', '522  Show-DrivesDialog',
+           '149 New-DrvPage Set-DrivesDialogDetail', '149 New-DrvPage Update-DrivesDialogRecal', '149 New-DrvPage Undo-TargetRecalGesture', '149 New-DrvPage Get-DrivesDialogRow',
+           '149 New-DrvPage Invoke-DrivesDialogGesture', '149 New-DrvPage Show-DrivesDialogCurve', '149 Show-DrvPage Get-DrivesDialogRow', '149 Show-DrvPage Update-DrivesDialog',
+           '149 Update-DrvPageLayout Get-DriveWidestName', '149 Update-DrvPageLayout Get-DrvTextHeight', '149 Update-DrvPageLayout Get-DrivesStateSamples', '149 Update-DrvPageLayout Get-DrivesDetailSamples')
+# 12.12 finale (lot D) : page « Lecteurs » (149), pour tous comme la fenetre « Lecteurs » : la liste et la fiche de la
+# fenetre, ses gestes et ses mesures de textes, sur l etat de la page ; ajoutes a dessein
 # 12.12 rc9 : page « Ecrire » (147, 522), pour tous : libelles des lecteurs (Get-DriveLabel rend le code du lecteur sans
 # registre) et bouton « Lecteurs… » (fenetre des lecteurs, comme le bouton du bandeau et la carte de 540) ; ajoutes a dessein
 # 12.11 (lot L10) : ligne « Ce qui va se passer » de l onglet Ecriture (module 145, absent de la 12.10), pour tous : son
