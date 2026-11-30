@@ -232,26 +232,91 @@ $cardDrTools = New-HomeCard 'Repair' (T 'Outils de la carte et du lecteur') (T '
 $cardDrCmd   = New-HomeCard 'Cmd' (T 'Commande libre') (T 'Lancer une commande gw écrite à la main. Réservé au mode expert.') '397,248' { Show-Tab $tabC }
 $tabDr.Controls.AddRange(@((New-PageTitle (T 'Vos lecteurs') (T "Le lecteur branché se choisit dans le bandeau ; le lecteur auquel une disquette est destinée, dans la page d'écriture.")) + @($cardDrList, $cardDrCalib, $cardDrTest, $cardDrClean, $cardDrTools, $cardDrCmd)))
 
-$tabSet = New-TabPage (T 'Paramètres'); $tabSet.AutoScroll = $true; $tabSet.Tag = 'Premiers-pas'
-$cardSetJitter = New-HomeCard 'Setting' (T 'Régler le jitter') (T "Choisir le jitter maximal d'une piste saine : plus il est strict, plus l'écriture lente réécrit de pistes.") '14,64' $cardJitter.Tag
-$cardSetDelays = New-HomeCard 'Stopwatch' (T 'Délais du lecteur') (T 'Régler les délais que le Greaseweazle applique au lecteur. Réservé au mode expert.') '397,64' { Show-Tab $tabD }
-# 12.12 rc12 (demande de l utilisateur du 30/11/2026) : fenetre « Mesure de la disquette » des ecritures soignees,
-# montree a chaque fois ou remplacee par le choix retenu (reglage measureAsk, 040 ; case « Retenir ce choix » de la fenetre)
-$pnlSetMeasure = New-Object System.Windows.Forms.Panel
-$pnlSetMeasure.Name = 'pnlSetMeasure'; $pnlSetMeasure.Location = '14,164'; $pnlSetMeasure.Size = '756,112'; $pnlSetMeasure.BackColor = [System.Drawing.Color]::White
-$pnlSetMeasure.Add_Paint({ $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(205, 212, 224)); $_.Graphics.DrawRectangle($pen, 0, 0, $this.Width - 1, $this.Height - 1); $pen.Dispose() })
-$lblSetMeasure = New-Object System.Windows.Forms.Label
-$lblSetMeasure.Text = (T 'Mesure de la disquette avant une écriture soignée'); $lblSetMeasure.Location = '16,10'; $lblSetMeasure.AutoSize = $true; $lblSetMeasure.UseMnemonic = $false
-$lblSetMeasure.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 10.5); $lblSetMeasure.ForeColor = $script:Theme.Accent2
-$lblSetMeasureD = New-Object System.Windows.Forms.Label
-$lblSetMeasureD.Text = (T "Fenêtre qui demande la marque de la disquette et s'il faut la mesurer avant d'écrire. Sans cette fenêtre, la marque est celle choisie dans la page « Écrire ».")
-$lblSetMeasureD.Location = '16,36'; $lblSetMeasureD.Size = '724,36'; $lblSetMeasureD.ForeColor = $script:Theme.Muted; $lblSetMeasureD.UseMnemonic = $false
-$cmbSetMeasure = New-Object System.Windows.Forms.ComboBox
-$cmbSetMeasure.Name = 'cmbSetMeasure'; $cmbSetMeasure.DropDownStyle = 'DropDownList'; $cmbSetMeasure.Location = '16,76'; $cmbSetMeasure.Width = 420
-[void]$cmbSetMeasure.Items.AddRange(@((T 'Demander à chaque fois'), (T 'Mesurer la disquette, sans demander'), (T 'Écrire sans mesure, sans demander')))
-$pnlSetMeasure.Controls.AddRange(@($lblSetMeasure, $lblSetMeasureD, $cmbSetMeasure))
-Register-SettingCtl 'measureAsk' $cmbSetMeasure
-$tabSet.Controls.AddRange(@((New-PageTitle (T 'Paramètres') (T "Les options de l'écriture se règlent dans la page d'écriture, lien « Options avancées… ».")) + @($cardSetJitter, $cardSetDelays, $pnlSetMeasure)))
+$tabSet = New-TabPage (T 'Paramètres'); $tabSet.Tag = 'Premiers-pas'
+# 12.12 finale (lot E, maquette ui2-02 validee le 27/11/2026) : page definitive. Recherche et « Retablir les reglages par
+# defaut » en haut, categories a gauche, reglages de la categorie a droite ; lignes et liaisons dans 148 (Initialize-SetRows,
+# Show-SetRows, Update-SetLayout). Les cartes provisoires (jitter, delais) et le cadre de la fenetre de mesure (rc12)
+# deviennent des lignes ; la liste de la fenetre de mesure garde son nom ($cmbSetMeasure)
+$txtSetSearch = New-Object System.Windows.Forms.TextBox
+$txtSetSearch.Name = 'txtSetSearch'; $txtSetSearch.Width = 318
+Set-Cue $txtSetSearch (T 'Rechercher un réglage…')
+$btnSetDefaults = New-Object System.Windows.Forms.Button
+$btnSetDefaults.Name = 'btnSetDefaults'; $btnSetDefaults.Text = (T 'Rétablir les réglages par défaut'); $btnSetDefaults.Height = 32
+$btnSetDefaults.Width = Get-DlgButtonWidth $btnSetDefaults.Text 'Refresh' 200
+Set-Btn $btnSetDefaults 'Refresh' 'normal'
+$btnSetDefaults.Add_Click({ Invoke-SettingsReset })
+$lstSetCat = New-Object System.Windows.Forms.ListBox
+$lstSetCat.Name = 'lstSetCat'; $lstSetCat.DrawMode = 'OwnerDrawFixed'; $lstSetCat.ItemHeight = 34; $lstSetCat.IntegralHeight = $false
+$lstSetCat.BorderStyle = 'FixedSingle'
+foreach ($cv in @((Get-SetCategories).Values)) { [void]$lstSetCat.Items.Add($cv) }
+$lstSetCat.Add_DrawItem({
+    param($s, $e)
+    if ($e.Index -lt 0) { return }
+    $sel = ((($e.State -band [System.Windows.Forms.DrawItemState]::Selected) -ne 0) -and -not [string]$txtSetSearch.Text.Trim())
+    $bg = $(if ($sel) { [System.Drawing.Color]::FromArgb(228, 237, 250) } else { [System.Drawing.Color]::White })
+    $br = New-Object System.Drawing.SolidBrush($bg); $e.Graphics.FillRectangle($br, $e.Bounds); $br.Dispose()
+    $fg = $(if ($sel) { $script:Theme.Accent2 } else { [System.Drawing.Color]::FromArgb(40, 46, 58) })
+    $rc = New-Object System.Drawing.Rectangle(($e.Bounds.X + 12), $e.Bounds.Y, ($e.Bounds.Width - 16), $e.Bounds.Height)
+    [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, [string]$s.Items[$e.Index], $s.Font, $rc, $fg, $bg, ([System.Windows.Forms.TextFormatFlags]::VerticalCenter -bor [System.Windows.Forms.TextFormatFlags]::NoPrefix -bor [System.Windows.Forms.TextFormatFlags]::EndEllipsis))
+})
+$pnlSetRows = New-Object System.Windows.Forms.Panel
+$pnlSetRows.Name = 'pnlSetRows'; $pnlSetRows.AutoScroll = $true; $pnlSetRows.BackColor = [System.Drawing.Color]::White
+$pnlSetRows.Add_Paint({ $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(205, 212, 224)); $_.Graphics.DrawRectangle($pen, 0, 0, $this.ClientSize.Width - 1, $this.ClientSize.Height - 1); $pen.Dispose() })
+$lblSetHead = New-Object System.Windows.Forms.Label
+$lblSetHead.Name = 'lblSetHead'; $lblSetHead.AutoSize = $true; $lblSetHead.UseMnemonic = $false
+$lblSetHead.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 12); $lblSetHead.ForeColor = $script:Theme.Accent2
+$lblSetCount = New-Object System.Windows.Forms.Label
+$lblSetCount.Name = 'lblSetCount'; $lblSetCount.AutoSize = $true; $lblSetCount.UseMnemonic = $false; $lblSetCount.ForeColor = $script:Theme.Muted
+$lblSetNone = New-Object System.Windows.Forms.Label
+$lblSetNone.Name = 'lblSetNone'; $lblSetNone.AutoSize = $true; $lblSetNone.UseMnemonic = $false; $lblSetNone.ForeColor = $script:Theme.Muted
+$lblSetNone.Text = (T 'Aucun réglage ne correspond à la recherche.'); $lblSetNone.Visible = $false
+$pnlSetRows.Controls.AddRange(@($lblSetHead, $lblSetCount, $lblSetNone))
+# Lignes : reglage de la table (cle) ou miroir d un controle d onglet (valeur par defaut de Set-Defaults)
+$rowsSet = @()
+$rowsSet += New-SetRow 'gen' (T 'Mode expert') (T "Montre les pages techniques (délais du lecteur, commande libre) et les options avancées de l'onglet Écriture.") 'chk' $chkExpert
+$rowsSet += New-SetRow 'gen' (T 'Afficher les durées dans le journal') (T 'Temps écoulé après chaque commande gw, durée des analyses et des enregistrements (case « Chrono » du bandeau).') 'chk' $chkTime $false
+$rowsSet += New-SetRow 'write' (T "Effacer la disquette avant d'écrire") (T "Les pistes sont effacées juste avant leur écriture ; en double densité, par un effacement haute fréquence du lecteur qui écrit.") 'chk' $chkWPreErase $true
+$rowsSet += New-SetRow 'write' (T 'Effacer les pistes vides') (T "Les pistes que l'image laisse vides sont effacées sur la disquette au lieu d'être sautées : il ne reste rien de l'ancien contenu.") 'chk' $chkWEraseEmpty $true
+$rowsSet += New-SetRow 'write' (T "Nouveaux essais d'une piste mal écrite") (T 'Nombre de fois où gw réécrit une piste dont la vérification échoue.') 'num' $numWRetries 10
+$rowsSet += New-SetRow 'write' (T "Contrôler toutes les pistes après l'écriture") (T 'Après une écriture lente, la disquette est relue en entier ; les pistes faibles ou illisibles sont réécrites.') 'chk' $chkWPostCheck $true
+$rowsSet += New-SetRow 'write' (T 'Passes de réécriture des pistes faibles') (T 'Au plus, après le contrôle ; 0 : contrôle seul, sans réécriture.') 'num' $numWRepair 3
+$rowsSet += New-SetRow 'write' (T 'Préchauffer le lecteur avant une écriture lente') (T 'Le lecteur lit quelques minutes sans écrire avant la première écriture, pour écrire dans son état habituel.') 'chk' 'warmSlowWrite'
+$rowsSet += New-SetRow 'write' (T 'Durée du préchauffage, en minutes') (T 'Au plus ; 0 : aucun préchauffage. Réduit ou sauté quand le lecteur vient de servir. Vaut aussi avant une calibration complète.') 'num' 'warmMinutes'
+$rowsSet += New-SetRow 'write' (T "Corriger les zones écartées de l'attendu (lecteur cible)") (T "Écriture pour un lecteur cible : des cylindres voisins dont l'asymétrie relue s'écarte dans le même sens de l'attendu sont réécrits avec une précompensation corrigée.") 'chk' $chkWZones $false
+$rowsSet += New-SetRow 'write' (T "Ne pas faire vérifier l'écriture par gw") (T "Déconseillé : gw ne relit plus chaque piste après l'avoir écrite. Pour un essai seulement.") 'chk' $chkWNoVerify $false
+$rowsSet += New-SetRow 'measure' (T 'Mesurer la disquette avant une écriture lente') (T "Une mesure règle la précompensation pour la disquette insérée avant de l'écrire.") 'chk' 'levelBeforeWrite'
+$rowsSet += New-SetRow 'measure' (T 'Type de mesure') (T "Sur l'image à écrire : 40 cylindres de l'image écrits à trois niveaux, puis relus (environ 12 min). Au motif : mesure rapide ou complète de la disquette.") 'cmb' 'levelBeforeWriteMode'
+$rowsSet += New-SetRow 'measure' (T 'Fenêtre de la mesure') (T "Fenêtre qui demande la marque de la disquette et s'il faut la mesurer avant d'écrire. Sans cette fenêtre, la marque est celle choisie dans la page « Écrire ».") 'cmb' 'measureAsk' $null @((T 'Demander à chaque fois'), (T 'Mesurer la disquette, sans demander'), (T 'Écrire sans mesure, sans demander'))
+$rowsSet += New-SetRow 'measure' (T 'Mesures gardées sur cet ordinateur') (T "Relectures et fichier compagnon des dernières mesures sur l'image, gardés dans le dossier temporaire de l'application pour un examen ; 0 : aucune.") 'num' 'contentKeepMeasures'
+$rowsSet += New-SetRow 'precomp' (T 'Profil de précompensation') (T "Auto : la cellule de l'image est mesurée et le profil correspondant appliqué. Manuel : la valeur saisie dans l'onglet Écriture n'est jamais modifiée.") 'cmb' 'precompProfile'
+$rowsSet += New-SetRow 'precomp' (T 'Calibration du lecteur') (T "Test standard ou fin : calibration complète, faite une fois puis réutilisée. Test rapide : niveau et forme mesurés pour chaque disquette.") 'cmb' 'calMode'
+$rowsSet += New-SetRow 'precomp' (T 'Préchauffer le lecteur avant une calibration complète') (T 'Lectures sans écriture des cylindres de test avant la première passe, pour stabiliser la température du lecteur.') 'chk' 'warmFullCalib'
+$rowsSet += New-SetRow 'quality' (T 'Jitter maximal d''une piste saine, en ns') (T "Une piste est saine sous ce jitter, si ses erreurs, ses trous et sa stabilité le sont aussi. Plus il est strict, plus le contrôle après écriture réécrit de pistes.") 'num' 'jitterOk'
+$rowsSet += New-SetRow 'quality' (T 'Jitter maximal d''une piste à surveiller, en ns') (T 'Au-delà, la piste est critique. Au moins 10 ns au-dessus du jitter d''une piste saine.') 'num' 'jitterWatch'
+$rowsSet += New-SetRow 'quality' (T 'Juger les mesures pour le lecteur cible') (T "Onglet « Qualité & alignement » : quand le lecteur qui mesure a un lecteur cible, la mesure est jugée pour une lecture par celui-ci.") 'chk' 'alTargetJudge'
+$rowsSet += New-SetRow 'quality' (T 'Pistes mesurées') (T "Onglet « Qualité & alignement » : rapide (contrôle en 30 s), standard (tri d'une collection) ou complet (état exhaustif, 2 à 3 min).") 'cmb' 'alignPreset'
+$rowsSet += New-SetRow 'read' (T 'Tours lus par piste') (T 'Sauvegarde : tours de disque lus pour chaque piste ; 5 recommandés pour garder le flux (SCP).') 'num' $numRevs 5
+$rowsSet += New-SetRow 'read' (T "Nouveaux essais d'une piste mal lue") (T 'Sauvegarde dans un format : relectures d''une piste dont des secteurs manquent.') 'num' $numRRetries 10
+$rowsSet += New-SetRow 'read' (T 'Format de la restauration') (T "Format de la disquette d'origine : détection automatique (conseillée), copie exacte du flux ou format imposé.") 'cmb' 'restoreFormat'
+$rowsSet += New-SetRow 'read' (T 'Format de la comparaison') (T 'Format dans lequel la référence et la disquette sont décodées pour être comparées ; détection automatique par défaut.') 'cmb' 'compareFormat'
+$rowsSet += New-SetRow 'read' (T 'Nouveaux essais d''une piste (comparaison)') (T 'Relectures d''une piste dont des secteurs manquent, pendant une comparaison.') 'num' $numCmpRetries 10
+$rowsSet += New-SetRow 'lib' (T 'Liste de référence') (T 'Fichier DAT (TOSEC, No-Intro ou clrmamepro) qui reconnaît vos images et marque les originaux dans la Bibliothèque.') 'act' $null $null @((T 'Choisir…')) 'libDat'
+$rowsSet += New-SetRow 'adv' (T 'Nettoyage des têtes : passes') (T 'Allers-retours de la disquette de nettoyage sur les pistes choisies.') 'num' 'cleanPasses'
+$rowsSet += New-SetRow 'adv' (T 'Nettoyage des têtes : temps de contact par pas, en ms') (T 'Temps passé sur chaque piste à chaque passe.') 'num' 'cleanLinger'
+$rowsSet += New-SetRow 'adv' (T 'Délais du lecteur') (T 'Délais que le Greaseweazle applique au lecteur. Réservé au mode expert : la page les montre.') 'act' $null $null @((T 'Ouvrir…')) 'delays'
+Initialize-SetRows $rowsSet $pnlSetRows
+$cmbSetMeasure = @($script:SetRows | Where-Object { $_.Src -is [string] -and [string]$_.Src -ceq 'measureAsk' })[0].Ctl
+$cmbSetMeasure.Name = 'cmbSetMeasure'
+$txtSetSearch.Add_TextChanged({ $lstSetCat.Invalidate(); Show-SetRows })
+$lstSetCat.Add_SelectedIndexChanged({ if ([string]$txtSetSearch.Text) { $txtSetSearch.Text = '' } else { Show-SetRows } })
+$lstSetCat.Add_MouseDown({ if ([string]$txtSetSearch.Text) { $txtSetSearch.Text = '' } })
+$tabSet.Add_Resize({ Update-SetLayout })
+# Page montree : lignes et liens « modifie » a jour (une valeur a pu changer dans un onglet) ; zone des pages reactivee
+# apres une commande gw : etat actif des miroirs repris
+$tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabSet) { Show-SetRows } })
+$tabs.Add_EnabledChanged({ if ($tabs.SelectedTab -eq $tabSet) { Update-SetMods } })
+$tabSet.Controls.AddRange(@($txtSetSearch, $btnSetDefaults, $lstSetCat, $pnlSetRows))
+$lstSetCat.SelectedIndex = 1
 
 # Pages attachees : toutes en mode expert. 12.12 (interface, lot A) : sans le mode expert, seules les pages « Delais »
 # et « Commande libre » manquent (les six taches de la page « Disquettes » sont pour tous) ; Show-Tab active le mode
@@ -419,18 +484,8 @@ $btnCfgSave.Add_Click({ if (Save-Config) { Append-Log ((T "Paramètres enregistr
 
 $btnCfgReset = New-BarButton (T 'Réinitialiser') 120
 $btnCfgReset.Add_Click({
-    # 12.8 (lot 5, D3) : question simple, par Show-AppMessage en Oui / Non (texte ecrit au journal), pas par frmConfirm
-    # 12.11 rc4 (R1, maquette 06b approuvee) : le texte dit ce que fait le code : reglages remis par defaut (Set-Defaults,
-    # qui garde lecteurs, courbes et lecteurs cibles), configuration reenregistree aussitot (avant : fichier supprime,
-    # lecteurs et calibrations dependant du prochain enregistrement)
-    $r = Show-AppMessage (T "Remettre tous les réglages de l'interface à leurs valeurs par défaut ?`n`nVos lecteurs et leurs calibrations ne sont pas touchés : ils gardent leur nom, leur connexion, leurs courbes et leur lecteur cible ; la liste « Lecteur : » du bandeau revient à la connexion par défaut. La configuration est réenregistrée aussitôt.`n`nPour effacer les calibrations : onglet Écriture, options avancées, « Effacer les calibrations ». Pour retirer un lecteur : bouton « Lecteurs… » du bandeau, puis « Supprimer… ».`n`n(Aucun effet sur le Greaseweazle, ni sur vos fichiers image, ni sur l'index de la bibliothèque.)") `
-        (T 'Réinitialiser les paramètres') 'YesNo' 'Question'
-    if ($r -eq 'Yes') {
-        Set-Defaults
-        Update-Library
-        if (Save-Config) { Append-Log (T 'Valeurs par défaut restaurées ; lecteurs et calibrations gardés, configuration réenregistrée.') }
-        else { Append-Log (T 'Valeurs par défaut restaurées ; configuration non réenregistrée (voir le journal).') }
-    }
+    # 12.12 finale : meme geste que « Retablir les reglages par defaut » de la page « Parametres » (148)
+    Invoke-SettingsReset
 })
 
 # Prechauffage en cours (ecriture lente ou calibration) : fin apres la lecture en cours, sans tuer gw. Visible pendant

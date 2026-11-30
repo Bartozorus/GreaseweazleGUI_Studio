@@ -1,0 +1,223 @@
+﻿param([string]$Wt = '', [string]$Wiki = '', [string]$Work = '', [switch]$Ci)
+. (Join-Path $PSScriptRoot 'commun.ps1')
+$Wt = Get-TestRoot $Wt
+# 12.12 finale (lot E) : page « Parametres » (148, 540, 120), maquette ui2-02 validee le 27/11/2026.
+#  E1  categories et lignes : huit categories dans la liste, chaque ligne dans l une d elles, titre unique, description,
+#      genre connu ; chaque categorie a au moins une ligne ;
+#  E2  lignes liees a un reglage de la table : controle lie (Register-SettingCtl), elements d une liste repris de la liste
+#      deja liee (meme nombre que les codes), bornes d un compteur ; la valeur suit Set-Setting et Set-Setting suit le
+#      controle de la page ;
+#  E3  lignes miroirs d un controle d onglet : valeur par defaut egale a celle de Set-Defaults (instructions reelles de
+#      120) ; le controle de la page suit celui de l onglet et l inverse ;
+#  E4  « modifie » et nombre de reglages differents de leur valeur par defaut : tout au defaut, un miroir change, un
+#      reglage change, retour au defaut par le lien (Reset-SetRow) ;
+#  E5  recherche : sans accents ni majuscules, plusieurs mots, aucun resultat (titre de la colonne, ligne « aucun ») ;
+#      retour a la categorie ;
+#  E6  disposition (Update-SetLayout reelle) a la taille par defaut et en grande fenetre, pour chaque categorie : lignes
+#      empilees sans chevauchement dans la colonne, controle, lien et titre sans chevauchement dans leur ligne ;
+#  E7  « Reinitialiser » de la barre et « Retablir les reglages par defaut » : un seul geste (Invoke-SettingsReset), corps
+#      du gestionnaire de la barre d avant (question, Set-Defaults, Update-Library, Save-Config, journal).
+# Instructions reelles de 540 (de la creation de la page a son choix de categorie), fonctions reelles de 148 et 120 ;
+# controles des onglets remplaces par de vrais controles jamais affiches. Non couvert : rendu a l ecran.
+function Chk([string]$id, [bool]$ok, [string]$d) {
+    $script:NChk++
+    $v = 'conforme'; if (-not $ok) { $script:Fail++; $script:FailIds += $id; $v = 'NON CONFORME' }
+    '{0,-8} {1,-12} {2}' -f $id, $v, $d
+}
+$ErrorActionPreference = 'Stop'
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
+Set-TestCulture
+Import-TestWinForms
+$here = Get-TestWorkDir $MyInvocation.MyCommand.Path $Work
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
+$mods = Join-Path $Wt 'src\modules'
+$script:NChk = 0; $script:Fail = 0; $script:FailIds = @()
+function Get-PpAst([string]$path) {
+    $tk = $null; $er = $null
+    $a = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tk, [ref]$er)
+    if (@($er).Count) { throw "erreurs de syntaxe dans $path" }
+    return $a
+}
+$sb = New-Object System.Text.StringBuilder
+$fnAst = [System.Management.Automation.Language.FunctionDefinitionAst]
+foreach ($fd in (Get-PpAst (Join-Path $mods '148-fn-page-parametres.ps1')).FindAll({ param($x) $x -is $fnAst }, $false)) { [void]$sb.AppendLine($fd.Extent.Text) }
+$want120 = @('ConvertTo-SettingValue', 'Get-Setting', 'Set-SettingStore', 'Set-SettingCtlValue', 'Set-Setting', 'Register-SettingCtl', 'Reset-Settings')
+$a120 = Get-PpAst (Join-Path $mods '120-fn-configuration.ps1')
+$f120 = @{}; foreach ($fd in $a120.FindAll({ param($x) $x -is $fnAst }, $false)) { $f120[$fd.Name] = $fd }
+foreach ($n in $want120) { [void]$sb.AppendLine($f120[$n].Extent.Text) }
+# Table des reglages et ses dependances (040), telles quelles
+$st040 = @((Get-PpAst (Join-Path $mods '040-etat-formats.ps1')).EndBlock.Statements)
+foreach ($st in $st040) {
+    if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and $st.Left.Extent.Text -match '^\$script:(SettingDefs(\[.*\])?|PrecompThresholdNs|JitterStdOk|JitterStdWatch|CalWarmupMinutes|ContentKMid|ContentKLow|ContentKeepMeasures)$') { [void]$sb.AppendLine($st.Extent.Text) }
+}
+# Instructions de la page dans 540 : de la creation de $tabSet au choix de la categorie de depart
+$st540 = @((Get-PpAst (Join-Path $mods '540-ui-accueil-restauration-barre.ps1')).EndBlock.Statements | ForEach-Object { $_.Extent.Text })
+$i0 = [array]::IndexOf($st540, @($st540 | Where-Object { $_.StartsWith("`$tabSet = New-TabPage (T 'Paramètres')") })[0])
+$i1 = [array]::IndexOf($st540, '$lstSetCat.SelectedIndex = 1')
+if ($i0 -lt 0 -or $i1 -le $i0) { throw "instructions de la page Parametres introuvables dans 540 ($i0, $i1)" }
+$gen = Join-Path $here 'gen-pp-fonctions.ps1'
+[System.IO.File]::WriteAllText($gen, $sb.ToString(), (New-Object System.Text.UTF8Encoding($true)))
+$genPage = Join-Path $here 'gen-pp-page.ps1'
+[System.IO.File]::WriteAllText($genPage, (($st540[$i0..$i1]) -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding($true)))
+
+# Bouchons et etat : theme, controles des onglets (valeurs de Set-Defaults posees plus bas), listes deja liees
+function T([string]$s) { return $s }
+$script:Lang = 'fr'
+$script:Theme = @{ Accent = [System.Drawing.Color]::FromArgb(30, 100, 200); Accent2 = [System.Drawing.Color]::FromArgb(20, 60, 140); Muted = [System.Drawing.Color]::FromArgb(110, 116, 128) }
+$script:Calls = New-Object System.Collections.Generic.List[string]
+function Set-Btn($btn, [string]$glyph, [string]$style = 'normal') { }
+function Set-Cue($tb, [string]$text) { $script:CueText = $text }
+function Get-DlgButtonWidth([string]$text, [string]$glyph = '', [int]$min = 110) { return [math]::Max($min, 8 * $text.Length) }
+function New-TabPage($text) { $p = New-Object System.Windows.Forms.TabPage; $p.Text = $text; return $p }
+function Update-SettingDependents([string]$k) { $script:Calls.Add("dep $k") }
+function Set-JitterThresholds([int]$ok, [int]$watch) { $ok = [math]::Max(30, [math]::Min(300, $ok)); $watch = [math]::Max($ok + 10, [math]::Min(600, $watch)); $script:JitterOk = $ok; $script:JitterWatch = $watch }
+function Sync-DriveCombo { }
+function Show-JitterSettings { $script:Calls.Add('Show-JitterSettings') }
+function Select-LibDatFile { $script:Calls.Add('Select-LibDatFile') }
+function Show-Tab($p) { $script:Calls.Add('Show-Tab ' + $p.Text) }
+function Show-AppMessage([string]$text, [string]$title, [string]$buttons, [string]$icon) { $script:Calls.Add("Show-AppMessage $title"); return $script:AnswerReset }
+function Set-Defaults { $script:Calls.Add('Set-Defaults') }
+function Update-Library { $script:Calls.Add('Update-Library') }
+function Save-Config { $script:Calls.Add('Save-Config'); return $true }
+function Append-Log([string]$t) { $script:Calls.Add("log $t") }
+$script:Settings = @{}; $script:SettingCtl = @{}; $script:SettingOf = @{}; $script:DriveReg = @{}
+$script:JitterOk = 120; $script:JitterWatch = 250
+. $gen
+$tabs = New-Object System.Windows.Forms.TabControl
+$tabD = New-TabPage 'Délais'
+function New-PpChk([string]$n) { $c = New-Object System.Windows.Forms.CheckBox; $c.Name = $n; return $c }
+function New-PpNum([string]$n, [int]$min, [int]$max) { $c = New-Object System.Windows.Forms.NumericUpDown; $c.Name = $n; $c.Minimum = $min; $c.Maximum = $max; return $c }
+$chkExpert = New-PpChk 'chkExpert'; $chkTime = New-PpChk 'chkTime'; $chkWPreErase = New-PpChk 'chkWPreErase'; $chkWEraseEmpty = New-PpChk 'chkWEraseEmpty'
+$chkWPostCheck = New-PpChk 'chkWPostCheck'; $chkWZones = New-PpChk 'chkWZones'; $chkWNoVerify = New-PpChk 'chkWNoVerify'
+$numWRetries = New-PpNum 'numWRetries' 0 99; $numWRepair = New-PpNum 'numWRepair' 0 9; $numRevs = New-PpNum 'numRevs' 1 20; $numRRetries = New-PpNum 'numRRetries' 0 99; $numCmpRetries = New-PpNum 'numCmpRetries' 0 99
+# Listes et compteur deja lies dans les onglets (520, 530, 540) : leurs elements sont repris par la page
+$bound = @{}
+foreach ($k in 'levelBeforeWriteMode', 'precompProfile', 'calMode', 'alignPreset', 'restoreFormat', 'compareFormat') {
+    $c = New-Object System.Windows.Forms.ComboBox; $c.DropDownStyle = 'DropDownList'
+    foreach ($code in $script:SettingDefs[$k].Codes) { [void]$c.Items.Add("texte de $code") }
+    Register-SettingCtl $k $c; $bound[$k] = $c
+}
+$numWWarmMin = New-Object System.Windows.Forms.NumericUpDown; $numWWarmMin.Minimum = 0; $numWWarmMin.Maximum = 30; $numWWarmMin.DecimalPlaces = 1; $numWWarmMin.Increment = 0.5
+Register-SettingCtl 'warmMinutes' $numWWarmMin
+Reset-Settings
+# Valeurs de Set-Defaults (instructions reelles de 120) posees sur les controles des onglets
+$defs = [ordered]@{}
+foreach ($st in @($f120['Set-Defaults'].Body.EndBlock.Statements)) {
+    $t = $st.Extent.Text
+    if ($t -match '^\$(\w+)\.(Checked|Value) = (\$true|\$false|\d+)$') { $defs[$Matches[1]] = $(if ($Matches[3] -eq '$true') { $true } elseif ($Matches[3] -eq '$false') { $false } else { [int]$Matches[3] }) }
+}
+foreach ($n in @($defs.Keys)) { $v = Get-Variable -Name $n -ValueOnly -ErrorAction SilentlyContinue; if ($v -is [System.Windows.Forms.CheckBox]) { $v.Checked = [bool]$defs[$n] } elseif ($v -is [System.Windows.Forms.NumericUpDown]) { $v.Value = [decimal]$defs[$n] } }
+. $genPage
+$rows = @($script:SetRows)
+
+'--- E1 : categories et lignes'
+$cats = Get-SetCategories
+$e1Bad = @()
+foreach ($r in $rows) {
+    if (-not $cats.Contains([string]$r.Cat)) { $e1Bad += "categorie de « $($r.Title) »" }
+    if (@('chk', 'num', 'cmb', 'act') -notcontains $r.Kind) { $e1Bad += "genre de « $($r.Title) »" }
+    if (-not ([string]$r.Desc).EndsWith('.')) { $e1Bad += "description de « $($r.Title) »" }
+}
+$dupT = @($rows | Group-Object { [string]$_.Title } | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name })
+$emptyC = @($cats.Keys | Where-Object { $k = $_; @($rows | Where-Object { $_.Cat -eq $k }).Count -eq 0 })
+Chk 'E1' ($cats.Count -eq 8 -and $lstSetCat.Items.Count -eq 8 -and $rows.Count -ge 25 -and $e1Bad.Count -eq 0 -and $dupT.Count -eq 0 -and $emptyC.Count -eq 0) "$($cats.Count) categories, $($rows.Count) lignes ; en defaut : $(if ($e1Bad.Count) { $e1Bad -join ', ' } else { 'aucune' }) ; titres en double : $($dupT.Count) ; categories vides : $(if ($emptyC.Count) { $emptyC -join ', ' } else { 'aucune' })"
+
+'--- E2 : lignes liees a un reglage de la table'
+$e2 = @()
+foreach ($r in @($rows | Where-Object { $_.Src -is [string] })) {
+    $k = [string]$r.Src; $d = $script:SettingDefs[$k]
+    if (-not $d) { $e2 += "$k inconnu"; continue }
+    if (@($script:SettingCtl[$k]) -notcontains $r.Ctl) { $e2 += "$k non lie" }
+    if ($r.Kind -eq 'cmb' -and $r.Ctl.Items.Count -ne @($d.Codes).Count) { $e2 += "$k : $($r.Ctl.Items.Count) elements pour $(@($d.Codes).Count) codes" }
+    if ($r.Kind -eq 'num' -and ([double]$r.Ctl.Minimum -ne [double]$d.Min -or [double]$r.Ctl.Maximum -ne [double]$d.Max)) { $e2 += "$k : bornes" }
+    if ($r.Kind -eq 'chk' -and $d.Type -ne 'bool') { $e2 += "$k : case sur un reglage $($d.Type)" }
+}
+$rW = @($rows | Where-Object { $_.Src -is [string] -and $_.Src -ceq 'warmMinutes' })[0]
+Set-Setting 'warmMinutes' 12.5; $a1 = ([double]$rW.Ctl.Value -eq 12.5 -and [double]$numWWarmMin.Value -eq 12.5)
+$rW.Ctl.Value = 7; $a2 = ([double](Get-Setting 'warmMinutes') -eq 7 -and [double]$numWWarmMin.Value -eq 7)
+$rM = @($rows | Where-Object { $_.Src -is [string] -and $_.Src -ceq 'measureAsk' })[0]
+$rM.Ctl.SelectedIndex = 2; $a3 = ([string](Get-Setting 'measureAsk') -ceq 'nomeasure')
+Set-Setting 'measureAsk' 'measure'; $a4 = ($rM.Ctl.SelectedIndex -eq 1 -and [object]::ReferenceEquals($rM.Ctl, $cmbSetMeasure) -and $cmbSetMeasure.Name -ceq 'cmbSetMeasure')
+$rP = @($rows | Where-Object { $_.Src -is [string] -and $_.Src -ceq 'precompProfile' })[0]
+$a5 = ([string]$rP.Ctl.Items[3] -ceq [string]$bound['precompProfile'].Items[3])
+Set-Setting 'warmMinutes' 5.0; Set-Setting 'measureAsk' 'ask'
+Chk 'E2' ($e2.Count -eq 0 -and $a1 -and $a2 -and $a3 -and $a4 -and $a5) "lignes de la table : $(@($rows | Where-Object { $_.Src -is [string] }).Count) ; ecarts : $(if ($e2.Count) { $e2 -join ', ' } else { 'aucun' }) ; Set-Setting vers la page ($a1), page vers le reglage et la liste de l onglet ($a2), liste de la fenetre de mesure ($a3, $a4), elements repris ($a5)"
+
+'--- E3 : lignes miroirs d un controle d onglet'
+$e3 = @()
+foreach ($r in @($rows | Where-Object { $_.Src -isnot [string] -and $_.Kind -ne 'act' })) {
+    $n = [string]$r.Src.Name
+    if ($n -ceq 'chkExpert') { if ($null -ne $r.Def) { $e3 += 'chkExpert : defaut' }; continue }
+    if (-not $defs.Contains($n)) { $e3 += "$n absent de Set-Defaults"; continue }
+    if ($r.Kind -eq 'chk' -and [bool]$r.Def -ne [bool]$defs[$n]) { $e3 += "$n : defaut $($r.Def) au lieu de $($defs[$n])" }
+    if ($r.Kind -eq 'num' -and [int]$r.Def -ne [int]$defs[$n]) { $e3 += "$n : defaut $($r.Def) au lieu de $($defs[$n])" }
+}
+$rR = @($rows | Where-Object { $_.Src -is [System.Windows.Forms.NumericUpDown] -and $_.Src.Name -ceq 'numWRepair' })[0]
+$rZ = @($rows | Where-Object { $_.Src -is [System.Windows.Forms.CheckBox] -and $_.Src.Name -ceq 'chkWZones' })[0]
+$numWRepair.Value = 5; $b1 = ($rR.Ctl.Value -eq 5)
+$rR.Ctl.Value = 1; $b2 = ($numWRepair.Value -eq 1)
+$chkWZones.Checked = $true; $b3 = $rZ.Ctl.Checked
+$rZ.Ctl.Checked = $false; $b4 = (-not $chkWZones.Checked)
+$b5 = ([decimal]$rR.Ctl.Maximum -eq $numWRepair.Maximum -and [decimal]$rR.Ctl.Minimum -eq $numWRepair.Minimum)
+$numWRepair.Value = 3
+Chk 'E3' ($e3.Count -eq 0 -and $b1 -and $b2 -and $b3 -and $b4 -and $b5) "miroirs : $(@($rows | Where-Object { $_.Src -isnot [string] -and $_.Kind -ne 'act' }).Count), defauts compares a Set-Defaults ($($defs.Count) valeurs) : $(if ($e3.Count) { $e3 -join ', ' } else { 'tous egaux' }) ; onglet vers page ($b1, $b3), page vers onglet ($b2, $b4), bornes ($b5)"
+
+'--- E4 : modifie'
+$lstSetCat.SelectedIndex = 1; Show-SetRows
+$c0 = [string]$lblSetCount.Text; $m0 = @($rows | Where-Object { $_.IsMod }).Count
+$numWRepair.Value = 2; $c1 = [string]$lblSetCount.Text; $m1 = $rR.IsMod
+Set-Setting 'warmMinutes' 10; $c2 = [string]$lblSetCount.Text; $m2 = $rW.IsMod
+Reset-SetRow $rR; Reset-SetRow $rW
+# Case miroir : cochee dans l onglet, lien « modifie » : decochee dans l onglet et dans la page
+$chkWZones.Checked = $true; $m5a = $rZ.IsMod; Reset-SetRow $rZ; $m5 = ($m5a -and -not $chkWZones.Checked -and -not $rZ.Ctl.Checked -and -not $rZ.IsMod)
+$c3 = [string]$lblSetCount.Text; $m3 = (-not $rR.IsMod -and -not $rW.IsMod -and $numWRepair.Value -eq 3 -and [double](Get-Setting 'warmMinutes') -eq 5)
+$rE = @($rows | Where-Object { $_.Src -is [System.Windows.Forms.CheckBox] -and $_.Src.Name -ceq 'chkExpert' })[0]
+$chkExpert.Checked = $true; $m4 = (-not (Test-SetRowModified $rE))
+$chkExpert.Checked = $false
+Chk 'E4' ($m0 -eq 0 -and $c0 -ceq 'Réglages à leur valeur par défaut' -and $m1 -and $c1 -ceq '1 réglage différent de sa valeur par défaut' -and $m2 -and $c2 -ceq '2 réglages différents de leur valeur par défaut' -and $m3 -and $c3 -ceq $c0 -and $m4 -and $m5) "tout au defaut : « $c0 » ; passes de reecriture a 2 : « $c1 » ; prechauffage de 10 min : « $c2 » ; liens « modifie » : retour au defaut ($m3) ; mode expert sans valeur par defaut ($m4) ; case miroir ($m5)"
+
+'--- E5 : recherche'
+$txtSetSearch.Text = 'PRECHAUFF'
+$s1 = @($script:SetShown | ForEach-Object { $_.Cat } | Sort-Object -Unique) -join ','
+$s1n = @($script:SetShown).Count; $h1 = [string]$lblSetHead.Text
+$txtSetSearch.Text = 'JITTER strict'; $s2 = @($script:SetShown | ForEach-Object { $_.Title })
+$txtSetSearch.Text = 'zzzz'; $s3 = (@($script:SetShown).Count -eq 0 -and $script:SetNone)
+$txtSetSearch.Text = ''; $s4 = ([string]$lblSetHead.Text -ceq 'Écriture' -and -not $script:SetNone -and @($script:SetShown | Where-Object { $_.Cat -ne 'write' }).Count -eq 0)
+Chk 'E5' ($s1 -ceq 'precomp,write' -and $s1n -ge 3 -and $h1 -ceq 'Recherche : « PRECHAUFF »' -and $s2.Count -eq 1 -and $s2[0] -ceq "Jitter maximal d'une piste saine, en ns" -and $s3 -and $s4) "« PRECHAUFF » : $s1n lignes ($s1), titre « $h1 » ; « JITTER strict » : $($s2 -join ' / ') ; « zzzz » : aucune ($s3) ; recherche videe : categorie Ecriture ($s4)"
+
+'--- E6 : disposition'
+$e6 = @()
+foreach ($size in @(@(852, 346), @(1772, 700))) {
+    $tabSet.Size = New-Object System.Drawing.Size($size[0], $size[1])
+    for ($cx = 0; $cx -lt 8; $cx++) {
+        $lstSetCat.SelectedIndex = $cx; Show-SetRows
+        $prev = $null
+        foreach ($r in @($script:SetShown)) {
+            $b = $r.Box; $w = "$($size[0])x$($size[1]) « $($r.Title) »"
+            if ($prev -and $b.Top -ne $prev.Bottom) { $e6 += "$w empilement" }
+            if ($b.Right -gt $pnlSetRows.ClientSize.Width) { $e6 += "$w deborde de la colonne" }
+            if ($r.Ctl.Right -gt $b.Width - 8 -or $r.Mod.Right -gt $b.Width - 8) { $e6 += "$w controle ou lien hors de la ligne" }
+            if (@('num', 'cmb') -contains $r.Kind -and ($r.Mod.Right -gt $r.Ctl.Left -or $r.Lbl.Right -gt $r.Mod.Left)) { $e6 += "$w titre, lien et controle se chevauchent" }
+            if ($r.Kind -eq 'act' -and ($r.Lbl.Right -gt $r.Val.Left -or $r.Val.Right -gt $r.Ctl.Left)) { $e6 += "$w titre, valeur et bouton se chevauchent" }
+            if ($r.Val -and $r.Val.Right -gt $r.Ctl.Left) { $e6 += "$w valeur sur le bouton" }
+            if ($r.LblD.Top -lt $r.Ctl.Bottom -and $r.Kind -ne 'chk') { $e6 += "$w description sous le controle" }
+            $prev = $b
+        }
+    }
+}
+Chk 'E6' ($e6.Count -eq 0) "huit categories a 852 x 346 et 1 772 x 700 (Update-SetLayout reelle) : $(if ($e6.Count) { ($e6 | Select-Object -First 6) -join ' ; ' } else { 'lignes empilees, rien ne deborde ni ne se chevauche' })"
+
+'--- E7 : retour aux valeurs par defaut'
+$bar = @($st540 | Where-Object { $_.StartsWith('$btnCfgReset.Add_Click(') })
+$fnR = [string]((Get-PpAst (Join-Path $mods '148-fn-page-parametres.ps1')).FindAll({ param($x) $x -is $fnAst -and $x.Name -eq 'Invoke-SettingsReset' }, $false)[0].Extent.Text)
+$script:AnswerReset = 'No'; $script:Calls.Clear(); Invoke-SettingsReset; $r7a = (@($script:Calls) -join '|') -ceq 'Show-AppMessage Réinitialiser les paramètres'
+$script:AnswerReset = 'Yes'; $script:Calls.Clear(); $btnSetDefaults.PerformClick(); Invoke-SettingsReset
+$one = 'Show-AppMessage Réinitialiser les paramètres|Set-Defaults|Update-Library|Save-Config|log Valeurs par défaut restaurées ; lecteurs et calibrations gardés, configuration réenregistrée.'
+# bouton de la page puis appel direct : deux fois le meme geste
+$r7b = (@($script:Calls) -join '|') -ceq ($one + '|' + $one)
+Chk 'E7' ($bar.Count -eq 1 -and $bar[0].Contains('Invoke-SettingsReset') -and -not $bar[0].Contains('Set-Defaults') -and $fnR.Contains("Vos lecteurs et leurs calibrations ne sont pas touchés") -and $r7a -and $r7b) "« Reinitialiser » de la barre appelle Invoke-SettingsReset, qui porte la question et les gestes d avant ; Non : rien ($r7a) ; Oui : Set-Defaults, Update-Library, Save-Config, journal ($r7b)"
+
+$nk = if ($script:Fail) { ' ; non conformes : ' + (@($script:FailIds) -join ', ') } else { '' }
+"=== bilan logic-page-parametres : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"
+if ($script:Fail) { exit 1 }
+exit 0
