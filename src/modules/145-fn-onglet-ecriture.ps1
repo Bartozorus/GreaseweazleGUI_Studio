@@ -206,9 +206,11 @@ function Get-WritePlan {
     $fresh = ($lp -and @('quick', 'complete') -contains [string]$lp.Kind)
     $cp = if ($fresh) { Get-WriteCheckPlan $img $fmt $slow $wh.Heads @{ 0 = $null; 1 = $null } $null $false } else { Get-WriteCheckPlan $img $fmt $slow $wh.Heads $hr $p0 ([bool]$script:LevelPostForce) }
     $rep = [int]$numWRepair.Value
+    # 12.12 rc11 : segment du controle avec le texte du controle seul (TC) et le nombre de passes de reecriture (Rep) :
+    # la page « Ecrire » (Get-WrPlanLines, 147) en fait deux lignes, le controle puis les reecritures
     if ($cp.Blocker) { [void]$sg.Add(@{ T = ((T 'contrôle de toutes les pistes non applicable ({0})') -f "$($cp.Blocker)"); Crit = $true; S = (T 'contrôle de toutes les pistes non applicable'); K = 'check'; Skip = $true }) }
-    elseif ($cp.Forced -and -not $chkWPostCheck.Checked) { [void]$sg.Add(@{ T = $(if ($rep -gt 0) { (T 'contrôle de toutes les pistes imposé par la courbe adaptée à cette disquette, {0} passe(s) de réécriture au plus') -f "$rep" } else { (T 'contrôle de toutes les pistes imposé par la courbe adaptée à cette disquette, sans réécriture') }); Crit = $true; S = (T 'contrôle de toutes les pistes imposé'); K = 'check' }) }
-    elseif ($cp.Post) { [void]$sg.Add(@{ T = $(if ($rep -gt 0) { (T 'contrôle de toutes les pistes, {0} passe(s) de réécriture au plus') -f "$rep" } else { (T 'contrôle de toutes les pistes, sans réécriture') }); Crit = $false; K = 'check' }) }
+    elseif ($cp.Forced -and -not $chkWPostCheck.Checked) { [void]$sg.Add(@{ T = $(if ($rep -gt 0) { (T 'contrôle de toutes les pistes imposé par la courbe adaptée à cette disquette, {0} passe(s) de réécriture au plus') -f "$rep" } else { (T 'contrôle de toutes les pistes imposé par la courbe adaptée à cette disquette, sans réécriture') }); Crit = $true; S = (T 'contrôle de toutes les pistes imposé'); K = 'check'; TC = (T 'contrôle de toutes les pistes imposé par la courbe adaptée à cette disquette'); Rep = $rep }) }
+    elseif ($cp.Post) { [void]$sg.Add(@{ T = $(if ($rep -gt 0) { (T 'contrôle de toutes les pistes, {0} passe(s) de réécriture au plus') -f "$rep" } else { (T 'contrôle de toutes les pistes, sans réécriture') }); Crit = $false; K = 'check'; TC = (T 'contrôle de toutes les pistes'); Rep = $rep }) }
     else { [void]$sg.Add(@{ T = (T 'contrôle complet non demandé'); Crit = $false; K = 'check'; Skip = $true }) }
     # 12.11 rc4 (R9) : verification de gw (Get-WriteVerifyPlan, sur le meme controle $cp : celle de Start-ImageWrite), apres
     # le segment du controle : si la phrase ne tient pas, la coupe le retire avant lui. Plan garde ($r.Verify) : etat et

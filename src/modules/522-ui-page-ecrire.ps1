@@ -136,6 +136,7 @@ $pnlWr3.Name = 'pnlWr3'
 $lblWr3 = New-WrLabel (T '3 · Ce qui va se passer') '12,6' $script:WrFontHead
 $lblWr3.ForeColor = $script:Theme.Accent2
 $pnlWr3.Controls.Add($lblWr3)
+# 12.12 rc11 : huit lignes au plus ; le suivi de l ecriture montre les memes (Select-WrLines, 147)
 $script:WrPlanLabels = @()
 for ($i = 0; $i -lt 8; $i++) {
     $l = New-Object System.Windows.Forms.Label

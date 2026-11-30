@@ -761,6 +761,9 @@ function Complete-ContentMeasure($cal) {
     $durTxt = Format-CalDuration $el
     $pbWCal.Visible = $false
     $lblWCal.Text = ((T "Mesure sur l'image terminée en {0} : tête 0 {1}, tête 1 {2}.") -f "$durTxt", "$($sum[0])", "$($sum[1])")
+    # 12.12 rc11 : resume de cette mesure pour le suivi de la page « Ecrire » (Get-WrMeasureDone, 147) : facteur retenu
+    # pour chaque tete et sa source ('mesure' : mesure sur cette disquette)
+    $script:ContentMeasureSum = @{ At = (Get-Date); Sum = @{ 0 = [string]$sum[0]; 1 = [string]$sum[1] }; Src = @{ 0 = [string]$src[0]; 1 = [string]$src[1] } }
     $script:Cal = $null
     if ($script:AfterCalib -ne 'write') { $script:WriteFactorNext = $null; return }
     $script:AfterCalib = ''

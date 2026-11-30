@@ -19,14 +19,20 @@ $Wt = Get-TestRoot $Wt
 #      l emploie, Stop-WriteCheck non.
 #  L2  rc10 : cles des lignes (K, Skip, Tie) et ordre des etapes (calibration, image, mesure, effacement, ecriture,
 #      lecteur cible, controle, verification du contenu, options, remplacement).
+#  L3  rc11 : controle avec passes de reecriture en deux lignes (controle, puis reecritures, la verification du contenu
+#      entre les deux) ; une ligne sans passe ou sans controle.
+#  L4  rc11 : selection commune des lignes montrees avant et pendant l ecriture (Select-WrLines).
 #  X1  rc10 : suivi par etapes (New-WrSteps, Get-WrPhase, Update-WrSteps, Get-WrStepView) : etat de chaque ligne au fil
 #      d une ecriture simulee (mesure, prechauffage, effacement, ecriture, controle, comparaison, reecriture), etapes qui
-#      n avancent que vers l avant, verification de gw liee a l ecriture, lignes en trop retirees.
+#      n avancent que vers l avant, verification de gw liee a l ecriture, lignes en trop retirees. rc11 (essai du
+#      30/11/2026) : une seule etape en cours a la fois, lignes d information en puce, relecture puis comparaison puis
+#      reecritures, resultat de la mesure (Get-WrMeasureDone), mesure non faite non cochee.
 #  X2  rc10 : rendu du suivi (Update-WrRunView) sur de vrais controles : textes, gras, detail sous l etape en cours,
 #      hauteurs.
 #  E1  rc10 : Export-WrReport : journal et tableau des pistes, meme date et heure, ligne de journal ; sans tableau.
 #  S1  cablage (statique) : bouton unique de la Bibliotheque, rubrique, minuteur, ligne de l onglet, barre de l ecriture,
-#      export du rapport sans PerformClick d un bouton d un autre onglet.
+#      export du rapport sans PerformClick d un bouton d un autre onglet ; rc11 : resume de la mesure sur l image, dix
+#      lignes avant et pendant l ecriture (huit etiquettes avant le lancement, selection commune).
 # Fonctions reelles extraites par l arbre syntaxique ; controles WinForms reels jamais affiches. Non couvert : le rendu de la
 # page (verifie hors ecran a la preparation de la preversion) et une ecriture reelle (essai sur materiel).
 function Chk([string]$id, [bool]$ok, [string]$d) {
@@ -171,6 +177,30 @@ $segsG = @(@{ T = 'tête 0 puis tête 1'; K = 'heads' }, @{ T = 'contrôle compl
 $l2g = @(Get-WrPlanLines @{ Refuse = ''; Segs = $segsG } 'fast')
 $l2gk = (@($l2g | ForEach-Object { "$($_.K)$(if ($_.Skip) { '-' })" }) -join ',')
 Chk 'L2' ($l2k -ceq 'calib,src,measure,factor,erase,heads,target,check,verify,zones,adv,info,replace' -and $l2[3].Ink -ceq 'warn' -and $l2[8].Tie -ceq 'check' -and $l2gk -ceq 'erase-,heads,verify,check-,replace' -and $l2g[2].Tie -ceq 'heads') "lignes dans l ordre des etapes : $l2k ; verification de gw juste apres l ecriture, etapes sans objet marquees : $l2gk"
+# L3 (rc11) : controle avec passes de reecriture : deux lignes ; sans passe, sans controle : une ligne
+$segsR = @(@{ T = 'tête 0 puis tête 1'; K = 'heads' }, @{ T = 'contrôle de toutes les pistes, 3 passe(s) de réécriture au plus'; TC = 'contrôle de toutes les pistes'; Rep = 3; K = 'check'; Crit = $true },
+           @{ T = 'contenu vérifié'; K = 'verify'; Tie = 'check' }, @{ T = 'zones'; K = 'zones' })
+$l3 = @(Get-WrPlanLines @{ Refuse = ''; Segs = $segsR } 'slow')
+$l3k = (@($l3 | ForEach-Object { "$($_.K):$($_.Ink):$($_.T)" }) -join ' | ')
+$l3z = @(Get-WrPlanLines @{ Refuse = ''; Segs = @(@{ T = 'contrôle de toutes les pistes, sans réécriture'; TC = 'contrôle de toutes les pistes'; Rep = 0; K = 'check' }) } 'slow')
+$l3s = @(Get-WrPlanLines @{ Refuse = ''; Segs = @(@{ T = 'contrôle complet non demandé'; TC = 'contrôle de toutes les pistes'; Rep = 3; K = 'check'; Skip = $true }) } 'slow')
+Chk 'L3' ($l3k -ceq 'heads:text:Tête 0 puis tête 1. | check:warn:Contrôle de toutes les pistes. | verify:text:Contenu vérifié. | rewrite:text:Réécriture des pistes faibles, 3 passe(s) au plus. | zones:text:Zones. | replace:text:Tout ce que contient la disquette sera remplacé.' -and
+          $l3z.Count -eq 2 -and $l3z[0].T -ceq 'Contrôle de toutes les pistes, sans réécriture.' -and $l3s.Count -eq 2 -and $l3s[0].Skip -and $l3s[0].T -ceq 'Contrôle complet non demandé.') "controle et reecritures : $l3k ; sans passe : $($l3z[0].T) ; sans controle : $($l3s[0].T)"
+# L4 (rc11) : selection commune des lignes (Select-WrLines) : options, zones, lecteur qui ecrit, autres, remplacement
+# retires d abord, jamais une etape ni une ligne d avertissement ; cas de l essai du 30/11/2026 (dix lignes pour huit)
+$segsE = @(@{ T = 'lecteur qui écrit : A'; K = 'src' }, @{ T = 'effacement'; K = 'erase' }, @{ T = 'mesure'; K = 'measure' }, @{ T = 'tête 0 puis tête 1'; K = 'heads' },
+           @{ T = 'contrôle de toutes les pistes, 3 passe(s) de réécriture au plus'; TC = 'contrôle de toutes les pistes'; Rep = 3; K = 'check' }, @{ T = 'contenu vérifié'; K = 'verify'; Tie = 'check' },
+           @{ T = 'pour le lecteur cible 0'; K = 'target'; Crit = $true }, @{ T = 'options avancées : x'; K = 'adv' })
+$l4 = (@(Select-WrLines @(Get-WrPlanLines @{ Refuse = ''; Segs = $segsE } 'slow') 8) | ForEach-Object { $_.K }) -join ','
+$segsW = @(@{ T = 'a'; K = 'heads' }, @{ T = 'avertissement'; Crit = $true }, @{ T = 'note' }, @{ T = 'zones'; K = 'zones' }, @{ T = 'options'; K = 'adv' }, @{ T = 'lecteur'; K = 'src' })
+$l4w = (@(Select-WrLines @(Get-WrPlanLines @{ Refuse = ''; Segs = $segsW } 'slow') 2) | ForEach-Object { "$($_.K):$($_.Ink)" }) -join ','
+$l4n = @(Select-WrLines @(Get-WrPlanLines @{ Refuse = ''; Segs = $segsE } 'slow') 20).Count
+$segsS = @(@{ T = 'effacement'; K = 'erase' }, @{ T = 'tête 0 puis tête 1'; K = 'heads' }, @{ T = 'contrôle, 3 passes'; TC = 'contrôle'; Rep = 3; K = 'check' }, @{ T = 'contenu vérifié'; K = 'verify'; Tie = 'check' })
+$l4e = (@(Select-WrLines @(Get-WrPlanLines @{ Refuse = ''; Segs = $segsS } 'slow') 2) | ForEach-Object { $_.K }) -join ','
+$script:WrPlanLabels = @(1..8); $script:WrStepLabels = @(1..10)
+$l4s = (@(New-WrSteps @{ Refuse = ''; Segs = $segsE } 'slow') | ForEach-Object { $_.K }) -join ','
+$script:WrPlanLabels = $null; $script:WrStepLabels = $null
+Chk 'L4' ($l4 -ceq 'measure,erase,heads,target,check,verify,rewrite,replace' -and $l4s -ceq $l4 -and $l4w -ceq 'heads:text,info:warn' -and $l4n -eq 10 -and $l4e -ceq 'erase,heads,check,verify,rewrite') "selection commune : $l4 (suivi : $l4s) ; jamais une etape ni un avertissement : $l4w ; etapes seules : $l4e ; sans depassement : $l4n lignes"
 $txtWFile = New-Object System.Windows.Forms.TextBox; $txtWFile.Text = 'x.adf'
 $cmbWFmt = New-Object System.Windows.Forms.ComboBox
 $chkWWarm = New-Object System.Windows.Forms.CheckBox; $numWWarmMin = New-Object System.Windows.Forms.NumericUpDown; $numWWarmMin.Value = 2
@@ -309,53 +339,78 @@ $script:PeOk = $false; $script:PeEnd = 'Écriture interrompue : voir le journal.
 Chk 'B2' ($e1.Ok -and -not $e1.Check -and -not $e2.Ok -and $e2.Check -and $null -eq $script:WriteProg) "fin de la barre de l ecriture : issue gardee pour l ecran de fin (terminee : $($e1.Ok) ; interrompue : $($e2.Ok))"
 
 # =====================================================================================================================
-'--- X : suivi de l ecriture par etapes (rc10)'
+'--- X : suivi de l ecriture par etapes (rc10, rc11)'
 $script:WrStepLabels = $null
+$script:WrPlanLabels = @(1..10)      # toutes les lignes du plan de X1 (la selection a huit lignes est vue en L4)
 $pX = @{ Refuse = ''; Segs = @(@{ T = 'image entière'; K = 'src' }, @{ T = 'effacement haute fréquence des pistes'; K = 'erase' }, @{ T = "mesure de la disquette : sur l'image"; K = 'measure' },
-                                @{ T = 'écriture tête 0 puis tête 1'; K = 'heads' }, @{ T = 'contrôle de toutes les pistes'; K = 'check' }, @{ T = "contenu vérifié par l'application"; K = 'verify'; Tie = 'check' },
-                                @{ T = 'pour le lecteur cible 0'; K = 'target' }) }
+                                @{ T = 'écriture tête 0 puis tête 1'; K = 'heads' }, @{ T = 'contrôle de toutes les pistes, 3 passe(s) de réécriture au plus'; TC = 'contrôle de toutes les pistes'; Rep = 3; K = 'check' },
+                                @{ T = "contenu vérifié par l'application"; K = 'verify'; Tie = 'check' }, @{ T = 'pour le lecteur cible 0'; K = 'target'; Crit = $true }) }
 $stx = @(New-WrSteps $pX 'slow')
-$rX = @{ Steps = $stx; Reach = -1; VerT = '' }
+$rX = @{ Start = (Get-Date).AddSeconds(-5); Steps = $stx; Reach = -1; VerT = '' }
 $fakeGw = [pscustomobject]@{ HasExited = $false }
-function Get-PeStates { return (@($rX.Steps | ForEach-Object { "$($_.K)=$($_.State)" }) -join ' ') }
+$script:PeRun = [System.Collections.Generic.List[int]]::new()
+function Get-PeStates { $script:PeRun.Add(@($rX.Steps | Where-Object { [string]$_.State -ceq 'run' }).Count); return (@($rX.Steps | ForEach-Object { "$($_.K)=$($_.State)" }) -join ' ') }
+function Get-PeStep([string]$k, $r = $rX) { return @($r.Steps | Where-Object { [string]$_.K -ceq $k })[0] }
 $x1 = [ordered]@{}
-$script:Cal = $null; $script:WriteProg = $null; $script:WriteWarm = $null; $script:GwProc = $null; $script:GwLastArgs = @(); $script:Rep = $null
+$script:Cal = $null; $script:WriteProg = $null; $script:WriteWarm = $null; $script:GwProc = $null; $script:GwLastArgs = @(); $script:Rep = $null; $script:ContentMeasureSum = $null
 Update-WrSteps $rX
-$x1['avant tout : a venir'] = ((Get-PeStates) -ceq 'src=todo measure=todo erase=todo heads=todo target=todo check=todo verify=todo replace=todo')
+$x1['avant tout : etapes a venir, informations en puce'] = ((Get-PeStates) -ceq 'src=info measure=todo erase=todo heads=todo target=info check=todo verify=todo rewrite=todo replace=info')
 $script:Cal = @{ Mode = 'content' }; Update-WrSteps $rX
-$x1['mesure sur l image'] = ((Get-PeStates) -ceq 'src=todo measure=run erase=todo heads=todo target=todo check=todo verify=todo replace=todo')
+$x1['mesure sur l image'] = ((Get-PeStates) -ceq 'src=info measure=run erase=todo heads=todo target=info check=todo verify=todo rewrite=todo replace=info')
+$script:ContentMeasureSum = @{ At = (Get-Date); Sum = @{ 0 = 'k 1 par défaut'; 1 = 'non mesuré, k 1,05 de la marque' }; Src = @{ 0 = 'defaut'; 1 = 'lecteur' } }
 $script:Cal = $null; $script:WriteProg = @{ Seg = 'write' }; $script:GwProc = $null; $script:GwLastArgs = @('write', '--drive=A', '--tracks=h=0')
 $phStale = Get-WrPhase
 $x1['commande gw d avant, rien en cours : aucune etape'] = ($phStale.K -ceq '')
 $script:WriteWarm = @{ WarmSec = 60 }; Update-WrSteps $rX
-$x1['prechauffage : etape de l effacement'] = ((Get-PeStates) -ceq 'src=todo measure=done erase=run heads=todo target=todo check=todo verify=todo replace=todo')
+$mV = Get-WrStepView (Get-PeStep 'measure')
+$x1['prechauffage : etape de l effacement ; mesure faite, facteur de chaque tete'] = ((Get-PeStates) -ceq 'src=info measure=done erase=run heads=todo target=info check=todo verify=todo rewrite=todo replace=info' -and
+    $mV.Text -ceq ([string][char]0x2713 + '  Disquette mesurée : tête 0 k 1 par défaut ; tête 1 non mesuré, k 1,05 de la marque.') -and $mV.Ink -ceq 'warn')
 $script:WriteWarm = $null; $script:GwProc = $fakeGw; $script:GwLastArgs = @('write', '--drive=A', '--tracks=c=0-79:h=1'); $ph = Get-WrPhase; Update-WrSteps $rX
-$x1['ecriture, tete lue dans --tracks'] = ((Get-PeStates) -ceq 'src=todo measure=done erase=done heads=run target=todo check=todo verify=todo replace=todo' -and $ph.K -ceq 'heads' -and $ph.Head -eq 1)
+$x1['ecriture, tete lue dans --tracks'] = ((Get-PeStates) -ceq 'src=info measure=done erase=done heads=run target=info check=todo verify=todo rewrite=todo replace=info' -and $ph.K -ceq 'heads' -and $ph.Head -eq 1)
 $script:GwProc = $null; $script:GwLastArgs = @('erase', '--drive=A'); Update-WrSteps $rX
-$x1['entre deux commandes : rien ne recule'] = ((Get-PeStates) -ceq 'src=todo measure=done erase=done heads=run target=todo check=todo verify=todo replace=todo')
+$x1['entre deux commandes : rien ne recule'] = ((Get-PeStates) -ceq 'src=info measure=done erase=done heads=run target=info check=todo verify=todo rewrite=todo replace=info')
 $script:WriteProg = @{ Seg = 'check' }; $script:Rep = @{ Round = 0; Max = 3; Measured = 0; State = @{}; Content = $null }; Update-WrSteps $rX
-$x1['controle : relecture, comparaison en cours'] = ((Get-PeStates) -ceq 'src=done measure=done erase=done heads=done target=done check=run verify=run replace=done')
+$x1['controle : relecture seule en cours, comparaison a venir'] = ((Get-PeStates) -ceq 'src=info measure=done erase=done heads=done target=info check=run verify=todo rewrite=todo replace=info')
 $script:Rep.Measured = 160; $script:Rep.Content = @{ Why = ''; Done = @{ '3.1' = 4 } }; $script:Rep.State = @{ '3.1' = @{ Content = 'diff'; Level = 2 }; '0.0' = @{ Level = 0 } }; $script:Rep.Round = 1
 Update-WrSteps $rX
-$vS = @($rX.Steps | Where-Object { $_.K -ceq 'verify' })[0]; $cS = @($rX.Steps | Where-Object { $_.K -ceq 'check' })[0]
-$x1['premiere analyse : comparaison faite, avec son resultat ; passe de reecriture dite'] = ($vS.State -ceq 'done' -and $vS.DoneT -ceq "Contenu comparé à l'image : 1 piste(s) différente(s) : 3.1." -and $cS.State -ceq 'run' -and $cS.RunT -ceq 'Réécriture des pistes faibles, passe 1/3…')
+$vS = Get-PeStep 'verify'; $wS = Get-PeStep 'rewrite'
+$x1['premiere analyse : relecture et comparaison faites, puis passe de reecriture en cours'] = ((Get-PeStates) -ceq 'src=info measure=done erase=done heads=done target=info check=done verify=done rewrite=run replace=info' -and
+    $vS.DoneT -ceq "Contenu comparé à l'image : 1 piste(s) différente(s) : 3.1." -and $wS.RunT -ceq 'Réécriture des pistes faibles, passe 1/3…')
 $script:Cal = @{ Mode = 'level' }; Update-WrSteps $rX; $script:Cal = $null
-$x1['mesure apres coup : rien ne recule'] = ((Get-PeStates) -ceq 'src=done measure=done erase=done heads=done target=done check=run verify=done replace=done')
-$sv = Get-WrStepView $vS; $sc = Get-WrStepView $cS; $sm = Get-WrStepView @{ State = 'todo'; T = 'Sans mesure.'; Ink = 'warn' }; $sk = Get-WrStepView @{ State = 'skip'; T = 'Sans effacement.'; Ink = 'text' }
-$x1['presentation'] = ($sv.Text -ceq ([string][char]0x2713 + "  Contenu comparé à l'image : 1 piste(s) différente(s) : 3.1.") -and $sv.Ink -ceq 'ok' -and -not $sv.Bold -and $sc.Text -ceq ([string][char]0x25B6 + '  Réécriture des pistes faibles, passe 1/3…') -and $sc.Bold -and $sc.Ink -ceq 'accent' -and $sm.Text -ceq ([string][char]0x25CB + '  Sans mesure.') -and $sm.Ink -ceq 'warn' -and $sk.Text -ceq ([string][char]0x2013 + '  Sans effacement.') -and $sk.Ink -ceq 'muted')
+$x1['mesure apres coup : rien ne recule'] = ((Get-PeStates) -ceq 'src=info measure=done erase=done heads=done target=info check=done verify=done rewrite=run replace=info')
+$x1['une seule etape en cours a la fois'] = (@($script:PeRun | Where-Object { $_ -gt 1 }).Count -eq 0 -and @($script:PeRun | Where-Object { $_ -eq 1 }).Count -ge 6)
+$sv = Get-WrStepView $vS; $sw = Get-WrStepView $wS; $si = Get-WrStepView (Get-PeStep 'src'); $st = Get-WrStepView (Get-PeStep 'target')
+$sm = Get-WrStepView @{ State = 'todo'; T = 'Sans mesure.'; Ink = 'warn' }; $sk = Get-WrStepView @{ State = 'skip'; T = 'Sans effacement.'; Ink = 'text' }
+$x1['presentation'] = ($sv.Text -ceq ([string][char]0x2713 + "  Contenu comparé à l'image : 1 piste(s) différente(s) : 3.1.") -and $sv.Ink -ceq 'ok' -and -not $sv.Bold -and
+    $sw.Text -ceq ([string][char]0x25B6 + '  Réécriture des pistes faibles, passe 1/3…') -and $sw.Bold -and $sw.Ink -ceq 'accent' -and
+    $si.Text -ceq ([string][char]0x2022 + '  Image entière.') -and $si.Ink -ceq 'muted' -and -not $si.Bold -and $st.Text -ceq ([string][char]0x2022 + '  Pour le lecteur cible 0.') -and $st.Ink -ceq 'warn' -and
+    $sm.Text -ceq ([string][char]0x25CB + '  Sans mesure.') -and $sm.Ink -ceq 'warn' -and $sk.Text -ceq ([string][char]0x2013 + '  Sans effacement.') -and $sk.Ink -ceq 'muted')
+# mesure : facteur mesure sur les deux tetes ; resume d une mesure d avant le lancement ignore
+$script:ContentMeasureSum = @{ At = (Get-Date); Sum = @{ 0 = 'k 1,10 mesuré par l''asymétrie'; 1 = 'k 1,20 mesuré par l''asymétrie' }; Src = @{ 0 = 'mesure'; 1 = 'mesure' } }
+Update-WrSteps $rX; $m2 = Get-WrStepView (Get-PeStep 'measure')
+$script:ContentMeasureSum.At = (Get-Date).AddMinutes(-10); Update-WrSteps $rX; $m3 = Get-WrStepView (Get-PeStep 'measure')
+$x1['mesure : facteur mesure ; resume d une mesure d avant le lancement ignore'] = ($m2.Text -ceq ([string][char]0x2713 + '  Disquette mesurée : facteur mesuré sur cette disquette.') -and $m2.Ink -ceq 'ok' -and
+    $m3.Text -ceq ([string][char]0x2713 + '  Disquette mesurée.') -and $m3.Ink -ceq 'ok')
+# ecriture sans mesure (« Ecrire sans mesure » a la confirmation) : la mesure n est jamais vue, elle n est pas cochee
+$rN = @{ Start = (Get-Date).AddSeconds(-5); Steps = @(New-WrSteps $pX 'slow'); Reach = -1; VerT = '' }
+$script:Rep = $null; $script:WriteProg = @{ Seg = 'write' }; $script:GwProc = $fakeGw; $script:GwLastArgs = @('erase', '--drive=A', '--hfreq'); Update-WrSteps $rN
+$nV = Get-WrStepView (Get-PeStep 'measure' $rN); $nE = Get-PeStep 'erase' $rN
+$x1['ecriture sans mesure : mesure non faite, sans coche'] = ((Get-PeStep 'measure' $rN).State -ceq 'miss' -and $nV.Text -ceq ([string][char]0x2013 + '  Mesure de la disquette non faite.') -and $nV.Ink -ceq 'muted' -and $nE.State -ceq 'run')
+$script:GwProc = $null
 # verification de gw : liee a l ecriture ; etape sans objet
 $pG = @{ Refuse = ''; Segs = @(@{ T = 'sans effacement'; K = 'erase'; Skip = $true }, @{ T = 'écriture des deux têtes ensemble'; K = 'heads' }, @{ T = 'contrôle complet non demandé'; K = 'check'; Skip = $true }, @{ T = 'vérification gw'; K = 'verify'; Tie = 'heads' }) }
 $rG = @{ Steps = @(New-WrSteps $pG 'fast'); Reach = -1; VerT = '' }
 $script:WriteProg = @{ Seg = 'write' }; $script:Rep = $null; $script:WriteWarm = @{ WarmSec = 60 }; Update-WrSteps $rG
 $g1 = (@($rG.Steps | ForEach-Object { "$($_.K)=$($_.State)" }) -join ' ')
 $script:WriteWarm = $null
-$x1['ecriture rapide : prechauffage = ecriture (pas d effacement), verification de gw avec elle'] = ($g1 -ceq 'erase=skip heads=run verify=run check=skip replace=todo')
+$x1['ecriture rapide : prechauffage = ecriture (pas d effacement), verification de gw avec elle'] = ($g1 -ceq 'erase=skip heads=run verify=run check=skip replace=info')
 # lignes en trop : informations retirees d abord
 $script:WrStepLabels = @(1..6)
 $pM = @{ Refuse = ''; Segs = @(@{ T = 'a'; K = 'src' }, @{ T = 'b'; K = 'erase' }, @{ T = 'c'; K = 'heads' }, @{ T = 'd'; K = 'check' }, @{ T = 'e'; K = 'zones' }, @{ T = 'f'; K = 'adv' }, @{ T = 'g'; K = 'factor' }) }
 $sM = (@(New-WrSteps $pM 'slow') | ForEach-Object { $_.K }) -join ','
 $script:WrStepLabels = $null
 $x1['lignes en trop : options puis zones retirees d abord'] = ($sM -ceq 'src,factor,erase,heads,check,replace')
+$script:WrPlanLabels = $null
 $x1Bad = @($x1.Keys | Where-Object { -not $x1[$_] })
 Chk 'X1' ($x1Bad.Count -eq 0) "suivi par etapes : $(@($x1.Keys) -join ' ; ') ; ecarts : $(if ($x1Bad.Count) { $x1Bad -join ', ' } else { 'aucun' })"
 
@@ -376,9 +431,9 @@ $script:WrRun = @{ Start = (Get-Date).AddSeconds(-30); Text0 = 'avant'; Steps = 
 $script:WriteProg = @{ Seg = 'check' }; $script:Cal = $null
 Update-WrRunView
 $ls = $script:WrStepLabels
-$iC = [array]::IndexOf(@($rX.Steps | ForEach-Object { $_.K }), 'check')
+$iC = [array]::IndexOf(@($rX.Steps | ForEach-Object { $_.K }), 'rewrite')
 $x2 = [ordered]@{
-    'textes des lignes' = ($ls[0].Text -ceq ([string][char]0x2713 + '  Image entière.') -and $ls[$iC].Text -ceq ([string][char]0x25B6 + '  Réécriture des pistes faibles, passe 1/3…'))
+    'textes des lignes' = ($ls[0].Text -ceq ([string][char]0x2022 + '  Image entière.') -and $ls[$iC].Text -ceq ([string][char]0x25B6 + '  Réécriture des pistes faibles, passe 1/3…'))
     'etape en cours en gras, les autres non' = ([object]::ReferenceEquals($ls[$iC].Font, $script:WrFontStep) -and [object]::ReferenceEquals($ls[0].Font, $script:WrFontStepN))
     'detail sous l etape en cours, lignes suivantes decalees' = ($lblWrRunText.Top -eq $ls[$iC].Top + 20 -and $ls[$iC + 1].Top -eq $ls[$iC].Top + 40 -and $lblWrRunText.Text -ceq 'Écriture : 45 %')
     'barre, duree, cadre et bouton sous les lignes' = ($pbWrRun.Top -eq $ls[$rX.Steps.Count - 1].Top + 26 -and $lblWrRunTime.Top -eq $pbWrRun.Top + 28 -and $pnlWrRun.Height -eq $lblWrRunTime.Top + 30 -and $btnWrStop.Top -eq $pnlWrRun.Top + $pnlWrRun.Height + 12)
@@ -414,6 +469,7 @@ Chk 'E1' ($e1Bad.Count -eq 0) "export du rapport : $(@($e1.Keys) -join ' ; ') ; 
 '--- S : cablage'
 function Get-PeText([string]$n) { return [System.IO.File]::ReadAllText((Get-ChildItem -LiteralPath $mods -Filter "$n-*.ps1" | Select-Object -First 1).FullName, [System.Text.Encoding]::UTF8) }
 $t510 = Get-PeText '510'; $t540 = Get-PeText '540'; $t600 = Get-PeText '600'; $t522 = Get-PeText '522'
+$ccm = [string]$all['Complete-ContentMeasure'].Extent.Text
 $s1 = [ordered]@{
     'bouton unique « Ecrire sur disquette »' = ($t510.Contains("`$btnLibSlow.Text = (T 'Écrire sur disquette')") -and $t510.Contains('$btnLibSlow.Add_Click({ Open-WritePage })') -and $t510.Contains('$btnLibFast.Visible = $false'))
     'mise en page : un bouton' = ([string]$all['Update-LibLayout'].Extent.Text).Contains('$btnLibSlow.SetBounds($px, $by, $pw, 34)') -and -not ([string]$all['Update-LibLayout'].Extent.Text).Contains('$btnLibFast.SetBounds')
@@ -425,6 +481,13 @@ $s1 = [ordered]@{
     'export du rapport : la fonction elle-meme, aucun PerformClick hors du bouton Arreter de la barre' = ($t522.Contains('$btnWrExport.Add_Click({ [void](Export-WrReport) })') -and [regex]::Matches($t522, '\.PerformClick\(\)').Count -eq 1 -and -not $t522.Contains('btnAlExport'))
     'suivi : etats mis a jour au minuteur, lignes du plan au lancement' = (([string]$all['Update-WrRun'].Extent.Text).Contains('Update-WrSteps $r') -and ([string]$all['Start-WrWrite'].Extent.Text).Contains('Steps = @(New-WrSteps $p ([string]$script:WrMode)); Reach = -1'))
     'ecriture de la page : Start-LibWrite, sans surveillance' = ([string]$all['Start-WrWrite'].Extent.Text).Contains('Start-UnattendedWrite') -and ([string]$all['Start-WrWrite'].Extent.Text).Contains('Start-LibWrite ([string]$script:WrMode) $s')
+    # rc11 : resume de la mesure sur l image pose avant la fin de la mesure, apres le facteur de chaque tete ; memes lignes
+    # avant et pendant l ecriture (selection commune, huit etiquettes avant le lancement)
+    'mesure sur l image : resume pour le suivi' = ($ccm.Contains('$script:ContentMeasureSum = @{ At = (Get-Date); Sum = @{ 0 = [string]$sum[0]; 1 = [string]$sum[1] }; Src = @{ 0 = [string]$src[0]; 1 = [string]$src[1] } }') -and
+        $ccm.IndexOf('$script:ContentMeasureSum = @{') -lt $ccm.LastIndexOf('$script:Cal = $null') -and $ccm.IndexOf('$script:ContentMeasureSum = @{') -gt $ccm.LastIndexOf('$sum[$h] = '))
+    'memes lignes avant et pendant l ecriture' = ([regex]::IsMatch($t522, 'WrPlanLabels = @\(\)\r?\nfor \(\$i = 0; \$i -lt 8; \$i\+\+\)') -and [regex]::IsMatch($t522, 'WrStepLabels = @\(\)\r?\nfor \(\$i = 0; \$i -lt 10; \$i\+\+\)') -and
+        ([string]$all['Update-WrFormView'].Extent.Text).Contains('$lines = @(Select-WrLines @(Get-WrPlanLines $p ([string]$script:WrMode)) $script:WrPlanLabels.Count)') -and
+        ([string]$all['New-WrSteps'].Extent.Text).Contains('foreach ($l in @(Select-WrLines @(Get-WrPlanLines $p $mode) ([math]::Min($nf, $ns))))'))
 }
 $s1Bad = @($s1.Keys | Where-Object { -not $s1[$_] })
 Chk 'S1' ($s1Bad.Count -eq 0) "cablage : $(@($s1.Keys) -join ' ; ') ; ecarts : $(if ($s1Bad.Count) { $s1Bad -join ', ' } else { 'aucun' })"

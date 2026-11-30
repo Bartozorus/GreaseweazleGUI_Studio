@@ -25,6 +25,8 @@ $Wt = Get-TestRoot $Wt
 #     d invalidation (image, date du fichier, format, lecteur et sa connexion, lecteur cible, listes, courbes, passes de
 #     reecriture, option avancee, courbe adaptee, controle impose) recalcule ; temps medians. U1 : avant l affichage de la
 #     fenetre (UiReady faux), aucun calcul.
+#  P8 12.12 rc11 : segment du controle : texte du controle seul (TC) et passes de reecriture (Rep), pour les deux lignes
+#     de la page « Ecrire » ; la phrase de l onglet (T) les reprend.
 #  L  deux lecteurs enregistres sur A : la phrase change avec le lecteur et avec sa connexion ; le clic aussi.
 #  C  coupe : nom le plus large admis, francais et anglais : segments critiques entiers, phrase dans ses trois lignes,
 #     texte complet en infobulle ; refus long : en tete ; zone de la ligne inchangee. C5 (relecture de L12a) : refus des
@@ -816,6 +818,20 @@ for ($i = 0; $i -lt $ids.Count; $i += 4) { '    ' + (@($ids[$i..([math]::Min($i 
 $p1Ids = @($scP1 | ForEach-Object { $_.Id }); $p2Ids = @($scP2 | ForEach-Object { $_.Id })
 Chk 'P1' ($p1Err.Count -eq 0 -and $p1Side.Count -eq 0 -and $plRef.Count -eq $ids.Count -and @($p1Bad | Where-Object { $_ -like 'S*' }).Count -eq 0) "$($p1Ids.Count) scenarios du bouton ECRIRE (vraie Start-WriteTabWrite, vraies Start-LevelBeforeWrite et Start-ImageWrite derriere elle) : commandes gw, demandes de mesure ou de calibration, fenetres et journal identiques a ceux de d8d80d6 (empreintes) ; calcul de la phrase avant le clic sans effet ; ecarts : $(Get-List (@($p1Bad | Where-Object { $_ -like 'S*' }) + $p1Err + $p1Side) 3)"
 Chk 'P2' ($plRef.Count -eq $ids.Count -and @($p1Bad | Where-Object { $_ -like 'W*' }).Count -eq 0) "$($p2Ids.Count) scenarios de l ecriture seule (vraie Start-ImageWrite : tetes, effacement, profils transmis, controle impose, lecteur cible, restauration, lecteur enregistre) : file de commandes, controle, prechauffage et journal identiques a ceux de d8d80d6 (empreintes) ; ecarts : $(Get-List @($p1Bad | Where-Object { $_ -like 'W*' }) 3)"
+# P8 (12.12 rc11) : segment du controle : texte du controle seul (TC) et passes de reecriture (Rep), d ou la page « Ecrire »
+# (Get-WrPlanLines, 147) tire ses deux lignes ; la phrase de l onglet Ecriture (T) les reprend
+$p8 = @(); $p8n = 0; $p8r = 0
+foreach ($sc in @($scP1 + $scP2)) {
+    $r = if ($sc.Id -like 'S*') { $rn.P1[$sc.Id] } else { $rn.P2[$sc.Id] }
+    if (-not $r.Plan -or $r.Plan.Refuse) { continue }
+    foreach ($s in @(@($r.Plan.Segs) | Where-Object { [string]$_.K -ceq 'check' -and -not $_.Skip })) {
+        $p8n++; $t = [string]$s.T; $tc = [string]$s.TC; $rp = [int]$s.Rep
+        if ($rp -gt 0) { $p8r++ }
+        $ok = ($tc -and $t.StartsWith($tc + ', ') -and $(if ($rp -gt 0) { $t.EndsWith(", $rp passe(s) de réécriture au plus") } else { $t.EndsWith(', sans réécriture') }))
+        if (-not $ok) { $p8 += "$($sc.Id) : « $t » / TC « $tc » / Rep $rp" }
+    }
+}
+Chk 'P8' ($p8n -gt 0 -and $p8r -gt 0 -and $p8.Count -eq 0) "segment du controle : texte du controle seul et passes de reecriture pour la page « Ecrire » : $p8n segment(s), dont $p8r avec passes ; ecarts : $(if ($p8.Count) { $p8 -join ' ; ' } else { 'aucun' })"
 if ($Before) {
     $ra = $res['avant-fr']
     $eb = @()

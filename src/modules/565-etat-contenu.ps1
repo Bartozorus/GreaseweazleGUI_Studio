@@ -32,4 +32,5 @@ $script:ContentRecPerKey = 5; $script:ContentRecMax = 80; $script:ContentRecOldM
 $script:ContentScpDir = 'mesures-image'
 $script:ContentMeasures = @()        # enregistrements de mesure (C.2), relus par Load-Config
 $script:WriteFactorNext = $null      # facteur mesure pour l ecriture qui suit (A.10), lu une fois par Start-ImageWrite
+$script:ContentMeasureSum = $null    # 12.12 rc11 : resume de la derniere mesure sur l image (Complete-ContentMeasure), suivi de la page « Ecrire » (147)
 $script:GwVerifyFail = $null         # arret « Failed to verify Track C.H » de la derniere commande gw write (110)
