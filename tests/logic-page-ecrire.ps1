@@ -163,6 +163,7 @@ $script:LastCheck.ScoreLvl = 3; $script:LastCheck.Score = 420; $rq3 = Get-WrResu
 $script:LastCheck.ScoreLvl = 1; $script:LastCheck.Score = 150; $rq1 = Get-WrResult (New-PeRun)
 $script:LastCheck = New-PeCheck 3 157; $script:LastCheck.Worst = '79.1'; $script:LastCheck.Score = 255; $script:LastCheck.ScoreLvl = 2
 $rqr = Get-WrResult (New-PeRun)
+$r1['saine mais pire piste mauvaise : a verifier'] = ($rq3.Kind -ceq 'watch' -and $rq3.Title -ceq 'Écriture à vérifier' -and $rq3.Advice.StartsWith('Toutes les pistes sont saines, mais la piste 79.1 a une mauvaise qualité de lecture (score 420).') -and $rq2.Kind -ceq 'ok' -and $rq1.Kind -ceq 'ok')
 $r1['qualite : pire piste'] = ($rq2.Tiles[1].Cap -ceq 'Qualité, pire piste 79.1' -and $rq2.Tiles[1].Val -ceq '255 · moyenne' -and $rq2.Tiles[1].Ink -ceq 'warn' -and $rq3.Tiles[1].Val -ceq '420 · mauvaise' -and $rq3.Tiles[1].Ink -ceq 'err' -and $rq1.Tiles[1].Val -ceq '150 · bonne' -and $rq1.Tiles[1].Ink -ceq 'text')
 $r1['a refaire : pire piste lisible'] = ($rqr.Kind -ceq 'redo' -and $rqr.Tiles[1].Cap -ceq 'Pire piste lisible, 79.1' -and $rqr.Tiles[1].Val -ceq '255' -and $rqr.Tiles[1].Ink -ceq 'muted')
 $script:LastCheck = $prev

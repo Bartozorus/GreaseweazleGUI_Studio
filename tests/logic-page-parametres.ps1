@@ -176,6 +176,23 @@ $chkExpert.Checked = $true; $m4 = (-not (Test-SetRowModified $rE))
 $chkExpert.Checked = $false
 Chk 'E4' ($m0 -eq 0 -and $c0 -ceq 'Réglages à leur valeur par défaut' -and $m1 -and $c1 -ceq '1 réglage différent de sa valeur par défaut' -and $m2 -and $c2 -ceq '2 réglages différents de leur valeur par défaut' -and $m3 -and $c3 -ceq $c0 -and $m4 -and $m5) "tout au defaut : « $c0 » ; passes de reecriture a 2 : « $c1 » ; prechauffage de 10 min : « $c2 » ; liens « modifie » : retour au defaut ($m3) ; mode expert sans valeur par defaut ($m4) ; case miroir ($m5)"
 
+# E8 (relecture finale) : seuils de jitter : la page montre les valeurs de la table, bornees ensemble, et celles posees
+# par la fenetre « Regler le jitter » (Set-JitterThresholds directe)
+$rJo = @($rows | Where-Object { $_.Src -is [string] -and $_.Src -ceq 'jitterOk' })[0]
+$rJw = @($rows | Where-Object { $_.Src -is [string] -and $_.Src -ceq 'jitterWatch' })[0]
+$lstSetCat.SelectedIndex = 4; Show-SetRows
+Set-JitterThresholds 90 180; Update-SetMods
+$e8a = ($rJo.Ctl.Value -eq 90 -and $rJw.Ctl.Value -eq 180 -and $rJo.IsMod -and $rJw.IsMod)
+Set-Setting 'jitterOk' 120; Set-Setting 'jitterWatch' 250
+$rJw.Ctl.Value = 100
+$e8b = ([int](Get-Setting 'jitterWatch') -eq 130 -and $rJw.Ctl.Value -eq 130)
+$rJo.Ctl.Value = 245
+$e8c = ([int](Get-Setting 'jitterWatch') -eq 255 -and $rJw.Ctl.Value -eq 255 -and $rJo.Ctl.Value -eq 245)
+Set-Setting 'jitterOk' 120; Set-Setting 'jitterWatch' 250; Update-SetMods
+$e8d = ($rJo.Ctl.Value -eq 120 -and $rJw.Ctl.Value -eq 250 -and -not $rJo.IsMod -and -not $rJw.IsMod)
+$lstSetCat.SelectedIndex = 1; Show-SetRows
+Chk 'E8' ($e8a -and $e8b -and $e8c -and $e8d) "seuils de jitter : fenetre « Regler le jitter » (90 / 180) montree ($e8a) ; 100 saisi sous un seuil sain de 120 : 130 montre ($e8b) ; seuil sain a 245 : l autre ligne passe a 255 ($e8c) ; retour au defaut ($e8d)"
+
 '--- E5 : recherche'
 $txtSetSearch.Text = 'PRECHAUFF'
 $s1 = @($script:SetShown | ForEach-Object { $_.Cat } | Sort-Object -Unique) -join ','

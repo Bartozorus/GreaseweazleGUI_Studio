@@ -244,6 +244,10 @@ $tabDr.Add_Resize({ Update-DrvPageLayout })
 $tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })
 $cmbDrive.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })
 $cmbWTarget.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })
+# Relecture finale : fin d une operation lancee de la page (calibration, test du Greaseweazle : zone des pages reactivee,
+# verrou du lecteur leve) : courbes, calibration croisee et listes a jour
+$tabs.Add_EnabledChanged({ if ($tabs.Enabled -and $tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })
+$cmbDrive.Add_EnabledChanged({ if ($tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })
 
 $tabSet = New-TabPage (T 'Paramètres'); $tabSet.Tag = 'Premiers-pas'
 # 12.12 finale (lot E, maquette ui2-02 validee le 27/11/2026) : page definitive. Recherche et « Retablir les reglages par

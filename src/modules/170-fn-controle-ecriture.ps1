@@ -1155,7 +1155,7 @@ function Show-WriteCheckTable($rep) {
         foreach ($k in $keys) { $e = Get-RepAsymExcess $rep $k; if ($null -ne $e) { Set-TrackAsymExpected $rep.State[$k] $e (Get-RepAsymGain $rep $k); if ($rep.State[$k] -and $null -ne $rep.State[$k].AsymExp) { $rep.State[$k].AsymHead = [string](@($k -split '\.')[1]) } } }
         $asymFor = @{ Target = [string]$rep.Target; Src = [string]$rep.TargetSrc }
     }
-    $last = @{}; $total = 0.0; $count = 0; $nBad = 0; $scItems = @()   # 12.12 : scores des pistes lisibles (Get-ScoreVerdict, 190)
+    $last = @{}; $total = 0.0; $count = 0; $nBad = 0; $scItems = @(); $scAll = @()   # 12.12 : scores des pistes lisibles (Get-ScoreVerdict, 190)
     # 12.8 (lot 3b) : icone d etat de 16 px devant le texte de la colonne Etat
     # rc9 : plus large quand une piste porte un etat du contenu (Set-ContentVerdicts), dit a la suite de son etat
     $lvAl.Columns[1].Width = $(if (@($rep.State.Values | Where-Object { $_.Content }).Count -gt 0) { 372 } elseif (@($rep.State.Values | Where-Object { $_.Weak }).Count -gt 0) { 302 } else { 222 })
@@ -1178,7 +1178,9 @@ function Show-WriteCheckTable($rep) {
             [void]$lvAl.Items.Add($row)
             if ($m.Bad) { $last[$k] = @{ Score = 9999; Jitter = 0; Asym = 0; Err = 0; Stab = 0; Cell = 0 }; $nBad++; continue }
             $last[$k] = @{ Score = $m.Score; Jitter = $m.J; Asym = $m.Asym; Err = $m.Ooc; Stab = $m.Stab; Cell = $m.Cell }
-            $total += $m.Score; $count++; $scItems += @{ Key = [string]$k; Score = $m.Score; Weak = [bool]$m.Weak }
+            $total += $m.Score; $count++; $scAll += @{ Key = [string]$k; Score = $m.Score; Weak = [bool]$m.Weak }
+            # Relecture finale : piste dite illisible parce que son contenu differe de l image : hors du verdict sur la pire piste
+            if ([string]$m.Content -cne 'diff') { $scItems += @{ Key = [string]$k; Score = $m.Score; Weak = [bool]$m.Weak } }
         }
     } finally { $lvAl.EndUpdate() }
     Set-AlNumColumnWidths                                 # 12.11 (version finale) : colonnes des nombres a leur plus longue case (195)
@@ -1203,6 +1205,7 @@ function Show-WriteCheckTable($rep) {
         # 12.12 (demande de l utilisateur du 30/11/2026) : score et niveau de la pire piste lisible (Get-ScoreVerdict,
         # 190), score moyen a la suite
         $sv = Get-ScoreVerdict $scItems
+        if (-not $sv) { $sv = Get-ScoreVerdict $scAll }   # toutes les pistes lisibles different de l image : verdict sur elles
         $avg = [math]::Round($total / $count, 0)
         $res.Score = $sv.Score; $res.Lvl = $sv.Lvl; $res.Avg = $avg; $res.Worst = $sv.Key; $res.WorstWeak = $sv.Weak; $res.NAt = $sv.NAt
         $res.ScoreText = ((T "Contrôle après écriture : score {0} ({1}), {2} ; {3} ; score moyen {4} sur {5} piste(s) lisible(s)") -f "$($sv.Score)", "$($script:AlNames[$sv.Lvl])", (Get-ScoreWorstLabel $sv.Key $sv.Weak -Long), (Get-ScoreCountText $sv.NAt $sv.N $sv.Lvl), "$avg", "$count")

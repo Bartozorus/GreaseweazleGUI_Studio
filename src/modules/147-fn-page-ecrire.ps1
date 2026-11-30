@@ -536,6 +536,10 @@ function Get-WrResult($run) {
         $lvl = [int]$chk.Level
         if ($chk.GwError) { $lvl = 3 }
         $r.Kind = if ($lvl -le 0) { 'ok' } elseif ($lvl -ge 3) { 'redo' } else { 'watch' }
+        # Relecture finale (regle de l utilisateur du 30/11/2026 : « c'est le score le plus élevé qui définit si une
+        # disquette est viable ») : pistes saines, mais pire piste de qualite mauvaise : a verifier, pas reussie
+        $badQ = ($r.Kind -eq 'ok' -and $null -ne $chk.Score -and [int]$chk.ScoreLvl -ge 3)
+        if ($badQ) { $r.Kind = 'watch' }
         $r.Title = switch ($r.Kind) { 'ok' { (T 'Écriture réussie') } 'watch' { (T 'Écriture à vérifier') } default { (T 'Écriture à refaire') } }
         $r.Text = (T '{0}. Contrôle : {1}.') -f "$by", "$($chk.Short)"
         $q = if ($null -ne $chk.Score) { '{0} · {1}' -f "$($chk.Score)", (Get-WrScoreWord ([int]$chk.ScoreLvl)) } else { (T 'non mesurée') }
@@ -563,6 +567,7 @@ function Get-WrResult($run) {
             else { $r.Primary = @{ Text = (T 'ÉCRIRE UNE AUTRE DISQUETTE'); Act = 'again' } }
         } else {
             $r.Advice = (T "Que faire ? Prenez une autre disquette : c'est le plus sûr. Le détail de chaque piste est dans « Qualité & alignement ».")
+            if ($badQ) { $r.Advice = ((T 'Toutes les pistes sont saines, mais la piste {0} a une mauvaise qualité de lecture (score {1}).') -f "$($chk.Worst)", "$($chk.Score)") + "`n" + $r.Advice }
             if ($r.Kind -eq 'redo' -and $ok -gt 0 -and $ok -lt $n -and -not $chk.GwError) { $r.Advice += "`n" + ((T 'Les {0} autres pistes sont saines : la disquette peut servir à un essai, pas à une copie de conservation.') -f "$ok") }
             $r.Primary = @{ Text = (T 'RÉESSAYER, AUTRE DISQUETTE'); Act = 'again' }
         }

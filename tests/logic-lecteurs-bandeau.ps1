@@ -1316,6 +1316,25 @@ $sb522 = [string]@((Get-LbAst (Get-LbModule $mods '522')).EndBlock.Statements | 
 $sb540 = [string]@((Get-LbAst (Get-LbModule $mods '540')).EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$cardDrives ') })[0].Extent.Text
 $pg540 = @((Get-LbAst (Get-LbModule $mods '540')).EndBlock.Statements | Where-Object { $_.Extent.Text -ceq '$drvPage = New-DrvPage $tabDr' }).Count
 Chk 'G6' ($sb510.Contains("Show-NavPage 'Drives' -Entry") -and -not $sb510.Contains('Show-DrivesDialog') -and $sb540.Contains("{ Show-NavPage 'Drives' -Entry }") -and $sb522.Contains('Show-DrivesDialog') -and $pg540 -eq 1) "bouton « Lecteurs… » du bandeau et carte de l Accueil : page « Lecteurs » ; bouton de la page « Ecrire » : fenetre ; page construite par New-DrvPage ($pg540)"
+# G7 (relecture finale) : pendant une operation (Get-AppBusy), les listes du haut sont inactives et un choix y est refuse :
+# le lecteur du bandeau et le lecteur cible ne changent pas, la liste de la page revient sur eux ; zone des pages
+# reactivee et verrou du lecteur leve : page a jour (gestionnaires de 540)
+$tabDrG.Size = New-Object System.Drawing.Size(836, 495); Show-DrvPage
+$b0 = $cmbDrive.SelectedIndex; $t0 = $cmbWTarget.SelectedIndex
+$script:Cal = @{ Mode = 'calib' }
+Sync-DrvPageCombos
+$g7a = (-not $sP.Writer.Enabled -and -not $sP.Reader.Enabled)
+$other = @(0..([math]::Max(0, $cmbDrive.Items.Count - 1)) | Where-Object { $_ -ne $b0 })
+if ($other.Count) { $sP.Writer.Enabled = $true; $sP.Writer.SelectedIndex = $other[0] }
+$tOther = @(0..([math]::Max(0, $cmbWTarget.Items.Count - 1)) | Where-Object { $_ -ne $t0 })
+if ($tOther.Count) { $sP.Reader.Enabled = $true; $sP.Reader.SelectedIndex = $tOther[0] }
+$g7b = ($cmbDrive.SelectedIndex -eq $b0 -and $cmbWTarget.SelectedIndex -eq $t0 -and $sP.Writer.SelectedIndex -eq $b0 -and $sP.Reader.SelectedIndex -eq $t0)
+$script:Cal = $null
+Sync-DrvPageCombos
+$g7c = ($sP.Writer.Enabled -eq $cmbDrive.Enabled)
+$st540g = @((Get-LbAst (Get-LbModule $mods '540')).EndBlock.Statements | ForEach-Object { $_.Extent.Text })
+$g7d = (@($st540g | Where-Object { $_ -ceq '$tabs.Add_EnabledChanged({ if ($tabs.Enabled -and $tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })' -or $_ -ceq '$cmbDrive.Add_EnabledChanged({ if ($tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })' }).Count -eq 2)
+Chk 'G7' ($g7a -and $g7b -and $g7c -and $g7d) "operation en cours : listes du haut inactives ($g7a), choix refuses, lecteur du bandeau et lecteur cible inchanges ($g7b) ; au repos : liste active comme celle du bandeau ($g7c) ; page a jour a la fin d une operation et au verrou leve ($g7d)"
 $script:DrvPage = $null
 
 # ================================================================ Y. textes completes pour un lecteur enregistre
@@ -1406,7 +1425,7 @@ $allow = @('110 Get-CommonArgs Get-DriveConn', '110 Start-DriveDetect Get-DriveC
            '147 Get-WrDriveLine Get-DriveLabel', '147 Get-WrResult Get-DriveLabel', '522  Get-DriveLabel', '522  Show-DrivesDialog',
            '149 New-DrvPage Set-DrivesDialogDetail', '149 New-DrvPage Update-DrivesDialogRecal', '149 New-DrvPage Undo-TargetRecalGesture', '149 New-DrvPage Get-DrivesDialogRow',
            '149 New-DrvPage Invoke-DrivesDialogGesture', '149 New-DrvPage Show-DrivesDialogCurve', '149 Show-DrvPage Get-DrivesDialogRow', '149 Show-DrvPage Update-DrivesDialog',
-           '149 Update-DrvPageLayout Get-DriveWidestName', '149 Update-DrvPageLayout Get-DrvTextHeight', '149 Update-DrvPageLayout Get-DrivesStateSamples', '149 Update-DrvPageLayout Get-DrivesDetailSamples')
+           '149 Update-DrvPageLayout Get-DriveWidestName', '149 Update-DrvPageLayout Get-DrvTextHeight', '149 Update-DrvPageLayout Get-DrivesStateSamples', '149 Update-DrvPageLayout Get-DrivesDetailSamples', '149 Update-DrvPageLayout Get-DrivesDialogRow')
 # 12.12 finale (lot D) : page « Lecteurs » (149), pour tous comme la fenetre « Lecteurs » : la liste et la fiche de la
 # fenetre, ses gestes et ses mesures de textes, sur l etat de la page ; ajoutes a dessein
 # 12.12 rc9 : page « Ecrire » (147, 522), pour tous : libelles des lecteurs (Get-DriveLabel rend le code du lecteur sans

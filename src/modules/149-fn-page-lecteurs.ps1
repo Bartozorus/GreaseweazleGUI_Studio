@@ -124,6 +124,9 @@ function Sync-DrvPageCombos {
     # Ecriture), actives comme elles ; sous la garde de la page (aucun choix rejoue)
     $s = $script:DrvPage
     if (-not $s -or -not $cmbDrive -or -not $cmbWTarget) { return }
+    # Relecture finale : pendant une operation (Get-AppBusy, comme le verrou du bandeau Update-DriveLock, sauf la mesure
+    # continue de l onglet Qualite), listes inactives meme quand la zone des pages est reactivee entre deux commandes gw
+    $b = Get-AppBusy; $busy = ([bool]$b -and $b -ne 'quality')
     $sv = $s.Sync; $s.Sync = $true
     try {
         foreach ($pair in @(@($cmbDrive, $s.Writer), @($cmbWTarget, $s.Reader))) {
@@ -131,7 +134,8 @@ function Sync-DrvPageCombos {
             $want = @($o.Items | ForEach-Object { [string]$_ }); $cur = @($c.Items | ForEach-Object { [string]$_ })
             if (($want -join "`n") -cne ($cur -join "`n")) { $c.Items.Clear(); foreach ($x in $want) { [void]$c.Items.Add($x) } }
             if ($c.SelectedIndex -ne $o.SelectedIndex) { $c.SelectedIndex = $o.SelectedIndex }
-            if ($c.Enabled -ne $o.Enabled) { $c.Enabled = $o.Enabled }
+            $en = ([bool]$o.Enabled -and -not $busy)
+            if ($c.Enabled -ne $en) { $c.Enabled = $en }
         }
     } finally { $s.Sync = $sv }
 }
@@ -141,6 +145,9 @@ function Set-DrvPageWriter {
     # courbes : ses gestionnaires), puis page a jour
     $s = $script:DrvPage
     if (-not $s -or $s.Sync -or $s.Writer.SelectedIndex -lt 0) { return }
+    # Relecture finale : une operation commencee avec un lecteur se termine avec lui (Update-DriveLock) : choix refuse
+    $b = Get-AppBusy
+    if (([bool]$b -and $b -ne 'quality') -or -not $cmbDrive.Enabled) { Sync-DrvPageCombos; return }
     if ($cmbDrive.SelectedIndex -ne $s.Writer.SelectedIndex -and $s.Writer.SelectedIndex -lt $cmbDrive.Items.Count) { $cmbDrive.SelectedIndex = $s.Writer.SelectedIndex }
     Show-DrvPage
 }
@@ -149,6 +156,9 @@ function Set-DrvPageReader {
     # Choix dans la liste « Les disquettes seront lues par » : rejoue dans la liste de l onglet Ecriture (Set-TargetDriveFromUi)
     $s = $script:DrvPage
     if (-not $s -or $s.Sync -or $s.Reader.SelectedIndex -lt 0) { return }
+    # Relecture finale : lecteur cible inchange pendant une operation (une ecriture pour lui le lit a chaque passe)
+    $b = Get-AppBusy
+    if ([bool]$b -and $b -ne 'quality') { Sync-DrvPageCombos; return }
     if ($cmbWTarget.SelectedIndex -ne $s.Reader.SelectedIndex -and $s.Reader.SelectedIndex -lt $cmbWTarget.Items.Count) { $cmbWTarget.SelectedIndex = $s.Reader.SelectedIndex }
     Show-DrvPage
 }
@@ -210,7 +220,8 @@ function Update-DrvPageLayout {
     # Gestes du lecteur (textes et largeurs poses par Set-DrivesDialogDetail) a la suite, ligne suivante au besoin
     $bx = $xR; $by = $y0 + 54; $bBot = $by + 34
     foreach ($b in @($s.A, $s.B, $s.C)) {
-        if (-not $b.Visible -and $b -eq $s.C -and $s.C.Text -eq '') { continue }
+        # Lecteur sans nom : pas de troisieme geste (Set-DrivesDialogDetail le masque, la page cachee ne le dit pas)
+        if ($b -eq $s.C) { $rw = Get-DrivesDialogRow $s; if (-not $rw -or $rw.Kind -ne 'rec') { continue } }
         if ($bx -gt $xR -and $bx + $b.Width -gt $xR + $wR) { $bx = $xR; $by += $b.Height + 8 }
         $b.Location = New-Object System.Drawing.Point($bx, $by); $bx = $b.Right + 8; $bBot = [math]::Max($bBot, $b.Bottom)
     }

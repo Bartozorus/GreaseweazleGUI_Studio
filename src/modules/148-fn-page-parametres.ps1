@@ -210,8 +210,18 @@ function Update-SetMods {
         $r.IsMod = $mod; $r.Mod.Visible = $mod
         if ($mod -and $r.Shown) { $n++ }
         if ($r.Src -isnot [string]) { $en = [bool]$r.Src.Enabled; if ($r.Ctl.Enabled -ne $en) { $r.Ctl.Enabled = $en } }
+        else {
+            # Relecture finale : valeur reprise de la table, qui a pu la borner (seuils de jitter, l un pousse l autre) ou
+            # la recevoir d ailleurs (fenetre « Regler le jitter ») ; Set-Setting ne reecrit pas le controle qui l a changee
+            $sv = $script:SettingSync; $script:SettingSync = $true
+            try { Set-SettingCtlValue $r.Ctl ([string]$r.Src) (Get-Setting ([string]$r.Src)) } finally { $script:SettingSync = $sv }
+        }
     }
-    if ($lblSetCount) { $t = Get-SetCountText $n; if ($lblSetCount.Text -cne $t) { $lblSetCount.Text = $t } }
+    if ($lblSetCount) {
+        $t = Get-SetCountText $n; if ($lblSetCount.Text -cne $t) { $lblSetCount.Text = $t }
+        # Relecture finale : place du compte d apres son texte (plus long des qu un reglage est modifie)
+        if ($pnlSetRows) { $iw = [int]$pnlSetRows.ClientSize.Width - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth - 2; $lblSetCount.Location = New-Object System.Drawing.Point([math]::Max(16, $iw - 16 - $lblSetCount.PreferredWidth), (18 + $pnlSetRows.AutoScrollPosition.Y)) }
+    }
 }
 
 function Show-SetRows {
@@ -225,6 +235,8 @@ function Show-SetRows {
     foreach ($r in $script:SetRows) { $on = ($vis -contains $r); $r.Shown = $on; $r.Box.Visible = $on }
     $lblSetHead.Text = $(if ($q.Trim()) { (T 'Recherche : « {0} »') -f $q.Trim() } else { [string]$cats[$cat] })
     $script:SetNone = ($vis.Count -eq 0); $lblSetNone.Visible = $script:SetNone
+    # Relecture finale : colonne remise en haut (une categorie courte restait sinon defilee hors de vue)
+    $pnlSetRows.AutoScrollPosition = New-Object System.Drawing.Point(0, 0)
     Update-SetLayout
     Update-SetMods
 }
@@ -239,9 +251,10 @@ function Update-SetLayout {
     $lstSetCat.SetBounds(14, 48, 188, ($H - 48 - 12))
     $pnlSetRows.SetBounds(214, 48, ($W - 214 - 14), ($H - 48 - 12))
     $iw = [int]$pnlSetRows.ClientSize.Width - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth - 2
-    $lblSetHead.Location = New-Object System.Drawing.Point(16, 12)
-    $lblSetCount.Location = New-Object System.Drawing.Point([math]::Max(16, $iw - 16 - $lblSetCount.PreferredWidth), 18)
-    $lblSetNone.Location = New-Object System.Drawing.Point(16, 56)
+    $oy = $pnlSetRows.AutoScrollPosition.Y
+    $lblSetHead.Location = New-Object System.Drawing.Point(16, (12 + $oy))
+    $lblSetCount.Location = New-Object System.Drawing.Point([math]::Max(16, $iw - 16 - $lblSetCount.PreferredWidth), (18 + $oy))
+    $lblSetNone.Location = New-Object System.Drawing.Point(16, (56 + $oy))
     $y = 50 + $pnlSetRows.AutoScrollPosition.Y
     $one = [System.Windows.Forms.TextFormatFlags]::WordBreak -bor [System.Windows.Forms.TextFormatFlags]::NoPrefix
     foreach ($r in @($script:SetShown)) {

@@ -1626,6 +1626,11 @@ $rC2 = $script:LastRes; $rC2.At = $rC.At; $vC.Res = $rC2
 $mC2 = Get-QualityCardModel $vC
 $ill = 'sur 10 piste(s) lisible(s), 1 illisible(s) non comptée(s)'
 $v4['carte du controle avec une piste illisible'] = ($rC2.Bad -eq 1 -and $mC2.Line2 -ceq "piste 3.1 · 1 piste(s) au niveau $cn sur 10 · score moyen $ca · $ill" -and $mC2.Line2Short -ceq "$ill · piste 3.1" -and (@($mC2.Line2More) -join ' | ') -ceq "$ill | 1 piste(s) illisible(s) non comptée(s) | piste 3.1")
+# Relecture finale : piste illisible parce que son contenu differe de l image : jamais la pire piste lisible
+$st.Remove('5.0'); $st['3.1'].Content = 'diff'
+$null = Show-WriteCheckTable (New-CheckRep $st)
+$v4['piste au contenu different hors du verdict'] = ([string]$script:LastRes.Worst -cne '3.1' -and $script:LastRes.Score -lt $cw -and $script:LastRes.Count -eq 10)
+$st['3.1'].Remove('Content')
 $v4Bad = @($v4.Keys | Where-Object { -not $v4[$_] })
 Chk 'V4' ($v4Bad.Count -eq 0) "controle (vraie Show-WriteCheckTable, pire 3.1 = $cw, moyenne $ca) : $(@($v4.Keys) -join ' ; ') ; ecarts : $(if ($v4Bad.Count) { $v4Bad -join ', ' } else { 'aucun' })"
 

@@ -2550,6 +2550,7 @@ $script:I18n['{0} ; port : {1}'] = '{0}; port: {1}'
 $script:I18n['Calibrer pour {0}…'] = 'Calibrate for {0}…'
 $script:I18n['Nettoyer les têtes du lecteur…'] = 'Clean the drive heads…'
 $script:I18n['Commande libre…'] = 'Free command…'
+$script:I18n['Toutes les pistes sont saines, mais la piste {0} a une mauvaise qualité de lecture (score {1}).'] = 'All tracks are healthy, but track {0} has a poor read quality (score {1}).'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -16425,6 +16426,10 @@ function Get-WrResult($run) {
         $lvl = [int]$chk.Level
         if ($chk.GwError) { $lvl = 3 }
         $r.Kind = if ($lvl -le 0) { 'ok' } elseif ($lvl -ge 3) { 'redo' } else { 'watch' }
+        # Relecture finale (regle de l utilisateur du 30/11/2026 : « c'est le score le plus élevé qui définit si une
+        # disquette est viable ») : pistes saines, mais pire piste de qualite mauvaise : a verifier, pas reussie
+        $badQ = ($r.Kind -eq 'ok' -and $null -ne $chk.Score -and [int]$chk.ScoreLvl -ge 3)
+        if ($badQ) { $r.Kind = 'watch' }
         $r.Title = switch ($r.Kind) { 'ok' { (T 'Écriture réussie') } 'watch' { (T 'Écriture à vérifier') } default { (T 'Écriture à refaire') } }
         $r.Text = (T '{0}. Contrôle : {1}.') -f "$by", "$($chk.Short)"
         $q = if ($null -ne $chk.Score) { '{0} · {1}' -f "$($chk.Score)", (Get-WrScoreWord ([int]$chk.ScoreLvl)) } else { (T 'non mesurée') }
@@ -16452,6 +16457,7 @@ function Get-WrResult($run) {
             else { $r.Primary = @{ Text = (T 'ÉCRIRE UNE AUTRE DISQUETTE'); Act = 'again' } }
         } else {
             $r.Advice = (T "Que faire ? Prenez une autre disquette : c'est le plus sûr. Le détail de chaque piste est dans « Qualité & alignement ».")
+            if ($badQ) { $r.Advice = ((T 'Toutes les pistes sont saines, mais la piste {0} a une mauvaise qualité de lecture (score {1}).') -f "$($chk.Worst)", "$($chk.Score)") + "`n" + $r.Advice }
             if ($r.Kind -eq 'redo' -and $ok -gt 0 -and $ok -lt $n -and -not $chk.GwError) { $r.Advice += "`n" + ((T 'Les {0} autres pistes sont saines : la disquette peut servir à un essai, pas à une copie de conservation.') -f "$ok") }
             $r.Primary = @{ Text = (T 'RÉESSAYER, AUTRE DISQUETTE'); Act = 'again' }
         }
@@ -16955,8 +16961,18 @@ function Update-SetMods {
         $r.IsMod = $mod; $r.Mod.Visible = $mod
         if ($mod -and $r.Shown) { $n++ }
         if ($r.Src -isnot [string]) { $en = [bool]$r.Src.Enabled; if ($r.Ctl.Enabled -ne $en) { $r.Ctl.Enabled = $en } }
+        else {
+            # Relecture finale : valeur reprise de la table, qui a pu la borner (seuils de jitter, l un pousse l autre) ou
+            # la recevoir d ailleurs (fenetre « Regler le jitter ») ; Set-Setting ne reecrit pas le controle qui l a changee
+            $sv = $script:SettingSync; $script:SettingSync = $true
+            try { Set-SettingCtlValue $r.Ctl ([string]$r.Src) (Get-Setting ([string]$r.Src)) } finally { $script:SettingSync = $sv }
+        }
     }
-    if ($lblSetCount) { $t = Get-SetCountText $n; if ($lblSetCount.Text -cne $t) { $lblSetCount.Text = $t } }
+    if ($lblSetCount) {
+        $t = Get-SetCountText $n; if ($lblSetCount.Text -cne $t) { $lblSetCount.Text = $t }
+        # Relecture finale : place du compte d apres son texte (plus long des qu un reglage est modifie)
+        if ($pnlSetRows) { $iw = [int]$pnlSetRows.ClientSize.Width - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth - 2; $lblSetCount.Location = New-Object System.Drawing.Point([math]::Max(16, $iw - 16 - $lblSetCount.PreferredWidth), (18 + $pnlSetRows.AutoScrollPosition.Y)) }
+    }
 }
 
 function Show-SetRows {
@@ -16970,6 +16986,8 @@ function Show-SetRows {
     foreach ($r in $script:SetRows) { $on = ($vis -contains $r); $r.Shown = $on; $r.Box.Visible = $on }
     $lblSetHead.Text = $(if ($q.Trim()) { (T 'Recherche : « {0} »') -f $q.Trim() } else { [string]$cats[$cat] })
     $script:SetNone = ($vis.Count -eq 0); $lblSetNone.Visible = $script:SetNone
+    # Relecture finale : colonne remise en haut (une categorie courte restait sinon defilee hors de vue)
+    $pnlSetRows.AutoScrollPosition = New-Object System.Drawing.Point(0, 0)
     Update-SetLayout
     Update-SetMods
 }
@@ -16984,9 +17002,10 @@ function Update-SetLayout {
     $lstSetCat.SetBounds(14, 48, 188, ($H - 48 - 12))
     $pnlSetRows.SetBounds(214, 48, ($W - 214 - 14), ($H - 48 - 12))
     $iw = [int]$pnlSetRows.ClientSize.Width - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth - 2
-    $lblSetHead.Location = New-Object System.Drawing.Point(16, 12)
-    $lblSetCount.Location = New-Object System.Drawing.Point([math]::Max(16, $iw - 16 - $lblSetCount.PreferredWidth), 18)
-    $lblSetNone.Location = New-Object System.Drawing.Point(16, 56)
+    $oy = $pnlSetRows.AutoScrollPosition.Y
+    $lblSetHead.Location = New-Object System.Drawing.Point(16, (12 + $oy))
+    $lblSetCount.Location = New-Object System.Drawing.Point([math]::Max(16, $iw - 16 - $lblSetCount.PreferredWidth), (18 + $oy))
+    $lblSetNone.Location = New-Object System.Drawing.Point(16, (56 + $oy))
     $y = 50 + $pnlSetRows.AutoScrollPosition.Y
     $one = [System.Windows.Forms.TextFormatFlags]::WordBreak -bor [System.Windows.Forms.TextFormatFlags]::NoPrefix
     foreach ($r in @($script:SetShown)) {
@@ -17156,6 +17175,9 @@ function Sync-DrvPageCombos {
     # Ecriture), actives comme elles ; sous la garde de la page (aucun choix rejoue)
     $s = $script:DrvPage
     if (-not $s -or -not $cmbDrive -or -not $cmbWTarget) { return }
+    # Relecture finale : pendant une operation (Get-AppBusy, comme le verrou du bandeau Update-DriveLock, sauf la mesure
+    # continue de l onglet Qualite), listes inactives meme quand la zone des pages est reactivee entre deux commandes gw
+    $b = Get-AppBusy; $busy = ([bool]$b -and $b -ne 'quality')
     $sv = $s.Sync; $s.Sync = $true
     try {
         foreach ($pair in @(@($cmbDrive, $s.Writer), @($cmbWTarget, $s.Reader))) {
@@ -17163,7 +17185,8 @@ function Sync-DrvPageCombos {
             $want = @($o.Items | ForEach-Object { [string]$_ }); $cur = @($c.Items | ForEach-Object { [string]$_ })
             if (($want -join "`n") -cne ($cur -join "`n")) { $c.Items.Clear(); foreach ($x in $want) { [void]$c.Items.Add($x) } }
             if ($c.SelectedIndex -ne $o.SelectedIndex) { $c.SelectedIndex = $o.SelectedIndex }
-            if ($c.Enabled -ne $o.Enabled) { $c.Enabled = $o.Enabled }
+            $en = ([bool]$o.Enabled -and -not $busy)
+            if ($c.Enabled -ne $en) { $c.Enabled = $en }
         }
     } finally { $s.Sync = $sv }
 }
@@ -17173,6 +17196,9 @@ function Set-DrvPageWriter {
     # courbes : ses gestionnaires), puis page a jour
     $s = $script:DrvPage
     if (-not $s -or $s.Sync -or $s.Writer.SelectedIndex -lt 0) { return }
+    # Relecture finale : une operation commencee avec un lecteur se termine avec lui (Update-DriveLock) : choix refuse
+    $b = Get-AppBusy
+    if (([bool]$b -and $b -ne 'quality') -or -not $cmbDrive.Enabled) { Sync-DrvPageCombos; return }
     if ($cmbDrive.SelectedIndex -ne $s.Writer.SelectedIndex -and $s.Writer.SelectedIndex -lt $cmbDrive.Items.Count) { $cmbDrive.SelectedIndex = $s.Writer.SelectedIndex }
     Show-DrvPage
 }
@@ -17181,6 +17207,9 @@ function Set-DrvPageReader {
     # Choix dans la liste « Les disquettes seront lues par » : rejoue dans la liste de l onglet Ecriture (Set-TargetDriveFromUi)
     $s = $script:DrvPage
     if (-not $s -or $s.Sync -or $s.Reader.SelectedIndex -lt 0) { return }
+    # Relecture finale : lecteur cible inchange pendant une operation (une ecriture pour lui le lit a chaque passe)
+    $b = Get-AppBusy
+    if ([bool]$b -and $b -ne 'quality') { Sync-DrvPageCombos; return }
     if ($cmbWTarget.SelectedIndex -ne $s.Reader.SelectedIndex -and $s.Reader.SelectedIndex -lt $cmbWTarget.Items.Count) { $cmbWTarget.SelectedIndex = $s.Reader.SelectedIndex }
     Show-DrvPage
 }
@@ -17242,7 +17271,8 @@ function Update-DrvPageLayout {
     # Gestes du lecteur (textes et largeurs poses par Set-DrivesDialogDetail) a la suite, ligne suivante au besoin
     $bx = $xR; $by = $y0 + 54; $bBot = $by + 34
     foreach ($b in @($s.A, $s.B, $s.C)) {
-        if (-not $b.Visible -and $b -eq $s.C -and $s.C.Text -eq '') { continue }
+        # Lecteur sans nom : pas de troisieme geste (Set-DrivesDialogDetail le masque, la page cachee ne le dit pas)
+        if ($b -eq $s.C) { $rw = Get-DrivesDialogRow $s; if (-not $rw -or $rw.Kind -ne 'rec') { continue } }
         if ($bx -gt $xR -and $bx + $b.Width -gt $xR + $wR) { $bx = $xR; $by += $b.Height + 8 }
         $b.Location = New-Object System.Drawing.Point($bx, $by); $bx = $b.Right + 8; $bBot = [math]::Max($bBot, $b.Bottom)
     }
@@ -19376,7 +19406,7 @@ function Show-WriteCheckTable($rep) {
         foreach ($k in $keys) { $e = Get-RepAsymExcess $rep $k; if ($null -ne $e) { Set-TrackAsymExpected $rep.State[$k] $e (Get-RepAsymGain $rep $k); if ($rep.State[$k] -and $null -ne $rep.State[$k].AsymExp) { $rep.State[$k].AsymHead = [string](@($k -split '\.')[1]) } } }
         $asymFor = @{ Target = [string]$rep.Target; Src = [string]$rep.TargetSrc }
     }
-    $last = @{}; $total = 0.0; $count = 0; $nBad = 0; $scItems = @()   # 12.12 : scores des pistes lisibles (Get-ScoreVerdict, 190)
+    $last = @{}; $total = 0.0; $count = 0; $nBad = 0; $scItems = @(); $scAll = @()   # 12.12 : scores des pistes lisibles (Get-ScoreVerdict, 190)
     # 12.8 (lot 3b) : icone d etat de 16 px devant le texte de la colonne Etat
     # rc9 : plus large quand une piste porte un etat du contenu (Set-ContentVerdicts), dit a la suite de son etat
     $lvAl.Columns[1].Width = $(if (@($rep.State.Values | Where-Object { $_.Content }).Count -gt 0) { 372 } elseif (@($rep.State.Values | Where-Object { $_.Weak }).Count -gt 0) { 302 } else { 222 })
@@ -19399,7 +19429,9 @@ function Show-WriteCheckTable($rep) {
             [void]$lvAl.Items.Add($row)
             if ($m.Bad) { $last[$k] = @{ Score = 9999; Jitter = 0; Asym = 0; Err = 0; Stab = 0; Cell = 0 }; $nBad++; continue }
             $last[$k] = @{ Score = $m.Score; Jitter = $m.J; Asym = $m.Asym; Err = $m.Ooc; Stab = $m.Stab; Cell = $m.Cell }
-            $total += $m.Score; $count++; $scItems += @{ Key = [string]$k; Score = $m.Score; Weak = [bool]$m.Weak }
+            $total += $m.Score; $count++; $scAll += @{ Key = [string]$k; Score = $m.Score; Weak = [bool]$m.Weak }
+            # Relecture finale : piste dite illisible parce que son contenu differe de l image : hors du verdict sur la pire piste
+            if ([string]$m.Content -cne 'diff') { $scItems += @{ Key = [string]$k; Score = $m.Score; Weak = [bool]$m.Weak } }
         }
     } finally { $lvAl.EndUpdate() }
     Set-AlNumColumnWidths                                 # 12.11 (version finale) : colonnes des nombres a leur plus longue case (195)
@@ -19424,6 +19456,7 @@ function Show-WriteCheckTable($rep) {
         # 12.12 (demande de l utilisateur du 30/11/2026) : score et niveau de la pire piste lisible (Get-ScoreVerdict,
         # 190), score moyen a la suite
         $sv = Get-ScoreVerdict $scItems
+        if (-not $sv) { $sv = Get-ScoreVerdict $scAll }   # toutes les pistes lisibles different de l image : verdict sur elles
         $avg = [math]::Round($total / $count, 0)
         $res.Score = $sv.Score; $res.Lvl = $sv.Lvl; $res.Avg = $avg; $res.Worst = $sv.Key; $res.WorstWeak = $sv.Weak; $res.NAt = $sv.NAt
         $res.ScoreText = ((T "Contrôle après écriture : score {0} ({1}), {2} ; {3} ; score moyen {4} sur {5} piste(s) lisible(s)") -f "$($sv.Score)", "$($script:AlNames[$sv.Lvl])", (Get-ScoreWorstLabel $sv.Key $sv.Weak -Long), (Get-ScoreCountText $sv.NAt $sv.N $sv.Lvl), "$avg", "$count")
@@ -41243,6 +41276,10 @@ $tabDr.Add_Resize({ Update-DrvPageLayout })
 $tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })
 $cmbDrive.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })
 $cmbWTarget.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })
+# Relecture finale : fin d une operation lancee de la page (calibration, test du Greaseweazle : zone des pages reactivee,
+# verrou du lecteur leve) : courbes, calibration croisee et listes a jour
+$tabs.Add_EnabledChanged({ if ($tabs.Enabled -and $tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })
+$cmbDrive.Add_EnabledChanged({ if ($tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })
 
 $tabSet = New-TabPage (T 'Paramètres'); $tabSet.Tag = 'Premiers-pas'
 # 12.12 finale (lot E, maquette ui2-02 validee le 27/11/2026) : page definitive. Recherche et « Retablir les reglages par
