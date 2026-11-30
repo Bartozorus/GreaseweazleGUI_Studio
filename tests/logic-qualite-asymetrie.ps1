@@ -142,7 +142,8 @@ $fnCommon = @{
 $fnNew = @('Get-AsymSign', 'Format-AsymCell', 'Get-AsymSummary', 'Get-AsymSummaryText', 'Get-AsymExpected', 'Set-TrackAsymExpected', 'New-AlignLastInfo',
            'Get-AsymExpLine', 'Set-AlExpColumns', 'Add-AlExpCells',   # 12.11 rc6 (R14) : les trois dernieres
            'Get-AsymExpGain',                                          # 12.11 rc7 (R16)
-           'Set-TargetMeasureExpected', 'Get-TargetMeasureWarn')       # 12.12 rc12 : mesure jugee pour le lecteur cible
+           'Set-TargetMeasureExpected', 'Get-TargetMeasureWarn',       # 12.12 rc12 : mesure jugee pour le lecteur cible
+           'Get-ScoreVerdict', 'Get-ScoreWorstLabel', 'Get-ScoreCountText')   # 12.12 finale : verdict sur la pire piste
 $fnOld = @('Get-AsymRefTable', 'Get-AsymRefs', 'Set-TrackAsymRef')
 $asgCommon = @('$script:HealthErrOk', '$script:JitterStdOk', '$script:JitterStdWatch', '$script:ScpStructMax')
 # 12.11 rc7 (R16) : AsymExpGain (2) remplace par AsymExpGainFallback (1,7) ; constantes de la correction par zones
@@ -407,9 +408,12 @@ $script:FakeScp[$script:AlignTmp] = $trJ1
 $null = Invoke-AlignAnalysis
 $expJ1 = ($kPos -f '12', '12', '0,036', '72')
 $log = @($script:RLog); $iScore = -1; $iAsym = -1
-for ($i = 0; $i -lt $log.Count; $i++) { if ($log[$i].StartsWith('Mesure : score moyen ')) { $iScore = $i }; if ($log[$i] -ceq "Mesure : $expJ1") { $iAsym = $i } }
+# 12.12 finale (adapte a dessein) : la ligne du score commence par « Mesure : score N (NIVEAU), pire piste » ; le score du
+# resultat est celui de la pire piste, le score moyen (129) passe dans Res.Avg
+for ($i = 0; $i -lt $log.Count; $i++) { if ($log[$i].StartsWith('Mesure : score ')) { $iScore = $i }; if ($log[$i] -ceq "Mesure : $expJ1") { $iAsym = $i } }
+$wJ1 = [math]::Round([double](@($script:AlignLast.Values | ForEach-Object { [double]$_.Score }) | Measure-Object -Maximum).Maximum, 0)
 $cells = @(@($lvAl.Items) | ForEach-Object { [string]$_.SubItems[8].Text } | Sort-Object -Unique)
-Chk 'J1' ($script:LastRes.AsymText -ceq $expJ1 -and $iScore -ge 0 -and $iAsym -eq $iScore + 1 -and @(Get-AsymLines).Count -eq 1 -and $script:LastRes.Score -eq 129 -and ($cells -join ' ') -ceq '+0,036' -and @($script:RLog | Where-Object { $_ -like 'Mesure : zone instable*' }).Count -eq 1) "mesure de 12 pistes positives, dont une a zone instable : phrase dans le resultat, une ligne au journal juste apres le score moyen ($($script:LastRes.Score)) ; cases « $($cells -join ' ') »"
+Chk 'J1' ($script:LastRes.AsymText -ceq $expJ1 -and $iScore -ge 0 -and $iAsym -eq $iScore + 1 -and @(Get-AsymLines).Count -eq 1 -and $script:LastRes.Avg -eq 129 -and $script:LastRes.Score -eq $wJ1 -and ($cells -join ' ') -ceq '+0,036' -and @($script:RLog | Where-Object { $_ -like 'Mesure : zone instable*' }).Count -eq 1) "mesure de 12 pistes positives, dont une a zone instable : phrase dans le resultat, une ligne au journal juste apres le score moyen ($($script:LastRes.Score)) ; cases « $($cells -join ' ') »"
 Reset-State; $script:AlignLoop = $true; $script:QualView.Pass = 1
 $script:FakeScp[$script:AlignTmp] = Get-TrackSet 12 1.511 2.025
 $null = Invoke-AlignAnalysis; $nP1 = @(Get-AsymLines).Count
@@ -571,7 +575,8 @@ $resX = $script:LastRes; $logX = @($script:RLog); $lastX = $script:AlignLast; $c
 $expX5 = ($kOk -f 'Atelier 2', '+0,035', '+0,039', 'Banc 1') + ' ' + ($kTail -f '8', '78', 'Atelier 2')
 $wantCells = @(foreach ($c in 0..4) { "$c.0=+0,034/65/0"; "$c.1=+0,044/65/0" }) + @('5.0=-/-/-1')
 $x5a = (($cellsX -join ' ') -ceq ($wantCells -join ' '))
-$x5b = ($resX.Score -eq 65 -and $resX.Count -eq 10 -and $resX.Bad -eq 1 -and [string]$resX.AsymText -ceq $expX5 -and $resX.AsymFor -and [string]$resX.AsymFor.Target -ceq 'Atelier 2' -and [string]$resX.AsymFor.Src -ceq 'Banc 1' -and ($logX -ccontains "Contrôle après écriture : $expX5") -and @(Get-AsymLines).Count -eq 0)
+# 12.12 finale (adapte a dessein) : le score moyen est dans Res.Avg, Res.Score est celui de la pire piste (cas V)
+$x5b = ($resX.Avg -eq 65 -and $resX.Count -eq 10 -and $resX.Bad -eq 1 -and [string]$resX.AsymText -ceq $expX5 -and $resX.AsymFor -and [string]$resX.AsymFor.Target -ceq 'Atelier 2' -and [string]$resX.AsymFor.Src -ceq 'Banc 1' -and ($logX -ccontains "Contrôle après écriture : $expX5") -and @(Get-AsymLines).Count -eq 0)
 $x5c = ([int]$lastX['0.0'].Score -eq 65 -and [int]$lastX['4.1'].Score -eq 65 -and (Test-NearX $lastX['0.1'].Asym 0.044) -and (Test-NearX $repX.State['4.1'].AsymExp 0.040) -and (Test-NearX $repX.State['4.0'].AsymExp 0.030) -and (Test-NearX $repX.State['0.1'].Asym 0.044) -and [int]$repX.State['0.1'].Level -eq 0 -and -not $repX.State['5.0'].ContainsKey('AsymExp'))
 Reset-State
 $repL = New-CheckRepX $null
@@ -579,7 +584,7 @@ $null = Show-WriteCheckTable $repL
 $resL = $script:LastRes; $cellsL = @(Get-CellsX)
 $wantCellsL = @(foreach ($c in 0..4) { "$c.0=+0,034/125/1"; "$c.1=+0,044/145/1" }) + @('5.0=-/-/-1')
 $expL = ($kPos -f '10', '10', '0,039', '78')
-$x5d = (($cellsL -join ' ') -ceq ($wantCellsL -join ' ') -and $resL.Score -eq 135 -and [string]$resL.AsymText -ceq $expL -and -not $resL.ContainsKey('AsymFor') -and @($repL.State.Values | Where-Object { $_.ContainsKey('AsymExp') }).Count -eq 0 -and (@($script:RLog) -ccontains "Contrôle après écriture : $expL"))
+$x5d = (($cellsL -join ' ') -ceq ($wantCellsL -join ' ') -and $resL.Avg -eq 135 -and [string]$resL.AsymText -ceq $expL -and -not $resL.ContainsKey('AsymFor') -and @($repL.State.Values | Where-Object { $_.ContainsKey('AsymExp') }).Count -eq 0 -and (@($script:RLog) -ccontains "Contrôle après écriture : $expL"))
 # Relecture : la vraie Show-WriteCheckTable pose la tete de chaque piste a asymetrie attendue (AsymHead) ; exces de 20 ns
 # seulement pour la tete 1 (attendue 0,020, mesuree 0,044 : ecart +0,024, au-dela de « proche ») : la phrase dit
 # « eloignee », alors que l ecart median des dix pistes (0,014) aurait donne « proche »
@@ -617,7 +622,8 @@ $script:FakeScp[$script:AlignTmp] = $trX
 $null = Invoke-AlignAnalysis
 $resM = $script:LastRes; $cellsM = @(Get-CellsX)
 $wantCellsM = @(foreach ($c in 0..4) { "$c.0=+0,034/125/1"; "$c.1=+0,044/145/1" })
-$x7a = (($cellsM -join ' ') -ceq ($wantCellsM -join ' ') -and $resM.Score -eq 135 -and [string]$resM.AsymText -ceq $expL -and -not $resM.ContainsKey('AsymFor') -and @(@($lvAl.Items) | Where-Object { $_.Tag.M.ContainsKey('AsymExp') }).Count -eq 0)
+# 12.12 finale (adapte a dessein) : le score moyen est dans Res.Avg, Res.Score est celui de la pire piste (cas V)
+$x7a = (($cellsM -join ' ') -ceq ($wantCellsM -join ' ') -and $resM.Avg -eq 135 -and [string]$resM.AsymText -ceq $expL -and -not $resM.ContainsKey('AsymFor') -and @(@($lvAl.Items) | Where-Object { $_.Tag.M.ContainsKey('AsymExp') }).Count -eq 0)
 # Arbre syntaxique de tous les modules : seul l affichage du controle pose l asymetrie attendue ; l exces n est ecrit que
 # par l ecriture et lu que par le controle ; la mesure de l onglet et les fonctions de decision n y touchent pas
 $tCmd = [System.Management.Automation.Language.CommandAst]; $tMem = [System.Management.Automation.Language.MemberExpressionAst]
@@ -637,7 +643,7 @@ $measPlan = ([string]$defsNew['Invoke-AlignAnalysis']).Contains('$nExp = if ($tj
 # 12.12 : Add-WriteZoneNote aussi (zones citees sans correction) ; rc10 : Get-TargetAsymWarn (presence de l exces :
 # ecriture pour un lecteur cible avec le facteur par cylindre)
 $x7b = (($callX -join ',') -ceq 'Set-TargetMeasureExpected,Show-WriteCheckTable' -and $measPlan -and ($useX -join ',') -ceq 'Add-WriteZoneNote,Find-WriteZones,Get-RepAsymExcess,Get-TargetAsymWarn,Show-WriteCheckTable,Start-ImageWrite' -and $measX.Count -eq 0)
-Chk 'X7' ($x7a -and $x7b) "mesure simple de l onglet sur les memes pistes : score moyen $($resM.Score), cases de la couleur de la valeur mesuree, phrase de toujours, aucune asymetrie attendue ($x7a) ; Set-TrackAsymExpected appelee par : $($callX -join ', ') (rc12 : mesure jugee pour le lecteur cible, par son plan seulement : $measPlan) ; exces memorise ecrit ou lu par : $($useX -join ', ') ; les metriques d une piste n en lisent rien ($x7b)"
+Chk 'X7' ($x7a -and $x7b) "mesure simple de l onglet sur les memes pistes : score moyen $($resM.Avg), cases de la couleur de la valeur mesuree, phrase de toujours, aucune asymetrie attendue ($x7a) ; Set-TrackAsymExpected appelee par : $($callX -join ', ') (rc12 : mesure jugee pour le lecteur cible, par son plan seulement : $measPlan) ; exces memorise ecrit ou lu par : $($useX -join ', ') ; les metriques d une piste n en lisent rien ($x7b)"
 # Infobulle de la carte et couleur des lignes au journal
 $resX.At = [datetime]::new(2026, 11, 11, 10, 0, 0)
 $vX = @{ State = 'result'; Kind = 'check'; Reason = ''; At = $resX.At; Has = $true; Pass = 0; Drive = ''; Heads = ''; Revs = 0; NCyl = 0; RunText = ''; Res = $resX }
@@ -1379,7 +1385,7 @@ $iHealth = -1; for ($i = 0; $i -lt $logM3.Count; $i++) { if ($logM3[$i].StartsWi
 $wantH = ($kAsymW -f 'Atelier 2') + ($kErrW -f 'Atelier 2', '1', (Format-TrackList (Sort-TrackKeys @('4.1'))))
 $avgM3 = [math]::Round((@($script:AlignLast.Values | ForEach-Object { [double]$_.Score }) | Measure-Object -Sum).Sum / 10, 0)
 $m3a = ($script:M3Calls -eq 1 -and $lvAl.Columns.Count -eq 12 -and @(@($lvAl.Items) | Where-Object { $_.SubItems.Count -ne 12 }).Count -eq 0 -and @(@($lvAl.Items) | Where-Object { $null -eq $_.Tag.M.AsymExp }).Count -eq 0 -and
-        $script:AlignLast['0.0'].Score -eq 109 -and $script:AlignLast['0.1'].Score -eq 89 -and $resM3.Score -eq $avgM3)
+        $script:AlignLast['0.0'].Score -eq 109 -and $script:AlignLast['0.1'].Score -eq 89 -and $resM3.Avg -eq $avgM3)   # 12.12 finale : score moyen dans Res.Avg
 $m3b = ([string]$resM3.AsymFor.Target -ceq 'Atelier 2' -and [string]$resM3.AsymFor.Src -ceq '0' -and [string]$resM3.AsymJudge -ceq 'off' -and [string]$resM3.AsymLine -ceq $wU -and [bool]$resM3.TargetWarn -and
         ([string]$resM3.HealthText).EndsWith($wantH) -and ([string]$resM3.HealthText).StartsWith('SUPPORT SAIN') -and $resM3.Health -eq 0 -and ([string]$resM3.AsymText).StartsWith(($kOff -f 'Atelier 2', '+0,060', '+0,039', '0')))
 $m3c = ($iPlan -ge 0 -and $iHealth -eq $iPlan + 1 -and $logM3[$iHealth].EndsWith($wantH))
@@ -1393,13 +1399,13 @@ foreach ($v in 'decochee', 'guide', 'impossible', 'sanscible') {
     $null = Invoke-AlignAnalysis
     $r = $script:LastRes
     $imp = @($script:RLog | Where-Object { $_ -ceq "Mesure : jugement pour le lecteur cible Atelier 2 impossible : aucune courbe croisée ; mesure jugée pour le lecteur 0." }).Count
-    $ok = ((@(Get-CellsX) -join ' ') -ceq ($wantCellsM -join ' ') -and $r.Score -eq 135 -and [string]$r.AsymText -ceq $expL -and -not $r.ContainsKey('AsymFor') -and -not $r.TargetWarn -and $lvAl.Columns.Count -eq 10 -and
+    $ok = ((@(Get-CellsX) -join ' ') -ceq ($wantCellsM -join ' ') -and $r.Avg -eq 135 -and [string]$r.AsymText -ceq $expL -and -not $r.ContainsKey('AsymFor') -and -not $r.TargetWarn -and $lvAl.Columns.Count -eq 10 -and
            $imp -eq $(if ($v -ceq 'impossible') { 1 } else { 0 }) -and $script:M3Calls -eq $(if (@('decochee', 'guide') -contains $v) { 0 } else { 1 }))
     if (-not $ok) { $m3d += $v }
     $script:M3Plan = @{ On = $true; Why = ''; Tgt = 'Atelier 2'; Src = '0'; Excess = @{ 0 = @(60); 1 = @(60) }; Gain = @{ 0 = 2.0; 1 = 2.0 }; Text = 'x' }
 }
 $chkAlTarget = $null; $chkAlGuide = $null
-Chk 'M3' ($m3a -and $m3b -and $m3c -and $m3d.Count -eq 0) "vraie mesure jugee pour le lecteur cible : plan demande une fois, 12 colonnes, attendue sur chaque piste, scores 109 et 89 (125 et 145 sans), moyenne $($resM3.Score) ($m3a) ; phrase, ligne de la carte, avis a la suite de l etat du support, qui reste SAIN ($m3b) ; ligne du plan juste avant l etat du support au journal ($m3c) ; case decochee, mode reglage, plan impossible (une ligne), sans lecteur cible : mesure de toujours (en defaut : $(if ($m3d.Count) { $m3d -join ', ' } else { 'aucun' }))"
+Chk 'M3' ($m3a -and $m3b -and $m3c -and $m3d.Count -eq 0) "vraie mesure jugee pour le lecteur cible : plan demande une fois, 12 colonnes, attendue sur chaque piste, scores 109 et 89 (125 et 145 sans), moyenne $($resM3.Avg) ($m3a) ; phrase, ligne de la carte, avis a la suite de l etat du support, qui reste SAIN ($m3b) ; ligne du plan juste avant l etat du support au journal ($m3c) ; case decochee, mode reglage, plan impossible (une ligne), sans lecteur cible : mesure de toujours (en defaut : $(if ($m3d.Count) { $m3d -join ', ' } else { 'aucun' }))"
 # M4 : carte d une mesure jugee pour le lecteur cible (vraie Get-QualityCardModel) : ligne de l asymetrie attendue, etat du
 # support suivi de l avis, encre d avertissement, pastille ; mesure de toujours sans eux. Titre d etat d un controle : a
 # verifier ou a refaire sans piste faible ; « Aucune piste analysable » seulement sans piste lisible
@@ -1530,6 +1536,99 @@ function Get-DecisionDigest($o) {
 }
 $goldStates = '0.0:h0 0.1:h0 1.0:h0 1.1:h1 2.0:h0 2.1:h1 3.0:h0 3.1:h0 4.0:h0 4.1:h2 5.0:h0 5.1:h1 6.0:h0 6.1:h0 7.0:h1 7.1:h0 8.0:h0 8.1:h2 9.0:h0 9.1:h1 10.0:h0 10.1:h2 11.0:h0 11.1:h2 12.0:h0 12.1:h0 13.0:h0 13.1:h1 14.0:h0 14.1:h0 15.0:h0 15.1:h0 0.0:h1 0.1:h0 1.0:h0 1.1:h0 2.0:h0 2.1:h0 3.0:h0 3.1:h0 4.0:h1 4.1:h2 5.0:h0 5.1:h0 6.0:h0 6.1:h0 7.0:h0 7.1:h0 8.0:h1 8.1:h0 9.0:h0 9.1:h0 10.0:h0 10.1:h2 11.0:h0 11.1:h0 12.0:h1 12.1:h0 13.0:h0 13.1:h0 14.0:h0 14.1:h0 15.0:h0 15.1:h0'
 $goldDecisions = 'faibles 1.1,2.1,4.1,5.1,7.0,9.1,10.1,11.1,16.0 / erase c=7,16:h=0 / write c=7,16:h=0 / erase c=1,2,4,5,9,10,11:h=1 / write c=1,2,4,5,9,10,11:h=1 / read c=7,16:h=0 / read c=1,2,4,5,9,10,11:h=1 / -- / faibles 4.1,10.1,16.0 / erase c=16:h=0 / write c=16:h=0 / erase c=4,10:h=1 / write c=4,10:h=1 / read c=16:h=0 / read c=4,10:h=1 / -- / faibles 4.1,10.1,16.0 / erase c=7,16:h=0 / write c=7,16:h=0 / erase c=1,2,4,5,9,10,11:h=1 / write c=1,2,4,5,9,10,11:h=1 / read c=7,16:h=0 / read c=1,2,4,5,9,10,11:h=1 / --'
+# ---------------------------------------------------------------- V : verdict sur la pire piste (12.12 finale)
+"--- V : verdict sur la pire piste lisible (12.12 finale, demande de l utilisateur du 30/11/2026)"
+#  V1  Get-ScoreVerdict : aucune piste, pire piste (premiere des ex aequo), pistes de son niveau, score moyen arrondi comme
+#      toujours, piste absente ignoree, zone instable, arrondi avant le niveau (199,6 -> 200, MOYEN) ; textes de la piste et
+#      du nombre de pistes, en francais et en anglais ;
+#  V2  vraie Invoke-AlignAnalysis, 11 pistes et une douzieme au jitter de 150 ns : score, niveau, piste, score moyen,
+#      ligne du journal et sa couleur (vraie Get-LogColor : ligne de la 12.12 et ligne d une version precedente),
+#      infobulle et export (ScoreText), guide de reglage appele avec le score moyen ;
+#  V3  vraie Get-QualityCardModel : chiffre, niveau, legende, ligne 2 et formes courtes, couleur de la barre, infobulle ;
+#      deuxieme mesure : tendance jugee sur le score moyen, meilleure moyenne, toutes les pistes au meme niveau ;
+#  V4  controle (vraie Show-WriteCheckTable) : score, piste, score moyen, texte, score garde pour l ecran de fin ; carte
+#      du controle avec et sans piste illisible
+$script:LogColors = @{ cmd = 'cmd'; dim = 'dim'; std = 'std'; ok = 'ok'; warn = 'warn'; err = 'err' }
+$v1 = [ordered]@{}
+$v1['aucune piste : rien'] = ($null -eq (Get-ScoreVerdict @()))
+$va = Get-ScoreVerdict @(@{ Key = '0.0'; Score = 120.4; Weak = $false }, @{ Key = '0.1'; Score = 255.0; Weak = $false }, @{ Key = '1.0'; Score = 255.0; Weak = $true }, @{ Key = '1.1'; Score = 90.0; Weak = $false })
+$v1['pire piste, premiere des ex aequo'] = ($va.Key -ceq '0.1' -and $va.Score -eq 255 -and $va.Lvl -eq 2 -and -not $va.Weak)
+$v1['pistes de son niveau'] = ($va.NAt -eq 2 -and $va.N -eq 4)
+$v1['score moyen arrondi comme toujours'] = ($va.Avg -eq [math]::Round((120.4 + 255.0 + 255.0 + 90.0) / 4, 0))
+$vb = Get-ScoreVerdict @(@{ Key = '5.1'; Score = 80; Weak = $true }, $null, @{ Key = '6.0'; Score = 60; Weak = $false })
+$v1['zone instable, piste absente ignoree'] = ($vb.Key -ceq '5.1' -and $vb.Weak -and $vb.N -eq 2 -and $vb.Lvl -eq 0 -and $vb.NAt -eq 2 -and $vb.Avg -eq 70)
+$vc = Get-ScoreVerdict @(@{ Key = '0.0'; Score = 199.6; Weak = $false }, @{ Key = '0.1'; Score = 150; Weak = $false })
+$v1['arrondi avant le niveau'] = ($vc.Score -eq 200 -and $vc.Lvl -eq 2 -and $vc.NAt -eq 1)
+$v1['textes'] = ((Get-ScoreWorstLabel '79.1' $false -Long) -ceq 'pire piste 79.1' -and (Get-ScoreWorstLabel '5.1' $true) -ceq 'piste 5.1 (zone instable)' -and (Get-ScoreWorstLabel '' $false) -ceq '' -and (Get-ScoreCountText 54 160 2) -ceq '54 piste(s) au niveau MOYEN sur 160' -and (Get-ScoreCountText 12 12 1) -ceq 'toutes les pistes au niveau BON')
+$script:Lang = 'en'
+$v1['textes en anglais'] = ((Get-ScoreWorstLabel '79.1' $false -Long) -ceq 'worst track 79.1' -and (Get-ScoreCountText 54 160 2) -ceq '54 track(s) at level AVERAGE out of 160' -and (Get-ScoreCountText 3 3 0) -ceq 'all tracks at level EXCELLENT')
+$script:Lang = 'fr'
+$v1Bad = @($v1.Keys | Where-Object { -not $v1[$_] })
+Chk 'V1' ($v1Bad.Count -eq 0) "Get-ScoreVerdict et ses textes : $(@($v1.Keys) -join ' ; ') ; ecarts : $(if ($v1Bad.Count) { $v1Bad -join ', ' } else { 'aucun' })"
+Reset-State
+$trV = Get-TrackSet 12 1.511 2.025; $trV[5] = New-Track 1.511 2.025 150.0
+$script:FakeScp[$script:AlignTmp] = $trV
+$null = Invoke-AlignAnalysis
+$rV = $script:LastRes
+$scV = @{}; foreach ($k in $script:AlignLast.Keys) { $scV[[string]$k] = [double]$script:AlignLast[$k].Score }
+$wV = [math]::Round(($scV.Values | Measure-Object -Maximum).Maximum, 0); $aV = [math]::Round(($scV.Values | Measure-Object -Average).Average, 0); $oV = [math]::Round($scV['0.0'], 0)
+$lvV = Get-AlLevel 'score' $wV; $nmV = Get-AlName $lvV
+$lineV = "Mesure : score $wV ($nmV), pire piste 2.1 ; 1 piste(s) au niveau $nmV sur 12 ; score moyen $aV"
+$v2 = [ordered]@{}
+$v2['jeu factice : une piste plus mauvaise, d un autre niveau'] = ($lvV -ne (Get-AlLevel 'score' $oV) -and $wV -gt $oV)
+$v2['resultat : score, niveau et piste de la pire, score moyen'] = ($rV.Score -eq $wV -and $rV.Lvl -eq $lvV -and $rV.Worst -ceq '2.1' -and -not $rV.WorstWeak -and $rV.NAt -eq 1 -and $rV.Avg -eq $aV -and $rV.Count -eq 12)
+$v2['ligne du journal'] = (@($script:RLog) -ccontains $lineV)
+$v2['couleur de la ligne : niveau de la pire piste'] = ([string](Get-LogColor $lineV) -ceq @('ok', 'ok', 'warn', 'err')[$lvV] -and [string](Get-LogColor 'Mesure : score moyen 186 (BON)') -ceq 'ok' -and [string](Get-LogColor 'Mesure : score 255 (MOYEN), pire piste 79.1 ; 54 piste(s) au niveau MOYEN sur 160 ; score moyen 186') -ceq 'warn' -and [string](Get-LogColor 'Measurement: score 420 (POOR), worst track 3.0; 1 track(s) at level POOR out of 160; average score 120') -ceq 'err')
+$v2['infobulle et export'] = ([string]$rV.ScoreText -ceq "Qualité de lecture : score $wV - $nmV, pire piste 2.1 ; 1 piste(s) au niveau $nmV sur 12   |   score moyen $aV   |   meilleure moyenne $aV")
+$v2['guide de reglage : score moyen'] = (@($script:Calls) -ccontains ('Update-AlignGuide ' + ([double]$aV).ToString('R', $inv)) -and $script:AlignPrev -eq $aV -and $script:AlignBest['_global'] -eq $aV)
+$v2Bad = @($v2.Keys | Where-Object { -not $v2[$_] })
+Chk 'V2' ($v2Bad.Count -eq 0) "mesure de 12 pistes dont 2.1 au jitter de 150 ns (pire $wV, autres $oV, moyenne $aV) : $(@($v2.Keys) -join ' ; ') ; ecarts : $(if ($v2Bad.Count) { $v2Bad -join ', ' } else { 'aucun' })"
+$rV.At = [datetime]::new(2026, 11, 30, 18, 45, 0)
+$vV = @{ State = 'result'; Kind = 'measure'; Reason = ''; At = $rV.At; Has = $true; Pass = 0; Drive = '0'; Heads = '0+1'; Revs = 3; NCyl = 6; RunText = ''; Res = $rV }
+$mV = Get-QualityCardModel $vV
+$v3 = [ordered]@{}
+$v3['chiffre, niveau, legende'] = ($mV.Score -ceq "$wV" -and $mV.Level -ceq $nmV -and $mV.Caption -ceq 'pire piste · plus bas = mieux' -and $mV.Icon -ceq "q$lvV")
+$v3['ligne 2'] = ($mV.Line2 -ceq "piste 2.1 · 1 piste(s) au niveau $nmV sur 12 · score moyen $aV · meilleure moyenne $aV" -and $mV.Line2Short -ceq "piste 2.1 · score moyen $aV" -and @($mV.Line2More) -ccontains 'piste 2.1')
+$v3['couleur de la barre et du chiffre : niveau de la pire piste'] = ($mV.Bar.ToArgb() -eq (Get-QualLevelColor $lvV).ToArgb() -and $mV.ScoreInk.ToArgb() -eq (Get-QualInk $lvV).ToArgb())
+$v3['infobulle : definition du score affiche'] = (([string]$mV.Tip).Contains('Le score affiché est celui de la pire piste lisible') -and ([string]$mV.Tip).Contains([string]$rV.ScoreText))
+# Deuxieme mesure sans remise a zero : 12 pistes identiques, score moyen plus bas que celui de la premiere
+$script:FakeScp[$script:AlignTmp] = Get-TrackSet 12 1.511 2.025
+$null = Invoke-AlignAnalysis
+$rV2 = $script:LastRes; $rV2.At = $rV.At; $vV.Res = $rV2
+$mV2 = Get-QualityCardModel $vV
+$nm2 = Get-AlName ([int]$rV2.Lvl)
+$v3['deuxieme mesure : tendance sur le score moyen, meilleure moyenne'] = ($rV2.Prev -eq $aV -and $rV2.Score -eq $oV -and $rV2.Worst -ceq '0.0' -and $mV2.Line2 -ceq "piste 0.0 · toutes les pistes au niveau $nm2 · score moyen $oV · Mieux que la mesure précédente ($aV) · meilleure moyenne $oV")
+# Troisieme mesure : mesure precedente posee a 150, entre le score moyen ($aV) et celui de la pire piste ($wV) : la
+# tendance suit le score moyen (« Mieux »), pas la pire piste
+$script:AlignPrev = 150; $script:FakeScp[$script:AlignTmp] = $trV
+$null = Invoke-AlignAnalysis
+$rV3 = $script:LastRes; $rV3.At = $rV.At; $vV.Res = $rV3
+$mV3 = Get-QualityCardModel $vV
+$v3['tendance : score moyen, pas la pire piste'] = ($aV -lt 148 -and $wV -gt 152 -and $rV3.Prev -eq 150 -and ([string]$mV3.Line2).Contains('Mieux que la mesure précédente (150)'))
+$v3Bad = @($v3.Keys | Where-Object { -not $v3[$_] })
+Chk 'V3' ($v3Bad.Count -eq 0) "carte de la mesure (vraie Get-QualityCardModel) : $(@($v3.Keys) -join ' ; ') ; ecarts : $(if ($v3Bad.Count) { $v3Bad -join ', ' } else { 'aucun' })"
+Reset-State
+$st = @{}; foreach ($i in 0..9) { $r = New-Track 1.511 2.025; if ($i -eq 7) { $r = New-Track 1.511 2.025 150.0 }; $st["$([math]::Floor($i / 2)).$($i % 2)"] = Get-TrackMetrics $r }
+$null = Show-WriteCheckTable (New-CheckRep $st)
+$rC = $script:LastRes
+$cw = [math]::Round([double]$st['3.1'].Score, 0); $ca = [math]::Round((@($st.Values | ForEach-Object { [double]$_.Score }) | Measure-Object -Average).Average, 0); $cl = Get-AlLevel 'score' $cw; $cn = Get-AlName $cl
+$v4 = [ordered]@{}
+$v4['resultat du controle'] = ($rC.Score -eq $cw -and $rC.Lvl -eq $cl -and $rC.Worst -ceq '3.1' -and $rC.Avg -eq $ca -and $rC.NAt -eq 1)
+$v4['texte'] = ([string]$rC.ScoreText -ceq "Contrôle après écriture : score $cw ($cn), pire piste 3.1 ; 1 piste(s) au niveau $cn sur 10 ; score moyen $ca sur 10 piste(s) lisible(s)")
+$v4['score garde pour l ecran de fin'] = ($script:LastCheckScore.Score -eq $cw -and $script:LastCheckScore.Lvl -eq $cl -and $script:LastCheckScore.Worst -ceq '3.1' -and $script:LastCheckScore.Avg -eq $ca)
+$rC.At = [datetime]::new(2026, 11, 30, 18, 45, 0)
+$vC = @{ State = 'result'; Kind = 'check'; Reason = ''; At = $rC.At; Has = $true; Pass = 0; Drive = '0'; Heads = '0+1'; Revs = 3; NCyl = 5; RunText = ''; Res = $rC }
+$mC = Get-QualityCardModel $vC
+$v4['carte du controle'] = ($mC.Score -ceq "$cw" -and $mC.Level -ceq $cn -and $mC.Line2 -ceq "piste 3.1 · 1 piste(s) au niveau $cn sur 10 · score moyen $ca · sur 10 piste(s) lisible(s)" -and $mC.Line2Short -ceq "piste 3.1 · score moyen $ca")
+$mMissV = Get-TrackMetrics @(); $mMissV.Missing = $true; $st['5.0'] = $mMissV
+$null = Show-WriteCheckTable (New-CheckRep $st)
+$rC2 = $script:LastRes; $rC2.At = $rC.At; $vC.Res = $rC2
+$mC2 = Get-QualityCardModel $vC
+$ill = 'sur 10 piste(s) lisible(s), 1 illisible(s) non comptée(s)'
+$v4['carte du controle avec une piste illisible'] = ($rC2.Bad -eq 1 -and $mC2.Line2 -ceq "piste 3.1 · 1 piste(s) au niveau $cn sur 10 · score moyen $ca · $ill" -and $mC2.Line2Short -ceq "$ill · piste 3.1" -and (@($mC2.Line2More) -join ' | ') -ceq "$ill | 1 piste(s) illisible(s) non comptée(s) | piste 3.1")
+$v4Bad = @($v4.Keys | Where-Object { -not $v4[$_] })
+Chk 'V4' ($v4Bad.Count -eq 0) "controle (vraie Show-WriteCheckTable, pire 3.1 = $cw, moyenne $ca) : $(@($v4.Keys) -join ' ; ') ; ecarts : $(if ($v4Bad.Count) { $v4Bad -join ', ' } else { 'aucun' })"
+
 '--- N (suite) : etats et reecritures inchanges (valeurs de la 12.10, sans -Before)'
 $now = & $scenario
 $stNow = Get-StateDigest $now; $decNow = Get-DecisionDigest $now

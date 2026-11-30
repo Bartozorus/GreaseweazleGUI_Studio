@@ -277,8 +277,6 @@ $script:I18n["SUPPORT SAIN  -  {0}/{1} pistes propres (erreurs, trous, stabilit�
 $script:I18n['   MIEUX (v)'] = '   BETTER (v)'
 $script:I18n['   MOINS BIEN (^)'] = '   WORSE (^)'
 $script:I18n["   |   référence {0}"] = "   |   reference {0}"
-$script:I18n["Qualité de lecture : score {0} - {1}{2}{3}   |   meilleur {4}"] = "Read quality: score {0} - {1}{2}{3}   |   best {4}"
-$script:I18n["Mesure : score moyen {0} ({1}){2}"] = "Measurement: average score {0} ({1}){2}"
 $script:I18n['Aucune piste analysable'] = 'No analysable track'
 $script:I18n['Signature IPF absente'] = 'IPF signature missing'
 $script:I18n['Aucune piste formatée dans l''IPF'] = 'No formatted track in the IPF'
@@ -435,7 +433,6 @@ $script:I18n['Contrôle après écriture : aucune piste mesurée.'] = 'Post-writ
 $script:I18n["Plus de la moitié des pistes sont faibles ({0}/{1}) : format non MFM, disquette inadaptée ou lecteur en défaut. Aucune réécriture automatique."] = "More than half of the tracks are weak ({0}/{1}): non-MFM format, unsuitable disk or faulty drive. No automatic rewrite."
 $script:I18n["Réécriture des pistes faibles, passe {0}/{1} : {2}"] = "Rewriting weak tracks, pass {0}/{1}: {2}"
 $script:I18n[" (réécrite x{0})"] = " (rewritten x{0})"
-$script:I18n["Contrôle après écriture : score moyen {0} ({1}) sur {2} piste(s) lisible(s)"] = "Post-write check: average score {0} ({1}) over {2} readable track(s)"
 $script:I18n['CONTRÔLE APRÈS ÉCRITURE : aucune piste mesurée.'] = 'POST-WRITE CHECK: no track measured.'
 $script:I18n[", après réécriture de {0} piste(s) en {1} passe(s)"] = ", after rewriting {0} track(s) in {1} pass(es)"
 $script:I18n["CONTRÔLE APRÈS ÉCRITURE : {0}/{1} pistes faibles, réécriture automatique non lancée (plus de la moitié des pistes)  ->  vérifier le format, la disquette et le lecteur"] = "POST-WRITE CHECK: {0}/{1} weak tracks, automatic rewrite not started (more than half of the tracks)  ->  check the format, the disk and the drive"
@@ -1787,7 +1784,6 @@ $script:I18n['haute densité ({0}), sans calibration rapide'] = 'high density ({
 $script:I18n['Restauration : la disquette de destination sera mesurée après la calibration si celle-ci est faite sur une disquette sacrifiée ; faite sur la destination elle-même, la calibration complète en tient lieu.'] = 'Restore: the destination disk will be measured after the calibration if it is made on a sacrificial disk; made on the destination itself, the full calibration takes its place.'
 $script:I18n['Restauration : niveau et forme mesurés sur la disquette de destination (calibration rapide), la calibration du lecteur n''est pas refaite.'] = 'Restore: level and shape measured on the destination disk (quick calibration), the drive calibration is not redone.'
 # 12.8 (lot 3) : carte de resultat de l onglet Qualite (variante A, A2 § 3.5), etats de l affichage
-$script:I18n['score · plus bas = mieux'] = 'score · lower = better'
 $script:I18n['Aucune mesure'] = 'No measurement'
 $script:I18n['Insérez une disquette, puis cliquez sur « MESURER LA DISQUETTE ».'] = 'Insert a disk, then click "MEASURE THE DISK".'
 $script:I18n['État du support : après la mesure'] = 'Media condition: after the measurement'
@@ -1809,8 +1805,6 @@ $script:I18n['Disquette écrite depuis la mesure'] = 'Disk written since the mea
 $script:I18n['Mieux que la mesure précédente ({0})'] = 'Better than the previous measurement ({0})'
 $script:I18n['Moins bien que la mesure précédente ({0})'] = 'Worse than the previous measurement ({0})'
 $script:I18n['Stable'] = 'Stable'
-$script:I18n['meilleur {0} · réf. {1}'] = 'best {0} · ref. {1}'
-$script:I18n['meilleur {0}'] = 'best {0}'
 $script:I18n['sur {0} piste(s) lisible(s), {1} illisible(s) non comptée(s)'] = 'over {0} readable track(s), {1} unreadable not counted'
 $script:I18n['{0} piste(s) illisible(s) non comptée(s)'] = '{0} unreadable track(s) not counted'
 $script:I18n['Contrôle après écriture : sur {0} piste(s) lisible(s)'] = 'Post-write check: over {0} readable track(s)'

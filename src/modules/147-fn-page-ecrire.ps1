@@ -486,7 +486,7 @@ function Format-WrDuration([TimeSpan]$d) {
 }
 
 function Get-WrScoreWord([int]$lvl) {
-    # Qualite de lecture d un score moyen (niveaux de Get-AlLevel, 190), accordee a « qualite »
+    # Qualite de lecture d un score (niveaux de Get-AlLevel, 190 ; 12.12 : celui de la pire piste), accordee a « qualite »
     switch ($lvl) { 0 { return (T 'excellente') } 1 { return (T 'bonne') } 2 { return (T 'moyenne') } default { return (T 'mauvaise') } }
 }
 
@@ -542,7 +542,15 @@ function Get-WrResult($run) {
         # rc10 : ecriture a refaire : score des pistes lisibles, sans qualificatif (« bonne » laissait croire le resultat
         # acceptable)
         $qc = (T 'Qualité de lecture'); $qi = 'text'
-        if ($r.Kind -eq 'redo' -and $null -ne $chk.Score) { $qc = (T 'Qualité des pistes lisibles'); $q = "$($chk.Score)"; $qi = 'muted' }
+        # 12.12 (demande de l utilisateur du 30/11/2026) : score de la pire piste lisible, sa piste dans le titre de la case,
+        # encre de son niveau quand il est moyen ou mauvais
+        if ($chk.Worst -and $null -ne $chk.Score) {
+            $qc = (T 'Qualité, pire piste {0}') -f "$($chk.Worst)"
+            $qi = $(if ([int]$chk.ScoreLvl -ge 3) { 'err' } elseif ([int]$chk.ScoreLvl -eq 2) { 'warn' } else { 'text' })
+        }
+        if ($r.Kind -eq 'redo' -and $null -ne $chk.Score) {
+            $qc = $(if ($chk.Worst) { (T 'Pire piste lisible, {0}') -f "$($chk.Worst)" } else { (T 'Qualité des pistes lisibles') }); $q = "$($chk.Score)"; $qi = 'muted'
+        }
         $r.Tiles = @(@{ Cap = (T 'Pistes saines'); Val = ((T '{0} sur {1}') -f "$ok", "$n"); Ink = $(if ($ok -ge $n -and $n -gt 0) { 'ok' } else { 'err' }) },
                      @{ Cap = $qc; Val = $q; Ink = $qi },
                      @{ Cap = (T 'Pistes réécrites'); Val = "$([int]$chk.Rewrites)"; Ink = 'text' },

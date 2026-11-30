@@ -155,6 +155,17 @@ $r1['rapide interrompue'] = ($rf.Kind -ceq 'fail' -and $rf.Title -ceq 'Écriture
 $script:WriteProgLast = $null
 $rn = Get-WrResult (New-PeRun)
 $r1['bilan d une ecriture precedente ignore, fin de barre absente : interrompue'] = ($rn.Kind -ceq 'fail')
+# 12.12 finale (demande de l utilisateur du 30/11/2026) : score de la pire piste, sa piste dans le titre de la case, encre
+# de son niveau (moyen : orange, mauvais : rouge) ; ecriture a refaire : pire piste lisible, sans qualificatif
+$script:LastCheck = New-PeCheck 0; $script:LastCheck.Worst = '79.1'; $script:LastCheck.Score = 255; $script:LastCheck.ScoreLvl = 2
+$rq2 = Get-WrResult (New-PeRun)
+$script:LastCheck.ScoreLvl = 3; $script:LastCheck.Score = 420; $rq3 = Get-WrResult (New-PeRun)
+$script:LastCheck.ScoreLvl = 1; $script:LastCheck.Score = 150; $rq1 = Get-WrResult (New-PeRun)
+$script:LastCheck = New-PeCheck 3 157; $script:LastCheck.Worst = '79.1'; $script:LastCheck.Score = 255; $script:LastCheck.ScoreLvl = 2
+$rqr = Get-WrResult (New-PeRun)
+$r1['qualite : pire piste'] = ($rq2.Tiles[1].Cap -ceq 'Qualité, pire piste 79.1' -and $rq2.Tiles[1].Val -ceq '255 · moyenne' -and $rq2.Tiles[1].Ink -ceq 'warn' -and $rq3.Tiles[1].Val -ceq '420 · mauvaise' -and $rq3.Tiles[1].Ink -ceq 'err' -and $rq1.Tiles[1].Val -ceq '150 · bonne' -and $rq1.Tiles[1].Ink -ceq 'text')
+$r1['a refaire : pire piste lisible'] = ($rqr.Kind -ceq 'redo' -and $rqr.Tiles[1].Cap -ceq 'Pire piste lisible, 79.1' -and $rqr.Tiles[1].Val -ceq '255' -and $rqr.Tiles[1].Ink -ceq 'muted')
+$script:LastCheck = $prev
 $r1Bad = @($r1.Keys | Where-Object { -not $r1[$_] })
 Chk 'R1' ($r1Bad.Count -eq 0) "ecran de fin : $(@($r1.Keys) -join ' ; ') ; ecarts : $(if ($r1Bad.Count) { $r1Bad -join ', ' } else { 'aucun' })"
 $f1 = [ordered]@{ '48 s' = ((Format-WrDuration ([TimeSpan]::FromSeconds(48))) -ceq '48 s'); '5 min 08 s' = ((Format-WrDuration ([TimeSpan]::FromSeconds(308))) -ceq '5 min 08 s'); '1 h 02 min' = ((Format-WrDuration ([TimeSpan]::FromSeconds(3725))) -ceq '1 h 02 min') }
@@ -338,7 +349,7 @@ $tabs.SelectedTab = $tabW; Enter-CheckTab; Exit-CheckTab
 $b1['arret : retour a l onglet d avant'] = ($tabs.SelectedTab -eq $tabW)
 $cwc = [string]$all['Complete-WriteCheck'].Extent.Text; $swc = [string]$all['Stop-WriteCheck'].Extent.Text
 $b1['Complete-WriteCheck : -Stay ; Stop-WriteCheck : retour'] = ($cwc.Contains('Exit-CheckTab -Stay') -and -not $swc.Contains('Exit-CheckTab -Stay') -and $swc.Contains('Exit-CheckTab'))
-$b1['bilan pour l ecran de fin'] = ($cwc.Contains('Healthy = [math]::Max(0, $nOk - $weak.Count)') -and $cwc.Contains('Map = (Get-CheckTrackMap $rep)') -and ([string]$all['Show-WriteCheckTable'].Extent.Text).Contains('$script:LastCheckScore = @{ Score = $res.Score; Lvl = $res.Lvl }'))
+$b1['bilan pour l ecran de fin'] = ($cwc.Contains('Healthy = [math]::Max(0, $nOk - $weak.Count)') -and $cwc.Contains('Map = (Get-CheckTrackMap $rep)') -and ([string]$all['Show-WriteCheckTable'].Extent.Text).Contains('$script:LastCheckScore = @{ Score = $res.Score; Lvl = $res.Lvl; Worst = $res.Worst; Avg = $res.Avg }') -and $cwc.Contains('Worst = $(if ($sc) { [string]$sc.Worst } else { '''' })'))   # 12.12 finale : piste du score
 $b1Bad = @($b1.Keys | Where-Object { -not $b1[$_] })
 Chk 'B1' ($b1Bad.Count -eq 0) "lot B : $(@($b1.Keys) -join ' ; ') ; ecarts : $(if ($b1Bad.Count) { $b1Bad -join ', ' } else { 'aucun' })"
 # Complete-WriteProgress reelle : issue de la barre gardee

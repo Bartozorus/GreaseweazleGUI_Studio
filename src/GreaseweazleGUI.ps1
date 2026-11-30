@@ -336,8 +336,6 @@ $script:I18n["SUPPORT SAIN  -  {0}/{1} pistes propres (erreurs, trous, stabilit�
 $script:I18n['   MIEUX (v)'] = '   BETTER (v)'
 $script:I18n['   MOINS BIEN (^)'] = '   WORSE (^)'
 $script:I18n["   |   référence {0}"] = "   |   reference {0}"
-$script:I18n["Qualité de lecture : score {0} - {1}{2}{3}   |   meilleur {4}"] = "Read quality: score {0} - {1}{2}{3}   |   best {4}"
-$script:I18n["Mesure : score moyen {0} ({1}){2}"] = "Measurement: average score {0} ({1}){2}"
 $script:I18n['Aucune piste analysable'] = 'No analysable track'
 $script:I18n['Signature IPF absente'] = 'IPF signature missing'
 $script:I18n['Aucune piste formatée dans l''IPF'] = 'No formatted track in the IPF'
@@ -494,7 +492,6 @@ $script:I18n['Contrôle après écriture : aucune piste mesurée.'] = 'Post-writ
 $script:I18n["Plus de la moitié des pistes sont faibles ({0}/{1}) : format non MFM, disquette inadaptée ou lecteur en défaut. Aucune réécriture automatique."] = "More than half of the tracks are weak ({0}/{1}): non-MFM format, unsuitable disk or faulty drive. No automatic rewrite."
 $script:I18n["Réécriture des pistes faibles, passe {0}/{1} : {2}"] = "Rewriting weak tracks, pass {0}/{1}: {2}"
 $script:I18n[" (réécrite x{0})"] = " (rewritten x{0})"
-$script:I18n["Contrôle après écriture : score moyen {0} ({1}) sur {2} piste(s) lisible(s)"] = "Post-write check: average score {0} ({1}) over {2} readable track(s)"
 $script:I18n['CONTRÔLE APRÈS ÉCRITURE : aucune piste mesurée.'] = 'POST-WRITE CHECK: no track measured.'
 $script:I18n[", après réécriture de {0} piste(s) en {1} passe(s)"] = ", after rewriting {0} track(s) in {1} pass(es)"
 $script:I18n["CONTRÔLE APRÈS ÉCRITURE : {0}/{1} pistes faibles, réécriture automatique non lancée (plus de la moitié des pistes)  ->  vérifier le format, la disquette et le lecteur"] = "POST-WRITE CHECK: {0}/{1} weak tracks, automatic rewrite not started (more than half of the tracks)  ->  check the format, the disk and the drive"
@@ -1846,7 +1843,6 @@ $script:I18n['haute densité ({0}), sans calibration rapide'] = 'high density ({
 $script:I18n['Restauration : la disquette de destination sera mesurée après la calibration si celle-ci est faite sur une disquette sacrifiée ; faite sur la destination elle-même, la calibration complète en tient lieu.'] = 'Restore: the destination disk will be measured after the calibration if it is made on a sacrificial disk; made on the destination itself, the full calibration takes its place.'
 $script:I18n['Restauration : niveau et forme mesurés sur la disquette de destination (calibration rapide), la calibration du lecteur n''est pas refaite.'] = 'Restore: level and shape measured on the destination disk (quick calibration), the drive calibration is not redone.'
 # 12.8 (lot 3) : carte de resultat de l onglet Qualite (variante A, A2 § 3.5), etats de l affichage
-$script:I18n['score · plus bas = mieux'] = 'score · lower = better'
 $script:I18n['Aucune mesure'] = 'No measurement'
 $script:I18n['Insérez une disquette, puis cliquez sur « MESURER LA DISQUETTE ».'] = 'Insert a disk, then click "MEASURE THE DISK".'
 $script:I18n['État du support : après la mesure'] = 'Media condition: after the measurement'
@@ -1868,8 +1864,6 @@ $script:I18n['Disquette écrite depuis la mesure'] = 'Disk written since the mea
 $script:I18n['Mieux que la mesure précédente ({0})'] = 'Better than the previous measurement ({0})'
 $script:I18n['Moins bien que la mesure précédente ({0})'] = 'Worse than the previous measurement ({0})'
 $script:I18n['Stable'] = 'Stable'
-$script:I18n['meilleur {0} · réf. {1}'] = 'best {0} · ref. {1}'
-$script:I18n['meilleur {0}'] = 'best {0}'
 $script:I18n['sur {0} piste(s) lisible(s), {1} illisible(s) non comptée(s)'] = 'over {0} readable track(s), {1} unreadable not counted'
 $script:I18n['{0} piste(s) illisible(s) non comptée(s)'] = '{0} unreadable track(s) not counted'
 $script:I18n['Contrôle après écriture : sur {0} piste(s) lisible(s)'] = 'Post-write check: over {0} readable track(s)'
@@ -2451,6 +2445,20 @@ $script:I18n['COPIE À REFAIRE'] = 'COPY TO REDO'
 $script:I18n['Juger pour le lecteur cible'] = 'Judge for the target drive'
 $script:I18n["Juge la mesure pour une lecture par le lecteur {0}, lecteur cible des écritures du lecteur {1} (« La disquette sera lue par », page « Écrire ») : l'asymétrie relue est comparée à celle qu'une écriture lente de l'application pour le lecteur {0} montrerait au lecteur {1}, sans mesure de la disquette (facteur de la marque choisie dans la page « Écrire », sinon 1), et les pistes saines où le lecteur {1} compte des erreurs sont signalées. Le facteur de la disquette mesurée n'étant pas connu, la lecture par le lecteur {0} n'est pas prédite."] = 'Judges the measurement for reading by drive {0}, target drive of the writes of drive {1} ("The disk will be read by", Write page): the asymmetry read back is compared with the one a slow write by the application for drive {0} would show drive {1}, without measuring the disk (factor of the brand chosen on the Write page, otherwise 1), and healthy tracks where drive {1} counts errors are reported. As the factor of the measured disk is not known, reading by drive {0} is not predicted.'
 $script:I18n['Décochée : mesure jugée pour le lecteur {0} lui-même. Inactive en mode réglage du lecteur. Prise en compte à la prochaine mesure.'] = 'Unchecked: measurement judged for drive {0} itself. Inactive in drive adjustment mode. Applies to the next measurement.'
+$script:I18n['pire piste {0}'] = 'worst track {0}'
+$script:I18n['toutes les pistes au niveau {0}'] = 'all tracks at level {0}'
+$script:I18n['{0} piste(s) au niveau {1} sur {2}'] = '{0} track(s) at level {1} out of {2}'
+$script:I18n['Qualité de lecture : score {0} - {1}, {2} ; {3}   |   score moyen {4}{5}{6}   |   meilleure moyenne {7}'] = 'Read quality: score {0} - {1}, {2}; {3}   |   average score {4}{5}{6}   |   best average {7}'
+$script:I18n['Mesure : score {0} ({1}), {2} ; {3} ; score moyen {4}{5}'] = 'Measurement: score {0} ({1}), {2}; {3}; average score {4}{5}'
+$script:I18n['Contrôle après écriture : score {0} ({1}), {2} ; {3} ; score moyen {4} sur {5} piste(s) lisible(s)'] = 'Post-write check: score {0} ({1}), {2}; {3}; average score {4} over {5} readable track(s)'
+$script:I18n['pire piste · plus bas = mieux'] = 'worst track · lower = better'
+$script:I18n['score moyen {0}'] = 'average score {0}'
+$script:I18n['score moyen {0} (réf. {1})'] = 'average score {0} (ref. {1})'
+$script:I18n['meilleure moyenne {0}'] = 'best average {0}'
+$script:I18n['Le score affiché est celui de la pire piste lisible : une seule piste faible suffit à rendre une disquette douteuse. Le score moyen sert aux comparaisons (réglage du lecteur, mesure précédente, référence).'] = 'The score shown is that of the worst readable track: a single weak track is enough to make a disk doubtful. The average score is used for comparisons (drive adjustment, previous measurement, reference).'
+$script:I18n['Qualité, pire piste {0}'] = 'Quality, worst track {0}'
+$script:I18n['Pire piste lisible, {0}'] = 'Worst readable track, {0}'
+$script:I18n['sur {0} piste(s) lisible(s)'] = 'over {0} readable track(s)'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -5744,9 +5752,9 @@ function Get-LogColor([string]$line) {
     # 12.10 (lot 1, I-5) : verdict neutre du controle (pistes encore faibles apres reecriture) rouge par son propre motif,
     # sans « support fatigue » ; libelles neutres « non distingues » (plafond, besoin, courbe adaptee) en orange, comme
     # les libelles « probablement fatigue » qu ils remplacent
-    if ($line -match '^(Mesure : SUPPORT SAIN|Measurement: MEDIA HEALTHY)\b|^(Mesure : score moyen|Measurement: average score) \d+ \((EXCELLENT|BON|GOOD)\)|^(CONTRÔLE APRÈS ÉCRITURE : \d+/\d+ pistes saines|POST-WRITE CHECK: \d+/\d+ healthy tracks)') { return $script:LogColors.ok }
-    if ($line -match '^(Mesure : SUPPORT À SURVEILLER|Measurement: MEDIA TO WATCH)\b|^(Mesure : score moyen|Measurement: average score) \d+ \((MOYEN|AVERAGE)\)') { return $script:LogColors.warn }
-    if ($line -match '^(Mesure : SUPPORT CRITIQUE|Measurement: MEDIA CRITICAL)\b|^(Mesure : score moyen|Measurement: average score) \d+ \((MAUVAIS|POOR)\)') { return $script:LogColors.err }
+    if ($line -match '^(Mesure : SUPPORT SAIN|Measurement: MEDIA HEALTHY)\b|^(Mesure : score(?: moyen)?|Measurement: (?:average )?score) \d+ \((EXCELLENT|BON|GOOD)\)|^(CONTRÔLE APRÈS ÉCRITURE : \d+/\d+ pistes saines|POST-WRITE CHECK: \d+/\d+ healthy tracks)') { return $script:LogColors.ok }
+    if ($line -match '^(Mesure : SUPPORT À SURVEILLER|Measurement: MEDIA TO WATCH)\b|^(Mesure : score(?: moyen)?|Measurement: (?:average )?score) \d+ \((MOYEN|AVERAGE)\)') { return $script:LogColors.warn }
+    if ($line -match '^(Mesure : SUPPORT CRITIQUE|Measurement: MEDIA CRITICAL)\b|^(Mesure : score(?: moyen)?|Measurement: (?:average )?score) \d+ \((MAUVAIS|POOR)\)') { return $script:LogColors.err }
     if ($line -match 'FATAL|ERREUR|ERROR|ECHEC|ÉCHEC|FAILED|Command Failed|Write ?Protect|CRITIQUE|CRITICAL|ILLISIBLE|UNREADABLE|introuvable|not found|code retour : [1-9]|exit code: [1-9]|support fatigué|worn media|encore faible\(s\) après|still weak after|réécriture automatique non lancée|automatic rewrite not started|RESTAURATION ÉCHOUÉE|RESTORE FAILED') { return $script:LogColors.err }
     if ($line -match 'Verify Failure|Retry #|nécessité de nouveaux essais|needed retries|À SURVEILLER|TO WATCH|marginal|DIFF[EÉ]RENT|Interrompu|Interrupted|aborted|non applicable|not applicable|réécriture automatique désactivée|automatic rewrite disabled|Aucune réécriture automatique|No automatic rewrite|non convergée|not converged|NON CONVERGÉE|NOT CONVERGED|Valeurs peu fiables|Unreliable values|Écart à la courbe|Deviation from the curve|Giving up|zone instable|unstable zone|non jugée|not judged|probablement fatigué|probably worn|non distingués|not distinguished') { return $script:LogColors.warn }
     if ($line -match 'All tracks verified|code retour : 0|exit code: 0|SAIN|HEALTHY|IDENTIQUE|IDENTICAL|EXCELLENT|aucune piste n|no track needed|RESTAURATION RÉUSSIE|RESTORE SUCCEEDED') { return $script:LogColors.ok }
@@ -16171,7 +16179,7 @@ function Format-WrDuration([TimeSpan]$d) {
 }
 
 function Get-WrScoreWord([int]$lvl) {
-    # Qualite de lecture d un score moyen (niveaux de Get-AlLevel, 190), accordee a « qualite »
+    # Qualite de lecture d un score (niveaux de Get-AlLevel, 190 ; 12.12 : celui de la pire piste), accordee a « qualite »
     switch ($lvl) { 0 { return (T 'excellente') } 1 { return (T 'bonne') } 2 { return (T 'moyenne') } default { return (T 'mauvaise') } }
 }
 
@@ -16227,7 +16235,15 @@ function Get-WrResult($run) {
         # rc10 : ecriture a refaire : score des pistes lisibles, sans qualificatif (« bonne » laissait croire le resultat
         # acceptable)
         $qc = (T 'Qualité de lecture'); $qi = 'text'
-        if ($r.Kind -eq 'redo' -and $null -ne $chk.Score) { $qc = (T 'Qualité des pistes lisibles'); $q = "$($chk.Score)"; $qi = 'muted' }
+        # 12.12 (demande de l utilisateur du 30/11/2026) : score de la pire piste lisible, sa piste dans le titre de la case,
+        # encre de son niveau quand il est moyen ou mauvais
+        if ($chk.Worst -and $null -ne $chk.Score) {
+            $qc = (T 'Qualité, pire piste {0}') -f "$($chk.Worst)"
+            $qi = $(if ([int]$chk.ScoreLvl -ge 3) { 'err' } elseif ([int]$chk.ScoreLvl -eq 2) { 'warn' } else { 'text' })
+        }
+        if ($r.Kind -eq 'redo' -and $null -ne $chk.Score) {
+            $qc = $(if ($chk.Worst) { (T 'Pire piste lisible, {0}') -f "$($chk.Worst)" } else { (T 'Qualité des pistes lisibles') }); $q = "$($chk.Score)"; $qi = 'muted'
+        }
         $r.Tiles = @(@{ Cap = (T 'Pistes saines'); Val = ((T '{0} sur {1}') -f "$ok", "$n"); Ink = $(if ($ok -ge $n -and $n -gt 0) { 'ok' } else { 'err' }) },
                      @{ Cap = $qc; Val = $q; Ink = $qi },
                      @{ Cap = (T 'Pistes réécrites'); Val = "$([int]$chk.Rewrites)"; Ink = 'text' },
@@ -18643,7 +18659,7 @@ function Show-WriteCheckTable($rep) {
         foreach ($k in $keys) { $e = Get-RepAsymExcess $rep $k; if ($null -ne $e) { Set-TrackAsymExpected $rep.State[$k] $e (Get-RepAsymGain $rep $k); if ($rep.State[$k] -and $null -ne $rep.State[$k].AsymExp) { $rep.State[$k].AsymHead = [string](@($k -split '\.')[1]) } } }
         $asymFor = @{ Target = [string]$rep.Target; Src = [string]$rep.TargetSrc }
     }
-    $last = @{}; $total = 0.0; $count = 0; $nBad = 0
+    $last = @{}; $total = 0.0; $count = 0; $nBad = 0; $scItems = @()   # 12.12 : scores des pistes lisibles (Get-ScoreVerdict, 190)
     # 12.8 (lot 3b) : icone d etat de 16 px devant le texte de la colonne Etat
     # rc9 : plus large quand une piste porte un etat du contenu (Set-ContentVerdicts), dit a la suite de son etat
     $lvAl.Columns[1].Width = $(if (@($rep.State.Values | Where-Object { $_.Content }).Count -gt 0) { 372 } elseif (@($rep.State.Values | Where-Object { $_.Weak }).Count -gt 0) { 302 } else { 222 })
@@ -18666,7 +18682,7 @@ function Show-WriteCheckTable($rep) {
             [void]$lvAl.Items.Add($row)
             if ($m.Bad) { $last[$k] = @{ Score = 9999; Jitter = 0; Asym = 0; Err = 0; Stab = 0; Cell = 0 }; $nBad++; continue }
             $last[$k] = @{ Score = $m.Score; Jitter = $m.J; Asym = $m.Asym; Err = $m.Ooc; Stab = $m.Stab; Cell = $m.Cell }
-            $total += $m.Score; $count++
+            $total += $m.Score; $count++; $scItems += @{ Key = [string]$k; Score = $m.Score; Weak = [bool]$m.Weak }
         }
     } finally { $lvAl.EndUpdate() }
     Set-AlNumColumnWidths                                 # 12.11 (version finale) : colonnes des nombres a leur plus longue case (195)
@@ -18685,16 +18701,19 @@ function Show-WriteCheckTable($rep) {
     $script:AlignLastInfo = New-AlignLastInfo $last ([string]$cmbDrive.Text)   # 12.11 rc3 (R7) : lecteur qui a relu (liste du bandeau inactive pendant le controle)
     # 12.8 (lot 3) : resultat du controle sur la carte de l onglet Qualite ; son etat (COPIE SAINE, pistes faibles) suit
     # dans Complete-WriteCheck (Set-QualityCheckState)
-    $res = @{ Kind = 'check'; Score = $null; Lvl = 3; Count = $count; Bad = $nBad; Health = -1; CheckLvl = -1; Weak = 0; HealthText = ''; HealthSub = '' }
-    $script:LastCheckScore = $null                        # 12.12 rc9 : score moyen gardee pour le bilan (Complete-WriteCheck)
+    $res = @{ Kind = 'check'; Score = $null; Lvl = 3; Count = $count; Bad = $nBad; Health = -1; CheckLvl = -1; Weak = 0; HealthText = ''; HealthSub = ''; Avg = $null; Worst = ''; WorstWeak = $false; NAt = $null }
+    $script:LastCheckScore = $null                        # 12.12 rc9 : score gardee pour le bilan (Complete-WriteCheck)
     if ($count -gt 0) {
-        $avg = [math]::Round($total / $count, 0); $lvl = Get-AlLevel 'score' $avg
-        $res.Score = $avg; $res.Lvl = $lvl
-        $res.ScoreText = ((T "Contrôle après écriture : score moyen {0} ({1}) sur {2} piste(s) lisible(s)") -f "$avg", "$($script:AlNames[$lvl])", "$count")
+        # 12.12 (demande de l utilisateur du 30/11/2026) : score et niveau de la pire piste lisible (Get-ScoreVerdict,
+        # 190), score moyen a la suite
+        $sv = Get-ScoreVerdict $scItems
+        $avg = [math]::Round($total / $count, 0)
+        $res.Score = $sv.Score; $res.Lvl = $sv.Lvl; $res.Avg = $avg; $res.Worst = $sv.Key; $res.WorstWeak = $sv.Weak; $res.NAt = $sv.NAt
+        $res.ScoreText = ((T "Contrôle après écriture : score {0} ({1}), {2} ; {3} ; score moyen {4} sur {5} piste(s) lisible(s)") -f "$($sv.Score)", "$($script:AlNames[$sv.Lvl])", (Get-ScoreWorstLabel $sv.Key $sv.Weak -Long), (Get-ScoreCountText $sv.NAt $sv.N $sv.Lvl), "$avg", "$count")
     } else {
         $res.ScoreText = (T 'Aucune piste analysable')
     }
-    if ($null -ne $res.Score) { $script:LastCheckScore = @{ Score = $res.Score; Lvl = $res.Lvl } }
+    if ($null -ne $res.Score) { $script:LastCheckScore = @{ Score = $res.Score; Lvl = $res.Lvl; Worst = $res.Worst; Avg = $res.Avg } }
     # 12.11 : resume de l asymetrie des pistes lisibles (Get-AsymSummary : signe commun, part du score moyen) : infobulle
     # de la carte et journal ; l en-tete de l export le recalcule sur les lignes du tableau, meme fonction
     # 12.11 rc4 (R10) : ecriture pour un lecteur cible avec asymetrie attendue : phrase du jugement de l ecart (-For)
@@ -18798,12 +18817,13 @@ function Complete-WriteCheck([switch]$GwError) {
     # avec l icone d etat (niveau 0 : h0, 2 : h1, 3 : h2) et son encre
     Set-QualityCheckState $lvl $txt $short $weak.Count
     Set-WCalVerdict $txt $(if ($lvl -le 0) { 'h0' } elseif ($lvl -le 2) { 'h1' } else { 'h2' })
-    # 12.12 rc9 : pistes saines, score moyen (Show-WriteCheckTable) et etat de chaque piste (Get-CheckTrackMap), pour
+    # 12.12 rc9 : pistes saines, score (Show-WriteCheckTable ; finale : celui de la pire piste, et sa piste) et etat de chaque piste (Get-CheckTrackMap), pour
     # l ecran de fin de la page « Ecrire » (147). rc10 : pistes saines = pistes comptees moins les pistes encore faibles
     # (la rc9 ne les retirait pas : « 160 sur 160 » sous un verdict « a refaire »)
     $sc = $script:LastCheckScore
     $script:LastCheck = @{ Ok = ($lvl -eq 0); Level = $lvl; Text = $txt; Short = $short; Weak = $weak; Measured = $n; Rounds = $rep.Round; Rewrites = $nRew; GwError = [bool]$GwError
-                           Healthy = [math]::Max(0, $nOk - $weak.Count); Score = $(if ($sc) { $sc.Score } else { $null }); ScoreLvl = $(if ($sc) { [int]$sc.Lvl } else { 3 }); Map = (Get-CheckTrackMap $rep) }
+                           Healthy = [math]::Max(0, $nOk - $weak.Count); Score = $(if ($sc) { $sc.Score } else { $null }); ScoreLvl = $(if ($sc) { [int]$sc.Lvl } else { 3 }); Map = (Get-CheckTrackMap $rep)
+                           Worst = $(if ($sc) { [string]$sc.Worst } else { '' }) }
     if ($script:Restore) {
         if ($GwError) { Stop-Restore (T 'erreur gw pendant le contrôle des pistes') } else { Invoke-RestoreNext }
         return
@@ -21312,6 +21332,41 @@ function Get-AlLevel([string]$kind, [double]$v) {
     }
 }
 
+function Get-ScoreVerdict($items) {
+    # 12.12 (demande de l utilisateur du 30/11/2026 : « c'est le score le plus élevé qui définit si une disquette est
+    # viable ») : verdict d une mesure ou d un controle sur la piste lisible de plus haut score ; le score moyen reste la
+    # mesure des comparaisons (guide de reglage du lecteur, mesure precedente, meilleure moyenne, reference).
+    # $items : @{ Key ; Score ; Weak } des pistes lisibles, dans l ordre des pistes (ex aequo : la premiere). Retour :
+    # $null sans piste, sinon @{ Score (arrondi) ; Lvl (Get-AlLevel) ; Key ; Weak (zone instable) ; NAt (pistes de ce
+    # niveau) ; N ; Avg (score moyen arrondi, calcul de toujours) }
+    $w = $null; $n = 0; $tot = 0.0
+    foreach ($it in @($items)) {
+        if ($null -eq $it) { continue }
+        $n++; $tot += [double]$it.Score
+        if ($null -eq $w -or [double]$it.Score -gt [double]$w.Score) { $w = $it }
+    }
+    if ($n -eq 0) { return $null }
+    $s = [math]::Round([double]$w.Score, 0); $lvl = Get-AlLevel 'score' $s
+    $nat = 0
+    foreach ($it in @($items)) { if ($null -ne $it -and (Get-AlLevel 'score' ([math]::Round([double]$it.Score, 0))) -eq $lvl) { $nat++ } }
+    return @{ Score = $s; Lvl = $lvl; Key = [string]$w.Key; Weak = [bool]$w.Weak; NAt = $nat; N = $n; Avg = [math]::Round($tot / $n, 0) }
+}
+
+function Get-ScoreWorstLabel([string]$key, [bool]$weak, [switch]$Long) {
+    # 12.12 : piste du score affiche (Get-ScoreVerdict) : « piste 79.1 » sur la carte, « pire piste 79.1 » au journal,
+    # dans l infobulle et l export ; marquee quand sa zone est instable (protection ou defaut du support)
+    if (-not $key) { return '' }
+    $t = $(if ($Long) { (T 'pire piste {0}') -f $key } else { (T 'piste {0}') -f $key })
+    if ($weak) { $t += (T ' (zone instable)') }
+    return $t
+}
+
+function Get-ScoreCountText([int]$nat, [int]$n, [int]$lvl) {
+    # 12.12 : nombre de pistes au niveau de la pire : une piste isolee ou toute une zone
+    if ($n -gt 0 -and $nat -ge $n) { return ((T 'toutes les pistes au niveau {0}') -f (Get-AlName $lvl)) }
+    return ((T '{0} piste(s) au niveau {1} sur {2}') -f "$nat", (Get-AlName $lvl), "$n")
+}
+
 function Update-AlignGuide([double]$avg) {
     if ($null -eq $script:AlPos) { $lblAlPos.Text = ''; return }
     $pos = [int]$script:AlPos
@@ -22030,7 +22085,7 @@ function Invoke-AlignAnalysis {
     if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T 'analyse du flux de la mesure') $swAl.Elapsed.TotalMilliseconds }
 
     $last = @{}; $watch = @(); $crit = @(); $weakL = @(); $critK = @(); $nBad = 0
-    $res = @{ Kind = 'measure'; Score = $null; Lvl = 3; Count = 0; Bad = 0; Health = 0; NTracks = 0; WatchKeys = @(); CritKeys = @()
+    $res = @{ Kind = 'measure'; Score = $null; Lvl = 3; Count = 0; Bad = 0; Health = 0; NTracks = 0; WatchKeys = @(); CritKeys = @(); Avg = $null; Worst = ''; WorstWeak = $false; NAt = $null
               HealthText = ''; ScoreText = ''; Prev = $null; Best = $null; RefAvg = $null; AsymText = '' }
     # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : metriques de toutes les pistes d abord ($amk, cle
     # 'cylindre.tete' : aussi pour le recalage, 172), d ou la famille de la disquette ; mesure jugee pour le lecteur cible
@@ -22048,6 +22103,7 @@ function Invoke-AlignAnalysis {
     try {
         $lvAl.Items.Clear()
         $total = 0.0; $count = 0; $zo = 0; $zt = 0; $zf = 0; $fb = @(); $so = 0; $sot = 0; $sov = @()   # 12.10 (S13) : so / sot / sov
+        $scItems = @()                                # 12.12 : scores des pistes lisibles, verdict sur la pire (Get-ScoreVerdict)
         $ams = New-Object System.Collections.Generic.List[object]     # 12.11 : metriques des pistes, pour le resume de l asymetrie
         foreach ($tn in ($tracks.Keys | Sort-Object)) {
             $st = $tracks[$tn]; $cyl = [math]::Floor($tn / 2); $hd = $tn % 2; $key = "$cyl.$hd"
@@ -22079,7 +22135,7 @@ function Invoke-AlignAnalysis {
                 $delta = ('{0:+0;-0;0} %' -f $pct); $deltaLvl = Get-AlLevel 'delta' $pct
             }
             $row = New-AlignRow $lab $m '' $delta $deltaLvl; if ($nExp -gt 0) { $row = Add-AlExpCells $row $m }; [void]$lvAl.Items.Add($row)
-            $total += $sc; $count++
+            $total += $sc; $count++; $scItems += @{ Key = $lab; Score = $sc; Weak = [bool]$m.Weak }
         }
         $script:AlignLast = $last
         $script:AlignLastInfo = New-AlignLastInfo $last $(if ($script:QualView.Drive) { [string]$script:QualView.Drive } else { [string]$cmbDrive.Text })   # 12.11 rc3 (R7) : lecteur au lancement de la mesure (Start-AlignCycle)
@@ -22135,8 +22191,11 @@ function Invoke-AlignAnalysis {
         $clu = @(Get-UnstableClusters $weakL)
         if ($clu.Count -gt 0) { Append-Log ((T "Mesure : pistes instables sur des cylindres voisins d'une même face ({0}) : défaut du support probable (rayure, usure) plutôt qu'une protection.") -f "$($clu -join ', ')") }
 
-        # --- Verdict 2 : score de lecture
+        # --- Verdict 2 : score de lecture. 12.12 (demande de l utilisateur du 30/11/2026) : score et niveau de la pire
+        # piste lisible (Get-ScoreVerdict) ; le score moyen garde son role de comparaison : guide de reglage du lecteur,
+        # tendance, meilleure moyenne, reference
         if ($count -gt 0) {
+            $sv = Get-ScoreVerdict $scItems
             $avg = [math]::Round($total / $count, 0)
             if (-not $script:AlignBest.ContainsKey('_global') -or $avg -lt $script:AlignBest['_global']) { $script:AlignBest['_global'] = $avg }
             $trend = ''
@@ -22145,15 +22204,16 @@ function Invoke-AlignAnalysis {
             }
             $res.Prev = $script:AlignPrev
             $script:AlignPrev = $avg
-            $lvlAvg = Get-AlLevel 'score' $avg
             $refTxt = ''
             if ($script:AlignRef) {
                 $refScores = @($script:AlignRef.Values | ForEach-Object { $_.Score } | Where-Object { $_ -lt 9999 })
                 if ($refScores.Count -gt 0) { $refAvg = [math]::Round(($refScores | Measure-Object -Average).Average, 0); $refTxt = ((T "   |   référence {0}") -f "$refAvg"); $res.RefAvg = $refAvg }
             }
-            $res.Score = $avg; $res.Lvl = $lvlAvg; $res.Count = $count; $res.Best = $script:AlignBest['_global']
-            $res.ScoreText = ((T "Qualité de lecture : score {0} - {1}{2}{3}   |   meilleur {4}") -f "$avg", "$($script:AlNames[$lvlAvg])", "$trend", "$refTxt", "$($script:AlignBest['_global'])")
-            Append-Log ((T "Mesure : score moyen {0} ({1}){2}") -f "$avg", "$($script:AlNames[$lvlAvg])", "$trend")
+            $res.Score = $sv.Score; $res.Lvl = $sv.Lvl; $res.Avg = $avg; $res.Worst = $sv.Key; $res.WorstWeak = $sv.Weak; $res.NAt = $sv.NAt
+            $res.Count = $count; $res.Best = $script:AlignBest['_global']
+            $wl = Get-ScoreWorstLabel $sv.Key $sv.Weak -Long; $ct = Get-ScoreCountText $sv.NAt $sv.N $sv.Lvl
+            $res.ScoreText = ((T "Qualité de lecture : score {0} - {1}, {2} ; {3}   |   score moyen {4}{5}{6}   |   meilleure moyenne {7}") -f "$($sv.Score)", "$($script:AlNames[$sv.Lvl])", $wl, $ct, "$avg", "$trend", "$refTxt", "$($script:AlignBest['_global'])")
+            Append-Log ((T "Mesure : score {0} ({1}), {2} ; {3} ; score moyen {4}{5}") -f "$($sv.Score)", "$($script:AlNames[$sv.Lvl])", $wl, $ct, "$avg", "$trend")
             # 12.11 : phrase de l asymetrie ; mesure continue : a la premiere passe seulement, comme les lignes du raccord
             if ($res.AsymText -and (-not $script:AlignLoop -or [int]$script:QualView.Pass -le 1)) { Append-Log ((T "Mesure : {0}") -f $res.AsymText) }
             Update-AlignGuide $avg
@@ -22676,7 +22736,7 @@ function Get-QualityCardModel($v) {
     $th = $script:Theme; $wh = [System.Drawing.Color]::White
     $edge = [System.Drawing.Color]::FromArgb(205, 212, 224)
     $m = @{ Back = $wh; Bar = $edge; Icon = 'none'; Badge = ''; GreyIcon = $false; Score = [string][char]0x2013; ScoreInk = $th.Muted
-            Caption = (T 'score · plus bas = mieux'); CaptionInk = $th.Muted; Level = ''; LevelInk = $th.Muted; Line2 = ''; Line2Short = ''; Line2More = @()
+            Caption = (T 'pire piste · plus bas = mieux'); CaptionInk = $th.Muted; Level = ''; LevelInk = $th.Muted; Line2 = ''; Line2Short = ''; Line2More = @()
             Line2Ink = $th.Muted; Line3 = ''; Line3Short = ''; Line3More = @(); Line3Ink = $th.Muted; StateIcon = ''; State = ''; StateInk = $th.Muted; Sub = ''; SubShort = ''; SubInk = $th.Muted; Chip = ''; ChipBack = $th.Muted
             Tip = ''; Access = '' }
     $r = $v.Res
@@ -22746,20 +22806,44 @@ function Get-QualityCardModel($v) {
                     $m.Line2Short = (T 'sur {0} piste(s) lisible(s), {1} illisible(s) non comptée(s)') -f "$count", "$bad"
                     $m.Line2More = @((T '{0} piste(s) illisible(s) non comptée(s)') -f "$bad")
                 } else { $m.Line2 = (T 'Contrôle après écriture : sur {0} piste(s) lisible(s)') -f "$count"; $m.Line2Short = $m.Line2 }
+                # 12.12 (demande de l utilisateur du 30/11/2026) : piste du score (la pire), nombre de pistes de son niveau et
+                # score moyen devant ; formes courtes : la piste et le score moyen, puis celles de toujours
+                if ($r.Worst) {
+                    $pw = Get-ScoreWorstLabel ([string]$r.Worst) ([bool]$r.WorstWeak)
+                    $pa = (T 'score moyen {0}') -f "$(if ($null -ne $r.Avg) { $r.Avg } else { $r.Score })"
+                    $pc = $(if ($null -ne $r.NAt) { Get-ScoreCountText ([int]$r.NAt) $count $lvl } else { '' })
+                    if ($bad -gt 0) {
+                        $ill = [string]$m.Line2Short
+                        $m.Line2 = @(@($pw, $pc, $pa, $ill) | Where-Object { $_ }) -join ' · '
+                        $m.Line2Short = $ill + ' · ' + $pw
+                        $m.Line2More = @(@($ill) + @($m.Line2More) + @($pw))
+                    } else {
+                        $m.Line2 = @(@($pw, $pc, $pa, ((T 'sur {0} piste(s) lisible(s)') -f "$count")) | Where-Object { $_ }) -join ' · '
+                        $m.Line2Short = @($pw, $pa) -join ' · '
+                        $m.Line2More = @($pw)
+                    }
+                }
             } else {
+                # 12.12 (demande de l utilisateur du 30/11/2026) : score et niveau de la pire piste lisible (Get-ScoreVerdict,
+                # 190) : sa piste et le nombre de pistes de son niveau d abord ; puis le score moyen, mesure des comparaisons
+                # (mesure precedente, meilleure moyenne, reference)
+                $avgR = $(if ($null -ne $r.Avg) { $r.Avg } else { $r.Score })
+                $p0 = @(); if ($r.Worst) { $p0 += (Get-ScoreWorstLabel ([string]$r.Worst) ([bool]$r.WorstWeak)); if ($null -ne $r.NAt) { $p0 += (Get-ScoreCountText ([int]$r.NAt) $count $lvl) } }
+                $pa = @($(if ($null -ne $r.RefAvg) { (T 'score moyen {0} (réf. {1})') -f "$avgR", "$($r.RefAvg)" } else { (T 'score moyen {0}') -f "$avgR" }))
                 $p1 = @(); $p2 = @()
                 if ($null -ne $r.Prev) {
-                    if ([double]$r.Score -lt [double]$r.Prev - 2) { $p1 += ((T 'Mieux que la mesure précédente ({0})') -f "$($r.Prev)") }
-                    elseif ([double]$r.Score -gt [double]$r.Prev + 2) { $p1 += ((T 'Moins bien que la mesure précédente ({0})') -f "$($r.Prev)") }
+                    if ([double]$avgR -lt [double]$r.Prev - 2) { $p1 += ((T 'Mieux que la mesure précédente ({0})') -f "$($r.Prev)") }
+                    elseif ([double]$avgR -gt [double]$r.Prev + 2) { $p1 += ((T 'Moins bien que la mesure précédente ({0})') -f "$($r.Prev)") }
                     else { $p1 += (T 'Stable') }
                 }
-                $p2 += $(if ($null -ne $r.RefAvg) { (T 'meilleur {0} · réf. {1}') -f "$($r.Best)", "$($r.RefAvg)" } else { (T 'meilleur {0}') -f "$($r.Best)" })
+                if ($null -ne $r.Best) { $p2 += ((T 'meilleure moyenne {0}') -f "$($r.Best)") }
                 $p3 = @(); if ($bad -gt 0) { $p3 += ((T 'sur {0} piste(s) lisible(s), {1} illisible(s) non comptée(s)') -f "$count", "$bad") }
-                $m.Line2 = @(@($p1) + @($p2) + @($p3)) -join ' · '
-                # 12.8 (FIX3) : formes courtes, la phrase des pistes illisibles d abord (D15) : sans « meilleur / réf. », puis
-                # cette phrase seule, puis le nombre de pistes illisibles non comptees seul
-                $m.Line2Short = @(@($p3) + @($p1)) -join ' · '
+                $m.Line2 = @(@($p0) + @($pa) + @($p1) + @($p2) + @($p3)) -join ' · '
+                # 12.8 (FIX3) : formes courtes, la phrase des pistes illisibles d abord (D15). 12.12 : puis la piste du score et le
+                # score moyen ; puis la phrase des illisibles seule, puis leur nombre seul ; sans illisible : la piste seule
+                $m.Line2Short = @(@($p3) + @($p0 | Select-Object -First 1) + @($pa)) -join ' · '
                 if ($bad -gt 0) { $m.Line2More = @($p3[0], ((T '{0} piste(s) illisible(s) non comptée(s)') -f "$bad")) }
+                elseif ($p0.Count -gt 0) { $m.Line2More = @([string]$p0[0]) }
             }
             if ($bad -gt 0) { $fullL2 = $m.Line2 }
         }
@@ -22812,6 +22896,7 @@ function Get-QualityCardModel($v) {
     $tips += ''
     $tips += (T "État du support : basé uniquement sur les erreurs, les trous de signal, la stabilité entre tours et le jitter. Erreurs comptées sans le premier intervalle de la lecture ni, en double densité, le raccord d'écriture dans la zone de ± 1 ms autour de l'index ; stabilité mesurée sur des tours alignés (double densité, 3 tours ou plus).`nIndépendant du contenu : comparable d'une disquette à l'autre.")
     $tips += (T "Score de qualité de lecture (plus bas = mieux). Dépend du contenu : à comparer uniquement sur une même image`n(deux lecteurs, deux précompensations, deux réglages).")
+    $tips += (T "Le score affiché est celui de la pire piste lisible : une seule piste faible suffit à rendre une disquette douteuse. Le score moyen sert aux comparaisons (réglage du lecteur, mesure précédente, référence).")
     $m.Tip = ($tips -join "`n").Trim()
     $m.Access = @(@($m.Chip, "$($m.Score) $($m.Level)".Trim(), $m.State, $m.Line3) | Where-Object { $_ -and $_ -ne [string][char]0x2013 }) -join (T ' ; ')
     return $m

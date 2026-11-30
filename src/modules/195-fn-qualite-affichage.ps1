@@ -350,7 +350,7 @@ function Get-QualityCardModel($v) {
     $th = $script:Theme; $wh = [System.Drawing.Color]::White
     $edge = [System.Drawing.Color]::FromArgb(205, 212, 224)
     $m = @{ Back = $wh; Bar = $edge; Icon = 'none'; Badge = ''; GreyIcon = $false; Score = [string][char]0x2013; ScoreInk = $th.Muted
-            Caption = (T 'score · plus bas = mieux'); CaptionInk = $th.Muted; Level = ''; LevelInk = $th.Muted; Line2 = ''; Line2Short = ''; Line2More = @()
+            Caption = (T 'pire piste · plus bas = mieux'); CaptionInk = $th.Muted; Level = ''; LevelInk = $th.Muted; Line2 = ''; Line2Short = ''; Line2More = @()
             Line2Ink = $th.Muted; Line3 = ''; Line3Short = ''; Line3More = @(); Line3Ink = $th.Muted; StateIcon = ''; State = ''; StateInk = $th.Muted; Sub = ''; SubShort = ''; SubInk = $th.Muted; Chip = ''; ChipBack = $th.Muted
             Tip = ''; Access = '' }
     $r = $v.Res
@@ -420,20 +420,44 @@ function Get-QualityCardModel($v) {
                     $m.Line2Short = (T 'sur {0} piste(s) lisible(s), {1} illisible(s) non comptée(s)') -f "$count", "$bad"
                     $m.Line2More = @((T '{0} piste(s) illisible(s) non comptée(s)') -f "$bad")
                 } else { $m.Line2 = (T 'Contrôle après écriture : sur {0} piste(s) lisible(s)') -f "$count"; $m.Line2Short = $m.Line2 }
+                # 12.12 (demande de l utilisateur du 30/11/2026) : piste du score (la pire), nombre de pistes de son niveau et
+                # score moyen devant ; formes courtes : la piste et le score moyen, puis celles de toujours
+                if ($r.Worst) {
+                    $pw = Get-ScoreWorstLabel ([string]$r.Worst) ([bool]$r.WorstWeak)
+                    $pa = (T 'score moyen {0}') -f "$(if ($null -ne $r.Avg) { $r.Avg } else { $r.Score })"
+                    $pc = $(if ($null -ne $r.NAt) { Get-ScoreCountText ([int]$r.NAt) $count $lvl } else { '' })
+                    if ($bad -gt 0) {
+                        $ill = [string]$m.Line2Short
+                        $m.Line2 = @(@($pw, $pc, $pa, $ill) | Where-Object { $_ }) -join ' · '
+                        $m.Line2Short = $ill + ' · ' + $pw
+                        $m.Line2More = @(@($ill) + @($m.Line2More) + @($pw))
+                    } else {
+                        $m.Line2 = @(@($pw, $pc, $pa, ((T 'sur {0} piste(s) lisible(s)') -f "$count")) | Where-Object { $_ }) -join ' · '
+                        $m.Line2Short = @($pw, $pa) -join ' · '
+                        $m.Line2More = @($pw)
+                    }
+                }
             } else {
+                # 12.12 (demande de l utilisateur du 30/11/2026) : score et niveau de la pire piste lisible (Get-ScoreVerdict,
+                # 190) : sa piste et le nombre de pistes de son niveau d abord ; puis le score moyen, mesure des comparaisons
+                # (mesure precedente, meilleure moyenne, reference)
+                $avgR = $(if ($null -ne $r.Avg) { $r.Avg } else { $r.Score })
+                $p0 = @(); if ($r.Worst) { $p0 += (Get-ScoreWorstLabel ([string]$r.Worst) ([bool]$r.WorstWeak)); if ($null -ne $r.NAt) { $p0 += (Get-ScoreCountText ([int]$r.NAt) $count $lvl) } }
+                $pa = @($(if ($null -ne $r.RefAvg) { (T 'score moyen {0} (réf. {1})') -f "$avgR", "$($r.RefAvg)" } else { (T 'score moyen {0}') -f "$avgR" }))
                 $p1 = @(); $p2 = @()
                 if ($null -ne $r.Prev) {
-                    if ([double]$r.Score -lt [double]$r.Prev - 2) { $p1 += ((T 'Mieux que la mesure précédente ({0})') -f "$($r.Prev)") }
-                    elseif ([double]$r.Score -gt [double]$r.Prev + 2) { $p1 += ((T 'Moins bien que la mesure précédente ({0})') -f "$($r.Prev)") }
+                    if ([double]$avgR -lt [double]$r.Prev - 2) { $p1 += ((T 'Mieux que la mesure précédente ({0})') -f "$($r.Prev)") }
+                    elseif ([double]$avgR -gt [double]$r.Prev + 2) { $p1 += ((T 'Moins bien que la mesure précédente ({0})') -f "$($r.Prev)") }
                     else { $p1 += (T 'Stable') }
                 }
-                $p2 += $(if ($null -ne $r.RefAvg) { (T 'meilleur {0} · réf. {1}') -f "$($r.Best)", "$($r.RefAvg)" } else { (T 'meilleur {0}') -f "$($r.Best)" })
+                if ($null -ne $r.Best) { $p2 += ((T 'meilleure moyenne {0}') -f "$($r.Best)") }
                 $p3 = @(); if ($bad -gt 0) { $p3 += ((T 'sur {0} piste(s) lisible(s), {1} illisible(s) non comptée(s)') -f "$count", "$bad") }
-                $m.Line2 = @(@($p1) + @($p2) + @($p3)) -join ' · '
-                # 12.8 (FIX3) : formes courtes, la phrase des pistes illisibles d abord (D15) : sans « meilleur / réf. », puis
-                # cette phrase seule, puis le nombre de pistes illisibles non comptees seul
-                $m.Line2Short = @(@($p3) + @($p1)) -join ' · '
+                $m.Line2 = @(@($p0) + @($pa) + @($p1) + @($p2) + @($p3)) -join ' · '
+                # 12.8 (FIX3) : formes courtes, la phrase des pistes illisibles d abord (D15). 12.12 : puis la piste du score et le
+                # score moyen ; puis la phrase des illisibles seule, puis leur nombre seul ; sans illisible : la piste seule
+                $m.Line2Short = @(@($p3) + @($p0 | Select-Object -First 1) + @($pa)) -join ' · '
                 if ($bad -gt 0) { $m.Line2More = @($p3[0], ((T '{0} piste(s) illisible(s) non comptée(s)') -f "$bad")) }
+                elseif ($p0.Count -gt 0) { $m.Line2More = @([string]$p0[0]) }
             }
             if ($bad -gt 0) { $fullL2 = $m.Line2 }
         }
@@ -486,6 +510,7 @@ function Get-QualityCardModel($v) {
     $tips += ''
     $tips += (T "État du support : basé uniquement sur les erreurs, les trous de signal, la stabilité entre tours et le jitter. Erreurs comptées sans le premier intervalle de la lecture ni, en double densité, le raccord d'écriture dans la zone de ± 1 ms autour de l'index ; stabilité mesurée sur des tours alignés (double densité, 3 tours ou plus).`nIndépendant du contenu : comparable d'une disquette à l'autre.")
     $tips += (T "Score de qualité de lecture (plus bas = mieux). Dépend du contenu : à comparer uniquement sur une même image`n(deux lecteurs, deux précompensations, deux réglages).")
+    $tips += (T "Le score affiché est celui de la pire piste lisible : une seule piste faible suffit à rendre une disquette douteuse. Le score moyen sert aux comparaisons (réglage du lecteur, mesure précédente, référence).")
     $m.Tip = ($tips -join "`n").Trim()
     $m.Access = @(@($m.Chip, "$($m.Score) $($m.Level)".Trim(), $m.State, $m.Line3) | Where-Object { $_ -and $_ -ne [string][char]0x2013 }) -join (T ' ; ')
     return $m

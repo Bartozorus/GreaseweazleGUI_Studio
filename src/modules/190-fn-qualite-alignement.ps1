@@ -518,6 +518,41 @@ function Get-AlLevel([string]$kind, [double]$v) {
     }
 }
 
+function Get-ScoreVerdict($items) {
+    # 12.12 (demande de l utilisateur du 30/11/2026 : « c'est le score le plus élevé qui définit si une disquette est
+    # viable ») : verdict d une mesure ou d un controle sur la piste lisible de plus haut score ; le score moyen reste la
+    # mesure des comparaisons (guide de reglage du lecteur, mesure precedente, meilleure moyenne, reference).
+    # $items : @{ Key ; Score ; Weak } des pistes lisibles, dans l ordre des pistes (ex aequo : la premiere). Retour :
+    # $null sans piste, sinon @{ Score (arrondi) ; Lvl (Get-AlLevel) ; Key ; Weak (zone instable) ; NAt (pistes de ce
+    # niveau) ; N ; Avg (score moyen arrondi, calcul de toujours) }
+    $w = $null; $n = 0; $tot = 0.0
+    foreach ($it in @($items)) {
+        if ($null -eq $it) { continue }
+        $n++; $tot += [double]$it.Score
+        if ($null -eq $w -or [double]$it.Score -gt [double]$w.Score) { $w = $it }
+    }
+    if ($n -eq 0) { return $null }
+    $s = [math]::Round([double]$w.Score, 0); $lvl = Get-AlLevel 'score' $s
+    $nat = 0
+    foreach ($it in @($items)) { if ($null -ne $it -and (Get-AlLevel 'score' ([math]::Round([double]$it.Score, 0))) -eq $lvl) { $nat++ } }
+    return @{ Score = $s; Lvl = $lvl; Key = [string]$w.Key; Weak = [bool]$w.Weak; NAt = $nat; N = $n; Avg = [math]::Round($tot / $n, 0) }
+}
+
+function Get-ScoreWorstLabel([string]$key, [bool]$weak, [switch]$Long) {
+    # 12.12 : piste du score affiche (Get-ScoreVerdict) : « piste 79.1 » sur la carte, « pire piste 79.1 » au journal,
+    # dans l infobulle et l export ; marquee quand sa zone est instable (protection ou defaut du support)
+    if (-not $key) { return '' }
+    $t = $(if ($Long) { (T 'pire piste {0}') -f $key } else { (T 'piste {0}') -f $key })
+    if ($weak) { $t += (T ' (zone instable)') }
+    return $t
+}
+
+function Get-ScoreCountText([int]$nat, [int]$n, [int]$lvl) {
+    # 12.12 : nombre de pistes au niveau de la pire : une piste isolee ou toute une zone
+    if ($n -gt 0 -and $nat -ge $n) { return ((T 'toutes les pistes au niveau {0}') -f (Get-AlName $lvl)) }
+    return ((T '{0} piste(s) au niveau {1} sur {2}') -f "$nat", (Get-AlName $lvl), "$n")
+}
+
 function Update-AlignGuide([double]$avg) {
     if ($null -eq $script:AlPos) { $lblAlPos.Text = ''; return }
     $pos = [int]$script:AlPos
@@ -1236,7 +1271,7 @@ function Invoke-AlignAnalysis {
     if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T 'analyse du flux de la mesure') $swAl.Elapsed.TotalMilliseconds }
 
     $last = @{}; $watch = @(); $crit = @(); $weakL = @(); $critK = @(); $nBad = 0
-    $res = @{ Kind = 'measure'; Score = $null; Lvl = 3; Count = 0; Bad = 0; Health = 0; NTracks = 0; WatchKeys = @(); CritKeys = @()
+    $res = @{ Kind = 'measure'; Score = $null; Lvl = 3; Count = 0; Bad = 0; Health = 0; NTracks = 0; WatchKeys = @(); CritKeys = @(); Avg = $null; Worst = ''; WorstWeak = $false; NAt = $null
               HealthText = ''; ScoreText = ''; Prev = $null; Best = $null; RefAvg = $null; AsymText = '' }
     # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : metriques de toutes les pistes d abord ($amk, cle
     # 'cylindre.tete' : aussi pour le recalage, 172), d ou la famille de la disquette ; mesure jugee pour le lecteur cible
@@ -1254,6 +1289,7 @@ function Invoke-AlignAnalysis {
     try {
         $lvAl.Items.Clear()
         $total = 0.0; $count = 0; $zo = 0; $zt = 0; $zf = 0; $fb = @(); $so = 0; $sot = 0; $sov = @()   # 12.10 (S13) : so / sot / sov
+        $scItems = @()                                # 12.12 : scores des pistes lisibles, verdict sur la pire (Get-ScoreVerdict)
         $ams = New-Object System.Collections.Generic.List[object]     # 12.11 : metriques des pistes, pour le resume de l asymetrie
         foreach ($tn in ($tracks.Keys | Sort-Object)) {
             $st = $tracks[$tn]; $cyl = [math]::Floor($tn / 2); $hd = $tn % 2; $key = "$cyl.$hd"
@@ -1285,7 +1321,7 @@ function Invoke-AlignAnalysis {
                 $delta = ('{0:+0;-0;0} %' -f $pct); $deltaLvl = Get-AlLevel 'delta' $pct
             }
             $row = New-AlignRow $lab $m '' $delta $deltaLvl; if ($nExp -gt 0) { $row = Add-AlExpCells $row $m }; [void]$lvAl.Items.Add($row)
-            $total += $sc; $count++
+            $total += $sc; $count++; $scItems += @{ Key = $lab; Score = $sc; Weak = [bool]$m.Weak }
         }
         $script:AlignLast = $last
         $script:AlignLastInfo = New-AlignLastInfo $last $(if ($script:QualView.Drive) { [string]$script:QualView.Drive } else { [string]$cmbDrive.Text })   # 12.11 rc3 (R7) : lecteur au lancement de la mesure (Start-AlignCycle)
@@ -1341,8 +1377,11 @@ function Invoke-AlignAnalysis {
         $clu = @(Get-UnstableClusters $weakL)
         if ($clu.Count -gt 0) { Append-Log ((T "Mesure : pistes instables sur des cylindres voisins d'une même face ({0}) : défaut du support probable (rayure, usure) plutôt qu'une protection.") -f "$($clu -join ', ')") }
 
-        # --- Verdict 2 : score de lecture
+        # --- Verdict 2 : score de lecture. 12.12 (demande de l utilisateur du 30/11/2026) : score et niveau de la pire
+        # piste lisible (Get-ScoreVerdict) ; le score moyen garde son role de comparaison : guide de reglage du lecteur,
+        # tendance, meilleure moyenne, reference
         if ($count -gt 0) {
+            $sv = Get-ScoreVerdict $scItems
             $avg = [math]::Round($total / $count, 0)
             if (-not $script:AlignBest.ContainsKey('_global') -or $avg -lt $script:AlignBest['_global']) { $script:AlignBest['_global'] = $avg }
             $trend = ''
@@ -1351,15 +1390,16 @@ function Invoke-AlignAnalysis {
             }
             $res.Prev = $script:AlignPrev
             $script:AlignPrev = $avg
-            $lvlAvg = Get-AlLevel 'score' $avg
             $refTxt = ''
             if ($script:AlignRef) {
                 $refScores = @($script:AlignRef.Values | ForEach-Object { $_.Score } | Where-Object { $_ -lt 9999 })
                 if ($refScores.Count -gt 0) { $refAvg = [math]::Round(($refScores | Measure-Object -Average).Average, 0); $refTxt = ((T "   |   référence {0}") -f "$refAvg"); $res.RefAvg = $refAvg }
             }
-            $res.Score = $avg; $res.Lvl = $lvlAvg; $res.Count = $count; $res.Best = $script:AlignBest['_global']
-            $res.ScoreText = ((T "Qualité de lecture : score {0} - {1}{2}{3}   |   meilleur {4}") -f "$avg", "$($script:AlNames[$lvlAvg])", "$trend", "$refTxt", "$($script:AlignBest['_global'])")
-            Append-Log ((T "Mesure : score moyen {0} ({1}){2}") -f "$avg", "$($script:AlNames[$lvlAvg])", "$trend")
+            $res.Score = $sv.Score; $res.Lvl = $sv.Lvl; $res.Avg = $avg; $res.Worst = $sv.Key; $res.WorstWeak = $sv.Weak; $res.NAt = $sv.NAt
+            $res.Count = $count; $res.Best = $script:AlignBest['_global']
+            $wl = Get-ScoreWorstLabel $sv.Key $sv.Weak -Long; $ct = Get-ScoreCountText $sv.NAt $sv.N $sv.Lvl
+            $res.ScoreText = ((T "Qualité de lecture : score {0} - {1}, {2} ; {3}   |   score moyen {4}{5}{6}   |   meilleure moyenne {7}") -f "$($sv.Score)", "$($script:AlNames[$sv.Lvl])", $wl, $ct, "$avg", "$trend", "$refTxt", "$($script:AlignBest['_global'])")
+            Append-Log ((T "Mesure : score {0} ({1}), {2} ; {3} ; score moyen {4}{5}") -f "$($sv.Score)", "$($script:AlNames[$sv.Lvl])", $wl, $ct, "$avg", "$trend")
             # 12.11 : phrase de l asymetrie ; mesure continue : a la premiere passe seulement, comme les lignes du raccord
             if ($res.AsymText -and (-not $script:AlignLoop -or [int]$script:QualView.Pass -le 1)) { Append-Log ((T "Mesure : {0}") -f $res.AsymText) }
             Update-AlignGuide $avg

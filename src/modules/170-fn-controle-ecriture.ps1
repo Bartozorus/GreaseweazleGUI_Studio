@@ -1155,7 +1155,7 @@ function Show-WriteCheckTable($rep) {
         foreach ($k in $keys) { $e = Get-RepAsymExcess $rep $k; if ($null -ne $e) { Set-TrackAsymExpected $rep.State[$k] $e (Get-RepAsymGain $rep $k); if ($rep.State[$k] -and $null -ne $rep.State[$k].AsymExp) { $rep.State[$k].AsymHead = [string](@($k -split '\.')[1]) } } }
         $asymFor = @{ Target = [string]$rep.Target; Src = [string]$rep.TargetSrc }
     }
-    $last = @{}; $total = 0.0; $count = 0; $nBad = 0
+    $last = @{}; $total = 0.0; $count = 0; $nBad = 0; $scItems = @()   # 12.12 : scores des pistes lisibles (Get-ScoreVerdict, 190)
     # 12.8 (lot 3b) : icone d etat de 16 px devant le texte de la colonne Etat
     # rc9 : plus large quand une piste porte un etat du contenu (Set-ContentVerdicts), dit a la suite de son etat
     $lvAl.Columns[1].Width = $(if (@($rep.State.Values | Where-Object { $_.Content }).Count -gt 0) { 372 } elseif (@($rep.State.Values | Where-Object { $_.Weak }).Count -gt 0) { 302 } else { 222 })
@@ -1178,7 +1178,7 @@ function Show-WriteCheckTable($rep) {
             [void]$lvAl.Items.Add($row)
             if ($m.Bad) { $last[$k] = @{ Score = 9999; Jitter = 0; Asym = 0; Err = 0; Stab = 0; Cell = 0 }; $nBad++; continue }
             $last[$k] = @{ Score = $m.Score; Jitter = $m.J; Asym = $m.Asym; Err = $m.Ooc; Stab = $m.Stab; Cell = $m.Cell }
-            $total += $m.Score; $count++
+            $total += $m.Score; $count++; $scItems += @{ Key = [string]$k; Score = $m.Score; Weak = [bool]$m.Weak }
         }
     } finally { $lvAl.EndUpdate() }
     Set-AlNumColumnWidths                                 # 12.11 (version finale) : colonnes des nombres a leur plus longue case (195)
@@ -1197,16 +1197,19 @@ function Show-WriteCheckTable($rep) {
     $script:AlignLastInfo = New-AlignLastInfo $last ([string]$cmbDrive.Text)   # 12.11 rc3 (R7) : lecteur qui a relu (liste du bandeau inactive pendant le controle)
     # 12.8 (lot 3) : resultat du controle sur la carte de l onglet Qualite ; son etat (COPIE SAINE, pistes faibles) suit
     # dans Complete-WriteCheck (Set-QualityCheckState)
-    $res = @{ Kind = 'check'; Score = $null; Lvl = 3; Count = $count; Bad = $nBad; Health = -1; CheckLvl = -1; Weak = 0; HealthText = ''; HealthSub = '' }
-    $script:LastCheckScore = $null                        # 12.12 rc9 : score moyen gardee pour le bilan (Complete-WriteCheck)
+    $res = @{ Kind = 'check'; Score = $null; Lvl = 3; Count = $count; Bad = $nBad; Health = -1; CheckLvl = -1; Weak = 0; HealthText = ''; HealthSub = ''; Avg = $null; Worst = ''; WorstWeak = $false; NAt = $null }
+    $script:LastCheckScore = $null                        # 12.12 rc9 : score gardee pour le bilan (Complete-WriteCheck)
     if ($count -gt 0) {
-        $avg = [math]::Round($total / $count, 0); $lvl = Get-AlLevel 'score' $avg
-        $res.Score = $avg; $res.Lvl = $lvl
-        $res.ScoreText = ((T "Contrôle après écriture : score moyen {0} ({1}) sur {2} piste(s) lisible(s)") -f "$avg", "$($script:AlNames[$lvl])", "$count")
+        # 12.12 (demande de l utilisateur du 30/11/2026) : score et niveau de la pire piste lisible (Get-ScoreVerdict,
+        # 190), score moyen a la suite
+        $sv = Get-ScoreVerdict $scItems
+        $avg = [math]::Round($total / $count, 0)
+        $res.Score = $sv.Score; $res.Lvl = $sv.Lvl; $res.Avg = $avg; $res.Worst = $sv.Key; $res.WorstWeak = $sv.Weak; $res.NAt = $sv.NAt
+        $res.ScoreText = ((T "Contrôle après écriture : score {0} ({1}), {2} ; {3} ; score moyen {4} sur {5} piste(s) lisible(s)") -f "$($sv.Score)", "$($script:AlNames[$sv.Lvl])", (Get-ScoreWorstLabel $sv.Key $sv.Weak -Long), (Get-ScoreCountText $sv.NAt $sv.N $sv.Lvl), "$avg", "$count")
     } else {
         $res.ScoreText = (T 'Aucune piste analysable')
     }
-    if ($null -ne $res.Score) { $script:LastCheckScore = @{ Score = $res.Score; Lvl = $res.Lvl } }
+    if ($null -ne $res.Score) { $script:LastCheckScore = @{ Score = $res.Score; Lvl = $res.Lvl; Worst = $res.Worst; Avg = $res.Avg } }
     # 12.11 : resume de l asymetrie des pistes lisibles (Get-AsymSummary : signe commun, part du score moyen) : infobulle
     # de la carte et journal ; l en-tete de l export le recalcule sur les lignes du tableau, meme fonction
     # 12.11 rc4 (R10) : ecriture pour un lecteur cible avec asymetrie attendue : phrase du jugement de l ecart (-For)
@@ -1310,12 +1313,13 @@ function Complete-WriteCheck([switch]$GwError) {
     # avec l icone d etat (niveau 0 : h0, 2 : h1, 3 : h2) et son encre
     Set-QualityCheckState $lvl $txt $short $weak.Count
     Set-WCalVerdict $txt $(if ($lvl -le 0) { 'h0' } elseif ($lvl -le 2) { 'h1' } else { 'h2' })
-    # 12.12 rc9 : pistes saines, score moyen (Show-WriteCheckTable) et etat de chaque piste (Get-CheckTrackMap), pour
+    # 12.12 rc9 : pistes saines, score (Show-WriteCheckTable ; finale : celui de la pire piste, et sa piste) et etat de chaque piste (Get-CheckTrackMap), pour
     # l ecran de fin de la page « Ecrire » (147). rc10 : pistes saines = pistes comptees moins les pistes encore faibles
     # (la rc9 ne les retirait pas : « 160 sur 160 » sous un verdict « a refaire »)
     $sc = $script:LastCheckScore
     $script:LastCheck = @{ Ok = ($lvl -eq 0); Level = $lvl; Text = $txt; Short = $short; Weak = $weak; Measured = $n; Rounds = $rep.Round; Rewrites = $nRew; GwError = [bool]$GwError
-                           Healthy = [math]::Max(0, $nOk - $weak.Count); Score = $(if ($sc) { $sc.Score } else { $null }); ScoreLvl = $(if ($sc) { [int]$sc.Lvl } else { 3 }); Map = (Get-CheckTrackMap $rep) }
+                           Healthy = [math]::Max(0, $nOk - $weak.Count); Score = $(if ($sc) { $sc.Score } else { $null }); ScoreLvl = $(if ($sc) { [int]$sc.Lvl } else { 3 }); Map = (Get-CheckTrackMap $rep)
+                           Worst = $(if ($sc) { [string]$sc.Worst } else { '' }) }
     if ($script:Restore) {
         if ($GwError) { Stop-Restore (T 'erreur gw pendant le contrôle des pistes') } else { Invoke-RestoreNext }
         return
