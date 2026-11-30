@@ -820,7 +820,7 @@ function Repair-DriveRegistry($old = $null, $targets = $null) {
         $script:DriveReg = $tbl
         $names += [string]$tn.Name
     }
-    if ($names.Count -gt 0) { Append-Log ((T "Lecteurs présents dans les calibrations, sans fiche : {0}. Redonnez leur connexion dans « Lecteurs » (Accueil) ; d'ici là, ils ne sont pas proposés dans le bandeau et leurs calibrations ne servent à aucun autre lecteur.") -f ($names -join ', ')) }
+    if ($names.Count -gt 0) { Append-Log ((T "Lecteurs présents dans les calibrations, sans fiche : {0}. Redonnez leur connexion dans « Lecteurs » (Accueil) ; d'ici là, ils ne sont pas proposés et leurs calibrations ne servent à aucun autre lecteur.") -f ($names -join ', ')) }
     if ($refused.Count -gt 0) { Append-Log ((T 'Calibrations rangées sous un nom de lecteur non admis ({0}) : elles ne servent à aucun lecteur.') -f ($refused -join ', ')) }
     foreach ($nm in $names) { $nm }
 }
@@ -1164,7 +1164,7 @@ function Confirm-DriveIdentity([switch]$Write, [string]$Target = '') {
         $d = [string]$cmbDrive.Text; $c = Get-DriveConn $d
         $intro = if ($script:DriveRescued) { (T "Vos lecteurs viennent d'être relus dans leur copie de secours : le fichier de configuration ne les contenait pas. L'application ne reconnaît pas le lecteur branché sur la connexion {0}.") -f $c }
                  else { (T "La connexion {0} porte plusieurs lecteurs : {1}. L'application ne reconnaît pas celui qui est branché.") -f $c, (Format-ConnDrives @(Get-ConnDrives $c)) }
-        $txt = $intro + "`n`n" + ((T "Lecteur choisi dans le bandeau : {0}`nSes calibrations : {1}`n`nL'écriture et la calibration emploient ses courbes et rangent leurs résultats sous son nom. Si un autre lecteur est branché, fermez cette fenêtre et choisissez-le dans la liste « Lecteur : » du bandeau : avec la courbe d'un autre lecteur, la disquette serait mal précompensée, sans aucun message d'erreur.") -f (Get-DriveLabel $d), (Get-DriveDataText (Get-DriveData $d)))
+        $txt = $intro + "`n`n" + ((T "Lecteur choisi : {0}`nSes calibrations : {1}`n`nL'écriture et la calibration emploient ses courbes et rangent leurs résultats sous son nom. Si un autre lecteur est branché, fermez cette fenêtre et choisissez-le dans la page « Lecteurs » : avec la courbe d'un autre lecteur, la disquette serait mal précompensée, sans aucun message d'erreur.") -f (Get-DriveLabel $d), (Get-DriveDataText (Get-DriveData $d)))
         $rd = Get-DriveRecord $d
         $chk = if ($rd) { (T 'Le lecteur branché sur la connexion {0} est bien « {1} »') -f $c, [string]$rd.Name } else { (T "Le lecteur branché sur la connexion {0} n'est aucun des lecteurs") -f $c }
         if (-not (Show-AppConfirm -Title (T 'Lecteur branché') -Heading ((T 'Quel lecteur est branché sur la connexion {0} ?') -f $c) -Text $txt -Check $chk -Level 'warn')) {
@@ -1285,14 +1285,14 @@ function Get-DriveDetailTexts($row) {
     $c = [string]$row.Conn
     $ct = if ($c) { (T 'Connexion {0} ({1})') -f $c, (Get-DriveCableText $c) } else { (T 'Connexion à préciser') }
     $isBan = ([string]$cmbDrive.Text -ceq [string]$row.Drive)
-    $o.Sub = $ct + '  ·  ' + $(if ($isBan) { (T 'lecteur choisi dans le bandeau') } elseif ($row.Kind -eq 'conn') { (T 'lecteur sans nom') } else { (T 'lecteur nommé') })
+    $o.Sub = $ct + '  ·  ' + $(if ($isBan) { (T 'lecteur choisi') } elseif ($row.Kind -eq 'conn') { (T 'lecteur sans nom') } else { (T 'lecteur nommé') })
     $l = @()
     if ($row.Kind -eq 'rec') {
         $tg = [string]$dt['Target']
         $l += $(if ($tg) { (T "Lecteur cible de ses écritures : {0} (réglé dans l'onglet Écriture).") -f (Get-DriveLabel $tg) } else { (T 'Lecteur cible de ses écritures : aucun.') })
         $o.Help = (T "Renommer : tout ce qui est affiché ici suit le lecteur sous son nouveau nom.`nChanger de connexion : rien n'est modifié, le lecteur garde ses calibrations.`nSupprimer : le lecteur et tout ce qui est affiché ici sont retirés, après une copie de la configuration.")
     } else {
-        if ((@($dt['Keys']).Count + @($dt['Cross']).Count) -gt 0) { $l += (T "Ces calibrations ont été faites en choisissant « {0} » dans la liste « Lecteur : » du bandeau : l'application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est choisi dans le bandeau. Si elles viennent d'un de vos lecteurs, « Donner un nom… » les range sous son nom.") -f $c }
+        if ((@($dt['Keys']).Count + @($dt['Cross']).Count) -gt 0) { $l += (T "Ces calibrations ont été faites en choisissant « {0} » dans la page « Lecteurs » : l'application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est le lecteur choisi. Si elles viennent d'un de vos lecteurs, « Donner un nom… » les range sous son nom.") -f $c }
         else { $l += (T 'Aucune calibration faite sans nom de lecteur sur la connexion {0}.') -f $c }
         $o.Help = (T "Donner un nom : ces calibrations passent sous le nom choisi ; la connexion {0} garde un lecteur sans nom, sans calibration.`nSupprimer ses calibrations : elles sont retirées, après une copie de la configuration.`nUn lecteur sans nom ne change pas de connexion : donnez-lui d'abord un nom.") -f $c
     }
@@ -1321,7 +1321,7 @@ function Get-DriveEditPlan($row, [string]$name, [string]$conn) {
         $tn = Test-DriveName $name
         if (-not $tn.Ok) { $p.Error = [string]$tn.Why; return $p }
         $p.Name = [string]$tn.Name
-        $p.Text = (T 'Lecteur « {0} » ajouté sur la connexion {1}, sans calibration. Choisissez-le dans la liste « Lecteur : » du bandeau quand il est branché.') -f $p.Name, $conn
+        $p.Text = (T 'Lecteur « {0} » ajouté sur la connexion {1}, sans calibration. Choisissez-le dans la page « Lecteurs » quand il est branché.') -f $p.Name, $conn
         $p.Log = @($p.Text)
         return $p
     }
@@ -1568,7 +1568,7 @@ function Get-DrivesStateSamples($font) {
         ((T 'Lecteur « {0} » : connexion {1} (avant : {2}). Ses calibrations le suivent. Après un changement de nappe, contrôlez une écriture (onglet Qualité) ou refaites une calibration rapide.') -f $w, 'A', (T 'à préciser')),
         ((T 'Lecteur « {0} » ajouté sur la connexion {1} : les calibrations faites sans nom sur la connexion {2} ({3} courbe(s)) sont maintenant les siennes.') -f $w, 'A', '0', '99'),
         ((T 'Lecteur « {0} » ajouté sur la connexion {1} : le lecteur cible, les niveaux, la mémoire par marque et les facteurs mesurés de la connexion {2} sont maintenant les siens.') -f $w, 'A', '0'),
-        ((T 'Lecteur « {0} » ajouté sur la connexion {1}, sans calibration. Choisissez-le dans la liste « Lecteur : » du bandeau quand il est branché.') -f $w, 'A'),
+        ((T 'Lecteur « {0} » ajouté sur la connexion {1}, sans calibration. Choisissez-le dans la page « Lecteurs » quand il est branché.') -f $w, 'A'),
         ((T 'Le lecteur {0} a déjà des données (courbes, lecteur cible, niveaux, mémoire par marque ou facteurs) : celles de la connexion {1} ne peuvent pas lui être attribuées.') -f $w, 'A'),
         ((T 'La connexion {0} a déjà des données sans nom de lecteur (courbes, lecteur cible, niveaux, mémoire par marque ou facteurs) : le nom ne peut pas être retiré seul.') -f 'A'),
         ((T 'Lecteurs : opération en cours ({0}). Réessayez quand elle est terminée.') -f (T 'mesure continue de la qualité')),
@@ -1588,7 +1588,7 @@ function Get-DrivesDetailSamples {
     $rcl = ((T 'Recalage de la courbe croisée {0} → {1} ({2}) : {3} ; {4} relecture(s), dernière le {5}.') -f $w, $w, (T 'Long track 1,89 us'), (((T 'tête {0} {1} ns') -f '0', $v8).Replace(' ', $nb) + ', ' + ((T 'tête {0} {1} ns') -f '1', $v8).Replace(' ', $nb)), '99', '30/10/2026') + ' ' + (T 'Sans effet : courbe croisée recalibrée ou calcul changé depuis.')
     return @{
         Info = @((((T "Lecteur cible de ses écritures : {0} (réglé dans l'onglet Écriture).") -f $w) + "`n" + ((T 'Aussi rangés sous ce lecteur : niveaux de la calibration rapide ({0}), mémoire par marque ({1}), facteurs mesurés ({2}).') -f '99', '99', '99') + "`n" + $rcl),
-                 (((T "Ces calibrations ont été faites en choisissant « {0} » dans la liste « Lecteur : » du bandeau : l'application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est choisi dans le bandeau. Si elles viennent d'un de vos lecteurs, « Donner un nom… » les range sous son nom.") -f 'A') + "`n" + ((T 'Aussi rangés sous ce lecteur : niveaux de la calibration rapide ({0}), mémoire par marque ({1}), facteurs mesurés ({2}).') -f '99', '99', '99') + "`n" + $rcl))
+                 (((T "Ces calibrations ont été faites en choisissant « {0} » dans la page « Lecteurs » : l'application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est le lecteur choisi. Si elles viennent d'un de vos lecteurs, « Donner un nom… » les range sous son nom.") -f 'A') + "`n" + ((T 'Aussi rangés sous ce lecteur : niveaux de la calibration rapide ({0}), mémoire par marque ({1}), facteurs mesurés ({2}).') -f '99', '99', '99') + "`n" + $rcl))
         Help = @((T "Renommer : tout ce qui est affiché ici suit le lecteur sous son nouveau nom.`nChanger de connexion : rien n'est modifié, le lecteur garde ses calibrations.`nSupprimer : le lecteur et tout ce qui est affiché ici sont retirés, après une copie de la configuration."),
                  ((T "Donner un nom : ces calibrations passent sous le nom choisi ; la connexion {0} garde un lecteur sans nom, sans calibration.`nSupprimer ses calibrations : elles sont retirées, après une copie de la configuration.`nUn lecteur sans nom ne change pas de connexion : donnez-lui d'abord un nom.") -f 'A'))
     }
@@ -1646,7 +1646,7 @@ function New-DrivesDialog {
     $fS = New-Object System.Drawing.Font('Segoe UI Semibold', 9.75); $gdi.Add($fS)
     $fT = New-Object System.Drawing.Font('Segoe UI Semibold', 12); $gdi.Add($fT)
     $fB = New-Object System.Drawing.Font($f, [System.Drawing.FontStyle]::Bold); $gdi.Add($fB)
-    $intro = New-DrvLabel 'lblDrvText' (T "Chaque lecteur a un nom et une connexion au Greaseweazle ; ses calibrations sont rangées sous son nom, et plusieurs lecteurs peuvent partager une connexion. L'application ne reconnaît pas le lecteur branché : le lecteur utilisé est celui choisi dans la liste « Lecteur : » du bandeau.") 16 12 928 $f
+    $intro = New-DrvLabel 'lblDrvText' (T "Chaque lecteur a un nom et une connexion au Greaseweazle ; ses calibrations sont rangées sous son nom, et plusieurs lecteurs peuvent partager une connexion. L'application ne reconnaît pas le lecteur branché : le lecteur utilisé est celui choisi dans la page « Lecteurs ».") 16 12 928 $f
     $y0 = $intro.Bottom + 14
     $lblL = New-DrvLabel 'lblDrvConns' (T 'Connexions et lecteurs') 16 $y0 364 $fS
     $lv = New-Object System.Windows.Forms.ListView
@@ -1657,7 +1657,7 @@ function New-DrivesDialog {
     # prend le reste de la largeur utile quand la barre verticale parait (aucune barre horizontale)
     $c0 = [System.Windows.Forms.TextRenderer]::MeasureText((Get-DriveWidestName $fB), $fB).Width + 8
     [void]$lv.Columns.Add((T 'Lecteur'), $c0); [void]$lv.Columns.Add((T 'Calibrations'), (364 - 4 - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth - $c0))
-    $lblBold = New-DrvLabel 'lblDrvBold' (T 'En gras : le lecteur choisi dans le bandeau.') 16 ($lv.Bottom + 6) 364 $f
+    $lblBold = New-DrvLabel 'lblDrvBold' (T 'En gras : le lecteur choisi.') 16 ($lv.Bottom + 6) 364 $f
     $lblBold.ForeColor = $script:Theme.Muted
     # Volet droit
     $xR = 396; $wR = 548
@@ -1835,7 +1835,7 @@ function Show-DrivesDialogCurve($s) {
 function Invoke-DrivesDialogGesture($s, [string]$mode) {
     # 12.11 rc4 (R1) : un geste de frmDrives. add (« Ajouter un lecteur... »), name (« Donner un nom... »), rename, move :
     # fenetre du geste (Show-DriveEditDialog : elle dit ce que deviennent les donnees et refuse un nom ou une connexion
-    # non admis), decision (Get-DriveGesturePlan), execution (Invoke-DriveEditPlan) ; « le choisir dans le bandeau »
+    # non admis), decision (Get-DriveGesturePlan), execution (Invoke-DriveEditPlan) ; « le choisir comme lecteur qui écrit »
     # (Pick) : le lecteur ajoute devient le lecteur du bandeau, tenu pour confirme (l utilisateur vient de dire qu il est
     # branche). delete : Remove-DriveEntry ; purge (« Supprimer ses calibrations... ») : Remove-ConnDataEntry. Refus
     # (operation en cours) avant toute fenetre. Ensuite : liste, detail et texte d etat a jour. Rend @{ Ok ; Text ; Error }
@@ -1856,7 +1856,7 @@ function Invoke-DrivesDialogGesture($s, [string]$mode) {
             $keep = [string]$plan.Name
             if ($a.Pick -and @('add', 'name') -contains $mode -and [string]$cmbDrive.Text -cne $keep) {
                 Update-DriveUiAfterEdit $keep
-                if ([string]$cmbDrive.Text -ceq $keep) { $script:DriveChecked = $keep; Append-Log ((T 'Lecteur du bandeau : « {0} », choisi à son ajout.') -f $keep) }
+                if ([string]$cmbDrive.Text -ceq $keep) { $script:DriveChecked = $keep; Append-Log ((T 'Lecteur « {0} » choisi à son ajout.') -f $keep) }
             }
         }
     }
@@ -1929,7 +1929,7 @@ function New-DriveEditDialog([string]$mode, $row) {
     # 12.11 rc4 (R1, maquettes 03c, 03d, 04a, 04b approuvees) : fenetre d un geste (frmDriveEdit), construite sans etre
     # affichee : add (« Ajouter un lecteur ») et name (« Donner un nom », connexion imposee, « Oui » preselectionne) : nom,
     # connexion (six choix), question « Ont-elles ete faites avec ce lecteur ? » (pnlDeAsk, « Non » par defaut) quand la
-    # connexion a des courbes sans nom, case « le choisir dans le bandeau » ; rename : nom ; move : connexion. Chaque
+    # connexion a des courbes sans nom, case « le choisir comme lecteur qui écrit » ; rename : nom ; move : connexion. Chaque
     # fenetre dit ce que deviennent les donnees. Refus (Confirm-DriveEditDialog) dans lblDeErr, la fenetre reste ouverte
     $W = 620
     $gdi = New-Object System.Collections.Generic.List[object]
@@ -1945,8 +1945,8 @@ function New-DriveEditDialog([string]$mode, $row) {
     if ($mode -eq 'add') { $conn0 = Get-DriveConn ([string]$cmbDrive.Text); if (-not $conn0) { $conn0 = [string](Get-Setting 'drive') } }
     $codes = @($script:SettingDefs['drive'].Codes | ForEach-Object { [string]$_ })
     switch ($mode) {
-        'add'    { $hd = (T 'Ajouter un lecteur de disquette'); $it = (T 'Donnez un nom au lecteur et indiquez sa connexion au Greaseweazle. Plusieurs lecteurs peuvent partager une connexion : vous choisirez dans le bandeau celui qui est branché.'); $go = (T 'Ajouter le lecteur') }
-        'name'   { $hd = (T 'Donner un nom à « {0} »') -f ((T '{0} (sans nom)') -f $drv); $it = (T 'Le lecteur garde sa connexion {0}. Plusieurs lecteurs peuvent partager une connexion : vous choisirez dans le bandeau celui qui est branché.') -f $drv; $go = (T 'Donner ce nom') }
+        'add'    { $hd = (T 'Ajouter un lecteur de disquette'); $it = (T 'Donnez un nom au lecteur et indiquez sa connexion au Greaseweazle. Plusieurs lecteurs peuvent partager une connexion : vous choisirez dans la page « Lecteurs » celui qui est branché.'); $go = (T 'Ajouter le lecteur') }
+        'name'   { $hd = (T 'Donner un nom à « {0} »') -f ((T '{0} (sans nom)') -f $drv); $it = (T 'Le lecteur garde sa connexion {0}. Plusieurs lecteurs peuvent partager une connexion : vous choisirez dans la page « Lecteurs » celui qui est branché.') -f $drv; $go = (T 'Donner ce nom') }
         'rename' { $hd = (T 'Renommer le lecteur « {0} »') -f $drv; $it = (T "Tout ce qui est rangé sous ce lecteur suit son nouveau nom : ses calibrations, son lecteur cible, ses niveaux, sa mémoire par marque et ses facteurs mesurés. Rien n'est recalculé ; la configuration est d'abord copiée."); $go = (T 'Renommer') }
         default  { $hd = (T 'Changer la connexion du lecteur « {0} »') -f $drv; $it = (T "Rien n'est modifié : le lecteur garde ses calibrations, son lecteur cible et ses autres données. Choisissez la connexion où il est branché maintenant. Après un changement de nappe, contrôlez une écriture (onglet Qualité) ou refaites une calibration rapide."); $go = (T 'Changer de connexion') }
     }
@@ -2044,7 +2044,7 @@ function Update-DriveEditDialog($e) {
             $e.Ask.Height = $e.Yes.Bottom + 8
             $y = $e.Ask.Bottom + 10
         }
-        $e.Pick.Text = (T "C'est le lecteur branché en ce moment sur la connexion {0} : le choisir dans le bandeau") -f $c
+        $e.Pick.Text = (T "C'est le lecteur branché en ce moment sur la connexion {0} : le choisir comme lecteur qui écrit") -f $c
         $e.Pick.Location = New-Object System.Drawing.Point(16, $y); $y = $e.Pick.Bottom + 6
     }
     $e.Err.Top = $y; $y = $e.Err.Bottom + 8

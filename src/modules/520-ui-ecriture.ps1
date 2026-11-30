@@ -100,7 +100,7 @@ $grpWOpt = New-Group (T '2. Disquette et lecteur') '10,126' '762,163'
 # texte et place : Update-WSourceLabel (145), appelee par Update-TargetDriveUi (140)
 $lblWSource = New-Label '' '600,0' 'Top,Right'
 $lblWSource.Name = 'lblWSource'; $lblWSource.Font = $bold
-$tip.SetToolTip($lblWSource, (T "Lecteur choisi dans la liste « Lecteur : » du bandeau : c'est lui qui écrit la disquette. Le lecteur cible est celui qui la relira."))
+$tip.SetToolTip($lblWSource, (T "Lecteur choisi dans la page « Lecteurs » : c'est lui qui écrit la disquette. Le lecteur cible est celui qui la relira."))
 
 $chkWPreErase = New-Object System.Windows.Forms.CheckBox
 # 12.8.2 : « Effacer avant d ecrire » (meme case, meme cle write.preErase) : effacement haute frequence en double densite,
@@ -410,7 +410,7 @@ $btnWrite.Add_Click({ if ($txtWFile.Text -and (Test-Path -LiteralPath $txtWFile.
 # 145), qui affiche aussi les onglets techniques ; texte (Update-WAdvLink) : options modifiees comptees, vue simple
 $lnkWAdv = New-Object System.Windows.Forms.LinkLabel
 $lnkWAdv.Name = 'lnkWAdv'; $lnkWAdv.Location = '10,339'; $lnkWAdv.AutoSize = $true; $lnkWAdv.Text = (T 'Options avancées…')
-$tip.SetToolTip($lnkWAdv, (T "Affiche ou masque les options avancées de l'écriture. Ce lien coche ou décoche la case « Mode expert » du bandeau, qui affiche aussi les onglets techniques.`nUne option avancée modifiée s'applique même masquée : le lien les compte et la ligne à droite du bouton « ÉCRIRE LA DISQUETTE » les nomme. « Réinitialiser » les remet à leur valeur par défaut."))
+$tip.SetToolTip($lnkWAdv, (T "Affiche ou masque les options avancées de l'écriture. Ce lien coche ou décoche le réglage « Mode expert » (page « Paramètres »), qui propose aussi les pages techniques.`nUne option avancée modifiée s'applique même masquée : le lien les compte et la ligne à droite du bouton « ÉCRIRE LA DISQUETTE » les nomme. « Réinitialiser » les remet à leur valeur par défaut."))
 $lnkWAdv.Add_LinkClicked({ Switch-WAdvView })
 # 12.11 (L9) : ligne a droite du bouton : options avancees modifiees, nommees (Update-WAdvLink, 145), vide quand aucune
 # ne l est ; trois lignes, points de suspension, texte complet en infobulle (Update-WPlanTip, 145). 12.11 (L10) : ligne

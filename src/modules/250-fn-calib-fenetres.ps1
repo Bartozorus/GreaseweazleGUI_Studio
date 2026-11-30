@@ -539,7 +539,7 @@ function Show-CrossCalibDialog([string]$src, [string[]]$targets, [string]$family
     $dlg.Name = 'frmCrossCalib'; $dlg.Text = (T 'Calibration precomp')
     $dlg.FormBorderStyle = 'FixedDialog'; $dlg.MaximizeBox = $false; $dlg.MinimizeBox = $false; $dlg.ShowInTaskbar = $false
     $dlg.StartPosition = 'CenterParent'; $dlg.Icon = $form.Icon; $dlg.Font = $form.Font; $dlg.BackColor = [System.Drawing.Color]::White
-    $txt = ((T "Le lecteur {0}, choisi dans le bandeau, écrit le motif de test sur une disquette sacrifiée ; le lecteur cible relit chaque passe. À chaque demande de l'application, vous déplacez la disquette d'un lecteur à l'autre : {1} échanges au moins, {2} au plus si la courbe demande des passes supplémentaires. La courbe obtenue est enregistrée pour les écritures du lecteur {0} destinées au lecteur cible ; la courbe propre du lecteur {0} n'est pas modifiée.") -f "$src", "$minSwaps", "$maxSwaps")
+    $txt = ((T "Le lecteur qui écrit, {0}, écrit le motif de test sur une disquette sacrifiée ; le lecteur cible relit chaque passe. À chaque demande de l'application, vous déplacez la disquette d'un lecteur à l'autre : {1} échanges au moins, {2} au plus si la courbe demande des passes supplémentaires. La courbe obtenue est enregistrée pour les écritures du lecteur {0} destinées au lecteur cible ; la courbe propre du lecteur {0} n'est pas modifiée.") -f "$src", "$minSwaps", "$maxSwaps")
     $txt += "`n" + $imgInfo
     $txt += "`n" + ((T "Courbes : {0} (case « Écriture lente » de l'onglet).") -f $(if ($slow) { (T 'une courbe par tête') } else { (T 'courbe commune') }))
     $ban = New-DlgBanner $dlg 16 $W (T 'Calibration croisée : écrire avec ce lecteur pour un autre lecteur') $txt 'info' (New-DlgPicto 'drive') $gdi 'lblCrossText'

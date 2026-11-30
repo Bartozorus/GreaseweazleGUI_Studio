@@ -47,8 +47,8 @@ function Update-RsDrive {
     if (-not $lblRsDrive) { return }
     # 12.11 (lot LN-b) : lecteur enregistre dans le bandeau : texte court, son nom et sa connexion (Get-DriveLabel, 112) :
     # avec un nom, le texte de la 12.10 depasserait les 290 px du libelle
-    if ($script:DriveReg.Count -gt 0 -and (Test-DriveRegistered ([string]$cmbDrive.Text))) { $lblRsDrive.Text = (T '{0}  (bandeau)') -f (Get-DriveLabel ([string]$cmbDrive.Text)); return }
-    $lblRsDrive.Text = (T "{0}  (choix « Lecteur » du bandeau)") -f "$(Get-Setting 'drive')"
+    if ($script:DriveReg.Count -gt 0 -and (Test-DriveRegistered ([string]$cmbDrive.Text))) { $lblRsDrive.Text = (T '{0}  (lecteur choisi)') -f (Get-DriveLabel ([string]$cmbDrive.Text)); return }
+    $lblRsDrive.Text = (T "{0}  (lecteur choisi, page « Lecteurs »)") -f "$(Get-Setting 'drive')"
 }
 
 function Update-RsFmtFound {
@@ -143,7 +143,7 @@ function Get-RestoreTargetInfo([string]$drv, [string]$tgt, [string]$fmt) {
         return $r
     }
     if (@(Get-TargetCurves 'std' $true $drv $tgt).Count -eq 0) {
-        $r.Block = (T "Restauration refusée : lecteur cible {1} choisi pour le lecteur {0} dans l'onglet Écriture, sans courbe croisée {0} → {1} pour la famille {2} (copie secteur double densité). Lancez « Calibrer pour un lecteur cible… » (onglet Écriture, lecteur {0} dans le bandeau, lecteur cible {1}, famille {2}), ou choisissez « (même lecteur) » dans la liste « Lecteur cible ».") -f "$drv", "$tgt", (Get-CalibFamilyName 'std'); $r.BlockKind = 'none'
+        $r.Block = (T "Restauration refusée : lecteur cible {1} choisi pour le lecteur {0} dans l'onglet Écriture, sans courbe croisée {0} → {1} pour la famille {2} (copie secteur double densité). Lancez « Calibrer pour un lecteur cible… » (onglet Écriture, lecteur qui écrit {0}, lecteur cible {1}, famille {2}), ou choisissez « (même lecteur) » dans la liste « Lecteur cible ».") -f "$drv", "$tgt", (Get-CalibFamilyName 'std'); $r.BlockKind = 'none'
     }
     return $r
 }

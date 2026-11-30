@@ -80,7 +80,7 @@ $script:RsAutoItem = (T 'Détection automatique (conseillée)')
 $grpRsSrc = New-Group (T '1. Disquette d''origine') '10,4' '380,118'; $grpRsSrc.Anchor = 'Top,Left'
 $lblRsDrive = New-Object System.Windows.Forms.Label
 $lblRsDrive.Location = '78,24'; $lblRsDrive.Size = '290,20'; $lblRsDrive.AutoEllipsis = $true
-$tip.SetToolTip($lblRsDrive, (T "Lecteur qui lit l'original puis écrit la copie : le choix « Lecteur » du bandeau. L'application vous demande de changer de disquette entre la lecture et l'écriture."))
+$tip.SetToolTip($lblRsDrive, (T "Lecteur qui lit l'original puis écrit la copie : le lecteur choisi (page « Lecteurs »). L'application vous demande de changer de disquette entre la lecture et l'écriture."))
 $cmbRsFmt = New-Object System.Windows.Forms.ComboBox
 $cmbRsFmt.Location = '78,48'; $cmbRsFmt.Width = 290; $cmbRsFmt.DropDownWidth = 360; $cmbRsFmt.DropDownStyle = 'DropDownList'
 # Elements dans l ordre des codes du reglage restoreFormat (D13) : l index 0 est la detection automatique, pas le flux
@@ -302,7 +302,7 @@ $pnlSetRows.Controls.AddRange(@($lblSetHead, $lblSetCount, $lblSetNone))
 # Lignes : reglage de la table (cle) ou miroir d un controle d onglet (valeur par defaut de Set-Defaults)
 $rowsSet = @()
 $rowsSet += New-SetRow 'gen' (T 'Mode expert') (T "Montre les pages techniques (délais du lecteur, commande libre) et les options avancées de l'onglet Écriture.") 'chk' $chkExpert
-$rowsSet += New-SetRow 'gen' (T 'Afficher les durées dans le journal') (T 'Temps écoulé après chaque commande gw, durée des analyses et des enregistrements (case « Chrono » du bandeau).') 'chk' $chkTime $false
+$rowsSet += New-SetRow 'gen' (T 'Afficher les durées dans le journal') (T 'Temps écoulé après chaque commande gw, durée des analyses et des enregistrements (« Chrono » des versions précédentes).') 'chk' $chkTime $false
 $rowsSet += New-SetRow 'write' (T "Effacer la disquette avant d'écrire") (T "Les pistes sont effacées juste avant leur écriture ; en double densité, par un effacement haute fréquence du lecteur qui écrit.") 'chk' $chkWPreErase $true
 $rowsSet += New-SetRow 'write' (T 'Effacer les pistes vides') (T "Les pistes que l'image laisse vides sont effacées sur la disquette au lieu d'être sautées : il ne reste rien de l'ancien contenu.") 'chk' $chkWEraseEmpty $true
 $rowsSet += New-SetRow 'write' (T "Nouveaux essais d'une piste mal écrite") (T 'Nombre de fois où gw réécrit une piste dont la vérification échoue.') 'num' $numWRetries 10

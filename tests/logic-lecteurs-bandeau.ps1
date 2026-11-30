@@ -468,7 +468,7 @@ foreach ($lg in 'fr', 'en') {
     $script:Lang = $lg
     $t72 = (T '{0} → {1} : déplacez la disquette') -f $wide, $wide2
     $t73 = (T '{0} : contrôle de surface, décision demandée') -f $wide
-    $t74 = (T '{0}  (bandeau)') -f ($wide + ' (A)')
+    $t74 = (T '{0}  (lecteur choisi)') -f ($wide + ' (A)')
     if ((W $t72) -gt 439) { $u2 += "$lg T72 $(W $t72) px" }
     if ((W $t73) -gt 439) { $u2 += "$lg T73 $(W $t73) px" }
     if ((W $t74) -gt 290) { $u2 += "$lg T74 $(W $t74) px" }
@@ -618,7 +618,7 @@ $d6due = Test-DriveCheckDue
 $script:Detect = @{ Found = @('0'); Cur = 'A'; Tried = @('A', '0') }
 Complete-DriveDetect
 $d6 = @($script:Log)
-Chk 'D6' ([string]$cmbDrive.Text -ceq 'Sony MPF920' -and [string](Get-Setting 'drive') -ceq 'A' -and $d6.Count -eq 2 -and $d6[0] -ceq 'Connexions qui répondent : 0.' -and $d6[1] -ceq 'La connexion A du lecteur du bandeau ne répond pas. Le lecteur du bandeau reste « Sony MPF920 » : branchez-le, ou choisissez le lecteur branché dans la liste « Lecteur : ».' -and (Test-DriveCheckDue) -eq $d6due -and $null -eq $script:Detect) "Complete-DriveDetect reelle, A ne repond pas, 0 repond : bandeau $($cmbDrive.Text), reglage $(Get-Setting 'drive'), journal « $($d6 -join ' / ') », confirmation due inchangee ($d6due)"
+Chk 'D6' ([string]$cmbDrive.Text -ceq 'Sony MPF920' -and [string](Get-Setting 'drive') -ceq 'A' -and $d6.Count -eq 2 -and $d6[0] -ceq 'Connexions qui répondent : 0.' -and $d6[1] -ceq 'La connexion A du lecteur choisi ne répond pas. Le lecteur choisi reste « Sony MPF920 » : branchez-le, ou choisissez le lecteur branché dans la page « Lecteurs ».' -and (Test-DriveCheckDue) -eq $d6due -and $null -eq $script:Detect) "Complete-DriveDetect reelle, A ne repond pas, 0 repond : bandeau $($cmbDrive.Text), reglage $(Get-Setting 'drive'), journal « $($d6 -join ' / ') », confirmation due inchangee ($d6due)"
 # D6b (12.11 rc3, R3) : plus de detection au demarrage : ni DetectAt ni DetectNone dans les modules, Start-DriveDetect
 # appele par la seule carte « Tester le Greaseweazle » (540), aucun Set-Combo ni SelectedItem dans Complete-DriveDetect
 $d6src = @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-Object { $_.Name -notmatch '^0' } | ForEach-Object { $tx = [System.IO.File]::ReadAllText($_.FullName, [System.Text.Encoding]::UTF8); foreach ($mm in [regex]::Matches($tx, '\$script:Detect(At|None)\b|Start-DriveDetect\b[^\r\n]*')) { "$($_.Name.Substring(0, 3)) $($mm.Value)" } })
@@ -821,7 +821,7 @@ $ask1 = $script:Asks[0]
 $script:AskAnswer = 'go'; $script:Asks.Clear()
 $k2a = Confirm-DriveIdentity; $k2a2 = Confirm-DriveIdentity
 $k2n = $script:Asks.Count
-$txtWant = ((T "La connexion {0} porte plusieurs lecteurs : {1}. L'application ne reconnaît pas celui qui est branché.") -f 'A', 'Sony MPF920, TEAC FD-235HF') + "`n`n" + ((T "Lecteur choisi dans le bandeau : {0}`nSes calibrations : {1}`n`nL'écriture et la calibration emploient ses courbes et rangent leurs résultats sous son nom. Si un autre lecteur est branché, fermez cette fenêtre et choisissez-le dans la liste « Lecteur : » du bandeau : avec la courbe d'un autre lecteur, la disquette serait mal précompensée, sans aucun message d'erreur.") -f 'Sony MPF920 (A)', '1 courbe(s), dernière : 30/10/2026 09:00')
+$txtWant = ((T "La connexion {0} porte plusieurs lecteurs : {1}. L'application ne reconnaît pas celui qui est branché.") -f 'A', 'Sony MPF920, TEAC FD-235HF') + "`n`n" + ((T "Lecteur choisi : {0}`nSes calibrations : {1}`n`nL'écriture et la calibration emploient ses courbes et rangent leurs résultats sous son nom. Si un autre lecteur est branché, fermez cette fenêtre et choisissez-le dans la page « Lecteurs » : avec la courbe d'un autre lecteur, la disquette serait mal précompensée, sans aucun message d'erreur.") -f 'Sony MPF920 (A)', '1 courbe(s), dernière : 30/10/2026 09:00')
 Select-LbDrive 'A'; $script:Asks.Clear()
 $k2u = Confirm-DriveIdentity
 $askU = $script:Asks[0]
@@ -1031,7 +1031,7 @@ $script:Cal = @{ Mode = 'fine' }; $p1.busy = (Get-DriveEditPlan $null 'Sony' 'A'
 $script:CalRedo = @{ Stage = 'wait' }; $p1.redo = (Get-DriveEditPlan $null 'Sony' 'A').Error -ceq (T "Calibration B en cours ou en attente de décision : terminez-la d'abord."); $script:CalRedo = $null
 # Nouveau lecteur : note de la connexion qui a des calibrations sans nom (T17), avant l enregistrement
 $pn = Get-DriveEditPlan $null 'TEAC FD-235HF' 'A'
-$p1.new = ($pn.Kind -ceq 'new' -and $pn.Ask -eq '' -and $pn.Note -ceq '' -and $pn.Text -ceq 'Lecteur « TEAC FD-235HF » ajouté sur la connexion A, sans calibration. Choisissez-le dans la liste « Lecteur : » du bandeau quand il est branché.')
+$p1.new = ($pn.Kind -ceq 'new' -and $pn.Ask -eq '' -and $pn.Note -ceq '' -and $pn.Text -ceq 'Lecteur « TEAC FD-235HF » ajouté sur la connexion A, sans calibration. Choisissez-le dans la page « Lecteurs » quand il est branché.')
 $p1.noNote = ((Get-DriveEditPlan $null 'TEAC FD-235HF' 'B').Note -ceq '')
 # 12.11 rc4 (R1) : gestes de la fenetre construite sans etre affichee ; la fenetre de chaque geste est repondue par le
 # bouchon Show-DriveEditDialog ($script:EditAnswer ; $null : fermee sans valider)
@@ -1159,7 +1159,7 @@ $p5.inRows = ((@($crA | ForEach-Object { "$($_.Group)/$($_.Other)/$($_.KindText)
 $rr5 = Get-DriveRows
 $p5.connRows = ((@($rr5 | Where-Object { $_.Conn -ceq 'A' } | ForEach-Object { $_.Text }) -join ',') -ceq 'Atelier PC,Atelier PC n°2,A (sans nom)' -and (Get-DriveConnGroupText 'A') -ceq 'Connexion A  ·  nappe PC avec twist  ·  2 lecteurs nommés' -and (Get-DriveConnGroupText '0') -ceq 'Connexion 0  ·  nappe droite  ·  1 lecteur nommé' -and (Get-DriveConnGroupText 'B') -ceq 'Connexion B  ·  nappe PC avec twist  ·  aucun lecteur nommé')
 $tx5 = Get-DriveDetailTexts (Get-LbRow 'Atelier PC')
-$p5.texts = ($tx5.Sub -ceq 'Connexion A (nappe PC avec twist)  ·  lecteur choisi dans le bandeau' -and $tx5.Info.StartsWith("Lecteur cible de ses écritures : Amiga 500 (0) (réglé dans l'onglet Écriture).") -and $tx5.Help.StartsWith('Renommer : '))
+$p5.texts = ($tx5.Sub -ceq 'Connexion A (nappe PC avec twist)  ·  lecteur choisi' -and $tx5.Info.StartsWith("Lecteur cible de ses écritures : Amiga 500 (0) (réglé dans l'onglet Écriture).") -and $tx5.Help.StartsWith('Renommer : '))
 $s = New-DrivesDialog
 $p5.dlg = ([string](Get-DrivesDialogRow $s).Drive -ceq 'Atelier PC' -and $s.Curves.Items.Count -eq 4 -and $s.Curves.Groups.Count -eq 2 -and "$($s.A.Text)|$($s.B.Text)|$($s.C.Text)" -ceq 'Renommer…|Changer de connexion…|Supprimer…' -and $s.Lv.Items.Count -eq 9)
 # Rendu de la rc8 : en-tetes des courbes croisees sans double parenthese (le lecteur se lit deja « nom (connexion) »)
@@ -1194,10 +1194,10 @@ $script:Asks.Clear()
 $script:EditAnswer = @{ Name = 'Atelier 1'; Conn = '1'; Adopt = $true; Pick = $false }
 $rY = Invoke-DrivesDialogGesture $s 'add'
 $p5.addYes = ($rY.Ok -and (Get-DriveCurve 'Atelier 1' 'std') -and -not (Get-DriveCurve '1' 'std') -and $script:Asks.Count -eq 0 -and [string]$cmbDrive.Text -ceq 'Atelier PC')
-# Ajouter avec « le choisir dans le bandeau » : lecteur du bandeau, tenu pour confirme
+# Ajouter avec « le choisir comme lecteur qui écrit » : lecteur du bandeau, tenu pour confirme
 $script:EditAnswer = @{ Name = 'Atelier 5'; Conn = 'A'; Adopt = $false; Pick = $true }
 $rK = Invoke-DrivesDialogGesture $s 'add'
-$p5.pick = ($rK.Ok -and [string]$cmbDrive.Text -ceq 'Atelier 5' -and [string]$script:DriveChecked -ceq 'Atelier 5' -and @(Get-LbLog 'Lecteur du bandeau : « Atelier 5 »*').Count -eq 1 -and [string](Get-DrivesDialogRow $s).Drive -ceq 'Atelier 5')
+$p5.pick = ($rK.Ok -and [string]$cmbDrive.Text -ceq 'Atelier 5' -and [string]$script:DriveChecked -ceq 'Atelier 5' -and @(Get-LbLog 'Lecteur « Atelier 5 » choisi à son ajout.').Count -eq 1 -and [string](Get-DrivesDialogRow $s).Drive -ceq 'Atelier 5')
 # Refus pendant une operation : aucune fenetre de geste
 $nE = $script:EditCalls.Count
 $script:Cal = @{ Mode = 'fine' }
@@ -1380,7 +1380,8 @@ $iB = [array]::IndexOf($st510g, @($st510g | Where-Object { $_.StartsWith('$scrip
 $nhw = (New-Object System.Collections.Generic.List[string]); foreach ($x in $st510g) { [void]$nhw.Add($x) }
 $t600 = [System.IO.File]::ReadAllText((Get-LbModule $mods '600'), [System.Text.Encoding]::UTF8)
 $fHw = [string](Get-LbFnAst $mods '149' 'New-HwChip').Extent.Text
-$g10 = ($iB -ge 0 -and $nhw[$iB + 1] -ceq 'New-HwChip' -and [regex]::Matches($t600, '(?m)^\s+Update-HwChip\b').Count -eq 1 -and $fHw.Contains('foreach ($o in @($lblGwStatus, $lblDrive, $cmbDrive, $lblCom, $txtDev, $chkTime, $chkExpert, $btnHelpTop, $btnDrivesTop)) { if ($o) { $o.Visible = $false } }') -and @($st540g | Where-Object { $_.StartsWith('$txtDrCom.Add_TextChanged(') -or $_.StartsWith('$txtDev.Add_TextChanged(') }).Count -eq 2)
+$fPg = [string](Get-LbFnAst $mods '149' 'New-DrvPage').Extent.Text
+$g10 = ($fPg.Contains('foreach ($cb in @($cW, $cR)) { $cb.Add_MouseWheel({ if (-not $this.DroppedDown') -and $iB -ge 0 -and $nhw[$iB + 1] -ceq 'New-HwChip' -and [regex]::Matches($t600, '(?m)^\s+Update-HwChip\b').Count -eq 1 -and $fHw.Contains('foreach ($o in @($lblGwStatus, $lblDrive, $cmbDrive, $lblCom, $txtDev, $chkTime, $chkExpert, $btnHelpTop, $btnDrivesTop)) { if ($o) { $o.Visible = $false } }') -and @($st540g | Where-Object { $_.StartsWith('$txtDrCom.Add_TextChanged(') -or $_.StartsWith('$txtDev.Add_TextChanged(') }).Count -eq 2)
 Chk 'G10' $g10 "pastille construite juste apres le bandeau, redessinee par le minuteur, liste du lecteur, port, Chrono, Mode expert, Lecteurs… et Aide d avant masques, port en miroir dans la page « Lecteurs »"
 Chk 'G7' ($g7a -and $g7b -and $g7c -and $g7d) "operation en cours : listes du haut inactives ($g7a), choix refuses, lecteur du bandeau et lecteur cible inchanges ($g7b) ; au repos : liste active comme celle du bandeau ($g7c) ; page a jour a la fin d une operation et au verrou leve ($g7d)"
 $script:DrvPage = $null
@@ -1428,7 +1429,7 @@ $script:Cal = @{ SwapHold = @{ From = 'Sony MPF920'; To = '0' } }; Update-CalibP
 $script:Cal = @{ SwapHold = @{ From = 'A'; To = '0' } }; Update-CalibProgress; $y4f = [string]$lblWCal.Text
 $script:Cal = $null; $y4g = [string]$lblRsDrive.Text
 Select-LbDrive '0'; $y4h = [string]$lblRsDrive.Text
-Chk 'Y4' ($y4a -ceq 'Calibration en attente : décision sur le contrôle de surface (lecteur A).' -and $y4b -ceq 'Calibration croisée : déplacez la disquette du lecteur A vers le lecteur 0' -and $y4c -ceq 'A  (choix « Lecteur » du bandeau)' -and $y4d -ceq 'Sony MPF920 : contrôle de surface, décision demandée' -and $y4e -ceq 'Sony MPF920 → 0 : déplacez la disquette' -and $y4f -ceq $y4b -and $y4g -ceq 'Sony MPF920 (A)  (bandeau)' -and $y4h -ceq '0  (choix « Lecteur » du bandeau)') "ligne d etat (Update-CalibProgress reelle) et libelle de la restauration (Update-RsDrive reelle) : textes de la 12.10 sans lecteur enregistre en jeu ; textes courts T73, T72 et T74, nom en tete, avec un lecteur enregistre ; le libelle de la restauration suit le lecteur du bandeau sur une meme connexion ($y4g)"
+Chk 'Y4' ($y4a -ceq 'Calibration en attente : décision sur le contrôle de surface (lecteur A).' -and $y4b -ceq 'Calibration croisée : déplacez la disquette du lecteur A vers le lecteur 0' -and $y4c -ceq 'A  (lecteur choisi, page « Lecteurs »)' -and $y4d -ceq 'Sony MPF920 : contrôle de surface, décision demandée' -and $y4e -ceq 'Sony MPF920 → 0 : déplacez la disquette' -and $y4f -ceq $y4b -and $y4g -ceq 'Sony MPF920 (A)  (lecteur choisi)' -and $y4h -ceq '0  (lecteur choisi, page « Lecteurs »)') "ligne d etat (Update-CalibProgress reelle) et libelle de la restauration (Update-RsDrive reelle) : textes de la 12.10 sans lecteur enregistre en jeu ; textes courts T73, T72 et T74, nom en tete, avec un lecteur enregistre ; le libelle de la restauration suit le lecteur du bandeau sur une meme connexion ($y4g)"
 
 # ================================================================ I. statique
 '--- I. statique'
@@ -1528,12 +1529,12 @@ $TX = [ordered]@{
     T4 = @('Nommer vos lecteurs : plusieurs sur une même connexion, chacun avec ses calibrations.', 'Name your drives: several on one connection, each with its own calibrations.')
     T5 = @('{0} lecteur(s) sans connexion : redonnez-la ici pour retrouver leurs calibrations.', '{0} drive(s) without a connection: set it again here to get their calibrations back.')
     T6 = @('Vos lecteurs de disquette', 'Your floppy drives')
-    T7 = @("Un lecteur enregistré a un nom et une connexion au Greaseweazle (A ou B : nappe PC avec twist ; 0 à 3 : nappe droite). Ses calibrations, son lecteur cible et ses facteurs mesurés sont rangés sous son nom : plusieurs lecteurs peuvent partager une connexion, et un lecteur garde ses calibrations quand il change de connexion.`n`nL'application ne reconnaît pas le lecteur branché : celui qui compte est le lecteur choisi dans la liste « Lecteur : » du bandeau. Un lecteur nouveau part sans calibration, avec le profil d'origine.", "A registered drive has a name and a connection to the Greaseweazle (A or B: PC cable with twist; 0 to 3: straight cable). Its calibrations, its target drive and its measured factors are filed under its name: several drives can share a connection, and a drive keeps its calibrations when its connection changes.`n`nThe application cannot recognise the drive that is plugged in: the one that counts is the drive selected in the `"Drive:`" list of the banner. A new drive starts without calibration, with the original profile.")
+    T7 = @("Un lecteur enregistré a un nom et une connexion au Greaseweazle (A ou B : nappe PC avec twist ; 0 à 3 : nappe droite). Ses calibrations, son lecteur cible et ses facteurs mesurés sont rangés sous son nom : plusieurs lecteurs peuvent partager une connexion, et un lecteur garde ses calibrations quand il change de connexion.`n`nL'application ne reconnaît pas le lecteur branché : celui qui compte est le lecteur choisi dans la page « Lecteurs ». Un lecteur nouveau part sans calibration, avec le profil d'origine.", "A registered drive has a name and a connection to the Greaseweazle (A or B: PC cable with twist; 0 to 3: straight cable). Its calibrations, its target drive and its measured factors are filed under its name: several drives can share a connection, and a drive keeps its calibrations when its connection changes.`n`nThe application cannot recognise the drive that is plugged in: the one that counts is the drive selected in the `"Drive:`" list of the banner. A new drive starts without calibration, with the original profile.")
     T8 = @('Connexion', 'Connection'); T9 = @('Calibrations', 'Calibrations'); T10 = @('{0} (sans nom)', '{0} (no name)'); T11 = @('à préciser', 'to be set')
     T14 = @('Connexion :', 'Connection:'); T15 = @('Nouveau lecteur', 'New drive'); T16 = @('Supprimer…', 'Delete…')
     T17 = @('La connexion {0} a déjà des calibrations sans nom de lecteur. Pour les garder avec ce lecteur, sélectionnez la ligne « {0} (sans nom) » et donnez-lui ce nom ; sinon ce lecteur sera calibré à part.', 'Connection {0} already has calibrations without a drive name. To keep them with this drive, select the row "{0} (no name)" and give it this name; otherwise this drive will be calibrated separately.')
     T26 = @("Rien à enregistrer : le nom et la connexion n'ont pas changé.", 'Nothing to save: the name and the connection have not changed.')
-    T31 = @('Lecteur « {0} » ajouté sur la connexion {1}, sans calibration. Choisissez-le dans la liste « Lecteur : » du bandeau quand il est branché.', 'Drive "{0}" added on connection {1}, without calibration. Select it in the "Drive:" list of the banner when it is plugged in.')
+    T31 = @('Lecteur « {0} » ajouté sur la connexion {1}, sans calibration. Choisissez-le dans la page « Lecteurs » quand il est branché.', 'Drive "{0}" added on connection {1}, without calibration. Select it in the "Drives" page when it is plugged in.')
     T32 = @('Lecteur « {0} » ajouté sur la connexion {1} : les calibrations faites sans nom sur la connexion {2} ({3} courbe(s)) sont maintenant les siennes.', 'Drive "{0}" added on connection {1}: the calibrations made without a name on connection {2} ({3} curve(s)) are now its own.')
     # T32b (relecture du lot) : nommer un lecteur non enregistre sans courbe (question T70)
     T32b = @('Lecteur « {0} » ajouté sur la connexion {1} : le lecteur cible, les niveaux, la mémoire par marque et les facteurs mesurés de la connexion {2} sont maintenant les siens.', 'Drive "{0}" added on connection {1}: the target drive, the levels, the per-brand memory and the measured factors of connection {2} are now its own.')
@@ -1555,20 +1556,20 @@ $TX = [ordered]@{
     T48 = @('Lecteur branché', 'Plugged-in drive'); T49 = @('Quel lecteur est branché sur la connexion {0} ?', 'Which drive is plugged into connection {0}?')
     T50 = @("La connexion {0} porte plusieurs lecteurs : {1}. L'application ne reconnaît pas celui qui est branché.", 'Connection {0} carries several drives: {1}. The application cannot recognise the one that is plugged in.')
     T51 = @("Vos lecteurs viennent d'être relus dans leur copie de secours : le fichier de configuration ne les contenait pas. L'application ne reconnaît pas le lecteur branché sur la connexion {0}.", 'Your drives have just been read back from their rescue copy: the configuration file did not contain them. The application cannot recognise the drive plugged into connection {0}.')
-    T52 = @("Lecteur choisi dans le bandeau : {0}`nSes calibrations : {1}`n`nL'écriture et la calibration emploient ses courbes et rangent leurs résultats sous son nom. Si un autre lecteur est branché, fermez cette fenêtre et choisissez-le dans la liste « Lecteur : » du bandeau : avec la courbe d'un autre lecteur, la disquette serait mal précompensée, sans aucun message d'erreur.", "Drive selected in the banner: {0}`nIts calibrations: {1}`n`nWriting and calibration use its curves and file their results under its name. If another drive is plugged in, close this window and select it in the `"Drive:`" list of the banner: with the curve of another drive, the disk would be badly precompensated, without any error message.")
+    T52 = @("Lecteur choisi : {0}`nSes calibrations : {1}`n`nL'écriture et la calibration emploient ses courbes et rangent leurs résultats sous son nom. Si un autre lecteur est branché, fermez cette fenêtre et choisissez-le dans la page « Lecteurs » : avec la courbe d'un autre lecteur, la disquette serait mal précompensée, sans aucun message d'erreur.", "Selected drive: {0}`nIts calibrations: {1}`n`nWriting and calibration use its curves and file their results under its name. If another drive is plugged in, close this window and select it in the `"Drives`" page: with the curve of another drive, the disk would be badly precompensated, without any error message.")
     T53 = @('Le lecteur branché sur la connexion {0} est bien « {1} »', 'The drive plugged into connection {0} is indeed "{1}"')
     T53b = @("Le lecteur branché sur la connexion {0} n'est aucun des lecteurs", 'The drive plugged into connection {0} is none of the drives')
     T75 = @("Lecteur cible de cette calibration croisée : {0}`nLa courbe mesurée servira aux écritures du lecteur {1} destinées à ce lecteur. Si un autre lecteur est branché sur la connexion {2}, fermez cette fenêtre et relancez la calibration croisée avec le bon lecteur cible : mesurée avec un autre lecteur, la courbe serait fausse, sans aucun message d'erreur.", "Target drive of this cross calibration: {0}`nThe measured curve will be used for the writes of drive {1} intended for this drive. If another drive is plugged into connection {2}, close this window and start the cross calibration again with the right target drive: measured with another drive, the curve would be wrong, without any error message.")
     T54 = @('Lecteur choisi : {0} (avant : {1}).', 'Drive selected: {0} (before: {1}).'); T55 = @('Lecteur qui écrit : {0}', 'Writing drive: {0}')
     # 12.11 rc3 (R3, adapte a dessein) : T56 retire avec le changement de lecteur par la detection ; T56b et T56c a sa place
     T56b = @('Connexions qui répondent : {0}.', 'Connections that respond: {0}.')
-    T56c = @('La connexion {0} du lecteur du bandeau ne répond pas. Le lecteur du bandeau reste « {1} » : branchez-le, ou choisissez le lecteur branché dans la liste « Lecteur : ».', 'Connection {0} of the banner drive does not respond. The banner drive stays "{1}": plug it in, or choose the plugged-in drive in the "Drive:" list.')
+    T56c = @('La connexion {0} du lecteur choisi ne répond pas. Le lecteur choisi reste « {1} » : branchez-le, ou choisissez le lecteur branché dans la page « Lecteurs ».', 'Connection {0} of the selected drive does not respond. The selected drive stays "{1}": plug it in, or choose the plugged-in drive in the "Drives" page.')
     T68 = @('Opération annulée : lecteur branché non confirmé.', 'Operation cancelled: plugged-in drive not confirmed.')
     T64 = @("Mesurer la disquette avant l'écriture : toujours en « Test rapide », sauf pour un lecteur cible", 'Measure the disk before the write: always with "Quick test", except for a target drive')
     T65 = @("Conserver la courbe : elle est enregistrée pour le lecteur {0} et appliquée à ses prochaines écritures.`nAbandonner la courbe : la calibration précédente est rétablie.", "Keep the curve: it is saved for drive {0} and applied to its next writes.`nDiscard the curve: the previous calibration is restored.")
     T67 = @("Non proposés, parce qu'ils sont sur la connexion {0} du lecteur qui écrit : {1}. Les deux lecteurs d'une calibration croisée sont branchés en même temps, chacun sur sa connexion.", 'Not offered, because they are on connection {0} of the writing drive: {1}. The two drives of a cross calibration are plugged in at the same time, each on its own connection.')
     T72 = @('{0} → {1} : déplacez la disquette', '{0} → {1}: move the disk'); T73 = @('{0} : contrôle de surface, décision demandée', '{0}: surface check, decision requested')
-    T74 = @('{0}  (bandeau)', '{0}  (banner)')
+    T74 = @('{0}  (lecteur choisi)', '{0}  (selected drive)')
 }
 $i3 = @()
 foreach ($k in @($TX.Keys)) {

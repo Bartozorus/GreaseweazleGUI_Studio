@@ -328,7 +328,7 @@ function Reset-CalibProfiles {
     if ($script:DriveReg -and $script:DriveReg.Count -gt 0) {
         $dn = @($script:DriveReg.GetEnumerator() | ForEach-Object { $c0 = [string]$_.Value.Conn; "$([string]$_.Value.Name) ($(if ($c0) { $c0 } else { (T 'à préciser') }))" })
         $i0 = $msg.IndexOf("`n`n")
-        if ($i0 -gt 0) { $msg = $msg.Insert($i0, "`n`n" + ((T 'Vos lecteurs ne sont pas supprimés : {0} restent dans la liste du bandeau et dans la fenêtre « Lecteurs », sans calibration. Pour retirer aussi un lecteur : bouton « Lecteurs… » du bandeau, puis « Supprimer… ».') -f ($dn -join ', '))) }
+        if ($i0 -gt 0) { $msg = $msg.Insert($i0, "`n`n" + ((T 'Vos lecteurs ne sont pas supprimés : {0} restent dans la page « Lecteurs », sans calibration. Pour retirer aussi un lecteur : page « Lecteurs », « Supprimer… ».') -f ($dn -join ', '))) }
     }
     # 12.11 (L7) : retour aux courbes de la copie par « Revenir a une calibration precedente… » (Start-CalibBack), sans
     # fermer l application ; la remise de la copie a la place du fichier reste le seul moyen de tout retrouver

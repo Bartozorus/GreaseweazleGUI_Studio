@@ -316,7 +316,7 @@ function Start-CrossCalib([string]$HomeFmt = '', [int]$HomeCyl = 0, $HomeHeads =
     # 12.11 (lot LN-b) : -OtherConn : avec des lecteurs enregistres, les lecteurs de la connexion de la source ne sont pas
     # proposes (les deux lecteurs sont branches en meme temps, chacun sur sa connexion) ; la fenetre de choix le dit
     $targets = Get-CrossCalibTargets @($cmbDrive.Items | ForEach-Object { [string]$_ }) $src -OtherConn
-    if ($targets.Count -eq 0) { $res.Why = (T 'aucun autre lecteur'); [void](Show-AppMessage (T 'Calibration croisée impossible : aucun autre lecteur dans la liste du bandeau.') (T 'Calibration precomp') 'OK' 'Warning'); return $res }
+    if ($targets.Count -eq 0) { $res.Why = (T 'aucun autre lecteur'); [void](Show-AppMessage (T 'Calibration croisée impossible : aucun autre lecteur à choisir.') (T 'Calibration precomp') 'OK' 'Warning'); return $res }
     # 12.10 (relecture de la RC) : image de l onglet Ecriture d apres le controle de la calibration elle-meme
     # (Get-CalibImageCheck, 260, celui de Test-CalibImage au debut de Start-PrecompCalib) : annoncee et reprise seulement si
     # elle est calibrable en standard ou en long track, sinon image de geometrie de 80 cylindres ; secteurs durs ou lecteur

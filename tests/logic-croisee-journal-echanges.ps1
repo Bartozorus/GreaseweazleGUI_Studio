@@ -231,7 +231,7 @@ if ($d0) {
     $dlgFr = [string](Get-RealCrossDlgText 'A' ([int]$d0.Min) ([int]$d0.Max))
     $script:Lang = 'en'; try { $dlgEn = [string](Get-RealCrossDlgText 'A' ([int]$d0.Min) ([int]$d0.Max)) } finally { $script:Lang = 'fr' }
 }
-Chk 'A6' ($null -ne $d0 -and [int]$d0.Min -eq 7 -and [int]$d0.Max -eq 17 -and $dlgFr.Contains("d'un lecteur à l'autre : 7 échanges au moins, 17 au plus si la courbe demande des passes supplémentaires.") -and $dlgFr.StartsWith('Le lecteur A, choisi dans le bandeau,', $ord) -and $dlgFr -notmatch '\b9 échanges') "fenetre de choix : la vraie Start-CrossCalib lui passe $(if ($d0) { "$($d0.Min) et $($d0.Max)" }) ; texte reel du bandeau : « 7 échanges au moins, 17 au plus si la courbe demande des passes supplémentaires »"
+Chk 'A6' ($null -ne $d0 -and [int]$d0.Min -eq 7 -and [int]$d0.Max -eq 17 -and $dlgFr.Contains("d'un lecteur à l'autre : 7 échanges au moins, 17 au plus si la courbe demande des passes supplémentaires.") -and $dlgFr.StartsWith('Le lecteur qui écrit, A,', $ord) -and $dlgFr -notmatch '\b9 échanges') "fenetre de choix : la vraie Start-CrossCalib lui passe $(if ($d0) { "$($d0.Min) et $($d0.Max)" }) ; texte reel du bandeau : « 7 échanges au moins, 17 au plus si la courbe demande des passes supplémentaires »"
 Chk 'A6e' ($dlgEn.Contains('from one drive to the other: 7 swaps at least, 17 at most if the curve needs extra passes.') -and $dlgEn -notmatch '\b9 swaps') "en anglais : « 7 swaps at least, 17 at most if the curve needs extra passes »"
 
 # ================================================================ P. lecteur cible preselectionne (M4)
@@ -269,7 +269,7 @@ foreach ($c in $sx) {
     $p4Txt += "$(Get-MapText $c.Tab) -> « $got »"
     if ($x.Dlg.Count -ne 1 -or $got -cne [string]$c.Pre -or [int]$x.Dlg[0].NArg -ne 9 -or ($x.Dlg[0].Targets -join ',') -cne ($tgA -join ',')) { $p4Bad += (Get-MapText $c.Tab) }
 }
-Chk 'P4' ($p4Bad.Count -eq 0) "Start-CrossCalib reelle, lecteur A dans le bandeau : lecteur cible memorise transmis a la fenetre de choix (neuvieme argument) ; aucun, la source elle-meme, un lecteur inconnu ou le choix d un autre lecteur source : chaine vide : $($p4Txt -join ' ; ')"
+Chk 'P4' ($p4Bad.Count -eq 0) "Start-CrossCalib reelle, lecteur qui écrit A : lecteur cible memorise transmis a la fenetre de choix (neuvieme argument) ; aucun, la source elle-meme, un lecteur inconnu ou le choix d un autre lecteur source : chaine vide : $($p4Txt -join ' ; ')"
 $xc = Invoke-CrossStart @{ Tab = @{ A = '0' }; DlgOk = $false; DlgTarget = '' }
 Chk 'P5' ($xc.Dlg.Count -eq 1 -and $xc.Dlg[0].Pre -ceq '0' -and $xc.Tab0 -ceq 'A=0' -and $xc.Tab1 -ceq $xc.Tab0 -and $xc.Cv1 -ceq $xc.Cv0 -and $xc.SameStore -and $xc.Start.Count -eq 0 -and $xc.Write -eq 0 -and $null -eq $xc.Ask -and $xc.Msg.Count -eq 0 -and $xc.Log.Count -eq 1 -and $xc.Log[0] -ceq "Calibration croisée : fenêtre de choix fermée, rien n'est lancé.") "fenetre de choix fermee apres la preselection de 0 : lecteur cible memorise inchange ($($xc.Tab1)), courbes inchangees, aucune demande posee, rien de lance ni d enregistre"
 $xo = Invoke-CrossStart @{ Tab = @{ A = '0' }; DlgOk = $true; DlgTarget = '1' }

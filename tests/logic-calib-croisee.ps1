@@ -566,7 +566,7 @@ Chk 'C1' (-not $cB.Res.Started -and $cB.Res.Why -eq 'calibration' -and $cB.Msg.C
 $cR = Invoke-CrossStart (Merge-Opt $base @{ Redo = @{ Stage = 'confirm' } })
 Chk 'C2' (-not $cR.Res.Started -and $cR.Res.Why -eq 'calibration B' -and $cR.Msg.Count -eq 1 -and $cR.Msg[0].Text -like 'Calibration croisée impossible : une calibration B*' -and $cR.Dlg.Count -eq 0) "calibration B en cours : refus"
 $cD = Invoke-CrossStart (Merge-Opt $base @{ Drives = @('A') })
-Chk 'C3' (-not $cD.Res.Started -and $cD.Res.Why -eq 'aucun autre lecteur' -and $cD.Msg[0].Text -eq 'Calibration croisée impossible : aucun autre lecteur dans la liste du bandeau.' -and $cD.Dlg.Count -eq 0) "un seul lecteur dans le bandeau : refus"
+Chk 'C3' (-not $cD.Res.Started -and $cD.Res.Why -eq 'aucun autre lecteur' -and $cD.Msg[0].Text -eq 'Calibration croisée impossible : aucun autre lecteur à choisir.' -and $cD.Dlg.Count -eq 0) "un seul lecteur dans le bandeau : refus"
 $cC = Invoke-CrossStart (Merge-Opt $base @{ DlgOk = $false })
 $d0 = $cC.Dlg[0]
 Chk 'C4' (-not $cC.Res.Started -and $cC.Res.Why -eq 'annulée' -and $cC.Msg.Count -eq 0 -and $cC.Start.Count -eq 0 -and $cC.Log[-1] -eq "Calibration croisée : fenêtre de choix fermée, rien n'est lancé." -and $cC.Dlg.Count -eq 1 -and $d0.Src -eq 'A' -and ($d0.Targets -join ',') -eq '0' -and $d0.Family -eq 'std' -and $d0.Fine -eq $true -and $d0.Slow -eq $true -and [int]$d0.Min -eq 7 -and [int]$d0.Max -eq 17 -and $d0.ImgInfo -like "Image de l'onglet Écriture : speedball2.adf (Standard 2 us)*") "fenetre de choix fermee : rien lance, journal ; fenetre appelee avec source A, cible 0, famille de l image (std), test fin (liste), ecriture lente, 7 a 17 echanges (12.11 : 7 et non 9), info de l image"

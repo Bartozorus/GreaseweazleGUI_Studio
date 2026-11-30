@@ -409,7 +409,7 @@ if ($Wiki -and (Test-Path -LiteralPath $Wiki)) {
     $gone = @(
         @('Écriture.md', $wE, "Les courbes croisées ne s'affichent qu'à la fin de leur calibration"),
         @('Écriture.md', $wE, "pas avec le lecteur cible. La case « Mesurer la disquette avant l'écriture lente (…) » et la liste « Mesure : » sont inactives"),
-        @('Précompensation-et-calibration.md', $wP, "montrent les courbes propres du lecteur choisi dans le bandeau ; avec un lecteur cible choisi"),
+        @('Précompensation-et-calibration.md', $wP, "montrent les courbes propres du lecteur choisi ; avec un lecteur cible choisi"),
         @('Précompensation-et-calibration.md', $wP, "| Vous écrivez pour un lecteur cible | Sans effet"),
         @('Restaurer-une-disquette.md', $wR, "sinon double densité. Inactif sans aucune courbe. |"),
         @('Restaurer-une-disquette.md', $wR, "dans ce second cas, le texte gris des règles annonce aussi le refus"),

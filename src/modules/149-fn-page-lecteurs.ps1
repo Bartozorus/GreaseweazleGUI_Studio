@@ -115,6 +115,9 @@ function New-DrvPage($page) {
     # confirmation du lecteur branche (comme Set-DriveHandChoice pour la liste du bandeau), quel que soit l ordre des evenements
     $cW.Add_SelectionChangeCommitted({ $s = $script:DrvPage; if ($s) { $s.HandPick = [bool]$this.DroppedDown; if ($s.HandPick -and $cmbDrive.SelectedIndex -eq $this.SelectedIndex) { $script:DriveChecked = [string]$cmbDrive.Text; $s.HandPick = $false } } })
     $cR.Add_SelectedIndexChanged({ Set-DrvPageReader })
+    # 12.12 finale : molette sans effet sur une liste fermee, comme la liste du bandeau (510) : un geste involontaire
+    # changeait de lecteur ; liste deroulee, la molette la fait defiler
+    foreach ($cb in @($cW, $cR)) { $cb.Add_MouseWheel({ if (-not $this.DroppedDown -and $_ -is [System.Windows.Forms.HandledMouseEventArgs]) { $_.Handled = $true } }) }
     $kCal.Add_Click({ Show-HomeCalib })
     $kCross.Add_Click({ [void](Start-CrossCalib); Show-DrvPage })
     $kBack.Add_Click({ [void](Start-CalibBack); Show-DrvPage })

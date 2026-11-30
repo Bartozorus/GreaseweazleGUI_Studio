@@ -636,8 +636,8 @@ $script:I18n['Restauration'] = 'Restore'
 $script:I18n['Copie exacte du flux (disquette protégée ou format inconnu)'] = 'Exact flux copy (copy-protected disk or unknown format)'
 $script:I18n['1. Disquette d''origine'] = '1. Original disk'
 $script:I18n['Détection automatique (conseillée)'] = 'Automatic detection (recommended)'
-$script:I18n["Lecteur qui lit l'original puis écrit la copie : le choix « Lecteur » du bandeau. L'application vous demande de changer de disquette entre la lecture et l'écriture."] = 'Drive that reads the original, then writes the copy: the "Drive" choice in the banner. The application asks you to swap disks between reading and writing.'
-$script:I18n["{0}  (choix « Lecteur » du bandeau)"] = '{0}  ("Drive" choice in the banner)'
+$script:I18n["Lecteur qui lit l'original puis écrit la copie : le lecteur choisi (page « Lecteurs »). L'application vous demande de changer de disquette entre la lecture et l'écriture."] = 'Drive that reads the original, then writes the copy: the selected drive ("Drives" page). The application asks you to swap disks between reading and writing.'
+$script:I18n["{0}  (lecteur choisi, page « Lecteurs »)"] = '{0}  (selected drive, "Drives" page)'
 $script:I18n["Format de la disquette d'origine.`nDétection automatique (conseillée) : le format est identifié à la lecture de l'original. Format non reconnu ou disquette protégée contre la copie : copie exacte du flux.`nAvec un format (amiga.amigados pour une disquette Amiga, par exemple) : chaque secteur est lu et vérifié, la copie est écrite avec la précompensation calibrée puis comparée secteur par secteur à l'original.`nCopie exacte du flux : pour une disquette protégée contre la copie ou d'un format absent de la liste ; le signal est recopié tel quel, sans précompensation ni comparaison par secteur."] = "Format of the original disk.`nAutomatic detection (recommended): the format is identified when the original is read. Unrecognised format or copy-protected disk: exact flux copy.`nWith a format (amiga.amigados for an Amiga disk, for example): every sector is read and checked, the copy is written with the calibrated precompensation, then compared sector by sector with the original.`nExact flux copy: for a copy-protected disk or a format not in the list; the signal is copied as is, without precompensation or sector comparison."
 $script:I18n['Format détecté à la lecture'] = 'Format detected when reading'
 $script:I18n['format détecté à la lecture'] = 'format detected when reading'
@@ -2474,7 +2474,7 @@ $script:I18n['Rétablir les réglages par défaut'] = 'Restore default settings'
 $script:I18n['Aucun réglage ne correspond à la recherche.'] = 'No setting matches the search.'
 $script:I18n["Montre les pages techniques (délais du lecteur, commande libre) et les options avancées de l'onglet Écriture."] = 'Shows the technical pages (drive delays, free command) and the advanced options of the Write tab.'
 $script:I18n['Afficher les durées dans le journal'] = 'Show durations in the log'
-$script:I18n['Temps écoulé après chaque commande gw, durée des analyses et des enregistrements (case « Chrono » du bandeau).'] = 'Time elapsed after each gw command, duration of analyses and saves (“Timer” box of the banner).'
+$script:I18n['Temps écoulé après chaque commande gw, durée des analyses et des enregistrements (« Chrono » des versions précédentes).'] = 'Time elapsed after each gw command, duration of analyses and saves (“Timer” in earlier versions).'
 $script:I18n["Effacer la disquette avant d'écrire"] = 'Erase the disk before writing'
 $script:I18n['Les pistes sont effacées juste avant leur écriture ; en double densité, par un effacement haute fréquence du lecteur qui écrit.'] = 'Tracks are erased just before they are written; on double density, by a high-frequency erase of the writing drive.'
 $script:I18n["Les pistes que l'image laisse vides sont effacées sur la disquette au lieu d'être sautées : il ne reste rien de l'ancien contenu."] = 'Tracks the image leaves empty are erased on the disk instead of being skipped: nothing of the old content remains.'
@@ -2896,7 +2896,7 @@ $script:I18n["Configuration d'une version antérieure : {0} courbe(s) de calibra
 # Update-CalibProgress, Restart-PrecompCalib, Invoke-CalibAnalysis, Complete-PrecompCalib ; 230 Show-CurvesWindow ; 200)
 $script:I18n['Calibrer pour un lecteur cible…'] = 'Calibrate for a target drive…'
 $script:I18n["Calibration croisée : ce lecteur écrit le motif de test sur une disquette sacrifiée, un autre lecteur (le lecteur cible) le relit ; à chaque demande de l'application, vous déplacez la disquette d'un lecteur à l'autre. La courbe obtenue (par exemple « A → 0 ») mesure le besoin du lecteur cible à la relecture des écritures de ce lecteur : elle est enregistrée pour les écritures de ce lecteur destinées au lecteur cible, sans modifier sa courbe propre. Famille (standard ou long track) et test (standard ou fin) au choix ; une courbe par tête selon la case « Écriture lente »."] = "Cross calibration: this drive writes the test pattern on a sacrificial disk, another drive (the target drive) reads it back; each time the application asks, you move the disk from one drive to the other. The resulting curve (for example ""A → 0"") measures the target drive's need when reading what this drive writes: it is saved for this drive's writes meant for the target drive, without changing its own curve. Family (standard or long track) and test (standard or fine) of your choice; one curve per head according to the ""Slow write"" box."
-$script:I18n["Le lecteur {0}, choisi dans le bandeau, écrit le motif de test sur une disquette sacrifiée ; le lecteur cible relit chaque passe. À chaque demande de l'application, vous déplacez la disquette d'un lecteur à l'autre : {1} échanges au moins, {2} au plus si la courbe demande des passes supplémentaires. La courbe obtenue est enregistrée pour les écritures du lecteur {0} destinées au lecteur cible ; la courbe propre du lecteur {0} n'est pas modifiée."] = "Drive {0}, chosen in the banner, writes the test pattern on a sacrificial disk; the target drive reads back each pass. Each time the application asks, you move the disk from one drive to the other: {1} swaps at least, {2} at most if the curve needs extra passes. The resulting curve is saved for drive {0}'s writes meant for the target drive; drive {0}'s own curve is not changed."
+$script:I18n["Le lecteur qui écrit, {0}, écrit le motif de test sur une disquette sacrifiée ; le lecteur cible relit chaque passe. À chaque demande de l'application, vous déplacez la disquette d'un lecteur à l'autre : {1} échanges au moins, {2} au plus si la courbe demande des passes supplémentaires. La courbe obtenue est enregistrée pour les écritures du lecteur {0} destinées au lecteur cible ; la courbe propre du lecteur {0} n'est pas modifiée."] = "The writing drive, {0}, writes the test pattern on a sacrificial disk; the target drive reads back each pass. Each time the application asks, you move the disk from one drive to the other: {1} swaps at least, {2} at most if the curve needs extra passes. The resulting curve is saved for drive {0}'s writes meant for the target drive; drive {0}'s own curve is not changed."
 $script:I18n["Courbes : {0} (case « Écriture lente » de l'onglet)."] = 'Curves: {0} ("Slow write" box of the tab).'
 $script:I18n['Calibration croisée : écrire avec ce lecteur pour un autre lecteur'] = 'Cross calibration: write with this drive for another drive'
 $script:I18n['Lecteur cible :'] = 'Target drive:'
@@ -2906,7 +2906,7 @@ $script:I18n["Calibration croisée impossible : opération en cours ({0})."] = '
 $script:I18n['calibration B'] = 'calibration B'
 $script:I18n["Calibration croisée impossible : une calibration B (« Refaire sur une autre disquette ») est en cours ou en attente de décision."] = 'Cross calibration not possible: a calibration B ("Redo on another disk") is running or awaiting a decision.'
 $script:I18n['aucun autre lecteur'] = 'no other drive'
-$script:I18n['Calibration croisée impossible : aucun autre lecteur dans la liste du bandeau.'] = 'Cross calibration not possible: no other drive in the banner list.'
+$script:I18n['Calibration croisée impossible : aucun autre lecteur à choisir.'] = 'Cross calibration not possible: no other drive to choose.'
 $script:I18n["Image de l'onglet Écriture : {0} ({1}) ; avec cette famille, ses cylindres sont ceux de la calibration ; avec l'autre, 80 cylindres à la densité de la famille."] = 'Image of the Write tab: {0} ({1}); with this family, its cylinders are those of the calibration; with the other, 80 cylinders at the density of the family.'
 $script:I18n["Aucune image calibrable dans l'onglet Écriture : 80 cylindres, à la densité de la famille choisie."] = 'No calibratable image in the Write tab: 80 cylinders, at the density of the chosen family.'
 $script:I18n['annulée'] = 'cancelled'
@@ -2956,12 +2956,12 @@ $script:I18n["Conserver la courbe : elle est enregistrée pour les écritures du
 # « lecteur cible » Dk retires (013, 014, 016), remplaces ici par les memes sans Dk
 $script:I18n['(même lecteur)'] = '(same drive)'
 $script:I18n['Lecteur cible des écritures du lecteur {0} : {1} (avant : {2}).'] = 'Target drive of drive {0} writes: {1} (before: {2}).'
-$script:I18n["Lecteur qui relira la disquette écrite par le lecteur {0}, celui du bandeau.`n« (même lecteur) » : écriture ordinaire, avec la courbe du lecteur {0} et le facteur de marque.`nUn autre lecteur : l'image est écrite avec la courbe croisée « {0} → lecteur cible » mesurée par « Calibrer pour un lecteur cible… », telle quelle (facteur 1) ; sans courbe croisée pour la famille de l'image (ou du profil forcé), l'écriture est refusée. La mesure de la disquette avant l'écriture et la calibration automatique ne sont pas proposées (elles reliraient avec le lecteur {0}) ; le contrôle après écriture relit avec le lecteur {0}.`nSans effet sur l'écriture (le journal le dit) avec le profil Manuel, la case --precomp décochée, une image flux écrite telle quelle ou une image FM, GCR ou à codage propre ; écriture refusée en haute densité avec le profil Auto, et en écriture rapide quand les courbes croisées sont par tête seulement.`nLe choix est mémorisé pour le lecteur {0}."] = "Drive that will read the disk written by drive {0}, the one in the banner.`n""(same drive)"": ordinary write, with drive {0}'s curve and the brand factor.`nAnother drive: the image is written with the cross curve ""{0} → target drive"" measured by ""Calibrate for a target drive…"", as is (factor 1); without a cross curve for the image family (or that of the forced profile), the write is refused. The disk measurement before the write and the automatic calibration are not offered (they would read back with drive {0}); the post-write check reads back with drive {0}.`nNo effect on the write (stated in the log) with the Manual profile, the --precomp box unchecked, a flux image written as is or an FM, GCR or system-specific-encoding image; write refused in high density with the Auto profile, and in a fast write when the cross curves are per head only.`nThe choice is remembered for drive {0}."
+$script:I18n["Lecteur qui relira la disquette écrite par le lecteur {0}, le lecteur choisi.`n« (même lecteur) » : écriture ordinaire, avec la courbe du lecteur {0} et le facteur de marque.`nUn autre lecteur : l'image est écrite avec la courbe croisée « {0} → lecteur cible » mesurée par « Calibrer pour un lecteur cible… », telle quelle (facteur 1) ; sans courbe croisée pour la famille de l'image (ou du profil forcé), l'écriture est refusée. La mesure de la disquette avant l'écriture et la calibration automatique ne sont pas proposées (elles reliraient avec le lecteur {0}) ; le contrôle après écriture relit avec le lecteur {0}.`nSans effet sur l'écriture (le journal le dit) avec le profil Manuel, la case --precomp décochée, une image flux écrite telle quelle ou une image FM, GCR ou à codage propre ; écriture refusée en haute densité avec le profil Auto, et en écriture rapide quand les courbes croisées sont par tête seulement.`nLe choix est mémorisé pour le lecteur {0}."] = "Drive that will read the disk written by drive {0}, the selected drive.`n""(same drive)"": ordinary write, with drive {0}'s curve and the brand factor.`nAnother drive: the image is written with the cross curve ""{0} → target drive"" measured by ""Calibrate for a target drive…"", as is (factor 1); without a cross curve for the image family (or that of the forced profile), the write is refused. The disk measurement before the write and the automatic calibration are not offered (they would read back with drive {0}); the post-write check reads back with drive {0}.`nNo effect on the write (stated in the log) with the Manual profile, the --precomp box unchecked, a flux image written as is or an FM, GCR or system-specific-encoding image; write refused in high density with the Auto profile, and in a fast write when the cross curves are per head only.`nThe choice is remembered for drive {0}."
 $script:I18n["Mesure de la disquette non disponible pour un lecteur cible : elle relirait avec le lecteur {0}, pas avec le lecteur cible {1}. L'image est écrite avec la courbe croisée telle quelle."] = 'Disk measurement not available for a target drive: it would read back with drive {0}, not with target drive {1}. The image is written with the cross curve as is.'
 $script:I18n["Mesure de la disquette avant l'écriture non faite : écriture pour le lecteur cible {0} (la mesure relirait avec le lecteur {1}). Écriture avec la courbe croisée telle quelle."] = 'Disk measurement before the write not done: write for target drive {0} (the measurement would read back with drive {1}). Write with the cross curve as is.'
 $script:I18n["Écriture pour le lecteur cible {0} : ni calibration automatique ni mesure de la disquette (elles reliraient avec le lecteur {1}) ; écriture avec la courbe croisée telle quelle."] = 'Write for target drive {0}: neither automatic calibration nor disk measurement (they would read back with drive {1}); write with the cross curve as is.'
 $script:I18n["Écriture pour le lecteur cible {0} impossible en haute densité : la calibration croisée n'existe qu'en double densité (standard, long track). Choisissez « (même lecteur) » dans la liste « Lecteur cible » de l'onglet Écriture, ou le profil Manuel."] = 'Write for target drive {0} not possible in high density: cross calibration exists in double density only (standard, long track). Choose "(same drive)" in the "Target drive" list of the Write tab, or the Manual profile.'
-$script:I18n["Aucune courbe croisée {0} → {1} pour la famille {2} : lancez « Calibrer pour un lecteur cible… » (onglet Écriture, lecteur {0} dans le bandeau, lecteur cible {1}), ou choisissez « (même lecteur) » dans la liste « Lecteur cible »."] = 'No cross curve {0} → {1} for family {2}: run "Calibrate for a target drive…" (Write tab, drive {0} in the banner, target drive {1}), or choose "(same drive)" in the "Target drive" list.'
+$script:I18n["Aucune courbe croisée {0} → {1} pour la famille {2} : lancez « Calibrer pour un lecteur cible… » (onglet Écriture, lecteur qui écrit {0}, lecteur cible {1}), ou choisissez « (même lecteur) » dans la liste « Lecteur cible »."] = 'No cross curve {0} → {1} for family {2}: run "Calibrate for a target drive…" (Write tab, writing drive {0}, target drive {1}), or choose "(same drive)" in the "Target drive" list.'
 $script:I18n["Écriture refusée : {0}"] = 'Write refused: {0}'
 $script:I18n['Écriture refusée'] = 'Write refused'
 $script:I18n['aucune courbe croisée {0} → {1}'] = 'no cross curve {0} → {1}'
@@ -3024,7 +3024,7 @@ $script:I18n["Les courbes croisées {0} → {1} de la famille {2} sont par tête
 $script:I18n[' ; courbes croisées {1} → {0} par tête : écriture rapide refusée (cochez « Écriture lente »)'] = '; target drive {0}: per-head cross curves {1} → {0} only, fast write refused (check "Slow write")'
 $script:I18n[" ; lecteur cible {0} : écriture refusée en haute densité (la calibration croisée n'existe qu'en double densité)"] = '; target drive {0}: write refused in high density (cross calibration exists in double density only)'
 $script:I18n["Restauration refusée : lecteur cible {1} choisi pour le lecteur {0} dans l'onglet Écriture, et format haute densité {2} : la calibration croisée n'existe qu'en double densité. Choisissez « (même lecteur) » dans la liste « Lecteur cible » de l'onglet Écriture."] = 'Restore refused: target drive {1} chosen for drive {0} in the Write tab, and high-density format {2}: cross calibration exists in double density only. Choose "(same drive)" in the "Target drive" list of the Write tab.'
-$script:I18n["Restauration refusée : lecteur cible {1} choisi pour le lecteur {0} dans l'onglet Écriture, sans courbe croisée {0} → {1} pour la famille {2} (copie secteur double densité). Lancez « Calibrer pour un lecteur cible… » (onglet Écriture, lecteur {0} dans le bandeau, lecteur cible {1}, famille {2}), ou choisissez « (même lecteur) » dans la liste « Lecteur cible »."] = 'Restore refused: target drive {1} chosen for drive {0} in the Write tab, without a cross curve {0} → {1} for family {2} (double-density sector copy). Run "Calibrate for a target drive…" (Write tab, drive {0} in the banner, target drive {1}, family {2}), or choose "(same drive)" in the "Target drive" list.'
+$script:I18n["Restauration refusée : lecteur cible {1} choisi pour le lecteur {0} dans l'onglet Écriture, sans courbe croisée {0} → {1} pour la famille {2} (copie secteur double densité). Lancez « Calibrer pour un lecteur cible… » (onglet Écriture, lecteur qui écrit {0}, lecteur cible {1}, famille {2}), ou choisissez « (même lecteur) » dans la liste « Lecteur cible »."] = 'Restore refused: target drive {1} chosen for drive {0} in the Write tab, without a cross curve {0} → {1} for family {2} (double-density sector copy). Run "Calibrate for a target drive…" (Write tab, writing drive {0}, target drive {1}, family {2}), or choose "(same drive)" in the "Target drive" list.'
 # Petits defauts du banc 1210 (09/11/2026) : haute densite reconnue a la lecture de l original, refus de l etape 4 sans le
 # profil Manuel (300 Start-RestoreWrite)
 $script:I18n["l'original lu est en haute densité ({0}), et la calibration croisée n'existe qu'en double densité (standard, long track). Choisissez « (même lecteur) » dans la liste « Lecteur cible » de l'onglet Écriture, puis relancez la restauration."] = 'the original read is high density ({0}), and cross calibration exists in double density only (standard, long track). Choose "(same drive)" in the "Target drive" list of the Write tab, then start the restore again.'
@@ -3249,7 +3249,7 @@ $script:I18n['Lecteurs : {0} fiche(s) illisible(s), ignorée(s).'] = 'Drives: {0
 $script:I18n['Lecteurs : connexion illisible pour {0} : redonnez-la dans « Lecteurs » (Accueil).'] = 'Drives: unreadable connection for {0}: set it again in "Drives" (Home).'
 $script:I18n["Lecteurs relus dans la copie de secours ({0}) : le fichier de configuration ne les contenait pas (enregistré par une version antérieure, ou copie plus ancienne remise à sa place). Calibrations rangées sous leurs noms : {1}. Lecteurs cibles rétablis depuis cette copie : {2}. Vérifiez le lecteur choisi et son lecteur cible avant d'écrire."] = 'Drives read back from the rescue copy ({0}): the configuration file did not contain them (saved by an earlier version, or an older copy put back in its place). Calibrations filed under their names: {1}. Target drives restored from this copy: {2}. Check the selected drive and its target drive before writing.'
 $script:I18n['{0} : {1}'] = '{0}: {1}'
-$script:I18n["Lecteurs présents dans les calibrations, sans fiche : {0}. Redonnez leur connexion dans « Lecteurs » (Accueil) ; d'ici là, ils ne sont pas proposés dans le bandeau et leurs calibrations ne servent à aucun autre lecteur."] = 'Drives present in the calibrations, without a record: {0}. Set their connection again in "Drives" (Home); until then, they are not offered in the banner and their calibrations are not used for any other drive.'
+$script:I18n["Lecteurs présents dans les calibrations, sans fiche : {0}. Redonnez leur connexion dans « Lecteurs » (Accueil) ; d'ici là, ils ne sont pas proposés et leurs calibrations ne servent à aucun autre lecteur."] = 'Drives present in the calibrations, without a record: {0}. Set their connection again in "Drives" (Home); until then, they are not offered and their calibrations are not used for any other drive.'
 $script:I18n['Calibrations rangées sous un nom de lecteur non admis ({0}) : elles ne servent à aucun lecteur.'] = 'Calibrations filed under a drive name that is not allowed ({0}): they are not used for any drive.'
 # Copie de secours du registre (<configuration>.lecteurs : Save-DriveRescue, Import-DriveRegistry) : son commentaire, ses
 # deux lignes de journal
@@ -3268,7 +3268,7 @@ $script:I18n['{0} lecteur(s) sans connexion : redonnez-la ici pour retrouver leu
 $script:I18n['{0} (sans nom)'] = '{0} (no name)'
 # Fenetre « Lecteurs enregistres » (New-DrivesDialog, Get-DriveRows)
 $script:I18n['Vos lecteurs de disquette'] = 'Your floppy drives'
-$script:I18n["Un lecteur enregistré a un nom et une connexion au Greaseweazle (A ou B : nappe PC avec twist ; 0 à 3 : nappe droite). Ses calibrations, son lecteur cible et ses facteurs mesurés sont rangés sous son nom : plusieurs lecteurs peuvent partager une connexion, et un lecteur garde ses calibrations quand il change de connexion.`n`nL'application ne reconnaît pas le lecteur branché : celui qui compte est le lecteur choisi dans la liste « Lecteur : » du bandeau. Un lecteur nouveau part sans calibration, avec le profil d'origine."] = "A registered drive has a name and a connection to the Greaseweazle (A or B: PC cable with twist; 0 to 3: straight cable). Its calibrations, its target drive and its measured factors are filed under its name: several drives can share a connection, and a drive keeps its calibrations when its connection changes.`n`nThe application cannot recognise the drive that is plugged in: the one that counts is the drive selected in the ""Drive:"" list of the banner. A new drive starts without calibration, with the original profile."
+$script:I18n["Un lecteur enregistré a un nom et une connexion au Greaseweazle (A ou B : nappe PC avec twist ; 0 à 3 : nappe droite). Ses calibrations, son lecteur cible et ses facteurs mesurés sont rangés sous son nom : plusieurs lecteurs peuvent partager une connexion, et un lecteur garde ses calibrations quand il change de connexion.`n`nL'application ne reconnaît pas le lecteur branché : celui qui compte est le lecteur choisi dans la page « Lecteurs ». Un lecteur nouveau part sans calibration, avec le profil d'origine."] = "A registered drive has a name and a connection to the Greaseweazle (A or B: PC cable with twist; 0 to 3: straight cable). Its calibrations, its target drive and its measured factors are filed under its name: several drives can share a connection, and a drive keeps its calibrations when its connection changes.`n`nThe application cannot recognise the drive that is plugged in: the one that counts is the drive selected in the ""Drive:"" list of the banner. A new drive starts without calibration, with the original profile."
 $script:I18n['Connexion'] = 'Connection'
 $script:I18n['Calibrations'] = 'Calibrations'
 $script:I18n['à préciser'] = 'to be set'
@@ -3278,7 +3278,7 @@ $script:I18n['Supprimer…'] = 'Delete…'
 # Decision et resultats du bouton « Enregistrer » (Get-DriveEditPlan) : note, refus, resultats (texte d etat et journal)
 $script:I18n['La connexion {0} a déjà des calibrations sans nom de lecteur. Pour les garder avec ce lecteur, sélectionnez la ligne « {0} (sans nom) » et donnez-lui ce nom ; sinon ce lecteur sera calibré à part.'] = 'Connection {0} already has calibrations without a drive name. To keep them with this drive, select the row "{0} (no name)" and give it this name; otherwise this drive will be calibrated separately.'
 $script:I18n["Rien à enregistrer : le nom et la connexion n'ont pas changé."] = 'Nothing to save: the name and the connection have not changed.'
-$script:I18n['Lecteur « {0} » ajouté sur la connexion {1}, sans calibration. Choisissez-le dans la liste « Lecteur : » du bandeau quand il est branché.'] = 'Drive "{0}" added on connection {1}, without calibration. Select it in the "Drive:" list of the banner when it is plugged in.'
+$script:I18n['Lecteur « {0} » ajouté sur la connexion {1}, sans calibration. Choisissez-le dans la page « Lecteurs » quand il est branché.'] = 'Drive "{0}" added on connection {1}, without calibration. Select it in the "Drives" page when it is plugged in.'
 $script:I18n['Lecteur « {0} » ajouté sur la connexion {1} : les calibrations faites sans nom sur la connexion {2} ({3} courbe(s)) sont maintenant les siennes.'] = 'Drive "{0}" added on connection {1}: the calibrations made without a name on connection {2} ({3} curve(s)) are now its own.'
 $script:I18n['Lecteur « {0} » ajouté sur la connexion {1} : le lecteur cible, les niveaux, la mémoire par marque et les facteurs mesurés de la connexion {2} sont maintenant les siens.'] = 'Drive "{0}" added on connection {1}: the target drive, the levels, the per-brand memory and the measured factors of connection {2} are now its own.'
 $script:I18n["Lecteur « {0} » : il s'appelait « {1} ». Ses calibrations ({2} courbe(s)), ses niveaux, sa mémoire par marque, ses facteurs et ses lecteurs cibles portent son nouveau nom."] = 'Drive "{0}": it was called "{1}". Its calibrations ({2} curve(s)), its levels, its per-brand memory, its factors and its target drives carry its new name.'
@@ -3303,7 +3303,7 @@ $script:I18n['Lecteur branché'] = 'Plugged-in drive'
 $script:I18n['Quel lecteur est branché sur la connexion {0} ?'] = 'Which drive is plugged into connection {0}?'
 $script:I18n["La connexion {0} porte plusieurs lecteurs : {1}. L'application ne reconnaît pas celui qui est branché."] = 'Connection {0} carries several drives: {1}. The application cannot recognise the one that is plugged in.'
 $script:I18n["Vos lecteurs viennent d'être relus dans leur copie de secours : le fichier de configuration ne les contenait pas. L'application ne reconnaît pas le lecteur branché sur la connexion {0}."] = 'Your drives have just been read back from their rescue copy: the configuration file did not contain them. The application cannot recognise the drive plugged into connection {0}.'
-$script:I18n["Lecteur choisi dans le bandeau : {0}`nSes calibrations : {1}`n`nL'écriture et la calibration emploient ses courbes et rangent leurs résultats sous son nom. Si un autre lecteur est branché, fermez cette fenêtre et choisissez-le dans la liste « Lecteur : » du bandeau : avec la courbe d'un autre lecteur, la disquette serait mal précompensée, sans aucun message d'erreur."] = "Drive selected in the banner: {0}`nIts calibrations: {1}`n`nWriting and calibration use its curves and file their results under its name. If another drive is plugged in, close this window and select it in the ""Drive:"" list of the banner: with the curve of another drive, the disk would be badly precompensated, without any error message."
+$script:I18n["Lecteur choisi : {0}`nSes calibrations : {1}`n`nL'écriture et la calibration emploient ses courbes et rangent leurs résultats sous son nom. Si un autre lecteur est branché, fermez cette fenêtre et choisissez-le dans la page « Lecteurs » : avec la courbe d'un autre lecteur, la disquette serait mal précompensée, sans aucun message d'erreur."] = "Selected drive: {0}`nIts calibrations: {1}`n`nWriting and calibration use its curves and file their results under its name. If another drive is plugged in, close this window and select it in the ""Drives"" page: with the curve of another drive, the disk would be badly precompensated, without any error message."
 $script:I18n['Le lecteur branché sur la connexion {0} est bien « {1} »'] = 'The drive plugged into connection {0} is indeed "{1}"'
 $script:I18n["Le lecteur branché sur la connexion {0} n'est aucun des lecteurs"] = 'The drive plugged into connection {0} is none of the drives'
 $script:I18n["Lecteur cible de cette calibration croisée : {0}`nLa courbe mesurée servira aux écritures du lecteur {1} destinées à ce lecteur. Si un autre lecteur est branché sur la connexion {2}, fermez cette fenêtre et relancez la calibration croisée avec le bon lecteur cible : mesurée avec un autre lecteur, la courbe serait fausse, sans aucun message d'erreur."] = "Target drive of this cross calibration: {0}`nThe measured curve will be used for the writes of drive {1} intended for this drive. If another drive is plugged into connection {2}, close this window and start the cross calibration again with the right target drive: measured with another drive, the curve would be wrong, without any error message."
@@ -3319,7 +3319,7 @@ $script:I18n["Conserver la courbe : elle est enregistrée pour le lecteur {0} et
 $script:I18n["Non proposés, parce qu'ils sont sur la connexion {0} du lecteur qui écrit : {1}. Les deux lecteurs d'une calibration croisée sont branchés en même temps, chacun sur sa connexion."] = 'Not offered, because they are on connection {0} of the writing drive: {1}. The two drives of a cross calibration are plugged in at the same time, each on its own connection.'
 $script:I18n['{0} → {1} : déplacez la disquette'] = '{0} → {1}: move the disk'
 $script:I18n['{0} : contrôle de surface, décision demandée'] = '{0}: surface check, decision requested'
-$script:I18n['{0}  (bandeau)'] = '{0}  (banner)'
+$script:I18n['{0}  (lecteur choisi)'] = '{0}  (selected drive)'
 
 # --- L9 : onglet Ecriture en trois etapes, options avancees, barre d onglets (145, 510, 520, 600) ----------------------
 # Titres des deux premiers cadres de l onglet (520) ; « Options avancees » (010) reste le titre du troisieme
@@ -3330,13 +3330,13 @@ $script:I18n['2. Disquette et lecteur'] = '2. Disk and drive'
 $script:I18n['Options avancées…'] = 'Advanced options…'
 $script:I18n['Options avancées : {0} modifiée(s)…'] = 'Advanced options: {0} changed…'
 $script:I18n['Masquer les options avancées'] = 'Hide advanced options'
-$script:I18n["Affiche ou masque les options avancées de l'écriture. Ce lien coche ou décoche la case « Mode expert » du bandeau, qui affiche aussi les onglets techniques.`nUne option avancée modifiée s'applique même masquée : le lien les compte et la ligne à droite du bouton « ÉCRIRE LA DISQUETTE » les nomme. « Réinitialiser » les remet à leur valeur par défaut."] = "Shows or hides the advanced write options. This link checks or unchecks the ""Expert mode"" box of the banner, which also shows the technical tabs.`nA changed advanced option applies even when hidden: the link counts them and the line to the right of the ""WRITE THE DISK"" button names them. ""Reset"" restores their default values."
+$script:I18n["Affiche ou masque les options avancées de l'écriture. Ce lien coche ou décoche le réglage « Mode expert » (page « Paramètres »), qui propose aussi les pages techniques.`nUne option avancée modifiée s'applique même masquée : le lien les compte et la ligne à droite du bouton « ÉCRIRE LA DISQUETTE » les nomme. « Réinitialiser » les remet à leur valeur par défaut."] = "Shows or hides the advanced write options. This link checks or unchecks the ""Expert mode"" setting (""Settings"" page), which also offers the technical pages.`nA changed advanced option applies even when hidden: the link counts them and the line to the right of the ""WRITE THE DISK"" button names them. ""Reset"" restores their default values."
 $script:I18n['options avancées : {0}'] = 'advanced options: {0}'
 $script:I18n['{0} : décochée'] = '{0}: unchecked'
 # Infobulle de « Mode expert » (510) : ligne ajoutee au texte de 010
 $script:I18n["Coché : affiche aussi les options avancées de l'onglet Écriture."] = 'Checked: also shows the advanced options of the Write tab.'
 # Libelle « Lecteur qui ecrit » du cadre 2 (texte de Get-WriteSourceText, cle de la section LN-b) : infobulle
-$script:I18n["Lecteur choisi dans la liste « Lecteur : » du bandeau : c'est lui qui écrit la disquette. Le lecteur cible est celui qui la relira."] = 'Drive selected in the "Drive:" list of the banner: it is the one that writes the disk. The target drive is the one that will read it back.'
+$script:I18n["Lecteur choisi dans la page « Lecteurs » : c'est lui qui écrit la disquette. Le lecteur cible est celui qui la relira."] = 'Drive selected in the "Drives" page: it is the one that writes the disk. The target drive is the one that will read it back.'
 
 # --- L10 : ligne « Ce qui va se passer » de l onglet Ecriture (140, 145, 260, 520) -------------------------------------
 # Phrase (Format-WritePlan, 145) : segments separes par « ; » ; phrase coupee (Show-WritePlan : segments descriptifs
@@ -3435,7 +3435,7 @@ $script:I18n["Écriture pour le lecteur cible {1} : la disquette est mesurée pa
 $script:I18n['pour le lecteur cible {0} : courbe de cette disquette × facteur par cylindre de la calibration croisée {1} → {0}'] = 'for target drive {0}: curve of this disk × per-cylinder factor of the cross calibration {1} → {0}'
 $script:I18n['pour le lecteur cible {0} : facteur par cylindre de la calibration croisée'] = 'for target drive {0}: per-cylinder factor of the cross calibration'
 # Infobulle de la liste « Lecteur cible » (Update-TargetDriveUi, 140) ; remplace celle de 018, retiree de l usage
-$script:I18n["Lecteur qui relira la disquette écrite par le lecteur {0}, celui du bandeau.`n« (même lecteur) » : écriture ordinaire, avec la courbe du lecteur {0} et le facteur de marque.`nUn autre lecteur : la courbe de cette disquette (mesurée au motif par le lecteur {0} si cette mesure est demandée, sinon la courbe du lecteur {0}), multipliée par le facteur de la disquette (mesuré sur l'image si cette mesure est demandée, sinon le facteur de marque), est ensuite multipliée, cylindre par cylindre, par le facteur de « Calibrer pour un lecteur cible… » (courbe croisée « {0} → lecteur cible » rapportée à la courbe du lecteur {0}) ; sans courbe du lecteur {0} pour la famille, courbe croisée telle quelle, sans mesure ; sans courbe croisée pour la famille de l'image (ou du profil forcé), l'écriture est refusée. Jamais de calibration automatique ; le lecteur cible n'a pas à être branché ; le contrôle après écriture relit avec le lecteur {0}.`nSans effet sur l'écriture (le journal le dit) avec le profil Manuel, la case --precomp décochée, une image flux écrite telle quelle ou une image FM, GCR ou à codage propre ; écriture refusée en haute densité avec le profil Auto, et en écriture rapide quand les courbes croisées sont par tête seulement.`nLe choix est mémorisé pour le lecteur {0}."] = "Drive that will read the disk written by drive {0}, the one in the banner.`n""(same drive)"": ordinary write, with drive {0}'s curve and the brand factor.`nAnother drive: the curve of this disk (measured on the test pattern by drive {0} if that measurement is requested, otherwise drive {0}'s curve), multiplied by the disk factor (measured on the image if that measurement is requested, otherwise the brand factor), is then multiplied, cylinder by cylinder, by the factor of ""Calibrate for a target drive…"" (cross curve ""{0} → target drive"" relative to drive {0}'s curve); without a drive {0} curve for the family, cross curve as is, without measurement; without a cross curve for the image family (or that of the forced profile), the write is refused. Never an automatic calibration; the target drive does not need to be connected; the post-write check reads back with drive {0}.`nNo effect on the write (stated in the log) with the Manual profile, the --precomp box unchecked, a flux image written as is or an FM, GCR or system-specific-encoding image; write refused in high density with the Auto profile, and in a fast write when the cross curves are per head only.`nThe choice is remembered for drive {0}."
+$script:I18n["Lecteur qui relira la disquette écrite par le lecteur {0}, le lecteur choisi.`n« (même lecteur) » : écriture ordinaire, avec la courbe du lecteur {0} et le facteur de marque.`nUn autre lecteur : la courbe de cette disquette (mesurée au motif par le lecteur {0} si cette mesure est demandée, sinon la courbe du lecteur {0}), multipliée par le facteur de la disquette (mesuré sur l'image si cette mesure est demandée, sinon le facteur de marque), est ensuite multipliée, cylindre par cylindre, par le facteur de « Calibrer pour un lecteur cible… » (courbe croisée « {0} → lecteur cible » rapportée à la courbe du lecteur {0}) ; sans courbe du lecteur {0} pour la famille, courbe croisée telle quelle, sans mesure ; sans courbe croisée pour la famille de l'image (ou du profil forcé), l'écriture est refusée. Jamais de calibration automatique ; le lecteur cible n'a pas à être branché ; le contrôle après écriture relit avec le lecteur {0}.`nSans effet sur l'écriture (le journal le dit) avec le profil Manuel, la case --precomp décochée, une image flux écrite telle quelle ou une image FM, GCR ou à codage propre ; écriture refusée en haute densité avec le profil Auto, et en écriture rapide quand les courbes croisées sont par tête seulement.`nLe choix est mémorisé pour le lecteur {0}."] = "Drive that will read the disk written by drive {0}, the selected drive.`n""(same drive)"": ordinary write, with drive {0}'s curve and the brand factor.`nAnother drive: the curve of this disk (measured on the test pattern by drive {0} if that measurement is requested, otherwise drive {0}'s curve), multiplied by the disk factor (measured on the image if that measurement is requested, otherwise the brand factor), is then multiplied, cylinder by cylinder, by the factor of ""Calibrate for a target drive…"" (cross curve ""{0} → target drive"" relative to drive {0}'s curve); without a drive {0} curve for the family, cross curve as is, without measurement; without a cross curve for the image family (or that of the forced profile), the write is refused. Never an automatic calibration; the target drive does not need to be connected; the post-write check reads back with drive {0}.`nNo effect on the write (stated in the log) with the Manual profile, the --precomp box unchecked, a flux image written as is or an FM, GCR or system-specific-encoding image; write refused in high density with the Auto profile, and in a fast write when the cross curves are per head only.`nThe choice is remembered for drive {0}."
 # Relecture de la rc2 : regles de la restauration pour un lecteur cible (Update-RsRules, ligne « Regles » du rapport, 300) ;
 # remplacent celles de 018, retirees de l usage
 $script:I18n["Règles appliquées à la copie : écriture tête par tête par le lecteur {0} avec la courbe croisée {0} → {1} et, si le lecteur {0} a sa courbe, son facteur de marque, sans calibration ni mesure de la destination, effacement avant l'écriture, vérification par gw, {2} essais par piste, contrôle de toutes les pistes ({3} passes de réécriture au plus), puis relecture par le lecteur {0} et comparaison avec l'original."] = 'Rules applied to the copy: head-by-head write by drive {0} with the cross curve {0} → {1} and, if drive {0} has its curve, its brand factor, without calibration or measurement of the destination, erase before writing, gw verification, {2} retries per track, check of all tracks (up to {3} rewrite passes), then read-back by drive {0} and comparison with the original.'
@@ -3466,7 +3466,7 @@ $script:I18n['pour le lecteur cible {0} : courbe croisée telle quelle'] = 'for 
 # --- rc3 : retours sur la rc2.2 (110, 530, 270, 230) ----------------------------------------------------------------------
 # R3 : detection des lecteurs de la carte « Tester le Greaseweazle », diagnostic seulement (Complete-DriveDetect, 110)
 $script:I18n['Connexions qui répondent : {0}.'] = 'Connections that respond: {0}.'
-$script:I18n['La connexion {0} du lecteur du bandeau ne répond pas. Le lecteur du bandeau reste « {1} » : branchez-le, ou choisissez le lecteur branché dans la liste « Lecteur : ».'] = 'Connection {0} of the banner drive does not respond. The banner drive stays "{1}": plug it in, or choose the plugged-in drive in the "Drive:" list.'
+$script:I18n['La connexion {0} du lecteur choisi ne répond pas. Le lecteur choisi reste « {1} » : branchez-le, ou choisissez le lecteur branché dans la page « Lecteurs ».'] = 'Connection {0} of the selected drive does not respond. The selected drive stays "{1}": plug it in, or choose the plugged-in drive in the "Drives" page.'
 # R5 (partie 1) : gw sans port du Greaseweazle, une nouvelle tentative (Test-GwPortRetry, 110)
 $script:I18n["gw n'a pas pu ouvrir le port du Greaseweazle (carte déconnectée ou réinitialisée ?) : rien n'a été lu ni écrit. Nouvelle tentative de la même commande dans {0} s."] = 'gw could not open the Greaseweazle port (board disconnected or reset?): nothing was read or written. Retrying the same command in {0} s.'
 $script:I18n["ERREUR : Greaseweazle déconnecté : gw n'a pas pu ouvrir son port, ni à la commande ni à la nouvelle tentative. Vérifiez le câble USB, le concentrateur USB et l'alimentation des lecteurs, puis relancez l'opération. Étape atteinte : {0}"] = 'ERROR: Greaseweazle disconnected: gw could not open its port, neither for the command nor for the retry. Check the USB cable, the USB hub and the drive power supply, then restart the operation. Step reached: {0}'
@@ -3565,13 +3565,13 @@ $script:I18n['Connexion {0}'] = 'Connection {0}'
 $script:I18n['Écrites et relues par ce lecteur (courbes propres)'] = 'Written and read back by this drive (own curves)'
 $script:I18n['Écrites et relues sur la connexion {0}, sans nom de lecteur'] = 'Written and read back on connection {0}, without a drive name'
 $script:I18n['Connexion {0} ({1})'] = 'Connection {0} ({1})'
-$script:I18n['lecteur choisi dans le bandeau'] = 'drive selected in the banner'
+$script:I18n['lecteur choisi'] = 'selected drive'
 $script:I18n['lecteur sans nom'] = 'unnamed drive'
 $script:I18n['lecteur nommé'] = 'named drive'
 $script:I18n['Lecteur cible de ses écritures : {0} (réglé dans l''onglet Écriture).'] = 'Target drive of its writes: {0} (set in the Write tab).'
 $script:I18n['Lecteur cible de ses écritures : aucun.'] = 'Target drive of its writes: none.'
 $script:I18n["Renommer : tout ce qui est affiché ici suit le lecteur sous son nouveau nom.`nChanger de connexion : rien n'est modifié, le lecteur garde ses calibrations.`nSupprimer : le lecteur et tout ce qui est affiché ici sont retirés, après une copie de la configuration."] = "Rename: everything shown here follows the drive under its new name.`nChange connection: nothing is modified, the drive keeps its calibrations.`nDelete: the drive and everything shown here are removed, after a copy of the configuration."
-$script:I18n['Ces calibrations ont été faites en choisissant « {0} » dans la liste « Lecteur : » du bandeau : l''application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est choisi dans le bandeau. Si elles viennent d''un de vos lecteurs, « Donner un nom… » les range sous son nom.'] = 'These calibrations were made with "{0}" selected in the "Drive:" list of the banner: the application does not know with which drive. They are only used when "{0}" is selected in the banner. If they come from one of your drives, "Give a name…" files them under its name.'
+$script:I18n['Ces calibrations ont été faites en choisissant « {0} » dans la page « Lecteurs » : l''application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est le lecteur choisi. Si elles viennent d''un de vos lecteurs, « Donner un nom… » les range sous son nom.'] = 'These calibrations were made with "{0}" selected in the "Drives" page: the application does not know with which drive. They are only used when "{0}" is the selected drive. If they come from one of your drives, "Give a name…" files them under its name.'
 $script:I18n['Aucune calibration faite sans nom de lecteur sur la connexion {0}.'] = 'No calibration made without a drive name on connection {0}.'
 $script:I18n["Donner un nom : ces calibrations passent sous le nom choisi ; la connexion {0} garde un lecteur sans nom, sans calibration.`nSupprimer ses calibrations : elles sont retirées, après une copie de la configuration.`nUn lecteur sans nom ne change pas de connexion : donnez-lui d'abord un nom."] = "Give a name: these calibrations move under the chosen name; connection {0} keeps an unnamed drive, without calibration.`nDelete its calibrations: they are removed, after a copy of the configuration.`nAn unnamed drive does not change connection: give it a name first."
 $script:I18n['Aussi rangés sous ce lecteur : niveaux de la calibration rapide ({0}), mémoire par marque ({1}), facteurs mesurés ({2}).'] = 'Also filed under this drive: quick calibration levels ({0}), per-brand memory ({1}), measured factors ({2}).'
@@ -3579,9 +3579,9 @@ $script:I18n['Supprimer les calibrations de « {0} » ?'] = 'Delete the calibrat
 $script:I18n['Les calibrations de « {0} » ne serviront plus'] = 'The calibrations of "{0}" will no longer be used'
 $script:I18n['Supprimer ses calibrations'] = 'Delete its calibrations'
 $script:I18n['Calibrations de « {0} » supprimées : {1} courbe(s) retirée(s).'] = 'Calibrations of "{0}" deleted: {1} curve(s) removed.'
-$script:I18n['Chaque lecteur a un nom et une connexion au Greaseweazle ; ses calibrations sont rangées sous son nom, et plusieurs lecteurs peuvent partager une connexion. L''application ne reconnaît pas le lecteur branché : le lecteur utilisé est celui choisi dans la liste « Lecteur : » du bandeau.'] = 'Each drive has a name and a connection to the Greaseweazle; its calibrations are filed under its name, and several drives can share a connection. The application cannot recognise the drive that is plugged in: the drive used is the one selected in the "Drive:" list of the banner.'
+$script:I18n['Chaque lecteur a un nom et une connexion au Greaseweazle ; ses calibrations sont rangées sous son nom, et plusieurs lecteurs peuvent partager une connexion. L''application ne reconnaît pas le lecteur branché : le lecteur utilisé est celui choisi dans la page « Lecteurs ».'] = 'Each drive has a name and a connection to the Greaseweazle; its calibrations are filed under its name, and several drives can share a connection. The application cannot recognise the drive that is plugged in: the drive used is the one selected in the "Drives" page.'
 $script:I18n['Connexions et lecteurs'] = 'Connections and drives'
-$script:I18n['En gras : le lecteur choisi dans le bandeau.'] = 'In bold: the drive selected in the banner.'
+$script:I18n['En gras : le lecteur choisi.'] = 'In bold: the selected drive.'
 $script:I18n['Voir la courbe'] = 'View the curve'
 $script:I18n['Ses calibrations'] = 'Its calibrations'
 $script:I18n['Date'] = 'Date'
@@ -3591,14 +3591,14 @@ $script:I18n['Renommer…'] = 'Rename…'
 $script:I18n['Changer de connexion…'] = 'Change connection…'
 $script:I18n['Donner un nom…'] = 'Give a name…'
 $script:I18n['Supprimer ses calibrations…'] = 'Delete its calibrations…'
-$script:I18n['Lecteur du bandeau : « {0} », choisi à son ajout.'] = 'Banner drive: "{0}", selected when added.'
+$script:I18n['Lecteur « {0} » choisi à son ajout.'] = 'Drive "{0}" selected when added.'
 $script:I18n['déjà : {0}'] = 'already: {0}'
 $script:I18n['La connexion {0} a déjà des calibrations sans nom de lecteur : {1}. Ont-elles été faites avec ce lecteur ?'] = 'Connection {0} already has calibrations without a drive name: {1}. Were they made with this drive?'
 $script:I18n['Ajouter un lecteur de disquette'] = 'Add a floppy drive'
-$script:I18n['Donnez un nom au lecteur et indiquez sa connexion au Greaseweazle. Plusieurs lecteurs peuvent partager une connexion : vous choisirez dans le bandeau celui qui est branché.'] = 'Give the drive a name and state its connection to the Greaseweazle. Several drives can share a connection: you will select in the banner the one that is plugged in.'
+$script:I18n['Donnez un nom au lecteur et indiquez sa connexion au Greaseweazle. Plusieurs lecteurs peuvent partager une connexion : vous choisirez dans la page « Lecteurs » celui qui est branché.'] = 'Give the drive a name and state its connection to the Greaseweazle. Several drives can share a connection: you will select in the "Drives" page the one that is plugged in.'
 $script:I18n['Ajouter le lecteur'] = 'Add the drive'
 $script:I18n['Donner un nom à « {0} »'] = 'Give a name to "{0}"'
-$script:I18n['Le lecteur garde sa connexion {0}. Plusieurs lecteurs peuvent partager une connexion : vous choisirez dans le bandeau celui qui est branché.'] = 'The drive keeps its connection {0}. Several drives can share a connection: you will select in the banner the one that is plugged in.'
+$script:I18n['Le lecteur garde sa connexion {0}. Plusieurs lecteurs peuvent partager une connexion : vous choisirez dans la page « Lecteurs » celui qui est branché.'] = 'The drive keeps its connection {0}. Several drives can share a connection: you will select in the "Drives" page the one that is plugged in.'
 $script:I18n['Donner ce nom'] = 'Give this name'
 $script:I18n['Renommer le lecteur « {0} »'] = 'Rename drive "{0}"'
 $script:I18n['Tout ce qui est rangé sous ce lecteur suit son nouveau nom : ses calibrations, son lecteur cible, ses niveaux, sa mémoire par marque et ses facteurs mesurés. Rien n''est recalculé ; la configuration est d''abord copiée.'] = 'Everything filed under this drive follows its new name: its calibrations, its target drive, its levels, its per-brand memory and its measured factors. Nothing is recalculated; the configuration is copied first.'
@@ -3609,7 +3609,7 @@ $script:I18n['Changer de connexion'] = 'Change connection'
 $script:I18n['24 caractères au plus (environ 17, selon leur largeur)'] = '24 characters at most (about 17, depending on their width)'
 $script:I18n['Non, c''est un autre lecteur : il part sans calibration. Ces calibrations restent sous « {0} ».'] = 'No, it is another drive: it starts without calibration. These calibrations stay under "{0}".'
 $script:I18n['Oui : elles deviennent les siennes et sont rangées sous son nom. Rien n''est recalculé ; la configuration est d''abord copiée.'] = 'Yes: they become its own and are filed under its name. Nothing is recalculated; the configuration is copied first.'
-$script:I18n['C''est le lecteur branché en ce moment sur la connexion {0} : le choisir dans le bandeau'] = 'It is the drive plugged into connection {0} right now: select it in the banner'
+$script:I18n['C''est le lecteur branché en ce moment sur la connexion {0} : le choisir comme lecteur qui écrit'] = 'It is the drive plugged into connection {0} right now: select it as the writing drive'
 $script:I18n['Lecteurs…'] = 'Drives…'
 $script:I18n['Lecteurs : noms, connexions et calibrations de chaque lecteur'] = 'Drives: names, connections and calibrations of each drive'
 $script:I18n['Calibration croisée pour un lecteur cible…'] = 'Cross calibration for a target drive…'
@@ -3618,8 +3618,8 @@ $script:I18n['famille sans calibration croisée'] = 'family without cross calibr
 $script:I18n['Calibration croisée impossible pour {0} : seules les familles {1} et {2} se calibrent pour un lecteur cible.'] = 'Cross calibration impossible for {0}: only the {1} and {2} families can be calibrated for a target drive.'
 $script:I18n['Type de disquette choisi dans l''Accueil : {0} ({1}), {2} cylindres ; avec l''autre famille, 80 cylindres à sa densité.'] = 'Floppy type selected on Home: {0} ({1}), {2} cylinders; with the other family, 80 cylinders at its density.'
 $script:I18n['80 cylindres, à la densité de la famille choisie'] = '80 cylinders, at the density of the chosen family'
-$script:I18n['Vos lecteurs ne sont pas supprimés : {0} restent dans la liste du bandeau et dans la fenêtre « Lecteurs », sans calibration. Pour retirer aussi un lecteur : bouton « Lecteurs… » du bandeau, puis « Supprimer… ».'] = 'Your drives are not deleted: {0} stay in the banner list and in the "Drives" window, without calibration. To remove a drive as well: "Drives…" button of the banner, then "Delete…".'
-$script:I18n["Remettre tous les réglages de l'interface à leurs valeurs par défaut ?`n`nVos lecteurs et leurs calibrations ne sont pas touchés : ils gardent leur nom, leur connexion, leurs courbes et leur lecteur cible ; la liste « Lecteur : » du bandeau revient à la connexion par défaut. La configuration est réenregistrée aussitôt.`n`nPour effacer les calibrations : onglet Écriture, options avancées, « Effacer les calibrations ». Pour retirer un lecteur : bouton « Lecteurs… » du bandeau, puis « Supprimer… ».`n`n(Aucun effet sur le Greaseweazle, ni sur vos fichiers image, ni sur l'index de la bibliothèque.)"] = "Reset all interface settings to their default values?`n`nYour drives and their calibrations are not touched: they keep their name, their connection, their curves and their target drive; the ""Drive:"" list of the banner goes back to the default connection. The configuration is saved again immediately.`n`nTo clear the calibrations: Write tab, advanced options, ""Clear calibrations"". To remove a drive: ""Drives…"" button of the banner, then ""Delete…"".`n`n(No effect on the Greaseweazle, on your image files or on the library index.)"
+$script:I18n['Vos lecteurs ne sont pas supprimés : {0} restent dans la page « Lecteurs », sans calibration. Pour retirer aussi un lecteur : page « Lecteurs », « Supprimer… ».'] = 'Your drives are not deleted: {0} stay in the "Drives" page, without calibration. To remove a drive as well: "Drives" page, "Delete…".'
+$script:I18n["Remettre tous les réglages de l'interface à leurs valeurs par défaut ?`n`nVos lecteurs et leurs calibrations ne sont pas touchés : ils gardent leur nom, leur connexion, leurs courbes et leur lecteur cible ; le lecteur choisi revient à la connexion par défaut. La configuration est réenregistrée aussitôt.`n`nPour effacer les calibrations : onglet Écriture, options avancées, « Effacer les calibrations ». Pour retirer un lecteur : page « Lecteurs », « Supprimer… ».`n`n(Aucun effet sur le Greaseweazle, ni sur vos fichiers image, ni sur l'index de la bibliothèque.)"] = "Reset all interface settings to their default values?`n`nYour drives and their calibrations are not touched: they keep their name, their connection, their curves and their target drive; the selected drive goes back to the default connection. The configuration is saved again immediately.`n`nTo clear the calibrations: Write tab, advanced options, ""Clear calibrations"". To remove a drive: ""Drives…"" button of the banner, then ""Delete…"".`n`n(No effect on the Greaseweazle, on your image files or on the library index.)"
 $script:I18n['Valeurs par défaut restaurées ; lecteurs et calibrations gardés, configuration réenregistrée.'] = 'Default values restored; drives and calibrations kept, configuration saved again.'
 $script:I18n['Valeurs par défaut restaurées ; configuration non réenregistrée (voir le journal).'] = 'Default values restored; configuration not saved again (see the log).'
 
@@ -6250,7 +6250,7 @@ function Complete-DriveDetect {
     # le lecteur du bandeau ne change pas (gw seek ne reconnait pas le lecteur branche, ni A de 2 ni B de 1)
     Append-Log ((T 'Connexions qui répondent : {0}.') -f "$($dt.Found -join ', ')")
     if ($dt.Found -notcontains $dt.Cur) {
-        Append-Log ((T 'La connexion {0} du lecteur du bandeau ne répond pas. Le lecteur du bandeau reste « {1} » : branchez-le, ou choisissez le lecteur branché dans la liste « Lecteur : ».') -f "$($dt.Cur)", "$($cmbDrive.Text)")
+        Append-Log ((T 'La connexion {0} du lecteur choisi ne répond pas. Le lecteur choisi reste « {1} » : branchez-le, ou choisissez le lecteur branché dans la page « Lecteurs ».') -f "$($dt.Cur)", "$($cmbDrive.Text)")
     }
 }
 
@@ -7561,7 +7561,7 @@ function Repair-DriveRegistry($old = $null, $targets = $null) {
         $script:DriveReg = $tbl
         $names += [string]$tn.Name
     }
-    if ($names.Count -gt 0) { Append-Log ((T "Lecteurs présents dans les calibrations, sans fiche : {0}. Redonnez leur connexion dans « Lecteurs » (Accueil) ; d'ici là, ils ne sont pas proposés dans le bandeau et leurs calibrations ne servent à aucun autre lecteur.") -f ($names -join ', ')) }
+    if ($names.Count -gt 0) { Append-Log ((T "Lecteurs présents dans les calibrations, sans fiche : {0}. Redonnez leur connexion dans « Lecteurs » (Accueil) ; d'ici là, ils ne sont pas proposés et leurs calibrations ne servent à aucun autre lecteur.") -f ($names -join ', ')) }
     if ($refused.Count -gt 0) { Append-Log ((T 'Calibrations rangées sous un nom de lecteur non admis ({0}) : elles ne servent à aucun lecteur.') -f ($refused -join ', ')) }
     foreach ($nm in $names) { $nm }
 }
@@ -7905,7 +7905,7 @@ function Confirm-DriveIdentity([switch]$Write, [string]$Target = '') {
         $d = [string]$cmbDrive.Text; $c = Get-DriveConn $d
         $intro = if ($script:DriveRescued) { (T "Vos lecteurs viennent d'être relus dans leur copie de secours : le fichier de configuration ne les contenait pas. L'application ne reconnaît pas le lecteur branché sur la connexion {0}.") -f $c }
                  else { (T "La connexion {0} porte plusieurs lecteurs : {1}. L'application ne reconnaît pas celui qui est branché.") -f $c, (Format-ConnDrives @(Get-ConnDrives $c)) }
-        $txt = $intro + "`n`n" + ((T "Lecteur choisi dans le bandeau : {0}`nSes calibrations : {1}`n`nL'écriture et la calibration emploient ses courbes et rangent leurs résultats sous son nom. Si un autre lecteur est branché, fermez cette fenêtre et choisissez-le dans la liste « Lecteur : » du bandeau : avec la courbe d'un autre lecteur, la disquette serait mal précompensée, sans aucun message d'erreur.") -f (Get-DriveLabel $d), (Get-DriveDataText (Get-DriveData $d)))
+        $txt = $intro + "`n`n" + ((T "Lecteur choisi : {0}`nSes calibrations : {1}`n`nL'écriture et la calibration emploient ses courbes et rangent leurs résultats sous son nom. Si un autre lecteur est branché, fermez cette fenêtre et choisissez-le dans la page « Lecteurs » : avec la courbe d'un autre lecteur, la disquette serait mal précompensée, sans aucun message d'erreur.") -f (Get-DriveLabel $d), (Get-DriveDataText (Get-DriveData $d)))
         $rd = Get-DriveRecord $d
         $chk = if ($rd) { (T 'Le lecteur branché sur la connexion {0} est bien « {1} »') -f $c, [string]$rd.Name } else { (T "Le lecteur branché sur la connexion {0} n'est aucun des lecteurs") -f $c }
         if (-not (Show-AppConfirm -Title (T 'Lecteur branché') -Heading ((T 'Quel lecteur est branché sur la connexion {0} ?') -f $c) -Text $txt -Check $chk -Level 'warn')) {
@@ -8026,14 +8026,14 @@ function Get-DriveDetailTexts($row) {
     $c = [string]$row.Conn
     $ct = if ($c) { (T 'Connexion {0} ({1})') -f $c, (Get-DriveCableText $c) } else { (T 'Connexion à préciser') }
     $isBan = ([string]$cmbDrive.Text -ceq [string]$row.Drive)
-    $o.Sub = $ct + '  ·  ' + $(if ($isBan) { (T 'lecteur choisi dans le bandeau') } elseif ($row.Kind -eq 'conn') { (T 'lecteur sans nom') } else { (T 'lecteur nommé') })
+    $o.Sub = $ct + '  ·  ' + $(if ($isBan) { (T 'lecteur choisi') } elseif ($row.Kind -eq 'conn') { (T 'lecteur sans nom') } else { (T 'lecteur nommé') })
     $l = @()
     if ($row.Kind -eq 'rec') {
         $tg = [string]$dt['Target']
         $l += $(if ($tg) { (T "Lecteur cible de ses écritures : {0} (réglé dans l'onglet Écriture).") -f (Get-DriveLabel $tg) } else { (T 'Lecteur cible de ses écritures : aucun.') })
         $o.Help = (T "Renommer : tout ce qui est affiché ici suit le lecteur sous son nouveau nom.`nChanger de connexion : rien n'est modifié, le lecteur garde ses calibrations.`nSupprimer : le lecteur et tout ce qui est affiché ici sont retirés, après une copie de la configuration.")
     } else {
-        if ((@($dt['Keys']).Count + @($dt['Cross']).Count) -gt 0) { $l += (T "Ces calibrations ont été faites en choisissant « {0} » dans la liste « Lecteur : » du bandeau : l'application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est choisi dans le bandeau. Si elles viennent d'un de vos lecteurs, « Donner un nom… » les range sous son nom.") -f $c }
+        if ((@($dt['Keys']).Count + @($dt['Cross']).Count) -gt 0) { $l += (T "Ces calibrations ont été faites en choisissant « {0} » dans la page « Lecteurs » : l'application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est le lecteur choisi. Si elles viennent d'un de vos lecteurs, « Donner un nom… » les range sous son nom.") -f $c }
         else { $l += (T 'Aucune calibration faite sans nom de lecteur sur la connexion {0}.') -f $c }
         $o.Help = (T "Donner un nom : ces calibrations passent sous le nom choisi ; la connexion {0} garde un lecteur sans nom, sans calibration.`nSupprimer ses calibrations : elles sont retirées, après une copie de la configuration.`nUn lecteur sans nom ne change pas de connexion : donnez-lui d'abord un nom.") -f $c
     }
@@ -8062,7 +8062,7 @@ function Get-DriveEditPlan($row, [string]$name, [string]$conn) {
         $tn = Test-DriveName $name
         if (-not $tn.Ok) { $p.Error = [string]$tn.Why; return $p }
         $p.Name = [string]$tn.Name
-        $p.Text = (T 'Lecteur « {0} » ajouté sur la connexion {1}, sans calibration. Choisissez-le dans la liste « Lecteur : » du bandeau quand il est branché.') -f $p.Name, $conn
+        $p.Text = (T 'Lecteur « {0} » ajouté sur la connexion {1}, sans calibration. Choisissez-le dans la page « Lecteurs » quand il est branché.') -f $p.Name, $conn
         $p.Log = @($p.Text)
         return $p
     }
@@ -8309,7 +8309,7 @@ function Get-DrivesStateSamples($font) {
         ((T 'Lecteur « {0} » : connexion {1} (avant : {2}). Ses calibrations le suivent. Après un changement de nappe, contrôlez une écriture (onglet Qualité) ou refaites une calibration rapide.') -f $w, 'A', (T 'à préciser')),
         ((T 'Lecteur « {0} » ajouté sur la connexion {1} : les calibrations faites sans nom sur la connexion {2} ({3} courbe(s)) sont maintenant les siennes.') -f $w, 'A', '0', '99'),
         ((T 'Lecteur « {0} » ajouté sur la connexion {1} : le lecteur cible, les niveaux, la mémoire par marque et les facteurs mesurés de la connexion {2} sont maintenant les siens.') -f $w, 'A', '0'),
-        ((T 'Lecteur « {0} » ajouté sur la connexion {1}, sans calibration. Choisissez-le dans la liste « Lecteur : » du bandeau quand il est branché.') -f $w, 'A'),
+        ((T 'Lecteur « {0} » ajouté sur la connexion {1}, sans calibration. Choisissez-le dans la page « Lecteurs » quand il est branché.') -f $w, 'A'),
         ((T 'Le lecteur {0} a déjà des données (courbes, lecteur cible, niveaux, mémoire par marque ou facteurs) : celles de la connexion {1} ne peuvent pas lui être attribuées.') -f $w, 'A'),
         ((T 'La connexion {0} a déjà des données sans nom de lecteur (courbes, lecteur cible, niveaux, mémoire par marque ou facteurs) : le nom ne peut pas être retiré seul.') -f 'A'),
         ((T 'Lecteurs : opération en cours ({0}). Réessayez quand elle est terminée.') -f (T 'mesure continue de la qualité')),
@@ -8329,7 +8329,7 @@ function Get-DrivesDetailSamples {
     $rcl = ((T 'Recalage de la courbe croisée {0} → {1} ({2}) : {3} ; {4} relecture(s), dernière le {5}.') -f $w, $w, (T 'Long track 1,89 us'), (((T 'tête {0} {1} ns') -f '0', $v8).Replace(' ', $nb) + ', ' + ((T 'tête {0} {1} ns') -f '1', $v8).Replace(' ', $nb)), '99', '30/10/2026') + ' ' + (T 'Sans effet : courbe croisée recalibrée ou calcul changé depuis.')
     return @{
         Info = @((((T "Lecteur cible de ses écritures : {0} (réglé dans l'onglet Écriture).") -f $w) + "`n" + ((T 'Aussi rangés sous ce lecteur : niveaux de la calibration rapide ({0}), mémoire par marque ({1}), facteurs mesurés ({2}).') -f '99', '99', '99') + "`n" + $rcl),
-                 (((T "Ces calibrations ont été faites en choisissant « {0} » dans la liste « Lecteur : » du bandeau : l'application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est choisi dans le bandeau. Si elles viennent d'un de vos lecteurs, « Donner un nom… » les range sous son nom.") -f 'A') + "`n" + ((T 'Aussi rangés sous ce lecteur : niveaux de la calibration rapide ({0}), mémoire par marque ({1}), facteurs mesurés ({2}).') -f '99', '99', '99') + "`n" + $rcl))
+                 (((T "Ces calibrations ont été faites en choisissant « {0} » dans la page « Lecteurs » : l'application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est le lecteur choisi. Si elles viennent d'un de vos lecteurs, « Donner un nom… » les range sous son nom.") -f 'A') + "`n" + ((T 'Aussi rangés sous ce lecteur : niveaux de la calibration rapide ({0}), mémoire par marque ({1}), facteurs mesurés ({2}).') -f '99', '99', '99') + "`n" + $rcl))
         Help = @((T "Renommer : tout ce qui est affiché ici suit le lecteur sous son nouveau nom.`nChanger de connexion : rien n'est modifié, le lecteur garde ses calibrations.`nSupprimer : le lecteur et tout ce qui est affiché ici sont retirés, après une copie de la configuration."),
                  ((T "Donner un nom : ces calibrations passent sous le nom choisi ; la connexion {0} garde un lecteur sans nom, sans calibration.`nSupprimer ses calibrations : elles sont retirées, après une copie de la configuration.`nUn lecteur sans nom ne change pas de connexion : donnez-lui d'abord un nom.") -f 'A'))
     }
@@ -8387,7 +8387,7 @@ function New-DrivesDialog {
     $fS = New-Object System.Drawing.Font('Segoe UI Semibold', 9.75); $gdi.Add($fS)
     $fT = New-Object System.Drawing.Font('Segoe UI Semibold', 12); $gdi.Add($fT)
     $fB = New-Object System.Drawing.Font($f, [System.Drawing.FontStyle]::Bold); $gdi.Add($fB)
-    $intro = New-DrvLabel 'lblDrvText' (T "Chaque lecteur a un nom et une connexion au Greaseweazle ; ses calibrations sont rangées sous son nom, et plusieurs lecteurs peuvent partager une connexion. L'application ne reconnaît pas le lecteur branché : le lecteur utilisé est celui choisi dans la liste « Lecteur : » du bandeau.") 16 12 928 $f
+    $intro = New-DrvLabel 'lblDrvText' (T "Chaque lecteur a un nom et une connexion au Greaseweazle ; ses calibrations sont rangées sous son nom, et plusieurs lecteurs peuvent partager une connexion. L'application ne reconnaît pas le lecteur branché : le lecteur utilisé est celui choisi dans la page « Lecteurs ».") 16 12 928 $f
     $y0 = $intro.Bottom + 14
     $lblL = New-DrvLabel 'lblDrvConns' (T 'Connexions et lecteurs') 16 $y0 364 $fS
     $lv = New-Object System.Windows.Forms.ListView
@@ -8398,7 +8398,7 @@ function New-DrivesDialog {
     # prend le reste de la largeur utile quand la barre verticale parait (aucune barre horizontale)
     $c0 = [System.Windows.Forms.TextRenderer]::MeasureText((Get-DriveWidestName $fB), $fB).Width + 8
     [void]$lv.Columns.Add((T 'Lecteur'), $c0); [void]$lv.Columns.Add((T 'Calibrations'), (364 - 4 - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth - $c0))
-    $lblBold = New-DrvLabel 'lblDrvBold' (T 'En gras : le lecteur choisi dans le bandeau.') 16 ($lv.Bottom + 6) 364 $f
+    $lblBold = New-DrvLabel 'lblDrvBold' (T 'En gras : le lecteur choisi.') 16 ($lv.Bottom + 6) 364 $f
     $lblBold.ForeColor = $script:Theme.Muted
     # Volet droit
     $xR = 396; $wR = 548
@@ -8576,7 +8576,7 @@ function Show-DrivesDialogCurve($s) {
 function Invoke-DrivesDialogGesture($s, [string]$mode) {
     # 12.11 rc4 (R1) : un geste de frmDrives. add (« Ajouter un lecteur... »), name (« Donner un nom... »), rename, move :
     # fenetre du geste (Show-DriveEditDialog : elle dit ce que deviennent les donnees et refuse un nom ou une connexion
-    # non admis), decision (Get-DriveGesturePlan), execution (Invoke-DriveEditPlan) ; « le choisir dans le bandeau »
+    # non admis), decision (Get-DriveGesturePlan), execution (Invoke-DriveEditPlan) ; « le choisir comme lecteur qui écrit »
     # (Pick) : le lecteur ajoute devient le lecteur du bandeau, tenu pour confirme (l utilisateur vient de dire qu il est
     # branche). delete : Remove-DriveEntry ; purge (« Supprimer ses calibrations... ») : Remove-ConnDataEntry. Refus
     # (operation en cours) avant toute fenetre. Ensuite : liste, detail et texte d etat a jour. Rend @{ Ok ; Text ; Error }
@@ -8597,7 +8597,7 @@ function Invoke-DrivesDialogGesture($s, [string]$mode) {
             $keep = [string]$plan.Name
             if ($a.Pick -and @('add', 'name') -contains $mode -and [string]$cmbDrive.Text -cne $keep) {
                 Update-DriveUiAfterEdit $keep
-                if ([string]$cmbDrive.Text -ceq $keep) { $script:DriveChecked = $keep; Append-Log ((T 'Lecteur du bandeau : « {0} », choisi à son ajout.') -f $keep) }
+                if ([string]$cmbDrive.Text -ceq $keep) { $script:DriveChecked = $keep; Append-Log ((T 'Lecteur « {0} » choisi à son ajout.') -f $keep) }
             }
         }
     }
@@ -8670,7 +8670,7 @@ function New-DriveEditDialog([string]$mode, $row) {
     # 12.11 rc4 (R1, maquettes 03c, 03d, 04a, 04b approuvees) : fenetre d un geste (frmDriveEdit), construite sans etre
     # affichee : add (« Ajouter un lecteur ») et name (« Donner un nom », connexion imposee, « Oui » preselectionne) : nom,
     # connexion (six choix), question « Ont-elles ete faites avec ce lecteur ? » (pnlDeAsk, « Non » par defaut) quand la
-    # connexion a des courbes sans nom, case « le choisir dans le bandeau » ; rename : nom ; move : connexion. Chaque
+    # connexion a des courbes sans nom, case « le choisir comme lecteur qui écrit » ; rename : nom ; move : connexion. Chaque
     # fenetre dit ce que deviennent les donnees. Refus (Confirm-DriveEditDialog) dans lblDeErr, la fenetre reste ouverte
     $W = 620
     $gdi = New-Object System.Collections.Generic.List[object]
@@ -8686,8 +8686,8 @@ function New-DriveEditDialog([string]$mode, $row) {
     if ($mode -eq 'add') { $conn0 = Get-DriveConn ([string]$cmbDrive.Text); if (-not $conn0) { $conn0 = [string](Get-Setting 'drive') } }
     $codes = @($script:SettingDefs['drive'].Codes | ForEach-Object { [string]$_ })
     switch ($mode) {
-        'add'    { $hd = (T 'Ajouter un lecteur de disquette'); $it = (T 'Donnez un nom au lecteur et indiquez sa connexion au Greaseweazle. Plusieurs lecteurs peuvent partager une connexion : vous choisirez dans le bandeau celui qui est branché.'); $go = (T 'Ajouter le lecteur') }
-        'name'   { $hd = (T 'Donner un nom à « {0} »') -f ((T '{0} (sans nom)') -f $drv); $it = (T 'Le lecteur garde sa connexion {0}. Plusieurs lecteurs peuvent partager une connexion : vous choisirez dans le bandeau celui qui est branché.') -f $drv; $go = (T 'Donner ce nom') }
+        'add'    { $hd = (T 'Ajouter un lecteur de disquette'); $it = (T 'Donnez un nom au lecteur et indiquez sa connexion au Greaseweazle. Plusieurs lecteurs peuvent partager une connexion : vous choisirez dans la page « Lecteurs » celui qui est branché.'); $go = (T 'Ajouter le lecteur') }
+        'name'   { $hd = (T 'Donner un nom à « {0} »') -f ((T '{0} (sans nom)') -f $drv); $it = (T 'Le lecteur garde sa connexion {0}. Plusieurs lecteurs peuvent partager une connexion : vous choisirez dans la page « Lecteurs » celui qui est branché.') -f $drv; $go = (T 'Donner ce nom') }
         'rename' { $hd = (T 'Renommer le lecteur « {0} »') -f $drv; $it = (T "Tout ce qui est rangé sous ce lecteur suit son nouveau nom : ses calibrations, son lecteur cible, ses niveaux, sa mémoire par marque et ses facteurs mesurés. Rien n'est recalculé ; la configuration est d'abord copiée."); $go = (T 'Renommer') }
         default  { $hd = (T 'Changer la connexion du lecteur « {0} »') -f $drv; $it = (T "Rien n'est modifié : le lecteur garde ses calibrations, son lecteur cible et ses autres données. Choisissez la connexion où il est branché maintenant. Après un changement de nappe, contrôlez une écriture (onglet Qualité) ou refaites une calibration rapide."); $go = (T 'Changer de connexion') }
     }
@@ -8785,7 +8785,7 @@ function Update-DriveEditDialog($e) {
             $e.Ask.Height = $e.Yes.Bottom + 8
             $y = $e.Ask.Bottom + 10
         }
-        $e.Pick.Text = (T "C'est le lecteur branché en ce moment sur la connexion {0} : le choisir dans le bandeau") -f $c
+        $e.Pick.Text = (T "C'est le lecteur branché en ce moment sur la connexion {0} : le choisir comme lecteur qui écrit") -f $c
         $e.Pick.Location = New-Object System.Drawing.Point(16, $y); $y = $e.Pick.Bottom + 6
     }
     $e.Err.Top = $y; $y = $e.Err.Bottom + 8
@@ -15057,7 +15057,7 @@ function Get-TargetWriteInfo([string]$img, [string]$fmt, [bool]$slow) {
     }
     $r.Curves = @(Get-TargetCurves $r.Fam $slow $src $r.Tgt)
     if ($r.Curves.Count -eq 0 -and -not $slow -and @(Get-TargetCurves $r.Fam $true $src $r.Tgt).Count -ge 2) { $r.Block = (T "Les courbes croisées {0} → {1} de la famille {2} sont par tête (calibration croisée faite avec « Écriture lente » cochée) : elles ne servent qu'à une écriture lente. Cochez « Écriture lente » dans l'onglet Écriture, ou choisissez « Écriture lente » dans la Bibliothèque ; pour une écriture rapide, relancez « Calibrer pour un lecteur cible… » avec « Écriture lente » décochée (courbe commune).") -f "$src", "$($r.Tgt)", (Get-CalibFamilyName $r.Fam); $r.BlockKind = 'head' }
-    elseif ($r.Curves.Count -eq 0) { $r.Block = (T "Aucune courbe croisée {0} → {1} pour la famille {2} : lancez « Calibrer pour un lecteur cible… » (onglet Écriture, lecteur {0} dans le bandeau, lecteur cible {1}), ou choisissez « (même lecteur) » dans la liste « Lecteur cible ».") -f "$src", "$($r.Tgt)", (Get-CalibFamilyName $r.Fam); $r.BlockKind = 'none' }
+    elseif ($r.Curves.Count -eq 0) { $r.Block = (T "Aucune courbe croisée {0} → {1} pour la famille {2} : lancez « Calibrer pour un lecteur cible… » (onglet Écriture, lecteur qui écrit {0}, lecteur cible {1}), ou choisissez « (même lecteur) » dans la liste « Lecteur cible ».") -f "$src", "$($r.Tgt)", (Get-CalibFamilyName $r.Fam); $r.BlockKind = 'none' }
     else {
         # Tableau protege par la virgule : pas de @() autour de l appel
         $r.Own = Get-DriveFamilyCurves $src $r.Fam $slow
@@ -15340,7 +15340,7 @@ function Update-TargetDriveUi {
     # 12.11 (rc2) : texte de l ecriture avec le facteur par cylindre de la calibration croisee (Get-TargetWriteInfo, Xfer)
     # 12.11 finale (relecture de la finition) : courbe de la disquette et facteur de la disquette dits a part (le facteur de
     # marque s applique aussi apres une mesure au motif, Get-WriteFactorPlan ; seule la mesure sur l image le remplace)
-    $tt = (T "Lecteur qui relira la disquette écrite par le lecteur {0}, celui du bandeau.`n« (même lecteur) » : écriture ordinaire, avec la courbe du lecteur {0} et le facteur de marque.`nUn autre lecteur : la courbe de cette disquette (mesurée au motif par le lecteur {0} si cette mesure est demandée, sinon la courbe du lecteur {0}), multipliée par le facteur de la disquette (mesuré sur l'image si cette mesure est demandée, sinon le facteur de marque), est ensuite multipliée, cylindre par cylindre, par le facteur de « Calibrer pour un lecteur cible… » (courbe croisée « {0} → lecteur cible » rapportée à la courbe du lecteur {0}) ; sans courbe du lecteur {0} pour la famille, courbe croisée telle quelle, sans mesure ; sans courbe croisée pour la famille de l'image (ou du profil forcé), l'écriture est refusée. Jamais de calibration automatique ; le lecteur cible n'a pas à être branché ; le contrôle après écriture relit avec le lecteur {0}.`nSans effet sur l'écriture (le journal le dit) avec le profil Manuel, la case --precomp décochée, une image flux écrite telle quelle ou une image FM, GCR ou à codage propre ; écriture refusée en haute densité avec le profil Auto, et en écriture rapide quand les courbes croisées sont par tête seulement.`nLe choix est mémorisé pour le lecteur {0}.") -f "$src"
+    $tt = (T "Lecteur qui relira la disquette écrite par le lecteur {0}, le lecteur choisi.`n« (même lecteur) » : écriture ordinaire, avec la courbe du lecteur {0} et le facteur de marque.`nUn autre lecteur : la courbe de cette disquette (mesurée au motif par le lecteur {0} si cette mesure est demandée, sinon la courbe du lecteur {0}), multipliée par le facteur de la disquette (mesuré sur l'image si cette mesure est demandée, sinon le facteur de marque), est ensuite multipliée, cylindre par cylindre, par le facteur de « Calibrer pour un lecteur cible… » (courbe croisée « {0} → lecteur cible » rapportée à la courbe du lecteur {0}) ; sans courbe du lecteur {0} pour la famille, courbe croisée telle quelle, sans mesure ; sans courbe croisée pour la famille de l'image (ou du profil forcé), l'écriture est refusée. Jamais de calibration automatique ; le lecteur cible n'a pas à être branché ; le contrôle après écriture relit avec le lecteur {0}.`nSans effet sur l'écriture (le journal le dit) avec le profil Manuel, la case --precomp décochée, une image flux écrite telle quelle ou une image FM, GCR ou à codage propre ; écriture refusée en haute densité avec le profil Auto, et en écriture rapide quand les courbes croisées sont par tête seulement.`nLe choix est mémorisé pour le lecteur {0}.") -f "$src"
     $tip.SetToolTip($lblWTarget, $tt); $tip.SetToolTip($cmbWTarget, $tt)
     Set-TargetDriveLayout
     # 12.11 (L9) : libelle « Lecteur qui ecrit » du cadre 2, au-dessus de la liste (Update-WSourceLabel, 145)
@@ -17051,7 +17051,7 @@ function Invoke-SettingsReset {
     # 12.11 rc4 (R1, maquette 06b approuvee) : le texte dit ce que fait le code : reglages remis par defaut (Set-Defaults,
     # qui garde lecteurs, courbes et lecteurs cibles), configuration reenregistree aussitot (avant : fichier supprime,
     # lecteurs et calibrations dependant du prochain enregistrement)
-    $r = Show-AppMessage (T "Remettre tous les réglages de l'interface à leurs valeurs par défaut ?`n`nVos lecteurs et leurs calibrations ne sont pas touchés : ils gardent leur nom, leur connexion, leurs courbes et leur lecteur cible ; la liste « Lecteur : » du bandeau revient à la connexion par défaut. La configuration est réenregistrée aussitôt.`n`nPour effacer les calibrations : onglet Écriture, options avancées, « Effacer les calibrations ». Pour retirer un lecteur : bouton « Lecteurs… » du bandeau, puis « Supprimer… ».`n`n(Aucun effet sur le Greaseweazle, ni sur vos fichiers image, ni sur l'index de la bibliothèque.)") `
+    $r = Show-AppMessage (T "Remettre tous les réglages de l'interface à leurs valeurs par défaut ?`n`nVos lecteurs et leurs calibrations ne sont pas touchés : ils gardent leur nom, leur connexion, leurs courbes et leur lecteur cible ; le lecteur choisi revient à la connexion par défaut. La configuration est réenregistrée aussitôt.`n`nPour effacer les calibrations : onglet Écriture, options avancées, « Effacer les calibrations ». Pour retirer un lecteur : page « Lecteurs », « Supprimer… ».`n`n(Aucun effet sur le Greaseweazle, ni sur vos fichiers image, ni sur l'index de la bibliothèque.)") `
         (T 'Réinitialiser les paramètres') 'YesNo' 'Question'
     if ($r -eq 'Yes') {
         Set-Defaults
@@ -17177,6 +17177,9 @@ function New-DrvPage($page) {
     # confirmation du lecteur branche (comme Set-DriveHandChoice pour la liste du bandeau), quel que soit l ordre des evenements
     $cW.Add_SelectionChangeCommitted({ $s = $script:DrvPage; if ($s) { $s.HandPick = [bool]$this.DroppedDown; if ($s.HandPick -and $cmbDrive.SelectedIndex -eq $this.SelectedIndex) { $script:DriveChecked = [string]$cmbDrive.Text; $s.HandPick = $false } } })
     $cR.Add_SelectedIndexChanged({ Set-DrvPageReader })
+    # 12.12 finale : molette sans effet sur une liste fermee, comme la liste du bandeau (510) : un geste involontaire
+    # changeait de lecteur ; liste deroulee, la molette la fait defiler
+    foreach ($cb in @($cW, $cR)) { $cb.Add_MouseWheel({ if (-not $this.DroppedDown -and $_ -is [System.Windows.Forms.HandledMouseEventArgs]) { $_.Handled = $true } }) }
     $kCal.Add_Click({ Show-HomeCalib })
     $kCross.Add_Click({ [void](Start-CrossCalib); Show-DrvPage })
     $kBack.Add_Click({ [void](Start-CalibBack); Show-DrvPage })
@@ -27204,7 +27207,7 @@ function Reset-CalibProfiles {
     if ($script:DriveReg -and $script:DriveReg.Count -gt 0) {
         $dn = @($script:DriveReg.GetEnumerator() | ForEach-Object { $c0 = [string]$_.Value.Conn; "$([string]$_.Value.Name) ($(if ($c0) { $c0 } else { (T 'à préciser') }))" })
         $i0 = $msg.IndexOf("`n`n")
-        if ($i0 -gt 0) { $msg = $msg.Insert($i0, "`n`n" + ((T 'Vos lecteurs ne sont pas supprimés : {0} restent dans la liste du bandeau et dans la fenêtre « Lecteurs », sans calibration. Pour retirer aussi un lecteur : bouton « Lecteurs… » du bandeau, puis « Supprimer… ».') -f ($dn -join ', '))) }
+        if ($i0 -gt 0) { $msg = $msg.Insert($i0, "`n`n" + ((T 'Vos lecteurs ne sont pas supprimés : {0} restent dans la page « Lecteurs », sans calibration. Pour retirer aussi un lecteur : page « Lecteurs », « Supprimer… ».') -f ($dn -join ', '))) }
     }
     # 12.11 (L7) : retour aux courbes de la copie par « Revenir a une calibration precedente… » (Start-CalibBack), sans
     # fermer l application ; la remise de la copie a la place du fichier reste le seul moyen de tout retrouver
@@ -29524,7 +29527,7 @@ function Show-CrossCalibDialog([string]$src, [string[]]$targets, [string]$family
     $dlg.Name = 'frmCrossCalib'; $dlg.Text = (T 'Calibration precomp')
     $dlg.FormBorderStyle = 'FixedDialog'; $dlg.MaximizeBox = $false; $dlg.MinimizeBox = $false; $dlg.ShowInTaskbar = $false
     $dlg.StartPosition = 'CenterParent'; $dlg.Icon = $form.Icon; $dlg.Font = $form.Font; $dlg.BackColor = [System.Drawing.Color]::White
-    $txt = ((T "Le lecteur {0}, choisi dans le bandeau, écrit le motif de test sur une disquette sacrifiée ; le lecteur cible relit chaque passe. À chaque demande de l'application, vous déplacez la disquette d'un lecteur à l'autre : {1} échanges au moins, {2} au plus si la courbe demande des passes supplémentaires. La courbe obtenue est enregistrée pour les écritures du lecteur {0} destinées au lecteur cible ; la courbe propre du lecteur {0} n'est pas modifiée.") -f "$src", "$minSwaps", "$maxSwaps")
+    $txt = ((T "Le lecteur qui écrit, {0}, écrit le motif de test sur une disquette sacrifiée ; le lecteur cible relit chaque passe. À chaque demande de l'application, vous déplacez la disquette d'un lecteur à l'autre : {1} échanges au moins, {2} au plus si la courbe demande des passes supplémentaires. La courbe obtenue est enregistrée pour les écritures du lecteur {0} destinées au lecteur cible ; la courbe propre du lecteur {0} n'est pas modifiée.") -f "$src", "$minSwaps", "$maxSwaps")
     $txt += "`n" + $imgInfo
     $txt += "`n" + ((T "Courbes : {0} (case « Écriture lente » de l'onglet).") -f $(if ($slow) { (T 'une courbe par tête') } else { (T 'courbe commune') }))
     $ban = New-DlgBanner $dlg 16 $W (T 'Calibration croisée : écrire avec ce lecteur pour un autre lecteur') $txt 'info' (New-DlgPicto 'drive') $gdi 'lblCrossText'
@@ -33248,7 +33251,7 @@ function Start-CrossCalib([string]$HomeFmt = '', [int]$HomeCyl = 0, $HomeHeads =
     # 12.11 (lot LN-b) : -OtherConn : avec des lecteurs enregistres, les lecteurs de la connexion de la source ne sont pas
     # proposes (les deux lecteurs sont branches en meme temps, chacun sur sa connexion) ; la fenetre de choix le dit
     $targets = Get-CrossCalibTargets @($cmbDrive.Items | ForEach-Object { [string]$_ }) $src -OtherConn
-    if ($targets.Count -eq 0) { $res.Why = (T 'aucun autre lecteur'); [void](Show-AppMessage (T 'Calibration croisée impossible : aucun autre lecteur dans la liste du bandeau.') (T 'Calibration precomp') 'OK' 'Warning'); return $res }
+    if ($targets.Count -eq 0) { $res.Why = (T 'aucun autre lecteur'); [void](Show-AppMessage (T 'Calibration croisée impossible : aucun autre lecteur à choisir.') (T 'Calibration precomp') 'OK' 'Warning'); return $res }
     # 12.10 (relecture de la RC) : image de l onglet Ecriture d apres le controle de la calibration elle-meme
     # (Get-CalibImageCheck, 260, celui de Test-CalibImage au debut de Start-PrecompCalib) : annoncee et reprise seulement si
     # elle est calibrable en standard ou en long track, sinon image de geometrie de 80 cylindres ; secteurs durs ou lecteur
@@ -38112,8 +38115,8 @@ function Update-RsDrive {
     if (-not $lblRsDrive) { return }
     # 12.11 (lot LN-b) : lecteur enregistre dans le bandeau : texte court, son nom et sa connexion (Get-DriveLabel, 112) :
     # avec un nom, le texte de la 12.10 depasserait les 290 px du libelle
-    if ($script:DriveReg.Count -gt 0 -and (Test-DriveRegistered ([string]$cmbDrive.Text))) { $lblRsDrive.Text = (T '{0}  (bandeau)') -f (Get-DriveLabel ([string]$cmbDrive.Text)); return }
-    $lblRsDrive.Text = (T "{0}  (choix « Lecteur » du bandeau)") -f "$(Get-Setting 'drive')"
+    if ($script:DriveReg.Count -gt 0 -and (Test-DriveRegistered ([string]$cmbDrive.Text))) { $lblRsDrive.Text = (T '{0}  (lecteur choisi)') -f (Get-DriveLabel ([string]$cmbDrive.Text)); return }
+    $lblRsDrive.Text = (T "{0}  (lecteur choisi, page « Lecteurs »)") -f "$(Get-Setting 'drive')"
 }
 
 function Update-RsFmtFound {
@@ -38208,7 +38211,7 @@ function Get-RestoreTargetInfo([string]$drv, [string]$tgt, [string]$fmt) {
         return $r
     }
     if (@(Get-TargetCurves 'std' $true $drv $tgt).Count -eq 0) {
-        $r.Block = (T "Restauration refusée : lecteur cible {1} choisi pour le lecteur {0} dans l'onglet Écriture, sans courbe croisée {0} → {1} pour la famille {2} (copie secteur double densité). Lancez « Calibrer pour un lecteur cible… » (onglet Écriture, lecteur {0} dans le bandeau, lecteur cible {1}, famille {2}), ou choisissez « (même lecteur) » dans la liste « Lecteur cible ».") -f "$drv", "$tgt", (Get-CalibFamilyName 'std'); $r.BlockKind = 'none'
+        $r.Block = (T "Restauration refusée : lecteur cible {1} choisi pour le lecteur {0} dans l'onglet Écriture, sans courbe croisée {0} → {1} pour la famille {2} (copie secteur double densité). Lancez « Calibrer pour un lecteur cible… » (onglet Écriture, lecteur qui écrit {0}, lecteur cible {1}, famille {2}), ou choisissez « (même lecteur) » dans la liste « Lecteur cible ».") -f "$drv", "$tgt", (Get-CalibFamilyName 'std'); $r.BlockKind = 'none'
     }
     return $r
 }
@@ -39892,7 +39895,7 @@ $grpWOpt = New-Group (T '2. Disquette et lecteur') '10,126' '762,163'
 # texte et place : Update-WSourceLabel (145), appelee par Update-TargetDriveUi (140)
 $lblWSource = New-Label '' '600,0' 'Top,Right'
 $lblWSource.Name = 'lblWSource'; $lblWSource.Font = $bold
-$tip.SetToolTip($lblWSource, (T "Lecteur choisi dans la liste « Lecteur : » du bandeau : c'est lui qui écrit la disquette. Le lecteur cible est celui qui la relira."))
+$tip.SetToolTip($lblWSource, (T "Lecteur choisi dans la page « Lecteurs » : c'est lui qui écrit la disquette. Le lecteur cible est celui qui la relira."))
 
 $chkWPreErase = New-Object System.Windows.Forms.CheckBox
 # 12.8.2 : « Effacer avant d ecrire » (meme case, meme cle write.preErase) : effacement haute frequence en double densite,
@@ -40202,7 +40205,7 @@ $btnWrite.Add_Click({ if ($txtWFile.Text -and (Test-Path -LiteralPath $txtWFile.
 # 145), qui affiche aussi les onglets techniques ; texte (Update-WAdvLink) : options modifiees comptees, vue simple
 $lnkWAdv = New-Object System.Windows.Forms.LinkLabel
 $lnkWAdv.Name = 'lnkWAdv'; $lnkWAdv.Location = '10,339'; $lnkWAdv.AutoSize = $true; $lnkWAdv.Text = (T 'Options avancées…')
-$tip.SetToolTip($lnkWAdv, (T "Affiche ou masque les options avancées de l'écriture. Ce lien coche ou décoche la case « Mode expert » du bandeau, qui affiche aussi les onglets techniques.`nUne option avancée modifiée s'applique même masquée : le lien les compte et la ligne à droite du bouton « ÉCRIRE LA DISQUETTE » les nomme. « Réinitialiser » les remet à leur valeur par défaut."))
+$tip.SetToolTip($lnkWAdv, (T "Affiche ou masque les options avancées de l'écriture. Ce lien coche ou décoche le réglage « Mode expert » (page « Paramètres »), qui propose aussi les pages techniques.`nUne option avancée modifiée s'applique même masquée : le lien les compte et la ligne à droite du bouton « ÉCRIRE LA DISQUETTE » les nomme. « Réinitialiser » les remet à leur valeur par défaut."))
 $lnkWAdv.Add_LinkClicked({ Switch-WAdvView })
 # 12.11 (L9) : ligne a droite du bouton : options avancees modifiees, nommees (Update-WAdvLink, 145), vide quand aucune
 # ne l est ; trois lignes, points de suspension, texte complet en infobulle (Update-WPlanTip, 145). 12.11 (L10) : ligne
@@ -41250,7 +41253,7 @@ $script:RsAutoItem = (T 'Détection automatique (conseillée)')
 $grpRsSrc = New-Group (T '1. Disquette d''origine') '10,4' '380,118'; $grpRsSrc.Anchor = 'Top,Left'
 $lblRsDrive = New-Object System.Windows.Forms.Label
 $lblRsDrive.Location = '78,24'; $lblRsDrive.Size = '290,20'; $lblRsDrive.AutoEllipsis = $true
-$tip.SetToolTip($lblRsDrive, (T "Lecteur qui lit l'original puis écrit la copie : le choix « Lecteur » du bandeau. L'application vous demande de changer de disquette entre la lecture et l'écriture."))
+$tip.SetToolTip($lblRsDrive, (T "Lecteur qui lit l'original puis écrit la copie : le lecteur choisi (page « Lecteurs »). L'application vous demande de changer de disquette entre la lecture et l'écriture."))
 $cmbRsFmt = New-Object System.Windows.Forms.ComboBox
 $cmbRsFmt.Location = '78,48'; $cmbRsFmt.Width = 290; $cmbRsFmt.DropDownWidth = 360; $cmbRsFmt.DropDownStyle = 'DropDownList'
 # Elements dans l ordre des codes du reglage restoreFormat (D13) : l index 0 est la detection automatique, pas le flux
@@ -41472,7 +41475,7 @@ $pnlSetRows.Controls.AddRange(@($lblSetHead, $lblSetCount, $lblSetNone))
 # Lignes : reglage de la table (cle) ou miroir d un controle d onglet (valeur par defaut de Set-Defaults)
 $rowsSet = @()
 $rowsSet += New-SetRow 'gen' (T 'Mode expert') (T "Montre les pages techniques (délais du lecteur, commande libre) et les options avancées de l'onglet Écriture.") 'chk' $chkExpert
-$rowsSet += New-SetRow 'gen' (T 'Afficher les durées dans le journal') (T 'Temps écoulé après chaque commande gw, durée des analyses et des enregistrements (case « Chrono » du bandeau).') 'chk' $chkTime $false
+$rowsSet += New-SetRow 'gen' (T 'Afficher les durées dans le journal') (T 'Temps écoulé après chaque commande gw, durée des analyses et des enregistrements (« Chrono » des versions précédentes).') 'chk' $chkTime $false
 $rowsSet += New-SetRow 'write' (T "Effacer la disquette avant d'écrire") (T "Les pistes sont effacées juste avant leur écriture ; en double densité, par un effacement haute fréquence du lecteur qui écrit.") 'chk' $chkWPreErase $true
 $rowsSet += New-SetRow 'write' (T 'Effacer les pistes vides') (T "Les pistes que l'image laisse vides sont effacées sur la disquette au lieu d'être sautées : il ne reste rien de l'ancien contenu.") 'chk' $chkWEraseEmpty $true
 $rowsSet += New-SetRow 'write' (T "Nouveaux essais d'une piste mal écrite") (T 'Nombre de fois où gw réécrit une piste dont la vérification échoue.') 'num' $numWRetries 10

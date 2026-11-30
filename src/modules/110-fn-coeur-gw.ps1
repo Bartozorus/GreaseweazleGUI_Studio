@@ -385,7 +385,7 @@ function Complete-DriveDetect {
     # le lecteur du bandeau ne change pas (gw seek ne reconnait pas le lecteur branche, ni A de 2 ni B de 1)
     Append-Log ((T 'Connexions qui répondent : {0}.') -f "$($dt.Found -join ', ')")
     if ($dt.Found -notcontains $dt.Cur) {
-        Append-Log ((T 'La connexion {0} du lecteur du bandeau ne répond pas. Le lecteur du bandeau reste « {1} » : branchez-le, ou choisissez le lecteur branché dans la liste « Lecteur : ».') -f "$($dt.Cur)", "$($cmbDrive.Text)")
+        Append-Log ((T 'La connexion {0} du lecteur choisi ne répond pas. Le lecteur choisi reste « {1} » : branchez-le, ou choisissez le lecteur branché dans la page « Lecteurs ».') -f "$($dt.Cur)", "$($cmbDrive.Text)")
     }
 }
 
