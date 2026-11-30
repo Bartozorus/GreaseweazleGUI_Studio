@@ -67,6 +67,9 @@ $lblCom = New-BannerLabel (T 'COM :') '612,37'
 $pnlTop.Controls.AddRange(@($lblGwStatus, $lblDrive, $cmbDrive,
     $lblCom, $txtDev, $chkTime, $chkExpert, $btnHelpTop, $btnDrivesTop))
 $script:DriveBanner = $null      # 12.11 (lot LN-b) : positions de la 12.10, relevees au premier appel de Set-DriveBannerLayout
+# 12.12 finale (demande de l utilisateur du 30/11/2026, maquettes validees le 27/11) : pastille « materiel » (« Aide »,
+# etat de gw.exe, lecteur qui ecrit, lecteur qui lira, « Changer ») a la place des controles ci-dessus, masques mais lies (149)
+New-HwChip
 
 # --- Separateur onglets / journal ----------------------------------------------
 $split = New-Object System.Windows.Forms.SplitContainer

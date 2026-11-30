@@ -238,6 +238,17 @@ $lnkDrCmd.Name = 'lnkDrCmd'; $lnkDrCmd.Text = (T 'Commande libre…'); $lnkDrCmd
 $lnkDrCmd.LinkColor = $script:Theme.Accent; $lnkDrCmd.ActiveLinkColor = $script:Theme.Accent2
 $lnkDrCmd.Add_LinkClicked({ Show-Tab $tabC })
 $drvPage.Gw.Controls.AddRange(@($lnkDrClean, $lnkDrCmd))
+# 12.12 finale (pastille « materiel ») : port du Greaseweazle, miroir du champ « COM : » du bandeau, masque
+$lblDrCom = New-Object System.Windows.Forms.Label
+$lblDrCom.Name = 'lblDrCom'; $lblDrCom.Text = (T 'Port COM :'); $lblDrCom.AutoSize = $true; $lblDrCom.UseMnemonic = $false
+$txtDrCom = New-Object System.Windows.Forms.TextBox
+$txtDrCom.Name = 'txtDrCom'; $txtDrCom.Width = 90; $txtDrCom.Text = $txtDev.Text
+Set-Cue $txtDrCom (T 'auto')
+$tip.SetToolTip($txtDrCom, (T 'Port COM du Greaseweazle. Vide = détection automatique.'))
+$txtDrCom.Add_TextChanged({ if ([string]$txtDev.Text -cne [string]$this.Text) { $txtDev.Text = $this.Text } })
+$txtDev.Add_TextChanged({ if ([string]$txtDrCom.Text -cne [string]$this.Text) { $txtDrCom.Text = $this.Text } })
+$drvPage.Gw.Controls.AddRange(@($lblDrCom, $txtDrCom))
+$drvPage.GwCom = $txtDrCom; $drvPage.GwComLbl = $lblDrCom
 $drvPage.GwClean = $lnkDrClean; $drvPage.GwCmd = $lnkDrCmd
 $tabDr.Add_Resize({ Update-DrvPageLayout })
 # Page montree, ou lecteur du bandeau ou lecteur cible changes pendant qu elle l est : page a jour

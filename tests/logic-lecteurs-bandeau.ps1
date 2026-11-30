@@ -1334,6 +1334,54 @@ Sync-DrvPageCombos
 $g7c = ($sP.Writer.Enabled -eq $cmbDrive.Enabled)
 $st540g = @((Get-LbAst (Get-LbModule $mods '540')).EndBlock.Statements | ForEach-Object { $_.Extent.Text })
 $g7d = (@($st540g | Where-Object { $_ -ceq '$tabs.Add_EnabledChanged({ if ($tabs.Enabled -and $tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })' -or $_ -ceq '$cmbDrive.Add_EnabledChanged({ if ($tabs.SelectedTab -eq $tabDr) { Show-DrvPage } })' }).Count -eq 2)
+# G8 (pastille « materiel », 12.12 finale) : textes (vraie Get-HwChipModel : gw.exe, lecteur qui ecrit, lecteur qui lira,
+# port), place a deux largeurs du bandeau (vraie Set-HwChipLayout : « Changer » au bord droit, pastille a sa gauche, « Aide »
+# a gauche de la pastille, jamais sur le titre), dessin sans erreur, redessin quand un texte change seulement
+$script:HwGwFound = $true
+$hwP = New-Object System.Windows.Forms.Panel; $hwH = New-Object System.Windows.Forms.Button; $hwH.Size = New-Object System.Drawing.Size(64, 32)
+$hwC = New-Object System.Windows.Forms.Button; $hwC.Size = New-Object System.Drawing.Size(96, 32)
+$script:HwChip = @{ Panel = $hwP; Help = $hwH; Change = $hwC; Font = (New-Object System.Drawing.Font('Segoe UI', 9)); Model = $null; Sig = ''; W = @(0, 0, 0); Pad = 12; Gap = 16; Dot = 14; Left = 325 }
+$wPt0 = $pnlTop.Width
+Update-HwChip -Force
+$m8 = $script:HwChip.Model; $tg8 = [string](Get-TargetDrive ([string]$cmbDrive.Text))
+$g8a = ($m8.Gw -ceq 'gw.exe prêt' -and $m8.Writer -ceq ('Écrit : ' + (Get-DriveLabel ([string]$cmbDrive.Text))) -and $m8.Reader -ceq $(if ($tg8) { 'Lu par : ' + (Get-DriveLabel $tg8) } else { 'Lu par : le même lecteur' }) -and ([string]$m8.Tip).Contains('Cliquez pour changer'))
+$g8b = @()
+foreach ($wB in 1000, 1914) {
+    $pnlTop.Width = $wB; Set-HwChipLayout
+    $W8 = [int]$pnlTop.ClientSize.Width; $k8 = $script:HwChip
+    $nat = 2 * $k8.Pad + $k8.W[0] + 2 * $k8.Gap + $k8.W[1] + $k8.W[2]
+    if ($k8.Change.Right -ne $W8 - 14 -or $k8.Panel.Right -ne $k8.Change.Left - 10 -or $k8.Help.Right -ne $k8.Panel.Left - 10 -or $k8.Help.Left -lt 325 -or $k8.Panel.Width -gt $nat) { $g8b += "$wB px" }
+}
+$pnlTop.Width = $wPt0; Set-HwChipLayout
+$bmp8 = New-Object System.Drawing.Bitmap([math]::Max(1, $hwP.Width), 32); $gr8 = [System.Drawing.Graphics]::FromImage($bmp8)
+$g8c = $true; try { Draw-HwChip $gr8 } catch { $g8c = $false }; $gr8.Dispose(); $bmp8.Dispose()
+$sig0 = [string]$script:HwChip.Sig; Update-HwChip; $g8d = ([string]$script:HwChip.Sig -ceq $sig0)
+$dev0 = [string]$txtDev.Text; $txtDev.Text = 'COM9'; Update-HwChip; $g8e = ([string]$script:HwChip.Model.Port -ceq 'COM9' -and [string]$script:HwChip.Sig -cne $sig0); $txtDev.Text = $dev0; Update-HwChip
+Chk 'G8' ($g8a -and $g8b.Count -eq 0 -and $g8c -and $g8d -and $g8e) "pastille : textes ($g8a) ; place a 1 000 et 1 914 px : $(if ($g8b.Count) { 'ecarts ' + ($g8b -join ', ') } else { 'Changer au bord, pastille, Aide hors du titre' }) ; dessin ($g8c) ; rien a redessiner sans changement ($g8d) ; port change : redessin ($g8e)"
+$script:HwChip = $null
+# G9 : un choix fait a la main dans la liste deroulee « Lecteur qui ecrit » vaut confirmation du lecteur branche (la liste
+# du bandeau, qui le faisait, est masquee) ; un choix par le code, non
+$script:DrvPage = $sP; Sync-DrvPageCombos
+$i9 = $cmbDrive.SelectedIndex; $chk9 = [string]$script:DriveChecked
+$o9 = @(0..([math]::Max(0, $cmbDrive.Items.Count - 1)) | Where-Object { $_ -ne $i9 })
+$g9 = $true
+if ($o9.Count) {
+    $sP.HandPick = $true; $sP.Writer.SelectedIndex = $o9[0]
+    $g9 = ([string]$script:DriveChecked -ceq [string]$cmbDrive.Text -and $cmbDrive.SelectedIndex -eq $o9[0] -and -not $sP.HandPick)
+    $sP.HandPick = $false; $sP.Writer.SelectedIndex = $i9
+    $g9 = ($g9 -and ([string]$script:DriveChecked -cne [string]$cmbDrive.Text -or [string]$script:DriveChecked -ceq ''))
+}
+$script:DriveChecked = $chk9
+Chk 'G9' $g9 "choix a la main dans la liste « Lecteur qui ecrit » de la page : lecteur confirme ; retour par le code : confirmation due"
+# G10 : statique : pastille construite apres le bandeau (510), redessinee par le minuteur (600), controles d avant masques,
+# port en miroir dans la carte Greaseweazle (540)
+$st510g = @((Get-LbAst (Get-LbModule $mods '510')).EndBlock.Statements | ForEach-Object { $_.Extent.Text })
+$iB = [array]::IndexOf($st510g, @($st510g | Where-Object { $_.StartsWith('$script:DriveBanner = $null') })[0])
+$nhw = (New-Object System.Collections.Generic.List[string]); foreach ($x in $st510g) { [void]$nhw.Add($x) }
+$t600 = [System.IO.File]::ReadAllText((Get-LbModule $mods '600'), [System.Text.Encoding]::UTF8)
+$fHw = [string](Get-LbFnAst $mods '149' 'New-HwChip').Extent.Text
+$g10 = ($iB -ge 0 -and $nhw[$iB + 1] -ceq 'New-HwChip' -and [regex]::Matches($t600, '(?m)^\s+Update-HwChip\b').Count -eq 1 -and $fHw.Contains('foreach ($o in @($lblGwStatus, $lblDrive, $cmbDrive, $lblCom, $txtDev, $chkTime, $chkExpert, $btnHelpTop, $btnDrivesTop)) { if ($o) { $o.Visible = $false } }') -and @($st540g | Where-Object { $_.StartsWith('$txtDrCom.Add_TextChanged(') -or $_.StartsWith('$txtDev.Add_TextChanged(') }).Count -eq 2)
+Chk 'G10' $g10 "pastille construite juste apres le bandeau, redessinee par le minuteur, liste du lecteur, port, Chrono, Mode expert, Lecteurs… et Aide d avant masques, port en miroir dans la page « Lecteurs »"
 Chk 'G7' ($g7a -and $g7b -and $g7c -and $g7d) "operation en cours : listes du haut inactives ($g7a), choix refuses, lecteur du bandeau et lecteur cible inchanges ($g7b) ; au repos : liste active comme celle du bandeau ($g7c) ; page a jour a la fin d une operation et au verrou leve ($g7d)"
 $script:DrvPage = $null
 
@@ -1425,7 +1473,7 @@ $allow = @('110 Get-CommonArgs Get-DriveConn', '110 Start-DriveDetect Get-DriveC
            '147 Get-WrDriveLine Get-DriveLabel', '147 Get-WrResult Get-DriveLabel', '522  Get-DriveLabel', '522  Show-DrivesDialog',
            '149 New-DrvPage Set-DrivesDialogDetail', '149 New-DrvPage Update-DrivesDialogRecal', '149 New-DrvPage Undo-TargetRecalGesture', '149 New-DrvPage Get-DrivesDialogRow',
            '149 New-DrvPage Invoke-DrivesDialogGesture', '149 New-DrvPage Show-DrivesDialogCurve', '149 Show-DrvPage Get-DrivesDialogRow', '149 Show-DrvPage Update-DrivesDialog',
-           '149 Update-DrvPageLayout Get-DriveWidestName', '149 Update-DrvPageLayout Get-DrvTextHeight', '149 Update-DrvPageLayout Get-DrivesStateSamples', '149 Update-DrvPageLayout Get-DrivesDetailSamples', '149 Update-DrvPageLayout Get-DrivesDialogRow')
+           '149 Update-DrvPageLayout Get-DriveWidestName', '149 Update-DrvPageLayout Get-DrvTextHeight', '149 Update-DrvPageLayout Get-DrivesStateSamples', '149 Update-DrvPageLayout Get-DrivesDetailSamples', '149 Update-DrvPageLayout Get-DrivesDialogRow', '149 Get-HwChipModel Get-DriveLabel', '510  New-HwChip', '600  Update-HwChip')
 # 12.12 finale (lot D) : page « Lecteurs » (149), pour tous comme la fenetre « Lecteurs » : la liste et la fiche de la
 # fenetre, ses gestes et ses mesures de textes, sur l etat de la page ; ajoutes a dessein
 # 12.12 rc9 : page « Ecrire » (147, 522), pour tous : libelles des lecteurs (Get-DriveLabel rend le code du lecteur sans

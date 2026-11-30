@@ -2546,11 +2546,22 @@ $script:I18n['Outils de la carte et du lecteur…'] = 'Board and drive tools…'
 $script:I18n['Calibrer le lecteur qui écrit…'] = 'Calibrate the writing drive…'
 $script:I18n['Calibrer pour le lecteur qui lira…'] = 'Calibrate for the reading drive…'
 $script:I18n['Calibration précédente…'] = 'Previous calibration…'
-$script:I18n['{0} ; port : {1}'] = '{0}; port: {1}'
 $script:I18n['Calibrer pour {0}…'] = 'Calibrate for {0}…'
 $script:I18n['Nettoyer les têtes du lecteur…'] = 'Clean the drive heads…'
 $script:I18n['Commande libre…'] = 'Free command…'
 $script:I18n['Toutes les pistes sont saines, mais la piste {0} a une mauvaise qualité de lecture (score {1}).'] = 'All tracks are healthy, but track {0} has a poor read quality (score {1}).'
+$script:I18n['gw.exe prêt'] = 'gw.exe ready'
+$script:I18n['gw.exe introuvable'] = 'gw.exe not found'
+$script:I18n['Écrit : {0}'] = 'Writes: {0}'
+$script:I18n['Écrit : aucun lecteur'] = 'Writes: no drive'
+$script:I18n['Lu par : {0}'] = 'Read by: {0}'
+$script:I18n['Lu par : le même lecteur'] = 'Read by: the same drive'
+$script:I18n['le même lecteur'] = 'the same drive'
+$script:I18n['Changer'] = 'Change'
+$script:I18n['Port COM :'] = 'COM port:'
+$script:I18n['Lecteur qui lira : {0}'] = 'Reading drive: {0}'
+$script:I18n['Port du Greaseweazle : {0}'] = 'Greaseweazle port: {0}'
+$script:I18n['Cliquez pour changer : page « Lecteurs ».'] = 'Click to change: “Drives” page.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -17162,6 +17173,9 @@ function New-DrvPage($page) {
     $bAdd.Add_Click({ $s = $script:DrvPage; if ($s) { [void](Invoke-DrivesDialogGesture $s 'add'); Show-DrvPage } })
     $bV.Add_Click({ $s = $script:DrvPage; if ($s) { [void](Show-DrivesDialogCurve $s) } })
     $cW.Add_SelectedIndexChanged({ Set-DrvPageWriter })
+    # 12.12 finale (pastille « materiel ») : la liste du bandeau etant masquee, un choix fait dans cette liste deroulee vaut
+    # confirmation du lecteur branche (comme Set-DriveHandChoice pour la liste du bandeau), quel que soit l ordre des evenements
+    $cW.Add_SelectionChangeCommitted({ $s = $script:DrvPage; if ($s) { $s.HandPick = [bool]$this.DroppedDown; if ($s.HandPick -and $cmbDrive.SelectedIndex -eq $this.SelectedIndex) { $script:DriveChecked = [string]$cmbDrive.Text; $s.HandPick = $false } } })
     $cR.Add_SelectedIndexChanged({ Set-DrvPageReader })
     $kCal.Add_Click({ Show-HomeCalib })
     $kCross.Add_Click({ [void](Start-CrossCalib); Show-DrvPage })
@@ -17200,6 +17214,7 @@ function Set-DrvPageWriter {
     $b = Get-AppBusy
     if (([bool]$b -and $b -ne 'quality') -or -not $cmbDrive.Enabled) { Sync-DrvPageCombos; return }
     if ($cmbDrive.SelectedIndex -ne $s.Writer.SelectedIndex -and $s.Writer.SelectedIndex -lt $cmbDrive.Items.Count) { $cmbDrive.SelectedIndex = $s.Writer.SelectedIndex }
+    if ($s.HandPick) { $script:DriveChecked = [string]$cmbDrive.Text; $s.HandPick = $false }
     Show-DrvPage
 }
 
@@ -17227,8 +17242,7 @@ function Show-DrvPage {
     $keep = ''; $r = Get-DrivesDialogRow $s; if ($r) { $keep = [string]$r.Drive }
     Update-DrivesDialog $s $keep
     $gwTxt = if ($lblGwStatus) { ([string]$lblGwStatus.Text) -replace '^[^\w]+', '' } else { '' }
-    $port = if ([string]$txtDev.Text) { [string]$txtDev.Text } else { 'auto' }
-    $s.GwState.Text = (T '{0} ; port : {1}') -f $gwTxt, $port
+    $s.GwState.Text = $gwTxt
     $s.Cross.Text = $(if ($tgt) { (T 'Calibrer pour {0}…') -f $tgt } else { (T 'Calibrer pour le lecteur qui lira…') })
     $s.Cross.Width = Get-DlgButtonWidth $s.Cross.Text 'Switch' 120
     $s.Cross.Enabled = [bool]$tgt
@@ -17262,7 +17276,10 @@ function Update-DrvPageLayout {
     $s.State.SetBounds((14 + $sx), ($s.Add.Bottom + 4), $wL, [math]::Max(40, (Get-DrvTextHeight (Get-DrivesStateSamples $f) $f $wL)))
     $s.Gw.SetBounds((14 + $sx), ($s.State.Bottom + 8), $wL, $(if ($s.GwClean) { 160 } else { 120 }))
     $s.GwTitle.SetBounds(12, 8, 200, 20); $s.GwState.SetBounds(12, 32, ($wL - 24), 22)
-    $s.GwTest.Location = New-Object System.Drawing.Point(12, 58)
+    # Port du Greaseweazle (champ « COM : » du bandeau, masque depuis la pastille « materiel ») : miroir dans la carte
+    $yT = 58
+    if ($s.GwCom) { $s.GwComLbl.Location = New-Object System.Drawing.Point(12, 60); $s.GwCom.Location = New-Object System.Drawing.Point(($s.GwComLbl.Right + 6), 57); $yT = 90 }
+    $s.GwTest.Location = New-Object System.Drawing.Point(12, $yT)
     $ly = $s.GwTest.Bottom + 8
     foreach ($k in @($s.GwTools, $s.GwClean, $s.GwCmd)) { if ($k) { $k.Location = New-Object System.Drawing.Point(12, $ly); $ly = $k.Bottom + 2 } }
     $s.Gw.Height = $ly + 8
@@ -17293,6 +17310,124 @@ function Update-DrvPageLayout {
         if ($bx + $b.Width -gt $xR + $wR) { $bx = $xR; $by += $b.Height + 8 }
         $b.Location = New-Object System.Drawing.Point($bx, $by); $bx = $b.Right + 8
     }
+}
+
+# --- Pastille « materiel » du bandeau (12.12 finale, demande de l utilisateur du 30/11/2026, maquettes validees le 27/11) ---
+# Au bandeau, a droite : « Aide », la pastille (etat de gw.exe, lecteur qui ecrit, lecteur qui lira) et « Changer », qui
+# mene a la page « Lecteurs » (un clic sur la pastille aussi). Les controles du bandeau d avant (liste « Lecteur : »,
+# « COM : », « Chrono », « Mode expert », « Lecteurs… », etat de gw.exe, « Aide ») restent crees et lies, mais masques :
+# leurs gestionnaires et tout ce qui les lit (Get-CommonArgs, Update-DriveLock, Set-DriveBannerLayout...) ne changent pas ;
+# le lecteur se choisit dans la page « Lecteurs », le port aussi, « Chrono » et « Mode expert » dans la page « Parametres ».
+
+function Get-HwChipModel {
+    # Textes de la pastille : etat de gw.exe (vu au demarrage), lecteur qui ecrit et lecteur qui lira (Get-DriveLabel), port
+    $src = [string]$cmbDrive.Text; $tgt = [string](Get-TargetDrive $src)
+    $port = if ([string]$txtDev.Text) { [string]$txtDev.Text } else { 'auto' }
+    return @{
+        Ok = [bool]$script:HwGwFound
+        Gw = $(if ($script:HwGwFound) { (T 'gw.exe prêt') } else { (T 'gw.exe introuvable') })
+        Writer = $(if ($src) { (T 'Écrit : {0}') -f (Get-DriveLabel $src) } else { (T 'Écrit : aucun lecteur') })
+        Reader = $(if ($tgt) { (T 'Lu par : {0}') -f (Get-DriveLabel $tgt) } else { (T 'Lu par : le même lecteur') })
+        Port = $port
+        Tip = (((T 'Lecteur qui écrit : {0}') -f $(if ($src) { Get-DriveLabel $src } else { '-' })) + "`n" + ((T 'Lecteur qui lira : {0}') -f $(if ($tgt) { Get-DriveLabel $tgt } else { (T 'le même lecteur') })) + "`n" +
+               ((T 'Port du Greaseweazle : {0}') -f $port) + "`n" + (T 'Cliquez pour changer : page « Lecteurs ».'))
+    }
+}
+
+function New-HwChip {
+    # Controles de la pastille dans le bandeau ; controles d avant masques ; etat dans $script:HwChip
+    $script:HwGwFound = [bool](Test-Path -LiteralPath $script:GwExe)
+    $font = New-Object System.Drawing.Font('Segoe UI', 9)
+    $p = New-Object System.Windows.Forms.Panel
+    $p.Name = 'pnlHwChip'; $p.BackColor = [System.Drawing.Color]::Transparent; $p.Cursor = [System.Windows.Forms.Cursors]::Hand
+    $p.Anchor = 'Top,Right'; $p.Size = New-Object System.Drawing.Size(300, 32)
+    $p.Add_Paint({ Draw-HwChip $_.Graphics })
+    $p.Add_Click({ Show-NavPage 'Drives' -Entry })
+    $h = New-Object System.Windows.Forms.Button
+    $h.Name = 'btnHwHelp'; $h.Text = (T 'Aide'); $h.Size = New-Object System.Drawing.Size(64, 32); $h.Anchor = 'Top,Right'
+    $h.Add_Click({ Open-HelpForTab })
+    $c = New-Object System.Windows.Forms.Button
+    $c.Name = 'btnHwChange'; $c.Text = (T 'Changer'); $c.Size = New-Object System.Drawing.Size(96, 32); $c.Anchor = 'Top,Right'
+    $c.Add_Click({ Show-NavPage 'Drives' -Entry })
+    foreach ($b in @($h, $c)) {
+        $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 1; $b.UseVisualStyleBackColor = $false
+        $b.BackColor = [System.Drawing.Color]::White; $b.ForeColor = [System.Drawing.Color]::FromArgb(40, 46, 58)
+        $b.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(196, 204, 216)
+    }
+    # Marges (Pad), ecart entre segments (Gap), point et son blanc (Dot), bord gauche permis (Left : fin du sous-titre du
+    # bandeau, dessine a 68 px par Render-Banner)
+    $script:HwChip = @{ Panel = $p; Help = $h; Change = $c; Font = $font; Model = $null; Sig = ''; W = @(0, 0, 0); Pad = 12; Gap = 16; Dot = 14; Left = 325 }
+    $pnlTop.Controls.AddRange(@($p, $h, $c))
+    foreach ($o in @($lblGwStatus, $lblDrive, $cmbDrive, $lblCom, $txtDev, $chkTime, $chkExpert, $btnHelpTop, $btnDrivesTop)) { if ($o) { $o.Visible = $false } }
+    $pnlTop.Add_Resize({ Set-HwChipLayout })
+    Update-HwChip -Force
+}
+
+function Get-HwChipWidths($m, $font) {
+    # Largeurs naturelles des trois segments (point compris dans le premier), mesurees comme Draw-HwChip les dessine (GDI+,
+    # anticrenelage) : TextRenderer mesure plus etroit et les noms etaient coupes de quelques pixels
+    $bmp = New-Object System.Drawing.Bitmap(1, 1); $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+    $sf = New-Object System.Drawing.StringFormat; $sf.FormatFlags = [System.Drawing.StringFormatFlags]::NoWrap
+    try {
+        $w = @(foreach ($t in @([string]$m.Gw, [string]$m.Writer, [string]$m.Reader)) { [int][math]::Ceiling($g.MeasureString($t, $font, 4000, $sf).Width) + 2 })
+    } finally { $sf.Dispose(); $g.Dispose(); $bmp.Dispose() }
+    return @(($w[0] + 14), $w[1], $w[2])
+}
+
+function Set-HwChipLayout {
+    # « Changer » contre le bord droit, la pastille a sa gauche (largeur naturelle, au plus la place laissee par le titre
+    # du bandeau : noms coupes par des points de suspension au-dela), « Aide » a gauche de la pastille
+    $k = $script:HwChip
+    if (-not $k -or -not $k.Model) { return }
+    $W = [math]::Max(600, [int]$pnlTop.ClientSize.Width)
+    $y = [int](([int]$pnlTop.ClientSize.Height - 32) / 2)
+    $k.Change.Location = New-Object System.Drawing.Point(($W - 14 - $k.Change.Width), $y)
+    $nat = 2 * $k.Pad + $k.W[0] + 2 * $k.Gap + $k.W[1] + $k.W[2]
+    $max = [math]::Max(200, $k.Change.Left - 10 - 10 - $k.Help.Width - $k.Left)
+    $cw = [math]::Min($nat, $max)
+    $k.Panel.SetBounds(($k.Change.Left - 10 - $cw), $y, $cw, 32)
+    $k.Help.Location = New-Object System.Drawing.Point(($k.Panel.Left - 10 - $k.Help.Width), $y)
+    $k.Panel.Invalidate()
+}
+
+function Draw-HwChip($g) {
+    # Pastille : fond blanc translucide arrondi, point vert (gw.exe present) ou rouge, trois segments separes ; les deux noms
+    # se partagent la place quand la pastille est plus etroite que son texte
+    $k = $script:HwChip
+    if (-not $k -or -not $k.Model) { return }
+    $m = $k.Model; $p = $k.Panel
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+    $rr = New-RoundRect 0 0 ([single]($p.Width - 1)) ([single]($p.Height - 1)) 15
+    $fill = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(46, 255, 255, 255)); $g.FillPath($fill, $rr); $fill.Dispose()
+    $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(90, 255, 255, 255)); $g.DrawPath($pen, $rr); $pen.Dispose(); $rr.Dispose()
+    $dot = New-Object System.Drawing.SolidBrush($(if ($m.Ok) { [System.Drawing.Color]::FromArgb(150, 235, 160) } else { [System.Drawing.Color]::FromArgb(255, 160, 150) }))
+    $g.FillEllipse($dot, [single]$k.Pad, [single](($p.Height - 9) / 2), [single]9, [single]9); $dot.Dispose()
+    $room = [math]::Max(40, $p.Width - 2 * $k.Pad - $k.W[0] - 2 * $k.Gap)
+    $w1 = $k.W[1]; $w2 = $k.W[2]
+    if ($w1 + $w2 -gt $room) { $half = [int]($room / 2); if ($w1 -lt $half) { $w2 = $room - $w1 } elseif ($w2 -lt $half) { $w1 = $room - $w2 } else { $w1 = $half; $w2 = $room - $half } }
+    $sf = New-Object System.Drawing.StringFormat; $sf.LineAlignment = [System.Drawing.StringAlignment]::Center; $sf.Trimming = [System.Drawing.StringTrimming]::EllipsisCharacter; $sf.FormatFlags = [System.Drawing.StringFormatFlags]::NoWrap
+    $wh = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::White)
+    $x = $k.Pad + $k.Dot
+    $g.DrawString([string]$m.Gw, $k.Font, $wh, (New-Object System.Drawing.RectangleF([single]$x, [single]0, [single]($k.W[0] - $k.Dot + 4), [single]$p.Height)), $sf)
+    $x = $k.Pad + $k.W[0] + $k.Gap
+    $g.DrawString([string]$m.Writer, $k.Font, $wh, (New-Object System.Drawing.RectangleF([single]$x, [single]0, [single]$w1, [single]$p.Height)), $sf)
+    $x += $w1 + $k.Gap
+    $g.DrawString([string]$m.Reader, $k.Font, $wh, (New-Object System.Drawing.RectangleF([single]$x, [single]0, [single]$w2, [single]$p.Height)), $sf)
+    $wh.Dispose(); $sf.Dispose()
+}
+
+function Update-HwChip([switch]$Force) {
+    # Minuteur principal (600), choix du lecteur ou du lecteur cible : pastille redessinee seulement quand un texte change
+    $k = $script:HwChip
+    if (-not $k) { return }
+    $m = Get-HwChipModel
+    $sig = "$($m.Ok)|$($m.Gw)|$($m.Writer)|$($m.Reader)|$($m.Port)"
+    if (-not $Force -and $sig -ceq [string]$k.Sig) { return }
+    $k.Sig = $sig; $k.Model = $m; $k.W = Get-HwChipWidths $m $k.Font
+    if ($tip) { $tip.SetToolTip($k.Panel, [string]$m.Tip); $tip.SetToolTip($k.Change, [string]$m.Tip) }
+    Set-HwChipLayout
 }
 # ============================== FONCTIONS : PISTES, OPTIONS DE LECTURE, HAUTE DENSITE ===
 
@@ -39332,6 +39467,9 @@ $lblCom = New-BannerLabel (T 'COM :') '612,37'
 $pnlTop.Controls.AddRange(@($lblGwStatus, $lblDrive, $cmbDrive,
     $lblCom, $txtDev, $chkTime, $chkExpert, $btnHelpTop, $btnDrivesTop))
 $script:DriveBanner = $null      # 12.11 (lot LN-b) : positions de la 12.10, relevees au premier appel de Set-DriveBannerLayout
+# 12.12 finale (demande de l utilisateur du 30/11/2026, maquettes validees le 27/11) : pastille « materiel » (« Aide »,
+# etat de gw.exe, lecteur qui ecrit, lecteur qui lira, « Changer ») a la place des controles ci-dessus, masques mais lies (149)
+New-HwChip
 
 # --- Separateur onglets / journal ----------------------------------------------
 $split = New-Object System.Windows.Forms.SplitContainer
@@ -41270,6 +41408,17 @@ $lnkDrCmd.Name = 'lnkDrCmd'; $lnkDrCmd.Text = (T 'Commande libre…'); $lnkDrCmd
 $lnkDrCmd.LinkColor = $script:Theme.Accent; $lnkDrCmd.ActiveLinkColor = $script:Theme.Accent2
 $lnkDrCmd.Add_LinkClicked({ Show-Tab $tabC })
 $drvPage.Gw.Controls.AddRange(@($lnkDrClean, $lnkDrCmd))
+# 12.12 finale (pastille « materiel ») : port du Greaseweazle, miroir du champ « COM : » du bandeau, masque
+$lblDrCom = New-Object System.Windows.Forms.Label
+$lblDrCom.Name = 'lblDrCom'; $lblDrCom.Text = (T 'Port COM :'); $lblDrCom.AutoSize = $true; $lblDrCom.UseMnemonic = $false
+$txtDrCom = New-Object System.Windows.Forms.TextBox
+$txtDrCom.Name = 'txtDrCom'; $txtDrCom.Width = 90; $txtDrCom.Text = $txtDev.Text
+Set-Cue $txtDrCom (T 'auto')
+$tip.SetToolTip($txtDrCom, (T 'Port COM du Greaseweazle. Vide = détection automatique.'))
+$txtDrCom.Add_TextChanged({ if ([string]$txtDev.Text -cne [string]$this.Text) { $txtDev.Text = $this.Text } })
+$txtDev.Add_TextChanged({ if ([string]$txtDrCom.Text -cne [string]$this.Text) { $txtDrCom.Text = $this.Text } })
+$drvPage.Gw.Controls.AddRange(@($lblDrCom, $txtDrCom))
+$drvPage.GwCom = $txtDrCom; $drvPage.GwComLbl = $lblDrCom
 $drvPage.GwClean = $lnkDrClean; $drvPage.GwCmd = $lnkDrCmd
 $tabDr.Add_Resize({ Update-DrvPageLayout })
 # Page montree, ou lecteur du bandeau ou lecteur cible changes pendant qu elle l est : page a jour
@@ -42299,6 +42448,7 @@ $timer.Add_Tick({
     # 12.11 (lot LN-b) : liste « Lecteur : » du bandeau inactive pendant toute operation, sauf la pause d une mesure
     # continue (Update-DriveLock, 112), avec ou sans lecteur enregistre
     Update-DriveLock
+    Update-HwChip     # 12.12 finale : pastille « materiel » du bandeau, redessinee quand un de ses textes change (149)
     # Recherche bibliotheque terminee ?
     if ($script:LibAsync -and $script:LibAsync.IsCompleted) { Complete-LibSearch }
     # Indexation en cours / terminee
