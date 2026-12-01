@@ -5,7 +5,7 @@ Le numéro de version est celui de `$script:Version` dans `src/GreaseweazleGUI.p
 
 Chaque version s'ouvre sur un résumé de ce qu'elle apporte, puis classe ses changements en Nouveautés, Améliorations et Corrections. La rubrique « À savoir pour la mise à jour » indique ce qu'il faut faire en installant la version, par exemple recalibrer un lecteur. « Pour les développeurs » regroupe la compilation, la publication et le format de configuration. Le fonctionnement détaillé est décrit dans le [wiki](https://github.com/Bartozorus/GreaseweazleGUI_Studio/wiki).
 
-## [12.12] - 2026-11-30
+## [12.12] - 2026-12-01
 
 Cette version refait l'interface autour de ce que l'on fait avec ses disquettes, rend l'écriture pour un lecteur cible plus juste et fait vérifier par l'application le contenu de chaque disquette écrite.
 

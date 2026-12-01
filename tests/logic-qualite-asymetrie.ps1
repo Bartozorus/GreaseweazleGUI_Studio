@@ -14,8 +14,9 @@ $Wt = Get-TestRoot $Wt
 #           signe (N6) ;
 #  E1, E2   export : ligne « Asymetrie » de l en-tete, colonne « Asym. » sans signe, ecarts signes, piste illisible ;
 #  C1       la case signee tient dans la colonne « Asym. » (largeur lue dans 530, police lue dans 500, format de 195) ;
-#  J1 a J6  journal et resultat : mesure (Invoke-AlignAnalysis reelle), mesure continue, controle (Show-WriteCheckTable
-#           reelle) ; couleur des lignes au journal (Get-LogColor reelle) ;
+#  J1 a J7  journal et resultat : mesure (Invoke-AlignAnalysis reelle), mesure continue, controle (Show-WriteCheckTable
+#           reelle) ; couleur des lignes au journal (Get-LogColor reelle) ; J7 (12.12 finale) bilan sain du controle
+#           suivi d un conseil et ligne « aucune erreur comptee » du critere renforce ;
 #  T1, T2   infobulle du tableau (Update-QualityTip reelle, vrai ToolTip jamais affiche) ; infobulle de la carte
 #           (Get-QualityCardModel reelle, theme reel de 500) ;
 #  I1       table I18n : textes de la specification dans 019, memes jalons {n}, cles de la correction absentes ;
@@ -450,6 +451,37 @@ foreach ($lang in 'fr', 'en') {
 }
 $script:Lang = 'fr'
 Chk 'J6' (($cols -join ' ') -ceq 'std std std std') "couleur des lignes au journal (vraie Get-LogColor), mesure puis controle, en francais puis en anglais : $($cols -join ' ') (texte courant attendu : ni erreur ni reserve)"
+# 12.12 finale (essai de l utilisateur du 01/12/2026) : bilan sain du controle suivi d un conseil, lignes composees comme
+# Complete-WriteCheck (170) avec les vraies cles : disquette deconseillee pour le lecteur cible en orange (elle etait verte),
+# contenu non verifie ou illisible en rouge, ligne « aucune erreur comptee » du critere renforce en texte courant (elle
+# etait rouge) ; bilan sain sans conseil (zones, relu par) en vert ; pistes encore faibles en rouge, conseil cible compris.
+# Variables prefixees j7 : $kOk et les autres cles $k… servent plus loin (X4 a X9)
+$j7KOk = "CONTRÔLE APRÈS ÉCRITURE : {0}/{1} pistes saines"
+$j7KRelu = " (relu par le lecteur {0}, pas par le lecteur cible {1})"
+$j7KAw = " ; pour le lecteur cible {0} : asymétrie éloignée de l'attendu sur une disquette dont le facteur n'a pas été mesuré, sa lecture par le lecteur {0} n'est pas assurée  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas"
+$j7KSt = " ; pour le lecteur cible {0} : {1} pistes saines comptent des erreurs, trop pour les réécrire (plus de {2}) : disquette ou lecteur bruité  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas"
+$j7KCv = " ; contenu non vérifié ({0}), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"
+$j7KIl = " ; {0} piste(s) illisible(s), contenu différent de l'image : {1}  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette"
+$j7KZn = " ; zones écartées de l'attendu corrigées : {0} sur {1}"
+$j7KFb = "CONTRÔLE APRÈS ÉCRITURE : {0} piste(s) encore faible(s) après {1} passe(s) de réécriture : {2}  ->  autre type de disquette ou usure, non distingués ; essayez une autre disquette"
+$j7KNo1 = "Écriture pour le lecteur cible {0} : aucune erreur comptée sur les pistes relues."
+$j7KNo2 = "Écriture pour le lecteur cible {0} : aucune erreur comptée sur les pistes jugées ({1} non jugée(s))."
+$j7Miss = @($j7KOk, $j7KRelu, $j7KAw, $j7KSt, $j7KCv, $j7KIl, $j7KZn, $j7KFb, $j7KNo1, $j7KNo2 | Where-Object { -not $script:I18n.ContainsKey($_) })
+$j7 = @()
+foreach ($j7Lang in 'fr', 'en') {
+    $script:Lang = $j7Lang
+    $j7Ok = (T $j7KOk) -f '160', '160'; $j7Relu = (T $j7KRelu) -f 'Lecteur A', 'Lecteur B'
+    $j7 += [string](Get-LogColor ($j7Ok + ((T $j7KAw) -f 'Lecteur B') + $j7Relu))
+    $j7 += [string](Get-LogColor ($j7Ok + ((T $j7KSt) -f 'Lecteur B', '12', '8') + $j7Relu))
+    $j7 += [string](Get-LogColor ($j7Ok + ((T $j7KCv) -f 'x')))
+    $j7 += [string](Get-LogColor ($j7Ok + ((T $j7KIl) -f '1', '63.1') + ((T $j7KAw) -f 'Lecteur B')))
+    $j7 += [string](Get-LogColor ($j7Ok + ((T $j7KZn) -f '2', '2') + $j7Relu))
+    $j7 += [string](Get-LogColor (((T $j7KFb) -f '1', '3', '79.1') + ((T $j7KSt) -f 'Lecteur B', '12', '8') + $j7Relu))
+    $j7 += [string](Get-LogColor ((T $j7KNo1) -f 'Lecteur B'))
+    $j7 += [string](Get-LogColor ((T $j7KNo2) -f 'Lecteur B', '2'))
+}
+$script:Lang = 'fr'
+Chk 'J7' ($j7Miss.Count -eq 0 -and ($j7 -join ' ') -ceq 'warn warn err err ok err std std warn warn err err ok err std std') "couleur au journal du bilan du controle suivi d un conseil et de la ligne du critere renforce satisfait, en francais puis en anglais : $($j7 -join ' ') (attendu warn warn err err ok err std std, deux fois) ; cles absentes : $($j7Miss.Count)"
 
 # ---------------------------------------------------------------- T : infobulles
 "--- T : infobulles"

@@ -95,6 +95,16 @@ function Get-LogColor([string]$line) {
     # 12.10 (lot 1, I-5) : verdict neutre du controle (pistes encore faibles apres reecriture) rouge par son propre motif,
     # sans « support fatigue » ; libelles neutres « non distingues » (plafond, besoin, courbe adaptee) en orange, comme
     # les libelles « probablement fatigue » qu ils remplacent
+    # 12.12 finale (essai de l utilisateur du 01/12/2026) : bilan sain suivi d un conseil (« -> », Complete-WriteCheck, 170) :
+    # contenu non verifie ou illisible (Get-ContentVerdict, niveau 3) en rouge ; disquette deconseillee pour le lecteur cible
+    # (Get-TargetStrictText, Get-TargetAsymWarn, niveau 2) en orange, comme la barre d etat et la carte de l onglet Qualite
+    # (il etait vert). Ligne a part du critere renforce satisfait (« aucune erreur comptee ») : texte courant (le motif general
+    # « ERREUR », sans casse, la mettait en rouge)
+    if ($line -match '^(CONTRÔLE APRÈS ÉCRITURE : \d+/\d+ pistes saines|POST-WRITE CHECK: \d+/\d+ healthy tracks)\b.*  ->  ') {
+        if ($line -match 'ILLISIBLE|UNREADABLE|vérification de gw sera gardée|gw verification will be kept') { return $script:LogColors.err }
+        return $script:LogColors.warn
+    }
+    if ($line -match '^(Écriture pour le lecteur cible .+ : aucune erreur comptée sur les pistes|Write for the target drive .+: no error counted on the tracks)') { return $script:LogColors.std }
     if ($line -match '^(Mesure : SUPPORT SAIN|Measurement: MEDIA HEALTHY)\b|^(Mesure : score(?: moyen)?|Measurement: (?:average )?score) \d+ \((EXCELLENT|BON|GOOD)\)|^(CONTRÔLE APRÈS ÉCRITURE : \d+/\d+ pistes saines|POST-WRITE CHECK: \d+/\d+ healthy tracks)') { return $script:LogColors.ok }
     if ($line -match '^(Mesure : SUPPORT À SURVEILLER|Measurement: MEDIA TO WATCH)\b|^(Mesure : score(?: moyen)?|Measurement: (?:average )?score) \d+ \((MOYEN|AVERAGE)\)') { return $script:LogColors.warn }
     if ($line -match '^(Mesure : SUPPORT CRITIQUE|Measurement: MEDIA CRITICAL)\b|^(Mesure : score(?: moyen)?|Measurement: (?:average )?score) \d+ \((MAUVAIS|POOR)\)') { return $script:LogColors.err }
