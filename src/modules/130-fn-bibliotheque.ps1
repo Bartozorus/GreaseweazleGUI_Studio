@@ -261,6 +261,7 @@ function Start-LibIndex([bool]$force) {
     # 12.8 (lot 4a) : reindexation demandee : blocs INFO et jeux relus (fichiers ajoutes, remplaces ou deplaces)
     # 12.12 (lot B) : vignettes cherchees de nouveau aussi (une image de boite a pu etre ajoutee)
     if ($force) { $script:LibIpfCache = @{}; $script:LibSetCache = @{}; $script:LibRecCache = @{}; $script:LibDatState = @{}; $script:LibDatZip = @{}; $script:LibCoverInfo = @{} }
+    if ($force -and $null -ne $script:LibStrPool) { $script:LibStrPool.Clear() }    # 12.13 : textes partages des fiches retirees
     [FastIndex]::StartBuild($root, $file)
     $script:LibIndexing = $true
     $btnLibReindex.Enabled = $false
@@ -644,8 +645,16 @@ function Get-LibRecord([string]$rel, [long]$size, [string]$kind) {
     $info = Get-LibNameInfo $name $dirName
     $path = $script:LibRoot + '\' + $rel
     $dirFull = if ($relDir) { $script:LibRoot + '\' + $relDir } else { $script:LibRoot }
+    $setId = "$dirFull|$($info.SetKey)"
+    # 12.13 (memoire) : dossier et jeu de disquettes en un seul exemplaire pour toutes leurs fiches ($script:LibStrPool) ;
+    # Pend (Add-LibScanRec) pose des la creation : une cle ajoutee ensuite doublait la place de la table
+    $sp = $script:LibStrPool
+    if ($null -ne $sp) {
+        if ($relDir) { $t = $sp[$relDir]; if ($null -eq $t) { $sp[$relDir] = $relDir } else { $relDir = $t } }
+        $t = $sp[$setId]; if ($null -eq $t) { $sp[$setId] = $setId } else { $setId = $t }
+    }
     $r = @{ Rel = $rel; Path = $path; Name = $name; RelDir = $relDir; Size = $size; Kind = $kind; Ext = $info.Ext
-            Fmt = (Get-LibFormatCode $info.Ext $kind); Info = $info; SetId = "$dirFull|$($info.SetKey)"; Item = $null; StateText = '' }
+            Fmt = (Get-LibFormatCode $info.Ext $kind); Info = $info; SetId = $setId; Item = $null; StateText = ''; Pend = $false }
     $script:LibRecCache[$rel] = $r
     return $r
 }
@@ -813,7 +822,10 @@ function Set-LibResults([string]$root, $cand, [string[]]$all) {
     # $all, chemins relatifs retenus par la regle des mots ; puis liste
     Stop-LibWork
     $rootT = $root.TrimEnd('\')
-    if ($script:LibRoot -ne $rootT) { $script:LibRecCache = @{}; $script:LibSetCache = @{} }
+    if ($script:LibRoot -ne $rootT) {
+        $script:LibRecCache = @{}; $script:LibSetCache = @{}
+        if ($null -ne $script:LibStrPool) { $script:LibStrPool.Clear() }    # 12.13 : textes partages des fiches retirees
+    }
     $script:LibRoot = $rootT
     $script:LibRootLeaf = [System.IO.Path]::GetFileName($rootT)
     $script:LibCand = $cand

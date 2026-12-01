@@ -4534,6 +4534,10 @@ $script:LibCand        = $null             # candidats de l index ou de la reche
 $script:LibRoot        = ''; $script:LibRootLeaf = ''
 $script:LibCounts      = $null             # Total, Capped, Shown, Hidden de la derniere liste
 $script:LibRecCache    = @{}               # fiches analysees, par chemin relatif
+# 12.13 (memoire de la Bibliotheque) : textes repetes d une fiche a l autre (dossier, jeu de disquettes, titre, variantes,
+# editeur, date, extension...) gardes en un seul exemplaire, par valeur (Get-LibRecord, Get-LibNameInfo) ; table sensible
+# a la casse, videe avec le cache des fiches
+$script:LibStrPool     = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
 $script:LibIpfCache    = @{}               # bloc INFO lu, par chemin et taille
 $script:LibSetCache    = @{}               # disquettes manquantes, par jeu (SetId)
 $script:LibSort        = @{ Col = -1; Desc = $false }
@@ -10176,6 +10180,7 @@ function Start-LibIndex([bool]$force) {
     # 12.8 (lot 4a) : reindexation demandee : blocs INFO et jeux relus (fichiers ajoutes, remplaces ou deplaces)
     # 12.12 (lot B) : vignettes cherchees de nouveau aussi (une image de boite a pu etre ajoutee)
     if ($force) { $script:LibIpfCache = @{}; $script:LibSetCache = @{}; $script:LibRecCache = @{}; $script:LibDatState = @{}; $script:LibDatZip = @{}; $script:LibCoverInfo = @{} }
+    if ($force -and $null -ne $script:LibStrPool) { $script:LibStrPool.Clear() }    # 12.13 : textes partages des fiches retirees
     [FastIndex]::StartBuild($root, $file)
     $script:LibIndexing = $true
     $btnLibReindex.Enabled = $false
@@ -10559,8 +10564,16 @@ function Get-LibRecord([string]$rel, [long]$size, [string]$kind) {
     $info = Get-LibNameInfo $name $dirName
     $path = $script:LibRoot + '\' + $rel
     $dirFull = if ($relDir) { $script:LibRoot + '\' + $relDir } else { $script:LibRoot }
+    $setId = "$dirFull|$($info.SetKey)"
+    # 12.13 (memoire) : dossier et jeu de disquettes en un seul exemplaire pour toutes leurs fiches ($script:LibStrPool) ;
+    # Pend (Add-LibScanRec) pose des la creation : une cle ajoutee ensuite doublait la place de la table
+    $sp = $script:LibStrPool
+    if ($null -ne $sp) {
+        if ($relDir) { $t = $sp[$relDir]; if ($null -eq $t) { $sp[$relDir] = $relDir } else { $relDir = $t } }
+        $t = $sp[$setId]; if ($null -eq $t) { $sp[$setId] = $setId } else { $setId = $t }
+    }
     $r = @{ Rel = $rel; Path = $path; Name = $name; RelDir = $relDir; Size = $size; Kind = $kind; Ext = $info.Ext
-            Fmt = (Get-LibFormatCode $info.Ext $kind); Info = $info; SetId = "$dirFull|$($info.SetKey)"; Item = $null; StateText = '' }
+            Fmt = (Get-LibFormatCode $info.Ext $kind); Info = $info; SetId = $setId; Item = $null; StateText = ''; Pend = $false }
     $script:LibRecCache[$rel] = $r
     return $r
 }
@@ -10728,7 +10741,10 @@ function Set-LibResults([string]$root, $cand, [string[]]$all) {
     # $all, chemins relatifs retenus par la regle des mots ; puis liste
     Stop-LibWork
     $rootT = $root.TrimEnd('\')
-    if ($script:LibRoot -ne $rootT) { $script:LibRecCache = @{}; $script:LibSetCache = @{} }
+    if ($script:LibRoot -ne $rootT) {
+        $script:LibRecCache = @{}; $script:LibSetCache = @{}
+        if ($null -ne $script:LibStrPool) { $script:LibStrPool.Clear() }    # 12.13 : textes partages des fiches retirees
+    }
     $script:LibRoot = $rootT
     $script:LibRootLeaf = [System.IO.Path]::GetFileName($rootT)
     $script:LibCand = $cand
@@ -12790,12 +12806,22 @@ function Get-LibNameInfo([string]$name, [string]$dirName = '') {
     # Debut du nom de fichier, pour retrouver les autres disquettes du jeu dans le dossier (motif « prefixe* »)
     $prefix = if ($src -eq 'dir') { '' } elseif ($fp.Toks.Count -eq 0 -and $fbDisk) { $rx.Trim.Replace($fbDisk.Title, '') } else { $rx.Trim.Replace($fp.Lead, '') }
     $setKey = "$key|$($ver.ToLowerInvariant())|$($setVar.ToLowerInvariant())|$langText|$ext"
-    return @{
+    $o = @{
         Title = $title; Key = $key; Version = $ver; Date = $date; Publisher = $pub; Disk = $disk; DiskNo = $diskNo; DiskTot = $diskTot
         DiskLetter = $letter; Label = $label; Langs = $langText; LangList = @($langs); LangDerived = $derived; Multi = $multi; Country = $country
         Flags = @($flags); FlagText = ($flagText -join ' '); State = $state; Modified = $modified; Variant = $varText; SetVariant = $setVar; Sps = $sps; Source = $src
         Prefix = $prefix; SetKey = $setKey; Base = $base; Ext = $ext; Rest = $parts.Rest; SortKey = (Get-LibCompact $title)
     }
+    # 12.13 (memoire de la Bibliotheque) : textes communs aux disquettes d un meme jeu, ou a beaucoup de fichiers, en un
+    # seul exemplaire ($script:LibStrPool, 040 ; absente : chaque fiche garde les siens). Valeurs inchangees
+    $sp = $script:LibStrPool
+    if ($null -ne $sp) {
+        foreach ($k in 'Title', 'Key', 'SortKey', 'SetKey', 'Variant', 'SetVariant', 'Prefix', 'Publisher', 'Date', 'Ext', 'FlagText') {
+            $s = $o[$k]
+            if ($s) { $t = $sp[$s]; if ($null -eq $t) { $sp[$s] = $s } else { $o[$k] = $t } }
+        }
+    }
+    return $o
 }
 
 function Get-LibDiskText($info) {

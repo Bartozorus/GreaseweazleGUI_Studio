@@ -25,9 +25,12 @@ $Wt = Get-TestRoot $Wt
 #  G9  frappe d une lettre dans la liste (Find-LibGameIndex).
 #  G10 statique : aucun ancrage dans la page (510), tour de minuteur (600 : vignettes, noms, lectures, rien pendant une
 #      operation), affichage enregistre et relu (120), recherche vide limitee aux images (130).
+#  G17 (12.13, memoire) : textes des fiches partages par valeur ($script:LibStrPool : dossier, jeu de disquettes, champs
+#      communs de l analyse du nom), memes valeurs avec et sans la table (casse comprise), Pend pose a la creation de la
+#      fiche, table videe quand le dossier de la Bibliotheque change.
 # Aucun gw, aucune fenetre affichee, aucun bloc C# compile (l index rapide n est pas utilise).
 # Non couvert ici : l index rapide et sa recherche, le rendu a l ecran (controle hors depot, image par image), le temps
-# d analyse d une grande bibliotheque (mesure hors depot).
+# d analyse et la memoire d une grande bibliotheque (mesures hors depot).
 function Chk([string]$id, [bool]$ok, [string]$d) {
     $script:NChk++
     $v = 'conforme'; if (-not $ok) { $script:Fail++; $script:FailIds += $id; $v = 'NON CONFORME' }
@@ -709,6 +712,35 @@ $gone2 = Clear-ZipTemp
 $left2 = (@(Get-ChildItem -LiteralPath $tz | Sort-Object Name | ForEach-Object { $_.Name }) -join ',')
 $keepT = $script:TempDir; $script:TempDir = (Join-Path $tz 'absent'); $gone3 = Clear-ZipTemp; $script:TempDir = $keepT
 Chk 'G16' ($zipBefore -ge 2 -and $gone1 -eq ($zipBefore - 1) -and $left1 -match '(^|,)zip-ABCDEF0123(,|$)' -and $left1 -notmatch 'zip-0123456789(,|$)' -and $left1 -match 'autre' -and $left1 -match 'mesures-image' -and $left1 -match 'zip-court' -and $left1 -match 'zip-0123456789-autre' -and $left1 -match 'zip-FFFFFFFFFF' -and $gone2 -eq 1 -and $left2 -notmatch '(^|,)zip-ABCDEF0123(,|$)' -and $gone3 -eq 0) "dossiers zip-<10 chiffres hexadecimaux> supprimes ($gone1 sur $zipBefore), sauf celui de l image de l onglet Ecriture ; onglet sans image : celui-la aussi ($gone2) ; rien d autre n est touche (autres dossiers, noms voisins, fichier du meme nom : $left2) ; dossier temporaire absent : rien ($gone3)"
+
+'--- G17. memoire : textes partages entre les fiches, Pend des la creation (12.13)'
+# Deux disquettes d un meme jeu dans un meme dossier, puis une fiche d un autre jeu, d un autre dossier
+$script:LibRecCache = @{}; $script:LibStrPool.Clear()
+$rA = Get-LibRecord 'Jeux\Course 3000 (1991)(Vitesse)(Disk 1 of 2).adf' 901120 'image'
+$rB = Get-LibRecord 'Jeux\Course 3000 (1991)(Vitesse)(Disk 2 of 2).adf' 901120 'image'
+$rC = Get-LibRecord 'Autres\Tennis Pro (1990)(Balle)(fr)[cr Groupe].ipf' 1000 'image'
+$kShared = @('Title', 'Key', 'SortKey', 'SetKey', 'Variant', 'SetVariant', 'Prefix', 'Publisher', 'Date', 'Ext')
+$notShared = @($kShared | Where-Object { -not [object]::ReferenceEquals($rA.Info[$_], $rB.Info[$_]) })
+$shareR = [object]::ReferenceEquals($rA.RelDir, $rB.RelDir) -and [object]::ReferenceEquals($rA.SetId, $rB.SetId) -and [object]::ReferenceEquals($rA.Ext, $rB.Ext)
+$apart = -not [object]::ReferenceEquals($rA.Info.Title, $rC.Info.Title) -and $rA.Info.Title -ceq 'Course 3000' -and $rC.Info.Title -ceq 'Tennis Pro' -and $rC.Info.FlagText -ceq '[cr Groupe]'
+# Memes valeurs avec et sans la table : fiches et analyses de noms (dossier de publication SPS compris), cle par cle
+function Get-BjDump($h) { return (@($h.Keys | Sort-Object | ForEach-Object { $v = $h[$_]; if ($v -is [array]) { $v = '@(' + ($v -join ',') + ')' } elseif ($v -is [hashtable]) { $v = '{' + (Get-BjDump $v) + '}' }; "$_=$v" }) -join ';') }
+$n17 = @(@('Course 3000 (1991)(Vitesse)(Disk 1 of 2).adf', ''), @('WizNLiz_Disk1.ipf', "Wiz 'n' Liz (1993)(Psygnosis)[0749]"), @('Tennis Pro (1990)(Balle)(fr)[cr Groupe].ipf', ''), @('jeu_d2.adf', ''), @('Balle (1992)(BALLE).adf', ''))
+$withP = @(foreach ($p in $n17) { Get-BjDump (Get-LibNameInfo $p[0] $p[1]) }) + @(Get-BjDump $rA) + @(Get-BjDump $rC)
+$keepP = $script:LibStrPool; $script:LibStrPool = $null; $script:LibRecCache = @{}
+$noP = @(foreach ($p in $n17) { Get-BjDump (Get-LibNameInfo $p[0] $p[1]) }) + @(Get-BjDump (Get-LibRecord 'Jeux\Course 3000 (1991)(Vitesse)(Disk 1 of 2).adf' 901120 'image')) + @(Get-BjDump (Get-LibRecord 'Autres\Tennis Pro (1990)(Balle)(fr)[cr Groupe].ipf' 1000 'image'))
+$script:LibStrPool = $keepP
+$sameV = (($withP -join "`n") -ceq ($noP -join "`n")) -and $withP.Count -eq 7
+# Pend pose a la creation (une cle ajoutee ensuite agrandissait la table) ; table videe quand le dossier change
+$pend = $rA.ContainsKey('Pend') -and $rA.Pend -eq $false -and $rA.Count -eq 13
+$before = $script:LibStrPool.Count
+$keepRoot = $script:LibRoot
+Set-LibResults (Join-Path $bib 'ailleurs') $null @()
+$after = $script:LibStrPool.Count
+$script:LibRoot = $keepRoot
+Chk 'G17' ($notShared.Count -eq 0 -and $shareR -and $apart -and $sameV -and $pend -and $before -gt 0 -and $after -eq 0) "deux disquettes d un jeu : champs non partages [$($notShared -join ',')], dossier, jeu de disquettes et extension partages ($shareR), autre jeu a part ($apart) ; memes valeurs avec et sans la table, $($withP.Count) fiches et analyses ($sameV) ; Pend des la creation, 13 cles ($pend) ; table : $before texte(s), $after apres un changement de dossier"
+$script:LibRecCache = @{}
+Invoke-BjSearch '' $true
 
 Stop-LibWork
 Clear-LibGdi

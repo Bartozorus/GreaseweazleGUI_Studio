@@ -51,6 +51,10 @@ $script:LibCand        = $null             # candidats de l index ou de la reche
 $script:LibRoot        = ''; $script:LibRootLeaf = ''
 $script:LibCounts      = $null             # Total, Capped, Shown, Hidden de la derniere liste
 $script:LibRecCache    = @{}               # fiches analysees, par chemin relatif
+# 12.13 (memoire de la Bibliotheque) : textes repetes d une fiche a l autre (dossier, jeu de disquettes, titre, variantes,
+# editeur, date, extension...) gardes en un seul exemplaire, par valeur (Get-LibRecord, Get-LibNameInfo) ; table sensible
+# a la casse, videe avec le cache des fiches
+$script:LibStrPool     = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
 $script:LibIpfCache    = @{}               # bloc INFO lu, par chemin et taille
 $script:LibSetCache    = @{}               # disquettes manquantes, par jeu (SetId)
 $script:LibSort        = @{ Col = -1; Desc = $false }

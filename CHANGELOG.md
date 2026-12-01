@@ -5,6 +5,18 @@ Le numéro de version est celui de `$script:Version` dans `src/GreaseweazleGUI.p
 
 Chaque version s'ouvre sur un résumé de ce qu'elle apporte, puis classe ses changements en Nouveautés, Améliorations et Corrections. La rubrique « À savoir pour la mise à jour » indique ce qu'il faut faire en installant la version, par exemple recalibrer un lecteur. « Pour les développeurs » regroupe la compilation, la publication et le format de configuration. Le fonctionnement détaillé est décrit dans le [wiki](https://github.com/Bartozorus/GreaseweazleGUI_Studio/wiki).
 
+## [12.13] - 2026-??-??
+
+Version en préparation.
+
+### Améliorations
+
+- La Bibliothèque occupe moins de mémoire : les textes que partagent les fichiers d'un même dossier ou les disquettes d'un même jeu (dossier, titre, éditeur, date, variante, extension) ne sont plus gardés en double. Sur une collection de 70 000 fichiers, la liste des jeux demande environ 80 Mo de moins, sans ralentir l'analyse des noms.
+
+### Pour les développeurs
+
+- `$script:LibStrPool` (040) : table sensible à la casse des textes partagés par les fiches (`Get-LibRecord`, `Get-LibNameInfo`), vidée avec le cache des fiches (changement de dossier, réindexation demandée). La fiche porte `Pend` dès sa création : une clé ajoutée après coup agrandissait sa table. Test G17 de `logic-bibliotheque-jeux`.
+
 ## [12.12] - 2026-12-01
 
 Cette version refait l'interface autour de ce que l'on fait avec ses disquettes, rend l'écriture pour un lecteur cible plus juste et fait vérifier par l'application le contenu de chaque disquette écrite.

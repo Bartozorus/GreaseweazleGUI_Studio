@@ -211,12 +211,22 @@ function Get-LibNameInfo([string]$name, [string]$dirName = '') {
     # Debut du nom de fichier, pour retrouver les autres disquettes du jeu dans le dossier (motif « prefixe* »)
     $prefix = if ($src -eq 'dir') { '' } elseif ($fp.Toks.Count -eq 0 -and $fbDisk) { $rx.Trim.Replace($fbDisk.Title, '') } else { $rx.Trim.Replace($fp.Lead, '') }
     $setKey = "$key|$($ver.ToLowerInvariant())|$($setVar.ToLowerInvariant())|$langText|$ext"
-    return @{
+    $o = @{
         Title = $title; Key = $key; Version = $ver; Date = $date; Publisher = $pub; Disk = $disk; DiskNo = $diskNo; DiskTot = $diskTot
         DiskLetter = $letter; Label = $label; Langs = $langText; LangList = @($langs); LangDerived = $derived; Multi = $multi; Country = $country
         Flags = @($flags); FlagText = ($flagText -join ' '); State = $state; Modified = $modified; Variant = $varText; SetVariant = $setVar; Sps = $sps; Source = $src
         Prefix = $prefix; SetKey = $setKey; Base = $base; Ext = $ext; Rest = $parts.Rest; SortKey = (Get-LibCompact $title)
     }
+    # 12.13 (memoire de la Bibliotheque) : textes communs aux disquettes d un meme jeu, ou a beaucoup de fichiers, en un
+    # seul exemplaire ($script:LibStrPool, 040 ; absente : chaque fiche garde les siens). Valeurs inchangees
+    $sp = $script:LibStrPool
+    if ($null -ne $sp) {
+        foreach ($k in 'Title', 'Key', 'SortKey', 'SetKey', 'Variant', 'SetVariant', 'Prefix', 'Publisher', 'Date', 'Ext', 'FlagText') {
+            $s = $o[$k]
+            if ($s) { $t = $sp[$s]; if ($null -eq $t) { $sp[$s] = $s } else { $o[$k] = $t } }
+        }
+    }
+    return $o
 }
 
 function Get-LibDiskText($info) {
