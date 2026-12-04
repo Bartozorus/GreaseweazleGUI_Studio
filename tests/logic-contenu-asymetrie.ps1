@@ -17,6 +17,7 @@ $Wt = Get-TestRoot $Wt
 #  K3       (relecture) memoire par marque (Get-DriveK) : les mesures par l asymetrie seules dans la mediane quand il y en a.
 #  K5 a K7  (12.13) tete non mesuree alors que l autre l est sur la meme disquette : rapport habituel entre les tetes du
 #           lecteur (Get-DriveHeadRatio), facteur repris de l autre tete (Get-ContentOtherHead), texte du journal.
+#  K8       (12.13) pente d une disquette a faible reponse gardee pour le gain du controle (Test-ContentAsymGainSlope).
 # Fonctions reelles extraites par l arbre syntaxique (bloc C# ScpStats de 030 charge comme logic-qualite-hors-classe),
 # bouchons : T, Append-Log. Aucune relecture reelle, aucun gw, aucune fenetre.
 # Non couvert ici : Complete-ContentMeasure elle-meme (enchainement de la mesure, journal complet, ecriture qui suit),
@@ -57,7 +58,7 @@ $want = @{
     '265-fn-calib-adaptative.ps1' = @('Get-LevelBrandKey')
 }
 $want['274-fn-contenu-calcul.ps1'] += 'Get-DriveK'
-$want['274-fn-contenu-calcul.ps1'] += @('Get-DriveHeadRatio', 'Get-ContentOtherHead')   # 12.13
+$want['274-fn-contenu-calcul.ps1'] += @('Get-DriveHeadRatio', 'Get-ContentOtherHead', 'Test-ContentAsymGainSlope')   # 12.13
 $want['276-fn-contenu-mesure.ps1'] += 'Get-ContentOtherHeadText'
 $found = @{}
 foreach ($f in @($want.Keys)) {
@@ -253,6 +254,17 @@ $k7a = Get-ContentOtherHeadText $k6a[0]; $k7g = Get-ContentOtherHeadText $k6g[0]
 $k7ok = ($k7a -ceq 'k 1,86 = k 1,72 mesuré sur la tête 1 de cette disquette × 1,08, rapport habituel entre les têtes de ce lecteur (médiane de 5 mesures)' -and $k7g -ceq 'k 2,11 = k 1,95 mesuré sur la tête 1 de cette disquette × 1,08, rapport habituel entre les têtes de ce lecteur (médiane de 5 mesures), ramené à la borne 2,00 du facteur' -and $k7h -ceq 'k 1,72 mesuré sur la tête 1 de cette disquette, rapport entre les têtes de ce lecteur pas encore connu')
 Chk 'K7' $k7ok "textes : « $k7a » ; « $k7g » ; « $k7h »"
 $script:ContentMeasures = @()
+# K8 (12.13) : pente gardee pour le gain du controle (Test-ContentAsymGainSlope) : disquette a faible reponse (0,25 x
+# 2/cellule : facteur non determine, pente gardee) ; sous 0,15, au-dessus de 1,5, t sous 10, trop peu de cylindres, pente
+# negative, non finie ou absente : non
+$k8a = Get-ContentAsymFit (New-AsRows 0.75 0.25 0.0005 $lv3)
+$k8b = Get-ContentAsymFit (New-AsRows 0.75 0.10 0.0005 $lv3)
+function New-K8Fit([double]$srel, [double]$ts, [int]$ncyl, [double]$s = 1e-4) { return @{ Det = $false; Why = 'pente'; S = $s; SRel = $srel; TS = $ts; NCyl = $ncyl } }
+$k8Yes = @((Test-ContentAsymGainSlope $k8a), (Test-ContentAsymGainSlope $p1), (Test-ContentAsymGainSlope (New-K8Fit 0.15 10 24)), (Test-ContentAsymGainSlope (New-K8Fit 1.5 50 40)))
+$k8No = @((Test-ContentAsymGainSlope $k8b), (Test-ContentAsymGainSlope $n2a), (Test-ContentAsymGainSlope $n2c), (Test-ContentAsymGainSlope $n1), (Test-ContentAsymGainSlope $null),
+          (Test-ContentAsymGainSlope (New-K8Fit 0.149 50 40)), (Test-ContentAsymGainSlope (New-K8Fit 1.51 50 40)), (Test-ContentAsymGainSlope (New-K8Fit 0.25 9.9 40)), (Test-ContentAsymGainSlope (New-K8Fit 0.25 50 23)),
+          (Test-ContentAsymGainSlope (New-K8Fit 0.25 50 40 -1e-4)), (Test-ContentAsymGainSlope (New-K8Fit ([double]::NaN) 50 40)), (Test-ContentAsymGainSlope (New-K8Fit 0.25 ([double]::NaN) 40)))
+Chk 'K8' (-not $k8a.Det -and $k8a.Why -eq 'pente' -and [math]::Abs($k8a.SRel - 0.25) -lt 0.02 -and @($k8Yes | Where-Object { $_ -ne $true }).Count -eq 0 -and @($k8No | Where-Object { $_ -ne $false }).Count -eq 0 -and $script:ContentAsymGainSRelMin -eq 0.15) "pente 0,25 x 2/cellule : facteur $($k8a.Why), pente $([math]::Round($k8a.SRel, 2)) gardee pour le gain ; gardees : $(($k8Yes | ForEach-Object { [int][bool]$_ }) -join '') (faible reponse, facteur determine, bornes 0,15 et 1,5) ; refusees : $(($k8No | ForEach-Object { [int][bool]$_ }) -join '') (0,10, negative, 2,0, trop peu de cylindres, absente, 0,149, 1,51, t 9,9, 23 cylindres, s negatif, pente NaN, t NaN)"
 
 '--- Q : bilan compile d une passe de la mesure sur l image (12.12 finale, vitesse)'
 #  Q1  ScpStats.ContentTracks contre Get-ContentTrackStats et Get-ContentTrackAsym, piste par piste, champs au bit pres

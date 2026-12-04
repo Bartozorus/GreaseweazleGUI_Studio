@@ -467,6 +467,12 @@ $script:XferMinNs = 10
 $script:ContentAsymMinCyl = 24
 $script:ContentAsymSRelMin = 0.4
 $script:ContentAsymSRelMax = 1.5
+# 12.13 : disquette a faible reponse (pente relue sous ContentAsymSRelMin : 0,23 a 0,30 observes sur deux disquettes) : la
+# pente ne determine pas le facteur, mais elle reste la reponse de CETTE disquette a la precompensation. A partir de
+# ContentAsymGainSRelMin, elle sert au gain de l asymetrie attendue du controle de l ecriture qui suit
+# (Test-ContentAsymGainSlope, 274 ; Get-WriteFactorPlan, 140) a la place de la pente d une autre disquette de la marque
+# ou du gain de repli. Une valeur, a revoir avec d autres essais
+$script:ContentAsymGainSRelMin = 0.15
 $script:ContentAsymMinT = 10.0
 $script:ContentAsymSeKMax = 0.10
 $script:ContentAsymJackMax = 0.15

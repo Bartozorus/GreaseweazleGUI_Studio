@@ -586,6 +586,18 @@ function Get-ContentAsymFit($rows) {
     return $o
 }
 
+function Test-ContentAsymGainSlope($af) {
+    # 12.13 : la pente de l asymetrie relue d une tete ($af, Get-ContentAsymFit) vaut-elle pour le gain de l asymetrie
+    # attendue du controle de l ecriture qui suit, que le facteur soit determine ou non ? Oui si elle est mesuree comme
+    # pour un facteur (assez de cylindres, s > 0, t >= ContentAsymMinT) et que s x cellule / 2 est dans
+    # [ContentAsymGainSRelMin ; ContentAsymSRelMax] : borne basse plus large que celle du facteur (ContentAsymSRelMin),
+    # pour les disquettes a faible reponse
+    if (-not $af) { return $false }
+    $s = [double]$af.SRel; $t = [double]$af.TS
+    if ([double]::IsNaN($s) -or [double]::IsInfinity($s) -or [double]::IsNaN($t)) { return $false }
+    return ([double]$af.S -gt 0 -and [int]$af.NCyl -ge [int]$script:ContentAsymMinCyl -and $t -ge [double]$script:ContentAsymMinT -and $s -ge [double]$script:ContentAsymGainSRelMin -and $s -le [double]$script:ContentAsymSRelMax)
+}
+
 function Get-ContentAsymChoice($af, [string]$etat, [double]$kM, $memK = $null, [double]$kMax = 0) {
     # 12.11 rc6 (R15) : facteur applique a une tete : par l asymetrie quand elle est determinee ($af.Det,
     # Get-ContentAsymFit ; By 'asym', Src 'mesure') ; sinon comme avant par la marge, puis le k memorise de la marque, puis 1

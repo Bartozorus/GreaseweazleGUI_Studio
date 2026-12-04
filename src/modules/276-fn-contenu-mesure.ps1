@@ -735,6 +735,13 @@ function Complete-ContentMeasure($cal) {
         $af = if ($hf.Asym) { $hf.Asym[$h] } else { $null }
         $aDet = [bool]($af -and $af.Det)
         if ($af) { Append-Log ($pre + (Get-ContentAsymText $af)) }
+        # 12.13 : pente de cette disquette gardee pour le gain du controle de l ecriture qui suit meme quand elle ne
+        # determine pas le facteur (Test-ContentAsymGainSlope, 274 : disquette a faible reponse) ; facteur determine :
+        # pente posee plus bas, comme avant
+        if (-not $aDet -and (Test-ContentAsymGainSlope $af)) {
+            $sRel[$h] = [double]$af.SRel
+            Append-Log ((T '{0}Pente de l''asymétrie de cette disquette ({1} × 2/cellule) gardée pour le contrôle de l''écriture qui suit : asymétrie attendue calculée avec elle.') -f "$pre", (Format-ContentNum $af.SRel '0.00'))
+        }
         $fitOk = [bool]($fit -and $fit.Ok)
         $ch = Get-ContentAsymChoice $af $(if ($fitOk) { [string]$fit.Etat } else { 'echec' }) $(if ($fitOk) { [double]$fit.K } else { [double]::NaN }) $mem $kMax
         $asF = @{ By = [string]$ch.By; AsymDet = $aDet; AsymWhy = $(if ($af) { [string]$af.Why } else { '' }); KAsym = $(if ($af) { [double]$af.K } else { [double]::NaN })

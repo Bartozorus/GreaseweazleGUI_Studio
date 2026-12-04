@@ -1380,11 +1380,13 @@ function Get-WriteFactorPlan([string]$img, [string]$fmt, [bool]$slow, $next = $n
         }
         if ($null -eq $k -or [double]::IsNaN($k) -or [double]::IsInfinity($k)) { $dr = Get-DriveK $drive $fam $h $brand; $k = [double]$dr.K; $src = [string]$dr.Src }
         $sr = $null
-        if ($src -eq 'mesure' -and $useNext -and $next.SRel) { $sr = $next.SRel[$h]; if ($null -eq $sr) { $sr = $next.SRel["$h"] } }
-        elseif ($src -eq 'lecteur') { $sr = (Get-DriveK $drive $fam $h $brand).SRel }
-        # 12.13 : facteur repris de l autre tete de la meme disquette : pente de cette autre tete (meme disquette, meme
-        # reponse a la precompensation a peu pres), plutot que le gain de repli
-        elseif ($src -eq 'tete' -and $useNext -and $next.SRel) { $sr = $next.SRel[1 - $h]; if ($null -eq $sr) { $sr = $next.SRel["$(1 - $h)"] } }
+        # 12.13 : pente mesuree sur cette disquette par la mesure qui precede, quelle que soit l origine du facteur (elle
+        # peut etre gardee sans le determiner : disquette a faible reponse, Test-ContentAsymGainSlope, 274) ; sinon, facteur
+        # repris de l autre tete de la meme disquette : pente de cette autre tete (meme disquette, meme reponse a peu
+        # pres) ; facteur de la marque : pente memorisee de la marque, comme avant ; sinon gain de repli
+        if ($useNext -and $next.SRel) { $sr = $next.SRel[$h]; if ($null -eq $sr) { $sr = $next.SRel["$h"] } }
+        if ($null -eq $sr -and $src -eq 'tete' -and $useNext -and $next.SRel) { $sr = $next.SRel[1 - $h]; if ($null -eq $sr) { $sr = $next.SRel["$(1 - $h)"] } }
+        if ($null -eq $sr -and $src -eq 'lecteur') { $sr = (Get-DriveK $drive $fam $h $brand).SRel }
         if ($null -ne $sr -and -not [double]::IsNaN([double]$sr) -and -not [double]::IsInfinity([double]$sr) -and [double]$sr -gt 0) { $r.SRel[$h] = [double]$sr }
         $lim = Limit-WriteFactor $k $fMax
         if ($lim.Clamped) { $lines += (T 'Facteur de la tête {0} ramené de {1} à {2} (il va de 0 à {3}).') -f "$h", (Format-UiNum $k '0.00'), (Format-UiNum ([double]$lim.F) '0.00'), (Format-UiNum $fMax '0.0#') }

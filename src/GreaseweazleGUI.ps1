@@ -2614,6 +2614,7 @@ $script:I18n["non mesuré, k {0} d'après la tête {1}"] = 'not measured, k {0} 
 $script:I18n["{0}Facteur non mesuré ({1}) : facteur repris de l'autre tête ({2})."] = '{0}Factor not measured ({1}): factor taken from the other head ({2}).'
 $script:I18n['k {0} repris de la tête {1}, mesurée sur cette disquette'] = 'k {0} taken from head {1}, measured on this disk'
 $script:I18n["tête {0} : facteur de la disquette repris de l'autre tête, pas mesuré sur cette tête"] = 'head {0}: disk factor taken from the other head, not measured on this head'
+$script:I18n["{0}Pente de l'asymétrie de cette disquette ({1} × 2/cellule) gardée pour le contrôle de l'écriture qui suit : asymétrie attendue calculée avec elle."] = '{0}Asymmetry slope of this disk ({1} × 2/cell) kept for the check of the write that follows: expected asymmetry computed with it.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -4999,6 +5000,12 @@ $script:XferMinNs = 10
 $script:ContentAsymMinCyl = 24
 $script:ContentAsymSRelMin = 0.4
 $script:ContentAsymSRelMax = 1.5
+# 12.13 : disquette a faible reponse (pente relue sous ContentAsymSRelMin : 0,23 a 0,30 observes sur deux disquettes) : la
+# pente ne determine pas le facteur, mais elle reste la reponse de CETTE disquette a la precompensation. A partir de
+# ContentAsymGainSRelMin, elle sert au gain de l asymetrie attendue du controle de l ecriture qui suit
+# (Test-ContentAsymGainSlope, 274 ; Get-WriteFactorPlan, 140) a la place de la pente d une autre disquette de la marque
+# ou du gain de repli. Une valeur, a revoir avec d autres essais
+$script:ContentAsymGainSRelMin = 0.15
 $script:ContentAsymMinT = 10.0
 $script:ContentAsymSeKMax = 0.10
 $script:ContentAsymJackMax = 0.15
@@ -14924,11 +14931,13 @@ function Get-WriteFactorPlan([string]$img, [string]$fmt, [bool]$slow, $next = $n
         }
         if ($null -eq $k -or [double]::IsNaN($k) -or [double]::IsInfinity($k)) { $dr = Get-DriveK $drive $fam $h $brand; $k = [double]$dr.K; $src = [string]$dr.Src }
         $sr = $null
-        if ($src -eq 'mesure' -and $useNext -and $next.SRel) { $sr = $next.SRel[$h]; if ($null -eq $sr) { $sr = $next.SRel["$h"] } }
-        elseif ($src -eq 'lecteur') { $sr = (Get-DriveK $drive $fam $h $brand).SRel }
-        # 12.13 : facteur repris de l autre tete de la meme disquette : pente de cette autre tete (meme disquette, meme
-        # reponse a la precompensation a peu pres), plutot que le gain de repli
-        elseif ($src -eq 'tete' -and $useNext -and $next.SRel) { $sr = $next.SRel[1 - $h]; if ($null -eq $sr) { $sr = $next.SRel["$(1 - $h)"] } }
+        # 12.13 : pente mesuree sur cette disquette par la mesure qui precede, quelle que soit l origine du facteur (elle
+        # peut etre gardee sans le determiner : disquette a faible reponse, Test-ContentAsymGainSlope, 274) ; sinon, facteur
+        # repris de l autre tete de la meme disquette : pente de cette autre tete (meme disquette, meme reponse a peu
+        # pres) ; facteur de la marque : pente memorisee de la marque, comme avant ; sinon gain de repli
+        if ($useNext -and $next.SRel) { $sr = $next.SRel[$h]; if ($null -eq $sr) { $sr = $next.SRel["$h"] } }
+        if ($null -eq $sr -and $src -eq 'tete' -and $useNext -and $next.SRel) { $sr = $next.SRel[1 - $h]; if ($null -eq $sr) { $sr = $next.SRel["$(1 - $h)"] } }
+        if ($null -eq $sr -and $src -eq 'lecteur') { $sr = (Get-DriveK $drive $fam $h $brand).SRel }
         if ($null -ne $sr -and -not [double]::IsNaN([double]$sr) -and -not [double]::IsInfinity([double]$sr) -and [double]$sr -gt 0) { $r.SRel[$h] = [double]$sr }
         $lim = Limit-WriteFactor $k $fMax
         if ($lim.Clamped) { $lines += (T 'Facteur de la tête {0} ramené de {1} à {2} (il va de 0 à {3}).') -f "$h", (Format-UiNum $k '0.00'), (Format-UiNum ([double]$lim.F) '0.00'), (Format-UiNum $fMax '0.0#') }
@@ -36854,6 +36863,18 @@ function Get-ContentAsymFit($rows) {
     return $o
 }
 
+function Test-ContentAsymGainSlope($af) {
+    # 12.13 : la pente de l asymetrie relue d une tete ($af, Get-ContentAsymFit) vaut-elle pour le gain de l asymetrie
+    # attendue du controle de l ecriture qui suit, que le facteur soit determine ou non ? Oui si elle est mesuree comme
+    # pour un facteur (assez de cylindres, s > 0, t >= ContentAsymMinT) et que s x cellule / 2 est dans
+    # [ContentAsymGainSRelMin ; ContentAsymSRelMax] : borne basse plus large que celle du facteur (ContentAsymSRelMin),
+    # pour les disquettes a faible reponse
+    if (-not $af) { return $false }
+    $s = [double]$af.SRel; $t = [double]$af.TS
+    if ([double]::IsNaN($s) -or [double]::IsInfinity($s) -or [double]::IsNaN($t)) { return $false }
+    return ([double]$af.S -gt 0 -and [int]$af.NCyl -ge [int]$script:ContentAsymMinCyl -and $t -ge [double]$script:ContentAsymMinT -and $s -ge [double]$script:ContentAsymGainSRelMin -and $s -le [double]$script:ContentAsymSRelMax)
+}
+
 function Get-ContentAsymChoice($af, [string]$etat, [double]$kM, $memK = $null, [double]$kMax = 0) {
     # 12.11 rc6 (R15) : facteur applique a une tete : par l asymetrie quand elle est determinee ($af.Det,
     # Get-ContentAsymFit ; By 'asym', Src 'mesure') ; sinon comme avant par la marge, puis le k memorise de la marque, puis 1
@@ -37964,6 +37985,13 @@ function Complete-ContentMeasure($cal) {
         $af = if ($hf.Asym) { $hf.Asym[$h] } else { $null }
         $aDet = [bool]($af -and $af.Det)
         if ($af) { Append-Log ($pre + (Get-ContentAsymText $af)) }
+        # 12.13 : pente de cette disquette gardee pour le gain du controle de l ecriture qui suit meme quand elle ne
+        # determine pas le facteur (Test-ContentAsymGainSlope, 274 : disquette a faible reponse) ; facteur determine :
+        # pente posee plus bas, comme avant
+        if (-not $aDet -and (Test-ContentAsymGainSlope $af)) {
+            $sRel[$h] = [double]$af.SRel
+            Append-Log ((T '{0}Pente de l''asymétrie de cette disquette ({1} × 2/cellule) gardée pour le contrôle de l''écriture qui suit : asymétrie attendue calculée avec elle.') -f "$pre", (Format-ContentNum $af.SRel '0.00'))
+        }
         $fitOk = [bool]($fit -and $fit.Ok)
         $ch = Get-ContentAsymChoice $af $(if ($fitOk) { [string]$fit.Etat } else { 'echec' }) $(if ($fitOk) { [double]$fit.K } else { [double]::NaN }) $mem $kMax
         $asF = @{ By = [string]$ch.By; AsymDet = $aDet; AsymWhy = $(if ($af) { [string]$af.Why } else { '' }); KAsym = $(if ($af) { [double]$af.K } else { [double]::NaN })

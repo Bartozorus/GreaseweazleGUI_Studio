@@ -468,3 +468,4 @@ $script:I18n["non mesuré, k {0} d'après la tête {1}"] = 'not measured, k {0} 
 $script:I18n["{0}Facteur non mesuré ({1}) : facteur repris de l'autre tête ({2})."] = '{0}Factor not measured ({1}): factor taken from the other head ({2}).'
 $script:I18n['k {0} repris de la tête {1}, mesurée sur cette disquette'] = 'k {0} taken from head {1}, measured on this disk'
 $script:I18n["tête {0} : facteur de la disquette repris de l'autre tête, pas mesuré sur cette tête"] = 'head {0}: disk factor taken from the other head, not measured on this head'
+$script:I18n["{0}Pente de l'asymétrie de cette disquette ({1} × 2/cellule) gardée pour le contrôle de l'écriture qui suit : asymétrie attendue calculée avec elle."] = '{0}Asymmetry slope of this disk ({1} × 2/cell) kept for the check of the write that follows: expected asymmetry computed with it.'

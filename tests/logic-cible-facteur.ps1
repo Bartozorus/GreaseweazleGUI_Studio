@@ -228,6 +228,8 @@ function Set-FkStubs {
         # 12.11 rc7 (R16) : pentes de l asymetrie relue des deux tetes (facteur par l asymetrie), comme la fin reelle les transmet
         $script:WriteFactorNext = @{ Drive = [string]$chk.Drive; Fam = [string]$chk.Fam; Img = [string]$chk.Img; K = @{ 0 = 1.10; 1 = 0.95 }; Src = @{ 0 = 'mesure'; 1 = 'mesure' }; Date = '14/11/2026 10:00'; Brand = ''; SRel = @{ 0 = 0.815; 1 = 0.765 } }
         # 12.13 (X7) : mesure qui n a determine que la tete 1 : facteur de la tete 0 repris d elle (origine 'tete'), sans pente
+        # 12.13 (X8) : disquette a faible reponse : facteur non determine (k 1 par defaut), pentes de cette disquette gardees
+        if ($script:FkNextWeak) { $script:WriteFactorNext.K = @{ 0 = 1.0; 1 = 1.0 }; $script:WriteFactorNext.Src = @{ 0 = 'defaut'; 1 = 'defaut' }; $script:WriteFactorNext.SRel = @{ 0 = 0.23; 1 = 0.26 } }
         if ($script:FkNextOther) { $script:WriteFactorNext.K = @{ 0 = 1.86; 1 = 1.72 }; $script:WriteFactorNext.Src = @{ 0 = 'tete'; 1 = 'mesure' }; $script:WriteFactorNext.SRel = @{ 0 = $null; 1 = 0.765 } }
         Append-Log 'bouchon : mesure sur l image terminee'
         Start-ImageWrite -NoWarmup
@@ -278,7 +280,7 @@ function Set-FkCurves([bool]$own, [bool]$cross) {
     Sync-PrecompCurves
 }
 function Reset-FkState {
-    $script:Restore = $null; $script:GwProc = $null; $script:Cal = $null; $script:AfterCalib = ''; $script:LevelPostForce = $false; $script:WriteFactorNext = $null; $script:FkNextOther = $false
+    $script:Restore = $null; $script:GwProc = $null; $script:Cal = $null; $script:AfterCalib = ''; $script:LevelPostForce = $false; $script:WriteFactorNext = $null; $script:FkNextOther = $false; $script:FkNextWeak = $false
     $script:ScpStatsOk = $true; $script:ScpWeakCache = $null; $script:OpOverride = $null; $script:ContentMeasures = @(); $script:LevelBrand = ''
     $script:DriveReg = [ordered]@{}; $script:TargetDrives = @{}; $script:DriveCurves = @{}; $script:LevelShifts = @{}
     $cmbDrive.SelectedItem = 'A'
@@ -409,6 +411,8 @@ foreach ($pr in $fkRoots) {
         $rr['Y1'] = Invoke-FkScenario $scA[0] $true $true $true { $chkWZones.Checked = $true; Set-Setting 'targetHeadFix' $false }
         # 12.13 (X7) : meme ecriture que C1, mesure sur l image qui ne determine que la tete 1
         $rr['T1'] = Invoke-FkScenario $scA[0] $true $true $true { $script:FkNextOther = $true }
+        # 12.13 (X8) : meme ecriture, mesure sur l image d une disquette a faible reponse
+        $rr['W1'] = Invoke-FkScenario $scA[0] $true $true $true { $script:FkNextWeak = $true }
         $rr['R1'] = Invoke-FkScenario $scR $true $true $false
         # 12.11 rc2.1 (cas G) : courbes propres de A au magasin, vue de travail vide (profil non calibre) ou portant les
         # courbes d un autre lecteur (memes valeurs, lecteur 0) ; G3 : vue accordee. Ecriture lente, mesure demandee (B3)
@@ -827,6 +831,12 @@ $t1 = $cur['T1']; $t1Line = @($t1.Log | Where-Object { $_.StartsWith('Écriture 
 $t1Want = 'tête 0 : courbe du lecteur × 1,86 (k 1,86 repris de la tête 1, mesurée sur cette disquette), tête 1 : courbe du lecteur × 1,72 (k 1,72 mesuré sur cette disquette)'
 $t1Src = $(if ($t1.Rep -and $t1.Rep.HeadSrc) { "$($t1.Rep.HeadSrc[0])/$($t1.Rep.HeadSrc[1])" } else { '-' })
 Chk 'X7' ($t1Line.Count -eq 1 -and $t1Line[0].Contains($t1Want) -and $t1Src -ceq 'tete/mesure' -and (Get-FkGain $t1) -ceq '1.53/1.53' -and $t1.Rep.HeadFix -eq $true -and @($t1.Trace | Where-Object { $_ -like 'ERREUR*' }).Count -eq 0) "mesure qui ne determine que la tete 1 : ligne de l ecriture ($($t1Line.Count) : $(if ($t1Line.Count) { $t1Line[0].Contains($t1Want) })), origine par tete $t1Src, gain $(Get-FkGain $t1) (2 x pente 0,765 de la tete 1 pour les deux tetes)"
+# X8 (12.13) : disquette a faible reponse : la mesure sur l image n a pas determine le facteur (k 1 par defaut) mais a garde
+# la pente de cette disquette (0,23 et 0,26 x 2/cellule) : gain de l asymetrie attendue 2 x cette pente, pas le repli 1,7
+$w1 = $cur['W1']
+$w1Src = $(if ($w1.Rep -and $w1.Rep.HeadSrc) { "$($w1.Rep.HeadSrc[0])/$($w1.Rep.HeadSrc[1])" } else { '-' })
+$w1Line = "Contrôle après écriture : asymétrie attendue = g × excès de précompensation / cellule ; tête 0 : g = 0,46, deux fois la pente mesurée sur l'image ; tête 1 : g = 0,52, deux fois la pente mesurée sur l'image."
+Chk 'X8' ((Get-FkGain $w1) -ceq '0.46/0.52' -and $w1Src -ceq 'defaut/defaut' -and @($w1.Log) -ccontains $w1Line -and (Get-FkGain $cur['C4']) -ceq '1.70/1.70' -and @($w1.Trace | Where-Object { $_ -like 'ERREUR*' }).Count -eq 0) "facteur non determine, pentes de la disquette 0,23 et 0,26 : gain $(Get-FkGain $w1) (origine $w1Src), ligne du journal $(@($w1.Log) -ccontains $w1Line) ; sans mesure (C4) : repli $(Get-FkGain $cur['C4'])"
 Chk 'X5' ($x5Bad.Count -eq 0) "origine du facteur par tete relue (Rep.ZoneAdvice, Rep.HeadSrc) et consigne (vraie Start-ImageWrite) : $(@($x5Want.Keys | ForEach-Object { "$_ $(Get-FkZoneAdv $cur[$_])" }) -join ' ; ') ; ecarts : $(Get-List $x5Bad)"
 # X6 (12.12 rc12, demande de l utilisateur du 30/11/2026) : mesure de l onglet Qualite par le lecteur A, jugee pour son
 # lecteur cible 0 (vraie Get-TargetMeasurePlan) : exces et gain de chaque tete = ceux qu une vraie ecriture lente pour le
