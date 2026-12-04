@@ -269,6 +269,18 @@ function Get-WriteZonePlan([bool]$xfer, $cp, [int]$passes) {
     return $r
 }
 
+function Get-WriteHeadFixPlan([bool]$xfer, $cp, [int]$passes) {
+    # 12.13 : correction d une tete entiere au controle apres une ecriture pour un lecteur cible (Get-WriteHeadZones,
+    # 170) : @{ On ; Asked }. Asked : reglage targetHeadFix (page « Parametres », actif par defaut). On : memes conditions
+    # que la correction par zones (Get-WriteZonePlan) : ecriture pour un lecteur cible avec le facteur par cylindre,
+    # controle de toutes les pistes applique, 2 passes de reecriture au moins (une correction reprise doit pouvoir etre
+    # reecrite avec la courbe d origine). Le facteur non mesure d une tete et son ecart se decident au controle.
+    # Start-ImageWrite (Rep.HeadFix) et la ligne « Ce qui va se passer » (Get-WritePlan, 145) la lisent
+    $r = @{ On = $false; Asked = [bool](Get-Setting 'targetHeadFix') }
+    if ($r.Asked -and $xfer -and $cp -and [bool]$cp.Post -and -not $cp.Blocker -and $passes -ge 2) { $r.On = $true }
+    return $r
+}
+
 function Get-WriteVerifyText($vp, [string]$kind) {
     # Textes tires de la decision de Get-WriteVerifyPlan. 'seg' : segment de la ligne « Ce qui va se passer » ; 'log' :
     # ligne de journal de l ecriture ('' quand la case et le champ decident seuls) ; 'tip', 'tipn' : infobulles de la
@@ -558,7 +570,12 @@ function Start-ImageWrite([switch]$NoWarmup) {
             # 12.11 (version finale) : origine du facteur de la disquette et consigne de mesure, decidees maintenant, pour le
             # conseil des zones qui couvrent presque toute une tete (Get-TargetZoneAdvice, 172 ; Get-WriteZoneHeadAdvice,
             # 170). Consigne seulement : une erreur ici la laisse vide, l ecriture et ses zones n en dependent pas
-            if ($script:Rep.ZoneFix) { try { $script:Rep.ZoneAdvice = Get-TargetZoneAdvice $wf ([bool]$slow) $userTs ([string]$txtWFile.Text) } catch { $script:Rep.ZoneAdvice = $null } }
+            # 12.13 : correction d une tete entiere (Get-WriteHeadFixPlan ; Find-WriteZones, 170) : origine du facteur de la
+            # disquette par tete relue (Rep.HeadSrc : KSrc de Get-TargetZoneAdvice) ; origine inconnue (erreur ici) : aucune
+            # correction d une tete entiere (Get-WriteHeadZones)
+            $script:Rep.HeadFix = [bool](Get-WriteHeadFixPlan $true $cp ([int]$numWRepair.Value)).On
+            if ($script:Rep.ZoneFix -or $script:Rep.HeadFix) { try { $script:Rep.ZoneAdvice = Get-TargetZoneAdvice $wf ([bool]$slow) $userTs ([string]$txtWFile.Text) } catch { $script:Rep.ZoneAdvice = $null } }
+            $script:Rep.HeadSrc = $(if ($script:Rep.ZoneAdvice) { $script:Rep.ZoneAdvice.KSrc } else { $null })
         }
         if ($script:ImageUnstable) { $script:Rep.Ignore = $script:ImageUnstable }
         $script:Rep.SrcWeak = $script:ImageSrcWeak; $script:Rep.NoJudge = $script:ImageNoJudge; $script:Rep.SrcOver = $script:ImageSrcOver

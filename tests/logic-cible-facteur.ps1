@@ -401,6 +401,10 @@ foreach ($pr in $fkRoots) {
         # 12.12 (X4, X5) : memes ecritures que C1 a C6, case « Corriger les zones ecartees de l attendu (lecteur cible) »
         # cochee apres la mise en place (elle est decochee par defaut)
         foreach ($sc in $scA) { $rr['Z' + $sc.Id.Substring(1)] = Invoke-FkScenario $sc $true $true $true { $chkWZones.Checked = $true } }
+        # 12.13 (X4, X5) : correction d une tete entiere active par defaut (reglage targetHeadFix, page « Parametres ») :
+        # N1 a N4, memes ecritures que C1 a C4 avec le reglage desactive ; Y1 : reglage desactive, case des zones cochee
+        foreach ($sc in @($scA | Select-Object -First 4)) { $rr['N' + $sc.Id.Substring(1)] = Invoke-FkScenario $sc $true $true $true { Set-Setting 'targetHeadFix' $false } }
+        $rr['Y1'] = Invoke-FkScenario $scA[0] $true $true $true { $chkWZones.Checked = $true; Set-Setting 'targetHeadFix' $false }
         $rr['R1'] = Invoke-FkScenario $scR $true $true $false
         # 12.11 rc2.1 (cas G) : courbes propres de A au magasin, vue de travail vide (profil non calibre) ou portant les
         # courbes d un autre lecteur (memes valeurs, lecteur 0) ; G3 : vue accordee. Ecriture lente, mesure demandee (B3)
@@ -774,32 +778,45 @@ Chk 'X3' ($x3Bad.Count -eq 0 -and $x3Swap -and @($h1.Trace | Where-Object { $_ -
 # borne automatique (CalHardNsUser)
 function Get-FkGain($r) { if ($r -and $r.Rep -and $r.Rep.AsymGain) { return ('{0}/{1}' -f ([double]$r.Rep.AsymGain[0]).ToString('0.00', [Globalization.CultureInfo]::InvariantCulture), ([double]$r.Rep.AsymGain[1]).ToString('0.00', [Globalization.CultureInfo]::InvariantCulture)) }; return '-' }
 $gWant = @{ C1 = '1.63/1.53'; C2 = '1.70/1.70'; C3 = '1.70/1.70'; C4 = '1.70/1.70'; C5 = '1.70/1.70'; C6 = '1.63/1.53' }
-$x4Bad = @(foreach ($id in @($gWant.Keys | Sort-Object)) { $gv = Get-FkGain $cur[$id]; if ($gv -cne $gWant[$id] -or $cur[$id].Rep.ZoneFix -isnot [bool] -or $cur[$id].Rep.ZoneFix -or [int]$cur[$id].Rep.ZoneHard -ne [int]$script:CalHardNsUser -or [int]$script:CalHardNsUser -le 0) { "$id : gain $gv, correction par zones $([bool]$cur[$id].Rep.ZoneFix), borne $($cur[$id].Rep.ZoneHard)" } })
-foreach ($id in @($scA | ForEach-Object { $_.Id })) { if ($cur[$id].Rep -and ($cur[$id].Rep.ContainsKey('AsymGain') -or $cur[$id].Rep.ContainsKey('ZoneFix') -or $cur[$id].Rep.ContainsKey('ZoneHard'))) { $x4Bad += "$id : gain ou correction par zones pour le meme lecteur" } }
+$x4Bad = @(foreach ($id in @($gWant.Keys | Sort-Object)) { $gv = Get-FkGain $cur[$id]; if ($gv -cne $gWant[$id] -or $cur[$id].Rep.ZoneFix -isnot [bool] -or $cur[$id].Rep.ZoneFix -or $cur[$id].Rep.HeadFix -ne $true -or [int]$cur[$id].Rep.ZoneHard -ne [int]$script:CalHardNsUser -or [int]$script:CalHardNsUser -le 0) { "$id : gain $gv, correction par zones $([bool]$cur[$id].Rep.ZoneFix), d une tete entiere $($cur[$id].Rep.HeadFix), borne $($cur[$id].Rep.ZoneHard)" } })
+foreach ($id in @($scA | ForEach-Object { $_.Id })) { if ($cur[$id].Rep -and ($cur[$id].Rep.ContainsKey('AsymGain') -or $cur[$id].Rep.ContainsKey('ZoneFix') -or $cur[$id].Rep.ContainsKey('ZoneHard') -or $cur[$id].Rep.ContainsKey('HeadFix') -or $cur[$id].Rep.ContainsKey('HeadSrc'))) { $x4Bad += "$id : gain ou correction (zones, tete entiere) pour le meme lecteur" } }
 $gLine = "Contrôle après écriture : asymétrie attendue = g × excès de précompensation / cellule ; tête 0 : g = 1,63, deux fois la pente mesurée sur l'image ; tête 1 : g = 1,53, deux fois la pente mesurée sur l'image."
 $gLine4 = "Contrôle après écriture : asymétrie attendue = g × excès de précompensation / cellule ; tête 0 : g = 1,70 par défaut, pente non mesurée ; tête 1 : g = 1,70 par défaut, pente non mesurée."
 $x4l = (@($cur['C1'].Log) -ccontains $gLine -and @($cur['C4'].Log) -ccontains $gLine4)
 $zSeg = "correction des zones écartées de l'attendu, d'après la relecture par le lecteur qui écrit"
-$x4p = (@($cur['C1'].Plan.Segs | Where-Object { [string]$_.T -ceq $zSeg }).Count -eq 0 -and @($cur['Z1'].Plan.Segs | Where-Object { [string]$_.T -ceq $zSeg }).Count -eq 1 -and @(1..6 | Where-Object { $cur["Z$_"].Rep.ZoneFix -ne $true -or [int]$cur["Z$_"].Rep.ZoneHard -ne [int]$script:CalHardNsUser }).Count -eq 0 -and $cur['B3'].Plan -and @($cur['B3'].Plan.Segs | Where-Object { [string]$_.T -ceq $zSeg }).Count -eq 0)
+# 12.13 : segment de cle 'zones' selon les deux corrections : tete entiere seule (defaut, C1), les deux (case cochee, Z1),
+# zones seules (reglage desactive, Y1), aucun (reglage desactive et case decochee, N1 ; sans facteur par cylindre, B3)
+$hSeg = "correction d'une tête écartée de l'attendu si son facteur n'a pas été mesuré, d'après la relecture par le lecteur qui écrit"
+$zhSeg = "correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré, d'après la relecture par le lecteur qui écrit"
+function Get-FkZoneSegs($r) { return (@($r.Plan.Segs | Where-Object { [string]$_.K -ceq 'zones' } | ForEach-Object { [string]$_.T }) -join ' | ') }
+$x4p = ((Get-FkZoneSegs $cur['C1']) -ceq $hSeg -and (Get-FkZoneSegs $cur['Z1']) -ceq $zhSeg -and (Get-FkZoneSegs $cur['Y1']) -ceq $zSeg -and (Get-FkZoneSegs $cur['N1']) -ceq '' -and @(1..6 | Where-Object { $cur["Z$_"].Rep.ZoneFix -ne $true -or $cur["Z$_"].Rep.HeadFix -ne $true -or [int]$cur["Z$_"].Rep.ZoneHard -ne [int]$script:CalHardNsUser }).Count -eq 0 -and $cur['Y1'].Rep.ZoneFix -eq $true -and $cur['Y1'].Rep.HeadFix -is [bool] -and -not $cur['Y1'].Rep.HeadFix -and @(1..4 | Where-Object { $cur["N$_"].Rep.ZoneFix -or $cur["N$_"].Rep.HeadFix -isnot [bool] -or $cur["N$_"].Rep.HeadFix }).Count -eq 0 -and $cur['B3'].Plan -and (Get-FkZoneSegs $cur['B3']) -ceq '')
 $cpOk = @{ Post = $true; Blocker = $null }
 $zKeep = $chkWZones.Checked
 $chkWZones.Checked = $true; $zp = @((Get-WriteZonePlan $true $cpOk 2).On, (Get-WriteZonePlan $true $cpOk 1).On, (Get-WriteZonePlan $false $cpOk 3).On, (Get-WriteZonePlan $true @{ Post = $false; Blocker = $null } 3).On, (Get-WriteZonePlan $true @{ Post = $true; Blocker = 'secteurs durs' } 3).On)
 $chkWZones.Checked = $false; $zp += @((Get-WriteZonePlan $true $cpOk 3).On, (Get-WriteZonePlan $true $cpOk 3).Asked)
 $chkWZones.Checked = $zKeep
 $x4z = (($zp | ForEach-Object { [int][bool]$_ }) -join '') -ceq '1000000'
+# 12.13 : meme decision pour la correction d une tete entiere (Get-WriteHeadFixPlan), le reglage targetHeadFix a la place
+# de la case ; reglage laisse desactive : la vraie Set-Defaults (Invoke-FkDefaults, plus bas) doit le remettre actif
+Set-Setting 'targetHeadFix' $true; $hp = @((Get-WriteHeadFixPlan $true $cpOk 2).On, (Get-WriteHeadFixPlan $true $cpOk 1).On, (Get-WriteHeadFixPlan $false $cpOk 3).On, (Get-WriteHeadFixPlan $true @{ Post = $false; Blocker = $null } 3).On, (Get-WriteHeadFixPlan $true @{ Post = $true; Blocker = 'secteurs durs' } 3).On)
+Set-Setting 'targetHeadFix' $false; $hp += @((Get-WriteHeadFixPlan $true $cpOk 3).On, (Get-WriteHeadFixPlan $true $cpOk 3).Asked)
+$x4h = (($hp | ForEach-Object { [int][bool]$_ }) -join '') -ceq '1000000'
 # 12.12 : case decochee par defaut (vraie Set-Defaults, Invoke-FkDefaults)
-$chkWZones.Checked = $true; Invoke-FkDefaults; $x4d = (-not $chkWZones.Checked)
-Chk 'X4' ($x4Bad.Count -eq 0 -and $x4l -and $x4p -and $x4z -and $x4d) "case de la correction par zones decochee par defaut ($x4d) : aucune correction demandee pour C1 a C6, demandee pour Z1 a Z6 (case cochee) et annoncee dans la ligne de Z1 ; gain memorise par tete (vraie Start-ImageWrite) : C1 $(Get-FkGain $cur['C1']) (2 x pentes 0,815 et 0,765), C4 $(Get-FkGain $cur['C4']) (repli) ; aucun pour le meme lecteur ; ecarts : $(Get-List $x4Bad) ; ligne de journal du gain ($x4l) ; segment « correction des zones » de la ligne pour le lecteur cible seulement ($x4p) ; Get-WriteZonePlan : case cochee, 2 passes : oui ; 1 passe, sans facteur par cylindre, sans controle, controle non applicable, case decochee : non ($(($zp | ForEach-Object { [int][bool]$_ }) -join ''))"
+$chkWZones.Checked = $true; Invoke-FkDefaults; $x4d = (-not $chkWZones.Checked); $x4hd = ((Get-Setting 'targetHeadFix') -is [bool] -and (Get-Setting 'targetHeadFix'))
+Chk 'X4' ($x4Bad.Count -eq 0 -and $x4l -and $x4p -and $x4z -and $x4d -and $x4h -and $x4hd) "correction d une tete entiere active par defaut ($x4hd ; Get-WriteHeadFixPlan : $(($hp | ForEach-Object { [int][bool]$_ }) -join '')), aucune pour N1 a N4 (reglage desactive) ; case de la correction par zones decochee par defaut ($x4d) : aucune correction demandee pour C1 a C6, demandee pour Z1 a Z6 (case cochee) et annoncee dans la ligne de Z1 ; gain memorise par tete (vraie Start-ImageWrite) : C1 $(Get-FkGain $cur['C1']) (2 x pentes 0,815 et 0,765), C4 $(Get-FkGain $cur['C4']) (repli) ; aucun pour le meme lecteur ; ecarts : $(Get-List $x4Bad) ; ligne de journal du gain ($x4l) ; segment « correction des zones » de la ligne pour le lecteur cible seulement ($x4p) ; Get-WriteZonePlan : case cochee, 2 passes : oui ; 1 passe, sans facteur par cylindre, sans controle, controle non applicable, case decochee : non ($(($zp | ForEach-Object { [int][bool]$_ }) -join ''))"
 # X5 (12.11, version finale) : conseil des zones qui couvrent presque toute une tete, decide au lancement par la vraie
 # Start-ImageWrite (Rep.ZoneAdvice) : C1 facteur mesure sur l image (consigne 'mesure' : la mesure a precede) ; C2 Test rapide ;
 # C3 mesure complete (case cochee, autre mesure que sur l image) ; C4 facteur de la marque, case decochee ; rien pour le
 # meme lecteur
 function Get-FkZoneAdv($r) { if ($r -and $r.Rep -and $r.Rep.ZoneAdvice) { $a = $r.Rep.ZoneAdvice; return "$($a.KSrc[0])/$($a.KSrc[1]) $($a.How)" }; return '-' }
-# 12.12 : conseil decide seulement quand la correction est demandee (Z1 a Z4, case cochee) ; aucun par defaut (C1 a C4)
-$x5Want = [ordered]@{ Z1 = 'mesure/mesure mesure'; Z2 = 'defaut/defaut quickslow'; Z3 = 'defaut/defaut mode'; Z4 = 'lecteur/lecteur slow'; C1 = '-'; C2 = '-'; C3 = '-'; C4 = '-' }
+# 12.12 : conseil decide seulement quand une correction est demandee. 12.13 : celle d une tete entiere l est par defaut
+# (C1 a C4 : meme origine que Z1 a Z4, memorisee aussi par tete dans Rep.HeadSrc) ; aucun quand son reglage est desactive
+# et la case des zones decochee (N1 a N4)
+$x5Want = [ordered]@{ Z1 = 'mesure/mesure mesure'; Z2 = 'defaut/defaut quickslow'; Z3 = 'defaut/defaut mode'; Z4 = 'lecteur/lecteur slow'; C1 = 'mesure/mesure mesure'; C2 = 'defaut/defaut quickslow'; C3 = 'defaut/defaut mode'; C4 = 'lecteur/lecteur slow'; N1 = '-'; N2 = '-'; N3 = '-'; N4 = '-' }
 $x5Bad = @(foreach ($id in @($x5Want.Keys)) { $v = Get-FkZoneAdv $cur[$id]; if ($v -cne $x5Want[$id]) { "$id : $v" } })
+foreach ($id in @($x5Want.Keys)) { $hs = $cur[$id].Rep.HeadSrc; $hv = $(if ($null -ne $hs) { "$($hs[0])/$($hs[1])" } else { '-' }); if ($hv -cne ([string]$x5Want[$id]).Split(' ')[0]) { $x5Bad += "$id : origine par tete $hv" } }
 foreach ($id in @($scA | ForEach-Object { $_.Id })) { if ($cur[$id].Rep -and $cur[$id].Rep.ContainsKey('ZoneAdvice')) { $x5Bad += "$id : conseil des zones pour le meme lecteur" } }
-Chk 'X5' ($x5Bad.Count -eq 0) "origine du facteur par tete relue et consigne (vraie Start-ImageWrite) : $(@($x5Want.Keys | ForEach-Object { "$_ $(Get-FkZoneAdv $cur[$_])" }) -join ' ; ') ; ecarts : $(Get-List $x5Bad)"
+Chk 'X5' ($x5Bad.Count -eq 0) "origine du facteur par tete relue (Rep.ZoneAdvice, Rep.HeadSrc) et consigne (vraie Start-ImageWrite) : $(@($x5Want.Keys | ForEach-Object { "$_ $(Get-FkZoneAdv $cur[$_])" }) -join ' ; ') ; ecarts : $(Get-List $x5Bad)"
 # X6 (12.12 rc12, demande de l utilisateur du 30/11/2026) : mesure de l onglet Qualite par le lecteur A, jugee pour son
 # lecteur cible 0 (vraie Get-TargetMeasurePlan) : exces et gain de chaque tete = ceux qu une vraie ecriture lente pour le
 # lecteur cible, sans mesure de la disquette, memorise avec son controle (Rep.AsymExcess, Rep.AsymGain) : facteur de marque

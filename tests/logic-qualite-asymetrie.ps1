@@ -150,7 +150,8 @@ $asgCommon = @('$script:HealthErrOk', '$script:JitterStdOk', '$script:JitterStdW
 # 12.11 rc7 (R16) : AsymExpGain (2) remplace par AsymExpGainFallback (1,7) ; constantes de la correction par zones
 $asgNew = @('$script:ScoreAsymK', '$script:AsymSignPct', '$script:AsymExpGainFallback', '$script:AsymExpOkTol', '$script:AsymExpNearTol', '$script:AsymExpInPct', '$script:QualCardLine3H', '$script:QualCardRoom',   # 12.11 rc4 (R10) : les quatre dernieres
             '$script:WriteZoneHalfWin', '$script:WriteZoneMinNs', '$script:WriteZoneGap', '$script:WriteZoneMinCyl', '$script:WriteZoneMinTracks', '$script:WriteZoneF', '$script:WriteZoneCapNs', '$script:WriteZoneAccept',
-            '$script:WriteZoneHeadPct')   # 12.11 (version finale) : conseil des zones qui couvrent presque toute une tete
+            '$script:WriteZoneHeadPct',   # 12.11 (version finale) : conseil des zones qui couvrent presque toute une tete
+            '$script:WriteHeadMinNs', '$script:WriteHeadF', '$script:WriteHeadBlock', '$script:WriteHeadCapNs', '$script:WriteHeadRespMin', '$script:WriteHeadMoreNs', '$script:WriteHeadMaxMult')   # 12.13 : correction d une tete entiere (serie TE)
 $asgOld = @('$script:QualAsymRefOn')
 function New-Gen([string]$root, [string]$outFile, [string[]]$fn190, [string[]]$asg040, [string[]]$asg560) {
     # Fichier de travail : texte des fonctions et des affectations demandees, tel quel ; rend le texte de chaque fonction
@@ -192,6 +193,7 @@ $defsNew = New-Gen $Wt $genNew $fnNew $asgNew @('$script:CalHardMaxNs')
 $fnX = @('Get-RepAsymExcess', 'Get-RepAsymGain', 'Get-AsymGainText', 'Get-WriteZoneGap', 'Get-WriteZoneScan', 'Get-WriteZoneSpec', 'Get-RepHeadSpec', 'Find-WriteZones', 'Format-WriteZone',
          'Start-WriteZonePass', 'Complete-WriteZonePass', 'Get-WriteZoneCount', 'Invoke-RepNextCmd', 'Complete-WriteCheck', 'Get-TargetStrictKeys', 'Get-TargetStrictText', 'Get-TargetAsymWarn', 'Set-ContentVerdicts', 'Get-ContentVerdict', 'Get-ContentDiffCounts', 'Set-ContentOff', 'Test-ContentOff', 'Get-CheckTrackMap', 'Stop-WriteCheck',
          'Get-WriteZoneHeadAdvice',   # 12.11 (version finale) : conseil des zones qui couvrent presque toute une tete
+         'Get-WriteHeadLine', 'Get-WriteHeadZones', 'Set-WriteHeadApplied', 'Format-WriteHeadDz', 'Complete-WriteHeadZone', 'Get-WriteHeadFixText', 'Get-RepPassWhat',   # 12.13 : tete entiere, libelle de la passe
          'Add-WriteZoneNote',         # 12.12 : zones citees sans correction (case decochee, defaut)
          'Add-ContentCheck', 'Get-ContentCheckText')   # 12.12 : verification du contenu (sans effet sans Rep.Content)
 $defsX = @{}
@@ -202,10 +204,11 @@ $fnR = @('Invoke-TargetRecalOffer', 'Get-TargetWriteMemoryFor', 'Complete-Target
 # 12.11 (relecture de la version finale) : colonnes des nombres a leur plus longue case (195), appelee par les vraies
 # Invoke-AlignAnalysis et Show-WriteCheckTable ; sans $script:AlColMin (largeurs de 530), sans effet (cas Y9)
 $fnW = @('Set-AlNumColumnWidths')
-foreach ($pm in @(@('170-fn-controle-ecriture.ps1', $fnX), @('230-fn-calib-courbe.ps1', @('Get-SpecValue', 'Build-CurveProfile')), @('172-fn-recalage-cible.ps1', $fnR), @('195-fn-qualite-affichage.ps1', $fnW))) {
+foreach ($pm in @(@('170-fn-controle-ecriture.ps1', $fnX), @('230-fn-calib-courbe.ps1', @('Get-SpecValue', 'Build-CurveProfile')), @('172-fn-recalage-cible.ps1', $fnR), @('195-fn-qualite-affichage.ps1', $fnW),
+                      @('140-fn-ecriture.ps1', @('Get-WriteHeadFixPlan')))) {   # 12.13 : decision de la correction d une tete entiere (TE11)
     foreach ($fd in @((Get-Ast (Join-Path $mods $pm[0])).FindAll({ param($x) $x -is $tFn }, $false))) { if (@($pm[1]) -contains $fd.Name) { $defsX[$fd.Name] = $fd.Extent.Text } }
 }
-$missX = @(@($fnX + @('Get-SpecValue', 'Build-CurveProfile') + $fnR + $fnW) | Where-Object { -not $defsX.ContainsKey($_) })
+$missX = @(@($fnX + @('Get-SpecValue', 'Build-CurveProfile', 'Get-WriteHeadFixPlan') + $fnR + $fnW) | Where-Object { -not $defsX.ContainsKey($_) })
 if ($missX.Count -gt 0) { throw "fonctions $($missX -join ', ') introuvables sous $Wt (lots R10 et R16 absents de cette source ?)" }
 $genX = Join-Path $here 'gen-r10.ps1'
 [System.IO.File]::WriteAllText($genX, ((@($defsX.Keys | Where-Object { @('Invoke-RepNextCmd', 'Complete-WriteCheck', 'Stop-WriteCheck') -notcontains $_ } | Sort-Object | ForEach-Object { $defsX[$_] }) -join "`r`n`r`n") + "`r`n"), $utf8Bom)
@@ -1038,7 +1041,7 @@ $cmd2 = @(Get-ZCmds $r2)
 $z2a = ((Get-ZZones $r2) -ceq 'h0 c20-39 14.0 -7 pending ; h0 c50-69 40.0 -15 pending ; h1 c0-19 -20.0 10 pending' -and $r2.Round -eq 1 -and $r2.ZonePass -and @($r2.Weak).Count -eq 62)
 $z2b = (($cmd2 -join "`n") -ceq ($want2 -join "`n") -and [string]$r2.HeadPrecompOrig[0] -ceq '0=40:40=80' -and [string]$r2.HeadPrecompOrig[1] -ceq '0=0:10=60')
 $det2 = "Contrôle après écriture : 3 zone(s) écartée(s) de l'attendu à la relecture par le lecteur Banc 1 (tête 0 c20-39 : écart médian +14,0 ns, correction -7 ns ; tête 0 c50-69 : écart médian +40,0 ns, correction -15 ns ; tête 1 c0-19 : écart médian -20,0 ns, correction +10 ns). Leurs 60 piste(s) sont réécrites à la passe 1/3 avec la précompensation décalée sur ces cylindres, puis relues ; une zone qui ne se rapproche pas de l'attendu reprend sa courbe d'origine."
-$z2c = (@($script:RLog) -ccontains $det2 -and @($script:RLog) -ccontains "Réécriture des pistes faibles, passe 1/3 : 25.0, 45.0, 60.1" -and @($script:RLog | Where-Object { $_ -like 'Effacement haute fréquence des pistes à réécrire (pistes faibles et zones*' }).Count -eq 1)
+$z2c = (@($script:RLog) -ccontains $det2 -and @($script:RLog) -ccontains "Réécriture des pistes faibles, passe 1/3 : 25.0, 45.0, 60.1" -and @($script:RLog | Where-Object { $_ -like 'Effacement haute fréquence des pistes à réécrire (pistes faibles, correction de l''écart à l''attendu) avant*' }).Count -eq 1)   # 12.13 : libelle compose (Get-RepPassWhat)
 Chk 'Z2' ($z2a -and $z2b -and $z2c) "zones : $(Get-ZZones $r2) (+40 ns : correction plafonnee a -15 ns ; piste isolee et paire a -40 ns dans c20-39 sans effet ; paire de la tete 1 ignoree ; courbe nulle de c0-9 gardee nulle) ($z2a) ; commandes de la passe 1 : effacement, reecriture par tete avec la courbe decalee sur les zones (piste faible 25.0 dans une zone : courbe corrigee ; 45.0 et 60.1 hors zone : courbe d origine), relectures ($z2b) ; journal : une ligne des zones, ligne des pistes faibles, effacement ($z2c)"
 
 # Z3 : acceptation et repli a la relecture de la passe 1 : c20-39 rapprochee de 7 ns (gardee) ; c50-69 rapprochee de 1 ns
@@ -1193,7 +1196,7 @@ $lab = @()
 $gl = Join-Path $here 'gen-r16-lib.ps1'; [System.IO.File]::WriteAllText($gl, ($defsX['Invoke-RepNextCmd'] + "`r`n"), $utf8Bom); . $gl
 $q = $r.Pending.ToArray(); $r.Pending.Clear(); foreach ($x in @($q[0], $q[1])) { $r.Pending.Enqueue($x) }
 Invoke-RepNextCmd; $lab += $lblWCal.Text; Invoke-RepNextCmd; $lab += $lblWCal.Text
-$z7b = (($lab -join ' | ') -ceq "Contrôle après écriture : effacement haute fréquence avant la réécriture 1/3 de 62 piste(s) (pistes faibles et zones écartées de l'attendu)... | Contrôle après écriture : réécriture 1/3 de 62 piste(s) (pistes faibles et zones écartées de l'attendu)...")
+$z7b = (($lab -join ' | ') -ceq "Contrôle après écriture : effacement haute fréquence avant la réécriture 1/3 de 62 piste(s) (pistes faibles, correction de l'écart à l'attendu)... | Contrôle après écriture : réécriture 1/3 de 62 piste(s) (pistes faibles, correction de l'écart à l'attendu)...")   # 12.13 : libelle compose (Get-RepPassWhat)
 $script:RLog.Clear()
 $t7g = Invoke-ZComplete $r -GwError
 $z7c = ($t7g -like "*; zones écartées de l'attendu : 0 corrigée(s) sur 3, 3 non jugée(s), leurs pistes ont pu être réécrites avec la correction (relu par le lecteur Banc 1, pas par le lecteur cible Atelier 2)")
@@ -1234,7 +1237,222 @@ foreach ($k in $zKeys) {
     $ph2 = (@([regex]::Matches([string]$script:I18n[$k], '\{\d\}') | ForEach-Object { $_.Value } | Sort-Object -Unique) -join '')
     if (-not $script:I18n.ContainsKey($k) -or $ph1 -ne $ph2 -or -not [string]$script:I18n[$k]) { $badZ += $k }
 }
-Chk 'Z8' ($iRc7 -gt 0 -and $zKeys.Count -eq 18 -and $badZ.Count -eq 0) "$($zKeys.Count) textes du lot dans la section « rc7 » de 019, memes jalons : en defaut $(if ($badZ.Count) { $badZ -join ' | ' } else { 'aucun' })"
+# 12.13 : 15 textes, les trois libelles « (pistes faibles et zones ecartees de l attendu) » etant remplaces par les libelles
+# composes de la section 12.13 de 011 (Get-RepPassWhat)
+Chk 'Z8' ($iRc7 -gt 0 -and $zKeys.Count -eq 15 -and $badZ.Count -eq 0) "$($zKeys.Count) textes du lot dans la section « rc7 » de 019, memes jalons : en defaut $(if ($badZ.Count) { $badZ -join ' | ' } else { 'aucun' })"
+
+# ---------------------------------------------------------------- TE : correction d une tete entiere (12.13)
+"--- TE : correction d une tete entiere d une ecriture pour un lecteur cible (12.13)"
+# Meme jeu fictif que la serie Z. Tete 0 ecartee sur toute sa surface : e(c) = -30 - 0,4 c ns (-30 ns au cylindre 0,
+# -61,6 ns au cylindre 79, mediane -45,8 ns), facteur de la disquette de cette tete repris des mesures du lecteur
+# ('lecteur') ; tete 1 a l attendu, facteur mesure. Droite attendue : A = -30, B = -0,4 ; correction par cylindre :
+# arrondi de 0,8 x (30 + 0,4 c) = 24 + 0,32 c, soit +24 ns au cylindre 0, +36 au 39, +37 au 40, +49 au 79 ; mediane des
+# corrections ecrites sur les 80 pistes : 36,5, arrondie au pair : 36. La relecture d une passe repond a la correction
+# ecrite avec le coefficient donne : e(c) + r x correction(c). Variables prefixees hx (aucune collision avec les series
+# voisines)
+$hxSet = @{ ZoneFix = $false; HeadFix = $true; HeadSrc = @{ 0 = 'lecteur'; 1 = 'mesure' } }
+$hxE0 = { param($c, $h) if ($h -eq 0) { -30 - 0.4 * $c } else { 0 } }
+function Get-HxZone($rep) { return @(@($rep.Zones) | Where-Object { $_ -and $_.Head })[0] }
+function Get-HxAfter([double]$r, $map) { $m = $map; return { param($c, $h) if ($h -eq 0) { -30 - 0.4 * $c + $r * [int]$m[[int]$c] } else { 0 } }.GetNewClosure() }
+function Get-HxNone($rep) { return (@(@($rep.Zones) | Where-Object { $_ }).Count -eq 0) }
+
+# TE1 : detection, correction par cylindre, commandes et journal de la passe 1
+# Libelle de la passe releve d abord, sur une instance a part (New-ZRep pose $script:Rep : l instance suivie vient apres)
+$hxRl = New-ZRep $hxE0 @() $hxSet
+$null = Invoke-WriteCheckAnalysis
+Invoke-RepNextCmd; $hxLab = [string]$lblWCal.Text
+$hxR = New-ZRep $hxE0 @() $hxSet
+$null = Invoke-WriteCheckAnalysis
+$hxZ = Get-HxZone $hxR
+$hxCmd = @(Get-ZCmds $hxR)
+$hxSp1 = [string]$hxR.HeadPrecomp[0]
+$hxM1 = @{}; if ($hxZ -and $hxZ.DzMap) { foreach ($c in 0..79) { $hxM1[$c] = [int]$hxZ.DzMap[$c] } }
+$te1a = (@($hxR.Zones).Count -eq 1 -and $hxZ -and [int]$hxZ.H -eq 0 -and [int]$hxZ.C0 -eq 0 -and [int]$hxZ.C1 -eq 79 -and [int]$hxZ.N -eq 80 -and [int]$hxZ.Step -eq 1 -and [string]$hxZ.State -ceq 'pending' -and
+         [int]$hxM1[0] -eq 24 -and [int]$hxM1[39] -eq 36 -and [int]$hxM1[40] -eq 37 -and [int]$hxM1[79] -eq 49 -and [int]$hxZ.Dz -eq 36 -and [int]$hxZ.DzLo -eq 24 -and [int]$hxZ.DzHi -eq 49 -and
+         [math]::Abs([double]$hxZ.E0 + 45.8) -lt 0.05 -and [math]::Abs([double]$hxZ.A + 30) -lt 0.05 -and [math]::Abs([double]$hxZ.B + 0.4) -lt 0.001)
+$te1b = ($hxR.Round -eq 1 -and $hxR.ZonePass -and @($hxR.Weak).Count -eq 80 -and @($hxR.PassFix).Count -eq 80 -and @($hxR.PassBack).Count -eq 0 -and [string]$hxR.HeadPrecompOrig[0] -ceq '0=40:40=80' -and [string]$hxR.HeadPrecomp[1] -ceq '0=0:10=60' -and
+         (Get-SpecValue $hxSp1 0) -eq 64 -and (Get-SpecValue $hxSp1 39) -eq 76 -and (Get-SpecValue $hxSp1 40) -eq 117 -and (Get-SpecValue $hxSp1 79) -eq 129 -and
+         $hxCmd.Count -eq 3 -and $hxCmd[0] -ceq 'erase --drive=0 --hfreq --tracks=c=0-79:h=0' -and $hxCmd[1] -ceq "write --drive=0 --retries=10 --precomp $hxSp1 --tracks=c=0-79:h=0 `"image-factice.adf`"" -and $hxCmd[2] -like 'read --drive=0 --revs=3 --tracks=c=0-79:h=0 *')
+$hxL1 = "Contrôle après écriture : tête 0 écartée de l'attendu sur toute sa surface à la relecture par le lecteur Banc 1 (écart médian -45,8 ns sur 80 piste(s) saine(s)) ; le facteur de la disquette de cette tête n'a pas été mesuré sur la disquette. Ses 80 piste(s) sont réécrites à la passe 1/3 avec la précompensation corrigée de +24 à +49 ns, puis relues ; si la disquette ne répond pas à la correction, la tête reprend sa courbe d'origine."
+$te1c = (@($script:RLog) -ccontains $hxL1 -and @($script:RLog | Where-Object { $_ -like 'Réécriture des pistes faibles*' -or $_ -like '*zone(s) écartée(s)*' }).Count -eq 0 -and
+         @($script:RLog | Where-Object { $_ -like "Effacement haute fréquence des pistes à réécrire (correction de l'écart à l'attendu) avant*" }).Count -eq 1)
+$te1d = ($hxLab -ceq "Contrôle après écriture : effacement haute fréquence avant la réécriture 1/3 de 80 piste(s) (correction de l'écart à l'attendu)...")
+Chk 'TE1' ($te1a -and $te1b -and $te1c -and $te1d) "tete 0 a -30 ns (c0) a -61,6 ns (c79), facteur non mesure : une correction de toute la tete, +24 a +49 ns par cylindre, mediane ecrite $(if ($hxZ) { $hxZ.Dz }) ns ($te1a) ; passe 1 : effacement, reecriture de la tete 0 avec sa courbe corrigee, tete 1 intacte, relecture ($te1b) ; journal : une ligne de la tete, aucune ligne de pistes faibles ni de zones ($te1c) ; libelle de la passe : « $hxLab » ($te1d)"
+
+# TE2 : la disquette repond a 0,4 : correction gardee, seconde etape (x 45,8 / 14,6 = 3,14 : +75 ns au cylindre 0, +113 au
+# 39, +116 au 40, plafond de 150 ns au 79 ; mediane ecrite 114,5, arrondie au pair : 114)
+$script:RLog.Clear(); $script:Calls.Clear()
+Set-ZReads $hxR (Get-HxAfter 0.4 $hxM1) @()
+$null = Invoke-WriteCheckAnalysis
+$hxSp2 = [string]$hxR.HeadPrecomp[0]
+$hxM2 = @{}; if ($hxZ -and $hxZ.DzMap) { foreach ($c in 0..79) { $hxM2[$c] = [int]$hxZ.DzMap[$c] } }
+$hxCmd2 = @(Get-ZCmds $hxR)
+$te2a = ($hxZ -and [string]$hxZ.State -ceq 'pending' -and [int]$hxZ.Step -eq 2 -and $hxR.ZonePass -and $hxR.Round -eq 2 -and @($hxR.PassFix).Count -eq 80 -and @($hxR.PassBack).Count -eq 0 -and
+         [math]::Abs([double]$hxZ.E0P + 45.8) -lt 0.05 -and [math]::Abs([double]$hxZ.E1 + 31.2) -lt 0.05 -and [math]::Abs([double]$hxZ.Resp - 14.6 / 36) -lt 0.005 -and [math]::Abs([double]$hxZ.Mult - 45.8 / 14.6) -lt 0.02 -and
+         [int]$hxM2[0] -eq 75 -and [int]$hxM2[39] -eq 113 -and [int]$hxM2[40] -eq 116 -and [int]$hxM2[79] -eq 150 -and [int]$hxZ.DzMap1[0] -eq 24 -and [int]$hxZ.Dz -eq 114 -and [int]$hxZ.DzLo -eq 75 -and [int]$hxZ.DzHi -eq 150)
+$te2b = ((Get-SpecValue $hxSp2 0) -eq 115 -and (Get-SpecValue $hxSp2 79) -eq 230 -and $hxCmd2.Count -eq 3 -and $hxCmd2[1] -ceq "write --drive=0 --retries=10 --precomp $hxSp2 --tracks=c=0-79:h=0 `"image-factice.adf`"" -and [string]$hxR.HeadPrecomp[1] -ceq '0=0:10=60')
+$hxL2 = "Tête 0 écartée de l'attendu : écart médian -45,8 ns avant, -31,2 ns après la correction de +24 à +49 ns (relecture par le lecteur Banc 1, réponse 0,41) : correction gardée et ajustée (+75 à +150 ns) pour l'écart restant, pistes réécrites à la passe 2/3 puis relues."
+$te2c = (@($script:RLog) -ccontains $hxL2 -and @($script:RLog | Where-Object { $_ -like 'Réécriture avec la correction ajustée, passe 2/3 : *' }).Count -eq 1 -and @($script:RLog | Where-Object { $_ -like 'Réécriture des pistes faibles*' }).Count -eq 0 -and
+         (Get-RepPassWhat $hxR) -ceq "correction de l'écart à l'attendu")
+Chk 'TE2' ($te2a -and $te2b -and $te2c) "relecture a -31,2 ns (reponse 0,41) : gardee, seconde etape a +75 a +150 ns, zone encore en attente a la passe 2 ($te2a) ; passe 2 : tete 0 reecrite avec la correction ajustee ($te2b) ; journal : jugement et passe de la correction ajustee ($te2c)"
+
+# TE3 : relecture de la seconde etape pres de l attendu : gardee, controle termine, suites du verdict et de la carte
+$script:RLog.Clear(); $script:Calls.Clear()
+Set-ZReads $hxR (Get-HxAfter 0.4 $hxM2) @()
+$null = Invoke-WriteCheckAnalysis
+$hxT3 = Get-WriteHeadFixText $hxR
+$te3 = ($hxZ -and [string]$hxZ.State -ceq 'ok' -and [int]$hxZ.Step -eq 2 -and -not $hxR.ZonePass -and [math]::Abs([double]$hxZ.EEnd) -lt 0.5 -and [string]$hxR.HeadPrecomp[0] -ceq $hxSp2 -and @($script:Calls) -ccontains 'Complete-WriteCheck' -and $hxR.Round -eq 2 -and
+        @($script:RLog | Where-Object { $_ -like 'Tête 0, correction ajustée (+75 à +150 ns) : écart médian -31,2 ns avant, * ns après (relecture par le lecteur Banc 1) : correction gardée.' }).Count -eq 1 -and
+        [string]$hxT3.Verdict -like " ; tête 0 écartée de l'attendu, corrigée : écart médian de -45,8 à * ns" -and [string]$hxT3.Card -ceq ' ; tête 0 corrigée' -and (Get-WriteZoneCount $hxR).N -eq 0 -and
+        $defsX['Complete-WriteCheck'].Contains('(Get-WriteHeadFixText $rep).Verdict') -and $defsNew['Show-WriteCheckTable'].Contains('(Get-WriteHeadFixText $rep).Card'))
+Chk 'TE3' $te3 "relecture de la seconde etape : ecart median $(if ($hxZ -and $null -ne $hxZ.EEnd) { ([double]$hxZ.EEnd).ToString('0.0', $inv) }) ns, correction gardee, controle termine a la passe 2 ; verdict : «$($hxT3.Verdict) » ; carte : «$($hxT3.Card) » ; la tete entiere ne compte pas parmi les zones"
+
+# TE4 : seconde etape sans nouveau rapprochement (relecture inchangee) : retour a la premiere correction, pistes reecrites
+# a la passe 3 avec elle, puis controle termine sans nouveau jugement
+$hxR4 = New-ZRep $hxE0 @() $hxSet
+$null = Invoke-WriteCheckAnalysis
+$hxZ4 = Get-HxZone $hxR4
+Set-ZReads $hxR4 (Get-HxAfter 0.4 $hxM1) @()
+$null = Invoke-WriteCheckAnalysis
+$script:RLog.Clear(); $script:Calls.Clear()
+Set-ZReads $hxR4 (Get-HxAfter 0.4 $hxM1) @()
+$null = Invoke-WriteCheckAnalysis
+$hxCmd4 = @(Get-ZCmds $hxR4); $hxT4 = Get-WriteHeadFixText $hxR4; $hxW4 = [string](Get-RepPassWhat $hxR4)
+$te4a = ($hxZ4 -and [string]$hxZ4.State -ceq 'ok' -and [int]$hxZ4.Step -eq 1 -and [int]$hxZ4.DzMap[0] -eq 24 -and [int]$hxZ4.DzMap[79] -eq 49 -and [string]$hxR4.HeadPrecomp[0] -ceq $hxSp1 -and -not $hxR4.ZonePass -and $hxR4.Round -eq 3 -and
+         @($hxR4.PassBack).Count -eq 80 -and @($hxR4.PassFix).Count -eq 0 -and $hxCmd4.Count -eq 3 -and $hxCmd4[1] -ceq "write --drive=0 --retries=10 --precomp $hxSp1 --tracks=c=0-79:h=0 `"image-factice.adf`"" -and [math]::Abs([double]$hxZ4.EEnd + 31.2) -lt 0.05)
+$hxL4 = "Tête 0, correction ajustée (+75 à +150 ns) : écart médian -31,2 ns avant, -31,2 ns après (relecture par le lecteur Banc 1), sans nouveau rapprochement ; première correction (+24 à +49 ns) reprise, pistes réécrites à la passe suivante."
+$te4b = (@($script:RLog) -ccontains $hxL4 -and @($script:RLog | Where-Object { $_ -like 'Réécriture des pistes dont la correction est reprise, passe 3/3 : *' }).Count -eq 1 -and $hxW4 -ceq 'correction reprise' -and
+         [string]$hxT4.Verdict -ceq " ; tête 0 écartée de l'attendu, corrigée : écart médian de -45,8 à -31,2 ns")
+$script:RLog.Clear(); $script:Calls.Clear()
+Set-ZReads $hxR4 (Get-HxAfter 0.4 $hxM1) @()
+$null = Invoke-WriteCheckAnalysis
+$te4c = (@($script:Calls) -ccontains 'Complete-WriteCheck' -and [string]$hxZ4.State -ceq 'ok' -and [int]$hxZ4.Step -eq 1 -and $hxR4.Round -eq 3 -and @($script:RLog | Where-Object { $_ -like 'Tête 0*' }).Count -eq 0)
+Chk 'TE4' ($te4a -and $te4b -and $te4c) "seconde etape relue a -31,2 ns comme avant elle : premiere correction reprise, tete 0 reecrite a la passe 3 avec elle ($te4a) ; journal et libelle « $hxW4 », verdict «$($hxT4.Verdict) » ($te4b) ; passe 3 relue : aucun nouveau jugement, controle termine ($te4c)"
+
+# TE5 : la disquette ne repond pas (0,1) : correction reprise, courbe d origine a la passe 2
+$hxR5 = New-ZRep $hxE0 @() $hxSet
+$null = Invoke-WriteCheckAnalysis
+$hxZ5 = Get-HxZone $hxR5
+$script:RLog.Clear(); $script:Calls.Clear()
+Set-ZReads $hxR5 (Get-HxAfter 0.1 $hxM1) @()
+$null = Invoke-WriteCheckAnalysis
+$hxCmd5 = @(Get-ZCmds $hxR5); $hxT5 = Get-WriteHeadFixText $hxR5
+$te5 = ($hxZ5 -and [string]$hxZ5.State -ceq 'back' -and [string]$hxR5.HeadPrecomp[0] -ceq '0=40:40=80' -and $hxR5.Round -eq 2 -and -not $hxR5.ZonePass -and @($hxR5.PassBack).Count -eq 80 -and @($hxR5.PassFix).Count -eq 0 -and
+        $hxCmd5.Count -eq 3 -and $hxCmd5[1] -ceq 'write --drive=0 --retries=10 --precomp 0=40:40=80 --tracks=c=0-79:h=0 "image-factice.adf"' -and
+        @($script:RLog | Where-Object { $_ -like "Tête 0 écartée de l'attendu : écart médian -45,8 ns avant, * ns après la correction de +24 à +49 ns (relecture par le lecteur Banc 1) : la disquette ne répond pas assez à la correction (réponse 0,10, il faut 0,25 au moins) ; correction reprise, courbe d'origine, pistes réécrites à la passe suivante." }).Count -eq 1 -and
+        [string]$hxT5.Verdict -ceq " ; tête 0 écartée de l'attendu (écart médian -45,8 ns) : correction non gardée, courbe d'origine" -and [string]$hxT5.Card -ceq ' ; tête 0 non corrigée')
+Chk 'TE5' $te5 "reponse 0,10 (sous 0,25) : correction reprise, tete 0 reecrite a la passe 2 avec sa courbe d origine ; verdict : «$($hxT5.Verdict) » ; carte : «$($hxT5.Card) »"
+
+# TE6 : la disquette repond a 1 : ecart restant sous 12 ns, gardee des la premiere etape, aucune autre passe
+$hxR6 = New-ZRep $hxE0 @() $hxSet
+$null = Invoke-WriteCheckAnalysis
+$hxZ6 = Get-HxZone $hxR6
+$script:RLog.Clear(); $script:Calls.Clear()
+Set-ZReads $hxR6 (Get-HxAfter 1.0 $hxM1) @()
+$null = Invoke-WriteCheckAnalysis
+$te6 = ($hxZ6 -and [string]$hxZ6.State -ceq 'ok' -and [int]$hxZ6.Step -eq 1 -and -not $hxR6.ZonePass -and $hxR6.Round -eq 1 -and @($script:Calls) -ccontains 'Complete-WriteCheck' -and [string]$hxR6.HeadPrecomp[0] -ceq $hxSp1 -and
+        [math]::Abs([double]$hxZ6.Resp - 1.0) -lt 0.05 -and [math]::Abs([double]$hxZ6.EEnd + 9.3) -lt 0.5 -and
+        @($script:RLog | Where-Object { $_ -like "Tête 0 écartée de l'attendu : écart médian -45,8 ns avant, * ns après la correction de +24 à +49 ns (relecture par le lecteur Banc 1, réponse 1,0*) : correction gardée." }).Count -eq 1)
+Chk 'TE6' $te6 "reponse 1 : ecart restant $(if ($hxZ6 -and $null -ne $hxZ6.EEnd) { ([double]$hxZ6.EEnd).ToString('0.0', $inv) }) ns, correction gardee a la premiere etape, controle termine a la passe 1"
+
+# TE7 : seconde etape seulement quand deux passes restent ; attendu depasse de plus de 8 ns sans seconde etape : reprise
+$hxSet2 = @{ ZoneFix = $false; HeadFix = $true; HeadSrc = @{ 0 = 'lecteur'; 1 = 'mesure' }; Max = 2 }
+$hxR7 = New-ZRep $hxE0 @() $hxSet2
+$null = Invoke-WriteCheckAnalysis
+$hxZ7 = Get-HxZone $hxR7
+$script:Calls.Clear()
+Set-ZReads $hxR7 (Get-HxAfter 0.4 $hxM1) @()
+$null = Invoke-WriteCheckAnalysis
+$te7a = ($hxZ7 -and [string]$hxZ7.State -ceq 'ok' -and [int]$hxZ7.Step -eq 1 -and $hxR7.Round -eq 1 -and @($script:Calls) -ccontains 'Complete-WriteCheck' -and [string]$hxR7.HeadPrecomp[0] -ceq $hxSp1)
+$hxR7 = New-ZRep $hxE0 @() $hxSet2
+$null = Invoke-WriteCheckAnalysis
+$hxZ7b = Get-HxZone $hxR7
+$script:RLog.Clear()
+Set-ZReads $hxR7 (Get-HxAfter 1.6 $hxM1) @()
+$null = Invoke-WriteCheckAnalysis
+$te7b = ($hxZ7b -and [string]$hxZ7b.State -ceq 'back' -and $hxR7.Round -eq 2 -and [string]$hxR7.HeadPrecomp[0] -ceq '0=40:40=80' -and @($script:RLog | Where-Object { $_ -like "Tête 0 écartée de l'attendu : * : l'attendu est dépassé ; correction reprise, courbe d'origine, pistes réécrites à la passe suivante." }).Count -eq 1)
+$hxR7 = New-ZRep $hxE0 @() $hxSet
+$null = Invoke-WriteCheckAnalysis
+$hxZ7c = Get-HxZone $hxR7
+Set-ZReads $hxR7 (Get-HxAfter 1.6 $hxM1) @()
+$null = Invoke-WriteCheckAnalysis
+$te7c = ($hxZ7c -and [string]$hxZ7c.State -ceq 'pending' -and [int]$hxZ7c.Step -eq 2 -and [double]$hxZ7c.Mult -gt 0.7 -and [double]$hxZ7c.Mult -lt 0.85 -and [int]$hxZ7c.DzMap[0] -eq 19 -and $hxR7.Round -eq 2)
+Chk 'TE7' ($te7a -and $te7b -and $te7c) "2 passes au plus : reponse 0,4 gardee sans seconde etape ($te7a), reponse 1,6 (attendu depasse de plus de 8 ns) reprise ($te7b) ; 3 passes : reponse 1,6 : seconde etape reduite, x $(if ($hxZ7c -and $hxZ7c.Mult) { ([double]$hxZ7c.Mult).ToString('0.00', $inv) }) ($te7c)"
+
+# TE8 : jamais sans les conditions : facteur mesure, origine inconnue, reglage inactif, ecart median sous 25 ns, moins de
+# 80 % des pistes du meme cote, une seule passe, moins de la moitie des pistes retenues, courbe nulle, moities de sens
+# contraires (seuil des pistes du meme cote abaisse a 60 % pour ce cas seulement)
+$hx8 = [ordered]@{}
+$hxR8 = New-ZRep $hxE0 @() @{ ZoneFix = $false; HeadFix = $true; HeadSrc = @{ 0 = 'mesure'; 1 = 'mesure' } }; $null = Invoke-WriteCheckAnalysis
+$hx8['facteur mesure'] = ((Get-HxNone $hxR8) -and $hxR8.Pending.Count -eq 0 -and $hxR8.Round -eq 0)
+$hxR8 = New-ZRep $hxE0 @() @{ ZoneFix = $false; HeadFix = $true }; $null = Invoke-WriteCheckAnalysis
+$hx8['origine inconnue'] = ((Get-HxNone $hxR8) -and $hxR8.Pending.Count -eq 0)
+$hxR8 = New-ZRep $hxE0 @() @{ ZoneFix = $false; HeadFix = $false; HeadSrc = @{ 0 = 'lecteur'; 1 = 'mesure' } }; $null = Invoke-WriteCheckAnalysis
+$hx8['reglage inactif'] = ((Get-HxNone $hxR8) -and $hxR8.Pending.Count -eq 0)
+$hxR8 = New-ZRep { param($c, $h) if ($h -eq 0) { -20 } else { 0 } } @() $hxSet; $null = Invoke-WriteCheckAnalysis
+$hx8['ecart de 20 ns'] = ((Get-HxNone $hxR8) -and $hxR8.Pending.Count -eq 0)
+$hxR8 = New-ZRep { param($c, $h) if ($h -eq 0) { if ($c % 10 -lt 7) { -40 } else { 5 } } else { 0 } } @() $hxSet; $null = Invoke-WriteCheckAnalysis
+$hx8['70 % du meme cote'] = ((Get-HxNone $hxR8) -and $hxR8.Pending.Count -eq 0)
+$hxR8 = New-ZRep $hxE0 @() @{ ZoneFix = $false; HeadFix = $true; HeadSrc = @{ 0 = 'lecteur'; 1 = 'mesure' }; Max = 1 }; $null = Invoke-WriteCheckAnalysis
+$hx8['une seule passe'] = ((Get-HxNone $hxR8) -and $hxR8.Pending.Count -eq 0)
+$hxR8 = New-ZRep $hxE0 @(0..49 | ForEach-Object { "$_.0" }) $hxSet; $null = Invoke-WriteCheckAnalysis
+$hx8['30 pistes retenues sur 80'] = ((Get-HxNone $hxR8) -and @($hxR8.Weak).Count -eq 50)
+$hxR8 = New-ZRep $hxE0 @() @{ ZoneFix = $false; HeadFix = $true; HeadSrc = @{ 0 = 'lecteur'; 1 = 'mesure' }; HeadPrecomp = @{ 0 = '0=0'; 1 = '0=0:10=60' } }; $null = Invoke-WriteCheckAnalysis
+$hx8['courbe nulle'] = ((Get-HxNone $hxR8) -and $hxR8.Pending.Count -eq 0)
+$hxPct = $script:WriteZoneHeadPct; $script:WriteZoneHeadPct = 60
+$hxR8 = New-ZRep { param($c, $h) if ($h -ne 0) { 0 } elseif ($c -lt 40) { -60 } elseif ($c % 5 -lt 3) { 10 } else { -60 } } @() $hxSet; $null = Invoke-WriteCheckAnalysis
+$hx8['moities de sens contraires'] = ((Get-HxNone $hxR8) -and $hxR8.Pending.Count -eq 0)
+$hxR8 = New-ZRep { param($c, $h) if ($h -ne 0) { 0 } elseif ($c % 5 -lt 3) { -60 } else { 10 } } @() $hxSet; $null = Invoke-WriteCheckAnalysis
+$hx8['60 % du meme cote, seuil a 60 % : correction'] = (-not (Get-HxNone $hxR8))
+$script:WriteZoneHeadPct = $hxPct
+Chk 'TE8' ($script:WriteZoneHeadPct -eq 80 -and @($hx8.Keys | Where-Object { -not $hx8[$_] }).Count -eq 0) "aucune correction : $(@($hx8.Keys | Select-Object -First 9) -join ' ; ') ; temoin au seuil abaisse ; ecarts : $(@($hx8.Keys | Where-Object { -not $hx8[$_] }) -join ', ')"
+
+# TE9 : avec la correction par zones : tete entiere sur la tete 0 (aucune zone locale sur elle), zone locale de la tete 1
+# (c0-19 a -20 ns, facteur mesure) ; ecriture rapide aux deux tetes ecartees : profil commun retire, une courbe par tete
+$hxE9 = { param($c, $h) if ($h -eq 0) { -30 - 0.4 * $c } elseif ($c -le 19) { -20 } else { 0 } }
+$hxR9 = New-ZRep $hxE9 @() @{ ZoneFix = $true; HeadFix = $true; HeadSrc = @{ 0 = 'lecteur'; 1 = 'mesure' } }
+$null = Invoke-WriteCheckAnalysis
+$hxZ9 = @(@($hxR9.Zones) | Where-Object { $_ })
+$te9a = ($hxZ9.Count -eq 2 -and @($hxZ9 | Where-Object { $_.Head -and [int]$_.H -eq 0 }).Count -eq 1 -and @($hxZ9 | Where-Object { -not $_.Head -and [int]$_.H -eq 1 -and [int]$_.C0 -eq 0 -and [int]$_.C1 -eq 19 -and [int]$_.Dz -eq 10 }).Count -eq 1 -and
+         (Get-WriteZoneCount $hxR9).N -eq 1 -and @($hxR9.Weak).Count -eq 100 -and @($script:RLog | Where-Object { $_ -like 'Contrôle après écriture : tête 0 écartée*' }).Count -eq 1 -and
+         @($script:RLog | Where-Object { $_ -like "Contrôle après écriture : 1 zone(s) écartée(s) de l'attendu à la relecture par le lecteur Banc 1 (tête 1 c0-19 : écart médian -20,0 ns, correction +10 ns). Leurs 20 piste(s) sont réécrites à la passe 1/3 *" }).Count -eq 1)
+$hxR9f = New-ZRep { param($c, $h) -30 - 0.4 * $c } @() @{ ZoneFix = $false; HeadFix = $true; HeadSrc = @{ 0 = 'defaut'; 1 = 'defaut' }; HeadPrecomp = $null; Base = @('write', '--drive=0', '--retries=10', '--precomp', '0=40:40=80') }
+$null = Invoke-WriteCheckAnalysis
+$hxC9 = @(Get-ZCmds $hxR9f)
+$te9b = (@(@($hxR9f.Zones) | Where-Object { $_ -and $_.Head }).Count -eq 2 -and @($hxR9f.Base) -notcontains '--precomp' -and [string]$hxR9f.HeadPrecompOrig[0] -ceq '0=40:40=80' -and [string]$hxR9f.HeadPrecompOrig[1] -ceq '0=40:40=80' -and
+         [string]$hxR9f.HeadPrecomp[0] -ceq $hxSp1 -and [string]$hxR9f.HeadPrecomp[1] -ceq $hxSp1 -and @($hxC9 | Where-Object { $_ -like "write --drive=0 --retries=10 --precomp $hxSp1 --tracks=c=0-79:h=?*" }).Count -eq 2)
+Chk 'TE9' ($te9a -and $te9b) "zones et tete entiere demandees : $(@($hxZ9 | ForEach-Object { "h$($_.H) c$($_.C0)-$($_.C1)$(if ($_.Head) { ' tete entiere' })" }) -join ' ; '), une seule zone comptee ($te9a) ; ecriture rapide, deux tetes ecartees : profil commun retire, une reecriture par tete avec la courbe corrigee ($te9b)"
+
+# TE10 : fonctions de calcul : courbe decalee par cylindre et bornee, valeur nulle gardee nulle, cylindre sans correction ;
+# correction reellement ecrite sous la borne ; droite robuste (deux pistes aberrantes sans effet), un seul bloc : pente nulle
+$hxMp = @{}; foreach ($c in 0..78) { $hxMp[$c] = $(if ($c -lt 40) { 10 } else { 20 }) }
+$hxS10 = [string](Get-WriteZoneSpec '0=100:40=160' @(@{ C0 = 0; C1 = 79; Dz = 0; DzMap = $hxMp }) 170)
+$hxS10z = [string](Get-WriteZoneSpec '0=0:10=60' @(@{ C0 = 0; C1 = 79; Dz = 0; DzMap = $hxMp }) 470)
+$hxRp = @{ HeadPrecompOrig = @{ 0 = '0=465' }; HeadPrecomp = @{ 0 = [string](Get-WriteZoneSpec '0=465' @(@{ C0 = 0; C1 = 79; Dz = 0; DzMap = $hxMp }) 470) } }
+$hxZp = @{ H = 0; C0 = 0; C1 = 78; E0Map = @{ '0.0' = -40.0; '50.0' = -40.0; '78.0' = -40.0 } }
+Set-WriteHeadApplied $hxRp $hxZp
+$hxPts = @(foreach ($c in 0..79) { @{ C = $c; E = $(if ($c -eq 12 -or $c -eq 55) { 300.0 } else { 10.0 + 0.5 * $c }) } })
+$hxLn = Get-WriteHeadLine $hxPts 10
+$hxLn1 = Get-WriteHeadLine @(foreach ($c in 0..7) { @{ C = $c; E = -12.0 } }) 10
+$te10 = ($hxS10 -ceq '0=110:40=170:79=160' -and $hxS10z -ceq '0=0:10=70:40=80:79=60' -and [int]$hxZp.Dz -eq 5 -and [int]$hxZp.DzLo -eq 5 -and [int]$hxZp.DzHi -eq 5 -and (Format-WriteHeadDz $hxZp) -ceq '+5 ns' -and
+         (Format-WriteHeadDz @{ DzLo = -30; DzHi = -12 }) -ceq '-30 à -12 ns' -and [math]::Abs([double]$hxLn.A - 10) -lt 0.5 -and [math]::Abs([double]$hxLn.B - 0.5) -lt 0.01 -and [double]$hxLn1.B -eq 0 -and [double]$hxLn1.A -eq -12 -and $null -eq (Get-WriteHeadLine @() 10))
+Chk 'TE10' $te10 "courbe 0=100:40=160 corrigee de +10 puis +20 ns sous la borne de 170 ns : « $hxS10 » ; valeur nulle gardee nulle : « $hxS10z » ; courbe a 465 ns sous la borne de 470 : correction ecrite « $(Format-WriteHeadDz $hxZp) » ; droite robuste : A $(([double]$hxLn.A).ToString('0.0', $inv)), B $(([double]$hxLn.B).ToString('0.00', $inv)) malgre deux pistes a 300 ns"
+
+# TE11 : libelle de ce que reecrit la passe (francais, anglais), '' pour des pistes faibles seules ; constantes de 040,
+# reglage actif par defaut et decision du plan (140)
+$hxW = @((Get-RepPassWhat @{}), (Get-RepPassWhat @{ PassWeak = 2 }), (Get-RepPassWhat @{ PassWeak = 2; PassFix = @('1.0') }), (Get-RepPassWhat @{ PassBack = @('1.0') }), (Get-RepPassWhat @{ PassWeak = 1; PassFix = @('1.0'); PassBack = @('2.0') }))
+$script:Lang = 'en'; $hxWe = [string](Get-RepPassWhat @{ PassWeak = 2; PassFix = @('1.0') }); $hxDe = [string](Format-WriteHeadDz @{ DzLo = 24; DzHi = 49 }); $script:Lang = 'fr'
+$hx040 = [System.IO.File]::ReadAllText((Join-Path $mods '040-etat-formats.ps1'))
+function Get-Setting([string]$k) { return $script:HxSettings[$k] }
+$hxCp = @{ Post = $true; Blocker = '' }
+$script:HxSettings = @{ targetHeadFix = $true }
+$hxP = @((Get-WriteHeadFixPlan $true $hxCp 2).On, (Get-WriteHeadFixPlan $true $hxCp 1).On, (Get-WriteHeadFixPlan $false $hxCp 3).On, (Get-WriteHeadFixPlan $true @{ Post = $false; Blocker = '' } 3).On, (Get-WriteHeadFixPlan $true @{ Post = $true; Blocker = 'x' } 3).On, (Get-WriteHeadFixPlan $true $null 3).On)
+$script:HxSettings = @{ targetHeadFix = $false }
+$hxP += (Get-WriteHeadFixPlan $true $hxCp 3).On
+$te11 = (($hxW -join '|') -ceq "||pistes faibles, correction de l'écart à l'attendu|correction reprise|pistes faibles, correction de l'écart à l'attendu, correction reprise" -and $hxWe -ceq 'weak tracks, correction of the gap to the expected value' -and $hxDe -ceq '+24 to +49 ns' -and
+         $script:WriteHeadMinNs -eq 25 -and $script:WriteHeadF -eq 0.8 -and $script:WriteHeadBlock -eq 10 -and $script:WriteHeadCapNs -eq 150 -and $script:WriteHeadRespMin -eq 0.25 -and $script:WriteHeadMoreNs -eq 12 -and $script:WriteHeadMaxMult -eq 4 -and
+         $hx040 -match "targetHeadFix\s+= @\{ Sec = 'write';\s+Key = 'headFix';\s+Type = 'bool';\s+Def = \`$true \}" -and ($hxP -join ',') -ceq 'True,False,False,False,False,False,False')
+Chk 'TE11' $te11 "libelles de la passe : $($hxW -join ' | ') ; anglais : « $hxWe », « $hxDe » ; seuils 25 ns, 0,8, blocs de 10, 150 ns, reponse 0,25, 12 ns, x 4 ; reglage write.headFix actif par defaut ; decision du plan (ecriture pour un lecteur cible au facteur par cylindre, controle applique, 2 passes au moins, reglage actif) : $($hxP -join ',')"
 
 # Z9 (12.11, version finale) : conseil quand les zones d une tete couvrent au moins WriteZoneHeadPct % (80) de ses cylindres
 # ecrits. Perimetre fictif de 100 cylindres par tete ; zones donnees directement (tete, cylindres, sens de l ecart)
@@ -1678,8 +1896,10 @@ $readAsym = @($decFns | Where-Object { $defsNew[$_] -match 'Asym|\.R3\b|\.R4\b' 
 # ne lit l asymetrie que par Find-WriteZones et Complete-WriteZonePass, et la premiere ne rend rien sans Rep.ZoneFix ni
 # Rep.AsymExcess (cas Z) ; l etat d une piste (Get-HealthLevel) n en depend jamais
 $zoneCalls = @('Find-WriteZones', 'Complete-WriteZonePass', 'Start-WriteZonePass' | Where-Object { $defsNew['Invoke-WriteCheckAnalysis'] -match [regex]::Escape($_) })
-$zoneGate = ($defsX['Find-WriteZones'] -match 'if \(-not \$rep -or -not \$rep\.ZoneFix -or -not \$rep\.AsymExcess -or \[int\]\$rep\.Max -lt 2 -or \$rep\.Safety\) \{ return \}')
-Chk 'N6' ($noText.Count -eq 0 -and $readAsym.Count -eq 0 -and $defsNew['Get-HealthLevel'] -notmatch '\$asym|\.Asym|Get-AsymSign' -and $zoneCalls.Count -eq 3 -and $zoneGate) "les fonctions qui decident de l etat d une piste et des reecritures du controle ($($decFns.Count + 1) textes lus, $($noText.Count) absent) ne lisent ni l asymetrie ni son signe ; en defaut : $(if ($readAsym.Count) { $readAsym -join ', ' } else { 'aucune' }) ; exception de la rc7 : appels de la correction par zones $($zoneCalls -join ', '), Find-WriteZones sans effet sans Rep.ZoneFix, Rep.AsymExcess, 2 passes et sans garde-fou ($zoneGate)"
+# 12.13 : garde commune, puis tetes entieres sous Rep.HeadFix et zones locales sous Rep.ZoneFix
+$zoneGate = ($defsX['Find-WriteZones'] -match 'if \(-not \$rep -or -not \$rep\.AsymExcess -or \[int\]\$rep\.Max -lt 2 -or \$rep\.Safety\) \{ return \}' -and
+             $defsX['Find-WriteZones'] -match 'if \(\$rep\.HeadFix\) \{' -and $defsX['Find-WriteZones'] -match 'if \(-not \$rep\.ZoneFix\) \{ return \}')
+Chk 'N6' ($noText.Count -eq 0 -and $readAsym.Count -eq 0 -and $defsNew['Get-HealthLevel'] -notmatch '\$asym|\.Asym|Get-AsymSign' -and $zoneCalls.Count -eq 3 -and $zoneGate) "les fonctions qui decident de l etat d une piste et des reecritures du controle ($($decFns.Count + 1) textes lus, $($noText.Count) absent) ne lisent ni l asymetrie ni son signe ; en defaut : $(if ($readAsym.Count) { $readAsym -join ', ' } else { 'aucune' }) ; exception de la rc7 : appels de la correction par zones $($zoneCalls -join ', '), Find-WriteZones sans effet sans Rep.ZoneFix ni Rep.HeadFix, Rep.AsymExcess, 2 passes et sans garde-fou ($zoneGate)"
 if (-not $Before) {
     'Q0-Q7    saute : sans -Before <copie de la source de la 12.10>, l equivalence avec la 12.10 n est pas rejouee (N1, N3, N4 et N5 en gardent les valeurs)'
 } else {

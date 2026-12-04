@@ -236,6 +236,25 @@ $script:WriteZoneAccept = 0.5
 # croisee ; une ligne de journal conseille de revoir ce facteur (Get-WriteZoneHeadAdvice, 170). Texte seulement : zones et
 # reecritures inchangees
 $script:WriteZoneHeadPct = 80
+# 12.13 : correction d une tete entiere d une ecriture pour un lecteur cible (Get-WriteHeadZones, 170), au controle complet,
+# quand le facteur de la disquette de cette tete n a pas ete mesure sur la disquette (marque, defaut, autre tete) : la
+# mesure sur l image n ayant pas situe ce facteur, la courbe ecrite peut etre decalee sur toute la tete. Essais du 21/11 au
+# 03/12/2026 (hors depot) : 5 disquettes a l ecart de toute une tete (36 a 83 ns), toutes lues decalees du meme cote par
+# le lecteur cible ; 15 disquettes sans cet ecart (14 ns au plus), toutes lues centrees. Declenchement : ecart median de
+# la tete de WriteHeadMinNs ns au moins, WriteZoneHeadPct % au moins de ses pistes saines du meme cote, medianes des deux
+# moities de ses cylindres du meme cote. Correction par cylindre : -WriteHeadF x droite robuste de l ecart (medianes par
+# blocs de WriteHeadBlock cylindres), WriteHeadCapNs ns au plus en valeur absolue. A la relecture, reponse = rapprochement
+# / correction appliquee : moins de WriteHeadRespMin, la disquette ne reagit pas, courbe d origine ; sinon gardee, et si
+# l ecart restant atteint encore WriteHeadMoreNs ns, seconde etape a la passe suivante : correction multipliee par
+# ecart d avant / rapprochement (WriteHeadMaxMult au plus), gardee si l ecart diminue encore, sinon retour a la premiere.
+# Jamais plus de WriteZoneMinNs ns de l autre cote de l attendu
+$script:WriteHeadMinNs = 25
+$script:WriteHeadF = 0.8
+$script:WriteHeadBlock = 10
+$script:WriteHeadCapNs = 150
+$script:WriteHeadRespMin = 0.25
+$script:WriteHeadMoreNs = 12
+$script:WriteHeadMaxMult = 4
 # 12.11 rc8 (R17) : recalage de la courbe croisee par une relecture du lecteur cible (172). Decalage constant par tete, en
 # ns, ajoute a la courbe ecrite pour le lecteur cible : somme des estimations des TargetRecalMaxItems dernieres ecritures
 # relues / (n + p), p = (1 - TargetRecalFirstShare) / TargetRecalFirstShare, au plus +/- TargetRecalCapNs (Get-TargetRecalNs,
@@ -405,6 +424,10 @@ $script:SettingDefs = [ordered]@{
     # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : mesure de l onglet Qualite jugee pour le lecteur cible du
     # lecteur qui mesure (case chkAlTarget, 530 ; Get-TargetMeasurePlan, 172), cochee par defaut. Cle neuve align.targetJudge
     alTargetJudge      = @{ Sec = 'align';   Key = 'targetJudge';        Type = 'bool';   Def = $true }
+    # 12.13 : correction d une tete entiere d une ecriture pour un lecteur cible au controle (Get-WriteHeadFixPlan, 140 ;
+    # Get-WriteHeadZones, 170), active par defaut ; ligne de la page « Parametres » (540), sans case dans l onglet Ecriture.
+    # Cle neuve write.headFix
+    targetHeadFix      = @{ Sec = 'write';   Key = 'headFix';            Type = 'bool';   Def = $true }
     jitterOk           = @{ Sec = 'quality'; Key = 'jitterOk';           Type = 'int';    Def = $script:JitterStdOk;    Min = 30; Max = 300; Var = 'JitterOk' }
     jitterWatch        = @{ Sec = 'quality'; Key = 'jitterWatch';        Type = 'int';    Def = $script:JitterStdWatch; Min = 40; Max = 600; Var = 'JitterWatch' }
     cleanPasses        = @{ Sec = 'tools';   Key = 'passes';             Type = 'int';    Def = 3;        Min = 1; Max = 20 }

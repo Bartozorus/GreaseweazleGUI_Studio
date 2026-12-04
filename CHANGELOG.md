@@ -9,12 +9,22 @@ Chaque version s'ouvre sur un résumé de ce qu'elle apporte, puis classe ses ch
 
 Version en préparation.
 
+### Nouveautés
+
+- **Écriture pour un lecteur cible : une tête entière écartée de l'attendu est corrigée.** Quand la mesure de la disquette n'a pas pu déterminer le facteur d'une tête, la courbe écrite pour cette tête peut être décalée sur toute sa surface, et le lecteur cible lit alors cette face décalée. Le contrôle après écriture le voit à la relecture : il réécrit les pistes de la tête avec une précompensation corrigée cylindre par cylindre, puis les relit. La correction est gardée si la disquette y répond, ajustée une fois quand l'écart restant le demande, et abandonnée sinon : la tête reprend alors sa courbe d'origine. Le journal et le verdict du contrôle disent ce qui a été fait. Le réglage « Corriger une tête écartée de l'attendu (lecteur cible) » de la page « Paramètres » est actif par défaut ; il demande le contrôle de toutes les pistes et 2 passes de réécriture au moins.
+
 ### Améliorations
 
 - La Bibliothèque occupe moins de mémoire : les textes que partagent les fichiers d'un même dossier ou les disquettes d'un même jeu (dossier, titre, éditeur, date, variante, extension) ne sont plus gardés en double. Sur une collection de 70 000 fichiers, la liste des jeux demande environ 80 Mo de moins, sans ralentir l'analyse des noms.
 
+### Corrections
+
+- Suivi de l'écriture et journal : une passe de réécriture qui corrige l'écart à l'attendu, ou qui reprend une correction, le dit. Elle était annoncée « réécriture des pistes faibles », même sans piste faible.
+
 ### Pour les développeurs
 
+- Correction d'une tête entière (170) : `Get-WriteHeadZones` (déclenchement : facteur de la tête non mesuré sur la disquette, écart médian de 25 ns au moins, 80 % des pistes saines du même côté), `Get-WriteHeadLine` (droite robuste de l'écart par blocs de 10 cylindres), `Complete-WriteHeadZone` (réponse de la disquette, seconde étape, replis), `Get-WriteHeadFixText` ; constantes `WriteHead*` (040) ; décision `Get-WriteHeadFixPlan` (140) ; réglage `targetHeadFix`, clé `write.headFix` de la configuration, absente : actif. `Get-RepPassWhat` (170) compose le libellé de ce que réécrit une passe. Série TE de `logic-qualite-asymetrie`.
+- Les modules 010 à 019 étant tous pris, les textes anglais de la 12.13 suivent ceux de la 12.12 dans `011-i18n-1212.ps1`.
 - `$script:LibStrPool` (040) : table sensible à la casse des textes partagés par les fiches (`Get-LibRecord`, `Get-LibNameInfo`), vidée avec le cache des fiches (changement de dossier, réindexation demandée). La fiche porte `Pend` dès sa création : une clé ajoutée après coup agrandissait sa table. Test G17 de `logic-bibliotheque-jeux`.
 
 ## [12.12] - 2026-12-01

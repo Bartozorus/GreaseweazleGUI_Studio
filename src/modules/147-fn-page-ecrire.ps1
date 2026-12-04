@@ -214,7 +214,11 @@ function Get-WrPlanLines($p, [string]$mode) {
         $ink = $(if ($s.Crit) { 'warn' } else { 'text' })
         if ([string]$s.K -ceq 'check' -and -not $s.Skip -and [string]$s.TC -and [int]$s.Rep -gt 0) {
             $out.Add(@{ T = (& $cap ([string]$s.TC)); Ink = $ink; K = 'check'; Skip = $false; Tie = '' })
-            $out.Add(@{ T = (& $cap ((T 'réécriture des pistes faibles, {0} passe(s) au plus') -f "$([int]$s.Rep)")); Ink = 'text'; K = 'rewrite'; Skip = $false; Tie = '' })
+            # 12.13 : correction de zones ou d une tete entiere prevue (segment 'zones', Get-WritePlan) : les passes
+            # reecrivent aussi ces pistes (essai de l utilisateur du 03/12/2026 : etape annoncee « pistes faibles » seulement)
+            $fxp = (@(@($p.Segs) | Where-Object { $_ -and [string]$_.K -ceq 'zones' }).Count -gt 0)
+            $rwt = $(if ($fxp) { (T "réécriture des pistes faibles ou écartées de l'attendu, {0} passe(s) au plus") -f "$([int]$s.Rep)" } else { (T 'réécriture des pistes faibles, {0} passe(s) au plus') -f "$([int]$s.Rep)" })
+            $out.Add(@{ T = (& $cap $rwt); Ink = 'text'; K = 'rewrite'; Skip = $false; Tie = '' })
             continue
         }
         $out.Add(@{ T = (& $cap ([string]$s.T)); Ink = $ink; K = $(if ($s.K) { [string]$s.K } else { 'info' }); Skip = [bool]$s.Skip; Tie = [string]$s.Tie })
@@ -398,7 +402,11 @@ function Update-WrSteps($r) {
             $s.State = $(if ($n -lt $reach) { 'done' } elseif ($n -eq $reach) { 'run' } else { 'todo' })
             if ($s.State -ceq 'done' -and @('calib', 'measure') -contains $sk -and -not ($r.Seen -and $r.Seen[$sk])) { $s.State = 'miss' }
             if ($sk -ceq 'measure') { $s.DoneT = $(if ($md) { [string]$md.T } else { (T 'Disquette mesurée.') }); $s.DoneInk = $(if ($md) { [string]$md.Ink } else { '' }) }
-            if ($sk -ceq 'rewrite' -and $s.State -ceq 'run' -and $rep) { $s.RunT = (T 'Réécriture des pistes faibles, passe {0}/{1}…') -f "$($rep.Round)", "$($rep.Max)" }
+            # 12.13 : passe qui reecrit autre chose que des pistes faibles (Get-RepPassWhat, 170) : dit dans l etape
+            if ($sk -ceq 'rewrite' -and $s.State -ceq 'run' -and $rep) {
+                $pw = [string](Get-RepPassWhat $rep)
+                $s.RunT = $(if ($pw) { (T 'Réécriture, passe {0}/{1} : {2}…') -f "$($rep.Round)", "$($rep.Max)", $pw } else { (T 'Réécriture des pistes faibles, passe {0}/{1}…') -f "$($rep.Round)", "$($rep.Max)" })
+            }
             continue
         }
         if ($sk -ceq 'verify') {

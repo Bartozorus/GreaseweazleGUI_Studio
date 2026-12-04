@@ -416,3 +416,45 @@ $script:I18n['Port COM :'] = 'COM port:'
 $script:I18n['Lecteur qui lira : {0}'] = 'Reading drive: {0}'
 $script:I18n['Port du Greaseweazle : {0}'] = 'Greaseweazle port: {0}'
 $script:I18n['Cliquez pour changer : page « Lecteurs ».'] = 'Click to change: “Drives” page.'
+
+# --- Textes de la 12.13 ----------------------------------------------------------------------------------------------
+# Memes regles que ci-dessus. Les modules 010 a 019 etant tous pris, les textes de la 12.13 suivent ceux de la 12.12 dans
+# ce module (les tests chargent les modules 01*-i18n*). Une section par lot.
+
+# Correction d une tete entiere d une ecriture pour un lecteur cible (170 : Get-WriteHeadZones, Complete-WriteHeadZone,
+# Get-WriteHeadFixText ; 145 : Get-WritePlan ; 540 : page « Parametres »)
+$script:I18n["Contrôle après écriture : tête {0} écartée de l'attendu sur toute sa surface à la relecture par le lecteur {1} (écart médian {2} ns sur {3} piste(s) saine(s)) ; le facteur de la disquette de cette tête n'a pas été mesuré sur la disquette. Ses {4} piste(s) sont réécrites à la passe {5}/{6} avec la précompensation corrigée de {7}, puis relues ; si la disquette ne répond pas à la correction, la tête reprend sa courbe d'origine."] = 'Post-write check: head {0} away from the expected value over its whole surface when read back by drive {1} (median gap {2} ns over {3} healthy track(s)); the disk factor of this head was not measured on the disk. Its {4} track(s) are rewritten in pass {5}/{6} with the precompensation corrected by {7}, then read back; if the disk does not respond to the correction, the head gets its original curve back.'
+$script:I18n['{0} à {1} ns'] = '{0} to {1} ns'
+$script:I18n["Tête {0} écartée de l'attendu : écart médian {1} ns avant la correction de {2}, {3} piste(s) saine(s) aux deux relectures, il en faut {4} : correction reprise, courbe d'origine, pistes réécrites à la passe suivante."] = 'Head {0} away from the expected value: median gap {1} ns before the {2} correction, {3} track(s) healthy at both read-backs, {4} needed: correction withdrawn, original curve, tracks rewritten in the next pass.'
+$script:I18n["Tête {0} écartée de l'attendu : écart médian {1} ns avant, {2} ns après la correction de {3} (relecture par le lecteur {4}) : la disquette ne répond pas assez à la correction (réponse {5}, il faut {6} au moins) ; correction reprise, courbe d'origine, pistes réécrites à la passe suivante."] = 'Head {0} away from the expected value: median gap {1} ns before, {2} ns after the {3} correction (read back by drive {4}): the disk does not respond enough to the correction (response {5}, at least {6} needed); correction withdrawn, original curve, tracks rewritten in the next pass.'
+$script:I18n["Tête {0} écartée de l'attendu : écart médian {1} ns avant, {2} ns après la correction de {3} (relecture par le lecteur {4}, réponse {5}) : correction gardée et ajustée ({6}) pour l'écart restant, pistes réécrites à la passe {7}/{8} puis relues."] = 'Head {0} away from the expected value: median gap {1} ns before, {2} ns after the {3} correction (read back by drive {4}, response {5}): correction kept and adjusted ({6}) for the remaining gap, tracks rewritten in pass {7}/{8} then read back.'
+$script:I18n["Tête {0} écartée de l'attendu : écart médian {1} ns avant, {2} ns après la correction de {3} (relecture par le lecteur {4}) : l'attendu est dépassé ; correction reprise, courbe d'origine, pistes réécrites à la passe suivante."] = 'Head {0} away from the expected value: median gap {1} ns before, {2} ns after the {3} correction (read back by drive {4}): the expected value is overshot; correction withdrawn, original curve, tracks rewritten in the next pass.'
+$script:I18n["Tête {0} écartée de l'attendu : écart médian {1} ns avant, {2} ns après la correction de {3} (relecture par le lecteur {4}, réponse {5}) : correction gardée."] = 'Head {0} away from the expected value: median gap {1} ns before, {2} ns after the {3} correction (read back by drive {4}, response {5}): correction kept.'
+$script:I18n['Tête {0}, correction ajustée ({1}) : écart médian {2} ns avant, {3} ns après (relecture par le lecteur {4}) : correction gardée.'] = 'Head {0}, correction adjusted ({1}): median gap {2} ns before, {3} ns after (read back by drive {4}): correction kept.'
+$script:I18n['{0} piste(s) saine(s) aux deux relectures, il en faut {1}'] = '{0} track(s) healthy at both read-backs, {1} needed'
+$script:I18n['écart médian {0} ns avant, {1} ns après (relecture par le lecteur {2}), sans nouveau rapprochement'] = 'median gap {0} ns before, {1} ns after (read back by drive {2}), no further improvement'
+$script:I18n['Tête {0}, correction ajustée ({1}) : {2} ; première correction ({3}) reprise, pistes réécrites à la passe suivante.'] = 'Head {0}, correction adjusted ({1}): {2}; first correction ({3}) restored, tracks rewritten in the next pass.'
+$script:I18n["Tête {0}, correction ajustée ({1}) : {2} ; courbe d'origine reprise, pistes réécrites à la passe suivante."] = 'Head {0}, correction adjusted ({1}): {2}; original curve restored, tracks rewritten in the next pass.'
+$script:I18n[" ; tête {0} écartée de l'attendu, corrigée : écart médian de {1} à {2} ns"] = '; head {0} away from the expected value, corrected: median gap from {1} to {2} ns'
+$script:I18n[" ; tête {0} écartée de l'attendu : correction non jugée, ses pistes ont pu être réécrites avec la correction"] = '; head {0} away from the expected value: correction not judged, its tracks may have been rewritten with the correction'
+$script:I18n[" ; tête {0} écartée de l'attendu (écart médian {1} ns) : correction non gardée, courbe d'origine"] = '; head {0} away from the expected value (median gap {1} ns): correction not kept, original curve'
+$script:I18n[' ; tête {0} corrigée'] = '; head {0} corrected'
+$script:I18n[' ; tête {0} : correction non jugée'] = '; head {0}: correction not judged'
+$script:I18n[' ; tête {0} non corrigée'] = '; head {0} not corrected'
+$script:I18n["correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré, d'après la relecture par le lecteur qui écrit"] = 'correction of zones away from the expected value, and of a whole head if its factor was not measured, based on the read-back by the writing drive'
+$script:I18n["correction d'une tête écartée de l'attendu si son facteur n'a pas été mesuré, d'après la relecture par le lecteur qui écrit"] = 'correction of a head away from the expected value if its factor was not measured, based on the read-back by the writing drive'
+$script:I18n["Corriger une tête écartée de l'attendu (lecteur cible)"] = 'Correct a head away from the expected value (target drive)'
+$script:I18n["Écriture pour un lecteur cible : quand le facteur de la disquette d'une tête n'a pas pu être mesuré et que toute cette tête est relue écartée de l'attendu, ses pistes sont réécrites avec une précompensation corrigée, gardée seulement si la relecture se rapproche de l'attendu."] = 'Write for a target drive: when the disk factor of a head could not be measured and this whole head is read back away from the expected value, its tracks are rewritten with a corrected precompensation, kept only if the read-back moves closer to the expected value.'
+# Passes de reecriture du controle : ce que chaque passe reecrit (170 : Get-RepPassWhat, Invoke-RepNextCmd,
+# Invoke-WriteCheckAnalysis ; 147 : Get-WrPlanLines, Update-WrSteps)
+$script:I18n['pistes faibles'] = 'weak tracks'
+$script:I18n["correction de l'écart à l'attendu"] = 'correction of the gap to the expected value'
+$script:I18n['correction reprise'] = 'correction withdrawn'
+$script:I18n[', '] = ', '
+$script:I18n['Contrôle après écriture : réécriture {0}/{1} de {2} piste(s) ({3})...'] = 'Post-write check: rewrite {0}/{1} of {2} track(s) ({3})...'
+$script:I18n['Contrôle après écriture : effacement haute fréquence avant la réécriture {0}/{1} de {2} piste(s) ({3})...'] = 'Post-write check: high-frequency erase before rewrite {0}/{1} of {2} track(s) ({3})...'
+$script:I18n['Effacement haute fréquence des pistes à réécrire ({1}) avant leur réécriture (disquette double densité) : {0}.'] = 'High-frequency erase of the tracks to rewrite ({1}) before rewriting them (double-density disk): {0}.'
+$script:I18n['Réécriture des pistes dont la correction est reprise, passe {0}/{1} : {2}'] = 'Rewriting the tracks whose correction is withdrawn, pass {0}/{1}: {2}'
+$script:I18n['Réécriture avec la correction ajustée, passe {0}/{1} : {2}'] = 'Rewriting with the adjusted correction, pass {0}/{1}: {2}'
+$script:I18n["réécriture des pistes faibles ou écartées de l'attendu, {0} passe(s) au plus"] = 'rewrite of weak tracks or tracks away from the expected value, up to {0} pass(es)'
+$script:I18n['Réécriture, passe {0}/{1} : {2}…'] = 'Rewriting, pass {0}/{1}: {2}…'

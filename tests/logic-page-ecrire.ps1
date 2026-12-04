@@ -67,7 +67,7 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-
     foreach ($fd in (Get-PeAst $f.FullName).FindAll({ param($x) $x -is $tFn }, $false)) { $all[$fd.Name] = $fd }
 }
 $p147 = @((Get-PeAst (Join-Path $mods '147-fn-page-ecrire.ps1')).FindAll({ param($x) $x -is $tFn }, $false) | ForEach-Object { $_.Name })
-$load = @($p147 + @('Set-Busy', 'Get-AppBusy', 'Get-CheckTrackMap', 'Exit-CheckTab', 'Enter-CheckTab', 'Start-LibWrite', 'Set-WritePreset', 'Get-FaceSafeWrite', 'Exit-OpOverride', 'Complete-WriteProgress', 'Get-TSpecExtras', 'Get-GwCmdUnits', 'Sort-TrackKeys', 'Format-TrackList', 'Get-TrackKeyOrder', 'Format-CylList'))
+$load = @($p147 + @('Set-Busy', 'Get-AppBusy', 'Get-CheckTrackMap', 'Exit-CheckTab', 'Enter-CheckTab', 'Start-LibWrite', 'Set-WritePreset', 'Get-FaceSafeWrite', 'Exit-OpOverride', 'Complete-WriteProgress', 'Get-TSpecExtras', 'Get-GwCmdUnits', 'Sort-TrackKeys', 'Format-TrackList', 'Get-TrackKeyOrder', 'Format-CylList', 'Get-RepPassWhat'))
 $miss = @($load | Where-Object { -not $all.ContainsKey($_) })
 if ($miss.Count) { throw "fonctions introuvables : $($miss -join ', ')" }
 $sb = New-Object System.Text.StringBuilder
@@ -207,7 +207,11 @@ $l3 = @(Get-WrPlanLines @{ Refuse = ''; Segs = $segsR } 'slow')
 $l3k = (@($l3 | ForEach-Object { "$($_.K):$($_.Ink):$($_.T)" }) -join ' | ')
 $l3z = @(Get-WrPlanLines @{ Refuse = ''; Segs = @(@{ T = 'contrôle de toutes les pistes, sans réécriture'; TC = 'contrôle de toutes les pistes'; Rep = 0; K = 'check' }) } 'slow')
 $l3s = @(Get-WrPlanLines @{ Refuse = ''; Segs = @(@{ T = 'contrôle complet non demandé'; TC = 'contrôle de toutes les pistes'; Rep = 3; K = 'check'; Skip = $true }) } 'slow')
-Chk 'L3' ($l3k -ceq 'heads:text:Tête 0 puis tête 1. | check:warn:Contrôle de toutes les pistes. | verify:text:Contenu vérifié. | rewrite:text:Réécriture des pistes faibles, 3 passe(s) au plus. | zones:text:Zones. | replace:text:Tout ce que contient la disquette sera remplacé.' -and
+# 12.13 : sans correction de zones ni de tete prevue (aucun segment 'zones') : « pistes faibles » seules, comme avant
+$l3n = @(Get-WrPlanLines @{ Refuse = ''; Segs = @($segsR | Where-Object { [string]$_.K -cne 'zones' }) } 'slow')
+$l3nk = (@($l3n | ForEach-Object { "$($_.K):$($_.T)" }) -join ' | ')
+Chk 'L3' ($l3k -ceq 'heads:text:Tête 0 puis tête 1. | check:warn:Contrôle de toutes les pistes. | verify:text:Contenu vérifié. | rewrite:text:Réécriture des pistes faibles ou écartées de l''attendu, 3 passe(s) au plus. | zones:text:Zones. | replace:text:Tout ce que contient la disquette sera remplacé.' -and
+          $l3nk -ceq 'heads:Tête 0 puis tête 1. | check:Contrôle de toutes les pistes. | verify:Contenu vérifié. | rewrite:Réécriture des pistes faibles, 3 passe(s) au plus. | replace:Tout ce que contient la disquette sera remplacé.' -and
           $l3z.Count -eq 2 -and $l3z[0].T -ceq 'Contrôle de toutes les pistes, sans réécriture.' -and $l3s.Count -eq 2 -and $l3s[0].Skip -and $l3s[0].T -ceq 'Contrôle complet non demandé.') "controle et reecritures : $l3k ; sans passe : $($l3z[0].T) ; sans controle : $($l3s[0].T)"
 # L4 (rc11) : selection commune des lignes (Select-WrLines) : options, zones, lecteur qui ecrit, autres, remplacement
 # retires d abord, jamais une etape ni une ligne d avertissement ; cas de l essai du 30/11/2026 (dix lignes pour huit)

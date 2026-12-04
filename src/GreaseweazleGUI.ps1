@@ -2562,6 +2562,48 @@ $script:I18n['Port COM :'] = 'COM port:'
 $script:I18n['Lecteur qui lira : {0}'] = 'Reading drive: {0}'
 $script:I18n['Port du Greaseweazle : {0}'] = 'Greaseweazle port: {0}'
 $script:I18n['Cliquez pour changer : page « Lecteurs ».'] = 'Click to change: “Drives” page.'
+
+# --- Textes de la 12.13 ----------------------------------------------------------------------------------------------
+# Memes regles que ci-dessus. Les modules 010 a 019 etant tous pris, les textes de la 12.13 suivent ceux de la 12.12 dans
+# ce module (les tests chargent les modules 01*-i18n*). Une section par lot.
+
+# Correction d une tete entiere d une ecriture pour un lecteur cible (170 : Get-WriteHeadZones, Complete-WriteHeadZone,
+# Get-WriteHeadFixText ; 145 : Get-WritePlan ; 540 : page « Parametres »)
+$script:I18n["Contrôle après écriture : tête {0} écartée de l'attendu sur toute sa surface à la relecture par le lecteur {1} (écart médian {2} ns sur {3} piste(s) saine(s)) ; le facteur de la disquette de cette tête n'a pas été mesuré sur la disquette. Ses {4} piste(s) sont réécrites à la passe {5}/{6} avec la précompensation corrigée de {7}, puis relues ; si la disquette ne répond pas à la correction, la tête reprend sa courbe d'origine."] = 'Post-write check: head {0} away from the expected value over its whole surface when read back by drive {1} (median gap {2} ns over {3} healthy track(s)); the disk factor of this head was not measured on the disk. Its {4} track(s) are rewritten in pass {5}/{6} with the precompensation corrected by {7}, then read back; if the disk does not respond to the correction, the head gets its original curve back.'
+$script:I18n['{0} à {1} ns'] = '{0} to {1} ns'
+$script:I18n["Tête {0} écartée de l'attendu : écart médian {1} ns avant la correction de {2}, {3} piste(s) saine(s) aux deux relectures, il en faut {4} : correction reprise, courbe d'origine, pistes réécrites à la passe suivante."] = 'Head {0} away from the expected value: median gap {1} ns before the {2} correction, {3} track(s) healthy at both read-backs, {4} needed: correction withdrawn, original curve, tracks rewritten in the next pass.'
+$script:I18n["Tête {0} écartée de l'attendu : écart médian {1} ns avant, {2} ns après la correction de {3} (relecture par le lecteur {4}) : la disquette ne répond pas assez à la correction (réponse {5}, il faut {6} au moins) ; correction reprise, courbe d'origine, pistes réécrites à la passe suivante."] = 'Head {0} away from the expected value: median gap {1} ns before, {2} ns after the {3} correction (read back by drive {4}): the disk does not respond enough to the correction (response {5}, at least {6} needed); correction withdrawn, original curve, tracks rewritten in the next pass.'
+$script:I18n["Tête {0} écartée de l'attendu : écart médian {1} ns avant, {2} ns après la correction de {3} (relecture par le lecteur {4}, réponse {5}) : correction gardée et ajustée ({6}) pour l'écart restant, pistes réécrites à la passe {7}/{8} puis relues."] = 'Head {0} away from the expected value: median gap {1} ns before, {2} ns after the {3} correction (read back by drive {4}, response {5}): correction kept and adjusted ({6}) for the remaining gap, tracks rewritten in pass {7}/{8} then read back.'
+$script:I18n["Tête {0} écartée de l'attendu : écart médian {1} ns avant, {2} ns après la correction de {3} (relecture par le lecteur {4}) : l'attendu est dépassé ; correction reprise, courbe d'origine, pistes réécrites à la passe suivante."] = 'Head {0} away from the expected value: median gap {1} ns before, {2} ns after the {3} correction (read back by drive {4}): the expected value is overshot; correction withdrawn, original curve, tracks rewritten in the next pass.'
+$script:I18n["Tête {0} écartée de l'attendu : écart médian {1} ns avant, {2} ns après la correction de {3} (relecture par le lecteur {4}, réponse {5}) : correction gardée."] = 'Head {0} away from the expected value: median gap {1} ns before, {2} ns after the {3} correction (read back by drive {4}, response {5}): correction kept.'
+$script:I18n['Tête {0}, correction ajustée ({1}) : écart médian {2} ns avant, {3} ns après (relecture par le lecteur {4}) : correction gardée.'] = 'Head {0}, correction adjusted ({1}): median gap {2} ns before, {3} ns after (read back by drive {4}): correction kept.'
+$script:I18n['{0} piste(s) saine(s) aux deux relectures, il en faut {1}'] = '{0} track(s) healthy at both read-backs, {1} needed'
+$script:I18n['écart médian {0} ns avant, {1} ns après (relecture par le lecteur {2}), sans nouveau rapprochement'] = 'median gap {0} ns before, {1} ns after (read back by drive {2}), no further improvement'
+$script:I18n['Tête {0}, correction ajustée ({1}) : {2} ; première correction ({3}) reprise, pistes réécrites à la passe suivante.'] = 'Head {0}, correction adjusted ({1}): {2}; first correction ({3}) restored, tracks rewritten in the next pass.'
+$script:I18n["Tête {0}, correction ajustée ({1}) : {2} ; courbe d'origine reprise, pistes réécrites à la passe suivante."] = 'Head {0}, correction adjusted ({1}): {2}; original curve restored, tracks rewritten in the next pass.'
+$script:I18n[" ; tête {0} écartée de l'attendu, corrigée : écart médian de {1} à {2} ns"] = '; head {0} away from the expected value, corrected: median gap from {1} to {2} ns'
+$script:I18n[" ; tête {0} écartée de l'attendu : correction non jugée, ses pistes ont pu être réécrites avec la correction"] = '; head {0} away from the expected value: correction not judged, its tracks may have been rewritten with the correction'
+$script:I18n[" ; tête {0} écartée de l'attendu (écart médian {1} ns) : correction non gardée, courbe d'origine"] = '; head {0} away from the expected value (median gap {1} ns): correction not kept, original curve'
+$script:I18n[' ; tête {0} corrigée'] = '; head {0} corrected'
+$script:I18n[' ; tête {0} : correction non jugée'] = '; head {0}: correction not judged'
+$script:I18n[' ; tête {0} non corrigée'] = '; head {0} not corrected'
+$script:I18n["correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré, d'après la relecture par le lecteur qui écrit"] = 'correction of zones away from the expected value, and of a whole head if its factor was not measured, based on the read-back by the writing drive'
+$script:I18n["correction d'une tête écartée de l'attendu si son facteur n'a pas été mesuré, d'après la relecture par le lecteur qui écrit"] = 'correction of a head away from the expected value if its factor was not measured, based on the read-back by the writing drive'
+$script:I18n["Corriger une tête écartée de l'attendu (lecteur cible)"] = 'Correct a head away from the expected value (target drive)'
+$script:I18n["Écriture pour un lecteur cible : quand le facteur de la disquette d'une tête n'a pas pu être mesuré et que toute cette tête est relue écartée de l'attendu, ses pistes sont réécrites avec une précompensation corrigée, gardée seulement si la relecture se rapproche de l'attendu."] = 'Write for a target drive: when the disk factor of a head could not be measured and this whole head is read back away from the expected value, its tracks are rewritten with a corrected precompensation, kept only if the read-back moves closer to the expected value.'
+# Passes de reecriture du controle : ce que chaque passe reecrit (170 : Get-RepPassWhat, Invoke-RepNextCmd,
+# Invoke-WriteCheckAnalysis ; 147 : Get-WrPlanLines, Update-WrSteps)
+$script:I18n['pistes faibles'] = 'weak tracks'
+$script:I18n["correction de l'écart à l'attendu"] = 'correction of the gap to the expected value'
+$script:I18n['correction reprise'] = 'correction withdrawn'
+$script:I18n[', '] = ', '
+$script:I18n['Contrôle après écriture : réécriture {0}/{1} de {2} piste(s) ({3})...'] = 'Post-write check: rewrite {0}/{1} of {2} track(s) ({3})...'
+$script:I18n['Contrôle après écriture : effacement haute fréquence avant la réécriture {0}/{1} de {2} piste(s) ({3})...'] = 'Post-write check: high-frequency erase before rewrite {0}/{1} of {2} track(s) ({3})...'
+$script:I18n['Effacement haute fréquence des pistes à réécrire ({1}) avant leur réécriture (disquette double densité) : {0}.'] = 'High-frequency erase of the tracks to rewrite ({1}) before rewriting them (double-density disk): {0}.'
+$script:I18n['Réécriture des pistes dont la correction est reprise, passe {0}/{1} : {2}'] = 'Rewriting the tracks whose correction is withdrawn, pass {0}/{1}: {2}'
+$script:I18n['Réécriture avec la correction ajustée, passe {0}/{1} : {2}'] = 'Rewriting with the adjusted correction, pass {0}/{1}: {2}'
+$script:I18n["réécriture des pistes faibles ou écartées de l'attendu, {0} passe(s) au plus"] = 'rewrite of weak tracks or tracks away from the expected value, up to {0} pass(es)'
+$script:I18n['Réécriture, passe {0}/{1} : {2}…'] = 'Rewriting, pass {0}/{1}: {2}…'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -3676,9 +3718,6 @@ $script:I18n["Contrôle après écriture : {0} zone(s) écartée(s) de l'attendu
 $script:I18n["Zone écartée de l'attendu, {0} : écart médian {1} ns avant la correction de {2} ns, {3} piste(s) saine(s) aux deux relectures, il en faut {4} : correction reprise, courbe d'origine sur ces cylindres, pistes réécrites à la passe suivante."] = 'Zone away from the expected value, {0}: median gap {1} ns before the {2} ns correction, {3} track(s) healthy at both read-backs, {4} needed: correction withdrawn, original curve on these cylinders, tracks rewritten in the next pass.'
 $script:I18n["Zone écartée de l'attendu, {0} : écart médian {1} ns avant, {2} ns après la correction de {3} ns (relecture par le lecteur {4}) : correction gardée."] = 'Zone away from the expected value, {0}: median gap {1} ns before, {2} ns after the {3} ns correction (read back by drive {4}): correction kept.'
 $script:I18n["Zone écartée de l'attendu, {0} : écart médian {1} ns avant, {2} ns après la correction de {3} ns (relecture par le lecteur {4}) : correction reprise, courbe d'origine sur ces cylindres, pistes réécrites à la passe suivante."] = 'Zone away from the expected value, {0}: median gap {1} ns before, {2} ns after the {3} ns correction (read back by drive {4}): correction withdrawn, original curve on these cylinders, tracks rewritten in the next pass.'
-$script:I18n["Contrôle après écriture : réécriture {0}/{1} de {2} piste(s) (pistes faibles et zones écartées de l'attendu)..."] = 'Post-write check: rewrite {0}/{1} of {2} track(s) (weak tracks and zones away from the expected value)...'
-$script:I18n["Contrôle après écriture : effacement haute fréquence avant la réécriture {0}/{1} de {2} piste(s) (pistes faibles et zones écartées de l'attendu)..."] = 'Post-write check: high-frequency erase before rewrite {0}/{1} of {2} track(s) (weak tracks and zones away from the expected value)...'
-$script:I18n["Effacement haute fréquence des pistes à réécrire (pistes faibles et zones écartées de l'attendu) avant leur réécriture (disquette double densité) : {0}."] = 'High-frequency erase of the tracks to rewrite (weak tracks and zones away from the expected value) before their rewrite (double-density disk): {0}.'
 $script:I18n[" ; zones écartées de l'attendu : {0} corrigée(s) sur {1}, {2} non jugée(s), leurs pistes ont pu être réécrites avec la correction"] = '; zones away from the expected value: {0} corrected of {1}, {2} not judged, their tracks may have been rewritten with the correction'
 $script:I18n[" ; zones écartées de l'attendu corrigées : {0} sur {1}"] = '; zones away from the expected value corrected: {0} of {1}'
 $script:I18n[' ; zones corrigées : {0} sur {1}'] = '; zones corrected: {0} of {1}'
@@ -4719,6 +4758,25 @@ $script:WriteZoneAccept = 0.5
 # croisee ; une ligne de journal conseille de revoir ce facteur (Get-WriteZoneHeadAdvice, 170). Texte seulement : zones et
 # reecritures inchangees
 $script:WriteZoneHeadPct = 80
+# 12.13 : correction d une tete entiere d une ecriture pour un lecteur cible (Get-WriteHeadZones, 170), au controle complet,
+# quand le facteur de la disquette de cette tete n a pas ete mesure sur la disquette (marque, defaut, autre tete) : la
+# mesure sur l image n ayant pas situe ce facteur, la courbe ecrite peut etre decalee sur toute la tete. Essais du 21/11 au
+# 03/12/2026 (hors depot) : 5 disquettes a l ecart de toute une tete (36 a 83 ns), toutes lues decalees du meme cote par
+# le lecteur cible ; 15 disquettes sans cet ecart (14 ns au plus), toutes lues centrees. Declenchement : ecart median de
+# la tete de WriteHeadMinNs ns au moins, WriteZoneHeadPct % au moins de ses pistes saines du meme cote, medianes des deux
+# moities de ses cylindres du meme cote. Correction par cylindre : -WriteHeadF x droite robuste de l ecart (medianes par
+# blocs de WriteHeadBlock cylindres), WriteHeadCapNs ns au plus en valeur absolue. A la relecture, reponse = rapprochement
+# / correction appliquee : moins de WriteHeadRespMin, la disquette ne reagit pas, courbe d origine ; sinon gardee, et si
+# l ecart restant atteint encore WriteHeadMoreNs ns, seconde etape a la passe suivante : correction multipliee par
+# ecart d avant / rapprochement (WriteHeadMaxMult au plus), gardee si l ecart diminue encore, sinon retour a la premiere.
+# Jamais plus de WriteZoneMinNs ns de l autre cote de l attendu
+$script:WriteHeadMinNs = 25
+$script:WriteHeadF = 0.8
+$script:WriteHeadBlock = 10
+$script:WriteHeadCapNs = 150
+$script:WriteHeadRespMin = 0.25
+$script:WriteHeadMoreNs = 12
+$script:WriteHeadMaxMult = 4
 # 12.11 rc8 (R17) : recalage de la courbe croisee par une relecture du lecteur cible (172). Decalage constant par tete, en
 # ns, ajoute a la courbe ecrite pour le lecteur cible : somme des estimations des TargetRecalMaxItems dernieres ecritures
 # relues / (n + p), p = (1 - TargetRecalFirstShare) / TargetRecalFirstShare, au plus +/- TargetRecalCapNs (Get-TargetRecalNs,
@@ -4888,6 +4946,10 @@ $script:SettingDefs = [ordered]@{
     # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : mesure de l onglet Qualite jugee pour le lecteur cible du
     # lecteur qui mesure (case chkAlTarget, 530 ; Get-TargetMeasurePlan, 172), cochee par defaut. Cle neuve align.targetJudge
     alTargetJudge      = @{ Sec = 'align';   Key = 'targetJudge';        Type = 'bool';   Def = $true }
+    # 12.13 : correction d une tete entiere d une ecriture pour un lecteur cible au controle (Get-WriteHeadFixPlan, 140 ;
+    # Get-WriteHeadZones, 170), active par defaut ; ligne de la page « Parametres » (540), sans case dans l onglet Ecriture.
+    # Cle neuve write.headFix
+    targetHeadFix      = @{ Sec = 'write';   Key = 'headFix';            Type = 'bool';   Def = $true }
     jitterOk           = @{ Sec = 'quality'; Key = 'jitterOk';           Type = 'int';    Def = $script:JitterStdOk;    Min = 30; Max = 300; Var = 'JitterOk' }
     jitterWatch        = @{ Sec = 'quality'; Key = 'jitterWatch';        Type = 'int';    Def = $script:JitterStdWatch; Min = 40; Max = 600; Var = 'JitterWatch' }
     cleanPasses        = @{ Sec = 'tools';   Key = 'passes';             Type = 'int';    Def = 3;        Min = 1; Max = 20 }
@@ -13733,6 +13795,18 @@ function Get-WriteZonePlan([bool]$xfer, $cp, [int]$passes) {
     return $r
 }
 
+function Get-WriteHeadFixPlan([bool]$xfer, $cp, [int]$passes) {
+    # 12.13 : correction d une tete entiere au controle apres une ecriture pour un lecteur cible (Get-WriteHeadZones,
+    # 170) : @{ On ; Asked }. Asked : reglage targetHeadFix (page « Parametres », actif par defaut). On : memes conditions
+    # que la correction par zones (Get-WriteZonePlan) : ecriture pour un lecteur cible avec le facteur par cylindre,
+    # controle de toutes les pistes applique, 2 passes de reecriture au moins (une correction reprise doit pouvoir etre
+    # reecrite avec la courbe d origine). Le facteur non mesure d une tete et son ecart se decident au controle.
+    # Start-ImageWrite (Rep.HeadFix) et la ligne « Ce qui va se passer » (Get-WritePlan, 145) la lisent
+    $r = @{ On = $false; Asked = [bool](Get-Setting 'targetHeadFix') }
+    if ($r.Asked -and $xfer -and $cp -and [bool]$cp.Post -and -not $cp.Blocker -and $passes -ge 2) { $r.On = $true }
+    return $r
+}
+
 function Get-WriteVerifyText($vp, [string]$kind) {
     # Textes tires de la decision de Get-WriteVerifyPlan. 'seg' : segment de la ligne « Ce qui va se passer » ; 'log' :
     # ligne de journal de l ecriture ('' quand la case et le champ decident seuls) ; 'tip', 'tipn' : infobulles de la
@@ -14022,7 +14096,12 @@ function Start-ImageWrite([switch]$NoWarmup) {
             # 12.11 (version finale) : origine du facteur de la disquette et consigne de mesure, decidees maintenant, pour le
             # conseil des zones qui couvrent presque toute une tete (Get-TargetZoneAdvice, 172 ; Get-WriteZoneHeadAdvice,
             # 170). Consigne seulement : une erreur ici la laisse vide, l ecriture et ses zones n en dependent pas
-            if ($script:Rep.ZoneFix) { try { $script:Rep.ZoneAdvice = Get-TargetZoneAdvice $wf ([bool]$slow) $userTs ([string]$txtWFile.Text) } catch { $script:Rep.ZoneAdvice = $null } }
+            # 12.13 : correction d une tete entiere (Get-WriteHeadFixPlan ; Find-WriteZones, 170) : origine du facteur de la
+            # disquette par tete relue (Rep.HeadSrc : KSrc de Get-TargetZoneAdvice) ; origine inconnue (erreur ici) : aucune
+            # correction d une tete entiere (Get-WriteHeadZones)
+            $script:Rep.HeadFix = [bool](Get-WriteHeadFixPlan $true $cp ([int]$numWRepair.Value)).On
+            if ($script:Rep.ZoneFix -or $script:Rep.HeadFix) { try { $script:Rep.ZoneAdvice = Get-TargetZoneAdvice $wf ([bool]$slow) $userTs ([string]$txtWFile.Text) } catch { $script:Rep.ZoneAdvice = $null } }
+            $script:Rep.HeadSrc = $(if ($script:Rep.ZoneAdvice) { $script:Rep.ZoneAdvice.KSrc } else { $null })
         }
         if ($script:ImageUnstable) { $script:Rep.Ignore = $script:ImageUnstable }
         $script:Rep.SrcWeak = $script:ImageSrcWeak; $script:Rep.NoJudge = $script:ImageNoJudge; $script:Rep.SrcOver = $script:ImageSrcOver
@@ -15650,7 +15729,13 @@ function Get-WritePlan {
     }
     # 12.11 rc7 (R16) : correction par zones au controle (Get-WriteZonePlan, 140, sur le meme controle $cp : celle de
     # Start-ImageWrite), apres le lecteur cible ; descriptif (retire par la coupe avant les segments critiques)
-    if ((Get-WriteZonePlan ([bool]$tw.Xfer) $cp $rep).On) { [void]$sg.Add(@{ T = (T "correction des zones écartées de l'attendu, d'après la relecture par le lecteur qui écrit"); Crit = $false; K = 'zones' }) }
+    # 12.13 : correction d une tete entiere (Get-WriteHeadFixPlan, 140, reglage actif par defaut) : meme ligne, selon ce
+    # qui est demande ; elle ne joue que pour une tete dont le facteur de la disquette n est pas mesure, ce que le plan ne
+    # sait pas encore (la mesure sur l image precede l ecriture)
+    $zOn = [bool](Get-WriteZonePlan ([bool]$tw.Xfer) $cp $rep).On; $hOn = [bool](Get-WriteHeadFixPlan ([bool]$tw.Xfer) $cp $rep).On
+    if ($zOn -and $hOn) { [void]$sg.Add(@{ T = (T "correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré, d'après la relecture par le lecteur qui écrit"); Crit = $false; K = 'zones' }) }
+    elseif ($zOn) { [void]$sg.Add(@{ T = (T "correction des zones écartées de l'attendu, d'après la relecture par le lecteur qui écrit"); Crit = $false; K = 'zones' }) }
+    elseif ($hOn) { [void]$sg.Add(@{ T = (T "correction d'une tête écartée de l'attendu si son facteur n'a pas été mesuré, d'après la relecture par le lecteur qui écrit"); Crit = $false; K = 'zones' }) }
     # Options avancees modifiees (le lien les compte)
     $ch = @(Get-WriteAdvChanges)
     if ($ch.Count -gt 0) { [void]$sg.Add(@{ T = ((T 'options avancées : {0}') -f ($ch -join ', ')); Crit = $false; K = 'adv' }) }
@@ -15686,7 +15771,7 @@ function Get-WritePlanSig {
     $parts = @([string]$script:Lang, $img, $fi, [string]$cmbWFmt.Text, [string]$cmbDrive.Text, (Get-DriveLabel ([string]$cmbDrive.Text)), (Get-TargetDrive),
                "$($chkWSlow.Checked)|$($chkWPreErase.Checked)|$($chkWEraseEmpty.Checked)|$($chkWPostCheck.Checked)|$($numWRepair.Value)|$($chkWLevel.Checked)|$($cmbWCalMode.SelectedIndex)",
                "$($cmbWProfile.SelectedIndex)|$($chkWPrecomp.Checked)|$($chkWHard.Checked)|$($chkWTG43.Checked)", [string]$txtWPrecomp.Text, [string]$txtWPrecomp1.Text, [string]$txtWTracks.Text, [string]$cmbWDensel.Text,
-               [string](Get-Setting 'calMode'), [string](Get-Setting 'levelBeforeWriteMode'), [string](Get-Setting 'measureAsk'), (@(Get-WriteAdvChanges) -join '|'),
+               [string](Get-Setting 'calMode'), [string](Get-Setting 'levelBeforeWriteMode'), [string](Get-Setting 'measureAsk'), [string](Get-Setting 'targetHeadFix'), (@(Get-WriteAdvChanges) -join '|'),
                $rs, "$($script:ScpStatsOk)|$($script:CalHardNsUser)", $cv.ToString(), $ls, [string]$script:LevelBrand, $km.ToString())
     return ($parts -join "`n")
 }
@@ -16151,7 +16236,11 @@ function Get-WrPlanLines($p, [string]$mode) {
         $ink = $(if ($s.Crit) { 'warn' } else { 'text' })
         if ([string]$s.K -ceq 'check' -and -not $s.Skip -and [string]$s.TC -and [int]$s.Rep -gt 0) {
             $out.Add(@{ T = (& $cap ([string]$s.TC)); Ink = $ink; K = 'check'; Skip = $false; Tie = '' })
-            $out.Add(@{ T = (& $cap ((T 'réécriture des pistes faibles, {0} passe(s) au plus') -f "$([int]$s.Rep)")); Ink = 'text'; K = 'rewrite'; Skip = $false; Tie = '' })
+            # 12.13 : correction de zones ou d une tete entiere prevue (segment 'zones', Get-WritePlan) : les passes
+            # reecrivent aussi ces pistes (essai de l utilisateur du 03/12/2026 : etape annoncee « pistes faibles » seulement)
+            $fxp = (@(@($p.Segs) | Where-Object { $_ -and [string]$_.K -ceq 'zones' }).Count -gt 0)
+            $rwt = $(if ($fxp) { (T "réécriture des pistes faibles ou écartées de l'attendu, {0} passe(s) au plus") -f "$([int]$s.Rep)" } else { (T 'réécriture des pistes faibles, {0} passe(s) au plus') -f "$([int]$s.Rep)" })
+            $out.Add(@{ T = (& $cap $rwt); Ink = 'text'; K = 'rewrite'; Skip = $false; Tie = '' })
             continue
         }
         $out.Add(@{ T = (& $cap ([string]$s.T)); Ink = $ink; K = $(if ($s.K) { [string]$s.K } else { 'info' }); Skip = [bool]$s.Skip; Tie = [string]$s.Tie })
@@ -16335,7 +16424,11 @@ function Update-WrSteps($r) {
             $s.State = $(if ($n -lt $reach) { 'done' } elseif ($n -eq $reach) { 'run' } else { 'todo' })
             if ($s.State -ceq 'done' -and @('calib', 'measure') -contains $sk -and -not ($r.Seen -and $r.Seen[$sk])) { $s.State = 'miss' }
             if ($sk -ceq 'measure') { $s.DoneT = $(if ($md) { [string]$md.T } else { (T 'Disquette mesurée.') }); $s.DoneInk = $(if ($md) { [string]$md.Ink } else { '' }) }
-            if ($sk -ceq 'rewrite' -and $s.State -ceq 'run' -and $rep) { $s.RunT = (T 'Réécriture des pistes faibles, passe {0}/{1}…') -f "$($rep.Round)", "$($rep.Max)" }
+            # 12.13 : passe qui reecrit autre chose que des pistes faibles (Get-RepPassWhat, 170) : dit dans l etape
+            if ($sk -ceq 'rewrite' -and $s.State -ceq 'run' -and $rep) {
+                $pw = [string](Get-RepPassWhat $rep)
+                $s.RunT = $(if ($pw) { (T 'Réécriture, passe {0}/{1} : {2}…') -f "$($rep.Round)", "$($rep.Max)", $pw } else { (T 'Réécriture des pistes faibles, passe {0}/{1}…') -f "$($rep.Round)", "$($rep.Max)" })
+            }
             continue
         }
         if ($sk -ceq 'verify') {
@@ -18570,8 +18663,8 @@ function Invoke-RepNextCmd {
     $cmd = [string[]]$rep.Pending.Dequeue()
     if ($rep.Round -eq 0) { $lblWCal.Text = (T 'Contrôle après écriture : relecture de toutes les pistes...') }
     # 12.11 rc7 (R16) : passe 1 avec des zones ecartees de l attendu (Start-WriteZonePass) : pistes faibles et pistes des zones
-    elseif ($rep.ZonePass -and $cmd[0] -eq 'write') { $lblWCal.Text = ((T "Contrôle après écriture : réécriture {0}/{1} de {2} piste(s) (pistes faibles et zones écartées de l'attendu)...") -f "$($rep.Round)", "$($rep.Max)", "$($rep.Weak.Count)") }
-    elseif ($rep.ZonePass -and $cmd[0] -eq 'erase') { $lblWCal.Text = ((T "Contrôle après écriture : effacement haute fréquence avant la réécriture {0}/{1} de {2} piste(s) (pistes faibles et zones écartées de l'attendu)...") -f "$($rep.Round)", "$($rep.Max)", "$($rep.Weak.Count)") }
+    elseif ((Get-RepPassWhat $rep) -and $cmd[0] -eq 'write') { $lblWCal.Text = ((T "Contrôle après écriture : réécriture {0}/{1} de {2} piste(s) ({3})...") -f "$($rep.Round)", "$($rep.Max)", "$($rep.Weak.Count)", (Get-RepPassWhat $rep)) }
+    elseif ((Get-RepPassWhat $rep) -and $cmd[0] -eq 'erase') { $lblWCal.Text = ((T "Contrôle après écriture : effacement haute fréquence avant la réécriture {0}/{1} de {2} piste(s) ({3})...") -f "$($rep.Round)", "$($rep.Max)", "$($rep.Weak.Count)", (Get-RepPassWhat $rep)) }
     elseif ($cmd[0] -eq 'write') { $lblWCal.Text = ((T "Contrôle après écriture : réécriture {0}/{1} de {2} piste(s) faible(s)...") -f "$($rep.Round)", "$($rep.Max)", "$($rep.Weak.Count)") }
     elseif ($cmd[0] -eq 'erase') { $lblWCal.Text = ((T "Contrôle après écriture : effacement haute fréquence avant la réécriture {0}/{1} de {2} piste(s) faible(s)...") -f "$($rep.Round)", "$($rep.Max)", "$($rep.Weak.Count)") }
     else { $lblWCal.Text = ((T "Contrôle après écriture : remesure {0}/{1} de {2} piste(s)...") -f "$($rep.Round)", "$($rep.Max)", "$($rep.Weak.Count)") }
@@ -18819,7 +18912,10 @@ function Invoke-WriteCheckAnalysis {
     if ($expected.Count -eq 0) { Append-Log (T 'Contrôle après écriture : aucune piste mesurée.'); Complete-WriteCheck; return }
     # 12.11 rc7 (R16) : relecture de la passe 1 d une correction par zones : jugement de chaque zone (Complete-WriteZonePass),
     # les pistes d une zone reprise rejoignent les pistes faibles de la passe suivante
-    if ($rep.Round -eq 1 -and $rep.ZonePass) { $weak = Complete-WriteZonePass $rep $weak; $rep.Weak = $weak }
+    # 12.13 : a toute passe ou une zone attend son jugement (tete entiere en seconde etape, jugee a la passe 2) ; pistes
+    # faibles de la relecture gardees a part ($weakOwn) : leur ligne de journal ne cite qu elles
+    $weakOwn = @($weak); $rep.PassFix = @(); $rep.PassBack = @()
+    if ($rep.Round -ge 1 -and $rep.ZonePass) { $weak = Complete-WriteZonePass $rep $weak; $rep.Weak = $weak }
     if ($weak.Count -gt 0) {
         # Garde-fou sur un controle large seulement : une selection de quelques pistes doit pouvoir etre reecrite
         # Garde-fou calcule aux seuils Standard : un reglage strict du jitter fait reecrire davantage, sans faux diagnostic
@@ -18835,7 +18931,8 @@ function Invoke-WriteCheckAnalysis {
     # leurs pistes sont reecrites a la passe 1 avec les pistes faibles, meme sans piste faible
     $zs = @(); if ($rep.Round -eq 0) { $zs = @(Find-WriteZones $rep) }
     # 12.12 : correction par zones non demandee (defaut) : zones citees au journal, sans effet (Add-WriteZoneNote)
-    if ($rep.Round -eq 0 -and $zs.Count -eq 0) { $null = Add-WriteZoneNote $rep }
+    # 12.13 : aussi quand seule une tete entiere est corrigee (zones locales de l autre tete citees)
+    if ($rep.Round -eq 0 -and @($zs | Where-Object { -not $_.Head }).Count -eq 0) { $null = Add-WriteZoneNote $rep @($zs | ForEach-Object { [int]$_.H }) }
     if ($weak.Count -eq 0 -and $zs.Count -eq 0 -and $strict.Count -eq 0) { Complete-WriteCheck; return }
     if ($rep.Round -ge $rep.Max) { Complete-WriteCheck; return }
     # Passe de reecriture : pistes faibles seules, puis remesure de ces seules pistes. 12.8.2 : double densite
@@ -18846,7 +18943,12 @@ function Invoke-WriteCheckAnalysis {
     # d abord : un arret de gw n expose que les pistes de la commande en cours ; pistes effacees de la passe (EraseLog,
     # Read-GwOutput) restees sans ecriture : marquees illisibles par Update-RepPartial
     $rep.Round++
-    if ($weak.Count -gt 0) { Append-Log ((T "Réécriture des pistes faibles, passe {0}/{1} : {2}") -f "$($rep.Round)", "$($rep.Max)", "$(Format-TrackList $weak)") }
+    # 12.13 : pistes faibles de la relecture seules ; pistes d une correction reprise ou ajustee (Complete-WriteZonePass)
+    # citees a part, pour ce qu elles sont (essai de l utilisateur du 03/12/2026 : passe 2 annoncee « pistes faibles »)
+    if ($weakOwn.Count -gt 0) { Append-Log ((T "Réécriture des pistes faibles, passe {0}/{1} : {2}") -f "$($rep.Round)", "$($rep.Max)", "$(Format-TrackList $weakOwn)") }
+    if (@($rep.PassBack).Count -gt 0) { Append-Log ((T "Réécriture des pistes dont la correction est reprise, passe {0}/{1} : {2}") -f "$($rep.Round)", "$($rep.Max)", "$(Format-TrackList (Sort-TrackKeys @($rep.PassBack)))") }
+    if (@($rep.PassFix).Count -gt 0) { Append-Log ((T "Réécriture avec la correction ajustée, passe {0}/{1} : {2}") -f "$($rep.Round)", "$($rep.Max)", "$(Format-TrackList (Sort-TrackKeys @($rep.PassFix)))") }
+    $rep.PassWeak = $weakOwn.Count + $strict.Count
     # 12.12 rc8 : critere renforce : ces pistes rejoignent celles de la passe (reecrites et remesurees comme elles)
     if ($strict.Count -gt 0) {
         Append-Log ((T "Écriture pour le lecteur cible {0} : {1} piste(s) saine(s) où le contrôle compte des erreurs, réécrite(s) aussi, passe {2}/{3} : {4}") -f "$($rep.Target)", "$($strict.Count)", "$($rep.Round)", "$($rep.Max)", "$(Format-TrackList $strict)")
@@ -18885,7 +18987,7 @@ function Invoke-WriteCheckAnalysis {
     $script:EraseLog = $null
     if ($hf -and $ers.Count -gt 0) {
         $script:EraseLog = @{ Owner = 'check'; Round = [int]$rep.Round; Erased = @{}; Written = @{} }
-        if ($rep.ZonePass) { Append-Log ((T "Effacement haute fréquence des pistes à réécrire (pistes faibles et zones écartées de l'attendu) avant leur réécriture (disquette double densité) : {0}.") -f (Format-EraseTracks $ers)) }
+        if (Get-RepPassWhat $rep) { Append-Log ((T "Effacement haute fréquence des pistes à réécrire ({1}) avant leur réécriture (disquette double densité) : {0}.") -f (Format-EraseTracks $ers), (Get-RepPassWhat $rep)) }
         else { Append-Log ((T "Effacement haute fréquence des pistes faibles avant leur réécriture (disquette double densité) : {0}.") -f (Format-EraseTracks $ers)) }
     }
     Add-RepReads $groups $extras
@@ -19348,6 +19450,88 @@ function Get-WriteZoneScan($rep) {
     }
 }
 
+function Get-WriteHeadLine($pts, [int]$blk) {
+    # 12.13 : droite robuste de l ecart a l attendu d une tete, e(c) = A + B x c, sur les medianes par blocs de $blk
+    # cylindres des pistes $pts (@{ C ; E }) : abscisse du bloc = moyenne des cylindres de ses pistes ; pente = mediane des
+    # pentes de toutes les paires de blocs (Theil-Sen), ordonnee = mediane des e - pente x c ; un seul bloc : pente nulle.
+    # Rend @{ A ; B }, $null sans piste
+    $bl = @{}
+    foreach ($p in @($pts)) {
+        $i = [int][math]::Floor([int]$p.C / [math]::Max(1, $blk))
+        if (-not $bl.ContainsKey($i)) { $bl[$i] = @{ X = (New-Object System.Collections.Generic.List[double]); Y = (New-Object System.Collections.Generic.List[double]) } }
+        $bl[$i].X.Add([double]$p.C); $bl[$i].Y.Add([double]$p.E)
+    }
+    if ($bl.Count -eq 0) { return $null }
+    $xs = New-Object System.Collections.Generic.List[double]; $ys = New-Object System.Collections.Generic.List[double]
+    foreach ($i in @($bl.Keys | Sort-Object)) {
+        $sx = 0.0; foreach ($x in $bl[$i].X) { $sx += $x }
+        $xs.Add($sx / $bl[$i].X.Count); $ys.Add([double](Get-Median $bl[$i].Y.ToArray()))
+    }
+    $b = 0.0
+    if ($xs.Count -ge 2) {
+        $sl = New-Object System.Collections.Generic.List[double]
+        for ($i = 0; $i -lt $xs.Count; $i++) { for ($j = $i + 1; $j -lt $xs.Count; $j++) { if ($xs[$j] -ne $xs[$i]) { $sl.Add(($ys[$j] - $ys[$i]) / ($xs[$j] - $xs[$i])) } } }
+        if ($sl.Count -gt 0) { $b = [double](Get-Median $sl.ToArray()) }
+    }
+    $res = New-Object System.Collections.Generic.List[double]
+    for ($i = 0; $i -lt $xs.Count; $i++) { $res.Add($ys[$i] - $b * $xs[$i]) }
+    return @{ A = [double](Get-Median $res.ToArray()); B = $b }
+}
+
+function Get-WriteHeadZones($rep) {
+    # 12.13 : correction d une tete entiere d une ecriture pour un lecteur cible, au controle complet, sur la relecture par
+    # le lecteur qui ecrit (Rep.State) ; constantes et essais : 040. Tete retenue : correction demandee (Rep.HeadFix,
+    # Get-WriteHeadFixPlan, 140), facteur de la disquette de cette tete non mesure sur la disquette (Rep.HeadSrc connue et
+    # autre que 'mesure' : marque, defaut, autre tete ; origine inconnue : rien), WriteZoneMinTracks pistes retenues au moins (Get-WriteZoneGap : pistes
+    # SAINES) et la moitie au moins des pistes du perimetre de la tete, ecart median E0 de WriteHeadMinNs ns au moins,
+    # WriteZoneHeadPct % au moins des pistes retenues du signe de E0, medianes des deux moities des cylindres retenus de ce
+    # signe. Correction par cylindre (DzMap, du premier au dernier cylindre du perimetre de la tete) : arrondi de
+    # -WriteHeadF x droite de l ecart (Get-WriteHeadLine), nulle la ou la droite change de signe, WriteHeadCapNs ns au plus.
+    # Rend une zone par tete, de la forme de Get-WriteZoneScan, avec en plus Head = $true, DzMap, Step = 1, A, B ; Dz =
+    # mediane des corrections des pistes retenues (ligne de journal et reponse, Complete-WriteZonePass)
+    if (-not $rep -or -not $rep.HeadFix -or -not $rep.Scope -or -not $rep.State) { return }
+    $min = [double]$script:WriteHeadMinNs; $cap = [double]$script:WriteHeadCapNs; $f = [double]$script:WriteHeadF
+    foreach ($h in 0, 1) {
+        $src = ''; if ($rep.HeadSrc) { $src = [string]$rep.HeadSrc[$h] }
+        if (-not $src -or $src -ceq 'mesure') { continue }
+        $pl = New-Object System.Collections.Generic.List[object]
+        foreach ($k in @($rep.State.Keys)) {
+            $p = @(([string]$k) -split '\.')
+            if ($p.Count -ne 2 -or [int]$p[1] -ne $h) { continue }
+            $e = Get-WriteZoneGap $rep ([string]$k)
+            if ($null -ne $e) { $pl.Add(@{ C = [int]$p[0]; E = [double]$e; K = [string]$k }) }
+        }
+        $pts = @($pl | Sort-Object -Property @{ Expression = { [int]$_.C } })
+        $n = $pts.Count
+        $sc = @(foreach ($k in @($rep.Scope.Keys)) { $p = @(([string]$k) -split '\.'); if ($p.Count -eq 2 -and [int]$p[1] -eq $h) { [int]$p[0] } })
+        if ($n -lt [int]$script:WriteZoneMinTracks -or $sc.Count -eq 0 -or $n * 2 -lt $sc.Count) { continue }
+        $md = [double](Get-Median @($pts | ForEach-Object { [double]$_.E }))
+        if ([math]::Abs($md) -lt $min) { continue }
+        $sg = [math]::Sign($md)
+        $same = @($pts | Where-Object { [math]::Sign([double]$_.E) -eq $sg }).Count
+        if ($same * 100 -lt [double]$script:WriteZoneHeadPct * $n) { continue }
+        $mid = ([int]$pts[0].C + [int]$pts[$n - 1].C) / 2.0
+        $lo = @($pts | Where-Object { [int]$_.C -le $mid } | ForEach-Object { [double]$_.E }); $hi = @($pts | Where-Object { [int]$_.C -gt $mid } | ForEach-Object { [double]$_.E })
+        if ($lo.Count -eq 0 -or $hi.Count -eq 0) { continue }
+        if ([math]::Sign([double](Get-Median $lo)) -ne $sg -or [math]::Sign([double](Get-Median $hi)) -ne $sg) { continue }
+        $ln = Get-WriteHeadLine $pts ([int]$script:WriteHeadBlock)
+        if (-not $ln) { continue }
+        $c0 = [int](($sc | Measure-Object -Minimum).Minimum); $c1 = [int](($sc | Measure-Object -Maximum).Maximum)
+        $dm = @{}
+        for ($c = $c0; $c -le $c1; $c++) {
+            $y = [double]$ln.A + [double]$ln.B * $c
+            $d = 0
+            if ([math]::Sign($y) -eq $sg) { $d = [int][math]::Round([math]::Max(-$cap, [math]::Min($cap, -$f * $y))) }
+            $dm[$c] = $d
+        }
+        $dv = @($pts | ForEach-Object { [double]$dm[[int]$_.C] })
+        $dz = [int][math]::Round([double](Get-Median $dv))
+        if ($dz -eq 0) { continue }
+        $mp = @{}; foreach ($p in $pts) { $mp[[string]$p.K] = [double]$p.E }
+        @{ H = $h; C0 = $c0; C1 = $c1; E0 = $md; Dz = $dz; DzMap = $dm; Head = $true; Step = 1; A = [double]$ln.A; B = [double]$ln.B; N = $n; E0Map = $mp; State = 'pending'; E1 = $null; Tracks = @() }
+    }
+}
+
 function Get-WriteZoneSpec([string]$spec, $zones, [int]$hard = 0) {
     # 12.11 rc7 (R16) : profil --precomp $spec d une tete, decale de Dz ns sur les cylindres C0 a C1 de chaque zone de
     # $zones (celles de cette tete) : W'(c) = W(c) + Dz, au moins 0, au plus $hard ou W(c) s il est deja au-dessus (une
@@ -19371,7 +19555,10 @@ function Get-WriteZoneSpec([string]$spec, $zones, [int]$hard = 0) {
         for ($c = [math]::Max(0, [int]$z.C0); $c -le [int]$z.C1; $c++) {
             $w = $v[$c]
             if ($w -le 0) { continue }
-            $v[$c] = [int][math]::Max(0, [math]::Min($w + [int]$z.Dz, [math]::Max($hard, $w)))
+            # 12.13 : correction par cylindre d une tete entiere (DzMap, Get-WriteHeadZones ; cylindre absent : 0), sinon Dz
+            $d = [int]$z.Dz
+            if ($z.DzMap) { $d = 0; if ($z.DzMap.ContainsKey($c)) { $d = [int]$z.DzMap[$c] } }
+            $v[$c] = [int][math]::Max(0, [math]::Min($w + $d, [math]::Max($hard, $w)))
         }
     }
     return ((@($pre) + @(Build-CurveProfile $v)) -join ':')
@@ -19392,22 +19579,77 @@ function Find-WriteZones($rep) {
     # options avancees, Get-WriteZonePlan, 140), au moins 2 passes de reecriture (un repli reste possible), garde-fou
     # « plus de la moitie des pistes faibles » non declenche (Rep.Safety). Zones de Get-WriteZoneScan dont la correction
     # change le profil de leur tete (Get-RepHeadSpec, Get-WriteZoneSpec). Rend les zones une a une, rien sinon
-    if (-not $rep -or -not $rep.ZoneFix -or -not $rep.AsymExcess -or [int]$rep.Max -lt 2 -or $rep.Safety) { return }
+    # 12.13 : d abord les tetes entieres (Rep.HeadFix, Get-WriteHeadZones : facteur de la disquette non mesure), memes
+    # conditions ; les zones locales (Rep.ZoneFix) ne sont cherchees que sur une tete sans correction entiere
+    if (-not $rep -or -not $rep.AsymExcess -or [int]$rep.Max -lt 2 -or $rep.Safety) { return }
+    $hd = @{}
+    if ($rep.HeadFix) {
+        foreach ($z in @(Get-WriteHeadZones $rep)) {
+            $sp = Get-RepHeadSpec $rep ([int]$z.H)
+            if (-not $sp -or (Get-WriteZoneSpec $sp @($z) ([int]$rep.ZoneHard)) -ceq $sp) { continue }
+            $hd[[int]$z.H] = $true
+            $z
+        }
+    }
+    if (-not $rep.ZoneFix) { return }
     foreach ($z in @(Get-WriteZoneScan $rep)) {
+        if ($hd.ContainsKey([int]$z.H)) { continue }
         $sp = Get-RepHeadSpec $rep ([int]$z.H)
         if (-not $sp -or (Get-WriteZoneSpec $sp @($z) ([int]$rep.ZoneHard)) -ceq $sp) { continue }
         $z
     }
 }
 
-function Add-WriteZoneNote($rep) {
+function Set-WriteHeadApplied($rep, $z) {
+    # 12.13 : correction reellement ecrite d une tete entiere ($z, Get-WriteHeadZones), apres la borne de la courbe
+    # (Get-WriteZoneSpec) : difference par cylindre entre le profil de la tete (Rep.HeadPrecomp) et son profil d origine
+    # (Rep.HeadPrecompOrig). Dz : mediane sur les cylindres des pistes retenues (E0Map), diviseur de la reponse
+    # (Complete-WriteHeadZone) ; DzLo et DzHi : extremes sur les cylindres C0 a C1 (journal, Format-WriteHeadDz)
+    $h = [int]$z.H
+    $a = [string]$rep.HeadPrecompOrig[$h]; $b = [string]$rep.HeadPrecomp[$h]
+    $dv = New-Object System.Collections.Generic.List[double]
+    if ($z.E0Map) { foreach ($k in @($z.E0Map.Keys)) { $c = [int](@(([string]$k) -split '\.')[0]); $dv.Add([double]((Get-SpecValue $b $c) - (Get-SpecValue $a $c))) } }
+    $z.Dz = $(if ($dv.Count -gt 0) { [int][math]::Round([double](Get-Median $dv.ToArray())) } else { 0 })
+    $lo = 0; $hi = 0; $first = $true
+    for ($c = [int]$z.C0; $c -le [int]$z.C1; $c++) {
+        $d = [int]((Get-SpecValue $b $c) - (Get-SpecValue $a $c))
+        if ($first) { $lo = $d; $hi = $d; $first = $false } else { if ($d -lt $lo) { $lo = $d }; if ($d -gt $hi) { $hi = $d } }
+    }
+    $z.DzLo = $lo; $z.DzHi = $hi
+}
+
+function Format-WriteHeadDz($z) {
+    # 12.13 : « +37 ns » ou « +20 à +60 ns » : correction ecrite d une tete entiere (Set-WriteHeadApplied), pour le journal
+    $lo = '{0:+0;-0;0}' -f [int]$z.DzLo; $hi = '{0:+0;-0;0}' -f [int]$z.DzHi
+    if ([int]$z.DzLo -eq [int]$z.DzHi) { return ((T '{0} ns') -f $lo) }
+    return ((T '{0} à {1} ns') -f $lo, $hi)
+}
+
+function Get-RepPassWhat($rep) {
+    # 12.13 : ce que reecrit la passe en cours du controle, quand elle ne reecrit pas que des pistes faibles : « pistes
+    # faibles, correction de l'écart à l'attendu, correction reprise », d apres Rep.PassWeak (pistes faibles et pistes du
+    # critere renforce de la passe), Rep.PassFix (pistes reecrites avec une correction : zones, tete entiere) et
+    # Rep.PassBack (pistes dont la correction est reprise), poses par Invoke-WriteCheckAnalysis, Start-WriteZonePass et
+    # Complete-WriteZonePass. '' pour une passe de pistes faibles seules : libelles de toujours
+    if (-not $rep) { return '' }
+    $nf = @(@($rep.PassFix) | Where-Object { $_ }).Count; $nb = @(@($rep.PassBack) | Where-Object { $_ }).Count
+    if ($nf -eq 0 -and $nb -eq 0) { return '' }
+    $p = @()
+    if ([int]$rep.PassWeak -gt 0) { $p += (T 'pistes faibles') }
+    if ($nf -gt 0) { $p += (T "correction de l'écart à l'attendu") }
+    if ($nb -gt 0) { $p += (T 'correction reprise') }
+    return ($p -join (T ', '))
+}
+
+function Add-WriteZoneNote($rep, [int[]]$skipHeads = @()) {
     # 12.12 : controle complet d une ecriture pour un lecteur cible avec asymetrie attendue (Rep.AsymExcess), correction
     # par zones non demandee (Rep.ZoneFix faux : case decochee, defaut de la 12.12, ou conditions de Get-WriteZonePlan non
     # reunies), garde-fou non declenche : les zones de Get-WriteZoneScan sont citees au journal, une ligne, sans rien
     # changer (ni profil, ni piste a reecrire, ni Rep.Zones : la relecture par le lecteur cible compte tous les cylindres,
     # Get-TargetWriteZoneCyls, 172). Rend le nombre de zones citees
+    # 12.13 : $skipHeads, tetes corrigees en entier a cette passe (Get-WriteHeadZones) : leurs zones ne sont pas citees
     if (-not $rep -or $rep.ZoneFix -or -not $rep.AsymExcess -or $rep.Safety) { return 0 }
-    $zs = @(Get-WriteZoneScan $rep)
+    $zs = @(Get-WriteZoneScan $rep | Where-Object { $skipHeads -notcontains [int]$_.H })
     if ($zs.Count -eq 0) { return 0 }
     $it = @(foreach ($z in $zs) { (T '{0} : écart médian {1} ns') -f (Format-WriteZone $z), (Format-UiNum ([double]$z.E0) '+0.0;-0.0;0.0') })
     Append-Log ((T "Contrôle après écriture : {0} zone(s) écartée(s) de l'attendu à la relecture par le lecteur {1} ({2}), non corrigée(s) : seule une relecture par le lecteur {3} dit ce qu'il lira.") -f "$($zs.Count)", "$($rep.TargetSrc)", ($it -join (T ' ; ')), "$($rep.Target)")
@@ -19449,11 +19691,23 @@ function Start-WriteZonePass($rep, $zs) {
         foreach ($k in $z.Tracks) { if (-not $all.Contains([string]$k)) { $all.Add([string]$k) } }
     }
     $rep.Zones = @($zs); $rep.ZonePass = $true
-    $it = @(foreach ($z in $zs) { (T '{0} : écart médian {1} ns, correction {2} ns') -f (Format-WriteZone $z), (Format-UiNum ([double]$z.E0) '+0.0;-0.0;0.0'), ('{0:+0;-0;0}' -f [int]$z.Dz) })
-    Append-Log ((T "Contrôle après écriture : {0} zone(s) écartée(s) de l'attendu à la relecture par le lecteur {1} ({2}). Leurs {3} piste(s) sont réécrites à la passe {4}/{5} avec la précompensation décalée sur ces cylindres, puis relues ; une zone qui ne se rapproche pas de l'attendu reprend sa courbe d'origine.") -f "$(@($zs).Count)", "$($rep.TargetSrc)", ($it -join (T ' ; ')), "$($all.Count)", "$($rep.Round)", "$($rep.Max)")
-    # 12.11 (version finale) : conseil par tete dont les zones couvrent presque tous les cylindres ecrits, a la suite de la
-    # ligne des zones (Get-WriteZoneHeadAdvice) ; texte seulement
-    foreach ($l in @(Get-WriteZoneHeadAdvice $rep $zs)) { Append-Log $l }
+    # 12.13 : pistes de la passe reecrites avec une correction (libelles de la passe, Get-RepPassWhat)
+    $rep.PassFix = @($all); $rep.PassBack = @()
+    # 12.13 : tetes entieres (Get-WriteHeadZones) : correction reellement ecrite (Set-WriteHeadApplied) et une ligne de
+    # journal par tete ; la ligne des zones et son conseil ne portent que sur les zones locales
+    $hzs = @($zs | Where-Object { $_.Head }); $lzs = @($zs | Where-Object { -not $_.Head })
+    foreach ($z in $hzs) {
+        Set-WriteHeadApplied $rep $z
+        Append-Log ((T "Contrôle après écriture : tête {0} écartée de l'attendu sur toute sa surface à la relecture par le lecteur {1} (écart médian {2} ns sur {3} piste(s) saine(s)) ; le facteur de la disquette de cette tête n'a pas été mesuré sur la disquette. Ses {4} piste(s) sont réécrites à la passe {5}/{6} avec la précompensation corrigée de {7}, puis relues ; si la disquette ne répond pas à la correction, la tête reprend sa courbe d'origine.") -f "$($z.H)", "$($rep.TargetSrc)", (Format-UiNum ([double]$z.E0) '+0.0;-0.0;0.0'), "$([int]$z.N)", "$(@($z.Tracks).Count)", "$($rep.Round)", "$($rep.Max)", (Format-WriteHeadDz $z))
+    }
+    if ($lzs.Count -gt 0) {
+        $nl = @($lzs | ForEach-Object { @($_.Tracks) } | Select-Object -Unique).Count
+        $it = @(foreach ($z in $lzs) { (T '{0} : écart médian {1} ns, correction {2} ns') -f (Format-WriteZone $z), (Format-UiNum ([double]$z.E0) '+0.0;-0.0;0.0'), ('{0:+0;-0;0}' -f [int]$z.Dz) })
+        Append-Log ((T "Contrôle après écriture : {0} zone(s) écartée(s) de l'attendu à la relecture par le lecteur {1} ({2}). Leurs {3} piste(s) sont réécrites à la passe {4}/{5} avec la précompensation décalée sur ces cylindres, puis relues ; une zone qui ne se rapproche pas de l'attendu reprend sa courbe d'origine.") -f "$($lzs.Count)", "$($rep.TargetSrc)", ($it -join (T ' ; ')), "$nl", "$($rep.Round)", "$($rep.Max)")
+        # 12.11 (version finale) : conseil par tete dont les zones couvrent presque tous les cylindres ecrits, a la suite de la
+        # ligne des zones (Get-WriteZoneHeadAdvice) ; texte seulement
+        foreach ($l in @(Get-WriteZoneHeadAdvice $rep $lzs)) { Append-Log $l }
+    }
     return @($all)
 }
 
@@ -19519,10 +19773,21 @@ function Complete-WriteZonePass($rep, $weak) {
     # effet de la correction (banc : relecture identique sur les pistes de E0, zone pourtant gardee) ; une piste devenue
     # faible sort des deux medianes. E0 (detection) reste celui de la ligne des zones, du sens du critere et du conseil
     # (Get-WriteZoneHeadAdvice) ; journal : E0P et, s il differe de E0, le nombre de pistes appariees
+    # 12.13 : tete entiere (Head, Get-WriteHeadZones) jugee par Complete-WriteHeadZone, a la passe 1 puis, apres une
+    # seconde etape, a la passe 2 : 'keep' (gardee), 'back' (reprise : pistes reecrites a la passe suivante) ou 'more'
+    # (seconde etape : zone encore 'pending', pistes reecrites avec la correction ajustee). Rep.ZonePass reste vrai tant
+    # qu une zone attend son jugement ; Rep.PassFix et Rep.PassBack : pistes de la passe suivante reecrites avec une
+    # correction, ou dont la correction est reprise (libelles de la passe, Get-RepPassWhat)
     $back = New-Object System.Collections.Generic.List[string]
+    $fixK = New-Object System.Collections.Generic.List[string]
     $nMin = [int]$script:WriteZoneMinTracks
     foreach ($z in @($rep.Zones)) {
         if ([string]$z.State -ne 'pending') { continue }
+        if ($z.Head) {
+            $hr = [string](Complete-WriteHeadZone $rep $z)
+            if ($hr -cne 'keep') { foreach ($k in @($z.Tracks)) { if (-not $back.Contains([string]$k)) { $back.Add([string]$k) }; if ($hr -ceq 'more' -and -not $fixK.Contains([string]$k)) { $fixK.Add([string]$k) } } }
+            continue
+        }
         $v0 = New-Object System.Collections.Generic.List[double]; $v1 = New-Object System.Collections.Generic.List[double]
         if ($z.E0Map) { foreach ($k in @($z.E0Map.Keys)) { $e = Get-WriteZoneGap $rep ([string]$k); if ($null -ne $e) { $v0.Add([double]$z.E0Map[$k]); $v1.Add([double]$e) } } }
         $np = $v1.Count; $z.NP = $np
@@ -19544,10 +19809,12 @@ function Complete-WriteZonePass($rep, $weak) {
         }
         if (-not $ok) { foreach ($k in @($z.Tracks)) { if (-not $back.Contains([string]$k)) { $back.Add([string]$k) } } }
     }
-    $rep.ZonePass = $false
+    $rep.ZonePass = (@(@($rep.Zones) | Where-Object { $_ -and [string]$_.State -eq 'pending' }).Count -gt 0)
+    $rep.PassFix = @($fixK); $rep.PassBack = @($back | Where-Object { -not $fixK.Contains([string]$_) })
     if ($rep.HeadPrecompOrig) {
         foreach ($h in 0, 1) {
-            $hz = @(@($rep.Zones) | Where-Object { [int]$_.H -eq $h -and [string]$_.State -eq 'ok' })
+            # 12.13 : zones gardees, et tete entiere en seconde etape ('pending' : sa correction ajustee, DzMap)
+            $hz = @(@($rep.Zones) | Where-Object { [int]$_.H -eq $h -and ([string]$_.State -eq 'ok' -or [string]$_.State -eq 'pending') })
             $rep.HeadPrecomp[$h] = $(if ($hz.Count -gt 0) { Get-WriteZoneSpec ([string]$rep.HeadPrecompOrig[$h]) $hz ([int]$rep.ZoneHard) } else { $rep.HeadPrecompOrig[$h] })
         }
     }
@@ -19556,10 +19823,121 @@ function Complete-WriteZonePass($rep, $weak) {
     return ,$next
 }
 
+function Complete-WriteHeadZone($rep, $z) {
+    # 12.13 : jugement d une tete entiere corrigee ($z, Get-WriteHeadZones) sur la relecture par le lecteur qui ecrit
+    # (Complete-WriteZonePass), pistes appariees : celles de E0Map encore SAINES a la relecture (Get-WriteZoneGap), NP,
+    # medianes de leur ecart avant et apres. Constantes et essais : 040. Rend 'keep', 'back' ou 'more'.
+    # Etape 1 (Step 1, passe 1) : E0P avant, E1 apres ; reponse Resp = (E0P - E1) x signe(E0) / |Dz| (Dz : correction
+    # reellement ecrite, Set-WriteHeadApplied). Moins de WriteZoneMinTracks pistes appariees, ou reponse sous
+    # WriteHeadRespMin (la disquette ne reagit pas) : reprise ('back', State 'back', courbe d origine). Sinon gardee ; si
+    # |E1| atteint encore WriteHeadMoreNs ns (ecart restant, ou attendu depasse) et que deux passes restent (Rep.Round + 2
+    # <= Rep.Max : la seconde etape, puis son repli), seconde etape ('more') : DzMap multipliee par E0P / (E0P - E1)
+    # (extrapolation lineaire vers un ecart nul, WriteHeadMaxMult au plus, WriteHeadCapNs ns au plus par cylindre), DzMap1
+    # garde la premiere, E0Map devient l ecart des pistes appariees a cette relecture, State reste 'pending', Step 2 ;
+    # sans changement du profil (borne de la courbe), pas de seconde etape. Sans seconde etape : attendu depasse de plus
+    # de WriteZoneMinNs ns : reprise ; sinon gardee ('keep', State 'ok').
+    # Etape 2 (passe suivante) : E2 apres ; gardee si |E2| < |E1| des memes pistes et pas plus de WriteZoneMinNs ns de
+    # l autre cote ; sinon retour a la premiere correction (State 'ok', Step 1, DzMap1), ou a la courbe d origine si la
+    # premiere depassait l attendu de plus de WriteZoneMinNs ns (State 'back') : 'back' dans les deux cas, pistes
+    # reecrites a la passe suivante. EEnd : ecart median des pistes appariees sous la correction gardee ($null : reprise).
+    # Une ligne de journal par jugement
+    $nMin = [int]$script:WriteZoneMinTracks; $h = [int]$z.H; $lim = [double]$script:WriteZoneMinNs
+    $v0 = New-Object System.Collections.Generic.List[double]; $v1 = New-Object System.Collections.Generic.List[double]; $m1 = @{}
+    if ($z.E0Map) { foreach ($k in @($z.E0Map.Keys)) { $e = Get-WriteZoneGap $rep ([string]$k); if ($null -ne $e) { $v0.Add([double]$z.E0Map[$k]); $v1.Add([double]$e); $m1[[string]$k] = [double]$e } } }
+    $np = $v1.Count; $z.NP = $np
+    $sg = [math]::Sign([double]$z.E0)
+    $ep = 0.0; $en = 0.0
+    if ($np -gt 0) { $ep = [double](Get-Median $v0.ToArray()); $en = [double](Get-Median $v1.ToArray()) }
+    $fmt = '+0.0;-0.0;0.0'; $src = "$($rep.TargetSrc)"; $dzT = Format-WriteHeadDz $z
+    $ept = Format-UiNum $ep $fmt; $ent = Format-UiNum $en $fmt
+    if ([int]$z.Step -ge 2) {
+        $z.E2 = $(if ($np -gt 0) { $en } else { $null })
+        if ($np -ge $nMin -and [math]::Abs($en) -lt [math]::Abs($ep) -and $en * $sg -ge -$lim) {
+            $z.State = 'ok'; $z.EEnd = $en
+            Append-Log ((T "Tête {0}, correction ajustée ({1}) : écart médian {2} ns avant, {3} ns après (relecture par le lecteur {4}) : correction gardée.") -f "$h", $dzT, $ept, $ent, $src)
+            return 'keep'
+        }
+        $why = $(if ($np -lt $nMin) { (T '{0} piste(s) saine(s) aux deux relectures, il en faut {1}') -f "$np", "$nMin" } else { (T 'écart médian {0} ns avant, {1} ns après (relecture par le lecteur {2}), sans nouveau rapprochement') -f $ept, $ent, $src })
+        if ($null -ne $z.E1 -and [double]$z.E1 * $sg -ge -$lim -and $z.DzMap1) {
+            $z.DzMap = $z.DzMap1; $z.Step = 1; $z.State = 'ok'; $z.EEnd = [double]$z.E1
+            $rep.HeadPrecomp[$h] = Get-WriteZoneSpec ([string]$rep.HeadPrecompOrig[$h]) @($z) ([int]$rep.ZoneHard)
+            Set-WriteHeadApplied $rep $z
+            Append-Log ((T "Tête {0}, correction ajustée ({1}) : {2} ; première correction ({3}) reprise, pistes réécrites à la passe suivante.") -f "$h", $dzT, $why, (Format-WriteHeadDz $z))
+        } else {
+            $z.State = 'back'; $z.EEnd = $null
+            Append-Log ((T "Tête {0}, correction ajustée ({1}) : {2} ; courbe d'origine reprise, pistes réécrites à la passe suivante.") -f "$h", $dzT, $why)
+        }
+        return 'back'
+    }
+    if ($np -gt 0) { $z.E0P = $ep; $z.E1 = $en }
+    if ($np -lt $nMin) {
+        $z.State = 'back'; $z.EEnd = $null
+        Append-Log ((T "Tête {0} écartée de l'attendu : écart médian {1} ns avant la correction de {2}, {3} piste(s) saine(s) aux deux relectures, il en faut {4} : correction reprise, courbe d'origine, pistes réécrites à la passe suivante.") -f "$h", (Format-UiNum ([double]$z.E0) $fmt), $dzT, "$np", "$nMin")
+        return 'back'
+    }
+    $gain = ($ep - $en) * $sg
+    $resp = 0.0; if ([math]::Abs([int]$z.Dz) -ge 1) { $resp = $gain / [math]::Abs([int]$z.Dz) }
+    $z.Resp = $resp
+    $rt = Format-UiNum $resp '0.00'
+    if ($resp -lt [double]$script:WriteHeadRespMin) {
+        $z.State = 'back'; $z.EEnd = $null
+        Append-Log ((T "Tête {0} écartée de l'attendu : écart médian {1} ns avant, {2} ns après la correction de {3} (relecture par le lecteur {4}) : la disquette ne répond pas assez à la correction (réponse {5}, il faut {6} au moins) ; correction reprise, courbe d'origine, pistes réécrites à la passe suivante.") -f "$h", $ept, $ent, $dzT, $src, $rt, (Format-UiNum ([double]$script:WriteHeadRespMin) '0.00'))
+        return 'back'
+    }
+    if ([math]::Abs($en) -ge [double]$script:WriteHeadMoreNs -and [int]$rep.Round + 2 -le [int]$rep.Max) {
+        $mult = [math]::Min([double]$script:WriteHeadMaxMult, $ep / ($ep - $en))
+        $cap = [double]$script:WriteHeadCapNs
+        $m2 = @{}
+        foreach ($c in @($z.DzMap.Keys)) { $m2[[int]$c] = [int][math]::Round([math]::Max(-$cap, [math]::Min($cap, $mult * [int]$z.DzMap[$c]))) }
+        $cur = [string]$rep.HeadPrecomp[$h]
+        $cand = @{ C0 = [int]$z.C0; C1 = [int]$z.C1; Dz = 0; DzMap = $m2 }
+        $nsp = [string](Get-WriteZoneSpec ([string]$rep.HeadPrecompOrig[$h]) @($cand) ([int]$rep.ZoneHard))
+        if ($nsp -cne $cur) {
+            $z.DzMap1 = $z.DzMap; $z.DzMap = $m2; $z.Step = 2; $z.Mult = $mult; $z.E0Map = $m1
+            $rep.HeadPrecomp[$h] = $nsp
+            Set-WriteHeadApplied $rep $z
+            Append-Log ((T "Tête {0} écartée de l'attendu : écart médian {1} ns avant, {2} ns après la correction de {3} (relecture par le lecteur {4}, réponse {5}) : correction gardée et ajustée ({6}) pour l'écart restant, pistes réécrites à la passe {7}/{8} puis relues.") -f "$h", $ept, $ent, $dzT, $src, $rt, (Format-WriteHeadDz $z), "$([int]$rep.Round + 1)", "$($rep.Max)")
+            return 'more'
+        }
+    }
+    if ($en * $sg -lt -$lim) {
+        $z.State = 'back'; $z.EEnd = $null
+        Append-Log ((T "Tête {0} écartée de l'attendu : écart médian {1} ns avant, {2} ns après la correction de {3} (relecture par le lecteur {4}) : l'attendu est dépassé ; correction reprise, courbe d'origine, pistes réécrites à la passe suivante.") -f "$h", $ept, $ent, $dzT, $src)
+        return 'back'
+    }
+    $z.State = 'ok'; $z.EEnd = $en
+    Append-Log ((T "Tête {0} écartée de l'attendu : écart médian {1} ns avant, {2} ns après la correction de {3} (relecture par le lecteur {4}, réponse {5}) : correction gardée.") -f "$h", $ept, $ent, $dzT, $src, $rt)
+    return 'keep'
+}
+
+function Get-WriteHeadFixText($rep) {
+    # 12.13 : tetes entieres corrigees du controle (Rep.Zones, Head) : @{ Verdict ; Card }, suites du verdict
+    # (Complete-WriteCheck) et de la ligne de l asymetrie attendue de la carte (Show-WriteCheckTable), '' sans tete
+    # entiere. Gardee (State 'ok') : ecart median des pistes appariees avant (E0P) et sous la correction gardee (EEnd) ;
+    # reprise ('back') : ecart median a la detection ; non jugee ('pending' : passe interrompue par une erreur de gw)
+    $r = @{ Verdict = ''; Card = '' }
+    if (-not $rep) { return $r }
+    $fmt = '+0.0;-0.0;0.0'
+    foreach ($z in @(@($rep.Zones) | Where-Object { $_ -and $_.Head } | Sort-Object -Property @{ Expression = { [int]$_.H } })) {
+        $st = [string]$z.State
+        if ($st -eq 'ok' -and $null -ne $z.EEnd) {
+            $r.Verdict += (T " ; tête {0} écartée de l'attendu, corrigée : écart médian de {1} à {2} ns") -f "$($z.H)", (Format-UiNum ([double]$z.E0P) $fmt), (Format-UiNum ([double]$z.EEnd) $fmt)
+            $r.Card += (T ' ; tête {0} corrigée') -f "$($z.H)"
+        } elseif ($st -eq 'pending') {
+            $r.Verdict += (T " ; tête {0} écartée de l'attendu : correction non jugée, ses pistes ont pu être réécrites avec la correction") -f "$($z.H)"
+            $r.Card += (T ' ; tête {0} : correction non jugée') -f "$($z.H)"
+        } else {
+            $r.Verdict += (T " ; tête {0} écartée de l'attendu (écart médian {1} ns) : correction non gardée, courbe d'origine") -f "$($z.H)", (Format-UiNum ([double]$z.E0) $fmt)
+            $r.Card += (T ' ; tête {0} non corrigée') -f "$($z.H)"
+        }
+    }
+    return $r
+}
+
 function Get-WriteZoneCount($rep) {
     # 12.11 rc7 (R16) : zones du controle (Rep.Zones) : N, Ok (correction gardee), Pend (non jugees : passe 1 interrompue
     # par une erreur de gw, avant ou apres la reecriture de leurs pistes avec la correction)
-    $zs = @(@($rep.Zones) | Where-Object { $_ })
+    $zs = @(@($rep.Zones) | Where-Object { $_ -and -not $_.Head })
     return @{ N = $zs.Count; Ok = @($zs | Where-Object { [string]$_.State -eq 'ok' }).Count; Pend = @($zs | Where-Object { [string]$_.State -eq 'pending' }).Count }
 }
 
@@ -19654,7 +20032,10 @@ function Show-WriteCheckTable($rep) {
     # Rendu de la rc8 : AsymLineCompact (ni le nom du lecteur cible ni « pour le lecteur cible ») suivie des zones, avant
     # AsymLineBare : le nombre de zones tient a la taille par defaut
     $zc = Get-WriteZoneCount $rep
-    if ($res.AsymLine -and $zc.N -gt 0) { $zt = (T ' ; zones corrigées : {0} sur {1}') -f "$($zc.Ok)", "$($zc.N)"; $res.AsymLineBare = $res.AsymLineShort; $res.AsymLineCompact = (Get-AsymExpLine $asum $asymFor -Compact) + $zt; $res.AsymLine += $zt; $res.AsymLineShort += $zt }
+    # 12.13 : tetes entieres corrigees a la suite (Get-WriteHeadFixText), avec ou sans zone locale
+    $zt = ''; if ($zc.N -gt 0) { $zt = (T ' ; zones corrigées : {0} sur {1}') -f "$($zc.Ok)", "$($zc.N)" }
+    $zt += [string](Get-WriteHeadFixText $rep).Card
+    if ($res.AsymLine -and $zt) { $res.AsymLineBare = $res.AsymLineShort; $res.AsymLineCompact = (Get-AsymExpLine $asum $asymFor -Compact) + $zt; $res.AsymLine += $zt; $res.AsymLineShort += $zt }
     if ($res.AsymText) { Append-Log ((T "Contrôle après écriture : {0}") -f $res.AsymText) }
     Set-QualityResult $res
 }
@@ -19719,6 +20100,7 @@ function Complete-WriteCheck([switch]$GwError) {
     $zc = Get-WriteZoneCount $rep
     if ($zc.Pend -gt 0) { $txt += ((T " ; zones écartées de l'attendu : {0} corrigée(s) sur {1}, {2} non jugée(s), leurs pistes ont pu être réécrites avec la correction") -f "$($zc.Ok)", "$($zc.N)", "$($zc.Pend)") }
     elseif ($zc.N -gt 0) { $txt += ((T " ; zones écartées de l'attendu corrigées : {0} sur {1}") -f "$($zc.Ok)", "$($zc.N)") }
+    $txt += [string](Get-WriteHeadFixText $rep).Verdict     # 12.13 : tetes entieres corrigees, reprises ou non jugees
     if ($rep.Target) { $txt += ((T " (relu par le lecteur {0}, pas par le lecteur cible {1})") -f "$($rep.TargetSrc)", "$($rep.Target)") }
     Append-Log $txt
     if ($stx.Note) { Append-Log $stx.Note }               # 12.12 rc8 : critere renforce satisfait, dit a part
@@ -41520,6 +41902,8 @@ $rowsSet += New-SetRow 'write' (T 'Passes de réécriture des pistes faibles') (
 $rowsSet += New-SetRow 'write' (T 'Préchauffer le lecteur avant une écriture lente') (T 'Le lecteur lit quelques minutes sans écrire avant la première écriture, pour écrire dans son état habituel.') 'chk' 'warmSlowWrite'
 $rowsSet += New-SetRow 'write' (T 'Durée du préchauffage, en minutes') (T 'Au plus ; 0 : aucun préchauffage. Réduit ou sauté quand le lecteur vient de servir. Vaut aussi avant une calibration complète.') 'num' 'warmMinutes'
 $rowsSet += New-SetRow 'write' (T "Corriger les zones écartées de l'attendu (lecteur cible)") (T "Écriture pour un lecteur cible : des cylindres voisins dont l'asymétrie relue s'écarte dans le même sens de l'attendu sont réécrits avec une précompensation corrigée.") 'chk' $chkWZones $false
+# 12.13 : correction d une tete entiere d une ecriture pour un lecteur cible (reglage targetHeadFix, 040 ; Get-WriteHeadZones, 170)
+$rowsSet += New-SetRow 'write' (T "Corriger une tête écartée de l'attendu (lecteur cible)") (T "Écriture pour un lecteur cible : quand le facteur de la disquette d'une tête n'a pas pu être mesuré et que toute cette tête est relue écartée de l'attendu, ses pistes sont réécrites avec une précompensation corrigée, gardée seulement si la relecture se rapproche de l'attendu.") 'chk' 'targetHeadFix'
 $rowsSet += New-SetRow 'write' (T "Ne pas faire vérifier l'écriture par gw") (T "Déconseillé : gw ne relit plus chaque piste après l'avoir écrite. Pour un essai seulement.") 'chk' $chkWNoVerify $false
 $rowsSet += New-SetRow 'measure' (T 'Mesurer la disquette avant une écriture lente') (T "Une mesure règle la précompensation pour la disquette insérée avant de l'écrire.") 'chk' 'levelBeforeWrite'
 $rowsSet += New-SetRow 'measure' (T 'Type de mesure') (T "Sur l'image à écrire : 40 cylindres de l'image écrits à trois niveaux, puis relus (environ 12 min). Au motif : mesure rapide ou complète de la disquette.") 'cmb' 'levelBeforeWriteMode'
