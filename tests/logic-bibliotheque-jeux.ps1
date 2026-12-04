@@ -28,7 +28,10 @@ $Wt = Get-TestRoot $Wt
 #  G17 (12.13, memoire) : textes des fiches partages par valeur ($script:LibStrPool : dossier, jeu de disquettes, champs
 #      communs de l analyse du nom), memes valeurs avec et sans la table (casse comprise), Pend pose a la creation de la
 #      fiche, table videe quand le dossier de la Bibliotheque change.
-# Aucun gw, aucune fenetre affichee, aucun bloc C# compile (l index rapide n est pas utilise).
+#  G18 (12.13, memoire, etape 2) : fiches compactes (GwRec, 030) : meme empreinte de la Bibliotheque d essai qu avec des
+#      tables, memes acces depuis PowerShell, textes toujours partages, repli sur les tables sans schema.
+# Aucun gw, aucune fenetre affichee ; aucun bloc C# compile avant G18, qui compile celui de la Bibliotheque (les classes
+# seules : l index rapide n est pas utilise).
 # Non couvert ici : l index rapide et sa recherche, le rendu a l ecran (controle hors depot, image par image), le temps
 # d analyse et la memoire d une grande bibliotheque (mesures hors depot).
 function Chk([string]$id, [bool]$ok, [string]$d) {
@@ -741,6 +744,108 @@ $script:LibRoot = $keepRoot
 Chk 'G17' ($notShared.Count -eq 0 -and $shareR -and $apart -and $sameV -and $pend -and $before -gt 0 -and $after -eq 0) "deux disquettes d un jeu : champs non partages [$($notShared -join ',')], dossier, jeu de disquettes et extension partages ($shareR), autre jeu a part ($apart) ; memes valeurs avec et sans la table, $($withP.Count) fiches et analyses ($sameV) ; Pend des la creation, 13 cles ($pend) ; table : $before texte(s), $after apres un changement de dossier"
 $script:LibRecCache = @{}
 Invoke-BjSearch '' $true
+
+'--- G18. memoire, etape 2 : fiches compactes, memes valeurs et memes acces que les tables (12.13)'
+# Empreinte de la Bibliotheque d essai : jeux, colonnes, puis chaque fiche cle par cle (valeur et type ; « Item », la ligne
+# de la liste : presence seule)
+function Get-BjDump2($h) {
+    return (@(@($h.Keys) | Sort-Object | ForEach-Object {
+        $bjV = $h[$_]
+        if ($_ -ceq 'Item') { $bjV = [bool]$bjV }
+        elseif ($null -eq $bjV) { $bjV = '<nul>' }
+        elseif ($bjV -is [array]) { $bjV = '@(' + ($bjV -join ',') + ')' }
+        elseif ($bjV -is [System.Collections.IDictionary]) { $bjV = '{' + (Get-BjDump2 $bjV) + '}' }
+        else { $bjV = "$($bjV.GetType().Name):$bjV" }
+        "$_=$bjV" }) -join ';')
+}
+function Get-BjLibPrint {
+    $script:LibRecCache = @{}; $script:LibStrPool.Clear()
+    Invoke-BjSearch '' $true
+    Invoke-BjWork
+    $bjO = New-Object System.Collections.Generic.List[string]
+    foreach ($bjG in $script:LibGames) {
+        $bjS = Get-LibGameSummary $bjG
+        $bjO.Add("JEU $($bjG.Title) | $($bjS.Disks) | $($bjS.Fmt) | $($bjS.Langs) | $($bjS.State) | $($bjS.Images) | $($bjG.Recs.Count)")
+        foreach ($bjR in $bjG.Recs) { $bjO.Add('  ' + (Get-BjDump2 $bjR)) }
+    }
+    return ($bjO -join "`n")
+}
+$bjPrint0 = Get-BjLibPrint
+$bjTab0 = ($script:LibGames[0].Recs[0] -is [hashtable] -and $script:LibGames[0].Recs[0].Info -is [hashtable] -and $null -eq $script:LibRecSchema)
+# Bloc C# de la Bibliotheque (030) et schemas (040), tels qu ils sont dans les modules, par un fichier de travail
+$bjTk = $null; $bjEr = $null
+$bj030 = [System.Management.Automation.Language.Parser]::ParseFile((Get-BjMod '030'), [ref]$bjTk, [ref]$bjEr)
+$bjAdd = @($bj030.FindAll({ param($x) $x -is [System.Management.Automation.Language.CommandAst] -and $x.GetCommandName() -eq 'Add-Type' -and $x.Extent.Text -like '*class FastIndex*' }, $true))
+$bjSch = @(Get-BjStatements '040' | Where-Object { $_ -match '^if \(\$script:FastIndexOk\) \{' -and $_ -match 'LibRecSchema' })
+if ($bjAdd.Count -ne 1 -or $bjSch.Count -ne 1) { throw "bloc C# de la Bibliotheque : $($bjAdd.Count) ; instruction des schemas : $($bjSch.Count)" }
+$bjGen = Join-Path $here 'gen-bj-fiches.ps1'
+[System.IO.File]::WriteAllText($bjGen, ($bjAdd[0].Extent.Text + "`r`n" + $bjSch[0] + "`r`n"), (New-Object System.Text.UTF8Encoding($true)))
+$script:FastIndexOk = $true
+. $bjGen
+$script:FastIndexOk = $false
+Remove-Item -LiteralPath $bjGen -Force
+$bjPrint1 = Get-BjLibPrint
+$bjR0 = $script:LibGames[0].Recs[0]
+$bjN0 = @($bjPrint0 -split "`n").Count
+Chk 'G18a' ($bjTab0 -and $null -ne $script:LibRecSchema -and $null -ne $script:LibInfoSchema -and $bjR0 -is [GwRec] -and $bjR0.Info -is [GwRec] -and $bjPrint1 -ceq $bjPrint0 -and $bjN0 -gt 30 -and $script:LibRecSchema.Names.Length -eq 13 -and $script:LibInfoSchema.Names.Length -eq 29) "Bibliotheque d essai : $bjN0 lignes d empreinte (jeux, colonnes, fiches cle par cle, valeurs et types) identiques avec des tables et avec des fiches compactes ($($bjPrint1 -ceq $bjPrint0)) ; fiche et analyse du nom compactes ; schemas de 13 et 29 cles"
+
+# G18b : une fiche compacte se lit et s ecrit comme une table
+$bjS3 = [GwSchema]::new([string[]]@('Un', 'Deux', 'Trois'))
+$bjF = [GwRec]::From($bjS3, @{ Un = 1; Deux = 'b'; Autre = @(1, 2) })
+$bjB = [ordered]@{}
+$bjB['lecture par point et par indice, casse indifferente'] = ($bjF.Un -eq 1 -and $bjF['Deux'] -ceq 'b' -and $bjF.deux -ceq 'b' -and $bjF['UN'] -eq 1 -and $bjF.Un -is [int])
+$bjB['cle du schema non posee : nulle et non comptee'] = ($null -eq $bjF.Trois -and -not $bjF.ContainsKey('Trois') -and $bjF.Count -eq 3)
+$bjB['cle hors du schema gardee'] = ($bjF.ContainsKey('Autre') -and @($bjF.Autre).Count -eq 2 -and $bjF.Autre[1] -eq 2 -and $bjF.Contains('autre'))
+$bjB['cle inconnue : nulle'] = ($null -eq $bjF.Inconnue -and $null -eq $bjF['Inconnue'] -and -not $bjF.ContainsKey('Inconnue') -and -not $bjF.Contains('Inconnue'))
+$bjF.Trois = $null; $bjF.Nouveau = 'n'; $bjF['Un'] = 10
+$bjB['ecriture : cle du schema posee a nul comptee, cle ajoutee apres coup, valeur remplacee'] = ($bjF.ContainsKey('Trois') -and $null -eq $bjF.Trois -and $bjF.Nouveau -ceq 'n' -and $bjF.Un -eq 10 -and $bjF.Count -eq 5)
+$bjB['cles : celles du schema dans son ordre, puis les autres'] = ((@($bjF.Keys | Select-Object -First 3) -join ',') -ceq 'Un,Deux,Trois' -and (@($bjF.Keys | Sort-Object) -join ',') -ceq 'Autre,Deux,Nouveau,Trois,Un' -and @($bjF.Values).Count -eq 5 -and @($bjF.GetEnumerator() | ForEach-Object { $_.Key }).Count -eq 5)
+$bjC = $bjF.Clone(); $bjC.Un = 99; $bjC.Nouveau = 'z'; $bjC.Encore = 1
+$bjB['copie independante'] = ($bjC -is [GwRec] -and $bjF.Un -eq 10 -and $bjF.Nouveau -ceq 'n' -and -not $bjF.ContainsKey('Encore') -and $bjC.Un -eq 99 -and $bjC.Count -eq 6 -and $bjC.Deux -ceq 'b' -and $null -eq $bjC.Trois -and $bjC.ContainsKey('Trois') -and $bjC.Autre[1] -eq 2)
+$bjF.Remove('Deux'); $bjF.Remove('Autre'); $bjF.Remove('Absente')
+$bjB['retrait'] = (-not $bjF.ContainsKey('Deux') -and $null -eq $bjF.Deux -and -not $bjF.ContainsKey('Autre') -and $bjF.Count -eq 3)
+$bjN = 0; foreach ($bjX in $bjF) { $bjN++ }
+$bjB['un seul objet pour foreach, le pipeline et @()'] = ($bjN -eq 1 -and @($bjF).Count -eq 1 -and @($bjF | ForEach-Object { $_ }).Count -eq 1 -and [object]::ReferenceEquals(@($bjF | ForEach-Object { $_ })[0], $bjF))
+$bjB['vraie meme vide, dictionnaire sans etre une Hashtable'] = ([bool]$bjF -and [bool]([GwRec]::new($bjS3)) -and $bjF -is [System.Collections.IDictionary] -and $bjF -isnot [hashtable])
+$bjJ = ConvertTo-Json $bjF -Compress
+$bjB['ConvertTo-Json : ses cles'] = ($bjJ -match '"Un":10' -and $bjJ -match '"Nouveau":"n"' -and $bjJ -match '"Trois":null')
+$bjErrs = @()
+foreach ($bjT in @({ [GwSchema]::new([string[]]@()) }, { [GwSchema]::new([string[]]@(1..33 | ForEach-Object { "k$_" })) }, { [GwSchema]::new([string[]]@('a', 'A')) }, { [GwRec]::new($null) }, { $bjF.Add('Un', 2) })) { try { [void](& $bjT); $bjErrs += 'accepte' } catch { $bjErrs += 'refuse' } }
+$bjF.Add('Plus', 7); $bjS32 = [GwSchema]::new([string[]]@(1..32 | ForEach-Object { "k$_" })); $bjF32 = [GwRec]::new($bjS32); $bjF32.k32 = 'fin'; $bjF32.k1 = 'debut'
+$bjB['refus : schema vide, de 33 cles, cles en double, schema absent, Add d une cle presente ; 32 cles admises'] = (($bjErrs -join ',') -ceq 'refuse,refuse,refuse,refuse,refuse' -and $bjF.Plus -eq 7 -and $bjF32.k32 -ceq 'fin' -and $bjF32.k1 -ceq 'debut' -and $bjF32.Count -eq 2 -and -not $bjF32.ContainsKey('k31'))
+$bjF.Clear()
+$bjB['Clear'] = ($bjF.Count -eq 0 -and $null -eq $bjF.Un -and @($bjF.Keys).Count -eq 0)
+# textes partages a la creation : texte deja connu, la fiche prend l exemplaire de la table ; sinon la table prend le sien
+$bjPool = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
+$bjT1a = [string]::new([char[]]'texte'); $bjT1b = [string]::new([char[]]'texte'); $bjT2 = [string]::new([char[]]'Texte'); $bjT3 = [string]::new([char[]]'libre')
+$bjPk = [string[]]@('Un', 'Deux', 'Absente')
+$bjP1 = [GwRec]::From($bjS3, @{ Un = $bjT1a; Deux = ''; Trois = $bjT3 }, $bjPool, $bjPk)
+$bjP2 = [GwRec]::From($bjS3, @{ Un = $bjT1b; Deux = 12; Trois = [string]::new([char[]]'libre') }, $bjPool, $bjPk)
+$bjP3 = [GwRec]::From($bjS3, @{ Un = $bjT2 }, $bjPool, $bjPk)
+$bjP4 = [GwRec]::From($bjS3, @{ Un = [string]::new([char[]]'texte') }, $null, $bjPk)
+$bjP5 = [GwRec]::From($bjS3, @{ Un = [string]::new([char[]]'texte') }, $bjPool, $null)
+$bjB['textes partages a la creation : par valeur, casse comprise, pour les seules cles nommees ; texte vide, valeur d un autre type, cle absente, table ou cles non donnees : rien'] = (
+    -not [object]::ReferenceEquals($bjT1a, $bjT1b) -and [object]::ReferenceEquals($bjP1.Un, $bjT1a) -and [object]::ReferenceEquals($bjP2.Un, $bjT1a) -and [object]::ReferenceEquals($bjP3.Un, $bjT2) -and
+    -not [object]::ReferenceEquals($bjP1.Trois, $bjP2.Trois) -and $bjP2.Trois -ceq 'libre' -and $bjP1.Deux -ceq '' -and $bjP2.Deux -eq 12 -and $bjP2.Deux -is [int] -and $bjPool.Count -eq 2 -and
+    -not $bjP1.ContainsKey('Absente') -and $bjP1.Count -eq 3 -and -not [object]::ReferenceEquals($bjP4.Un, $bjT1a) -and -not [object]::ReferenceEquals($bjP5.Un, $bjT1a) -and $bjP4.Un -ceq 'texte' -and $bjP5.Un -ceq 'texte')
+$bjBBad = @($bjB.Keys | Where-Object { -not $bjB[$_] })
+Chk 'G18b' ($bjBBad.Count -eq 0) "fiche compacte : $(@($bjB.Keys) -join ' ; ') (en defaut : $(if ($bjBBad.Count) { $bjBBad -join ' | ' } else { 'aucun' }))"
+
+# G18c : textes toujours partages entre les fiches (G17), Pend et le nombre de cles, fiche gardee en cache, cle ajoutee
+# apres coup ; sans schema (bloc C# non compile) : des tables, comme avant
+$script:LibRecCache = @{}; $script:LibStrPool.Clear()
+$bjA = Get-LibRecord 'Jeux\Course 3000 (1991)(Vitesse)(Disk 1 of 2).adf' 901120 'image'
+$bjB2 = Get-LibRecord 'Jeux\Course 3000 (1991)(Vitesse)(Disk 2 of 2).adf' 901120 'image'
+$bjNot = @($kShared | Where-Object { -not [object]::ReferenceEquals($bjA.Info[$_], $bjB2.Info[$_]) })
+$bjSame = [object]::ReferenceEquals((Get-LibRecord 'Jeux\Course 3000 (1991)(Vitesse)(Disk 1 of 2).adf' 901120 'image'), $bjA)
+$bjA.Essai = 5; $bjA.Info.Essai = 'x'; $bjA.StateText = 'vu'; $bjA.Pend = $true
+$bjC1 = ($bjA -is [GwRec] -and $bjNot.Count -eq 0 -and [object]::ReferenceEquals($bjA.RelDir, $bjB2.RelDir) -and [object]::ReferenceEquals($bjA.SetId, $bjB2.SetId) -and $bjSame -and $bjA.ContainsKey('Pend') -and $bjA.Pend -eq $true -and $bjB2.Pend -eq $false -and
+          $null -eq $bjB2.Item -and $null -eq $bjB2['Item'] -and $bjB2.ContainsKey('Item') -and $bjB2.Count -eq 13 -and $bjB2.Info.Count -eq 29 -and $bjA.Essai -eq 5 -and $bjA.Count -eq 14 -and $bjA.Info.Essai -ceq 'x' -and $bjA.StateText -ceq 'vu' -and $bjA.Size -is [long] -and $bjA.Info.Title -ceq 'Course 3000' -and (Get-LibDiskText $bjB2.Info) -ceq '2/2')
+$bjKeep = @($script:LibRecSchema, $script:LibInfoSchema); $script:LibRecSchema = $null; $script:LibInfoSchema = $null; $script:LibRecCache = @{}
+$bjT1 = Get-LibRecord 'Jeux\Course 3000 (1991)(Vitesse)(Disk 1 of 2).adf' 901120 'image'
+$script:LibRecSchema = $bjKeep[0]; $script:LibInfoSchema = $bjKeep[1]; $script:LibRecCache = @{}
+Chk 'G18c' ($bjC1 -and $bjT1 -is [hashtable] -and $bjT1.Info -is [hashtable]) "fiches compactes : champs non partages entre deux disquettes d un jeu [$($bjNot -join ',')], dossier et jeu de disquettes partages, fiche rendue par le cache ($bjSame), 13 et 29 cles, cle ajoutee apres coup admise ($bjC1) ; sans schema : des tables"
+$script:LibRecCache = @{}; $script:LibStrPool.Clear()
 
 Stop-LibWork
 Clear-LibGdi

@@ -655,6 +655,8 @@ function Get-LibRecord([string]$rel, [long]$size, [string]$kind) {
     }
     $r = @{ Rel = $rel; Path = $path; Name = $name; RelDir = $relDir; Size = $size; Kind = $kind; Ext = $info.Ext
             Fmt = (Get-LibFormatCode $info.Ext $kind); Info = $info; SetId = $setId; Item = $null; StateText = ''; Pend = $false }
+    # 12.13 (memoire, etape 2) : fiche compacte, memes cles et memes acces (GwRec, 030 ; schema de 040, absent : Hashtable)
+    if ($null -ne $script:LibRecSchema) { $r = [GwRec]::From($script:LibRecSchema, $r) }
     $script:LibRecCache[$rel] = $r
     return $r
 }

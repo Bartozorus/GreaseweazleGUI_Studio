@@ -220,8 +220,11 @@ function Get-LibNameInfo([string]$name, [string]$dirName = '') {
     # 12.13 (memoire de la Bibliotheque) : textes communs aux disquettes d un meme jeu, ou a beaucoup de fichiers, en un
     # seul exemplaire ($script:LibStrPool, 040 ; absente : chaque fiche garde les siens). Valeurs inchangees
     $sp = $script:LibStrPool
+    # 12.13 (memoire, etape 2) : analyse rangee dans une fiche compacte, memes cles et memes acces (GwRec, 030 ; schema
+    # de 040, absent : Hashtable) ; les textes y sont partages par la meme regle, en code natif
+    if ($null -ne $script:LibInfoSchema) { return [GwRec]::From($script:LibInfoSchema, $o, $sp, $script:LibInfoPoolKeys) }
     if ($null -ne $sp) {
-        foreach ($k in 'Title', 'Key', 'SortKey', 'SetKey', 'Variant', 'SetVariant', 'Prefix', 'Publisher', 'Date', 'Ext', 'FlagText') {
+        foreach ($k in $script:LibInfoPoolKeys) {
             $s = $o[$k]
             if ($s) { $t = $sp[$s]; if ($null -eq $t) { $sp[$s] = $s } else { $o[$k] = $t } }
         }

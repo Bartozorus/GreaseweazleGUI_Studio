@@ -55,6 +55,21 @@ $script:LibRecCache    = @{}               # fiches analysees, par chemin relati
 # editeur, date, extension...) gardes en un seul exemplaire, par valeur (Get-LibRecord, Get-LibNameInfo) ; table sensible
 # a la casse, videe avec le cache des fiches
 $script:LibStrPool     = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
+# 12.13 (memoire de la Bibliotheque, etape 2) : fiches (Get-LibRecord, 130) et analyses de noms (Get-LibNameInfo, 135)
+# rangees dans une fiche compacte (GwRec, 030) au lieu d une Hashtable : memes cles, memes valeurs, memes acces depuis
+# PowerShell, environ 1,4 ko de moins par fichier de la collection. Schemas : les cles de chaque genre de fiche ; $null
+# quand le bloc C# de la Bibliotheque n a pas pu etre compile : les fiches restent des Hashtable
+$script:LibRecSchema   = $null
+$script:LibInfoSchema  = $null
+# cles de l analyse d un nom dont le texte est partage ($script:LibStrPool) : celles de Get-LibNameInfo (135)
+$script:LibInfoPoolKeys = [string[]]@('Title', 'Key', 'SortKey', 'SetKey', 'Variant', 'SetVariant', 'Prefix', 'Publisher', 'Date', 'Ext', 'FlagText')
+if ($script:FastIndexOk) {
+    try {
+        $script:LibRecSchema  = [GwSchema]::new([string[]]@('Rel', 'Path', 'Name', 'RelDir', 'Size', 'Kind', 'Ext', 'Fmt', 'Info', 'SetId', 'Item', 'StateText', 'Pend'))
+        $script:LibInfoSchema = [GwSchema]::new([string[]]@('Title', 'Key', 'Version', 'Date', 'Publisher', 'Disk', 'DiskNo', 'DiskTot', 'DiskLetter', 'Label', 'Langs', 'LangList', 'LangDerived', 'Multi', 'Country',
+                                                            'Flags', 'FlagText', 'State', 'Modified', 'Variant', 'SetVariant', 'Sps', 'Source', 'Prefix', 'SetKey', 'Base', 'Ext', 'Rest', 'SortKey'))
+    } catch { $script:LibRecSchema = $null; $script:LibInfoSchema = $null }
+}
 $script:LibIpfCache    = @{}               # bloc INFO lu, par chemin et taille
 $script:LibSetCache    = @{}               # disquettes manquantes, par jeu (SetId)
 $script:LibSort        = @{ Col = -1; Desc = $false }

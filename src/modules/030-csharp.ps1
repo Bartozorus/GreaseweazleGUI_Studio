@@ -510,6 +510,107 @@ using System.Text;
 using System.Threading;
 using System.Collections.Generic;
 public class IdxEntry { public string Rel; public long Size; public string Kind; }
+// 12.13 (memoire de la Bibliotheque) : fiche compacte. Table a cles fixes (schema partage par toutes les fiches d un
+// meme genre) qui se lit et s ecrit depuis PowerShell comme une Hashtable ($f.Cle, $f['Cle'], ContainsKey, Keys, Count,
+// Remove, Clone) : les valeurs sont rangees dans un tableau, au rang de leur cle, sans les compartiments d une
+// Hashtable (888 octets pour 13 cles, 2 136 pour 29). Nom de cle : casse indifferente. Cle hors du schema : table
+// d appoint, creee au besoin. 32 cles au plus par schema (masque des cles presentes).
+public sealed class GwSchema {
+    public readonly string[] Names;
+    readonly Dictionary<string, int> idx;
+    public GwSchema(string[] names) {
+        if (names == null || names.Length == 0 || names.Length > 32) throw new ArgumentException("names");
+        Names = (string[])names.Clone();
+        idx = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < Names.Length; i++) idx.Add(Names[i], i);
+    }
+    public int Find(object key) { string s = key as string; int i; return (s != null && idx.TryGetValue(s, out i)) ? i : -1; }
+}
+public sealed class GwRec : System.Collections.IDictionary, ICloneable {
+    readonly GwSchema sc; readonly object[] v; uint mask; System.Collections.Hashtable extra;
+    public GwRec(GwSchema schema) {
+        if (schema == null) throw new ArgumentNullException("schema");
+        sc = schema; v = new object[schema.Names.Length];
+    }
+    // Fiche tiree d une table : cles du schema dans le tableau, les autres dans la table d appoint
+    public static GwRec From(GwSchema schema, System.Collections.IDictionary h) { return From(schema, h, null, null); }
+    // La meme, les textes non vides des cles poolKeys (cles du schema) gardes en un seul exemplaire dans pool, par
+    // valeur : texte deja connu, la fiche prend l exemplaire de la table ; sinon la table prend le sien
+    public static GwRec From(GwSchema schema, System.Collections.IDictionary h, System.Collections.Hashtable pool, string[] poolKeys) {
+        var r = new GwRec(schema);
+        if (h != null) foreach (System.Collections.DictionaryEntry e in h) r[e.Key] = e.Value;
+        if (pool != null && poolKeys != null) {
+            foreach (string k in poolKeys) {
+                int i = schema.Find(k);
+                if (i < 0 || (r.mask & (1u << i)) == 0) continue;
+                string s = r.v[i] as string;
+                if (s == null || s.Length == 0) continue;
+                object t = pool[s];
+                if (t == null) pool[s] = s; else r.v[i] = t;
+            }
+        }
+        return r;
+    }
+    public object this[object key] {
+        get {
+            int i = sc.Find(key);
+            if (i >= 0) return (mask & (1u << i)) != 0 ? v[i] : null;
+            return (extra == null || key == null) ? null : extra[key];
+        }
+        set {
+            int i = sc.Find(key);
+            if (i >= 0) { v[i] = value; mask |= 1u << i; return; }
+            if (key == null) throw new ArgumentNullException("key");
+            if (extra == null) extra = new System.Collections.Hashtable(StringComparer.CurrentCultureIgnoreCase);
+            extra[key] = value;
+        }
+    }
+    public bool Contains(object key) {
+        int i = sc.Find(key);
+        if (i >= 0) return (mask & (1u << i)) != 0;
+        return extra != null && key != null && extra.ContainsKey(key);
+    }
+    public bool ContainsKey(object key) { return Contains(key); }
+    public void Add(object key, object value) { if (Contains(key)) throw new ArgumentException("key"); this[key] = value; }
+    public void Remove(object key) {
+        int i = sc.Find(key);
+        if (i >= 0) { v[i] = null; mask &= ~(1u << i); return; }
+        if (extra != null && key != null) extra.Remove(key);
+    }
+    public void Clear() { Array.Clear(v, 0, v.Length); mask = 0; extra = null; }
+    public int Count { get { int n = 0; for (uint m = mask; m != 0; m &= m - 1) n++; return n + (extra == null ? 0 : extra.Count); } }
+    public bool IsFixedSize { get { return false; } }
+    public bool IsReadOnly { get { return false; } }
+    public bool IsSynchronized { get { return false; } }
+    public object SyncRoot { get { return this; } }
+    List<System.Collections.DictionaryEntry> Entries() {
+        var l = new List<System.Collections.DictionaryEntry>();
+        for (int i = 0; i < v.Length; i++) if ((mask & (1u << i)) != 0) l.Add(new System.Collections.DictionaryEntry(sc.Names[i], v[i]));
+        if (extra != null) foreach (System.Collections.DictionaryEntry e in extra) l.Add(e);
+        return l;
+    }
+    public System.Collections.ICollection Keys { get { var l = Entries(); var a = new object[l.Count]; for (int i = 0; i < a.Length; i++) a[i] = l[i].Key; return a; } }
+    public System.Collections.ICollection Values { get { var l = Entries(); var a = new object[l.Count]; for (int i = 0; i < a.Length; i++) a[i] = l[i].Value; return a; } }
+    public void CopyTo(Array array, int index) { foreach (System.Collections.DictionaryEntry e in Entries()) array.SetValue(e, index++); }
+    sealed class Walk : System.Collections.IDictionaryEnumerator {
+        readonly List<System.Collections.DictionaryEntry> l; int p = -1;
+        public Walk(List<System.Collections.DictionaryEntry> list) { l = list; }
+        public bool MoveNext() { return ++p < l.Count; }
+        public void Reset() { p = -1; }
+        public object Current { get { return l[p]; } }
+        public System.Collections.DictionaryEntry Entry { get { return l[p]; } }
+        public object Key { get { return l[p].Key; } }
+        public object Value { get { return l[p].Value; } }
+    }
+    public System.Collections.IDictionaryEnumerator GetEnumerator() { return new Walk(Entries()); }
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return new Walk(Entries()); }
+    public object Clone() {
+        var r = new GwRec(sc);
+        Array.Copy(v, r.v, v.Length); r.mask = mask;
+        if (extra != null) r.extra = (System.Collections.Hashtable)extra.Clone();
+        return r;
+    }
+}
 public static class FastIndex {
     static readonly object sync = new object();
     static List<IdxEntry> entries = new List<IdxEntry>();

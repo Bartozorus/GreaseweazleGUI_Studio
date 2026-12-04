@@ -4420,6 +4420,107 @@ using System.Text;
 using System.Threading;
 using System.Collections.Generic;
 public class IdxEntry { public string Rel; public long Size; public string Kind; }
+// 12.13 (memoire de la Bibliotheque) : fiche compacte. Table a cles fixes (schema partage par toutes les fiches d un
+// meme genre) qui se lit et s ecrit depuis PowerShell comme une Hashtable ($f.Cle, $f['Cle'], ContainsKey, Keys, Count,
+// Remove, Clone) : les valeurs sont rangees dans un tableau, au rang de leur cle, sans les compartiments d une
+// Hashtable (888 octets pour 13 cles, 2 136 pour 29). Nom de cle : casse indifferente. Cle hors du schema : table
+// d appoint, creee au besoin. 32 cles au plus par schema (masque des cles presentes).
+public sealed class GwSchema {
+    public readonly string[] Names;
+    readonly Dictionary<string, int> idx;
+    public GwSchema(string[] names) {
+        if (names == null || names.Length == 0 || names.Length > 32) throw new ArgumentException("names");
+        Names = (string[])names.Clone();
+        idx = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < Names.Length; i++) idx.Add(Names[i], i);
+    }
+    public int Find(object key) { string s = key as string; int i; return (s != null && idx.TryGetValue(s, out i)) ? i : -1; }
+}
+public sealed class GwRec : System.Collections.IDictionary, ICloneable {
+    readonly GwSchema sc; readonly object[] v; uint mask; System.Collections.Hashtable extra;
+    public GwRec(GwSchema schema) {
+        if (schema == null) throw new ArgumentNullException("schema");
+        sc = schema; v = new object[schema.Names.Length];
+    }
+    // Fiche tiree d une table : cles du schema dans le tableau, les autres dans la table d appoint
+    public static GwRec From(GwSchema schema, System.Collections.IDictionary h) { return From(schema, h, null, null); }
+    // La meme, les textes non vides des cles poolKeys (cles du schema) gardes en un seul exemplaire dans pool, par
+    // valeur : texte deja connu, la fiche prend l exemplaire de la table ; sinon la table prend le sien
+    public static GwRec From(GwSchema schema, System.Collections.IDictionary h, System.Collections.Hashtable pool, string[] poolKeys) {
+        var r = new GwRec(schema);
+        if (h != null) foreach (System.Collections.DictionaryEntry e in h) r[e.Key] = e.Value;
+        if (pool != null && poolKeys != null) {
+            foreach (string k in poolKeys) {
+                int i = schema.Find(k);
+                if (i < 0 || (r.mask & (1u << i)) == 0) continue;
+                string s = r.v[i] as string;
+                if (s == null || s.Length == 0) continue;
+                object t = pool[s];
+                if (t == null) pool[s] = s; else r.v[i] = t;
+            }
+        }
+        return r;
+    }
+    public object this[object key] {
+        get {
+            int i = sc.Find(key);
+            if (i >= 0) return (mask & (1u << i)) != 0 ? v[i] : null;
+            return (extra == null || key == null) ? null : extra[key];
+        }
+        set {
+            int i = sc.Find(key);
+            if (i >= 0) { v[i] = value; mask |= 1u << i; return; }
+            if (key == null) throw new ArgumentNullException("key");
+            if (extra == null) extra = new System.Collections.Hashtable(StringComparer.CurrentCultureIgnoreCase);
+            extra[key] = value;
+        }
+    }
+    public bool Contains(object key) {
+        int i = sc.Find(key);
+        if (i >= 0) return (mask & (1u << i)) != 0;
+        return extra != null && key != null && extra.ContainsKey(key);
+    }
+    public bool ContainsKey(object key) { return Contains(key); }
+    public void Add(object key, object value) { if (Contains(key)) throw new ArgumentException("key"); this[key] = value; }
+    public void Remove(object key) {
+        int i = sc.Find(key);
+        if (i >= 0) { v[i] = null; mask &= ~(1u << i); return; }
+        if (extra != null && key != null) extra.Remove(key);
+    }
+    public void Clear() { Array.Clear(v, 0, v.Length); mask = 0; extra = null; }
+    public int Count { get { int n = 0; for (uint m = mask; m != 0; m &= m - 1) n++; return n + (extra == null ? 0 : extra.Count); } }
+    public bool IsFixedSize { get { return false; } }
+    public bool IsReadOnly { get { return false; } }
+    public bool IsSynchronized { get { return false; } }
+    public object SyncRoot { get { return this; } }
+    List<System.Collections.DictionaryEntry> Entries() {
+        var l = new List<System.Collections.DictionaryEntry>();
+        for (int i = 0; i < v.Length; i++) if ((mask & (1u << i)) != 0) l.Add(new System.Collections.DictionaryEntry(sc.Names[i], v[i]));
+        if (extra != null) foreach (System.Collections.DictionaryEntry e in extra) l.Add(e);
+        return l;
+    }
+    public System.Collections.ICollection Keys { get { var l = Entries(); var a = new object[l.Count]; for (int i = 0; i < a.Length; i++) a[i] = l[i].Key; return a; } }
+    public System.Collections.ICollection Values { get { var l = Entries(); var a = new object[l.Count]; for (int i = 0; i < a.Length; i++) a[i] = l[i].Value; return a; } }
+    public void CopyTo(Array array, int index) { foreach (System.Collections.DictionaryEntry e in Entries()) array.SetValue(e, index++); }
+    sealed class Walk : System.Collections.IDictionaryEnumerator {
+        readonly List<System.Collections.DictionaryEntry> l; int p = -1;
+        public Walk(List<System.Collections.DictionaryEntry> list) { l = list; }
+        public bool MoveNext() { return ++p < l.Count; }
+        public void Reset() { p = -1; }
+        public object Current { get { return l[p]; } }
+        public System.Collections.DictionaryEntry Entry { get { return l[p]; } }
+        public object Key { get { return l[p].Key; } }
+        public object Value { get { return l[p].Value; } }
+    }
+    public System.Collections.IDictionaryEnumerator GetEnumerator() { return new Walk(Entries()); }
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return new Walk(Entries()); }
+    public object Clone() {
+        var r = new GwRec(sc);
+        Array.Copy(v, r.v, v.Length); r.mask = mask;
+        if (extra != null) r.extra = (System.Collections.Hashtable)extra.Clone();
+        return r;
+    }
+}
 public static class FastIndex {
     static readonly object sync = new object();
     static List<IdxEntry> entries = new List<IdxEntry>();
@@ -4590,6 +4691,21 @@ $script:LibRecCache    = @{}               # fiches analysees, par chemin relati
 # editeur, date, extension...) gardes en un seul exemplaire, par valeur (Get-LibRecord, Get-LibNameInfo) ; table sensible
 # a la casse, videe avec le cache des fiches
 $script:LibStrPool     = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
+# 12.13 (memoire de la Bibliotheque, etape 2) : fiches (Get-LibRecord, 130) et analyses de noms (Get-LibNameInfo, 135)
+# rangees dans une fiche compacte (GwRec, 030) au lieu d une Hashtable : memes cles, memes valeurs, memes acces depuis
+# PowerShell, environ 1,4 ko de moins par fichier de la collection. Schemas : les cles de chaque genre de fiche ; $null
+# quand le bloc C# de la Bibliotheque n a pas pu etre compile : les fiches restent des Hashtable
+$script:LibRecSchema   = $null
+$script:LibInfoSchema  = $null
+# cles de l analyse d un nom dont le texte est partage ($script:LibStrPool) : celles de Get-LibNameInfo (135)
+$script:LibInfoPoolKeys = [string[]]@('Title', 'Key', 'SortKey', 'SetKey', 'Variant', 'SetVariant', 'Prefix', 'Publisher', 'Date', 'Ext', 'FlagText')
+if ($script:FastIndexOk) {
+    try {
+        $script:LibRecSchema  = [GwSchema]::new([string[]]@('Rel', 'Path', 'Name', 'RelDir', 'Size', 'Kind', 'Ext', 'Fmt', 'Info', 'SetId', 'Item', 'StateText', 'Pend'))
+        $script:LibInfoSchema = [GwSchema]::new([string[]]@('Title', 'Key', 'Version', 'Date', 'Publisher', 'Disk', 'DiskNo', 'DiskTot', 'DiskLetter', 'Label', 'Langs', 'LangList', 'LangDerived', 'Multi', 'Country',
+                                                            'Flags', 'FlagText', 'State', 'Modified', 'Variant', 'SetVariant', 'Sps', 'Source', 'Prefix', 'SetKey', 'Base', 'Ext', 'Rest', 'SortKey'))
+    } catch { $script:LibRecSchema = $null; $script:LibInfoSchema = $null }
+}
 $script:LibIpfCache    = @{}               # bloc INFO lu, par chemin et taille
 $script:LibSetCache    = @{}               # disquettes manquantes, par jeu (SetId)
 $script:LibSort        = @{ Col = -1; Desc = $false }
@@ -10672,6 +10788,8 @@ function Get-LibRecord([string]$rel, [long]$size, [string]$kind) {
     }
     $r = @{ Rel = $rel; Path = $path; Name = $name; RelDir = $relDir; Size = $size; Kind = $kind; Ext = $info.Ext
             Fmt = (Get-LibFormatCode $info.Ext $kind); Info = $info; SetId = $setId; Item = $null; StateText = ''; Pend = $false }
+    # 12.13 (memoire, etape 2) : fiche compacte, memes cles et memes acces (GwRec, 030 ; schema de 040, absent : Hashtable)
+    if ($null -ne $script:LibRecSchema) { $r = [GwRec]::From($script:LibRecSchema, $r) }
     $script:LibRecCache[$rel] = $r
     return $r
 }
@@ -12913,8 +13031,11 @@ function Get-LibNameInfo([string]$name, [string]$dirName = '') {
     # 12.13 (memoire de la Bibliotheque) : textes communs aux disquettes d un meme jeu, ou a beaucoup de fichiers, en un
     # seul exemplaire ($script:LibStrPool, 040 ; absente : chaque fiche garde les siens). Valeurs inchangees
     $sp = $script:LibStrPool
+    # 12.13 (memoire, etape 2) : analyse rangee dans une fiche compacte, memes cles et memes acces (GwRec, 030 ; schema
+    # de 040, absent : Hashtable) ; les textes y sont partages par la meme regle, en code natif
+    if ($null -ne $script:LibInfoSchema) { return [GwRec]::From($script:LibInfoSchema, $o, $sp, $script:LibInfoPoolKeys) }
     if ($null -ne $sp) {
-        foreach ($k in 'Title', 'Key', 'SortKey', 'SetKey', 'Variant', 'SetVariant', 'Prefix', 'Publisher', 'Date', 'Ext', 'FlagText') {
+        foreach ($k in $script:LibInfoPoolKeys) {
             $s = $o[$k]
             if ($s) { $t = $sp[$s]; if ($null -eq $t) { $sp[$s] = $s } else { $o[$k] = $t } }
         }
