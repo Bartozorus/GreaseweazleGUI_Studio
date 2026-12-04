@@ -467,6 +467,9 @@ function Set-LibView([string]$v) {
         }
         # Etat et lectures a la demande : lignes refaites pour l affichage choisi (Get-LibGameItem)
         if ($was -ne $v) { foreach ($g in $script:LibGames) { $g.Item = $null }; if ($lvGames.IsHandleCreated) { $lvGames.Invalidate() } }
+        # 12.13 : le tri par colonne est propre a l affichage « Details » : ordre des titres en le quittant, tri a preparer
+        # de nouveau en y revenant
+        if ($was -ne $v -and $script:LibGameSort.Col -ge 0 -and ([bool]$script:LibGameSort.Applied -ne (Test-LibGameSortOn))) { Reset-LibGameSort; Update-LibGameList -Force }
     }
     $lvGames.Visible = $list; $treeLib.Visible = -not $list
     foreach ($c in @($cmbLibFmt, $cmbLibLang, $chkLibHideMod, $chkLibOrig)) { $c.Enabled = $list }
@@ -978,6 +981,103 @@ function Set-LibSort([int]$col) {
     if (-not $script:LibRendering -and $script:LibGameCur) { Show-LibGame $script:LibGameCur -Keep }
 }
 
+# 12.13 : tri de la liste des jeux par colonne (affichage « Details »). Les colonnes d un jeu ne sont calculees qu a
+# l affichage de sa ligne : pour trier, il faut celles de tous les jeux (environ 3 s pour 23 000 jeux). Elles sont donc
+# calculees par tranches (Step-LibGameSort : la premiere au clic, la suite au minuteur), et la liste n est triee qu a la
+# fin ; une liste courte l est aussitot. L etat trie est celui connu a ce moment : un etat lu ensuite dans un fichier ne
+# deplace pas sa ligne (prochain clic sur l en-tete).
+
+function Test-LibGameSortOn {
+    # Tri par colonne demande et applicable : affichage « Details », colonne autre que « Jeu », ou « Jeu » en ordre inverse
+    $st = $script:LibGameSort
+    return ($script:LibView -eq 'details' -and ([int]$st.Col -gt 0 -or ([int]$st.Col -eq 0 -and [bool]$st.Desc)))
+}
+
+function Reset-LibGameSort {
+    # Tri par colonne a preparer de nouveau (nouvelle liste de jeux, autre colonne, retour a l affichage « Details ») :
+    # Pos 0. Sans objet, ou tri par titre (aucune colonne a calculer) : Pos -1
+    $script:LibGameSort.Pos = $(if ((Test-LibGameSortOn) -and [int]$script:LibGameSort.Col -gt 0) { 0 } else { -1 })
+}
+
+function Get-LibGameSortKeys([string[]]$keys, $arr) {
+    # Cles de tri des jeux $arr par la colonne choisie (comparaison ordinale), $keys etant leurs cles de titre : valeur de
+    # la colonne, puis cle du titre (a valeur egale, ordre des titres). Disquettes : nombre sur des chiffres fixes ;
+    # formats et langues : texte de la colonne, en minuscules ; etat : rang du meilleur fichier (Get-LibStateRank :
+    # officiel d abord, image defectueuse a la fin, jeu sans image de disquette apres tous), puis texte de la colonne.
+    # Ordre inverse : Get-LibDescKeys. Colonnes d un jeu remises a calculer depuis la preparation : calculees ici
+    $col = [int]$script:LibGameSort.Col; $n = $arr.Length
+    $vals = New-Object 'string[]' $n
+    for ($i = 0; $i -lt $n; $i++) {
+        if ($col -le 0) { $vals[$i] = $keys[$i]; continue }
+        $s = $arr[$i].Sum; if (-not $s) { $s = Get-LibGameSummary $arr[$i] }
+        if ($col -eq 1) { $d = 0; [void][int]::TryParse([string]$s.Disks, [ref]$d); $vals[$i] = $d.ToString('D5') }
+        elseif ($col -eq 2) { $vals[$i] = ([string]$s.Fmt).ToLowerInvariant() }
+        elseif ($col -eq 3) { $vals[$i] = ([string]$s.Langs).ToLowerInvariant() }
+        else { $vals[$i] = ([int]$s.Rank).ToString('D2') + ([string]$s.State).ToLowerInvariant() }
+    }
+    if ($script:LibGameSort.Desc) { $vals = Get-LibDescKeys $vals }
+    $sep = [string][char]1
+    $out = New-Object 'string[]' $n
+    for ($i = 0; $i -lt $n; $i++) { $out[$i] = $vals[$i] + $sep + $keys[$i] }
+    return ,$out
+}
+
+function Show-LibGameOrder {
+    # Liste des jeux remise dans l ordre demande (colonne triee, ou titres), jeu choisi ramene a l ecran, compteur
+    Update-LibGameList -Force
+    if ($lvGames.IsHandleCreated -and $lvGames.SelectedIndices.Count -eq 1) { try { $lvGames.EnsureVisible([int]$lvGames.SelectedIndices[0]) } catch { } }
+    Update-LibCountText
+}
+
+function Step-LibGameSort([int]$budgetMs = 100, [switch]$Quiet) {
+    # Une tranche de la preparation du tri par colonne : colonnes (Get-LibGameSummary) des jeux qui ne les ont pas, dans
+    # l ordre de leur arrivee, $budgetMs au plus ; a la fin, liste triee (-Quiet : a l appelant de la refaire). Rien
+    # pendant l analyse des noms (des jeux arrivent encore) : la preparation attend sa fin. Rend $true tant qu il en reste
+    $st = $script:LibGameSort
+    if ($st.Pos -lt 0) { return $false }
+    if (-not (Test-LibGameSortOn)) { $st.Pos = -1; return $false }
+    $sc = $script:LibScan
+    if ($sc -and $sc.Pos -lt $sc.Ents.Length) { return $true }
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $l = $script:LibGameList; $n = $l.Count; $i = [int]$st.Pos
+    while ($i -lt $n) {
+        $g = $l[$i]; $i++
+        if (-not $g.Sum) { [void](Get-LibGameSummary $g) }
+        if (($i % 16) -eq 0 -and $sw.ElapsedMilliseconds -ge $budgetMs) { break }
+    }
+    if ($i -lt $n) { $st.Pos = $i; if (-not $Quiet) { Update-LibCountText }; return $true }
+    $st.Pos = -1
+    if (-not $Quiet) { Show-LibGameOrder }
+    return $false
+}
+
+function Set-LibGameSort([int]$col) {
+    # Clic sur un en-tete de la liste des jeux : tri par cette colonne, puis ordre inverse au clic suivant (fleche dans
+    # l en-tete, comme la liste des fichiers : Set-LibSort). Colonne elargie si son titre et la fleche n y tiennent pas,
+    # largeur de depart rendue ensuite (sauf « Jeu » et « Etat », reglees par Update-LibLayout)
+    if ($col -lt 0 -or $col -ge $lvGames.Columns.Count) { return }
+    $st = $script:LibGameSort
+    if ($st.Col -eq $col) { $st.Desc = -not $st.Desc } else { $st.Col = $col; $st.Desc = $false }
+    $wasR = $script:LibRendering; $script:LibRendering = $true
+    try {
+        for ($j = 0; $j -lt $lvGames.Columns.Count -and $j -lt $script:LibGameColTitles.Count; $j++) {
+            $t = [string]$script:LibGameColTitles[$j]; $c = $lvGames.Columns[$j]
+            if ($j -eq $col) {
+                $t += $(if ($st.Desc) { ' ▼' } else { ' ▲' })
+                $need = Get-LibColumnWidth $t
+                if ($j -ge 1 -and $j -le 3 -and $c.Width -lt $need) { $c.Width = $need; $script:LibGameColAuto[$j] = $need }
+            } elseif ($script:LibGameColAuto[$j] -and $c.Width -eq $script:LibGameColAuto[$j] -and $j -lt $script:LibGameColW0.Count) {
+                $c.Width = [int]$script:LibGameColW0[$j]; $script:LibGameColAuto[$j] = 0
+            }
+            $c.Text = $t
+        }
+    } finally { $script:LibRendering = $wasR }
+    Update-LibLayout
+    Reset-LibGameSort
+    if ($st.Pos -ge 0) { [void](Step-LibGameSort 150 -Quiet) }
+    Show-LibGameOrder
+}
+
 function Get-LibColumnWidth([string]$title, [int]$min = 0) {
     # Largeur d une colonne de la liste : titre mesure dans la police de la liste (celle de la fenetre tant que la liste
     # n est pas placee dans l onglet), plus les marges de l en-tete
@@ -1081,6 +1181,7 @@ function Clear-LibGames {
     $script:LibScan = $null
     $script:LibGames = @(); $script:LibGameByKey = @{}; $script:LibGameCur = $null; $script:LibGameDirty = $false
     $script:LibGameKeys.Clear(); $script:LibGameList.Clear(); $script:LibResolved.Clear(); $script:LibCoverAsk.Clear()
+    Reset-LibGameSort
     $script:LibZipSkipped = 0; $script:LibTitleW = 0; $script:LibTitleN = 0; [Array]::Clear($script:LibTitleLens, 0, $script:LibTitleLens.Length)
     $was = $script:LibRendering; $script:LibRendering = $true
     try {
@@ -1210,6 +1311,9 @@ function Step-LibScanTick([int]$budgetMs = 80) {
     $more = Step-LibScan $budgetMs
     if ($more -and ((Get-Date) - $script:LibScanShownAt).TotalMilliseconds -lt 600) { return }
     $script:LibScanShownAt = Get-Date
+    # 12.13 : fin de l analyse des noms avec un tri par colonne demande : premiere tranche du calcul des colonnes ; une
+    # liste courte est triee a ce tour, une longue a la fin des tranches suivantes (minuteur, 600)
+    if (-not $more -and $script:LibGameSort.Pos -ge 0 -and -not (Step-LibGameSort 60 -Quiet)) { $script:LibGameDirty = $true }
     Update-LibGameList
     if (-not $more) { Update-LibScanLangs }
     Update-LibCountText
@@ -1255,6 +1359,8 @@ function Show-LibResults([switch]$Keep) {
     [void](Step-LibScan 300)
     $script:LibParseMs = $sw.ElapsedMilliseconds
     $script:LibScanShownAt = Get-Date
+    # 12.13 : tri par colonne demande et noms deja tous analyses (liste courte) : colonnes calculees, liste triee d emblee
+    if ($script:LibGameSort.Pos -ge 0) { [void](Step-LibGameSort 100 -Quiet) }
     Update-LibGameList -Force
     Update-LibScanLangs
     $script:LibRenderMs = $sw.ElapsedMilliseconds
@@ -1270,7 +1376,14 @@ function Update-LibGameList([switch]$Force) {
     if (-not $Force -and -not $script:LibGameDirty) { return }
     $script:LibGameDirty = $false
     $keys = $script:LibGameKeys.ToArray(); $arr = $script:LibGameList.ToArray()
-    if ($arr.Length -gt 1) { [Array]::Sort([Array]$keys, [Array]$arr, [System.Collections.IComparer][System.StringComparer]::Ordinal) }
+    # 12.13 : tri par colonne (affichage « Details », Set-LibGameSort) quand les colonnes de tous les jeux sont connues
+    # (Pos -1) ; d ici la, et dans les autres affichages, ordre des titres
+    $byCol = ($script:LibGameSort.Pos -lt 0 -and (Test-LibGameSortOn))
+    if ($arr.Length -gt 1) {
+        if ($byCol) { $keys = Get-LibGameSortKeys $keys $arr }
+        [Array]::Sort([Array]$keys, [Array]$arr, [System.Collections.IComparer][System.StringComparer]::Ordinal)
+    }
+    $script:LibGameSort.Applied = $byCol
     $script:LibGames = $arr
     $cur = $script:LibGameCur; $back = $null
     $sc = $script:LibScan
@@ -1300,6 +1413,20 @@ function Update-LibGameList([switch]$Force) {
         Show-LibGame $back -Keep
         if ($lvGames.IsHandleCreated) { try { $lvGames.EnsureVisible($i) } catch { } }
     }
+}
+
+function Invoke-LibGamePick([switch]$Flush) {
+    # 12.13 : jeu choisi dans la liste : ses fichiers dans le panneau de droite. Tant qu une touche de deplacement est
+    # tenue (LibNavKey, pose par KeyDown, 510), le panneau attend (LibPanePending) : il est rempli au relachement de la
+    # touche ou quand la liste perd le focus (-Flush), pour le seul jeu alors choisi. A la souris et a la frappe d une
+    # lettre : aussitot, comme avant. -Flush sans rien en attente : sans effet ; -Flush sans ligne choisie : le panneau
+    # garde son jeu et n attend plus rien
+    if ($Flush) { if (-not $script:LibPanePending) { return }; $script:LibPanePending = $false }
+    if ($script:LibRendering -or $lvGames.SelectedIndices.Count -eq 0) { return }
+    if ($script:LibNavKey -and -not $Flush) { $script:LibPanePending = $true; return }
+    $script:LibPanePending = $false
+    $i = [int]$lvGames.SelectedIndices[0]
+    if ($i -ge 0 -and $i -lt $script:LibGames.Length -and -not [object]::ReferenceEquals($script:LibGames[$i], $script:LibGameCur)) { Show-LibGame $script:LibGames[$i] }
 }
 
 function Get-LibStateRank($st) {
@@ -1363,7 +1490,7 @@ function Get-LibGameSummary($g) {
         if ($pending -and $text.IndexOf('…') -lt 0) { $text = ("$text …").Trim() }
     }
     $g.Sum = @{ Disks = $(if ($nImg -gt 0) { [string]$disks } else { '' }); Fmt = ($fl -join ', '); Langs = ($ll -join ', '); State = $text; Color = $col; Icon = $icon
-                Images = $nImg; Pending = $pending; NeedSet = $needSet; Best = $bestRec }
+                Images = $nImg; Pending = $pending; NeedSet = $needSet; Best = $bestRec; Rank = $rank }
     return $g.Sum
 }
 
@@ -1534,6 +1661,7 @@ function Update-LibCountText {
          else { (T '{0} jeu(x), {1} fichier(s)') -f (& $n $script:LibGameList.Count), (& $n $sc.Shown) }
     if ($sc.Pos -lt $sc.Ents.Length) { $t += '  ·  ' + ((T 'analyse des noms {0}/{1}') -f (& $n $sc.Pos), (& $n $sc.Ents.Length)) }
     if ($script:LibWork.Count -gt 0) { $t += '  ·  ' + ((T 'analyse {0}/{1}') -f $script:LibWorkDone, $script:LibWorkTotal) }
+    if ($script:LibGameSort.Pos -ge 0 -and $sc.Pos -ge $sc.Ents.Length -and (Test-LibGameSortOn)) { $t += '  ·  ' + ((T 'tri {0}/{1}') -f (& $n $script:LibGameSort.Pos), (& $n $script:LibGameList.Count)) }
     if ($script:LibZipSkipped -gt 0) { $t += '  ·  ' + ((T '{0} archive(s) ZIP non examinée(s) : précisez la recherche') -f (& $n $script:LibZipSkipped)) }
     $lblLibCount.Text = $t
     $all = 0; if ($null -ne $script:LibAll) { $all = $script:LibAll.Count }

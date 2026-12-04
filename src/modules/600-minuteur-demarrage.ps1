@@ -179,7 +179,7 @@ $timer.Add_Tick({
     # quand aucune operation ne tourne : vignettes des jeux affiches (30 ms), puis une tranche de l analyse des noms
     # (80 ms) tant qu il en reste, sinon une tranche des lectures de fichiers (60 ms : bloc INFO des IPF, disquettes
     # manquantes, liste de reference)
-    if (($script:LibCoverAsk.Count -gt 0 -or $script:LibWork.Count -gt 0 -or ($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length)) -and -not (Get-AppBusy)) {
+    if (($script:LibCoverAsk.Count -gt 0 -or $script:LibWork.Count -gt 0 -or $script:LibGameSort.Pos -ge 0 -or ($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length)) -and -not (Get-AppBusy)) {
         if ($script:LibCoverAsk.Count -gt 0) { Step-LibCovers }
         # 12.12 rc8 : les lectures de fichiers (jeu choisi, lignes de l affichage « Details », « Originaux seulement »)
         # n attendent plus la fin de l analyse des noms : sur une grande collection, l etat des jeux affiches restait
@@ -187,6 +187,8 @@ $timer.Add_Tick({
         $libScanOn = [bool]($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length)
         if ($libScanOn) { Step-LibScanTick $(if ($script:LibWork.Count -gt 0) { 50 } else { 80 }) }
         if ($script:LibWork.Count -gt 0) { Step-LibWork $(if ($libScanOn) { 40 } else { 60 }) }
+        # 12.13 : tri par colonne de la liste des jeux : colonnes de tous les jeux, par tranches, une fois les noms analyses
+        if (-not $libScanOn -and $script:LibGameSort.Pos -ge 0) { [void](Step-LibGameSort $(if ($script:LibWork.Count -gt 0) { 60 } else { 100 })) }
     }
 })
 $timer.Start()

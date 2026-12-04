@@ -309,6 +309,10 @@ $libGameCol = $lvGames.Columns.Add((T 'Disquettes'), (Get-LibColumnWidth (T 'Dis
 [void]$lvGames.Columns.Add((T 'Format'), (Get-LibColumnWidth (T 'Format') 70))
 [void]$lvGames.Columns.Add((T 'Langues'), (Get-LibColumnWidth (T 'Langues') 70))
 [void]$lvGames.Columns.Add((T 'État'), (Get-LibColumnWidth (T 'État') 110))
+# 12.13 : tri par colonne (Set-LibGameSort, 130) : titres et largeurs de depart des colonnes, clic sur un en-tete
+$script:LibGameColTitles = @($lvGames.Columns | ForEach-Object { [string]$_.Text })
+$script:LibGameColW0 = @($lvGames.Columns | ForEach-Object { [int]$_.Width })
+$lvGames.Add_ColumnClick({ Set-LibGameSort $_.Column })
 # Colonne « Jeu » : elle prend la place restante (Update-LibLayout) tant que l utilisateur ne l a pas reglee lui-meme
 $lvGames.Add_ColumnWidthChanged({
     if ($script:LibRendering -or $_.ColumnIndex -ne 0 -or $script:LibView -ne 'details') { return }
@@ -329,11 +333,18 @@ $lvGames.Add_RetrieveVirtualItem({
 })
 $lvGames.Add_SelectedIndexChanged({
     # Jeu choisi : ses fichiers dans le panneau de droite. Plus aucune ligne choisie (clic dans le vide, passage d un jeu
-    # a un autre) : le panneau garde le dernier jeu choisi
-    if ($script:LibRendering -or $lvGames.SelectedIndices.Count -eq 0) { return }
-    $libI = [int]$lvGames.SelectedIndices[0]
-    if ($libI -ge 0 -and $libI -lt $script:LibGames.Length -and -not [object]::ReferenceEquals($script:LibGames[$libI], $script:LibGameCur)) { Show-LibGame $script:LibGames[$libI] }
+    # a un autre) : le panneau garde le dernier jeu choisi (Invoke-LibGamePick, 130)
+    Invoke-LibGamePick
 })
+# 12.13 : touche de deplacement tenue dans la liste des jeux : le panneau de droite n est plus rempli a chaque ligne
+# traversee, mais au relachement de la touche, pour le seul jeu alors choisi. Relachement que la liste ne voit pas
+# (fenetre quittee touche tenue) : le panneau est rempli quand la liste perd le focus, et un clic remet l etat a zero
+$script:LibNavKeys = @([System.Windows.Forms.Keys]::Up, [System.Windows.Forms.Keys]::Down, [System.Windows.Forms.Keys]::Left, [System.Windows.Forms.Keys]::Right,
+                       [System.Windows.Forms.Keys]::PageUp, [System.Windows.Forms.Keys]::PageDown, [System.Windows.Forms.Keys]::Home, [System.Windows.Forms.Keys]::End)
+$lvGames.Add_KeyDown({ if ($script:LibNavKeys -contains $_.KeyCode) { $script:LibNavKey = $true } })
+$lvGames.Add_KeyUp({ if ($script:LibNavKey) { $script:LibNavKey = $false; Invoke-LibGamePick -Flush } })
+$lvGames.Add_LostFocus({ if ($script:LibNavKey -or $script:LibPanePending) { $script:LibNavKey = $false; Invoke-LibGamePick -Flush } })
+$lvGames.Add_MouseDown({ $script:LibNavKey = $false })
 # Frappe d une lettre : premier jeu dont le titre commence ainsi
 $lvGames.Add_SearchForVirtualItem({ if ($_.IsTextSearch) { $_.Index = Find-LibGameIndex ([string]$_.Text) ([int]$_.StartIndex) } })
 

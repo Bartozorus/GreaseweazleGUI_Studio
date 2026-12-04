@@ -30,6 +30,11 @@ $Wt = Get-TestRoot $Wt
 #      fiche, table videe quand le dossier de la Bibliotheque change.
 #  G18 (12.13, memoire, etape 2) : fiches compactes (GwRec, 030) : meme empreinte de la Bibliotheque d essai qu avec des
 #      tables, memes acces depuis PowerShell, textes toujours partages, repli sur les tables sans schema.
+#  G19 (12.13) : tri de la liste des jeux par colonne, affichage « Details » : fleche dans l en-tete, ordre inverse au
+#      second clic, ordre des titres a valeur egale, jeu choisi garde ; etat trie par le rang du meilleur fichier ; tri
+#      propre a cet affichage ; colonnes de tous les jeux calculees par tranches avant le tri, apres l analyse des noms.
+#  G20 (12.13) : touche de deplacement tenue dans la liste des jeux : le panneau attend le relachement de la touche (ou
+#      la perte du focus), pour le seul jeu alors choisi.
 # Aucun gw, aucune fenetre affichee ; aucun bloc C# compile avant G18, qui compile celui de la Bibliotheque (les classes
 # seules : l index rapide n est pas utilise).
 # Non couvert ici : l index rapide et sa recherche, le rendu a l ecran (controle hors depot, image par image), le temps
@@ -509,14 +514,15 @@ $anch = [regex]::Matches($t510, '\.Anchor\s*=').Count
 $resize = @($page510 | Where-Object { $_ -match '^\$tabL\.Add_Resize\(\{ Update-LibLayout \}\)' }).Count
 Chk 'G10a' ($anch -eq 0 -and $resize -eq 1 -and $t510 -notmatch '\$flpLib') "page Bibliotheque (510) : aucun ancrage ($anch), toute la page placee par Update-LibLayout au changement de taille"
 $t600 = [System.IO.File]::ReadAllText((Get-BjMod '600'), [System.Text.Encoding]::UTF8)
-$blk600 = @('if (($script:LibCoverAsk.Count -gt 0 -or $script:LibWork.Count -gt 0 -or ($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length)) -and -not (Get-AppBusy)) {',
+$blk600 = @('if (($script:LibCoverAsk.Count -gt 0 -or $script:LibWork.Count -gt 0 -or $script:LibGameSort.Pos -ge 0 -or ($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length)) -and -not (Get-AppBusy)) {',
     'if ($script:LibCoverAsk.Count -gt 0) { Step-LibCovers }',
     '$libScanOn = [bool]($script:LibScan -and $script:LibScan.Pos -lt $script:LibScan.Ents.Length)',
     'if ($libScanOn) { Step-LibScanTick $(if ($script:LibWork.Count -gt 0) { 50 } else { 80 }) }',
-    'if ($script:LibWork.Count -gt 0) { Step-LibWork $(if ($libScanOn) { 40 } else { 60 }) }')
+    'if ($script:LibWork.Count -gt 0) { Step-LibWork $(if ($libScanOn) { 40 } else { 60 }) }',
+    'if (-not $libScanOn -and $script:LibGameSort.Pos -ge 0) { [void](Step-LibGameSort $(if ($script:LibWork.Count -gt 0) { 60 } else { 100 })) }')
 $pos600 = -1; $ord600 = $true
 foreach ($ln in $blk600) { $p = $t600.IndexOf($ln, [math]::Max(0, $pos600)); if ($p -lt 0 -or $p -lt $pos600) { $ord600 = $false; break }; $pos600 = $p + $ln.Length }
-Chk 'G10b' ($ord600 -and [regex]::Matches($t600, 'Step-LibWork').Count -eq 1 -and [regex]::Matches($t600, 'Step-LibScanTick').Count -eq 1) 'minuteur (600) : rien pendant une operation ; sinon vignettes, puis une tranche de l analyse des noms tant qu il en reste, ET une tranche des lectures de fichiers au meme tour (rc8 : elles n attendent plus la fin de l analyse)'
+Chk 'G10b' ($ord600 -and [regex]::Matches($t600, 'Step-LibWork').Count -eq 1 -and [regex]::Matches($t600, 'Step-LibScanTick').Count -eq 1 -and [regex]::Matches($t600, 'Step-LibGameSort').Count -eq 1) 'minuteur (600) : rien pendant une operation ; sinon vignettes, puis une tranche de l analyse des noms tant qu il en reste, ET une tranche des lectures de fichiers au meme tour (rc8 : elles n attendent plus la fin de l analyse) ; 12.13 : une fois les noms analyses, une tranche de la preparation du tri par colonne'
 $t120 = [System.IO.File]::ReadAllText((Get-BjMod '120'), [System.Text.Encoding]::UTF8)
 $t130 = [System.IO.File]::ReadAllText((Get-BjMod '130'), [System.Text.Encoding]::UTF8)
 $cfg = ($t120 -match [regex]::Escape('view = [string]$script:LibView') -and $t120 -match [regex]::Escape("`$libViewCfg = [string](Get-Cfg `$l 'view' 'large')") -and $t120 -match [regex]::Escape("if (`$libViewCfg -eq 'list') { `$libViewCfg = 'small' }") -and $t120 -match [regex]::Escape("`$script:LibView = `$(if (@('large', 'small', 'details', 'tree') -contains `$libViewCfg) { `$libViewCfg } else { 'large' })") -and ((Get-LibViewCodes) -join ',') -ceq 'large,small,details,tree' -and $t120 -match [regex]::Escape('paneW = [int]$script:LibPaneW; filesH = [int]$script:LibFilesH') -and $t120 -match [regex]::Escape("`$script:LibPaneW = `$(if (`$libPaneCfg -ge 260 -and `$libPaneCfg -le 4000) { `$libPaneCfg } else { 0 })") -and $t120 -match [regex]::Escape("`$script:LibFilesH = `$(if (`$libFilesCfg -ge 46 -and `$libFilesCfg -le 4000) { `$libFilesCfg } else { 0 })"))
@@ -846,6 +852,121 @@ $bjT1 = Get-LibRecord 'Jeux\Course 3000 (1991)(Vitesse)(Disk 1 of 2).adf' 901120
 $script:LibRecSchema = $bjKeep[0]; $script:LibInfoSchema = $bjKeep[1]; $script:LibRecCache = @{}
 Chk 'G18c' ($bjC1 -and $bjT1 -is [hashtable] -and $bjT1.Info -is [hashtable]) "fiches compactes : champs non partages entre deux disquettes d un jeu [$($bjNot -join ',')], dossier et jeu de disquettes partages, fiche rendue par le cache ($bjSame), 13 et 29 cles, cle ajoutee apres coup admise ($bjC1) ; sans schema : des tables"
 $script:LibRecCache = @{}; $script:LibStrPool.Clear()
+
+'--- G19. tri de la liste des jeux par colonne, affichage « Details » (12.13)'
+function Get-BjHeads { return (@($lvGames.Columns | ForEach-Object { $_.Text }) -join '|') }
+function Get-BjIx([string]$title) { return [Array]::IndexOf($script:LibGames, (Get-BjGame $title)) }
+function Test-BjOrder([scriptblock]$val, [bool]$desc) {
+    # Liste dans l ordre de la valeur rendue par $val (croissant, ou decroissant), et dans l ordre des titres a valeur egale
+    for ($i = 1; $i -lt $script:LibGames.Length; $i++) {
+        $a = & $val $script:LibGames[$i - 1]; $b = & $val $script:LibGames[$i]
+        $c = [string]::CompareOrdinal([string]$a, [string]$b); if ($desc) { $c = -$c }
+        if ($c -gt 0 -or ($c -eq 0 -and $bsRank[[string]$script:LibGames[$i - 1].Title] -gt $bsRank[[string]$script:LibGames[$i].Title])) { return $false }
+    }
+    return $true
+}
+$script:BjDat = ''
+Set-LibView 'details'
+Invoke-BjSearch '' $true
+$bsHead0 = Get-BjHeads; $bsOrder0 = Get-BjTitles; $bsN = $script:LibGames.Length
+$bsRank = @{}; for ($i = 0; $i -lt $bsN; $i++) { $bsRank[[string]$script:LibGames[$i].Title] = $i }      # rang dans l ordre des titres
+$bsW1 = $lvGames.Columns[1].Width
+$lvGames.SelectedIndices.Clear(); [void]$lvGames.SelectedIndices.Add((Get-BjIx 'Grand Prix 2'))
+$bsDisk = { param($g) ([int](Get-LibGameSummary $g).Disks).ToString('D5') }
+Set-LibGameSort 1
+$bsA1 = (Test-BjOrder $bsDisk $false); $bsT1 = Get-BjTitles
+$bsSel = ($lvGames.SelectedIndices.Count -eq 1 -and [int]$lvGames.SelectedIndices[0] -eq (Get-BjIx 'Grand Prix 2') -and [object]::ReferenceEquals($script:LibGameCur, (Get-BjGame 'Grand Prix 2')))
+$bsChain1 = ((Get-BjIx 'Tour de garde') -lt (Get-BjIx 'Grand Prix 2') -and (Get-BjIx 'Grand Prix 2') -lt (Get-BjIx 'Expedition polaire') -and (Get-BjIx 'Expedition polaire') -lt (Get-BjIx 'Quete du Dragon, La'))
+Chk 'G19a' ($bsHead0 -ceq 'Jeu|Disquettes|Format|Langues|État' -and $bsN -ge 10 -and (Get-BjHeads) -ceq 'Jeu|Disquettes ▲|Format|Langues|État' -and $bsA1 -and $bsChain1 -and $bsT1 -cne $bsOrder0 -and $bsSel -and $script:LibGameSort.Applied -and $script:LibGameSort.Pos -eq -1 -and $lvGames.Columns[1].Width -ge $bsW1) "clic sur « Disquettes » : en-tetes « $(Get-BjHeads) », $bsN jeux par nombre croissant de disquettes ($bsA1), dans l ordre des titres a nombre egal (une, « Tour de garde » ; deux, « Grand Prix 2 » ; trois, « Expedition polaire » puis « Quete du Dragon, La » : $bsChain1) ; le jeu choisi le reste a son nouveau rang ($bsSel)"
+Set-LibGameSort 1
+$bsD1 = (Test-BjOrder $bsDisk $true)
+$bsChain2 = ((Get-BjIx 'Expedition polaire') -lt (Get-BjIx 'Quete du Dragon, La') -and (Get-BjIx 'Quete du Dragon, La') -lt (Get-BjIx 'Grand Prix 2') -and (Get-BjIx 'Grand Prix 2') -lt (Get-BjIx 'Tour de garde'))
+Chk 'G19b' ((Get-BjHeads) -ceq 'Jeu|Disquettes ▼|Format|Langues|État' -and $bsD1 -and $bsChain2 -and $script:LibGameSort.Applied) "second clic : « $(Get-BjHeads) », nombre decroissant ($bsD1), toujours l ordre des titres a nombre egal ($bsChain2)"
+Set-LibGameSort 4
+$bsStates = "$((Get-BjSum 'Course 3000').State)/$((Get-BjSum 'Quete du Dragon, La').State)/$((Get-BjSum 'Zone interdite').State)/$((Get-BjSum 'Echecs Maitre').State)/$((Get-BjSum 'Tennis Pro').State)"
+$bsRk = { param($g) $s = Get-LibGameSummary $g; ([int]$s.Rank).ToString('D2') + ([string]$s.State).ToLowerInvariant() }
+$bsA4 = (Test-BjOrder $bsRk $false)
+$bsChain4 = ((Get-BjIx 'Course 3000') -lt (Get-BjIx 'Quete du Dragon, La') -and (Get-BjIx 'Quete du Dragon, La') -lt (Get-BjIx 'Zone interdite') -and (Get-BjIx 'Zone interdite') -lt (Get-BjIx 'Echecs Maitre') -and (Get-BjIx 'Echecs Maitre') -lt (Get-BjIx 'Tennis Pro') -and (Get-BjIx 'Tennis Pro') -eq ($bsN - 1))
+Chk 'G19c' ((Get-BjHeads) -ceq 'Jeu|Disquettes|Format|Langues|État ▲' -and $bsStates -ceq '[!]//[cr XYZ]/[m]/[b]' -and $bsA4 -and $bsChain4 -and $lvGames.Columns[1].Width -eq $bsW1 -and (Get-BjSum 'Course 3000').Rank -eq 3 -and (Get-BjSum 'Tennis Pro').Rank -eq 8) "clic sur « Etat » : « $(Get-BjHeads) », largeur de « Disquettes » rendue ; du meilleur etat au pire ($bsStates) : image verifiee, sans mention, copies modifiees (par leur texte), image defectueuse a la fin ($bsChain4)"
+# G19d : tri propre a l affichage « Details » ; nouvelle recherche ; colonnes calculees par tranches avant le tri
+$bsT4 = Get-BjTitles
+Set-LibView 'large'; $bsLarge = Get-BjTitles; $bsLargeSt = "$($script:LibGameSort.Applied)/$($script:LibGameSort.Pos)"
+Set-LibView 'details'; $bsBackSt = "$($script:LibGameSort.Applied)/$($script:LibGameSort.Pos)"; $bsBackT = Get-BjTitles
+$bsMore0 = Step-LibGameSort 100
+$bsBack2 = Get-BjTitles
+Invoke-BjSearch '' $true
+$bsNew = "$(Get-BjTitles)" -ceq $bsT4 -and $script:LibGameSort.Applied
+Clear-LibGames; $bsClr = [int]$script:LibGameSort.Pos      # liste videe : tri a preparer de nouveau
+Invoke-BjSearch '' $true
+# 40 jeux d essai ajoutes (52 jeux) : tranches de 16 jeux avec un budget nul ; analyse des noms en cours : rien
+$bsSrc = Get-BjGame 'Grand Prix 2'
+for ($i = 0; $i -lt 40; $i++) {
+    $bsG = @{ Key = ('zz essai {0:D2}' -f $i); Title = ('Zz essai {0:D2}' -f $i); Sort = ('zz essai {0:D2}' -f $i); Recs = $bsSrc.Recs; Sum = $null; Item = $null; Slot = -1; CoverAsked = $false }
+    $script:LibGameByKey[$bsG.Key] = $bsG; $script:LibGameKeys.Add($bsG.Sort + [char]1 + $bsG.Key); $script:LibGameList.Add($bsG); $bsRank[$bsG.Title] = 100 + $i
+}
+foreach ($bsG in $script:LibGameList) { $bsG.Sum = $null; $bsG.Item = $null }
+$script:LibGameSort.Pos = 0; Update-LibGameList -Force
+$bsWait = "$($script:LibGameSort.Applied)/$($script:LibGames.Length)/$($script:LibGames[0].Title)"
+$bsScanPos = $script:LibScan.Pos; $script:LibScan.Pos = 0
+$bsScan = "$(Step-LibGameSort 0)/$($script:LibGameSort.Pos)"
+$script:LibScan.Pos = $bsScanPos
+$bsSteps = @(); $bsTxt = ''
+for ($i = 0; $i -lt 10; $i++) { $bsM = Step-LibGameSort 0; $bsSteps += "$bsM/$($script:LibGameSort.Pos)"; if ($i -eq 0) { $bsTxt = [string]$lblLibCount.Text; $bsMid = [bool]$script:LibGameSort.Applied }; if (-not $bsM) { break } }
+$bsEnd = (Test-BjOrder $bsRk $false) -and $script:LibGameSort.Applied -and $script:LibGames.Length -eq ($bsN + 40) -and @($script:LibGameList | Where-Object { -not $_.Sum }).Count -eq 0
+Chk 'G19d' ($bsLarge -ceq $bsOrder0 -and $bsLargeSt -ceq 'False/-1' -and $bsBackSt -ceq 'False/0' -and $bsBackT -ceq $bsOrder0 -and -not $bsMore0 -and $bsBack2 -ceq $bsT4 -and $bsNew -and $bsClr -eq 0 -and $bsWait -ceq "False/$($bsN + 40)/1943 Escadrille" -and $bsScan -ceq 'True/0' -and ($bsSteps -join ' ') -ceq 'True/16 True/32 True/48 False/-1' -and $bsTxt -match 'tri 16/52' -and -not $bsMid -and $bsEnd -and [string]$lblLibCount.Text -notmatch 'tri ') "grandes icones : ordre des titres ($bsLargeSt) ; retour aux details : tri a preparer ($bsBackSt), puis applique ; nouvelle recherche : liste triee d emblee ($bsNew) ; 52 jeux aux colonnes inconnues : ordre des titres d ici la ($bsWait), rien pendant l analyse des noms ($bsScan), tranches $($bsSteps -join ' ') avec « tri 16/52 » au compteur, liste triee a la fin ($bsEnd)"
+# G19e : colonne « Jeu » : ordre des titres, puis inverse, sans colonne a calculer
+Invoke-BjSearch '' $true
+Set-LibGameSort 0; $bsJ1 = "$(Get-BjHeads)"; $bsJ1T = Get-BjTitles; $bsJ1St = "$($script:LibGameSort.Applied)/$($script:LibGameSort.Pos)"
+foreach ($bsG in $script:LibGameList) { $bsG.Sum = $null; $bsG.Item = $null }
+Set-LibGameSort 0; $bsJ2 = "$(Get-BjHeads)"; $bsJ2T = Get-BjTitles
+$bsRev = @($bsOrder0 -split ' \| '); [Array]::Reverse($bsRev)
+$bsNoSum = @($script:LibGameList | Where-Object { $_.Sum }).Count
+Set-LibGameSort 9; $bsBadCol = Get-BjHeads
+# nombre de disquettes compare en nombre (9 avant 10), jeu sans image de disquette (colonne vide) d abord
+$script:LibGameSort.Col = 1; $script:LibGameSort.Desc = $false
+$bsK = Get-LibGameSortKeys ([string[]]@('b', 'a', 'c')) @(@{ Sum = @{ Disks = '10' } }, @{ Sum = @{ Disks = '9' } }, @{ Sum = @{ Disks = '' } })
+$bsNum = ([string]::CompareOrdinal($bsK[2], $bsK[1]) -lt 0 -and [string]::CompareOrdinal($bsK[1], $bsK[0]) -lt 0)
+$script:LibGameSort = @{ Col = -1; Desc = $false; Pos = -1; Applied = $false }
+for ($i = 0; $i -lt $lvGames.Columns.Count; $i++) { $lvGames.Columns[$i].Text = $script:LibGameColTitles[$i] }
+Invoke-BjSearch '' $true
+Chk 'G19e' ($bsJ1 -ceq 'Jeu ▲|Disquettes|Format|Langues|État' -and $bsJ1T -ceq $bsOrder0 -and $bsJ1St -ceq 'False/-1' -and $bsJ2 -ceq 'Jeu ▼|Disquettes|Format|Langues|État' -and $bsJ2T -ceq ($bsRev -join ' | ') -and $bsNoSum -eq 0 -and $bsBadCol -ceq $bsJ2 -and $bsNum -and (Get-BjTitles) -ceq $bsOrder0 -and (Get-BjHeads) -ceq $bsHead0) "clic sur « Jeu » : « $bsJ1 », ordre des titres ; second clic : « $bsJ2 », ordre inverse exact, sans calculer les colonnes d aucun jeu ($bsNoSum) ; colonne inconnue : rien ; disquettes comparees en nombre, 9 avant 10 ($bsNum) ; etat de depart : ordre des titres"
+
+'--- G20. panneau du jeu et touche de deplacement tenue (12.13)'
+function Send-BjEvent([string]$name, $arg) {
+    # Evenement reel de la liste des jeux (methode protegee On<nom> de Control) : ses gestionnaires de la page s executent
+    $m = [System.Windows.Forms.Control].GetMethod("On$name", [System.Reflection.BindingFlags]'NonPublic, Instance')
+    [void]$m.Invoke($lvGames, @(, $arg))
+}
+function Select-BjGame([string]$title) { $lvGames.SelectedIndices.Clear(); [void]$lvGames.SelectedIndices.Add((Get-BjIx $title)) }
+$bnK = [System.Windows.Forms.Keys]
+Select-BjGame 'Course 3000'
+$bn0 = [object]::ReferenceEquals($script:LibGameCur, (Get-BjGame 'Course 3000')) -and -not $script:LibPanePending -and -not $script:LibNavKey
+Send-BjEvent 'KeyDown' ([System.Windows.Forms.KeyEventArgs]::new($bnK::A)); $bnLetter = [bool]$script:LibNavKey
+Select-BjGame 'Atelier de dessin'
+$bn0b = [object]::ReferenceEquals($script:LibGameCur, (Get-BjGame 'Atelier de dessin'))
+Send-BjEvent 'KeyDown' ([System.Windows.Forms.KeyEventArgs]::new($bnK::Down)); $bnDown = [bool]$script:LibNavKey
+foreach ($bnT in 'Course 3000', 'Echecs Maitre', 'Expedition polaire', 'Grand Prix 2') { Select-BjGame $bnT }
+$bn1 = [object]::ReferenceEquals($script:LibGameCur, (Get-BjGame 'Atelier de dessin')) -and $script:LibPanePending -and $lblLibTitle.Text -match 'Atelier de dessin'
+Send-BjEvent 'KeyUp' ([System.Windows.Forms.KeyEventArgs]::new($bnK::Down))
+$bn2 = [object]::ReferenceEquals($script:LibGameCur, (Get-BjGame 'Grand Prix 2')) -and -not $script:LibPanePending -and -not $script:LibNavKey -and $lblLibTitle.Text -match 'Grand Prix 2'
+$bnKeys = @($script:LibNavKeys | ForEach-Object { [string]$_ }) -join ','
+Chk 'G20a' ($bn0 -and -not $bnLetter -and $bn0b -and $bnDown -and $bn1 -and $bn2 -and $bnKeys -ceq 'Up,Down,Left,Right,PageUp,Next,Home,End') "sans touche tenue, et a la frappe d une lettre : panneau rempli aussitot ($bn0, $bn0b) ; fleche tenue sur quatre jeux : le panneau garde le jeu de depart ($bn1), puis prend le dernier au relachement ($bn2) ; touches de deplacement : $bnKeys"
+# G20b : relachement non vu (liste qui perd le focus), clic, selection videe pendant l attente
+Send-BjEvent 'KeyDown' ([System.Windows.Forms.KeyEventArgs]::new($bnK::PageDown))
+Select-BjGame 'Tennis Pro'
+$bn3 = [object]::ReferenceEquals($script:LibGameCur, (Get-BjGame 'Grand Prix 2')) -and $script:LibPanePending
+Send-BjEvent 'LostFocus' ([System.EventArgs]::Empty)
+$bn4 = [object]::ReferenceEquals($script:LibGameCur, (Get-BjGame 'Tennis Pro')) -and -not $script:LibPanePending -and -not $script:LibNavKey
+Send-BjEvent 'KeyDown' ([System.Windows.Forms.KeyEventArgs]::new($bnK::Home))
+Select-BjGame 'Zone interdite'; $lvGames.SelectedIndices.Clear()
+Send-BjEvent 'KeyUp' ([System.Windows.Forms.KeyEventArgs]::new($bnK::Home))
+$bn5 = [object]::ReferenceEquals($script:LibGameCur, (Get-BjGame 'Tennis Pro')) -and -not $script:LibPanePending
+Invoke-LibGamePick -Flush
+Select-BjGame 'Zone interdite'
+$bn6 = [object]::ReferenceEquals($script:LibGameCur, (Get-BjGame 'Zone interdite'))
+$bnWire = @($page510 | Where-Object { $_ -match '^\$lvGames\.Add_(KeyDown|KeyUp|LostFocus|MouseDown|ColumnClick|SelectedIndexChanged)\(' }).Count
+$bnMouse = @($page510 | Where-Object { $_ -ceq '$lvGames.Add_MouseDown({ $script:LibNavKey = $false })' }).Count
+Chk 'G20b' ($bn3 -and $bn4 -and $bn5 -and $bn6 -and $bnWire -eq 6 -and $bnMouse -eq 1) "touche tenue puis liste qui perd le focus : panneau rempli alors ($bn3, $bn4) ; plus aucune ligne choisie au relachement : le panneau garde son jeu et n attend plus rien ($bn5) ; choix suivant : aussitot ($bn6) ; gestionnaires de la liste dans la page : $bnWire, dont le clic qui remet l etat a zero ($bnMouse)"
 
 Stop-LibWork
 Clear-LibGdi

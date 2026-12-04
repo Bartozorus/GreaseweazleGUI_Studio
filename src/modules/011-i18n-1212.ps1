@@ -500,3 +500,4 @@ $script:I18n['démarrage, création de la fenêtre'] = 'startup, window creation
 $script:I18n['démarrage'] = 'startup'
 $script:I18n['autre'] = 'other'
 $script:I18n['par étape : {0}'] = 'by step: {0}'
+$script:I18n['tri {0}/{1}'] = 'sorting {0}/{1}'

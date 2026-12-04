@@ -59,6 +59,15 @@ $script:LibStrPool     = New-Object System.Collections.Hashtable ([System.String
 # rangees dans une fiche compacte (GwRec, 030) au lieu d une Hashtable : memes cles, memes valeurs, memes acces depuis
 # PowerShell, environ 1,4 ko de moins par fichier de la collection. Schemas : les cles de chaque genre de fiche ; $null
 # quand le bloc C# de la Bibliotheque n a pas pu etre compile : les fiches restent des Hashtable
+# 12.13 : tri de la liste des jeux par colonne, affichage « Details » (Set-LibGameSort, 130). Col -1 : ordre des titres,
+# aucun en-tete marque. Pos : -1, rien a preparer ; sinon rang, dans LibGameList, du prochain jeu dont les colonnes
+# restent a calculer avant le tri (Step-LibGameSort, par tranches). Applied : la liste montree est triee par colonne.
+# Titres et largeurs de depart des colonnes (510), largeurs elargies pour la fleche du tri
+$script:LibGameSort      = @{ Col = -1; Desc = $false; Pos = -1; Applied = $false }
+$script:LibGameColTitles = @(); $script:LibGameColW0 = @(); $script:LibGameColAuto = @{}
+# 12.13 : liste des jeux, touche de deplacement tenue (510) et panneau de droite en attente (Invoke-LibGamePick, 130)
+$script:LibNavKey      = $false
+$script:LibPanePending = $false
 $script:LibRecSchema   = $null
 $script:LibInfoSchema  = $null
 # cles de l analyse d un nom dont le texte est partage ($script:LibStrPool) : celles de Get-LibNameInfo (135)
