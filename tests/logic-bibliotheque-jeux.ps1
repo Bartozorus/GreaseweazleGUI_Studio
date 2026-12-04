@@ -38,6 +38,10 @@ $Wt = Get-TestRoot $Wt
 #  Revue de la rc1 (12.13) : G19f, tri par « Etat » avec des etats pas encore lus : lectures demandees pour tous les
 #      jeux, liste triee a leur fin seulement ; G19g, lectures demandees d avance en nombre limite, lectures reelles ;
 #      G20c, liste refaite pendant qu une touche est tenue : la ligne choisie le reste, le focus suit la ligne choisie.
+#  Seconde revue de la rc1 (12.13) : G19h, tri par « Etat » avec « Originaux seulement » et une liste de reference : le
+#      tri attend les identifications, puis les blocs INFO des jeux arrives ; G19i, fiche qui rejoint un jeu deja
+#      parcouru par la preparation du tri ; G20d, liste reconstruite pendant la touche tenue, jeu de la ligne choisie
+#      pas encore revenu.
 # Aucun gw, aucune fenetre affichee ; aucun bloc C# compile avant G18, qui compile celui de la Bibliotheque (les classes
 # seules : l index rapide n est pas utilise).
 # Non couvert ici : l index rapide et sa recherche, le rendu a l ecran (controle hors depot, image par image), le temps
@@ -972,6 +976,84 @@ $script:LibGameSort = @{ Col = -1; Desc = $false; Pos = -1; Applied = $false; Wa
 for ($i = 0; $i -lt $lvGames.Columns.Count; $i++) { $lvGames.Columns[$i].Text = $script:LibGameColTitles[$i] }
 Invoke-BjSearch '' $true
 Chk 'G19g' ($bgIx -gt 0 -and $bgA -ceq "False/$bgIx/True" -and $bgAsk -ceq 'JardinSecret_Disk1.ipf,JardinSecret_Disk2.ipf' -and ($bgLog -join ' ') -ceq "True/$bsN/1 True/0/0 False/-1/0" -and $bgSt -ceq '?|6|False|6' -and $bgEnd -and (Get-BjTitles) -ceq $bsOrder0) "nouvelle recherche, tri par « Etat » demande, une lecture d avance : la preparation s arrete au jeu suivant qui en demande ($bgA, lectures $bgAsk) ; lectures reelles puis tranches $($bgLog -join ' ') ; blocs INFO illisibles ($bgSt) ranges apres les jeux sans mention et avant les copies modifiees ($bgEnd)"
+# G19h (seconde revue de la rc1) : « Originaux seulement » avec une liste de reference, tri par « Etat » demande : les
+# fiches a identifier sont masquees et la liste est vide a la fin de l analyse des noms. Le tri attend la fin des
+# identifications, demande les blocs INFO des jeux arrives entre-temps, et ne s applique qu apres leur lecture
+$bhRoms = @()
+foreach ($bhR in 'Jardin secret (1991)(Lagon)[0123]\JardinSecret_Disk1.ipf', 'Jardin secret (1991)(Lagon)[0123]\JardinSecret_Disk2.ipf', 'Operation Corail (1992)(Lagon)[0456]\OperationCorail.ipf') {
+    $bhP = Join-Path $bib "$O\$bhR"; $bhName = [System.IO.Path]::GetFileName($bhP)
+    $bhRoms += "game (`n`tname `"$([System.IO.Path]::GetFileNameWithoutExtension($bhP))`"`n`trom ( name $bhName size $(([System.IO.FileInfo]$bhP).Length) crc $(Get-LibFileCrc32 $bhP) )`n)`n"
+}
+[System.IO.File]::WriteAllText($dat, ("clrmamepro (`n`tname `"Liste d essai`"`n`tversion 2`n)`n`n" + ($bhRoms -join "`n")), (New-Object System.Text.UTF8Encoding($false)))
+$script:BjDat = $dat
+$script:LibDat = $null; $script:LibDatState = @{}; $script:LibDatZip = @{}; $script:LibIpfCache = @{}
+$bhDatOk = [bool](Get-LibDat)
+$script:LibWorkMax = 0
+Set-LibGameSort 4
+$chkLibOrig.Checked = $true
+Complete-BjScan
+$bh0 = "$($script:LibGames.Length)/$($script:LibGameSort.Applied)/$($script:LibGameSort.Pos)/$($script:LibGameSort.Wait)/$([int]($script:LibScan.Pending -ge 3))/$(@($script:LibWork.ToArray() | Where-Object { $_.T -ne 'dat' }).Count)"
+$bh0Txt = [string]$lblLibCount.Text
+$bhM0 = "$(Step-LibGameSort 100)/$($script:LibGameSort.Pos)/$($script:LibGameSort.Wait)"      # identifications pas finies : le tri attend
+# Autre colonne pendant cette attente : triee aussitot ; retour a « Etat » : les identifications sont de nouveau attendues
+Set-LibGameSort 1; $bhOther = "$($script:LibGameSort.Applied)/$($script:LibGameSort.Pos)/$([bool]$script:LibGameSort.Wait)"
+Set-LibGameSort 4; $bhAgain = "$($script:LibGameSort.Applied)/$($script:LibGameSort.Pos)/$([bool]$script:LibGameSort.Wait)"
+Invoke-BjWork                                   # identifications reelles (CRC-32) : les deux jeux arrivent
+$bh1 = "$(Get-BjTitles)/$($script:LibGameSort.Applied)/$($script:LibGameSort.Pos)/$($script:LibScan.Pending)/$($script:LibWork.Count)"
+$bhM1 = Step-LibGameSort 100                    # jeux arrives : leurs blocs INFO sont demandes
+$bhAsk = @($script:LibWork.ToArray() | Where-Object { $_.T -eq 'ipf' } | ForEach-Object { [string]$_.Rec.Name }) -join ','
+$bh2 = "$bhM1/$($script:LibGameSort.Pos)/$($script:LibGameSort.Wait)/$($script:LibGameSort.Applied)"; $bh2Txt = [string]$lblLibCount.Text
+# Blocs « lus » comme en G19f : structure SPS pour « Corail », IPF utilisateur pour les deux autres
+foreach ($w in @($script:LibWork.ToArray())) {
+    if ($w.T -ne 'ipf') { continue }
+    $script:LibIpfCache[(Get-LibIpfKey $w.Rec)] = @{ Kind = $(if ($w.Rec.Name -match 'Corail') { 'sps' } else { 'user' }); DiskNumber = 0 }
+    Update-LibRowState $w.Rec
+}
+$script:LibWork.Clear()
+$bhPass = @(); for ($i = 0; $i -lt 5; $i++) { $bhM = Step-LibGameSort 100; $bhPass += "$bhM/$($script:LibGameSort.Pos)"; if (-not $bhM) { break } }
+$bh3 = "$(Get-BjTitles)/$($script:LibGameSort.Applied)/$((Get-BjSum 'Operation Corail').Rank)/$((Get-BjSum 'Jardin secret').Rank)"
+$bh3Txt = [string]$lblLibCount.Text
+# Garde : une fiche restee en attente sans lecture en file ne fait pas attendre le tri sans fin
+$script:LibScan.Pending = 1; Reset-LibGameSort
+$bhStuck = @(); for ($i = 0; $i -lt 4; $i++) { $bhM = Step-LibGameSort 100; $bhStuck += "$bhM/$($script:LibGameSort.Pos)"; if (-not $bhM) { break } }
+$script:LibScan.Pending = 0
+# Lectures en file sans rapport avec le tri (aucune fiche masquee en attente, aucun etat a lire) : tri applique aussitot
+$script:LibWork.Enqueue(@{ T = 'set'; Rec = (Get-BjGame 'Operation Corail').Recs[0] }); Reset-LibGameSort
+$bhBusy = "$(Step-LibGameSort 100)/$($script:LibGameSort.Pos)"; $script:LibWork.Clear()
+Chk 'G19h' ($bhDatOk -and $bh0 -ceq '0/False/0/True/1/0' -and $bh0Txt -notmatch 'tri ' -and $bhM0 -ceq 'True/0/True' -and $bhOther -ceq 'True/-1/False' -and $bhAgain -ceq 'False/0/True' -and $bh1 -ceq 'Jardin secret | Operation Corail/False/0/0/0' -and $bhAsk -ceq 'JardinSecret_Disk1.ipf,JardinSecret_Disk2.ipf,OperationCorail.ipf' -and $bh2 -ceq 'True/2/True/False' -and $bh2Txt -match 'tri 2/2' -and ($bhPass -join ' ') -ceq 'True/0 False/-1' -and $bh3 -ceq 'Operation Corail | Jardin secret/True/0/1' -and $bh3Txt -notmatch 'tri ' -and ($bhStuck -join ' ') -ceq 'False/-1' -and $bhBusy -ceq 'False/-1') "« Originaux seulement », liste de reference, tri par « Etat » : liste vide a la fin de l analyse des noms, le tri attend les identifications ($bh0, $bhM0, compteur « $bh0Txt ») ; autre colonne entre-temps : triee aussitot ($bhOther), puis « Etat » de nouveau en attente ($bhAgain) ; jeux arrives dans l ordre des titres ($bh1), blocs INFO demandes ($bhAsk ; $bh2) ; lus : nouveau passage puis tri ($($bhPass -join ' ')), structure SPS devant ($bh3) ; fiche restee en attente sans lecture en file : pas d attente sans fin ($($bhStuck -join ' ')) ; lectures en file sans rapport avec le tri : tri applique aussitot ($bhBusy)"
+# G19i : la meme liste refaite, une identification retardee : sa fiche rejoint un jeu deja parcouru par la preparation
+# du tri (tranches de 16 jeux, 40 jeux d essai ajoutes). Le tri attend cette lecture, puis un nouveau passage demande
+# le bloc INFO de la fiche arrivee ; le jeu est classe d apres elle
+[void]$script:LibIpfCache.Remove((Get-LibIpfKey (@((Get-BjGame 'Jardin secret').Recs | Where-Object { $_.Name -match 'Disk2' })[0])))
+$script:LibDatState = @{}
+Show-LibResults; Complete-BjScan
+$biItems = $script:LibWork.ToArray(); $script:LibWork.Clear()
+foreach ($w in $biItems) { if ([string]$w.Rec.Name -notmatch 'Disk2') { $script:LibWork.Enqueue($w) } }
+Invoke-BjWork
+foreach ($w in $biItems) { if ([string]$w.Rec.Name -match 'Disk2') { $script:LibWork.Enqueue($w) } }
+$bi0 = "$(Get-BjTitles)/$((Get-BjGame 'Jardin secret').Recs.Count)/$($script:LibScan.Pending)/$($script:LibWork.Count)"
+$biSrc = Get-BjGame 'Operation Corail'
+for ($i = 0; $i -lt 40; $i++) {
+    $biG = @{ Key = ('zz essai {0:D2}' -f $i); Title = ('Zz essai {0:D2}' -f $i); Sort = ('zz essai {0:D2}' -f $i); Recs = $biSrc.Recs; Sum = $null; Item = $null; Slot = -1; CoverAsked = $false }
+    $script:LibGameByKey[$biG.Key] = $biG; $script:LibGameKeys.Add($biG.Sort + [char]1 + $biG.Key); $script:LibGameList.Add($biG)
+}
+Reset-LibGameSort; Update-LibGameList -Force
+$bi1 = "$(Step-LibGameSort 0)/$($script:LibGameSort.Pos)/$($script:LibGameSort.Wait)"       # premiere tranche : aucun jeu a lire, une fiche attendue
+Invoke-BjWork                                   # la fiche est identifiee et rejoint « Jardin secret », deja parcouru
+$bi2 = "$((Get-BjGame 'Jardin secret').Recs.Count)/$($script:LibScan.Pending)/$($script:LibWork.Count)"
+$biLog = @(); for ($i = 0; $i -lt 8; $i++) { $biM = Step-LibGameSort 0; $biLog += "$biM/$($script:LibGameSort.Pos)/$([int]($script:LibWork.Count -gt 0))"; if (-not $biM -or $script:LibWork.Count -gt 0) { break } }
+$biAsk = @($script:LibWork.ToArray() | Where-Object { $_.T -eq 'ipf' } | ForEach-Object { [string]$_.Rec.Name }) -join ','
+foreach ($w in @($script:LibWork.ToArray())) { if ($w.T -eq 'ipf') { $script:LibIpfCache[(Get-LibIpfKey $w.Rec)] = @{ Kind = 'sps'; DiskNumber = 0 }; Update-LibRowState $w.Rec } }
+$script:LibWork.Clear()
+$biEnd = @(); for ($i = 0; $i -lt 8; $i++) { $biM = Step-LibGameSort 60000; $biEnd += "$biM/$($script:LibGameSort.Pos)"; if (-not $biM) { break } }
+$bi3 = "$((Get-BjSum 'Jardin secret').Rank)/$(Get-BjIx 'Jardin secret')/$($script:LibGameSort.Applied)/$($script:LibGames.Length)"
+$wasR = $script:LibRendering; $script:LibRendering = $true; $chkLibOrig.Checked = $false; $script:LibRendering = $wasR
+$script:LibWorkMax = 2000; $script:BjDat = ''; $script:LibDat = $null; $script:LibDatState = @{}; $script:LibDatZip = @{}; $script:LibIpfCache = @{}
+$script:LibGameSort = @{ Col = -1; Desc = $false; Pos = -1; Applied = $false; Wait = $false }
+for ($i = 0; $i -lt $lvGames.Columns.Count; $i++) { $lvGames.Columns[$i].Text = $script:LibGameColTitles[$i] }
+Invoke-BjSearch '' $true
+$biBack = ((Get-BjTitles) -ceq $bsOrder0)
+Chk 'G19i' ($bi0 -ceq 'Jardin secret | Operation Corail/1/1/1' -and $bi1 -ceq 'True/16/True' -and $bi2 -ceq '2/0/0' -and ($biLog -join ' ') -ceq 'True/32/0 True/0/0 True/16/1' -and $biAsk -ceq 'JardinSecret_Disk2.ipf' -and ($biEnd -join ' ') -ceq 'True/0 False/-1' -and $bi3 -ceq '0/0/True/42' -and $biBack) "fiche encore masquee pendant la preparation du tri ($bi0) : la premiere tranche note l attente ($bi1) ; la fiche rejoint son jeu, deja parcouru ($bi2) ; fin du passage, lectures finies, nouveau passage qui demande son bloc INFO ($($biLog -join ' ') ; $biAsk) ; lu : tri applique ($($biEnd -join ' ')), jeu classe d apres cette fiche ($bi3) ; etat de depart rendu ($biBack)"
 
 '--- G20. panneau du jeu et touche de deplacement tenue (12.13)'
 function Send-BjEvent([string]$name, $arg) {
@@ -1036,6 +1118,51 @@ $bn13 = ((Test-BjSel 'Tennis Pro') -and (Get-BjIx 'Tennis Pro') -eq $bsRank['Ten
 $script:LibGameSort = @{ Col = -1; Desc = $false; Pos = -1; Applied = $false; Wait = $false }
 for ($i = 0; $i -lt $lvGames.Columns.Count; $i++) { $lvGames.Columns[$i].Text = $script:LibGameColTitles[$i] }
 Chk 'G20c' ($bn7 -and $bn8 -and $bn9 -and $bn10 -and $bn11 -and $bn12 -and $bn13) "touche tenue, autre ligne choisie ($bn7), liste refaite : la ligne choisie le reste ($bn8), meme quand l ordre s inverse, et le focus la suit ($bn9) ; relachement : le panneau prend ce jeu ($bn10) ; liste reconstruite pendant la touche : jeu de la ligne choisie retrouve ($bn11, $bn12) ; sans touche, apres un tri : focus sur le jeu choisi ($bn13)"
+# G20d (seconde revue de la rc1) : liste reconstruite pendant la touche tenue (Show-LibResults -Keep) alors que le jeu
+# de la ligne choisie n est pas encore revenu (analyse des noms en cours) : la ligne que la touche choisit entre-temps
+# ne le remplace pas, et il est rechoisi des qu il reparait ; panneau rempli, ou analyse finie sans lui : la ligne
+# choisie prime de nouveau
+Select-BjGame 'Course 3000'
+Send-BjEvent 'KeyDown' ([System.Windows.Forms.KeyEventArgs]::new($bnK::Down))
+Select-BjGame 'Grand Prix 2'
+Show-LibResults -Keep; Complete-BjScan
+$bnP = Get-BjGame 'Grand Prix 2'
+$bn14 = ([bool]$script:LibScan.KeepPick -and -not $script:LibScan.KeepKey -and (Test-BjSel 'Grand Prix 2') -and [object]::ReferenceEquals($script:LibGameCur, $bnP))
+# Etat pose a la main : le jeu retire de la liste comme s il n etait pas encore revenu, analyse des noms inachevee,
+# panneau vide ; la touche tenue choisit une ligne du haut de la liste
+$bnIx = $script:LibGameList.IndexOf($bnP); $bnKeyP = [string]$script:LibGameKeys[$bnIx]
+$script:LibGameList.RemoveAt($bnIx); $script:LibGameKeys.RemoveAt($bnIx); [void]$script:LibGameByKey.Remove([string]$bnP.Key)
+$script:LibGameCur = $null
+$bnPos = $script:LibScan.Pos; $script:LibScan.Pos = $script:LibScan.Ents.Length - 1
+$script:LibScan.KeepKey = [string]$bnP.Key
+$lvGames.SelectedIndices.Clear()
+Update-LibGameList -Force
+Select-BjGame 'Atelier de dessin'
+Update-LibGameList -Force
+$bn15 = ($lvGames.SelectedIndices.Count -eq 0 -and [string]$script:LibScan.KeepKey -ceq [string]$bnP.Key -and -not $script:LibGameCur -and $script:LibPanePending)
+# Le jeu reparait (comme Add-LibGameRec) : rechoisi, focus et panneau compris, malgre la ligne choisie entre-temps
+$script:LibGameByKey[[string]$bnP.Key] = $bnP; $script:LibGameKeys.Add($bnKeyP); $script:LibGameList.Add($bnP); $script:LibGameDirty = $true
+Select-BjGame 'Atelier de dessin'
+Update-LibGameList
+$bn16 = ((Test-BjSel 'Grand Prix 2') -and (Get-BjFocus) -ceq 'Grand Prix 2' -and [object]::ReferenceEquals($script:LibGameCur, $bnP) -and -not $script:LibScan.KeepKey -and $script:LibPanePending)
+# Ensuite, touche toujours tenue : la ligne choisie prime de nouveau, meme avec un jeu a retrouver reste note
+Select-BjGame 'Echecs Maitre'; Update-LibGameList -Force
+$bn17 = ((Test-BjSel 'Echecs Maitre') -and [object]::ReferenceEquals($script:LibGameCur, $bnP))
+$script:LibScan.KeepKey = 'jeu absent'
+Select-BjGame 'Tennis Pro'; Update-LibGameList -Force
+$bn18 = (Test-BjSel 'Tennis Pro')
+# Analyse des noms finie sans que le jeu a retrouver reparaisse (panneau vide) : plus rien a retrouver
+$script:LibGameCur = $null; $script:LibScan.Pos = $bnPos
+Select-BjGame 'Zone interdite'; Update-LibGameList -Force
+$bn19 = (-not $script:LibScan.KeepKey)
+Select-BjGame 'Zone interdite'; Update-LibGameList -Force
+$bn19 = ($bn19 -and (Test-BjSel 'Zone interdite'))
+Send-BjEvent 'KeyUp' ([System.Windows.Forms.KeyEventArgs]::new($bnK::Down))
+$bn20 = [object]::ReferenceEquals($script:LibGameCur, (Get-BjGame 'Zone interdite')) -and -not $script:LibPanePending -and -not $script:LibNavKey
+# Sans touche tenue : la liste reconstruite garde le jeu du panneau, sans priorite a noter
+Show-LibResults -Keep; Complete-BjScan
+$bn21 = (-not $script:LibScan.KeepPick -and (Test-BjSel 'Zone interdite') -and (Get-BjTitles) -ceq $bsOrder0)
+Chk 'G20d' ($bn14 -and $bn15 -and $bn16 -and $bn17 -and $bn18 -and $bn19 -and $bn20 -and $bn21) "liste reconstruite pendant la touche tenue : jeu de la ligne choisie note a retrouver ($bn14) ; pas encore revenu : la ligne choisie entre-temps ne le remplace pas ($bn15) ; il reparait : rechoisi, focus et panneau compris ($bn16) ; ensuite la ligne choisie prime de nouveau ($bn17, $bn18) ; analyse finie sans lui : plus rien a retrouver ($bn19) ; relachement ($bn20) ; sans touche tenue : rien de note ($bn21)"
 
 Stop-LibWork
 Clear-LibGdi

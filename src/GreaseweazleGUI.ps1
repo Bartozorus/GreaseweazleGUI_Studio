@@ -11275,7 +11275,10 @@ function Step-LibGameSort([int]$budgetMs = 100, [switch]$Quiet) {
     # Tri par « Etat » : lectures des jeux dont un etat reste a lire demandees au passage (Add-LibWorkItems, une fois par
     # liste affichee), $script:LibSortAhead d avance au plus : au-dela, la tranche s arrete sur ce jeu. Des lectures
     # attendues (Wait) : a la fin du passage, leur fin est attendue (Pos = nombre de jeux), puis un nouveau passage
-    # recalcule par tranches les colonnes des jeux lus ; il ne demande plus rien (tout l a ete), et le tri est applique
+    # recalcule par tranches les colonnes des jeux lus ; il ne demande plus rien (tout l a ete), et le tri est applique.
+    # Seconde revue de la rc1 : « Originaux seulement » : tant que des fiches masquees attendent leur lecture, elles
+    # peuvent rejoindre un jeu, nouveau ou deja parcouru (Update-LibPending) : ces lectures sont attendues aussi ; les
+    # jeux arrives d ici la sont parcourus a leur suite, et le nouveau passage demande ce qui manque aux jeux completes
     $st = $script:LibGameSort
     if ($st.Pos -lt 0) { return $false }
     if (-not (Test-LibGameSortOn)) { $st.Pos = -1; return $false }
@@ -11284,6 +11287,7 @@ function Step-LibGameSort([int]$budgetMs = 100, [switch]$Quiet) {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $l = $script:LibGameList; $n = $l.Count; $i = [int]$st.Pos
     $byState = ([int]$st.Col -eq 4)
+    if ($byState -and $sc -and [int]$sc.Pending -gt 0 -and $script:LibWork.Count -gt 0) { $st.Wait = $true }
     while ($i -lt $n) {
         $g = $l[$i]
         if (-not $g.Sum) { [void](Get-LibGameSummary $g) }
@@ -11513,7 +11517,7 @@ function New-LibScan($cand, [string[]]$fm) {
         $ents = $all
     }
     return @{ Ents = [object[]]$ents; Pos = 0; Recs = [System.Collections.Generic.List[object]]::new(); Langs = @{}; LangsShown = -1
-              Shown = 0; Hidden = 0; FmtHidden = 0; Pending = 0; ZipAsked = 0; RecheckAsked = 0; Recheck = $false; KeepKey = ''; KeepRel = ''; Done = $false }
+              Shown = 0; Hidden = 0; FmtHidden = 0; Pending = 0; ZipAsked = 0; RecheckAsked = 0; Recheck = $false; KeepKey = ''; KeepRel = ''; KeepPick = $false; Done = $false }
 }
 
 function Add-LibScanRec($r, $sc, $f) {
@@ -11595,13 +11599,13 @@ function Show-LibResults([switch]$Keep) {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $fmtSel = if ($cmbLibFmt.SelectedIndex -gt 0) { [string]$cmbLibFmt.SelectedItem } else { '' }
     $langSel = if ($cmbLibLang.SelectedIndex -gt 0) { [string]$cmbLibLang.SelectedItem } else { '' }
-    $keepKey = ''; $keepRel = ''
+    $keepKey = ''; $keepRel = ''; $keepPick = $false
     if ($Keep) {
         if ($script:LibGameCur) { $keepKey = [string]$script:LibGameCur.Key }
         if ($lvLib.SelectedItems.Count -gt 0) { $keepRel = [string]$lvLib.SelectedItems[0].Tag.Rel }
         # Revue de la rc1 : touche de deplacement tenue : le jeu a retrouver est celui de la ligne choisie
         $pick = Get-LibGamePicked
-        if ($pick) { $keepKey = [string]$pick.Key; $keepRel = '' }
+        if ($pick) { $keepKey = [string]$pick.Key; $keepRel = ''; $keepPick = $true }
     }
     # FIX4B (revue du lot 4) : les fichiers d un autre format comptent parmi les masques (compteur et infobulle)
     [string[]]$fm = @(); if ($null -ne $script:LibAll) { $fm = $script:LibAll }
@@ -11612,7 +11616,7 @@ function Show-LibResults([switch]$Keep) {
     # FIX4B (C4) : nouvelle recherche ou « Actualiser » : etats lus dans les fichiers revalides ; pas a chaque filtre
     $recheck = [bool]$script:LibDatRecheck; $script:LibDatRecheck = $false
     $sc = New-LibScan $script:LibCand $fm
-    $sc.Recheck = $recheck; $sc.FmtHidden = $total - $fm.Count; $sc.KeepKey = $keepKey; $sc.KeepRel = $keepRel
+    $sc.Recheck = $recheck; $sc.FmtHidden = $total - $fm.Count; $sc.KeepKey = $keepKey; $sc.KeepRel = $keepRel; $sc.KeepPick = $keepPick
     $script:LibScan = $sc
     $script:LibOrigPending = $false
     [void](Step-LibScan 300)
@@ -11648,8 +11652,10 @@ function Update-LibGameList([switch]$Force) {
     $pick = Get-LibGamePicked
     $script:LibGames = $arr
     $cur = $script:LibGameCur; $back = $null
-    if ($pick) { $cur = $pick }
     $sc = $script:LibScan
+    # Seconde revue de la rc1 : liste reconstruite pendant la touche tenue (Show-LibResults -Keep, KeepPick) : tant que
+    # le jeu a retrouver n a pas reparu et que le panneau est vide, il prime sur la ligne que la touche a choisie depuis
+    if ($pick -and -not ($sc -and $sc.KeepPick -and $sc.KeepKey -and -not $cur)) { $cur = $pick }
     if (-not $cur -and $sc -and $sc.KeepKey) {
         $back = $script:LibGameByKey[[string]$sc.KeepKey]
         if ($back) { $sc.KeepKey = ''; $cur = $back } elseif ($sc.Pos -ge $sc.Ents.Length) { $sc.KeepKey = '' }
@@ -11935,7 +11941,7 @@ function Update-LibCountText {
          else { (T '{0} jeu(x), {1} fichier(s)') -f (& $n $script:LibGameList.Count), (& $n $sc.Shown) }
     if ($sc.Pos -lt $sc.Ents.Length) { $t += '  ·  ' + ((T 'analyse des noms {0}/{1}') -f (& $n $sc.Pos), (& $n $sc.Ents.Length)) }
     if ($script:LibWork.Count -gt 0) { $t += '  ·  ' + ((T 'analyse {0}/{1}') -f $script:LibWorkDone, $script:LibWorkTotal) }
-    if ($script:LibGameSort.Pos -ge 0 -and $sc.Pos -ge $sc.Ents.Length -and (Test-LibGameSortOn)) { $t += '  ·  ' + ((T 'tri {0}/{1}') -f (& $n $script:LibGameSort.Pos), (& $n $script:LibGameList.Count)) }
+    if ($script:LibGameSort.Pos -ge 0 -and $sc.Pos -ge $sc.Ents.Length -and $script:LibGameList.Count -gt 0 -and (Test-LibGameSortOn)) { $t += '  ·  ' + ((T 'tri {0}/{1}') -f (& $n $script:LibGameSort.Pos), (& $n $script:LibGameList.Count)) }
     if ($script:LibZipSkipped -gt 0) { $t += '  ·  ' + ((T '{0} archive(s) ZIP non examinée(s) : précisez la recherche') -f (& $n $script:LibZipSkipped)) }
     $lblLibCount.Text = $t
     $all = 0; if ($null -ne $script:LibAll) { $all = $script:LibAll.Count }
