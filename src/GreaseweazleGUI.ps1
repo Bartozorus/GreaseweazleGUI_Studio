@@ -4730,8 +4730,11 @@ $script:LibStrPool     = New-Object System.Collections.Hashtable ([System.String
 # 12.13 : tri de la liste des jeux par colonne, affichage « Details » (Set-LibGameSort, 130). Col -1 : ordre des titres,
 # aucun en-tete marque. Pos : -1, rien a preparer ; sinon rang, dans LibGameList, du prochain jeu dont les colonnes
 # restent a calculer avant le tri (Step-LibGameSort, par tranches). Applied : la liste montree est triee par colonne.
+# Wait (tri par « Etat ») : des etats demandes restent a lire dans les fichiers, le tri attend la fin de ces lectures ;
+# LibSortAhead : lectures demandees d avance par ce tri, au plus.
 # Titres et largeurs de depart des colonnes (510), largeurs elargies pour la fleche du tri
-$script:LibGameSort      = @{ Col = -1; Desc = $false; Pos = -1; Applied = $false }
+$script:LibGameSort      = @{ Col = -1; Desc = $false; Pos = -1; Applied = $false; Wait = $false }
+$script:LibSortAhead     = 64
 $script:LibGameColTitles = @(); $script:LibGameColW0 = @(); $script:LibGameColAuto = @{}
 # 12.13 : liste des jeux, touche de deplacement tenue (510) et panneau de droite en attente (Invoke-LibGamePick, 130)
 $script:LibNavKey      = $false
@@ -11214,8 +11217,13 @@ function Set-LibSort([int]$col) {
 # 12.13 : tri de la liste des jeux par colonne (affichage « Details »). Les colonnes d un jeu ne sont calculees qu a
 # l affichage de sa ligne : pour trier, il faut celles de tous les jeux (environ 3 s pour 23 000 jeux). Elles sont donc
 # calculees par tranches (Step-LibGameSort : la premiere au clic, la suite au minuteur), et la liste n est triee qu a la
-# fin ; une liste courte l est aussitot. L etat trie est celui connu a ce moment : un etat lu ensuite dans un fichier ne
-# deplace pas sa ligne (prochain clic sur l en-tete).
+# fin ; une liste courte l est aussitot. Tri par « Etat » (revue de la rc1) : les etats pas encore lus dans les fichiers
+# (bloc INFO d un IPF, identification par la liste de reference) sont demandes pour tous les jeux de la liste, pas
+# seulement pour ceux qui s affichent, $script:LibSortAhead lectures d avance au plus (les lectures du jeu choisi et des
+# lignes affichees gardent ainsi la tete du travail differe) ; la liste n est triee qu a la fin de ces lectures, et reste
+# d ici la dans l ordre des titres, avec « tri x/N » au compteur. Les disquettes manquantes (lecture d un dossier par
+# jeu de disquettes) ne sont demandees que pour ces jeux : lues plus tard pour un autre, elles completent le texte de
+# sa ligne sans la deplacer (meme rang ; prochain clic sur l en-tete).
 
 function Test-LibGameSortOn {
     # Tri par colonne demande et applicable : affichage « Details », colonne autre que « Jeu », ou « Jeu » en ordre inverse
@@ -11227,6 +11235,7 @@ function Reset-LibGameSort {
     # Tri par colonne a preparer de nouveau (nouvelle liste de jeux, autre colonne, retour a l affichage « Details ») :
     # Pos 0. Sans objet, ou tri par titre (aucune colonne a calculer) : Pos -1
     $script:LibGameSort.Pos = $(if ((Test-LibGameSortOn) -and [int]$script:LibGameSort.Col -gt 0) { 0 } else { -1 })
+    $script:LibGameSort.Wait = $false
 }
 
 function Get-LibGameSortKeys([string[]]$keys, $arr) {
@@ -11262,7 +11271,11 @@ function Show-LibGameOrder {
 function Step-LibGameSort([int]$budgetMs = 100, [switch]$Quiet) {
     # Une tranche de la preparation du tri par colonne : colonnes (Get-LibGameSummary) des jeux qui ne les ont pas, dans
     # l ordre de leur arrivee, $budgetMs au plus ; a la fin, liste triee (-Quiet : a l appelant de la refaire). Rien
-    # pendant l analyse des noms (des jeux arrivent encore) : la preparation attend sa fin. Rend $true tant qu il en reste
+    # pendant l analyse des noms (des jeux arrivent encore) : la preparation attend sa fin. Rend $true tant qu il en reste.
+    # Tri par « Etat » : lectures des jeux dont un etat reste a lire demandees au passage (Add-LibWorkItems, une fois par
+    # liste affichee), $script:LibSortAhead d avance au plus : au-dela, la tranche s arrete sur ce jeu. Des lectures
+    # attendues (Wait) : a la fin du passage, leur fin est attendue (Pos = nombre de jeux), puis un nouveau passage
+    # recalcule par tranches les colonnes des jeux lus ; il ne demande plus rien (tout l a ete), et le tri est applique
     $st = $script:LibGameSort
     if ($st.Pos -lt 0) { return $false }
     if (-not (Test-LibGameSortOn)) { $st.Pos = -1; return $false }
@@ -11270,12 +11283,25 @@ function Step-LibGameSort([int]$budgetMs = 100, [switch]$Quiet) {
     if ($sc -and $sc.Pos -lt $sc.Ents.Length) { return $true }
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $l = $script:LibGameList; $n = $l.Count; $i = [int]$st.Pos
+    $byState = ([int]$st.Col -eq 4)
     while ($i -lt $n) {
-        $g = $l[$i]; $i++
+        $g = $l[$i]
         if (-not $g.Sum) { [void](Get-LibGameSummary $g) }
+        if ($byState -and $g.Sum.Pending) {
+            if ($script:LibWork.Count -ge $script:LibSortAhead) { break }
+            foreach ($r in $g.Recs) { Add-LibWorkItems $r 'all' }
+            if ($script:LibWork.Count -gt 0) { $st.Wait = $true }
+        }
+        $i++
         if (($i % 16) -eq 0 -and $sw.ElapsedMilliseconds -ge $budgetMs) { break }
     }
     if ($i -lt $n) { $st.Pos = $i; if (-not $Quiet) { Update-LibCountText }; return $true }
+    if ($st.Wait) {
+        $st.Pos = $n
+        if ($script:LibWork.Count -eq 0) { $st.Wait = $false; $st.Pos = 0 }
+        if (-not $Quiet) { Update-LibCountText }
+        return $true
+    }
     $st.Pos = -1
     if (-not $Quiet) { Show-LibGameOrder }
     return $false
@@ -11573,6 +11599,9 @@ function Show-LibResults([switch]$Keep) {
     if ($Keep) {
         if ($script:LibGameCur) { $keepKey = [string]$script:LibGameCur.Key }
         if ($lvLib.SelectedItems.Count -gt 0) { $keepRel = [string]$lvLib.SelectedItems[0].Tag.Rel }
+        # Revue de la rc1 : touche de deplacement tenue : le jeu a retrouver est celui de la ligne choisie
+        $pick = Get-LibGamePicked
+        if ($pick) { $keepKey = [string]$pick.Key; $keepRel = '' }
     }
     # FIX4B (revue du lot 4) : les fichiers d un autre format comptent parmi les masques (compteur et infobulle)
     [string[]]$fm = @(); if ($null -ne $script:LibAll) { $fm = $script:LibAll }
@@ -11614,8 +11643,12 @@ function Update-LibGameList([switch]$Force) {
         [Array]::Sort([Array]$keys, [Array]$arr, [System.Collections.IComparer][System.StringComparer]::Ordinal)
     }
     $script:LibGameSort.Applied = $byCol
+    # Revue de la rc1 : touche de deplacement tenue (Get-LibGamePicked) : le jeu a garder est celui de la ligne choisie,
+    # que le panneau ne montre pas encore ; son rang est lu avant le changement de tableau
+    $pick = Get-LibGamePicked
     $script:LibGames = $arr
     $cur = $script:LibGameCur; $back = $null
+    if ($pick) { $cur = $pick }
     $sc = $script:LibScan
     if (-not $cur -and $sc -and $sc.KeepKey) {
         $back = $script:LibGameByKey[[string]$sc.KeepKey]
@@ -11634,7 +11667,9 @@ function Update-LibGameList([switch]$Force) {
         if ($selNow -ne $i -or -not $same) {
             if ($lvGames.IsHandleCreated) { $lvGames.SelectedIndices.Clear() }
             if (-not $same) { $lvGames.VirtualListSize = $arr.Length }
-            if ($lvGames.IsHandleCreated -and $i -ge 0) { [void]$lvGames.SelectedIndices.Add($i) }
+            # Revue de la rc1 : la ligne qui a le focus suit la ligne choisie (les fleches partent de la ligne qui a le
+            # focus, restee a l ancien rang apres un tri ou l arrivee de jeux) ; sans defilement de la liste
+            if ($lvGames.IsHandleCreated -and $i -ge 0) { [void]$lvGames.SelectedIndices.Add($i); try { $lvGames.Items[$i].Focused = $true } catch { } }
         }
         if ($same -and $lvGames.IsHandleCreated) { $lvGames.Invalidate() }
         Update-LibGameColumn
@@ -11643,6 +11678,15 @@ function Update-LibGameList([switch]$Force) {
         Show-LibGame $back -Keep
         if ($lvGames.IsHandleCreated) { try { $lvGames.EnsureVisible($i) } catch { } }
     }
+}
+
+function Get-LibGamePicked {
+    # 12.13 : touche de deplacement tenue (Invoke-LibGamePick, panneau en attente) : jeu de la ligne choisie dans la liste,
+    # que le panneau ne montre pas encore ; $null sinon
+    if (-not $script:LibPanePending -or -not $lvGames.IsHandleCreated -or $lvGames.SelectedIndices.Count -ne 1) { return $null }
+    $p = [int]$lvGames.SelectedIndices[0]
+    if ($p -ge 0 -and $p -lt $script:LibGames.Length) { return $script:LibGames[$p] }
+    return $null
 }
 
 function Invoke-LibGamePick([switch]$Flush) {
@@ -40321,8 +40365,10 @@ function Fail-Restore([int]$step, [string]$why) {
     }
     # 12.13 : etape ou la restauration s arrete, pour la note du resultat : avant son ecriture (lecture de l original,
     # attente du changement de disquette et son « Annuler », lecture de controle de la disquette inseree), la disquette
-    # de destination n a rien recu, quel que soit le rang de l etape affichee
-    $noWrite = (@('detect', 'read', 'wait', 'probe') -contains [string]$r.Stage)
+    # de destination n a rien recu, quel que soit le rang de l etape affichee. Revue de la rc1 : sauf apres une calibration
+    # faite sur une disquette sacrifiee (CalibDone, pose par Enter-RestoreSwapBack, qui ramene l etape a l attente puis a
+    # la lecture de controle) : une disquette a alors ete ecrite, la note ne dit plus que rien ne l a ete
+    $noWrite = (($step -le 1 -or @('detect', 'read', 'wait', 'probe') -contains [string]$r.Stage) -and -not $r.CalibDone)
     $r.Stage = 'failed'
     $script:Chain.Clear(); $script:WriteQueue.Clear(); $script:GwCapture = $null; $script:AfterCalib = ''
     if ($script:FmtDetect -and $script:FmtDetect.Owner -eq 'restore') { $script:FmtDetect = $null }   # FIX2 : detection interrompue (erreur gw)
@@ -40336,7 +40382,7 @@ function Fail-Restore([int]$step, [string]$why) {
         Append-Log $lostTxt
     }
     Write-RestoreReport $false $verdict
-    $note = if ($step -le 1 -or $noWrite) { (T 'Rien n''a été écrit : la disquette de destination n''a pas été touchée.') } else { (T 'Le détail est dans le journal et dans le rapport.') }
+    $note = if ($noWrite) { (T 'Rien n''a été écrit : la disquette de destination n''a pas été touchée.') } else { (T 'Le détail est dans le journal et dans le rapport.') }
     if ($lostTxt) { $note = $lostTxt + "`n`n" + $note }
     Show-RestoreResult $false ($verdict + "`n`n" + $note)
     Close-Restore

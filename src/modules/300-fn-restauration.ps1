@@ -1204,8 +1204,10 @@ function Fail-Restore([int]$step, [string]$why) {
     }
     # 12.13 : etape ou la restauration s arrete, pour la note du resultat : avant son ecriture (lecture de l original,
     # attente du changement de disquette et son « Annuler », lecture de controle de la disquette inseree), la disquette
-    # de destination n a rien recu, quel que soit le rang de l etape affichee
-    $noWrite = (@('detect', 'read', 'wait', 'probe') -contains [string]$r.Stage)
+    # de destination n a rien recu, quel que soit le rang de l etape affichee. Revue de la rc1 : sauf apres une calibration
+    # faite sur une disquette sacrifiee (CalibDone, pose par Enter-RestoreSwapBack, qui ramene l etape a l attente puis a
+    # la lecture de controle) : une disquette a alors ete ecrite, la note ne dit plus que rien ne l a ete
+    $noWrite = (($step -le 1 -or @('detect', 'read', 'wait', 'probe') -contains [string]$r.Stage) -and -not $r.CalibDone)
     $r.Stage = 'failed'
     $script:Chain.Clear(); $script:WriteQueue.Clear(); $script:GwCapture = $null; $script:AfterCalib = ''
     if ($script:FmtDetect -and $script:FmtDetect.Owner -eq 'restore') { $script:FmtDetect = $null }   # FIX2 : detection interrompue (erreur gw)
@@ -1219,7 +1221,7 @@ function Fail-Restore([int]$step, [string]$why) {
         Append-Log $lostTxt
     }
     Write-RestoreReport $false $verdict
-    $note = if ($step -le 1 -or $noWrite) { (T 'Rien n''a été écrit : la disquette de destination n''a pas été touchée.') } else { (T 'Le détail est dans le journal et dans le rapport.') }
+    $note = if ($noWrite) { (T 'Rien n''a été écrit : la disquette de destination n''a pas été touchée.') } else { (T 'Le détail est dans le journal et dans le rapport.') }
     if ($lostTxt) { $note = $lostTxt + "`n`n" + $note }
     Show-RestoreResult $false ($verdict + "`n`n" + $note)
     Close-Restore

@@ -29,6 +29,9 @@ $Wt = Get-TestRoot $Wt
 # (annulations de R2, R6 et R7 : « Pret. », rien en attente), R16 (apres R12, gw non lance : etat en attente annule par
 # Set-GwLaunchFailedStatus, la barre d etat garde l echec), R17 (etat en attente d une calibration annule par la consigne
 # de l attente de la destination). Sur une source d avant le lot L8 : R14 a R17 NON CONFORMES.
+# 12.13 (revue de la rc1) : R18, calibration faite sur une disquette sacrifiee (Enter-RestoreSwapBack reel, qui ramene la
+# restauration a l attente de la destination), puis « Annuler » : une disquette a ete ecrite, la note du resultat ne dit
+# pas « Rien n a ete ecrit » (elle le dit pour l attente simple, R2). Sur une source d avant : R18 NON CONFORME.
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 Import-TestWinForms
@@ -56,7 +59,7 @@ $hit = @($ui.FindAll({ param($x) $x -is [System.Management.Automation.Language.I
 if ($hit.Count -ne 1) { throw "Add_Click de btnRsCancel : $($hit.Count)" }
 $cancelBody = $hit[0].Arguments[0].ScriptBlock.Extent.Text.Trim().TrimStart('{').TrimEnd('}')
 
-$want = @('Test-CalibImage', 'Start-CrossCalib', 'Enter-RestoreWait', 'Close-Restore', 'Fail-Restore', 'Stop-Restore', 'Resume-Restore', 'Get-RestoreKeepCyls', 'Start-Progress')
+$want = @('Test-CalibImage', 'Start-CrossCalib', 'Enter-RestoreWait', 'Close-Restore', 'Fail-Restore', 'Stop-Restore', 'Resume-Restore', 'Get-RestoreKeepCyls', 'Start-Progress', 'Enter-RestoreSwapBack')
 $wantNew = @('Get-CalibEnvBlock', 'Set-GwLaunchFailedStatus', 'Set-SeqEnd', 'Clear-SeqEnd', 'Update-SeqEnd')
 $snd = '[System.Media.SystemSounds]::Exclamation.Play()'
 $ew = [string]$all['Enter-RestoreWait']
@@ -99,6 +102,7 @@ function Restore-WriteTabState($s) { $script:Calls.Add('Restore-WriteTabState') 
 function Save-Config { $script:Calls.Add('Save-Config'); return $true }
 function Set-RsLock($b) { $script:Calls.Add("Set-RsLock $b") }
 function Update-RsCalib { $script:Calls.Add('Update-RsCalib') }
+function Set-RsCalibDone { $script:Calls.Add('Set-RsCalibDone') }
 function Stop-WriteWarmup { }
 function Write-RestoreReport([bool]$ok, [string]$verdict) { $script:Calls.Add("Write-RestoreReport $verdict") }
 function Show-RestoreResult([bool]$ok, [string]$text, [string]$icon = '') { $script:Calls.Add("Show-RestoreResult $text"); Show-RestoreResultReal $ok $text $icon }
@@ -252,6 +256,17 @@ if ($hasSe) {
     Update-SeqEnd
 }
 Chk 'R17' ($hasSe -and -not $pend17 -and $wait17 -eq $waitFr -and (Test-Idle) -and $null -eq $script:SeqEnd) "calibration terminee puis attente de la destination : etat en attente annule par la consigne ($(-not $pend17)) ; « Annuler » : « $($stOp.Text) » garde au repos"
+# R18 (12.13, revue de la rc1) : meme attente, mais apres une calibration faite sur une disquette sacrifiee
+# (Enter-RestoreSwapBack reel) : une disquette a ete ecrite, la note ne l ignore pas
+$noteNone = (T 'Rien n''a été écrit : la disquette de destination n''a pas été touchée.'); $noteLog = (T 'Le détail est dans le journal et dans le rapport.')
+$n18a = (Get-Calls "Show-RestoreResult*$noteNone").Count; $n18b = (Get-Calls "Show-RestoreResult*$noteLog*").Count
+New-Rs
+$stOp.Text = 'Calibration terminé(e)  -  21:10:00'; $stOp.Image = $script:StIcons.ok
+Enter-RestoreSwapBack
+$st18 = "$($script:Restore.Stage)/$($script:Restore.CalibDone)/$($script:Restore.Waiting)/$($script:Restore.Cur)"
+Invoke-RsCancelClick
+$d18a = (Get-Calls "Show-RestoreResult*$noteNone").Count - $n18a; $d18b = (Get-Calls "Show-RestoreResult*$noteLog*").Count - $n18b
+Chk 'R18' ($st18 -ceq 'wait/True/True/2' -and $null -eq $script:Restore -and $d18a -eq 0 -and $d18b -eq 1) "calibration faite sur une disquette sacrifiee puis attente de la destination ($st18) ; « Annuler » : note « rien n a ete ecrit » $d18a fois, « le detail est dans le journal et dans le rapport » $d18b fois"
 $fr = $allAst['Fail-Restore']
 $callsFr = @($fr.Body.FindAll({ param($x) $x -is [System.Management.Automation.Language.CommandAst] -and $x.GetCommandName() -eq 'Close-Restore' }, $true)).Count
 $sr = $allAst['Stop-Restore']

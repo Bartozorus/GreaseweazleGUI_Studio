@@ -62,8 +62,11 @@ $script:LibStrPool     = New-Object System.Collections.Hashtable ([System.String
 # 12.13 : tri de la liste des jeux par colonne, affichage « Details » (Set-LibGameSort, 130). Col -1 : ordre des titres,
 # aucun en-tete marque. Pos : -1, rien a preparer ; sinon rang, dans LibGameList, du prochain jeu dont les colonnes
 # restent a calculer avant le tri (Step-LibGameSort, par tranches). Applied : la liste montree est triee par colonne.
+# Wait (tri par « Etat ») : des etats demandes restent a lire dans les fichiers, le tri attend la fin de ces lectures ;
+# LibSortAhead : lectures demandees d avance par ce tri, au plus.
 # Titres et largeurs de depart des colonnes (510), largeurs elargies pour la fleche du tri
-$script:LibGameSort      = @{ Col = -1; Desc = $false; Pos = -1; Applied = $false }
+$script:LibGameSort      = @{ Col = -1; Desc = $false; Pos = -1; Applied = $false; Wait = $false }
+$script:LibSortAhead     = 64
 $script:LibGameColTitles = @(); $script:LibGameColW0 = @(); $script:LibGameColAuto = @{}
 # 12.13 : liste des jeux, touche de deplacement tenue (510) et panneau de droite en attente (Invoke-LibGamePick, 130)
 $script:LibNavKey      = $false

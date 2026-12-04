@@ -35,6 +35,9 @@ $Wt = Get-TestRoot $Wt
 #      propre a cet affichage ; colonnes de tous les jeux calculees par tranches avant le tri, apres l analyse des noms.
 #  G20 (12.13) : touche de deplacement tenue dans la liste des jeux : le panneau attend le relachement de la touche (ou
 #      la perte du focus), pour le seul jeu alors choisi.
+#  Revue de la rc1 (12.13) : G19f, tri par « Etat » avec des etats pas encore lus : lectures demandees pour tous les
+#      jeux, liste triee a leur fin seulement ; G19g, lectures demandees d avance en nombre limite, lectures reelles ;
+#      G20c, liste refaite pendant qu une touche est tenue : la ligne choisie le reste, le focus suit la ligne choisie.
 # Aucun gw, aucune fenetre affichee ; aucun bloc C# compile avant G18, qui compile celui de la Bibliotheque (les classes
 # seules : l index rapide n est pas utilise).
 # Non couvert ici : l index rapide et sa recherche, le rendu a l ecran (controle hors depot, image par image), le temps
@@ -882,12 +885,34 @@ Set-LibGameSort 1
 $bsD1 = (Test-BjOrder $bsDisk $true)
 $bsChain2 = ((Get-BjIx 'Expedition polaire') -lt (Get-BjIx 'Quete du Dragon, La') -and (Get-BjIx 'Quete du Dragon, La') -lt (Get-BjIx 'Grand Prix 2') -and (Get-BjIx 'Grand Prix 2') -lt (Get-BjIx 'Tour de garde'))
 Chk 'G19b' ((Get-BjHeads) -ceq 'Jeu|Disquettes ▼|Format|Langues|État' -and $bsD1 -and $bsChain2 -and $script:LibGameSort.Applied) "second clic : « $(Get-BjHeads) », nombre decroissant ($bsD1), toujours l ordre des titres a nombre egal ($bsChain2)"
+# G19c et G19f : les blocs INFO des trois IPF ne sont pas lus (etat « … ») : le tri par « Etat » demande leur lecture et
+# ne s applique qu a sa fin
+$script:LibIpfCache = @{}; Stop-LibWork
+foreach ($bsG in $script:LibGameList) { $bsG.Sum = $null; $bsG.Item = $null }
 Set-LibGameSort 4
+$bsAsk = @($script:LibWork.ToArray() | Where-Object { $_.T -eq 'ipf' } | ForEach-Object { [string]$_.Rec.Name }) -join ','
+$bsHold = "$($script:LibGameSort.Applied)/$($script:LibGameSort.Pos)/$($script:LibGameSort.Wait)"; $bsHoldT = Get-BjTitles; $bsHoldTxt = [string]$lblLibCount.Text
+$bsStill = "$(Step-LibGameSort 100)/$($script:LibGameSort.Pos)/$($script:LibGameSort.Applied)"     # lectures pas finies : le tri attend
+# Autre colonne pendant cette attente : triee aussitot, sans attendre ces lectures ; retour a « Etat » : les lectures,
+# deja demandees et pas finies, sont de nouveau attendues
+Set-LibGameSort 1; $bsOther = "$($script:LibGameSort.Applied)/$($script:LibGameSort.Pos)/$([bool]$script:LibGameSort.Wait)"
+Set-LibGameSort 4; $bsAgain = "$($script:LibGameSort.Applied)/$($script:LibGameSort.Pos)/$([bool]$script:LibGameSort.Wait)/$(Get-BjHeads)"
+# Blocs « lus » comme en G3d (le vrai lecteur trouverait ces faux fichiers illisibles) : structure SPS, sauf « Corail »
+foreach ($w in @($script:LibWork.ToArray())) {
+    if ($w.T -ne 'ipf') { continue }
+    $script:LibIpfCache[(Get-LibIpfKey $w.Rec)] = @{ Kind = $(if ($w.Rec.Name -match 'Corail') { 'user' } else { 'sps' }); DiskNumber = 0 }
+    Update-LibRowState $w.Rec
+}
+$script:LibWork.Clear()
+$bsPass = @(); for ($i = 0; $i -lt 5; $i++) { $bsM = Step-LibGameSort 100; $bsPass += "$bsM/$($script:LibGameSort.Pos)"; if (-not $bsM) { break } }
+$bsIpfSt = "$((Get-BjSum 'Jardin secret').State)|$((Get-BjSum 'Jardin secret').Rank)|$((Get-BjSum 'Operation Corail').State)|$((Get-BjSum 'Operation Corail').Rank)"
+$bsChainF = ((Get-BjIx 'Jardin secret') -eq 0 -and (Get-BjIx 'Course 3000') -eq 1 -and (Get-BjIx 'Operation Corail') -eq 2)
 $bsStates = "$((Get-BjSum 'Course 3000').State)/$((Get-BjSum 'Quete du Dragon, La').State)/$((Get-BjSum 'Zone interdite').State)/$((Get-BjSum 'Echecs Maitre').State)/$((Get-BjSum 'Tennis Pro').State)"
 $bsRk = { param($g) $s = Get-LibGameSummary $g; ([int]$s.Rank).ToString('D2') + ([string]$s.State).ToLowerInvariant() }
 $bsA4 = (Test-BjOrder $bsRk $false)
 $bsChain4 = ((Get-BjIx 'Course 3000') -lt (Get-BjIx 'Quete du Dragon, La') -and (Get-BjIx 'Quete du Dragon, La') -lt (Get-BjIx 'Zone interdite') -and (Get-BjIx 'Zone interdite') -lt (Get-BjIx 'Echecs Maitre') -and (Get-BjIx 'Echecs Maitre') -lt (Get-BjIx 'Tennis Pro') -and (Get-BjIx 'Tennis Pro') -eq ($bsN - 1))
 Chk 'G19c' ((Get-BjHeads) -ceq 'Jeu|Disquettes|Format|Langues|État ▲' -and $bsStates -ceq '[!]//[cr XYZ]/[m]/[b]' -and $bsA4 -and $bsChain4 -and $lvGames.Columns[1].Width -eq $bsW1 -and (Get-BjSum 'Course 3000').Rank -eq 3 -and (Get-BjSum 'Tennis Pro').Rank -eq 8) "clic sur « Etat » : « $(Get-BjHeads) », largeur de « Disquettes » rendue ; du meilleur etat au pire ($bsStates) : image verifiee, sans mention, copies modifiees (par leur texte), image defectueuse a la fin ($bsChain4)"
+Chk 'G19f' ($bsAsk -ceq 'JardinSecret_Disk1.ipf,JardinSecret_Disk2.ipf,OperationCorail.ipf' -and $bsHold -ceq "False/$bsN/True" -and $bsHoldT -ceq $bsOrder0 -and $bsHoldTxt -match "tri $bsN/$bsN" -and $bsStill -ceq "True/$bsN/False" -and $bsOther -ceq 'True/-1/False' -and $bsAgain -ceq "False/$bsN/True/Jeu|Disquettes|Format|Langues|État ▲" -and ($bsPass -join ' ') -ceq 'True/0 False/-1' -and $script:LibGameSort.Applied -and -not $script:LibGameSort.Wait -and $bsIpfSt -ceq 'SPS|2|utilisateur|4' -and $bsChainF -and [string]$lblLibCount.Text -notmatch 'tri ') "tri par « Etat », blocs INFO de trois IPF pas encore lus : lectures demandees ($bsAsk), liste laissee dans l ordre des titres ($bsHold, compteur « $bsHoldTxt »), encore au tour suivant ($bsStill) ; autre colonne entre-temps : triee aussitot ($bsOther), puis « Etat » de nouveau en attente ($bsAgain) ; lectures finies : nouveau passage puis tri ($($bsPass -join ' ')), structure SPS en tete, IPF utilisateur apres l image verifiee ($bsIpfSt, $bsChainF)"
 # G19d : tri propre a l affichage « Details » ; nouvelle recherche ; colonnes calculees par tranches avant le tri
 $bsT4 = Get-BjTitles
 Set-LibView 'large'; $bsLarge = Get-BjTitles; $bsLargeSt = "$($script:LibGameSort.Applied)/$($script:LibGameSort.Pos)"
@@ -930,6 +955,23 @@ $script:LibGameSort = @{ Col = -1; Desc = $false; Pos = -1; Applied = $false }
 for ($i = 0; $i -lt $lvGames.Columns.Count; $i++) { $lvGames.Columns[$i].Text = $script:LibGameColTitles[$i] }
 Invoke-BjSearch '' $true
 Chk 'G19e' ($bsJ1 -ceq 'Jeu ▲|Disquettes|Format|Langues|État' -and $bsJ1T -ceq $bsOrder0 -and $bsJ1St -ceq 'False/-1' -and $bsJ2 -ceq 'Jeu ▼|Disquettes|Format|Langues|État' -and $bsJ2T -ceq ($bsRev -join ' | ') -and $bsNoSum -eq 0 -and $bsBadCol -ceq $bsJ2 -and $bsNum -and (Get-BjTitles) -ceq $bsOrder0 -and (Get-BjHeads) -ceq $bsHead0) "clic sur « Jeu » : « $bsJ1 », ordre des titres ; second clic : « $bsJ2 », ordre inverse exact, sans calculer les colonnes d aucun jeu ($bsNoSum) ; colonne inconnue : rien ; disquettes comparees en nombre, 9 avant 10 ($bsNum) ; etat de depart : ordre des titres"
+# G19g : nouvelle recherche avec le tri par « Etat » demande et des etats a lire : une seule lecture demandee d avance
+# (LibSortAhead a 1), lectures reelles (Step-LibWork : ces faux IPF sont illisibles), tri a la fin
+Set-LibGameSort 4
+$script:LibIpfCache = @{}; $script:LibSortAhead = 1
+Invoke-BjSearch '' $true
+$bgIx = $script:LibGameList.IndexOf((Get-BjGame 'Operation Corail'))
+$bgA = "$($script:LibGameSort.Applied)/$($script:LibGameSort.Pos)/$($script:LibGameSort.Wait)"
+$bgAsk = @($script:LibWork.ToArray() | Where-Object { $_.T -eq 'ipf' } | ForEach-Object { [string]$_.Rec.Name }) -join ','
+$bgLog = @()
+for ($i = 0; $i -lt 8; $i++) { Invoke-BjWork; $bgM = Step-LibGameSort 100; $bgLog += "$bgM/$($script:LibGameSort.Pos)/$($script:LibWork.Count)"; if (-not $bgM) { break } }
+$bgSt = "$((Get-BjSum 'Jardin secret').State)|$((Get-BjSum 'Jardin secret').Rank)|$((Get-BjSum 'Jardin secret').Pending)|$((Get-BjSum 'Operation Corail').Rank)"
+$bgEnd = ((Test-BjOrder $bsRk $false) -and $script:LibGameSort.Applied -and (Get-BjIx 'Quete du Dragon, La') -lt (Get-BjIx 'Jardin secret') -and (Get-BjIx 'Jardin secret') -lt (Get-BjIx 'Operation Corail') -and (Get-BjIx 'Operation Corail') -lt (Get-BjIx 'Zone interdite'))
+$script:LibSortAhead = 64; $script:LibIpfCache = @{}
+$script:LibGameSort = @{ Col = -1; Desc = $false; Pos = -1; Applied = $false; Wait = $false }
+for ($i = 0; $i -lt $lvGames.Columns.Count; $i++) { $lvGames.Columns[$i].Text = $script:LibGameColTitles[$i] }
+Invoke-BjSearch '' $true
+Chk 'G19g' ($bgIx -gt 0 -and $bgA -ceq "False/$bgIx/True" -and $bgAsk -ceq 'JardinSecret_Disk1.ipf,JardinSecret_Disk2.ipf' -and ($bgLog -join ' ') -ceq "True/$bsN/1 True/0/0 False/-1/0" -and $bgSt -ceq '?|6|False|6' -and $bgEnd -and (Get-BjTitles) -ceq $bsOrder0) "nouvelle recherche, tri par « Etat » demande, une lecture d avance : la preparation s arrete au jeu suivant qui en demande ($bgA, lectures $bgAsk) ; lectures reelles puis tranches $($bgLog -join ' ') ; blocs INFO illisibles ($bgSt) ranges apres les jeux sans mention et avant les copies modifiees ($bgEnd)"
 
 '--- G20. panneau du jeu et touche de deplacement tenue (12.13)'
 function Send-BjEvent([string]$name, $arg) {
@@ -967,6 +1009,33 @@ $bn6 = [object]::ReferenceEquals($script:LibGameCur, (Get-BjGame 'Zone interdite
 $bnWire = @($page510 | Where-Object { $_ -match '^\$lvGames\.Add_(KeyDown|KeyUp|LostFocus|MouseDown|ColumnClick|SelectedIndexChanged)\(' }).Count
 $bnMouse = @($page510 | Where-Object { $_ -ceq '$lvGames.Add_MouseDown({ $script:LibNavKey = $false })' }).Count
 Chk 'G20b' ($bn3 -and $bn4 -and $bn5 -and $bn6 -and $bnWire -eq 6 -and $bnMouse -eq 1) "touche tenue puis liste qui perd le focus : panneau rempli alors ($bn3, $bn4) ; plus aucune ligne choisie au relachement : le panneau garde son jeu et n attend plus rien ($bn5) ; choix suivant : aussitot ($bn6) ; gestionnaires de la liste dans la page : $bnWire, dont le clic qui remet l etat a zero ($bnMouse)"
+# G20c (revue de la rc1) : liste refaite pendant qu une touche de deplacement est tenue : la ligne choisie le reste (et
+# non le jeu que montre le panneau), la ligne qui a le focus la suit ; au relachement, le panneau prend ce jeu. De meme
+# quand la liste est reconstruite (Show-LibResults -Keep). Sans touche : apres un tri, le focus suit le jeu choisi
+function Get-BjFocus { $it = $lvGames.FocusedItem; if ($it -and $it.Tag) { return [string]$it.Tag.Title }; return '' }
+function Test-BjSel([string]$title) { return ($lvGames.SelectedIndices.Count -eq 1 -and [int]$lvGames.SelectedIndices[0] -eq (Get-BjIx $title)) }
+Select-BjGame 'Course 3000'
+Send-BjEvent 'KeyDown' ([System.Windows.Forms.KeyEventArgs]::new($bnK::Down))
+Select-BjGame 'Grand Prix 2'
+$bn7 = [object]::ReferenceEquals($script:LibGameCur, (Get-BjGame 'Course 3000')) -and $script:LibPanePending
+Update-LibGameList -Force
+$bn8 = (Test-BjSel 'Grand Prix 2')
+Set-LibGameSort 0; Set-LibGameSort 0          # « Jeu », puis ordre inverse : le rang de chaque jeu change
+$bn9 = ((Test-BjSel 'Grand Prix 2') -and (Get-BjIx 'Grand Prix 2') -eq ($script:LibGames.Length - 1 - $bsRank['Grand Prix 2']) -and (Get-BjFocus) -ceq 'Grand Prix 2' -and [object]::ReferenceEquals($script:LibGameCur, (Get-BjGame 'Course 3000')) -and $script:LibPanePending)
+Send-BjEvent 'KeyUp' ([System.Windows.Forms.KeyEventArgs]::new($bnK::Down))
+$bn10 = [object]::ReferenceEquals($script:LibGameCur, (Get-BjGame 'Grand Prix 2')) -and -not $script:LibPanePending -and $lblLibTitle.Text -match 'Grand Prix 2'
+Send-BjEvent 'KeyDown' ([System.Windows.Forms.KeyEventArgs]::new($bnK::Up))
+Select-BjGame 'Echecs Maitre'
+Show-LibResults -Keep; Complete-BjScan
+$bn11 = ((Test-BjSel 'Echecs Maitre') -and [object]::ReferenceEquals($script:LibGameCur, (Get-BjGame 'Echecs Maitre')) -and (Get-BjFocus) -ceq 'Echecs Maitre')
+Send-BjEvent 'KeyUp' ([System.Windows.Forms.KeyEventArgs]::new($bnK::Up))
+$bn12 = [object]::ReferenceEquals($script:LibGameCur, (Get-BjGame 'Echecs Maitre')) -and -not $script:LibPanePending -and -not $script:LibNavKey
+Select-BjGame 'Tennis Pro'
+Set-LibGameSort 0                               # retour a l ordre des titres, sans touche tenue
+$bn13 = ((Test-BjSel 'Tennis Pro') -and (Get-BjIx 'Tennis Pro') -eq $bsRank['Tennis Pro'] -and (Get-BjFocus) -ceq 'Tennis Pro')
+$script:LibGameSort = @{ Col = -1; Desc = $false; Pos = -1; Applied = $false; Wait = $false }
+for ($i = 0; $i -lt $lvGames.Columns.Count; $i++) { $lvGames.Columns[$i].Text = $script:LibGameColTitles[$i] }
+Chk 'G20c' ($bn7 -and $bn8 -and $bn9 -and $bn10 -and $bn11 -and $bn12 -and $bn13) "touche tenue, autre ligne choisie ($bn7), liste refaite : la ligne choisie le reste ($bn8), meme quand l ordre s inverse, et le focus la suit ($bn9) ; relachement : le panneau prend ce jeu ($bn10) ; liste reconstruite pendant la touche : jeu de la ligne choisie retrouve ($bn11, $bn12) ; sans touche, apres un tri : focus sur le jeu choisi ($bn13)"
 
 Stop-LibWork
 Clear-LibGdi
