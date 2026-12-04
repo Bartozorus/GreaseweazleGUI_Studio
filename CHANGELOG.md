@@ -7,7 +7,7 @@ Chaque version s'ouvre sur un résumé de ce qu'elle apporte, puis classe ses ch
 
 ## [12.13] - 2026-??-??
 
-Version en préparation.
+Cette version porte sur l'écriture pour un lecteur cible : une tête que la mesure de la disquette n'a pas pu déterminer est corrigée après l'écriture, le score annoncé suit de plus près ce que lira le lecteur cible, et la vérification du contenu d'une image IPF ne donne plus de fausses différences. La Bibliothèque occupe moins de mémoire et sa liste des jeux se trie par colonne. Préversion (rc1) : ces changements n'ont pas encore été essayés sur matériel.
 
 ### Nouveautés
 
@@ -34,6 +34,13 @@ Version en préparation.
 - **Clavier : plus de focus invisible.** La touche Tab ne s'arrête plus sur les en-têtes d'onglets, masqués depuis la 12.12, d'où les flèches changeaient de page sans passer par le rail.
 - **Vérification du contenu d'une image IPF : plus de pistes données différentes à tort.** Sur les images IPF dont le blanc de piste n'est pas à l'index (la plupart des jeux du commerce), le journal annonçait jusqu'à 136 pistes « différentes » sur 160 alors que la disquette était bonne. La cause : gw termine l'écriture d'une telle piste au milieu de son blanc, et ce raccord d'écriture, qui ne touche aucune donnée, était compté comme une différence. Le milieu du blanc de piste n'est plus comparé ; les données et le reste du blanc le sont toujours. Rejouée sur les relectures d'une écriture réelle, la vérification passe de 130 pistes différentes à aucune. Pour ces pistes, ce constat ne changeait ni leur état ni les réécritures. Les quelques pistes dont le blanc est à l'index, pour lesquelles la comparaison décide, sont servies par la même règle : leur raccord peut tomber à plus d'une milliseconde de l'index, hors de la zone déjà écartée, et aurait alors fait réécrire la piste à tort (cas non observé sur les essais).
 - Suivi de l'écriture et journal : une passe de réécriture qui corrige l'écart à l'attendu, ou qui reprend une correction, le dit. Elle était annoncée « réécriture des pistes faibles », même sans piste faible.
+
+### À savoir pour la mise à jour
+
+- **Calibrations et réglages repris tels quels.** Le calcul de calibration ne change pas : aucune recalibration n'est demandée.
+- **Scores d'une écriture pour un lecteur cible.** Le score d'un contrôle ou d'une mesure jugés pour un lecteur cible ne se compare pas à celui de la 12.12 : il compte l'écart de la tête au cylindre de la piste, et non plus l'écart de la piste seule. Les autres mesures gardent leurs scores.
+- **Correction d'une tête entière active par défaut.** Elle n'agit que si le contrôle de toutes les pistes est demandé, avec 2 passes de réécriture au moins. Elle peut ajouter des passes de réécriture, donc du temps, à une écriture pour un lecteur cible. Le réglage « Corriger une tête écartée de l'attendu (lecteur cible) » est dans la page « Paramètres ».
+- **Attentes de la fenêtre.** Les attentes au lancement d'une écriture pour un lecteur cible, après son contrôle et après une mesure ne sont pas raccourcies par cette version. Avec « Afficher les durées dans le journal », le journal en donne le détail par étape.
 
 ### Pour les développeurs
 
