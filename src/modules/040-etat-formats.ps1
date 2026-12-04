@@ -336,6 +336,10 @@ $script:ContentCheckZoneNs = 1000000
 $script:ContentCheckWaitMs = 15000
 $script:ContentSureGapNs = 1500000
 $script:ContentSureMaxBits = 101600
+# 12.13 : blanc de piste d un IPF : sa moitie centrale est ecartee de la comparaison (gw y place son raccord d ecriture
+# quand le blanc n est pas a l index, Get-ContentGapWindows, 170) ; blanc de moins de ContentCheckGapMinNs : rien n est
+# ecarte
+$script:ContentCheckGapMinNs = 2000000
 $script:ContentOff = @{}
 # Garde par synchro (verification du 27/10/2026, Test-ScpZoneSync) : zone aussi jugee « avec donnees » si le tour 0
 # contient la double synchro MFM 0x4489 (classes ScpIdxSync : AmigaDOS, IBM et Atari MFM) qui commence a moins de

@@ -67,7 +67,8 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-
 }
 $new = @('Get-ContentRefArgs', 'Start-ContentRef', 'Get-ContentRef', 'Get-FluxTrimmed', 'Compare-TrackContent', 'Add-ContentCheck', 'Get-ContentCheckText')
 # rc9 (etape 2) : fonctions ajoutees, et celles qu elles lisent (images, champ Pistes)
-$new2 = @('Test-ContentRefApplies', 'Get-ContentSureKeys', 'Test-RefIndexGap', 'Test-ContentOff', 'Set-ContentOff', 'Get-ContentDiffCounts', 'Set-ContentVerdicts', 'Get-ContentVerdict', 'Get-WriteContentPlan')
+$new2 = @('Get-ContentGapWindows', 'Get-FluxIndexAt', 'Get-FluxSegments',   # 12.13 : blanc de piste d un IPF (serie R)
+          'Test-ContentRefApplies', 'Get-ContentSureKeys', 'Test-RefIndexGap', 'Test-ContentOff', 'Set-ContentOff', 'Get-ContentDiffCounts', 'Set-ContentVerdicts', 'Get-ContentVerdict', 'Get-WriteContentPlan')
 $load = @($new + $new2 + @('Read-ScpTrackRevs', 'Get-ScpRevTable', 'Get-TSpecExtras', 'Get-TrackKeyOrder', 'Sort-TrackKeys', 'Format-TrackList', 'Format-CylList', 'Add-UiTiming',
                            'Get-ImageTrackSet', 'Get-ImageCylinders', 'Get-IpfTrackInfo', 'Get-BE32', 'Get-TSpecSelection', 'Get-TSpecHeads', 'Test-TSpecKey'))
 $miss = @($load | Where-Object { -not $all.ContainsKey($_) })
@@ -618,6 +619,109 @@ $w2b = @($new2 | Where-Object {
 })
 $w2Bad = @($w2.Keys | Where-Object { -not $w2[$_] })
 Chk 'W2' ($w2Bad.Count -eq 0 -and $w2b.Count -eq 0) "etape 2 : Invoke-WriteCheckAnalysis compare, pose l etat du contenu puis classe les pistes ; garde-fou ; verdict complete avant le critere renforce ; controle abandonne et passe interrompue ; tableau ; reference lancee des le clic ; les $($new2.Count) fonctions ajoutees ne lancent pas gw, n ecrivent ni journal, ni pistes faibles, ni file, et seule Set-ContentVerdicts ecrit l etat d une piste (en defaut : $(if ($w2b.Count) { $w2b -join ', ' } else { 'aucune' })) ; ecarts : $(if ($w2Bad.Count) { $w2Bad -join ', ' } else { 'aucun' })"
+
+# =====================================================================================================================
+'--- R. blanc de piste d un IPF ecarte de la comparaison (raccord d ecriture de gw, 12.13)'
+# R1 : fenetres tirees de l image : moitie centrale du blanc de piste, en fractions du tour ; elle passe sur l index quand
+# le blanc y est ; aucune sans blanc connu, pour une piste vide, un blanc de moins de 2 ms ou de plus d un demi-tour, avec
+# --format ou --diskdefs, pour une autre image
+$q5Ipf = Join-Path $imgDir 'fenetres.ipf'
+New-CcIpf $q5Ipf @(
+    (New-CcTrk 0 0 2 100000 11 50000 4250),            # blanc au milieu du tour
+    (New-CcTrk 0 1 2 100000 11 50000 999),             # blanc de 1,998 ms
+    (New-CcTrk 1 0 2 100000 11 50000 1000),            # blanc de 2 ms juste
+    (New-CcTrk 1 1 2 100000 11 50000 50001),           # blanc de plus d un demi-tour
+    (New-CcTrk 2 0 3 100000 5 20000 4000))             # piste de protection : fenetre aussi
+$script:FileMemo = $null
+$q5W = Get-ContentGapWindows $ccIpf @('write', '--drive=0', '--retries=10')
+$q5W2 = Get-ContentGapWindows $q5Ipf @('write')
+$q5Near = { param($w, [double]$f0, [double]$f1) ($null -ne $w -and [math]::Abs([double]$w.F0 - $f0) -lt 1e-9 -and [math]::Abs([double]$w.F1 - $f1) -lt 1e-9) }
+$r1 = [ordered]@{
+    'blanc a l index : fenetre qui passe sur l index' = (& $q5Near $q5W['0.0'] 0.99 0.012)
+    'blanc apres l index' = (& $q5Near $q5W['2.1'] 0.007 0.029)
+    'blanc de 3 ms centre sur l index' = (& $q5Near $q5W['4.0'] 0.99625 0.00375)
+    'piste de protection' = ((& $q5Near $q5W['0.1'] 0.99 0.012) -and (& $q5Near $q5W2['2.0'] 0.17 0.19))
+    'blanc inconnu, piste vide : aucune' = (-not $q5W.ContainsKey('3.0') -and -not $q5W.ContainsKey('3.1'))
+    'blanc au milieu du tour' = (& $q5Near $q5W2['0.0'] 0.468125 0.489375)
+    'blanc de 2 ms juste : fenetre ; un bit de moins : aucune' = ((& $q5Near $q5W2['1.0'] 0.4925 0.4975) -and -not $q5W2.ContainsKey('0.1'))
+    'blanc de plus d un demi-tour : aucune' = (-not $q5W2.ContainsKey('1.1'))
+    '--format, --diskdefs : aucune' = ((Get-ContentGapWindows $q5Ipf @('write', '--format=amiga.amigados')).Count -eq 0 -and (Get-ContentGapWindows $q5Ipf @('write', '--diskdefs="d:\defs.cfg"')).Count -eq 0)
+    'ADF, flux SCP, image absente, sans image : aucune' = ((Get-ContentGapWindows $ccAdf @('write')).Count -eq 0 -and (Get-ContentGapWindows $ccScp @('write')).Count -eq 0 -and (Get-ContentGapWindows (Join-Path $imgDir 'absente.ipf') @('write')).Count -eq 0 -and (Get-ContentGapWindows '' @('write')).Count -eq 0)
+}
+$q5Rs = New-CcRep @{ Image = $q5Ipf }; Start-ContentRef $q5Rs
+$q5Ra = New-CcRep @{ Image = $ccAdf }; Start-ContentRef $q5Ra
+$r1['Start-ContentRef garde les fenetres de l image'] = ($q5Rs.Content -and $q5Rs.Content.Gap.Count -eq 3 -and $q5Rs.Content.Gap.ContainsKey('0.0') -and $q5Ra.Content -and $q5Ra.Content.Gap.Count -eq 0)
+$r1Bad = @($r1.Keys | Where-Object { -not $r1[$_] })
+Chk 'R1' ($r1Bad.Count -eq 0 -and [double]$script:ContentCheckGapMinNs -eq 2000000) "fenetres du blanc de piste : $(@($r1.Keys) -join ' ; ') (en defaut : $(if ($r1Bad.Count) { $r1Bad -join ', ' } else { 'aucun' }))"
+
+# R2 : rang d un intervalle au temps cumule, contre un parcours simple ; R3 : segments d un tour
+$q5Cls = New-CcClasses 46000
+$q5Ref = ConvertTo-CcRev $q5Cls
+function Get-Q5Time($rev, [int]$i) { [double]$t = 0; for ($j = 0; $j -lt $i; $j++) { $t += $rev.Flux[$j] }; return $t }
+function Get-Q5Index([int[]]$f, [double]$ns) { [double]$t = 0; for ($j = 0; $j -lt $f.Length; $j++) { if ($t + $f[$j] -gt $ns) { return $j }; $t += $f[$j] }; return $f.Length }
+$q5Dur = [double]$q5Ref.DurNs
+$q5Ns = @(-5.0, 0.0, 1999.0, ((Get-Q5Time $q5Ref 1) + 0.0), ((Get-Q5Time $q5Ref 33) - 1), ((Get-Q5Time $q5Ref 16750) + 2000), ((Get-Q5Time $q5Ref 30011) + 1), ($q5Dur / 3), ($q5Dur - 1), $q5Dur, ($q5Dur + 1000000))
+$q5IdxBad = @($q5Ns | Where-Object { (Get-FluxIndexAt ([int[]]$q5Ref.Flux) $_) -ne (Get-Q5Index ([int[]]$q5Ref.Flux) $_) })
+$r2 = ($q5IdxBad.Count -eq 0 -and (Get-FluxIndexAt ([int[]]$q5Ref.Flux) ((Get-Q5Time $q5Ref 16750) + 2000)) -eq 16750 -and (Get-FluxIndexAt ([int[]]$q5Ref.Flux) ($q5Dur + 1)) -eq 46000 -and
+       (Get-FluxIndexAt $null 1000.0) -eq 0 -and (Get-FluxIndexAt ([int[]]@(4000, 4000, 4000)) 8000.0) -eq 2 -and (Get-FluxIndexAt ([int[]]@(4000, 4000, 4000)) 7999.0) -eq 1)
+Chk 'R2' $r2 "rang de l intervalle au temps cumule : $($q5Ns.Count) instants compares a un parcours simple (en defaut : $($q5IdxBad.Count)) ; avant le debut : 0 ; apres la fin : le nombre d intervalles ; tour absent : 0"
+# fenetre : moitie centrale de la zone de remplissage (intervalles 16 000 a 19 000), bornes au milieu d un intervalle
+$q5Win = @{ F0 = ((Get-Q5Time $q5Ref 16750) + 2000) / $q5Dur; F1 = ((Get-Q5Time $q5Ref 18250) + 2000) / $q5Dur }
+$q5Cut = [int][math]::Ceiling(46000 * $zone / $q5Dur)
+$q5S0 = Get-FluxSegments ([int[]]$q5Ref.Flux) $q5Dur $zone
+$q5T0 = Get-FluxTrimmed ([int[]]$q5Ref.Flux) $q5Dur $zone
+$q5S1 = Get-FluxSegments ([int[]]$q5Ref.Flux) $q5Dur $zone $q5Win
+$q5S2 = Get-FluxSegments ([int[]]$q5Ref.Flux) $q5Dur $zone @{ F0 = $q5Win.F1; F1 = $q5Win.F0 }
+$q5S3 = Get-FluxSegments $null 0.0 $zone $q5Win
+$r3 = ($q5S0.Count -eq 1 -and $q5S0[0].Length -eq $q5T0.Length -and $q5S0[0][0] -eq $q5T0[0] -and $q5S0[0][$q5T0.Length - 1] -eq $q5T0[$q5T0.Length - 1] -and
+       $q5S1.Count -eq 2 -and $q5S1[0].Length -eq (16750 - $q5Cut) -and $q5S1[1].Length -eq (46000 - $q5Cut - 18250) -and $q5S1[0][0] -eq $q5Ref.Flux[$q5Cut] -and $q5S1[1][0] -eq $q5Ref.Flux[18250] -and
+       $q5S2.Count -eq 1 -and $q5S2[0].Length -eq 1500 -and $q5S2[0][0] -eq $q5Ref.Flux[16750] -and $q5S3.Count -eq 2 -and $q5S3[0].Length -eq 0 -and $q5S3[1].Length -eq 0)
+Chk 'R3' $r3 "segments : sans fenetre, le tour sans la zone de l index ($($q5S0[0].Length) intervalles, comme Get-FluxTrimmed) ; fenetre au milieu du tour : $($q5S1[0].Length) + $($q5S1[1].Length) intervalles de part et d autre ; fenetre qui passe sur l index : un segment de $($q5S2[0].Length) ; tour absent : segments vides"
+
+# R4 : raccord d ecriture au milieu du blanc (un intervalle de trois cellules, deux intervalles perdus) : compte sans la
+# fenetre, ecarte avec elle ; une difference dans les donnees, avant ou apres le blanc, ou dans le quart du blanc garde
+# de chaque cote, compte toujours ; blanc a l index et raccord 1,6 ms apres lui : fenetre qui passe sur l index
+$q5Spl = [int[]](@($q5Cls[0..17499]) + @(3) + @($q5Cls[17503..45999]))
+$q5Three = { param($c) New-CcRevs (ConvertTo-CcRev $c 1.012 200) (ConvertTo-CcRev $c 1.012 200) (ConvertTo-CcRev $c 1.011 200) }
+$q5Chg = { param($c, [int]$i) $x = [int[]]$c.Clone(); $x[$i] = $(if ($x[$i] -eq 4) { 2 } else { 4 }); , $x }
+$q5a = Compare-TrackContent $q5Ref (& $q5Three $q5Spl) ($cell * 1.012) $zone
+$q5b = Compare-TrackContent $q5Ref (& $q5Three $q5Spl) ($cell * 1.012) $zone $q5Win
+$q5c = Compare-TrackContent $q5Ref (& $q5Three (& $q5Chg $q5Spl 9000)) ($cell * 1.012) $zone $q5Win
+$q5d = Compare-TrackContent $q5Ref (& $q5Three (& $q5Chg $q5Spl 30000)) ($cell * 1.012) $zone $q5Win
+$q5e = Compare-TrackContent $q5Ref (& $q5Three (& $q5Chg $q5Spl 16300)) ($cell * 1.012) $zone $q5Win
+$q5f = Compare-TrackContent $q5Ref (& $q5Three $q5Cls) ($cell * 1.012) $zone $q5Win
+$q5ClsI = Add-CcIndexGap (New-CcClasses 46000) 1000
+$q5RefI = ConvertTo-CcRev $q5ClsI
+$q5SplI = [int[]]$q5ClsI.Clone(); $q5SplI[400] = 3
+$q5WinI = @{ F0 = ((Get-Q5Time $q5RefI 45250) + 2000) / [double]$q5RefI.DurNs; F1 = ((Get-Q5Time $q5RefI 750) + 2000) / [double]$q5RefI.DurNs }
+$q5g = Compare-TrackContent $q5RefI (& $q5Three $q5SplI) ($cell * 1.012) $zone
+$q5h = Compare-TrackContent $q5RefI (& $q5Three $q5SplI) ($cell * 1.012) $zone $q5WinI
+$q5i = Compare-TrackContent $q5RefI (& $q5Three (& $q5Chg $q5SplI 20000)) ($cell * 1.012) $zone $q5WinI
+$r4 = ($q5a -and [int]$q5a.Miss -ge 1 -and $q5b -and [int]$q5b.Miss -eq 0 -and [int]$q5b.Blocks -gt 1000 -and [int]$q5c.Miss -ge 1 -and [int]$q5d.Miss -ge 1 -and [int]$q5e.Miss -ge 1 -and [int]$q5f.Miss -eq 0 -and
+       [int]$q5g.Miss -ge 1 -and [int]$q5h.Miss -eq 0 -and [int]$q5i.Miss -ge 1)
+Chk 'R4' $r4 "raccord au milieu du blanc : sans la fenetre $(Get-CcText $q5a), avec $(Get-CcText $q5b) sur $($q5b.Blocks) blocs ; difference dans les donnees avant le blanc $(Get-CcText $q5c), apres $(Get-CcText $q5d), dans le quart garde du blanc $(Get-CcText $q5e) ; piste sans raccord $(Get-CcText $q5f) ; blanc a l index, raccord 1,6 ms apres lui : sans $(Get-CcText $q5g), avec la fenetre qui passe sur l index $(Get-CcText $q5h), donnees differentes $(Get-CcText $q5i)"
+
+# R5 : vraie Add-ContentCheck sur des fichiers SCP : la piste dont la fenetre est connue (Rep.Content.Gap) n est plus
+# donnee differente par son raccord ; sans fenetre, ou avec un Rep.Content sans la cle Gap : comme avant
+$q5RefScp = Join-Path $script:TempDir 'contenu-ref-raccord.scp'
+$q5RdScp = Join-Path $script:TempDir 'check-raccord-r0.scp'
+Write-CcScp $q5RefScp @{ 6 = @((ConvertTo-CcRev25 $q5Cls), (ConvertTo-CcRev25 $q5Cls)) } 2
+Write-CcScp $q5RdScp @{ 6 = @((ConvertTo-CcRev25 $q5Spl 1.01 150), (ConvertTo-CcRev25 $q5Spl 1.01 150), (ConvertTo-CcRev25 $q5Spl 1.01 150)) } 3
+function New-Q5Rep($gap, [bool]$noKey = $false) {
+    $r = New-CcRep @{ Image = $q5Ipf; Scps = @($q5RdScp); Ignore = $null }
+    $r.State['3.0'] = @{ Cell = 2020.0; Missing = $false; Bad = $false; Level = 0 }
+    $r.Content = @{ Path = $q5RefScp; Proc = (New-CcProc); Why = ''; Ref = $null; Done = @{}; Skip = @{}; Sure = @{}; Guard = @{}; Unsure = @{}; By = $false }
+    if (-not $noKey) { $r.Content.Gap = $gap }
+    return $r
+}
+$q5R1 = New-Q5Rep @{ '3.0' = $q5Win }; Add-ContentCheck $q5R1 @('3.0')
+$q5R2 = New-Q5Rep @{}; Add-ContentCheck $q5R2 @('3.0')
+$q5R3 = New-Q5Rep $null $true; Add-ContentCheck $q5R3 @('3.0')
+$q5R4 = New-Q5Rep @{ '2.0' = $q5Win }; Add-ContentCheck $q5R4 @('3.0')
+$r5 = (-not $q5R1.Content.Why -and $q5R1.Content.Done.ContainsKey('3.0') -and [int]$q5R1.Content.Done['3.0'] -eq 0 -and [int]$q5R2.Content.Done['3.0'] -ge 1 -and -not $q5R3.Content.Why -and [int]$q5R3.Content.Done['3.0'] -ge 1 -and [int]$q5R4.Content.Done['3.0'] -ge 1 -and
+       (Get-ContentCheckText $q5R1) -clike "*1 piste(s) comparée(s) au flux que gw tire de l'image, aucune différence*" -and (Get-ContentCheckText $q5R2) -clike '*1 différente(s) : 3.0*')
+Chk 'R5' $r5 "Add-ContentCheck : piste 3.0 au raccord dans le blanc : $($q5R1.Content.Done['3.0']) bloc(s) different(s) avec sa fenetre, $($q5R2.Content.Done['3.0']) sans fenetre, $($q5R3.Content.Done['3.0']) sans la cle Gap, $($q5R4.Content.Done['3.0']) avec la fenetre d une autre piste ; ligne du journal : « $(Get-ContentCheckText $q5R1) »"
+foreach ($p in @($q5Ipf, $q5RefScp, $q5RdScp)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
 
 foreach ($p in @($gen, $refFile, $rd0, $rd1, $bad, $ref2, $rd2, $rd3, $ccAdf, $ccIpf, $ccIpfOk, $ccScp)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
 $nk = if ($script:Fail) { ' ; NON CONFORMES : ' + (@($script:FailIds) -join ', ') } else { '' }

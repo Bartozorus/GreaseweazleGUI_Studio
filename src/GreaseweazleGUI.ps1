@@ -4871,6 +4871,10 @@ $script:ContentCheckZoneNs = 1000000
 $script:ContentCheckWaitMs = 15000
 $script:ContentSureGapNs = 1500000
 $script:ContentSureMaxBits = 101600
+# 12.13 : blanc de piste d un IPF : sa moitie centrale est ecartee de la comparaison (gw y place son raccord d ecriture
+# quand le blanc n est pas a l index, Get-ContentGapWindows, 170) ; blanc de moins de ContentCheckGapMinNs : rien n est
+# ecarte
+$script:ContentCheckGapMinNs = 2000000
 $script:ContentOff = @{}
 # Garde par synchro (verification du 27/10/2026, Test-ScpZoneSync) : zone aussi jugee « avec donnees » si le tour 0
 # contient la double synchro MFM 0x4489 (classes ScpIdxSync : AmigaDOS, IBM et Atari MFM) qui commence a moins de
@@ -19100,6 +19104,35 @@ function Get-ContentSureKeys([string]$image, $base) {
     return $keys
 }
 
+function Get-ContentGapWindows([string]$image, $base) {
+    # 12.13 : pistes d un IPF (ecrit sans --format ni --diskdefs) dont le blanc de piste est connu (Get-IpfTrackInfo,
+    # 274 : Start, Gap), 'c.h' -> @{ F0 ; F1 } : moitie centrale de ce blanc, en fractions du tour apres l index
+    # (F0 > F1 : elle passe sur l index). Quand le blanc n est pas a l index, gw ecrit la piste en plus d un tour et
+    # finit au milieu du blanc : le bloc qui porte ce raccord d ecriture differe du flux de reference sans qu aucune
+    # donnee soit en cause (relectures d essai d un jeu de 160 pistes : 128 a 136 pistes donnees differentes, chacune par
+    # ce seul bloc, au milieu du blanc ; aucune une fois la fenetre ecartee). Le blanc ne porte que du remplissage :
+    # un quart en reste compare de chaque cote. Blanc de moins de ContentCheckGapMinNs ou de plus d un demi-tour,
+    # blanc inconnu, piste vide, autre image : aucune fenetre (comparaison de toujours)
+    $w = @{}
+    if (-not $image) { return $w }
+    $b = @(@($base) | ForEach-Object { [string]$_ })
+    if (@($b | Where-Object { $_ -like '--diskdefs=*' -or $_ -like '--format=*' }).Count -gt 0) { return $w }
+    $ext = ''
+    try { $ext = [System.IO.Path]::GetExtension($image).ToLower() } catch { return $w }
+    if ($ext -ne '.ipf') { return $w }
+    $info = Get-IpfTrackInfo $image
+    if ($null -eq $info) { return $w }
+    foreach ($k in @($info.Keys)) {
+        $t = $info[$k]; $bits = [double]$t.Bits; $gap = [double]$t.Gap
+        if ([int64]$t.Blocks -le 0 -or $bits -le 0 -or $null -eq $t.Start -or $gap -le 0 -or 2 * $gap -gt $bits) { continue }
+        if ($gap * 200000000.0 / $bits -lt [double]$script:ContentCheckGapMinNs) { continue }
+        $mid = [double]$t.Start - $gap / 2
+        $f0 = ($mid - $gap / 4) / $bits; $f1 = ($mid + $gap / 4) / $bits
+        $w[[string]$k] = @{ F0 = $f0 - [math]::Floor($f0); F1 = $f1 - [math]::Floor($f1) }
+    }
+    return $w
+}
+
 function Test-RefIndexGap($rev, [double]$gapNs) {
     # rc9 : le tour de reference d une piste ne porte-t-il que du blanc (intervalles de deux cellules : 3 a 5 us en double
     # densite) pendant $gapNs au moins apres l index, et autant avant lui ? Premier et dernier intervalles non juges
@@ -19166,13 +19199,15 @@ function Start-ContentRef($rep) {
     # d une comparaison non faite) ; Ref (reference lue, Get-ContentRef) ; Done (cle de piste -> blocs differents) ;
     # Skip (pistes non comparees) ; Sure (pistes ou la comparaison decide, Get-ContentSureKeys) ; Guard (pistes sures
     # deja confirmees sur le flux) ; Unsure (pistes sures que le flux n a pas confirmees) ; By (ecriture sans la
-    # verification de gw, Rep.ByContent) }. Rien quand la comparaison ne s applique pas (Get-ContentRefArgs).
+    # verification de gw, Rep.ByContent) ; Gap (12.13 : fenetre du blanc de piste ecartee de la comparaison,
+    # Get-ContentGapWindows) }. Rien quand la comparaison ne s applique pas (Get-ContentRefArgs).
     # Fichier de reference : le premier de trois noms qui se laisse remplacer (le gw convert d une ecriture arretee
     # peut encore tenir le sien)
     if (-not $rep) { return }
     $rep.Content = $null
     if ($null -eq (Get-ContentRefArgs $rep)) { return }
-    $c = @{ Path = ''; Proc = $null; Why = ''; Ref = $null; Done = @{}; Skip = @{}; Sure = @{}; Guard = @{}; Unsure = @{}; By = [bool]$rep.ByContent }
+    $c = @{ Path = ''; Proc = $null; Why = ''; Ref = $null; Done = @{}; Skip = @{}; Sure = @{}; Guard = @{}; Unsure = @{}; By = [bool]$rep.ByContent; Gap = @{} }
+    try { $c.Gap = Get-ContentGapWindows ([string]$rep.Image) $rep.Base } catch { $c.Gap = @{} }
     # comparaison en defaut pendant la seance pour cette image (Test-ContentOff) : elle ne decide plus, constat seul
     if (-not (Test-ContentOff ([string]$rep.Image))) { try { $c.Sure = Get-ContentSureKeys ([string]$rep.Image) $rep.Base } catch { $c.Sure = @{} } }
     try {
@@ -19223,7 +19258,42 @@ function Get-FluxTrimmed([int[]]$f, [double]$durNs, [double]$zoneNs) {
     return , $o
 }
 
-function Compare-TrackContent($ref, $revs, [double]$cell, [double]$zoneNs) {
+function Get-FluxIndexAt([int[]]$f, [double]$ns) {
+    # 12.13 : rang du premier intervalle qui finit apres $ns (temps cumule depuis le debut du tour), de 0 au nombre
+    # d intervalles ; sommes en code natif (Linq sur ArraySegment, comme 190), par dichotomie
+    $n = if ($null -eq $f) { 0 } else { $f.Length }
+    $lo = 0; $hi = $n; $sum = 0.0
+    while ($hi - $lo -gt 32) {
+        $mid = $lo + [int][math]::Floor(($hi - $lo) / 2)
+        $s = [double][System.Linq.Enumerable]::Sum([System.ArraySegment[int]]::new($f, $lo, $mid - $lo))
+        if ($sum + $s -le $ns) { $sum += $s; $lo = $mid } else { $hi = $mid }
+    }
+    while ($lo -lt $hi -and $sum + $f[$lo] -le $ns) { $sum += $f[$lo]; $lo++ }
+    return $lo
+}
+
+function Get-FluxSegments([int[]]$f, [double]$durNs, [double]$zoneNs, $win = $null) {
+    # 12.13 : segments d un tour a comparer, dans l ordre du tour. Sans fenetre : le tour sans la zone de l index
+    # (Get-FluxTrimmed). Avec $win (@{ F0 ; F1 }, fractions du tour, Get-ContentGapWindows) : la meme coupe, et la
+    # fenetre retiree : deux segments, un seul quand elle passe sur l index (F0 > F1)
+    $out = New-Object 'System.Collections.Generic.List[int[]]'
+    if ($null -eq $win) { $out.Add((Get-FluxTrimmed $f $durNs $zoneNs)); return , $out }
+    $n = if ($null -eq $f) { 0 } else { $f.Length }
+    $cut = if ($durNs -gt 0 -and $n -gt 0) { [int][math]::Ceiling($n * $zoneNs / $durNs) } else { 0 }
+    $lo = [math]::Min($cut, $n); $hi = [math]::Max($lo, $n - $cut)
+    $i0 = [math]::Max($lo, [math]::Min($hi, [int](Get-FluxIndexAt $f ([double]$win.F0 * $durNs))))
+    $i1 = [math]::Max($lo, [math]::Min($hi, [int](Get-FluxIndexAt $f ([double]$win.F1 * $durNs))))
+    $from = @($lo, $i1); $to = @($i0, $hi)
+    if ([double]$win.F0 -gt [double]$win.F1) { $from = @($i1); $to = @($i0) }
+    for ($j = 0; $j -lt $from.Count; $j++) {
+        $s = New-Object 'int[]' ([math]::Max(0, [int]$to[$j] - [int]$from[$j]))
+        if ($s.Length -gt 0) { [array]::Copy($f, [int]$from[$j], $s, 0, $s.Length) }
+        $out.Add($s)
+    }
+    return , $out
+}
+
+function Compare-TrackContent($ref, $revs, [double]$cell, [double]$zoneNs, $win = $null) {
     # Un tour de reference ($ref : @{ Flux ; DurNs }) contre les tours relus d une piste ($revs : liste de @{ Flux ;
     # DurNs }), classes d intervalles a la cellule relue $cell. Par tour relu : blocs de 32 intervalles de la reference
     # absents du tour relu pres de leur place (ScpStats.Instability a deux tours : +/- 600 intervalles, decalage suivi), et
@@ -19233,18 +19303,27 @@ function Compare-TrackContent($ref, $revs, [double]$cell, [double]$zoneNs) {
     # de reference ou tours relus trop courts pour porter des blocs.
     # Limite connue : une transition perdue dans une longue zone de remplissage uniforme peut ne pas se voir (le bloc
     # modifie se retrouve ailleurs dans la zone)
+    # 12.13 : $win (Get-ContentGapWindows) : fenetre du tour ecartee en plus de la zone de l index (blanc de piste d un
+    # IPF, ou gw place son raccord d ecriture) ; les tours sont coupes en segments (Get-FluxSegments) compares un a un,
+    # comptes additionnes ; un segment trop court pour porter des blocs n est pas compare. Sans $win : un seul segment,
+    # resultat de toujours
     if ($null -eq $ref -or $null -eq $revs -or [double]::IsNaN($cell) -or $cell -lt 1700 -or $cell -gt 2300) { return $null }
-    $a = Get-FluxTrimmed ([int[]]$ref.Flux) ([double]$ref.DurNs) $zoneNs
+    $sa = Get-FluxSegments ([int[]]$ref.Flux) ([double]$ref.DurNs) $zoneNs $win
     $ab = [int]::MaxValue; $ba = [int]::MaxValue; $nb = 0
     foreach ($rv in $revs) {
-        $b = Get-FluxTrimmed ([int[]]$rv.Flux) ([double]$rv.DurNs) $zoneNs
-        $l1 = New-Object 'System.Collections.Generic.List[int[]]'; $l1.Add($a); $l1.Add($b)
-        $l2 = New-Object 'System.Collections.Generic.List[int[]]'; $l2.Add($b); $l2.Add($a)
-        $x = [ScpStats]::Instability($l1, $cell); $y = [ScpStats]::Instability($l2, $cell)
-        if ([int]$x[0] -eq 0 -or [int]$y[0] -eq 0) { continue }
-        $nb = [int]$x[0]
-        if ([int]$x[1] -lt $ab) { $ab = [int]$x[1] }
-        if ([int]$y[1] -lt $ba) { $ba = [int]$y[1] }
+        $sb = Get-FluxSegments ([int[]]$rv.Flux) ([double]$rv.DurNs) $zoneNs $win
+        $n1 = 0; $x1 = 0; $y1 = 0
+        for ($j = 0; $j -lt $sa.Count -and $j -lt $sb.Count; $j++) {
+            $l1 = New-Object 'System.Collections.Generic.List[int[]]'; $l1.Add($sa[$j]); $l1.Add($sb[$j])
+            $l2 = New-Object 'System.Collections.Generic.List[int[]]'; $l2.Add($sb[$j]); $l2.Add($sa[$j])
+            $x = [ScpStats]::Instability($l1, $cell); $y = [ScpStats]::Instability($l2, $cell)
+            if ([int]$x[0] -eq 0 -or [int]$y[0] -eq 0) { continue }
+            $n1 += [int]$x[0]; $x1 += [int]$x[1]; $y1 += [int]$y[1]
+        }
+        if ($n1 -eq 0) { continue }
+        $nb = $n1
+        if ($x1 -lt $ab) { $ab = $x1 }
+        if ($y1 -lt $ba) { $ba = $y1 }
     }
     if ($nb -eq 0) { return $null }
     return @{ Blocks = $nb; AB = $ab; BA = $ba; Miss = [math]::Max($ab, $ba) }
@@ -19277,9 +19356,10 @@ function Add-ContentCheck($rep, $expected) {
                     $c.Guard[$k] = $true
                     if (-not (Test-RefIndexGap $rt[0] ([double]$script:ContentSureGapNs))) { $c.Sure.Remove($k); $c.Unsure[$k] = $true }
                 }
-                $r = Compare-TrackContent $rt[0] $rd.Tracks[$tn] ([double]$m.Cell) ([double]$script:ContentCheckZoneNs)
+                $gw = $null; if ($c.Gap -and $c.Gap.ContainsKey($k)) { $gw = $c.Gap[$k] }   # 12.13 : blanc de piste d un IPF
+                $r = Compare-TrackContent $rt[0] $rd.Tracks[$tn] ([double]$m.Cell) ([double]$script:ContentCheckZoneNs) $gw
                 if ($r -and [int]$r.Miss -gt 0 -and $rt.Count -gt 1) {
-                    $r2 = Compare-TrackContent $rt[1] $rd.Tracks[$tn] ([double]$m.Cell) ([double]$script:ContentCheckZoneNs)
+                    $r2 = Compare-TrackContent $rt[1] $rd.Tracks[$tn] ([double]$m.Cell) ([double]$script:ContentCheckZoneNs) $gw
                     if ($r2 -and [int]$r2.Miss -lt [int]$r.Miss) { $r = $r2 }
                 }
                 if ($null -eq $r) { $c.Skip[$k] = $true } else { $c.Done[$k] = [int]$r.Miss }
