@@ -195,6 +195,19 @@ function Get-ContentAsymText($af) {
     return (T 'Facteur par l''asymétrie non déterminé ({0}) : la marge décide.') -f (Get-ContentAsymWhyText $af)
 }
 
+function Get-ContentOtherHeadText($o) {
+    # 12.13 : origine d un facteur repris de l autre tete (Get-ContentOtherHead, 274) dans le journal de la mesure :
+    # produit par le rapport habituel entre les tetes du lecteur quand il est connu (ContentHeadRatioMin mesures au
+    # moins), sinon facteur de l autre tete tel quel ; Cap : ramene a la borne du facteur
+    $kt = Format-UiNum ([double]$o.K) '0.00'; $kf = Format-UiNum ([double]$o.KFrom) '0.00'
+    $cap = if ($o.Cap) { (T ', ramené à la borne {0} du facteur') -f "$kt" } else { '' }
+    if ([int]$o.N -ge [int]$script:ContentHeadRatioMin) {
+        $kp = if ($o.Cap) { Format-UiNum ([double]$o.KFrom * [double]$o.R) '0.00' } else { $kt }
+        return ((T 'k {0} = k {1} mesuré sur la tête {2} de cette disquette × {3}, rapport habituel entre les têtes de ce lecteur (médiane de {4} mesures){5}') -f "$kp", "$kf", "$($o.From)", (Format-UiNum ([double]$o.R) '0.00'), "$($o.N)", "$cap")
+    }
+    return ((T 'k {0} mesuré sur la tête {1} de cette disquette, rapport entre les têtes de ce lecteur pas encore connu{2}') -f "$kf", "$($o.From)", "$cap")
+}
+
 function Get-ContentAppliedAsymText([string]$pre, $ch, [double]$kM) {
     # 12.11 rc6 (R15) : ligne « facteur applique » d une tete dont l asymetrie est retenue (Get-ContentAsymChoice) ; Gap :
     # facteur de la marge et seuil d ecart
@@ -700,6 +713,17 @@ function Complete-ContentMeasure($cal) {
     # transmise a l ecriture qui suit (WriteFactorNext.SRel : gain de l asymetrie attendue du controle, Get-WriteFactorPlan)
     $sRel = @{ 0 = $null; 1 = $null }
     $kMax = if ([double]$script:ContentKMax -gt 0) { [double]$script:ContentKMax } else { 2.0 }
+    # 12.13 : tete dont cette mesure ne determine pas le facteur alors que l autre tete de la meme disquette est mesuree :
+    # facteur repris de l autre tete (Get-ContentOtherHead, 274 : x rapport habituel entre les tetes du lecteur) a la
+    # place du k memorise de la marque ou de 1 ; origine 'tete' (ni mesure sur cette tete, ni memoire de la marque). Choix
+    # de chaque tete calcule d abord, avec les arguments de la boucle qui suit
+    $pick = @{}
+    foreach ($h in 0, 1) {
+        $pdr = Get-DriveK $drive $fam $h $brand
+        $pfit = $hf.Fit[$h]; $pOk = [bool]($pfit -and $pfit.Ok)
+        $pick[$h] = Get-ContentAsymChoice $(if ($hf.Asym) { $hf.Asym[$h] } else { $null }) $(if ($pOk) { [string]$pfit.Etat } else { 'echec' }) $(if ($pOk) { [double]$pfit.K } else { [double]::NaN }) $(if ([string]$pdr.Src -eq 'lecteur') { [double]$pdr.K } else { $null }) $kMax
+    }
+    $oth = Get-ContentOtherHead $pick $drive $fam $kMax
     foreach ($h in 0, 1) {
         $pre = (T '[tête {0}] ') -f "$h"
         $hc = $hf.HC[$h]; $fit = $hf.Fit[$h]
@@ -719,11 +743,12 @@ function Complete-ContentMeasure($cal) {
         if ($fitOk) {
             $etat = [string]$fit.Etat
             $ap = @{ K = [double]$ch.K; Src = [string]$ch.Src }
+            if ($oth.ContainsKey($h)) { $ap = @{ K = [double]$oth[$h].K; Src = 'tete' } }   # 12.13 : repris de l autre tete
             $kk[$h] = [double]$ap.K; $src[$h] = [string]$ap.Src
             Append-Log ((T '{0}Facteur mesuré : k = {1} ± {2} (courbure commune en ns {3} /ns, t = {4} ; écart entre zones χ²/ddl {5} ; {6} cylindres, {7} pistes dont {8} pondérées ; écart-type résiduel {9} ns).') -f "$pre", (Format-ContentNum $fit.K '0.00'), (Format-ContentNum $fit.SeK '0.00'), (Format-ContentNum $fit.Q '0.0000'), (Format-ContentNum $fit.TQ '0.0'), (Format-ContentNum $fit.Chi2Ddl '0.0'), "$($fit.NCyl)", "$($fit.N)", "$($fit.NPond)", (Format-ContentNum $fit.S '0.0'))
             if (@($fit.Zones).Count -gt 0) { Append-Log ((T '{0}Optimums par zone (cylindres : k) : {1}.') -f "$pre", ((@($fit.Zones) | ForEach-Object { "c$($_.Cyl) : $(Format-ContentNum $_.K '0.00')" }) -join ' ; ')) }
             $kAp = Format-UiNum ([double]$ap.K) '0.00'
-            $apTxt = Get-ContentBrandKText $dr
+            $apTxt = if ($oth.ContainsKey($h)) { Get-ContentOtherHeadText $oth[$h] } else { Get-ContentBrandKText $dr }
             # 12.11 rc6 (R15) : asymetrie retenue : l etat de la marge seul, sans « facteur applique »
             if ($aDet) {
                 switch ($etat) {
@@ -743,8 +768,8 @@ function Complete-ContentMeasure($cal) {
             if ($lowTxt.Count -gt 0) { Append-Log ((T '{0}Pistes à marge anormale, moins prises en compte : {1}.') -f "$pre", ($lowTxt -join ' ; ')) }
             if ($aDet) { Append-Log (Get-ContentAppliedAsymText $pre $ch ([double]$fit.K)) }
             $sum[$h] = if ($aDet) { (T 'k {0} mesuré par l''asymétrie') -f "$kAp" } else { switch ($etat) {
-                'plate' { if ([string]$ap.Src -eq 'lecteur') { (T 'marge plate, k {0} de la marque') -f "$kAp" } else { (T 'k 1 par défaut') } }
-                'peu' { if ([string]$ap.Src -eq 'lecteur') { (T 'peu déterminé, k {0} de la marque') -f "$kAp" } else { (T 'k 1 par défaut') } }
+                'plate' { if ([string]$ap.Src -eq 'tete') { (T 'marge plate, k {0} d''après la tête {1}') -f "$kAp", "$($oth[$h].From)" } elseif ([string]$ap.Src -eq 'lecteur') { (T 'marge plate, k {0} de la marque') -f "$kAp" } else { (T 'k 1 par défaut') } }
+                'peu' { if ([string]$ap.Src -eq 'tete') { (T 'peu déterminé, k {0} d''après la tête {1}') -f "$kAp", "$($oth[$h].From)" } elseif ([string]$ap.Src -eq 'lecteur') { (T 'peu déterminé, k {0} de la marque') -f "$kAp" } else { (T 'k 1 par défaut') } }
                 default { (T 'k {0} mesuré') -f "$kAp" }
             } }
             # Enregistrement de mesure (C.2) avec la marque et l etat : k mesure (borne a [0 ; kMax] sauf marge plate ou peu
@@ -793,11 +818,18 @@ function Complete-ContentMeasure($cal) {
         } else {
             # Tete non mesuree (donnees insuffisantes ou ajustement impossible) : k memorise du lecteur pour la marque, 1 sans
             # mesure de la marque (jamais celui d une autre marque)
-            $kk[$h] = [double]$dr.K; $src[$h] = [string]$dr.Src
             $why = if (-not $hc.Ok -and [string]$hc.Why -eq 'peu') { (T 'trop peu de pistes exploitables ({0} cylindres)') -f "$($hc.NCyl)" } else { (T 'ajustement impossible') }
-            Append-Log ((T '{0}Facteur non mesuré ({1}) : facteur du lecteur appliqué ({2}).') -f "$pre", "$why", (Get-ContentBrandKText $dr))
-            $sum[$h] = if ([string]$dr.Src -eq 'lecteur') { (T 'non mesuré, k {0} de la marque') -f (Format-UiNum ([double]$dr.K) '0.00') } else { (T 'k 1 par défaut') }
-            $res += ,(@{ H = $h; Etat = 'echec'; K = [double]::NaN; KApplied = [double]$dr.K; Src = [string]$dr.Src } + $asF)
+            if ($oth.ContainsKey($h)) {
+                # 12.13 : autre tete mesuree sur cette disquette : son facteur, au rapport habituel entre les tetes
+                $kk[$h] = [double]$oth[$h].K; $src[$h] = 'tete'
+                Append-Log ((T '{0}Facteur non mesuré ({1}) : facteur repris de l''autre tête ({2}).') -f "$pre", "$why", (Get-ContentOtherHeadText $oth[$h]))
+                $sum[$h] = (T 'non mesuré, k {0} d''après la tête {1}') -f (Format-UiNum ([double]$oth[$h].K) '0.00'), "$($oth[$h].From)"
+            } else {
+                $kk[$h] = [double]$dr.K; $src[$h] = [string]$dr.Src
+                Append-Log ((T '{0}Facteur non mesuré ({1}) : facteur du lecteur appliqué ({2}).') -f "$pre", "$why", (Get-ContentBrandKText $dr))
+                $sum[$h] = if ([string]$dr.Src -eq 'lecteur') { (T 'non mesuré, k {0} de la marque') -f (Format-UiNum ([double]$dr.K) '0.00') } else { (T 'k 1 par défaut') }
+            }
+            $res += ,(@{ H = $h; Etat = 'echec'; K = [double]::NaN; KApplied = [double]$kk[$h]; Src = [string]$src[$h] } + $asF)
         }
     }
     $ct.Res = $res

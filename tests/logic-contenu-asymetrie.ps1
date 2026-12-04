@@ -15,6 +15,8 @@ $Wt = Get-TestRoot $Wt
 #  K1, K2   enregistrement par marque : methode, facteurs par l asymetrie et par la marge gardes dans la configuration ; k
 #           au-dessus de 2 admis pour l asymetrie seulement ; ContentCalc 12.11, CalibCalc inchange ; textes du journal.
 #  K3       (relecture) memoire par marque (Get-DriveK) : les mesures par l asymetrie seules dans la mediane quand il y en a.
+#  K5 a K7  (12.13) tete non mesuree alors que l autre l est sur la meme disquette : rapport habituel entre les tetes du
+#           lecteur (Get-DriveHeadRatio), facteur repris de l autre tete (Get-ContentOtherHead), texte du journal.
 # Fonctions reelles extraites par l arbre syntaxique (bloc C# ScpStats de 030 charge comme logic-qualite-hors-classe),
 # bouchons : T, Append-Log. Aucune relecture reelle, aucun gw, aucune fenetre.
 # Non couvert ici : Complete-ContentMeasure elle-meme (enchainement de la mesure, journal complet, ecriture qui suit),
@@ -55,6 +57,8 @@ $want = @{
     '265-fn-calib-adaptative.ps1' = @('Get-LevelBrandKey')
 }
 $want['274-fn-contenu-calcul.ps1'] += 'Get-DriveK'
+$want['274-fn-contenu-calcul.ps1'] += @('Get-DriveHeadRatio', 'Get-ContentOtherHead')   # 12.13
+$want['276-fn-contenu-mesure.ps1'] += 'Get-ContentOtherHeadText'
 $found = @{}
 foreach ($f in @($want.Keys)) {
     foreach ($fd in (Get-AsAst (Join-Path $mods $f)).FindAll({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
@@ -65,7 +69,7 @@ $miss = @(foreach ($f in @($want.Keys)) { foreach ($n in $want[$f]) { if (-not $
 if ($miss.Count) { throw "fonctions introuvables : $($miss -join ', ')" }
 foreach ($m in '000-entete.ps1', '040-etat-formats.ps1') {
     foreach ($st in (Get-AsAst (Join-Path $mods $m)).EndBlock.Statements) {
-        if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and $st.Left.Extent.Text -match '^\$script:(ContentAsym\w+|ContentFMax|ScoreAsymK|ContentCalc|CalibCalc)$') { [void]$sb.AppendLine($st.Extent.Text) }
+        if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and $st.Left.Extent.Text -match '^\$script:(ContentAsym\w+|ContentHeadRatio\w+|ContentFMax|ScoreAsymK|ContentCalc|CalibCalc)$') { [void]$sb.AppendLine($st.Extent.Text) }
     }
 }
 $gen = Join-Path $here 'gen-as-fonctions.ps1'
@@ -200,6 +204,55 @@ $script:ContentMeasures = @((New-K4Rec '01/03/2026 10:00' 0.70 'asym' ([double]:
 $k4d = Get-DriveK 'A' 'std' 0 'X'
 $script:ContentMeasures = @(); $k4e = Get-DriveK 'A' 'std' 0 'X'
 Chk 'K4' ([math]::Abs([double]$k4a.SRel - 0.875) -lt 1e-9 -and [math]::Abs([double]$k4b.SRel - 0.80) -lt 1e-9 -and $null -eq $k4c.SRel -and $null -eq $k4d.SRel -and $null -eq $k4e.SRel -and $k4e.ContainsKey('SRel')) "pentes fictives 0,935, 0,815 et 0,875 par l asymetrie (et une mesure par la marge) : SRel $($k4a.SRel) (mediane 0,875) ; une pente absente sur deux : $($k4b.SRel) ; marge seule, pente absente, aucune mesure : aucune"
+
+'--- K5 a K7 : facteur d une tete non mesuree repris de la tete mesuree de la meme disquette (12.13)'
+function New-K5Pair([string]$date, [double]$k0, [double]$k1, [string]$meth = 'asym', [string]$brand = 'X', [string]$drive = 'A', [string]$fam = 'std') {
+    return @(foreach ($h5 in 0, 1) { @{ Model = 'contenu'; Drive = $drive; Family = $fam; Head = $h5; Date = $date; Image = 'img.adf'; K = $(if ($h5 -eq 0) { $k0 } else { $k1 }); Etat = 'mesure'; Method = $meth; Brand = $brand; ContentCalc = $script:ContentCalc; Calc = $script:CalibCalc } })
+}
+function Test-K5Near($a, [double]$b) { return ($null -ne $a -and [math]::Abs([double]$a - $b) -lt 1e-9) }
+# K5 : rapport habituel entre les tetes (Get-DriveHeadRatio) : mediane des 5 dernieres mesures a deux tetes mesurees,
+# toutes marques ; la plus ancienne (rapport 2) hors des 5 ; tete 1 : rapports inverses ; moins de 3 mesures : 1
+$k5base = @(New-K5Pair '01/03/2026 10:00' 2.00 1.00; New-K5Pair '02/03/2026 10:00' 1.10 1.00 'asym' 'Y'; New-K5Pair '03/03/2026 10:00' 1.00 1.00; New-K5Pair '04/03/2026 10:00' 1.20 1.00 'asym' 'Z'; New-K5Pair '05/03/2026 10:00' 0.90 1.00; New-K5Pair '06/03/2026 10:00' 1.08 1.00)
+$script:ContentMeasures = $k5base
+$k5a0 = Get-DriveHeadRatio 'A' 'std' 0; $k5a1 = Get-DriveHeadRatio 'A' 'std' 1
+$script:ContentMeasures = @(New-K5Pair '05/03/2026 10:00' 0.90 1.00; New-K5Pair '06/03/2026 10:00' 1.08 1.00)
+$k5b = Get-DriveHeadRatio 'A' 'std' 0
+# Ecartes : mesure par la marge (des mesures par l asymetrie existent), autre lecteur, autre famille, autre calcul, tete
+# seule, tete a l etat 'plate', k nul
+$k5old = @(New-K5Pair '07/03/2026 13:00' 3.00 1.00); foreach ($k5r in $k5old) { $k5r.ContentCalc = '12.9' }
+$k5flat = @(New-K5Pair '07/03/2026 14:00' 3.00 1.00); $k5flat[1].Etat = 'plate'
+$k5zero = @(New-K5Pair '07/03/2026 15:00' 3.00 0.00)
+$k5one = @(New-K5Pair '07/03/2026 16:00' 3.00 1.00)[0]
+$script:ContentMeasures = @($k5base; New-K5Pair '07/03/2026 10:00' 3.00 1.00 'marge'; New-K5Pair '07/03/2026 11:00' 3.00 1.00 'asym' 'X' 'B'; New-K5Pair '07/03/2026 12:00' 3.00 1.00 'asym' 'X' 'A' 'long'; $k5old; $k5flat; $k5zero; $k5one)
+$k5c = Get-DriveHeadRatio 'A' 'std' 0
+$k5cRs = (@($k5c.Rs) | ForEach-Object { ([double]$_).ToString('0.00', [Globalization.CultureInfo]::InvariantCulture) }) -join ' '
+$script:ContentMeasures = @(New-K5Pair '01/03/2026 10:00' 1.30 1.00 'marge'; New-K5Pair '02/03/2026 10:00' 1.30 1.00 'marge'; New-K5Pair '03/03/2026 10:00' 1.30 1.00 'marge')
+$k5d = Get-DriveHeadRatio 'A' 'std' 0
+$script:ContentMeasures = @(New-K5Pair '01/03/2026 10:00' 2.00 1.00; New-K5Pair '02/03/2026 10:00' 2.00 1.00; New-K5Pair '03/03/2026 10:00' 2.00 1.00)
+$k5e0 = Get-DriveHeadRatio 'A' 'std' 0; $k5e1 = Get-DriveHeadRatio 'A' 'std' 1
+Chk 'K5' ((Test-K5Near $k5a0.R 1.08) -and $k5a0.N -eq 5 -and (Test-K5Near $k5a1.R (1 / 1.08)) -and (Test-K5Near $k5b.R 1.0) -and $k5b.N -eq 2 -and (Test-K5Near $k5c.R 1.08) -and $k5c.N -eq 5 -and $k5cRs -ceq '1.08 0.90 1.20 1.00 1.10' -and (Test-K5Near $k5d.R 1.3) -and $k5d.N -eq 3 -and (Test-K5Near $k5e0.R 1.5) -and (Test-K5Near $k5e1.R (1 / 1.5)) -and $script:ContentHeadRatioN -eq 5 -and $script:ContentHeadRatioMin -eq 3 -and $script:ContentHeadRatioMax -eq 1.5) "rapport habituel k tete 0 / k tete 1 : 6 mesures a deux tetes (2 ; 1,10 ; 1 ; 1,20 ; 0,90 ; 1,08), mediane des 5 dernieres $($k5a0.R) ($($k5a0.N) mesures), tete 1 $($k5a1.R) ; 2 mesures : $($k5b.R) ; marge, autre lecteur, autre famille, autre calcul, tete seule, etat plate, k nul ecartes : $($k5c.R) ($($k5c.N) : $k5cRs) ; marge seule (3 x 1,30) : $($k5d.R) ; rapport 2 borne a $($k5e0.R) et $($k5e1.R)"
+# K6 : Get-ContentOtherHead : une tete mesuree, l autre non (memoire de la marque ou 1) : k = k de l autre tete x rapport ;
+# rien quand les deux tetes sont mesurees ou qu aucune ne l est, ni pour un facteur de l autre tete nul ou non fini ;
+# borne du facteur ; sans memoire du rapport : facteur de l autre tete tel quel
+$script:ContentMeasures = $k5base
+$k6a = Get-ContentOtherHead @{ 0 = @{ K = 0.79; Src = 'lecteur' }; 1 = @{ K = 1.72; Src = 'mesure' } } 'A' 'std' 2.0
+$k6b = Get-ContentOtherHead @{ 0 = @{ K = 0.80; Src = 'mesure' }; 1 = @{ K = 1.0; Src = 'defaut' } } 'A' 'std' 2.0
+$k6c = Get-ContentOtherHead @{ 0 = @{ K = 0.80; Src = 'mesure' }; 1 = @{ K = 0.9; Src = 'mesure' } } 'A' 'std' 2.0
+$k6d = Get-ContentOtherHead @{ 0 = @{ K = 0.80; Src = 'lecteur' }; 1 = @{ K = 1.0; Src = 'defaut' } } 'A' 'std' 2.0
+$k6e = Get-ContentOtherHead @{ 0 = @{ K = 0.79; Src = 'lecteur' }; 1 = @{ K = [double]::NaN; Src = 'mesure' } } 'A' 'std' 2.0
+$k6f = Get-ContentOtherHead @{ 0 = @{ K = 0.79; Src = 'lecteur' }; 1 = @{ K = 0.0; Src = 'mesure' } } 'A' 'std' 2.0
+$k6g = Get-ContentOtherHead @{ 0 = @{ K = 0.79; Src = 'lecteur' }; 1 = @{ K = 1.95; Src = 'mesure' } } 'A' 'std' 2.0
+$script:ContentMeasures = @()
+$k6h = Get-ContentOtherHead @{ 0 = @{ K = 0.79; Src = 'lecteur' }; 1 = @{ K = 1.72; Src = 'mesure' } } 'A' 'std' 2.0
+$k6ok = ($k6a.Count -eq 1 -and (Test-K5Near $k6a[0].K (1.72 * 1.08)) -and $k6a[0].From -eq 1 -and (Test-K5Near $k6a[0].KFrom 1.72) -and (Test-K5Near $k6a[0].R 1.08) -and $k6a[0].N -eq 5 -and -not $k6a[0].Cap)
+$k6ok = ($k6ok -and $k6b.Count -eq 1 -and (Test-K5Near $k6b[1].K (0.80 / 1.08)) -and $k6b[1].From -eq 0 -and $k6c.Count -eq 0 -and $k6d.Count -eq 0 -and $k6e.Count -eq 0 -and $k6f.Count -eq 0)
+$k6ok = ($k6ok -and (Test-K5Near $k6g[0].K 2.0) -and $k6g[0].Cap -eq $true -and $k6h.Count -eq 1 -and (Test-K5Near $k6h[0].K 1.72) -and (Test-K5Near $k6h[0].R 1.0) -and $k6h[0].N -eq 0)
+Chk 'K6' $k6ok "tete 0 non mesuree (marque 0,79), tete 1 mesuree 1,72, rapport 1,08 : k $(if ($k6a.Count) { $k6a[0].K }) ; tete 1 non mesuree, tete 0 mesuree 0,80 : $(if ($k6b.Count) { $k6b[1].K }) ; deux tetes mesurees, aucune, autre tete NaN ou nulle : $($k6c.Count + $k6d.Count + $k6e.Count + $k6f.Count) reprise ; 1,95 x 1,08 borne a $(if ($k6g.Count) { $k6g[0].K }) ; sans memoire du rapport : $(if ($k6h.Count) { $k6h[0].K })"
+# K7 : texte du journal (Get-ContentOtherHeadText)
+$k7a = Get-ContentOtherHeadText $k6a[0]; $k7g = Get-ContentOtherHeadText $k6g[0]; $k7h = Get-ContentOtherHeadText $k6h[0]
+$k7ok = ($k7a -ceq 'k 1,86 = k 1,72 mesuré sur la tête 1 de cette disquette × 1,08, rapport habituel entre les têtes de ce lecteur (médiane de 5 mesures)' -and $k7g -ceq 'k 2,11 = k 1,95 mesuré sur la tête 1 de cette disquette × 1,08, rapport habituel entre les têtes de ce lecteur (médiane de 5 mesures), ramené à la borne 2,00 du facteur' -and $k7h -ceq 'k 1,72 mesuré sur la tête 1 de cette disquette, rapport entre les têtes de ce lecteur pas encore connu')
+Chk 'K7' $k7ok "textes : « $k7a » ; « $k7g » ; « $k7h »"
+$script:ContentMeasures = @()
 
 '--- Q : bilan compile d une passe de la mesure sur l image (12.12 finale, vitesse)'
 #  Q1  ScpStats.ContentTracks contre Get-ContentTrackStats et Get-ContentTrackAsym, piste par piste, champs au bit pres

@@ -1260,6 +1260,8 @@ function Get-WriteFactorSrcText([string]$drive, [string]$fam, [int]$h, [double]$
     # mesure de la marque, nombre de mesures d autres marques (jamais empruntees). 12.10 : sans la correction Dk
     $kt = Format-UiNum $k '0.00'
     if ($src -eq 'mesure') { return ((T 'k {0} mesuré sur cette disquette') -f "$kt") }
+    # 12.13 : mesure sur l image qui n a determine que l autre tete (Get-ContentOtherHead, 274)
+    if ($src -eq 'tete') { return ((T 'k {0} repris de la tête {1}, mesurée sur cette disquette') -f "$kt", "$(1 - $h)") }
     $dr = Get-DriveK $drive $fam $h $brand
     $bn = [string]$dr.Brand; if (-not $bn.Trim()) { $bn = (T '(non précisée)') } else { $bn = $bn.Trim() }
     if ($src -eq 'lecteur') {
@@ -1380,6 +1382,9 @@ function Get-WriteFactorPlan([string]$img, [string]$fmt, [bool]$slow, $next = $n
         $sr = $null
         if ($src -eq 'mesure' -and $useNext -and $next.SRel) { $sr = $next.SRel[$h]; if ($null -eq $sr) { $sr = $next.SRel["$h"] } }
         elseif ($src -eq 'lecteur') { $sr = (Get-DriveK $drive $fam $h $brand).SRel }
+        # 12.13 : facteur repris de l autre tete de la meme disquette : pente de cette autre tete (meme disquette, meme
+        # reponse a la precompensation a peu pres), plutot que le gain de repli
+        elseif ($src -eq 'tete' -and $useNext -and $next.SRel) { $sr = $next.SRel[1 - $h]; if ($null -eq $sr) { $sr = $next.SRel["$(1 - $h)"] } }
         if ($null -ne $sr -and -not [double]::IsNaN([double]$sr) -and -not [double]::IsInfinity([double]$sr) -and [double]$sr -gt 0) { $r.SRel[$h] = [double]$sr }
         $lim = Limit-WriteFactor $k $fMax
         if ($lim.Clamped) { $lines += (T 'Facteur de la tête {0} ramené de {1} à {2} (il va de 0 à {3}).') -f "$h", (Format-UiNum $k '0.00'), (Format-UiNum ([double]$lim.F) '0.00'), (Format-UiNum $fMax '0.0#') }

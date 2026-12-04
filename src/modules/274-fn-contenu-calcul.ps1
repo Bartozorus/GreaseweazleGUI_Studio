@@ -696,6 +696,57 @@ function Get-DriveK([string]$drive, [string]$fam, [int]$h, $brand = $null) {
     return @{ K = [double](Get-Median $ks); Src = 'lecteur'; Rec = $last[0].R; N = $last.Count; Ks = $ks; Old = $old; OldContent = $oldC; Other = $nOth; OtherBrands = $ob; Brand = $br; SRel = $(if ($sr.Count -gt 0) { [double](Get-Median $sr) } else { $null }) }
 }
 
+function Get-DriveHeadRatio([string]$drive, [string]$fam, [int]$h) {
+    # 12.13 : rapport habituel k(tete $h) / k(autre tete) du lecteur $drive pour la famille $fam : mediane des rapports des
+    # ContentHeadRatioN dernieres mesures dont les deux tetes ont un facteur mesure sur la meme disquette (meme date et
+    # meme image, etat 'mesure', k > 0, calculs ContentCalc et CalibCalc courants), toutes marques confondues : le rapport
+    # tient aux tetes du lecteur, pas a la disquette. Comme Get-DriveK (R15) : des qu une mesure a ses deux facteurs par
+    # l asymetrie (Method 'asym'), seules ces mesures comptent. Rend @{ R ; N ; Rs } : N mesures retenues, Rs leurs
+    # rapports ; moins de ContentHeadRatioMin mesures : R = 1. R borne a [1 / ContentHeadRatioMax ; ContentHeadRatioMax]
+    $by = @{}; $i = 0
+    foreach ($r in $script:ContentMeasures) {
+        $i++
+        if ($null -eq $r -or $null -eq $r.Head -or $null -eq $r.K) { continue }
+        if ([string]$r.Drive -ne $drive -or [string]$r.Family -ne $fam) { continue }
+        if ([string]$r.ContentCalc -ne [string]$script:ContentCalc -or [string]$r.Calc -ne [string]$script:CalibCalc) { continue }
+        if ([string]$r.Etat -ne 'mesure') { continue }
+        $k = [double]$r.K; $hh = [int]$r.Head
+        if ([double]::IsNaN($k) -or [double]::IsInfinity($k) -or $k -le 0 -or ($hh -ne 0 -and $hh -ne 1)) { continue }
+        $key = "$($r.Date)|$($r.Image)"
+        if (-not $by.ContainsKey($key)) { $by[$key] = @{ K = @{}; A = @{}; D = (Get-CurveDate $r); I = $i } }
+        $by[$key].K[$hh] = $k; $by[$key].A[$hh] = ([string]$r.Method -eq 'asym'); $by[$key].I = $i
+    }
+    $cand = @(foreach ($p in @($by.Values)) { if ($p.K.ContainsKey(0) -and $p.K.ContainsKey(1)) { @{ R = $(if ($h -eq 0) { [double]$p.K[0] / [double]$p.K[1] } else { [double]$p.K[1] / [double]$p.K[0] }); A = ([bool]$p.A[0] -and [bool]$p.A[1]); D = $p.D; I = [int]$p.I } } })
+    $ca = @($cand | Where-Object { $_.A })
+    if ($ca.Count -gt 0) { $cand = $ca }
+    $last = @($cand | Sort-Object -Property @{ Expression = { $_.D }; Descending = $true }, @{ Expression = { $_.I }; Descending = $true } | Select-Object -First ([int]$script:ContentHeadRatioN))
+    $rs = [double[]]@($last | ForEach-Object { [double]$_.R })
+    if ($rs.Count -lt [int]$script:ContentHeadRatioMin) { return @{ R = 1.0; N = $rs.Count; Rs = $rs } }
+    $mx = [double]$script:ContentHeadRatioMax
+    return @{ R = [math]::Min($mx, [math]::Max(1.0 / $mx, [double](Get-Median $rs))); N = $rs.Count; Rs = $rs }
+}
+
+function Get-ContentOtherHead($pick, [string]$drive, [string]$fam, [double]$kMax = 0) {
+    # 12.13 : tetes dont la mesure sur l image ne determine pas le facteur ($pick[h], choix de Get-ContentAsymChoice :
+    # Src autre que 'mesure') alors que l autre tete de la meme disquette est mesuree (Src 'mesure', k > 0) : facteur
+    # repris de l autre tete, k = k de l autre tete x rapport habituel entre les tetes du lecteur (Get-DriveHeadRatio),
+    # borne a $kMax comme un facteur mesure ($kMax > 0 ; Cap : borne atteinte). Rend une table tete -> @{ K ; From ;
+    # KFrom ; R ; N ; Cap } ; vide quand les deux tetes sont mesurees ou qu aucune ne l est (memoire de la marque ou 1)
+    $o = @{}
+    if (-not $pick) { return $o }
+    foreach ($h in 0, 1) {
+        $a = $pick[$h]; $b = $pick[1 - $h]
+        if (-not $a -or -not $b -or [string]$a.Src -ceq 'mesure' -or [string]$b.Src -cne 'mesure') { continue }
+        $kf = [double]$b.K
+        if ([double]::IsNaN($kf) -or [double]::IsInfinity($kf) -or $kf -le 0) { continue }
+        $hr = Get-DriveHeadRatio $drive $fam $h
+        $k = $kf * [double]$hr.R; $cap = $false
+        if ($kMax -gt 0 -and $k -gt $kMax) { $k = $kMax; $cap = $true }
+        $o[$h] = @{ K = [double]$k; From = (1 - $h); KFrom = $kf; R = [double]$hr.R; N = [int]$hr.N; Cap = $cap }
+    }
+    return $o
+}
+
 function Get-StaleDriveFactors {
     # Revue 12.8.2 : lecteurs dont les facteurs mesures ne sont plus appliques (Get-DriveK) : enregistrements d un autre
     # calcul (CalibCalc ou ContentCalc) pour un lecteur, une famille et une tete sans aucun enregistrement du calcul

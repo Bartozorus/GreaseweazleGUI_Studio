@@ -187,6 +187,7 @@ function Get-TargetWriteKLearnWhy($mem, [string]$lk) {
     $ks = if ($hm) { [string]$hm.KSrc } else { '' }
     if ($ks -ceq 'lecteur') { return ((T 'tête {0} : facteur de la disquette repris des mesures du lecteur pour la marque, pas mesuré sur cette disquette') -f $lk) }
     if ($ks -ceq 'defaut') { return ((T "tête {0} : facteur de la disquette non mesuré à l'écriture (k = 1 par défaut)") -f $lk) }
+    if ($ks -ceq 'tete') { return ((T "tête {0} : facteur de la disquette repris de l'autre tête, pas mesuré sur cette tête") -f $lk) }   # 12.13
     $unk = (T 'tête {0} : origine du facteur de la disquette inconnue') -f $lk
     if ($ks -cne 'mesure') { return $unk }
     $fast = (T "tête {0} : écriture rapide avec le facteur moyen des deux têtes, dont une n'a pas été mesurée sur cette disquette") -f $lk
@@ -287,7 +288,7 @@ function Get-TargetZoneAdvice($wf, [bool]$slow, [string]$userTs, [string]$img) {
     $s = @{}
     foreach ($p in 0, 1) { $v = ''; if ($wf -and $wf.Src) { $v = [string]$wf.Src[$p]; if (-not $v) { $v = [string]$wf.Src["$p"] } }; $s[$p] = $v }
     if (-not $slow) {
-        $m = if ($s[0] -ceq 'mesure' -and $s[1] -ceq 'mesure') { 'mesure' } elseif ($s[0] -ceq 'lecteur' -or $s[1] -ceq 'lecteur') { 'lecteur' } else { 'defaut' }
+        $m = if ($s[0] -ceq 'mesure' -and $s[1] -ceq 'mesure') { 'mesure' } elseif ($s[0] -ceq 'lecteur' -or $s[1] -ceq 'lecteur') { 'lecteur' } elseif ($s[0] -ceq 'tete' -or $s[1] -ceq 'tete') { 'tete' } else { 'defaut' }
         $s[0] = $m; $s[1] = $m
     }
     return @{ KSrc = (Get-WriteHeadSpecs $userTs $s[0] $s[1]); How = [string](Get-TargetWriteLearnHow $wf $slow $img) }

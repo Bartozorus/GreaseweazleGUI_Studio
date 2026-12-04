@@ -473,6 +473,14 @@ $script:ContentAsymJackMax = 0.15
 $script:ContentAsymKMin = 0.1
 $script:ContentAsymExtrap = 1.5
 $script:ContentAsymMargeGap = 0.3
+# 12.13 : tete dont la mesure sur l image ne determine pas le facteur alors que l autre tete de la meme disquette est
+# mesuree : facteur repris de l autre tete x rapport habituel entre les tetes de ce lecteur (Get-DriveHeadRatio,
+# Get-ContentOtherHead, 274), a la place de la mediane de la marque. Rapport : mediane des ContentHeadRatioN dernieres
+# mesures a deux tetes mesurees de ce lecteur et de cette famille, toutes marques confondues ; moins de
+# ContentHeadRatioMin mesures : rapport 1 ; rapport borne a [1 / ContentHeadRatioMax ; ContentHeadRatioMax]
+$script:ContentHeadRatioN = 5
+$script:ContentHeadRatioMin = 3
+$script:ContentHeadRatioMax = 1.5
 # 12.11 (version finale, R12) : facteur de la marque disperse. Une ecriture sans mesure sur l image applique la mediane
 # des 3 dernieres mesures de la marque pour ce lecteur, cette famille et cette tete (Get-DriveK, 274). Des disquettes d une
 # meme marque, ecrites avec la meme image par le meme lecteur, peuvent demander des facteurs nettement differents : la

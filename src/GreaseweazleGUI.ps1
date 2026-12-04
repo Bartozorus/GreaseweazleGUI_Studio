@@ -2604,6 +2604,16 @@ $script:I18n['Réécriture des pistes dont la correction est reprise, passe {0}/
 $script:I18n['Réécriture avec la correction ajustée, passe {0}/{1} : {2}'] = 'Rewriting with the adjusted correction, pass {0}/{1}: {2}'
 $script:I18n["réécriture des pistes faibles ou écartées de l'attendu, {0} passe(s) au plus"] = 'rewrite of weak tracks or tracks away from the expected value, up to {0} pass(es)'
 $script:I18n['Réécriture, passe {0}/{1} : {2}…'] = 'Rewriting, pass {0}/{1}: {2}…'
+# 12.13 : facteur d une tete non mesuree repris de la tete mesuree de la meme disquette
+$script:I18n[', ramené à la borne {0} du facteur'] = ', brought back to the factor bound {0}'
+$script:I18n['k {0} = k {1} mesuré sur la tête {2} de cette disquette × {3}, rapport habituel entre les têtes de ce lecteur (médiane de {4} mesures){5}'] = 'k {0} = k {1} measured on head {2} of this disk × {3}, the usual ratio between this drive''s heads (median of {4} measurements){5}'
+$script:I18n['k {0} mesuré sur la tête {1} de cette disquette, rapport entre les têtes de ce lecteur pas encore connu{2}'] = 'k {0} measured on head {1} of this disk, ratio between this drive''s heads not known yet{2}'
+$script:I18n["marge plate, k {0} d'après la tête {1}"] = 'flat margin, k {0} from head {1}'
+$script:I18n["peu déterminé, k {0} d'après la tête {1}"] = 'poorly determined, k {0} from head {1}'
+$script:I18n["non mesuré, k {0} d'après la tête {1}"] = 'not measured, k {0} from head {1}'
+$script:I18n["{0}Facteur non mesuré ({1}) : facteur repris de l'autre tête ({2})."] = '{0}Factor not measured ({1}): factor taken from the other head ({2}).'
+$script:I18n['k {0} repris de la tête {1}, mesurée sur cette disquette'] = 'k {0} taken from head {1}, measured on this disk'
+$script:I18n["tête {0} : facteur de la disquette repris de l'autre tête, pas mesuré sur cette tête"] = 'head {0}: disk factor taken from the other head, not measured on this head'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -4995,6 +5005,14 @@ $script:ContentAsymJackMax = 0.15
 $script:ContentAsymKMin = 0.1
 $script:ContentAsymExtrap = 1.5
 $script:ContentAsymMargeGap = 0.3
+# 12.13 : tete dont la mesure sur l image ne determine pas le facteur alors que l autre tete de la meme disquette est
+# mesuree : facteur repris de l autre tete x rapport habituel entre les tetes de ce lecteur (Get-DriveHeadRatio,
+# Get-ContentOtherHead, 274), a la place de la mediane de la marque. Rapport : mediane des ContentHeadRatioN dernieres
+# mesures a deux tetes mesurees de ce lecteur et de cette famille, toutes marques confondues ; moins de
+# ContentHeadRatioMin mesures : rapport 1 ; rapport borne a [1 / ContentHeadRatioMax ; ContentHeadRatioMax]
+$script:ContentHeadRatioN = 5
+$script:ContentHeadRatioMin = 3
+$script:ContentHeadRatioMax = 1.5
 # 12.11 (version finale, R12) : facteur de la marque disperse. Une ecriture sans mesure sur l image applique la mediane
 # des 3 dernieres mesures de la marque pour ce lecteur, cette famille et cette tete (Get-DriveK, 274). Des disquettes d une
 # meme marque, ecrites avec la meme image par le meme lecteur, peuvent demander des facteurs nettement differents : la
@@ -14786,6 +14804,8 @@ function Get-WriteFactorSrcText([string]$drive, [string]$fam, [int]$h, [double]$
     # mesure de la marque, nombre de mesures d autres marques (jamais empruntees). 12.10 : sans la correction Dk
     $kt = Format-UiNum $k '0.00'
     if ($src -eq 'mesure') { return ((T 'k {0} mesuré sur cette disquette') -f "$kt") }
+    # 12.13 : mesure sur l image qui n a determine que l autre tete (Get-ContentOtherHead, 274)
+    if ($src -eq 'tete') { return ((T 'k {0} repris de la tête {1}, mesurée sur cette disquette') -f "$kt", "$(1 - $h)") }
     $dr = Get-DriveK $drive $fam $h $brand
     $bn = [string]$dr.Brand; if (-not $bn.Trim()) { $bn = (T '(non précisée)') } else { $bn = $bn.Trim() }
     if ($src -eq 'lecteur') {
@@ -14906,6 +14926,9 @@ function Get-WriteFactorPlan([string]$img, [string]$fmt, [bool]$slow, $next = $n
         $sr = $null
         if ($src -eq 'mesure' -and $useNext -and $next.SRel) { $sr = $next.SRel[$h]; if ($null -eq $sr) { $sr = $next.SRel["$h"] } }
         elseif ($src -eq 'lecteur') { $sr = (Get-DriveK $drive $fam $h $brand).SRel }
+        # 12.13 : facteur repris de l autre tete de la meme disquette : pente de cette autre tete (meme disquette, meme
+        # reponse a la precompensation a peu pres), plutot que le gain de repli
+        elseif ($src -eq 'tete' -and $useNext -and $next.SRel) { $sr = $next.SRel[1 - $h]; if ($null -eq $sr) { $sr = $next.SRel["$(1 - $h)"] } }
         if ($null -ne $sr -and -not [double]::IsNaN([double]$sr) -and -not [double]::IsInfinity([double]$sr) -and [double]$sr -gt 0) { $r.SRel[$h] = [double]$sr }
         $lim = Limit-WriteFactor $k $fMax
         if ($lim.Clamped) { $lines += (T 'Facteur de la tête {0} ramené de {1} à {2} (il va de 0 à {3}).') -f "$h", (Format-UiNum $k '0.00'), (Format-UiNum ([double]$lim.F) '0.00'), (Format-UiNum $fMax '0.0#') }
@@ -20413,6 +20436,7 @@ function Get-TargetWriteKLearnWhy($mem, [string]$lk) {
     $ks = if ($hm) { [string]$hm.KSrc } else { '' }
     if ($ks -ceq 'lecteur') { return ((T 'tête {0} : facteur de la disquette repris des mesures du lecteur pour la marque, pas mesuré sur cette disquette') -f $lk) }
     if ($ks -ceq 'defaut') { return ((T "tête {0} : facteur de la disquette non mesuré à l'écriture (k = 1 par défaut)") -f $lk) }
+    if ($ks -ceq 'tete') { return ((T "tête {0} : facteur de la disquette repris de l'autre tête, pas mesuré sur cette tête") -f $lk) }   # 12.13
     $unk = (T 'tête {0} : origine du facteur de la disquette inconnue') -f $lk
     if ($ks -cne 'mesure') { return $unk }
     $fast = (T "tête {0} : écriture rapide avec le facteur moyen des deux têtes, dont une n'a pas été mesurée sur cette disquette") -f $lk
@@ -20513,7 +20537,7 @@ function Get-TargetZoneAdvice($wf, [bool]$slow, [string]$userTs, [string]$img) {
     $s = @{}
     foreach ($p in 0, 1) { $v = ''; if ($wf -and $wf.Src) { $v = [string]$wf.Src[$p]; if (-not $v) { $v = [string]$wf.Src["$p"] } }; $s[$p] = $v }
     if (-not $slow) {
-        $m = if ($s[0] -ceq 'mesure' -and $s[1] -ceq 'mesure') { 'mesure' } elseif ($s[0] -ceq 'lecteur' -or $s[1] -ceq 'lecteur') { 'lecteur' } else { 'defaut' }
+        $m = if ($s[0] -ceq 'mesure' -and $s[1] -ceq 'mesure') { 'mesure' } elseif ($s[0] -ceq 'lecteur' -or $s[1] -ceq 'lecteur') { 'lecteur' } elseif ($s[0] -ceq 'tete' -or $s[1] -ceq 'tete') { 'tete' } else { 'defaut' }
         $s[0] = $m; $s[1] = $m
     }
     return @{ KSrc = (Get-WriteHeadSpecs $userTs $s[0] $s[1]); How = [string](Get-TargetWriteLearnHow $wf $slow $img) }
@@ -36940,6 +36964,57 @@ function Get-DriveK([string]$drive, [string]$fam, [int]$h, $brand = $null) {
     return @{ K = [double](Get-Median $ks); Src = 'lecteur'; Rec = $last[0].R; N = $last.Count; Ks = $ks; Old = $old; OldContent = $oldC; Other = $nOth; OtherBrands = $ob; Brand = $br; SRel = $(if ($sr.Count -gt 0) { [double](Get-Median $sr) } else { $null }) }
 }
 
+function Get-DriveHeadRatio([string]$drive, [string]$fam, [int]$h) {
+    # 12.13 : rapport habituel k(tete $h) / k(autre tete) du lecteur $drive pour la famille $fam : mediane des rapports des
+    # ContentHeadRatioN dernieres mesures dont les deux tetes ont un facteur mesure sur la meme disquette (meme date et
+    # meme image, etat 'mesure', k > 0, calculs ContentCalc et CalibCalc courants), toutes marques confondues : le rapport
+    # tient aux tetes du lecteur, pas a la disquette. Comme Get-DriveK (R15) : des qu une mesure a ses deux facteurs par
+    # l asymetrie (Method 'asym'), seules ces mesures comptent. Rend @{ R ; N ; Rs } : N mesures retenues, Rs leurs
+    # rapports ; moins de ContentHeadRatioMin mesures : R = 1. R borne a [1 / ContentHeadRatioMax ; ContentHeadRatioMax]
+    $by = @{}; $i = 0
+    foreach ($r in $script:ContentMeasures) {
+        $i++
+        if ($null -eq $r -or $null -eq $r.Head -or $null -eq $r.K) { continue }
+        if ([string]$r.Drive -ne $drive -or [string]$r.Family -ne $fam) { continue }
+        if ([string]$r.ContentCalc -ne [string]$script:ContentCalc -or [string]$r.Calc -ne [string]$script:CalibCalc) { continue }
+        if ([string]$r.Etat -ne 'mesure') { continue }
+        $k = [double]$r.K; $hh = [int]$r.Head
+        if ([double]::IsNaN($k) -or [double]::IsInfinity($k) -or $k -le 0 -or ($hh -ne 0 -and $hh -ne 1)) { continue }
+        $key = "$($r.Date)|$($r.Image)"
+        if (-not $by.ContainsKey($key)) { $by[$key] = @{ K = @{}; A = @{}; D = (Get-CurveDate $r); I = $i } }
+        $by[$key].K[$hh] = $k; $by[$key].A[$hh] = ([string]$r.Method -eq 'asym'); $by[$key].I = $i
+    }
+    $cand = @(foreach ($p in @($by.Values)) { if ($p.K.ContainsKey(0) -and $p.K.ContainsKey(1)) { @{ R = $(if ($h -eq 0) { [double]$p.K[0] / [double]$p.K[1] } else { [double]$p.K[1] / [double]$p.K[0] }); A = ([bool]$p.A[0] -and [bool]$p.A[1]); D = $p.D; I = [int]$p.I } } })
+    $ca = @($cand | Where-Object { $_.A })
+    if ($ca.Count -gt 0) { $cand = $ca }
+    $last = @($cand | Sort-Object -Property @{ Expression = { $_.D }; Descending = $true }, @{ Expression = { $_.I }; Descending = $true } | Select-Object -First ([int]$script:ContentHeadRatioN))
+    $rs = [double[]]@($last | ForEach-Object { [double]$_.R })
+    if ($rs.Count -lt [int]$script:ContentHeadRatioMin) { return @{ R = 1.0; N = $rs.Count; Rs = $rs } }
+    $mx = [double]$script:ContentHeadRatioMax
+    return @{ R = [math]::Min($mx, [math]::Max(1.0 / $mx, [double](Get-Median $rs))); N = $rs.Count; Rs = $rs }
+}
+
+function Get-ContentOtherHead($pick, [string]$drive, [string]$fam, [double]$kMax = 0) {
+    # 12.13 : tetes dont la mesure sur l image ne determine pas le facteur ($pick[h], choix de Get-ContentAsymChoice :
+    # Src autre que 'mesure') alors que l autre tete de la meme disquette est mesuree (Src 'mesure', k > 0) : facteur
+    # repris de l autre tete, k = k de l autre tete x rapport habituel entre les tetes du lecteur (Get-DriveHeadRatio),
+    # borne a $kMax comme un facteur mesure ($kMax > 0 ; Cap : borne atteinte). Rend une table tete -> @{ K ; From ;
+    # KFrom ; R ; N ; Cap } ; vide quand les deux tetes sont mesurees ou qu aucune ne l est (memoire de la marque ou 1)
+    $o = @{}
+    if (-not $pick) { return $o }
+    foreach ($h in 0, 1) {
+        $a = $pick[$h]; $b = $pick[1 - $h]
+        if (-not $a -or -not $b -or [string]$a.Src -ceq 'mesure' -or [string]$b.Src -cne 'mesure') { continue }
+        $kf = [double]$b.K
+        if ([double]::IsNaN($kf) -or [double]::IsInfinity($kf) -or $kf -le 0) { continue }
+        $hr = Get-DriveHeadRatio $drive $fam $h
+        $k = $kf * [double]$hr.R; $cap = $false
+        if ($kMax -gt 0 -and $k -gt $kMax) { $k = $kMax; $cap = $true }
+        $o[$h] = @{ K = [double]$k; From = (1 - $h); KFrom = $kf; R = [double]$hr.R; N = [int]$hr.N; Cap = $cap }
+    }
+    return $o
+}
+
 function Get-StaleDriveFactors {
     # Revue 12.8.2 : lecteurs dont les facteurs mesures ne sont plus appliques (Get-DriveK) : enregistrements d un autre
     # calcul (CalibCalc ou ContentCalc) pour un lecteur, une famille et une tete sans aucun enregistrement du calcul
@@ -37347,6 +37422,19 @@ function Get-ContentAsymText($af) {
         return (T 'Facteur par l''asymétrie : k = {0} ± {1} (jackknife par zone {2} ; pente {3} × 2/cellule, t = {4} ; {5} cylindres à 2 niveaux au moins, {6} pistes ; écart-type résiduel {7}).') -f (Format-ContentNum $af.K '0.00'), (Format-ContentNum $af.SeK '0.00'), (Format-ContentNum $af.Jack '0.00'), (Format-ContentNum $af.SRel '0.00'), (Format-ContentNum $af.TS '0'), "$($af.NCyl)", "$($af.N)", (Format-ContentNum $af.Sd '0.0000')
     }
     return (T 'Facteur par l''asymétrie non déterminé ({0}) : la marge décide.') -f (Get-ContentAsymWhyText $af)
+}
+
+function Get-ContentOtherHeadText($o) {
+    # 12.13 : origine d un facteur repris de l autre tete (Get-ContentOtherHead, 274) dans le journal de la mesure :
+    # produit par le rapport habituel entre les tetes du lecteur quand il est connu (ContentHeadRatioMin mesures au
+    # moins), sinon facteur de l autre tete tel quel ; Cap : ramene a la borne du facteur
+    $kt = Format-UiNum ([double]$o.K) '0.00'; $kf = Format-UiNum ([double]$o.KFrom) '0.00'
+    $cap = if ($o.Cap) { (T ', ramené à la borne {0} du facteur') -f "$kt" } else { '' }
+    if ([int]$o.N -ge [int]$script:ContentHeadRatioMin) {
+        $kp = if ($o.Cap) { Format-UiNum ([double]$o.KFrom * [double]$o.R) '0.00' } else { $kt }
+        return ((T 'k {0} = k {1} mesuré sur la tête {2} de cette disquette × {3}, rapport habituel entre les têtes de ce lecteur (médiane de {4} mesures){5}') -f "$kp", "$kf", "$($o.From)", (Format-UiNum ([double]$o.R) '0.00'), "$($o.N)", "$cap")
+    }
+    return ((T 'k {0} mesuré sur la tête {1} de cette disquette, rapport entre les têtes de ce lecteur pas encore connu{2}') -f "$kf", "$($o.From)", "$cap")
 }
 
 function Get-ContentAppliedAsymText([string]$pre, $ch, [double]$kM) {
@@ -37854,6 +37942,17 @@ function Complete-ContentMeasure($cal) {
     # transmise a l ecriture qui suit (WriteFactorNext.SRel : gain de l asymetrie attendue du controle, Get-WriteFactorPlan)
     $sRel = @{ 0 = $null; 1 = $null }
     $kMax = if ([double]$script:ContentKMax -gt 0) { [double]$script:ContentKMax } else { 2.0 }
+    # 12.13 : tete dont cette mesure ne determine pas le facteur alors que l autre tete de la meme disquette est mesuree :
+    # facteur repris de l autre tete (Get-ContentOtherHead, 274 : x rapport habituel entre les tetes du lecteur) a la
+    # place du k memorise de la marque ou de 1 ; origine 'tete' (ni mesure sur cette tete, ni memoire de la marque). Choix
+    # de chaque tete calcule d abord, avec les arguments de la boucle qui suit
+    $pick = @{}
+    foreach ($h in 0, 1) {
+        $pdr = Get-DriveK $drive $fam $h $brand
+        $pfit = $hf.Fit[$h]; $pOk = [bool]($pfit -and $pfit.Ok)
+        $pick[$h] = Get-ContentAsymChoice $(if ($hf.Asym) { $hf.Asym[$h] } else { $null }) $(if ($pOk) { [string]$pfit.Etat } else { 'echec' }) $(if ($pOk) { [double]$pfit.K } else { [double]::NaN }) $(if ([string]$pdr.Src -eq 'lecteur') { [double]$pdr.K } else { $null }) $kMax
+    }
+    $oth = Get-ContentOtherHead $pick $drive $fam $kMax
     foreach ($h in 0, 1) {
         $pre = (T '[tête {0}] ') -f "$h"
         $hc = $hf.HC[$h]; $fit = $hf.Fit[$h]
@@ -37873,11 +37972,12 @@ function Complete-ContentMeasure($cal) {
         if ($fitOk) {
             $etat = [string]$fit.Etat
             $ap = @{ K = [double]$ch.K; Src = [string]$ch.Src }
+            if ($oth.ContainsKey($h)) { $ap = @{ K = [double]$oth[$h].K; Src = 'tete' } }   # 12.13 : repris de l autre tete
             $kk[$h] = [double]$ap.K; $src[$h] = [string]$ap.Src
             Append-Log ((T '{0}Facteur mesuré : k = {1} ± {2} (courbure commune en ns {3} /ns, t = {4} ; écart entre zones χ²/ddl {5} ; {6} cylindres, {7} pistes dont {8} pondérées ; écart-type résiduel {9} ns).') -f "$pre", (Format-ContentNum $fit.K '0.00'), (Format-ContentNum $fit.SeK '0.00'), (Format-ContentNum $fit.Q '0.0000'), (Format-ContentNum $fit.TQ '0.0'), (Format-ContentNum $fit.Chi2Ddl '0.0'), "$($fit.NCyl)", "$($fit.N)", "$($fit.NPond)", (Format-ContentNum $fit.S '0.0'))
             if (@($fit.Zones).Count -gt 0) { Append-Log ((T '{0}Optimums par zone (cylindres : k) : {1}.') -f "$pre", ((@($fit.Zones) | ForEach-Object { "c$($_.Cyl) : $(Format-ContentNum $_.K '0.00')" }) -join ' ; ')) }
             $kAp = Format-UiNum ([double]$ap.K) '0.00'
-            $apTxt = Get-ContentBrandKText $dr
+            $apTxt = if ($oth.ContainsKey($h)) { Get-ContentOtherHeadText $oth[$h] } else { Get-ContentBrandKText $dr }
             # 12.11 rc6 (R15) : asymetrie retenue : l etat de la marge seul, sans « facteur applique »
             if ($aDet) {
                 switch ($etat) {
@@ -37897,8 +37997,8 @@ function Complete-ContentMeasure($cal) {
             if ($lowTxt.Count -gt 0) { Append-Log ((T '{0}Pistes à marge anormale, moins prises en compte : {1}.') -f "$pre", ($lowTxt -join ' ; ')) }
             if ($aDet) { Append-Log (Get-ContentAppliedAsymText $pre $ch ([double]$fit.K)) }
             $sum[$h] = if ($aDet) { (T 'k {0} mesuré par l''asymétrie') -f "$kAp" } else { switch ($etat) {
-                'plate' { if ([string]$ap.Src -eq 'lecteur') { (T 'marge plate, k {0} de la marque') -f "$kAp" } else { (T 'k 1 par défaut') } }
-                'peu' { if ([string]$ap.Src -eq 'lecteur') { (T 'peu déterminé, k {0} de la marque') -f "$kAp" } else { (T 'k 1 par défaut') } }
+                'plate' { if ([string]$ap.Src -eq 'tete') { (T 'marge plate, k {0} d''après la tête {1}') -f "$kAp", "$($oth[$h].From)" } elseif ([string]$ap.Src -eq 'lecteur') { (T 'marge plate, k {0} de la marque') -f "$kAp" } else { (T 'k 1 par défaut') } }
+                'peu' { if ([string]$ap.Src -eq 'tete') { (T 'peu déterminé, k {0} d''après la tête {1}') -f "$kAp", "$($oth[$h].From)" } elseif ([string]$ap.Src -eq 'lecteur') { (T 'peu déterminé, k {0} de la marque') -f "$kAp" } else { (T 'k 1 par défaut') } }
                 default { (T 'k {0} mesuré') -f "$kAp" }
             } }
             # Enregistrement de mesure (C.2) avec la marque et l etat : k mesure (borne a [0 ; kMax] sauf marge plate ou peu
@@ -37947,11 +38047,18 @@ function Complete-ContentMeasure($cal) {
         } else {
             # Tete non mesuree (donnees insuffisantes ou ajustement impossible) : k memorise du lecteur pour la marque, 1 sans
             # mesure de la marque (jamais celui d une autre marque)
-            $kk[$h] = [double]$dr.K; $src[$h] = [string]$dr.Src
             $why = if (-not $hc.Ok -and [string]$hc.Why -eq 'peu') { (T 'trop peu de pistes exploitables ({0} cylindres)') -f "$($hc.NCyl)" } else { (T 'ajustement impossible') }
-            Append-Log ((T '{0}Facteur non mesuré ({1}) : facteur du lecteur appliqué ({2}).') -f "$pre", "$why", (Get-ContentBrandKText $dr))
-            $sum[$h] = if ([string]$dr.Src -eq 'lecteur') { (T 'non mesuré, k {0} de la marque') -f (Format-UiNum ([double]$dr.K) '0.00') } else { (T 'k 1 par défaut') }
-            $res += ,(@{ H = $h; Etat = 'echec'; K = [double]::NaN; KApplied = [double]$dr.K; Src = [string]$dr.Src } + $asF)
+            if ($oth.ContainsKey($h)) {
+                # 12.13 : autre tete mesuree sur cette disquette : son facteur, au rapport habituel entre les tetes
+                $kk[$h] = [double]$oth[$h].K; $src[$h] = 'tete'
+                Append-Log ((T '{0}Facteur non mesuré ({1}) : facteur repris de l''autre tête ({2}).') -f "$pre", "$why", (Get-ContentOtherHeadText $oth[$h]))
+                $sum[$h] = (T 'non mesuré, k {0} d''après la tête {1}') -f (Format-UiNum ([double]$oth[$h].K) '0.00'), "$($oth[$h].From)"
+            } else {
+                $kk[$h] = [double]$dr.K; $src[$h] = [string]$dr.Src
+                Append-Log ((T '{0}Facteur non mesuré ({1}) : facteur du lecteur appliqué ({2}).') -f "$pre", "$why", (Get-ContentBrandKText $dr))
+                $sum[$h] = if ([string]$dr.Src -eq 'lecteur') { (T 'non mesuré, k {0} de la marque') -f (Format-UiNum ([double]$dr.K) '0.00') } else { (T 'k 1 par défaut') }
+            }
+            $res += ,(@{ H = $h; Etat = 'echec'; K = [double]::NaN; KApplied = [double]$kk[$h]; Src = [string]$src[$h] } + $asF)
         }
     }
     $ct.Res = $res

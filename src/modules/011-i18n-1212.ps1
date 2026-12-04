@@ -458,3 +458,13 @@ $script:I18n['Réécriture des pistes dont la correction est reprise, passe {0}/
 $script:I18n['Réécriture avec la correction ajustée, passe {0}/{1} : {2}'] = 'Rewriting with the adjusted correction, pass {0}/{1}: {2}'
 $script:I18n["réécriture des pistes faibles ou écartées de l'attendu, {0} passe(s) au plus"] = 'rewrite of weak tracks or tracks away from the expected value, up to {0} pass(es)'
 $script:I18n['Réécriture, passe {0}/{1} : {2}…'] = 'Rewriting, pass {0}/{1}: {2}…'
+# 12.13 : facteur d une tete non mesuree repris de la tete mesuree de la meme disquette
+$script:I18n[', ramené à la borne {0} du facteur'] = ', brought back to the factor bound {0}'
+$script:I18n['k {0} = k {1} mesuré sur la tête {2} de cette disquette × {3}, rapport habituel entre les têtes de ce lecteur (médiane de {4} mesures){5}'] = 'k {0} = k {1} measured on head {2} of this disk × {3}, the usual ratio between this drive''s heads (median of {4} measurements){5}'
+$script:I18n['k {0} mesuré sur la tête {1} de cette disquette, rapport entre les têtes de ce lecteur pas encore connu{2}'] = 'k {0} measured on head {1} of this disk, ratio between this drive''s heads not known yet{2}'
+$script:I18n["marge plate, k {0} d'après la tête {1}"] = 'flat margin, k {0} from head {1}'
+$script:I18n["peu déterminé, k {0} d'après la tête {1}"] = 'poorly determined, k {0} from head {1}'
+$script:I18n["non mesuré, k {0} d'après la tête {1}"] = 'not measured, k {0} from head {1}'
+$script:I18n["{0}Facteur non mesuré ({1}) : facteur repris de l'autre tête ({2})."] = '{0}Factor not measured ({1}): factor taken from the other head ({2}).'
+$script:I18n['k {0} repris de la tête {1}, mesurée sur cette disquette'] = 'k {0} taken from head {1}, measured on this disk'
+$script:I18n["tête {0} : facteur de la disquette repris de l'autre tête, pas mesuré sur cette tête"] = 'head {0}: disk factor taken from the other head, not measured on this head'
