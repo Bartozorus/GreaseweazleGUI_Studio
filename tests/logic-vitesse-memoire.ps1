@@ -11,6 +11,9 @@ $Wt = Get-TestRoot $Wt
 #      resultats, et ne lit aucun etat de l application hors la memoire et la langue ; aucune autre fonction ne touche
 #      a la memoire.
 #  V6  Add-UiTiming : rien sans la case « Chrono », rien sous 100 ms ; ligne en francais et en anglais.
+#  V8  (12.13) reperes d etape : Add-UiMark sans liste, avec liste, plafond ; Get-UiMarkText : parts par etape, etapes
+#      de meme nom additionnees, « autre » avant le premier repere, parts courtes tues ; reperes poses sous garde en
+#      tete des fonctions longues, ligne du demarrage au premier battement du detecteur (600).
 #  V7  (statique) detecteur de blocage de la fenetre (600) et durees de Save-Config et d Update-PrecompForImage : sous la
 #      garde de la case « Chrono ».
 # Fonctions reelles extraites par l arbre syntaxique ; aucun gw, aucune fenetre, aucune image reelle (fichiers de travail
@@ -39,7 +42,7 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-
     if (@($er).Count) { throw "erreurs de syntaxe dans $($f.Name) : $(@($er)[0].Message)" }
     foreach ($fd in $a.FindAll({ param($x) $x -is $tFn }, $false)) { $all[$fd.Name] = $fd }
 }
-$load = @('Test-NeedsFormat', 'Add-UiTiming')
+$load = @('Test-NeedsFormat', 'Add-UiTiming', 'Add-UiMark', 'Get-UiMarkText')   # 12.13 : reperes d etape (V8)
 $miss = @($load | Where-Object { -not $all.ContainsKey($_) })
 if ($miss.Count) { throw "fonctions introuvables : $($miss -join ', ')" }
 # Texte de la memoire, tel que chaque lecture gardee doit le porter ({N} : son nom) : avant et apres le corps d origine
@@ -152,7 +155,39 @@ Chk 'V6' ($n0 -eq 0 -and $n1 -eq 0 -and $n2 -eq 0 -and $lg.Count -eq 4 -and $lg[
 $s600 = [System.IO.File]::ReadAllText((Join-Path $mods '600-minuteur-demarrage.ps1'), [System.Text.Encoding]::UTF8)
 $s120 = [string]$all['Save-Config'].Extent.Text; $s220 = [string]$all['Update-PrecompForImage'].Extent.Text
 $g = 'if ($chkTime -and $chkTime.Checked) { Add-UiTiming '
-Chk 'V7' ($s600.Contains('$timerUi.Interval = 250') -and $s600.Contains('if ($msUi -ge 750 -and $chkTime.Checked) { Add-UiTiming (T ''fenêtre sans réponse'') ($msUi - 250) }') -and $s600.Contains('$timerUi.Start()') -and $s120.Contains($g) -and $s220.Contains($g) -and ([regex]::Matches($s120 + $s220, [regex]::Escape($g))).Count -eq 2) "detecteur de blocage (600) : battement de 250 ms, ligne au-dela de 750 ms, case « Chrono » ; enregistrement de la configuration et profil de l image : duree calculee sous la meme garde, une fois chacun"
+Chk 'V7' ($s600.Contains('$timerUi.Interval = 250') -and $s600.Contains('if ($msUi -ge 750 -and $chkTime.Checked) { Add-UiTiming (T ''fenêtre sans réponse'') ($msUi - 250) (Get-UiMarkText ($nowUi - $msUi) $nowUi $mkUi) }') -and $s600.Contains('$timerUi.Start()') -and $s120.Contains($g) -and $s220.Contains($g) -and ([regex]::Matches($s120 + $s220, [regex]::Escape($g))).Count -eq 2) "detecteur de blocage (600) : battement de 250 ms, ligne au-dela de 750 ms, case « Chrono » ; enregistrement de la configuration et profil de l image : duree calculee sous la meme garde, une fois chacun"
+'--- V8 : reperes d etape du detecteur de blocage (12.13)'
+$vE = @()
+$script:UiMarks = $null; $script:UiClock = $null
+try { Add-UiMark 'sans liste' } catch { $vE += 'erreur sans liste' }
+$script:UiMarks = New-Object 'System.Collections.Generic.List[object]'
+try { Add-UiMark 'sans horloge' } catch { $vE += 'erreur sans horloge' }
+$vN0 = $script:UiMarks.Count
+$script:UiClock = [System.Diagnostics.Stopwatch]::StartNew()
+Add-UiMark 'un'; Add-UiMark 'deux'
+$vOk1 = ($vN0 -eq 0 -and $script:UiMarks.Count -eq 2 -and [string]$script:UiMarks[0].N -ceq 'un' -and [string]$script:UiMarks[1].N -ceq 'deux' -and [double]$script:UiMarks[1].T -ge [double]$script:UiMarks[0].T -and [double]$script:UiMarks[0].T -ge 0)
+1..250 | ForEach-Object { Add-UiMark 'plein' }
+$vOk2 = ($script:UiMarks.Count -eq 200)
+$script:UiMarks = $null; $script:UiClock = $null
+$vM = @(@{ N = 'hors, avant'; T = 900.0 }, @{ N = 'A'; T = 1200.0 }, @{ N = 'B'; T = 2000.0 }, @{ N = 'A'; T = 2500.0 }, @{ N = 'C'; T = 5950.0 }, @{ N = 'hors, après'; T = 6100.0 })
+$vT1 = Get-UiMarkText 1000 6000 $vM
+$vT2 = Get-UiMarkText 1000 6000 @()
+$vT3 = Get-UiMarkText 1000 6000 $null
+$vT4 = Get-UiMarkText 5940 6000 $vM
+$vT5 = Get-UiMarkText 1150 2000 $vM
+$script:Lang = 'en'; $vT6 = Get-UiMarkText 0 3000 @(@{ N = (T 'démarrage, configuration'); T = 500.0 }); $script:Lang = 'fr'
+$vKeep = $script:UiTimingMinMs; $script:UiTimingMinMs = 1000; $vT7 = Get-UiMarkText 1000 6000 $vM; $script:UiTimingMinMs = $vKeep
+Chk 'V8a' ($vE.Count -eq 0 -and $vOk1 -and $vOk2) "Add-UiMark : rien sans liste ni sans horloge ($(if ($vE.Count) { $vE -join ', ' } else { 'aucune erreur' })), nom et instant dans la liste ($vOk1), 200 reperes au plus ($vOk2)"
+Chk 'V8b' ($vT1 -ceq 'par étape : autre 0,20 s ; A 4,25 s ; B 0,50 s' -and $vT2 -ceq '' -and $vT3 -ceq '' -and $vT4 -ceq '' -and $vT5 -ceq 'par étape : A 0,80 s' -and $vT6 -ceq 'by step: other 0.50 s ; startup, configuration 2.50 s' -and $vT7 -ceq 'par étape : A 4,25 s') "parts par etape : « $vT1 » ; sans repere : « $vT2$vT3 » ; parts sous 100 ms seulement : « $vT4 » ; fenetre courte : « $vT5 » ; en anglais : « $vT6 » ; seuil de 1 s : « $vT7 »"
+$vGuard = 'if ($null -ne $script:UiMarks) { Add-UiMark (T '
+$vFns = @('Start-Gw', 'Save-Config', 'Show-LibIndexResults', 'Update-Library', 'Show-LibResults', 'Start-ImageWrite', 'Get-TargetTransferPlan', 'Start-WriteWarmup', 'Start-WriteCheck', 'Invoke-WriteCheckAnalysis', 'Start-ContentRef',
+          'Start-WriteZonePass', 'Show-WriteCheckTable', 'Invoke-TargetRecalOffer', 'Invoke-AlignAnalysis', 'Update-PrecompForImage', 'Complete-ContentMeasure')
+$vBadF = @($vFns | Where-Object { -not $all.ContainsKey($_) -or @(([string]$all[$_].Extent.Text -split "`r?`n"))[1].Trim().IndexOf($vGuard, [System.StringComparison]::Ordinal) -ne 0 })
+$vBare = @($all.Keys | Where-Object { $_ -ne 'Add-UiMark' -and [regex]::IsMatch([string]$all[$_].Extent.Text, '(?m)^(?!.*\$null -ne \$script:UiMarks\) \{ Add-UiMark)[^#\r\n]*\bAdd-UiMark\b') })
+$vTick = '    if ($script:UiStartPending) {' + "`r`n" + '        $script:UiStartPending = $false' + "`r`n" + '        if ($chkTime.Checked) { Add-UiTiming (T ''démarrage'') $nowUi (Get-UiMarkText 0 $nowUi $mkUi) }' + "`r`n" + '        return' + "`r`n" + '    }'
+$vS = @('démarrage, mise en page', 'démarrage, réglages par défaut', 'démarrage, configuration', 'démarrage, pages', 'démarrage, création de la fenêtre', 'démarrage, fenêtre affichée', "démarrage, calibrations d'un autre calcul", 'démarrage, fin')
+$vMissS = @($vS | Where-Object { -not $s600.Contains("Add-UiMark (T '$_')") -and -not $s600.Contains("Add-UiMark (T `"$_`")") })
+Chk 'V8c' ($vBadF.Count -eq 0 -and $vBare.Count -eq 0 -and $s600.Contains($vTick) -and $s600.Contains('$mkUi = @($script:UiMarks.ToArray()); $script:UiMarks.Clear()') -and $vMissS.Count -eq 0) "repere sous garde en premiere ligne de $($vFns.Count) fonctions (en defaut : $(if ($vBadF.Count) { $vBadF -join ', ' } else { 'aucune' })) ; appel sans garde dans une fonction : $(if ($vBare.Count) { $vBare -join ', ' } else { 'aucun' }) ; 600 : ligne du demarrage au premier battement, liste videe a chaque battement, $($vS.Count) reperes du demarrage (absents : $($vMissS.Count))"
 foreach ($p in @(Get-ChildItem -LiteralPath $here -Filter 'memo-*' -File | ForEach-Object { $_.FullName }) + @($gen)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
 $nk = if ($script:Fail) { ' ; NON CONFORMES : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-vitesse-memoire : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

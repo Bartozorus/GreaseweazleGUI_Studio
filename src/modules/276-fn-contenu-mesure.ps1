@@ -195,6 +195,18 @@ function Get-ContentAsymText($af) {
     return (T 'Facteur par l''asymétrie non déterminé ({0}) : la marge décide.') -f (Get-ContentAsymWhyText $af)
 }
 
+function Get-ContentZoneText($z) {
+    # 12.13 : optimum d une zone dans le journal de la mesure (« Optimums par zone ») : facteur et son incertitude
+    # (« c20-24 : 0,87 ± 0,20 ») ; « non déterminé » quand l incertitude atteint ContentZoneSeMax (040) ou qu une valeur
+    # manque (courbure non negative, precompensation attendue nulle). Avant : le facteur seul, sans incertitude ; la
+    # zone des premiers cylindres, a la precompensation attendue de quelques ns, donnait des valeurs sans portee
+    # (-1,04 ; 5,84)
+    $k = ConvertTo-FiniteOrNull $z.K; $se = ConvertTo-FiniteOrNull $z.Se
+    if ($null -eq $k -or $null -eq $se) { return "c$($z.Cyl) : $(T 'non déterminé')" }
+    if ([double]$se -ge [double]$script:ContentZoneSeMax) { return "c$($z.Cyl) : $((T 'non déterminé (± {0})') -f (Format-ContentNum $se '0.00'))" }
+    return "c$($z.Cyl) : $(Format-ContentNum $k '0.00') ± $(Format-ContentNum $se '0.00')"
+}
+
 function Get-ContentOtherHeadText($o) {
     # 12.13 : origine d un facteur repris de l autre tete (Get-ContentOtherHead, 274) dans le journal de la mesure :
     # produit par le rapport habituel entre les tetes du lecteur quand il est connu (ContentHeadRatioMin mesures au
@@ -679,6 +691,7 @@ function Write-ContentPassLog($cal, $stats) {
 }
 
 function Complete-ContentMeasure($cal) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T "résultat de la mesure sur l'image") }
     # Fin de la mesure (A.10). Exclusions apres la relecture (Get-ContentExclusions, aux 3 niveaux), puis lignes retenues
     # par tete (sans les pistes exclues, avant ou apres l ecriture, ni les cylindres non ecrits, ni les lectures sans tour)
     # ; donnees minimales (Get-ContentHeadCheck), puis facteur k* (Get-ContentFactorNs, 12.9) ; tete non
@@ -753,7 +766,7 @@ function Complete-ContentMeasure($cal) {
             if ($oth.ContainsKey($h)) { $ap = @{ K = [double]$oth[$h].K; Src = 'tete' } }   # 12.13 : repris de l autre tete
             $kk[$h] = [double]$ap.K; $src[$h] = [string]$ap.Src
             Append-Log ((T '{0}Facteur mesuré : k = {1} ± {2} (courbure commune en ns {3} /ns, t = {4} ; écart entre zones χ²/ddl {5} ; {6} cylindres, {7} pistes dont {8} pondérées ; écart-type résiduel {9} ns).') -f "$pre", (Format-ContentNum $fit.K '0.00'), (Format-ContentNum $fit.SeK '0.00'), (Format-ContentNum $fit.Q '0.0000'), (Format-ContentNum $fit.TQ '0.0'), (Format-ContentNum $fit.Chi2Ddl '0.0'), "$($fit.NCyl)", "$($fit.N)", "$($fit.NPond)", (Format-ContentNum $fit.S '0.0'))
-            if (@($fit.Zones).Count -gt 0) { Append-Log ((T '{0}Optimums par zone (cylindres : k) : {1}.') -f "$pre", ((@($fit.Zones) | ForEach-Object { "c$($_.Cyl) : $(Format-ContentNum $_.K '0.00')" }) -join ' ; ')) }
+            if (@($fit.Zones).Count -gt 0) { Append-Log ((T '{0}Optimums par zone (cylindres : k ± incertitude) : {1}.') -f "$pre", ((@($fit.Zones) | ForEach-Object { Get-ContentZoneText $_ }) -join ' ; ')) }
             $kAp = Format-UiNum ([double]$ap.K) '0.00'
             $apTxt = if ($oth.ContainsKey($h)) { Get-ContentOtherHeadText $oth[$h] } else { Get-ContentBrandKText $dr }
             # 12.11 rc6 (R15) : asymetrie retenue : l etat de la marge seul, sans « facteur applique »

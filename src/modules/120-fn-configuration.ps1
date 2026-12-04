@@ -608,6 +608,7 @@ function Import-TargetDrives($o) {
 }
 
 function Save-Config {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'enregistrement de la configuration') }
     $swCfg = [System.Diagnostics.Stopwatch]::StartNew()   # 12.12 (vitesse) : duree au journal, case « Chrono » (Add-UiTiming, 110)
     $delays = @{}
     foreach ($k in $script:DelayCtrls.Keys) {

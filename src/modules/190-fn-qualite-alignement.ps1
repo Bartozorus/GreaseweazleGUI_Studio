@@ -1294,6 +1294,7 @@ function Get-AlignRefLabel($info) {
 }
 
 function Invoke-AlignAnalysis {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'analyse de la mesure de qualité') }
     # 12.8 (lot 3a) : analyse impossible : resultat affiche declare perime (ou carte vide avec la raison)
     if (-not $script:AlignTmp -or -not (Test-Path -LiteralPath $script:AlignTmp)) {
         Append-Log (T 'Mesure : fichier SCP absent, analyse impossible.'); $script:AlignLoop = $false; Set-QualityStale 'noscp'; return

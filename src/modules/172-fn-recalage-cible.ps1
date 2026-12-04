@@ -742,6 +742,7 @@ function Get-TargetRecalHeadText($mem, $o, $u, [string]$tgt) {
 }
 
 function Invoke-TargetRecalOffer($res, $tracks) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'recalage de la courbe croisée') }
     # Fin d une mesure de l onglet Qualite (Invoke-AlignAnalysis, 190) : quand le lecteur qui a relu est le lecteur cible de
     # la derniere ecriture gardee en memoire pour lui (Get-TargetWriteMemoryFor), la relecture est jugee par la regle R17
     # (Get-TargetRecalReadback). Refus : une ligne de journal qui dit pourquoi (ecriture dont aucune tete ne peut recaler la

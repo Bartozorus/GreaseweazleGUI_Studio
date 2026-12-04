@@ -276,6 +276,7 @@ function Show-LibIndexStatus {
 }
 
 function Show-LibIndexResults([string]$root, [string]$filter) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T "bibliothèque, recherche dans l'index") }
     # 12.8 (lot 4a, A3 § 4.2 n° 8) : l index cherche chaque mot dans le chemin relatif complet, sans limite (FastIndex
     # inchange : sur-ensemble) ; la regle des mots s applique ensuite au nom du fichier, ou au chemin avec « Aussi dans les
     # dossiers » (Select-LibMatches).
@@ -290,6 +291,7 @@ function Show-LibIndexResults([string]$root, [string]$filter) {
 }
 
 function Update-Library {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'bibliothèque, dossier') }
     Stop-LibSearch
     Stop-LibWork
     $btnLibFilter.Enabled = $true
@@ -314,6 +316,7 @@ function Update-Library {
         return
     }
 
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'bibliothèque, index') }
     if ($script:LibListMode) {
         if ($script:FastIndexOk) {
             if (Test-LibIndexReady $root) { Show-LibIndexResults $root $filter; return }
@@ -1222,6 +1225,7 @@ function Update-LibScanLangs {
 }
 
 function Show-LibResults([switch]$Keep) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'bibliothèque, liste') }
     # 12.12 (lot B) : liste des jeux. Filtre Format sur toutes les correspondances (chemins), puis fiches de TOUTES les
     # correspondances : fiches en cache et noms analyses pendant 300 ms tout de suite, la suite par tranches au minuteur
     # (Step-LibScanTick). Filtres Langue, copies modifiees et originaux a chaque fiche (Test-LibRecShown) ; -Keep : jeu et

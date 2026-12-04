@@ -2617,6 +2617,35 @@ $script:I18n["tête {0} : facteur de la disquette repris de l'autre tête, pas m
 $script:I18n["{0}Pente de l'asymétrie de cette disquette ({1} × 2/cellule) gardée pour le contrôle de l'écriture qui suit : asymétrie attendue calculée avec elle."] = '{0}Asymmetry slope of this disk ({1} × 2/cell) kept for the check of the write that follows: expected asymmetry computed with it.'
 # 12.13 : ecran de fin d une ecriture pour un lecteur cible
 $script:I18n["Qualité relue par le lecteur {0} et jugée pour le lecteur {1}, dont la lecture n'est pas mesurée."] = 'Quality as read back by drive {0} and judged for drive {1}, whose own reading is not measured.'
+# 12.13 : reperes d etape du detecteur de blocage (Add-UiMark, 110 ; 600) et duree du demarrage
+$script:I18n['lancement de gw'] = 'starting gw'
+$script:I18n["bibliothèque, recherche dans l'index"] = 'library, index search'
+$script:I18n['bibliothèque, dossier'] = 'library, folder'
+$script:I18n['bibliothèque, liste'] = 'library, list'
+$script:I18n["préparation de l'écriture"] = 'preparing the write'
+$script:I18n['courbe pour le lecteur cible'] = 'curve for the target drive'
+$script:I18n['préchauffage et lancement'] = 'warm-up and start'
+$script:I18n['lancement du contrôle'] = 'starting the check'
+$script:I18n['analyse du contrôle'] = 'check analysis'
+$script:I18n['référence du contenu'] = 'content reference'
+$script:I18n['zones à réécrire'] = 'zones to rewrite'
+$script:I18n['tableau du contrôle'] = 'check table'
+$script:I18n['recalage de la courbe croisée'] = 'cross-curve adjustment'
+$script:I18n['analyse de la mesure de qualité'] = 'quality measure analysis'
+$script:I18n["profil de l'image"] = 'image profile'
+$script:I18n["résultat de la mesure sur l'image"] = 'result of the measure on the image'
+$script:I18n['bibliothèque, index'] = 'library, index'
+$script:I18n['démarrage, fenêtre affichée'] = 'startup, window shown'
+$script:I18n["démarrage, calibrations d'un autre calcul"] = 'startup, calibrations from another calculation'
+$script:I18n['démarrage, fin'] = 'startup, end'
+$script:I18n['démarrage, mise en page'] = 'startup, layout'
+$script:I18n['démarrage, réglages par défaut'] = 'startup, defaults'
+$script:I18n['démarrage, configuration'] = 'startup, configuration'
+$script:I18n['démarrage, pages'] = 'startup, pages'
+$script:I18n['démarrage, création de la fenêtre'] = 'startup, window creation'
+$script:I18n['démarrage'] = 'startup'
+$script:I18n['autre'] = 'other'
+$script:I18n['par étape : {0}'] = 'by step: {0}'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -2798,7 +2827,9 @@ $script:I18n["Mesure sur l'image : marge sans sommet dans les niveaux mesurés (
 $script:I18n["Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : {1} ; tête {2} : {3}) : 4e passe aux niveaux 1,6 et 1 (environ {4} min de plus)."] = 'Measurement on the image: optimum above the measured levels (head {0}: {1}; head {2}: {3}): 4th pass at levels 1.6 and 1 (about {4} more min).'
 $script:I18n["Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : {1}) et marge sans sommet (tête {2}) : 4e passe aux niveaux 1,6 et 1 (environ {3} min de plus)."] = 'Measurement on the image: optimum above the measured levels (head {0}: {1}) and margin without a peak (head {2}): 4th pass at levels 1.6 and 1 (about {3} more min).'
 $script:I18n['{0}Facteur mesuré : k = {1} ± {2} (courbure commune en ns {3} /ns, t = {4} ; écart entre zones χ²/ddl {5} ; {6} cylindres, {7} pistes dont {8} pondérées ; écart-type résiduel {9} ns).'] = '{0}Measured factor: k = {1} ± {2} (common curvature in ns {3} /ns, t = {4}; zone spread χ²/df {5}; {6} cylinders, {7} tracks, {8} down-weighted; residual SD {9} ns).'
-$script:I18n['{0}Optimums par zone (cylindres : k) : {1}.'] = '{0}Optimum per zone (cylinders: k): {1}.'
+$script:I18n['{0}Optimums par zone (cylindres : k ± incertitude) : {1}.'] = '{0}Optimum per zone (cylinders: k ± uncertainty): {1}.'
+$script:I18n['non déterminé'] = 'not determined'
+$script:I18n['non déterminé (± {0})'] = 'not determined (± {0})'
 $script:I18n["{0}Marge plate : la marge de lecture varie trop peu avec le niveau de précompensation pour situer l'optimum (t = {1}, il faut au moins 2). Facteur appliqué : {2}."] = '{0}Flat margin: the read margin varies too little with the precompensation level to locate the optimum (t = {1}, at least 2 needed). Factor applied: {2}.'
 $script:I18n['{0}Facteur peu déterminé : k = {1} ± {2} (incertitude au-delà de 0,25). Facteur appliqué : {3}.'] = '{0}Poorly determined factor: k = {1} ± {2} (uncertainty above 0.25). Factor applied: {3}.'
 $script:I18n['{0}Optimum au-delà de la borne {1} du facteur : k = {1} retenu.'] = '{0}Optimum beyond the factor limit {1}: k = {1} kept.'
@@ -3202,7 +3233,7 @@ $script:I18n["Au-delà de {0} ns, la calibration ne compense que la chaîne d'é
 # En-tete du journal exporte (Get-LogExportHeader, 110), deux lignes en tete du fichier seulement ; {1} de la seconde : le
 # lecteur cible, ou « (meme lecteur) » (018). Les echanges annonces (7 et non 9) et la preselection n ont pas de texte nouveau
 $script:I18n["Journal exporté le {0} par Greaseweazle Studio v{1} ; calcul de calibration v{2}, mesure sur l'image v{3}."] = 'Log exported on {0} by Greaseweazle Studio v{1}; calibration calculation v{2}, on-image measurement v{3}.'
-$script:I18n['Lecteur du bandeau : {0} ; lecteur cible de ses écritures : {1}.'] = 'Drive in the banner: {0}; target drive for its writes: {1}.'
+$script:I18n['Lecteur qui écrit : {0} ; lecteur cible de ses écritures : {1}.'] = 'Writing drive: {0}; target drive for its writes: {1}.'
 # Marque de troncature, premiere ligne du journal borne (Limit-LogText, 110) ; 400 000 : $script:LogMaxChars (540)
 $script:I18n['[Journal tronqué : les {0} premiers caractères ont été retirés (400 000 au plus sont gardés). Exportez le journal après chaque opération longue.]'] = '[Log truncated: the first {0} characters were removed (at most 400,000 are kept). Export the log after each long operation.]'
 
@@ -5147,6 +5178,11 @@ $script:ContentAsymMargeGap = 0.3
 $script:ContentHeadRatioN = 5
 $script:ContentHeadRatioMin = 3
 $script:ContentHeadRatioMax = 1.5
+# 12.13 : « Optimums par zone » du journal d une mesure sur l image (Get-ContentZoneText, 276) : zone dite « non
+# determinee » quand l incertitude de son facteur (ecart-type de l optimum / precompensation attendue de la zone)
+# atteint ce seuil : a deux ecarts-types, l intervalle couvre alors toute la plage admise du facteur (0 a 2). Affichage
+# seulement : le calcul du facteur pese deja chaque zone par sa variance
+$script:ContentZoneSeMax = 0.5
 # 12.11 (version finale, R12) : facteur de la marque disperse. Une ecriture sans mesure sur l image applique la mediane
 # des 3 dernieres mesures de la marque pour ce lecteur, cette famille et cette tete (Get-DriveK, 274). Des disquettes d une
 # meme marque, ecrites avec la meme image par le meme lecteur, peuvent demander des facteurs nettement differents : la
@@ -6240,6 +6276,35 @@ function Add-UiTiming([string]$what, [double]$ms, [string]$detail = '') {
     Append-Log ((T 'Durée : {0}, {1} s{2}') -f $what, (Format-UiNum ($ms / 1000.0) '0.00'), $d)
 }
 
+function Add-UiMark([string]$name) {
+    # 12.13 : repere d etape pour le detecteur de blocage de la fenetre (600) : nom de l etape qui commence et instant.
+    # Quand la fenetre n a pas repondu, la ligne « fenêtre sans réponse » dit la part de chaque etape (Get-UiMarkText).
+    # Appele par « if ($null -ne $script:UiMarks) { Add-UiMark ... } » : la liste n existe que dans l application (600),
+    # rien dans les tests. Liste videe a chaque battement du detecteur, 200 reperes au plus
+    if ($null -eq $script:UiMarks -or $null -eq $script:UiClock -or $script:UiMarks.Count -ge 200) { return }
+    $script:UiMarks.Add(@{ N = $name; T = [double]$script:UiClock.Elapsed.TotalMilliseconds })
+}
+
+function Get-UiMarkText([double]$fromMs, [double]$toMs, $marks) {
+    # 12.13 : detail d une duree sans reponse, de $fromMs a $toMs (ms de l horloge des reperes) : temps passe depuis le
+    # debut de chaque etape reperee (Add-UiMark) jusqu a la suivante, etapes de meme nom additionnees, dans l ordre ou
+    # elles ont commence ; avant le premier repere : « autre ». Parts de UiTimingMinMs au moins (100 ms sans cette
+    # constante). Sans repere dans l intervalle, ou sans part a montrer : ''
+    $ms = @(@($marks) | Where-Object { $_ -and [double]$_.T -ge $fromMs -and [double]$_.T -le $toMs })
+    if ($ms.Count -eq 0) { return '' }
+    $min = if ([double]$script:UiTimingMinMs -gt 0) { [double]$script:UiTimingMinMs } else { 100.0 }
+    $acc = [ordered]@{}
+    $acc[(T 'autre')] = [double]$ms[0].T - $fromMs
+    for ($i = 0; $i -lt $ms.Count; $i++) {
+        $end = if ($i + 1 -lt $ms.Count) { [double]$ms[$i + 1].T } else { $toMs }
+        $n = [string]$ms[$i].N
+        $acc[$n] = $(if ($acc.Contains($n)) { [double]$acc[$n] } else { 0.0 }) + ($end - [double]$ms[$i].T)
+    }
+    $parts = @(foreach ($k in @($acc.Keys)) { if ([double]$acc[$k] -ge $min) { '{0} {1} s' -f $k, (Format-UiNum ([double]$acc[$k] / 1000.0) '0.00') } })
+    if ($parts.Count -eq 0) { return '' }
+    return ((T 'par étape : {0}') -f ($parts -join ' ; '))
+}
+
 function Show-AppMessage([string]$text, [string]$title, [string]$buttons = 'OK', [string]$icon = 'Information') {
     # 12.7 : boite de message du code nouveau ou modifie depuis la 12.7 : message ecrit dans le journal, puis affiche. Point
     # unique que les fins de test redefinissent (message enregistre sans affichage : aucune boite modale sur le bureau
@@ -6495,6 +6560,7 @@ function Get-GwDriveKey([string[]]$gwArgs) {
 }
 
 function Start-Gw([string[]]$gwArgs, [switch]$Soft) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'lancement de gw') }
     # Soft : lecture de prechauffage d une ecriture lente (Invoke-WriteWarmup), marquee par appel
     $exe = $script:GwExe
     if (-not (Test-Path -LiteralPath $exe)) {
@@ -6746,7 +6812,7 @@ function Get-LogExportHeader([datetime]$when = (Get-Date)) {
     # « Sony MPF920 (A) ») : deux journaux faits sur A avec deux lecteurs n ont pas le meme en-tete
     if ($script:DriveReg.Count -gt 0) { $src = Get-DriveLabel $src; if ($tgt) { $tgt = Get-DriveLabel $tgt } }
     $l1 = (T "Journal exporté le {0} par Greaseweazle Studio v{1} ; calcul de calibration v{2}, mesure sur l'image v{3}.") -f $when.ToString('dd/MM/yyyy HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture), "$($script:VersionLabel)", "$($script:CalibCalc)", "$($script:ContentCalc)"
-    $l2 = (T "Lecteur du bandeau : {0} ; lecteur cible de ses écritures : {1}.") -f $src, $(if ($tgt) { $tgt } else { (T '(même lecteur)') })
+    $l2 = (T "Lecteur qui écrit : {0} ; lecteur cible de ses écritures : {1}.") -f $src, $(if ($tgt) { $tgt } else { (T '(même lecteur)') })
     return ,@($l1, $l2)
 }
 
@@ -9675,6 +9741,7 @@ function Import-TargetDrives($o) {
 }
 
 function Save-Config {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'enregistrement de la configuration') }
     $swCfg = [System.Diagnostics.Stopwatch]::StartNew()   # 12.12 (vitesse) : duree au journal, case « Chrono » (Add-UiTiming, 110)
     $delays = @{}
     foreach ($k in $script:DelayCtrls.Keys) {
@@ -10409,6 +10476,7 @@ function Show-LibIndexStatus {
 }
 
 function Show-LibIndexResults([string]$root, [string]$filter) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T "bibliothèque, recherche dans l'index") }
     # 12.8 (lot 4a, A3 § 4.2 n° 8) : l index cherche chaque mot dans le chemin relatif complet, sans limite (FastIndex
     # inchange : sur-ensemble) ; la regle des mots s applique ensuite au nom du fichier, ou au chemin avec « Aussi dans les
     # dossiers » (Select-LibMatches).
@@ -10423,6 +10491,7 @@ function Show-LibIndexResults([string]$root, [string]$filter) {
 }
 
 function Update-Library {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'bibliothèque, dossier') }
     Stop-LibSearch
     Stop-LibWork
     $btnLibFilter.Enabled = $true
@@ -10447,6 +10516,7 @@ function Update-Library {
         return
     }
 
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'bibliothèque, index') }
     if ($script:LibListMode) {
         if ($script:FastIndexOk) {
             if (Test-LibIndexReady $root) { Show-LibIndexResults $root $filter; return }
@@ -11355,6 +11425,7 @@ function Update-LibScanLangs {
 }
 
 function Show-LibResults([switch]$Keep) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'bibliothèque, liste') }
     # 12.12 (lot B) : liste des jeux. Filtre Format sur toutes les correspondances (chemins), puis fiches de TOUTES les
     # correspondances : fiches en cache et noms analyses pendant 300 ms tout de suite, la suite par tranches au minuteur
     # (Step-LibScanTick). Filtres Langue, copies modifiees et originaux a chaque fiche (Test-LibRecShown) ; -Keep : jeu et
@@ -13988,6 +14059,7 @@ function Get-WriteVerifyText($vp, [string]$kind) {
 }
 
 function Start-ImageWrite([switch]$NoWarmup) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T "préparation de l'écriture") }
     # Ecriture de l image avec les parametres de l onglet (bouton ECRIRE, ecriture rapide ou lente, fin de calibration automatique)
     # Ecriture lente : prechauffage du lecteur avant la premiere ecriture (Start-WriteWarmup, chaine d ecriture prete) ;
     # NoWarmup : prechauffage passe a la demande de l utilisateur pendant la calibration qui precede
@@ -15519,6 +15591,7 @@ function Get-TargetDFields($tw, [bool]$slow) {
 }
 
 function Get-TargetTransferPlan($tw, $wf, $td, [bool]$slow) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'courbe pour le lecteur cible') }
     # 12.11 (rc2) : ecriture pour le lecteur cible avec la courbe propre du lecteur qui ecrit (Get-TargetWriteInfo, Xfer) :
     # profils transmis par tete physique et ligne de journal. D : profils $td (Get-TargetDFields) mis a l echelle par le
     # facteur de cette ecriture comme pour le meme lecteur ($wf, Get-WriteFactorPlan : par tete en ecriture lente, moyenne
@@ -18426,6 +18499,7 @@ function Invoke-WriteQueueNext {
 }
 
 function Start-WriteWarmup([string]$tspec, [bool]$noWarm) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'préchauffage et lancement') }
     # Prechauffage du lecteur avant une ecriture lente (fin de Start-ImageWrite, chaine d ecriture prete : onglet Ecriture,
     # Bibliotheque, restauration, reprise apres une calibration) : memes regles que celui de la calibration
     # (CalWarmupMinutes, Get-CalWarmupPlan : duree reduite ou prechauffage saute si le lecteur vient de servir, calibration
@@ -18861,6 +18935,7 @@ function Exit-CheckTab([switch]$Stay) {
 }
 
 function Start-WriteCheck {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'lancement du contrôle') }
     # Etape de chaine apres l ecriture initiale (code retour 0) : relecture de toutes les pistes ecrites
     $rep = $script:Rep
     if (-not $rep) { return }
@@ -18987,6 +19062,7 @@ function Get-TargetAsymWarn($rep, [bool]$gwError = $false) {
 }
 
 function Invoke-WriteCheckAnalysis {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'analyse du contrôle') }
     $rep = $script:Rep
     if (-not $rep) { return }
     Merge-RepRetries
@@ -19314,6 +19390,7 @@ function Get-ContentRefArgs($rep, [string]$ref = '') {
 }
 
 function Start-ContentRef($rep) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'référence du contenu') }
     # gw convert lance a part (aucun materiel), sans Start-Gw ni la chaine des commandes : son echec ne doit jamais
     # arreter l ecriture ni le controle. rc9 : lance des le clic (Start-ImageWrite, 140), il est fini bien avant le
     # controle ; a defaut, au debut du controle complet (Start-WriteCheck). Rep.Content = @{ Path ; Proc ; Why (raison
@@ -19904,6 +19981,7 @@ function Format-WriteZone($z) {
 }
 
 function Start-WriteZonePass($rep, $zs) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'zones à réécrire') }
     # 12.11 rc7 (R16) : passe 1 du controle avec des zones ($zs, Find-WriteZones), avant ses commandes : profil de chaque
     # tete decale sur ses zones (Rep.HeadPrecomp ; profils d origine gardes dans Rep.HeadPrecompOrig ; ecriture rapide : le
     # profil commun de Rep.Base en est retire et donne aux deux tetes, une reecriture par tete ensuite), pistes de chaque
@@ -20184,6 +20262,7 @@ function Get-WriteZoneCount($rep) {
 }
 
 function Show-WriteCheckTable($rep) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'tableau du contrôle') }
     # Etat final de chaque piste controlee (derniere mesure) dans l onglet Qualite, avec reecritures et retries
     $keys = Sort-TrackKeys @($rep.State.Keys)
     # 12.11 rc4 (R10) : ecriture pour un lecteur cible avec le facteur par cylindre (Rep.AsymExcess) : le lecteur qui a
@@ -21211,6 +21290,7 @@ function Get-TargetRecalHeadText($mem, $o, $u, [string]$tgt) {
 }
 
 function Invoke-TargetRecalOffer($res, $tracks) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'recalage de la courbe croisée') }
     # Fin d une mesure de l onglet Qualite (Invoke-AlignAnalysis, 190) : quand le lecteur qui a relu est le lecteur cible de
     # la derniere ecriture gardee en memoire pour lui (Get-TargetWriteMemoryFor), la relecture est jugee par la regle R17
     # (Get-TargetRecalReadback). Refus : une ligne de journal qui dit pourquoi (ecriture dont aucune tete ne peut recaler la
@@ -23658,6 +23738,7 @@ function Get-AlignRefLabel($info) {
 }
 
 function Invoke-AlignAnalysis {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'analyse de la mesure de qualité') }
     # 12.8 (lot 3a) : analyse impossible : resultat affiche declare perime (ou carte vide avec la raison)
     if (-not $script:AlignTmp -or -not (Test-Path -LiteralPath $script:AlignTmp)) {
         Append-Log (T 'Mesure : fichier SCP absent, analyse impossible.'); $script:AlignLoop = $false; Set-QualityStale 'noscp'; return
@@ -26220,6 +26301,7 @@ function Sync-WTargetHead([switch]$IfOwn) {
 }
 
 function Update-PrecompForImage([string]$path) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T "profil de l'image") }
     # 12.10 (relecture de la RC) : bouton « Courbe » (Update-CurveButton) recalcule en sortie (finally), apres le profil et la
     # case --precomp recochee par Set-PrecompFields (gestionnaire de la case inactif d ici la) ; avant : en entree, d apres la
     # case encore decochee (courbe propre du lecteur montree a la place de la courbe croisee ecrite)
@@ -37688,6 +37770,18 @@ function Get-ContentAsymText($af) {
     return (T 'Facteur par l''asymétrie non déterminé ({0}) : la marge décide.') -f (Get-ContentAsymWhyText $af)
 }
 
+function Get-ContentZoneText($z) {
+    # 12.13 : optimum d une zone dans le journal de la mesure (« Optimums par zone ») : facteur et son incertitude
+    # (« c20-24 : 0,87 ± 0,20 ») ; « non déterminé » quand l incertitude atteint ContentZoneSeMax (040) ou qu une valeur
+    # manque (courbure non negative, precompensation attendue nulle). Avant : le facteur seul, sans incertitude ; la
+    # zone des premiers cylindres, a la precompensation attendue de quelques ns, donnait des valeurs sans portee
+    # (-1,04 ; 5,84)
+    $k = ConvertTo-FiniteOrNull $z.K; $se = ConvertTo-FiniteOrNull $z.Se
+    if ($null -eq $k -or $null -eq $se) { return "c$($z.Cyl) : $(T 'non déterminé')" }
+    if ([double]$se -ge [double]$script:ContentZoneSeMax) { return "c$($z.Cyl) : $((T 'non déterminé (± {0})') -f (Format-ContentNum $se '0.00'))" }
+    return "c$($z.Cyl) : $(Format-ContentNum $k '0.00') ± $(Format-ContentNum $se '0.00')"
+}
+
 function Get-ContentOtherHeadText($o) {
     # 12.13 : origine d un facteur repris de l autre tete (Get-ContentOtherHead, 274) dans le journal de la mesure :
     # produit par le rapport habituel entre les tetes du lecteur quand il est connu (ContentHeadRatioMin mesures au
@@ -38172,6 +38266,7 @@ function Write-ContentPassLog($cal, $stats) {
 }
 
 function Complete-ContentMeasure($cal) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T "résultat de la mesure sur l'image") }
     # Fin de la mesure (A.10). Exclusions apres la relecture (Get-ContentExclusions, aux 3 niveaux), puis lignes retenues
     # par tete (sans les pistes exclues, avant ou apres l ecriture, ni les cylindres non ecrits, ni les lectures sans tour)
     # ; donnees minimales (Get-ContentHeadCheck), puis facteur k* (Get-ContentFactorNs, 12.9) ; tete non
@@ -38246,7 +38341,7 @@ function Complete-ContentMeasure($cal) {
             if ($oth.ContainsKey($h)) { $ap = @{ K = [double]$oth[$h].K; Src = 'tete' } }   # 12.13 : repris de l autre tete
             $kk[$h] = [double]$ap.K; $src[$h] = [string]$ap.Src
             Append-Log ((T '{0}Facteur mesuré : k = {1} ± {2} (courbure commune en ns {3} /ns, t = {4} ; écart entre zones χ²/ddl {5} ; {6} cylindres, {7} pistes dont {8} pondérées ; écart-type résiduel {9} ns).') -f "$pre", (Format-ContentNum $fit.K '0.00'), (Format-ContentNum $fit.SeK '0.00'), (Format-ContentNum $fit.Q '0.0000'), (Format-ContentNum $fit.TQ '0.0'), (Format-ContentNum $fit.Chi2Ddl '0.0'), "$($fit.NCyl)", "$($fit.N)", "$($fit.NPond)", (Format-ContentNum $fit.S '0.0'))
-            if (@($fit.Zones).Count -gt 0) { Append-Log ((T '{0}Optimums par zone (cylindres : k) : {1}.') -f "$pre", ((@($fit.Zones) | ForEach-Object { "c$($_.Cyl) : $(Format-ContentNum $_.K '0.00')" }) -join ' ; ')) }
+            if (@($fit.Zones).Count -gt 0) { Append-Log ((T '{0}Optimums par zone (cylindres : k ± incertitude) : {1}.') -f "$pre", ((@($fit.Zones) | ForEach-Object { Get-ContentZoneText $_ }) -join ' ; ')) }
             $kAp = Format-UiNum ([double]$ap.K) '0.00'
             $apTxt = if ($oth.ContainsKey($h)) { Get-ContentOtherHeadText $oth[$h] } else { Get-ContentBrandKText $dr }
             # 12.11 rc6 (R15) : asymetrie retenue : l etat de la marge seul, sans « facteur applique »
@@ -43288,12 +43383,26 @@ $timer.Start()
 # temps ecoule depuis son battement precedent : au-dela de 750 ms, le fil de l interface est reste occupe (lecture d une
 # image, calcul, analyse a la fin d une commande gw...) et la fenetre n a pas repondu. Une ligne au journal, seulement
 # quand la case « Chrono » du bandeau est cochee (Add-UiTiming, 110) ; rien n est mesure ni ecrit sinon
+# 12.13 : la ligne dit aussi ou le temps est passe : les fonctions longues posent un repere a leur debut (Add-UiMark,
+# 110 ; horloge UiClock, liste UiMarks videe a chaque battement) et la ligne donne la part de chaque etape reperee
+# (Get-UiMarkText). Le premier battement n est plus compte comme un blocage : il donne la duree du demarrage, de la
+# creation de ce minuteur a la fenetre prete, avec ses etapes (« Durée : démarrage, ... »)
 $script:UiBeat = [System.Diagnostics.Stopwatch]::StartNew()
+$script:UiClock = [System.Diagnostics.Stopwatch]::StartNew()
+$script:UiMarks = New-Object 'System.Collections.Generic.List[object]'
+$script:UiStartPending = $true
 $timerUi = New-Object System.Windows.Forms.Timer
 $timerUi.Interval = 250
 $timerUi.Add_Tick({
     $msUi = $script:UiBeat.ElapsedMilliseconds; $script:UiBeat.Restart()
-    if ($msUi -ge 750 -and $chkTime.Checked) { Add-UiTiming (T 'fenêtre sans réponse') ($msUi - 250) }
+    $nowUi = [double]$script:UiClock.Elapsed.TotalMilliseconds
+    $mkUi = @($script:UiMarks.ToArray()); $script:UiMarks.Clear()
+    if ($script:UiStartPending) {
+        $script:UiStartPending = $false
+        if ($chkTime.Checked) { Add-UiTiming (T 'démarrage') $nowUi (Get-UiMarkText 0 $nowUi $mkUi) }
+        return
+    }
+    if ($msUi -ge 750 -and $chkTime.Checked) { Add-UiTiming (T 'fenêtre sans réponse') ($msUi - 250) (Get-UiMarkText ($nowUi - $msUi) $nowUi $mkUi) }
 })
 $timerUi.Start()
 
@@ -43324,6 +43433,7 @@ $script:PendingSplit = 0
 $script:PendingLogVisible = $true
 $form.Add_Shown({
     $script:UiReady = $true
+    Add-UiMark (T 'démarrage, fenêtre affichée')
     Render-Banner
     Apply-Cues
     Set-LogVisible $script:PendingLogVisible
@@ -43337,16 +43447,22 @@ $form.Add_Shown({
     $form.Cursor = [System.Windows.Forms.Cursors]::WaitCursor
     try { Update-Library; if ($txtWFile.Text) { Update-PrecompForImage $txtWFile.Text } else { Update-CurveButton '' } } finally { $form.Cursor = [System.Windows.Forms.Cursors]::Default }
     # Calibrations d un autre calcul : choix de l utilisateur. 12.11 rc3 (R3) : plus de detection des lecteurs ensuite
+    Add-UiMark (T "démarrage, calibrations d'un autre calcul")
     Resolve-OldCalibrations
+    Add-UiMark (T 'démarrage, fin')
 })
+Add-UiMark (T 'démarrage, mise en page')
 Fit-ControlText $form
 # 12.11 (L9) : onglet Ecriture : controles a la suite de leur libelle ou de la case qui les precede, cadre des options
 # avancees selon « Mode expert », lien (Set-WriteTabLayout, 145) ; apres Fit-ControlText, qui fixe la largeur des cases
 Set-WriteTabLayout
 
 # --- Demarrage -----------------------------------------------------------------
+Add-UiMark (T 'démarrage, réglages par défaut')
 Set-Defaults
+Add-UiMark (T 'démarrage, configuration')
 $loaded = Load-Config
+Add-UiMark (T 'démarrage, pages')
 Update-TabSet
 # 12.12 (interface, lot A) : l application s ouvre sur la Bibliotheque quand son dossier est regle, sinon sur l Accueil ;
 # rail accorde a la page
@@ -43368,4 +43484,5 @@ if ($zipGone -gt 0) { Append-Log ((T "Dossier temporaire : {0} dossier(s) d'arch
 Append-Log ((T "Index       : {0}") -f "$(if ($script:FastIndexOk) { $script:IndexDir } else { (T 'module indisponible, recherche directe') })")
 Append-Log ''
 
+Add-UiMark (T 'démarrage, création de la fenêtre')
 [void]$form.ShowDialog()

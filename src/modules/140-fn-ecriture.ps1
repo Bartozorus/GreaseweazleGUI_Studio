@@ -305,6 +305,7 @@ function Get-WriteVerifyText($vp, [string]$kind) {
 }
 
 function Start-ImageWrite([switch]$NoWarmup) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T "préparation de l'écriture") }
     # Ecriture de l image avec les parametres de l onglet (bouton ECRIRE, ecriture rapide ou lente, fin de calibration automatique)
     # Ecriture lente : prechauffage du lecteur avant la premiere ecriture (Start-WriteWarmup, chaine d ecriture prete) ;
     # NoWarmup : prechauffage passe a la demande de l utilisateur pendant la calibration qui precede
@@ -1836,6 +1837,7 @@ function Get-TargetDFields($tw, [bool]$slow) {
 }
 
 function Get-TargetTransferPlan($tw, $wf, $td, [bool]$slow) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'courbe pour le lecteur cible') }
     # 12.11 (rc2) : ecriture pour le lecteur cible avec la courbe propre du lecteur qui ecrit (Get-TargetWriteInfo, Xfer) :
     # profils transmis par tete physique et ligne de journal. D : profils $td (Get-TargetDFields) mis a l echelle par le
     # facteur de cette ecriture comme pour le meme lecteur ($wf, Get-WriteFactorPlan : par tete en ecriture lente, moyenne

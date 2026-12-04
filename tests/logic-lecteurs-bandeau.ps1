@@ -751,7 +751,7 @@ $h0 = Get-LogExportHeader
 Set-LbTwoOnA
 Select-LbDrive 'Sony MPF920'; $hS = Get-LogExportHeader
 Select-LbDrive 'TEAC FD-235HF'; [void](Set-TargetDrive 'TEAC FD-235HF' 'Sony MPF920'); $hT = Get-LogExportHeader
-Chk 'D9' ([string]$h0[1] -ceq 'Lecteur du bandeau : A ; lecteur cible de ses écritures : (même lecteur).' -and [string]$hS[1] -ceq 'Lecteur du bandeau : Sony MPF920 (A) ; lecteur cible de ses écritures : (même lecteur).' -and [string]$hT[1] -ceq 'Lecteur du bandeau : TEAC FD-235HF (A) ; lecteur cible de ses écritures : Sony MPF920 (A).' -and $hS[1] -cne $hT[1]) "en-tete : registre vide « $($h0[1]) » ; deux lecteurs sur A : « $($hS[1]) » / « $($hT[1]) »"
+Chk 'D9' ([string]$h0[1] -ceq 'Lecteur qui écrit : A ; lecteur cible de ses écritures : (même lecteur).' -and [string]$hS[1] -ceq 'Lecteur qui écrit : Sony MPF920 (A) ; lecteur cible de ses écritures : (même lecteur).' -and [string]$hT[1] -ceq 'Lecteur qui écrit : TEAC FD-235HF (A) ; lecteur cible de ses écritures : Sony MPF920 (A).' -and $hS[1] -cne $hT[1]) "en-tete : registre vide « $($h0[1]) » ; deux lecteurs sur A : « $($hS[1]) » / « $($hT[1]) »"
 # D11 (relecture du lot) : une fiche sans connexion n est pas dans la liste du bandeau (choisie, elle donnerait un
 # « --drive= » vide, que gw refuse)
 Reset-LbWorld 'd11'

@@ -157,6 +157,35 @@ function Add-UiTiming([string]$what, [double]$ms, [string]$detail = '') {
     Append-Log ((T 'Durée : {0}, {1} s{2}') -f $what, (Format-UiNum ($ms / 1000.0) '0.00'), $d)
 }
 
+function Add-UiMark([string]$name) {
+    # 12.13 : repere d etape pour le detecteur de blocage de la fenetre (600) : nom de l etape qui commence et instant.
+    # Quand la fenetre n a pas repondu, la ligne « fenêtre sans réponse » dit la part de chaque etape (Get-UiMarkText).
+    # Appele par « if ($null -ne $script:UiMarks) { Add-UiMark ... } » : la liste n existe que dans l application (600),
+    # rien dans les tests. Liste videe a chaque battement du detecteur, 200 reperes au plus
+    if ($null -eq $script:UiMarks -or $null -eq $script:UiClock -or $script:UiMarks.Count -ge 200) { return }
+    $script:UiMarks.Add(@{ N = $name; T = [double]$script:UiClock.Elapsed.TotalMilliseconds })
+}
+
+function Get-UiMarkText([double]$fromMs, [double]$toMs, $marks) {
+    # 12.13 : detail d une duree sans reponse, de $fromMs a $toMs (ms de l horloge des reperes) : temps passe depuis le
+    # debut de chaque etape reperee (Add-UiMark) jusqu a la suivante, etapes de meme nom additionnees, dans l ordre ou
+    # elles ont commence ; avant le premier repere : « autre ». Parts de UiTimingMinMs au moins (100 ms sans cette
+    # constante). Sans repere dans l intervalle, ou sans part a montrer : ''
+    $ms = @(@($marks) | Where-Object { $_ -and [double]$_.T -ge $fromMs -and [double]$_.T -le $toMs })
+    if ($ms.Count -eq 0) { return '' }
+    $min = if ([double]$script:UiTimingMinMs -gt 0) { [double]$script:UiTimingMinMs } else { 100.0 }
+    $acc = [ordered]@{}
+    $acc[(T 'autre')] = [double]$ms[0].T - $fromMs
+    for ($i = 0; $i -lt $ms.Count; $i++) {
+        $end = if ($i + 1 -lt $ms.Count) { [double]$ms[$i + 1].T } else { $toMs }
+        $n = [string]$ms[$i].N
+        $acc[$n] = $(if ($acc.Contains($n)) { [double]$acc[$n] } else { 0.0 }) + ($end - [double]$ms[$i].T)
+    }
+    $parts = @(foreach ($k in @($acc.Keys)) { if ([double]$acc[$k] -ge $min) { '{0} {1} s' -f $k, (Format-UiNum ([double]$acc[$k] / 1000.0) '0.00') } })
+    if ($parts.Count -eq 0) { return '' }
+    return ((T 'par étape : {0}') -f ($parts -join ' ; '))
+}
+
 function Show-AppMessage([string]$text, [string]$title, [string]$buttons = 'OK', [string]$icon = 'Information') {
     # 12.7 : boite de message du code nouveau ou modifie depuis la 12.7 : message ecrit dans le journal, puis affiche. Point
     # unique que les fins de test redefinissent (message enregistre sans affichage : aucune boite modale sur le bureau
@@ -412,6 +441,7 @@ function Get-GwDriveKey([string[]]$gwArgs) {
 }
 
 function Start-Gw([string[]]$gwArgs, [switch]$Soft) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'lancement de gw') }
     # Soft : lecture de prechauffage d une ecriture lente (Invoke-WriteWarmup), marquee par appel
     $exe = $script:GwExe
     if (-not (Test-Path -LiteralPath $exe)) {
@@ -663,7 +693,7 @@ function Get-LogExportHeader([datetime]$when = (Get-Date)) {
     # « Sony MPF920 (A) ») : deux journaux faits sur A avec deux lecteurs n ont pas le meme en-tete
     if ($script:DriveReg.Count -gt 0) { $src = Get-DriveLabel $src; if ($tgt) { $tgt = Get-DriveLabel $tgt } }
     $l1 = (T "Journal exporté le {0} par Greaseweazle Studio v{1} ; calcul de calibration v{2}, mesure sur l'image v{3}.") -f $when.ToString('dd/MM/yyyy HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture), "$($script:VersionLabel)", "$($script:CalibCalc)", "$($script:ContentCalc)"
-    $l2 = (T "Lecteur du bandeau : {0} ; lecteur cible de ses écritures : {1}.") -f $src, $(if ($tgt) { $tgt } else { (T '(même lecteur)') })
+    $l2 = (T "Lecteur qui écrit : {0} ; lecteur cible de ses écritures : {1}.") -f $src, $(if ($tgt) { $tgt } else { (T '(même lecteur)') })
     return ,@($l1, $l2)
 }
 

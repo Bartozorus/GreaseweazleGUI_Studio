@@ -35,6 +35,7 @@ function Invoke-WriteQueueNext {
 }
 
 function Start-WriteWarmup([string]$tspec, [bool]$noWarm) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'préchauffage et lancement') }
     # Prechauffage du lecteur avant une ecriture lente (fin de Start-ImageWrite, chaine d ecriture prete : onglet Ecriture,
     # Bibliotheque, restauration, reprise apres une calibration) : memes regles que celui de la calibration
     # (CalWarmupMinutes, Get-CalWarmupPlan : duree reduite ou prechauffage saute si le lecteur vient de servir, calibration

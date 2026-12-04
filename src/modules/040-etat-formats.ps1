@@ -511,6 +511,11 @@ $script:ContentAsymMargeGap = 0.3
 $script:ContentHeadRatioN = 5
 $script:ContentHeadRatioMin = 3
 $script:ContentHeadRatioMax = 1.5
+# 12.13 : « Optimums par zone » du journal d une mesure sur l image (Get-ContentZoneText, 276) : zone dite « non
+# determinee » quand l incertitude de son facteur (ecart-type de l optimum / precompensation attendue de la zone)
+# atteint ce seuil : a deux ecarts-types, l intervalle couvre alors toute la plage admise du facteur (0 a 2). Affichage
+# seulement : le calcul du facteur pese deja chaque zone par sa variance
+$script:ContentZoneSeMax = 0.5
 # 12.11 (version finale, R12) : facteur de la marque disperse. Une ecriture sans mesure sur l image applique la mediane
 # des 3 dernieres mesures de la marque pour ce lecteur, cette famille et cette tete (Get-DriveK, 274). Des disquettes d une
 # meme marque, ecrites avec la meme image par le meme lecteur, peuvent demander des facteurs nettement differents : la

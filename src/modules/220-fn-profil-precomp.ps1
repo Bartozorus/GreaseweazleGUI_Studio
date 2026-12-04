@@ -319,6 +319,7 @@ function Sync-WTargetHead([switch]$IfOwn) {
 }
 
 function Update-PrecompForImage([string]$path) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T "profil de l'image") }
     # 12.10 (relecture de la RC) : bouton « Courbe » (Update-CurveButton) recalcule en sortie (finally), apres le profil et la
     # case --precomp recochee par Set-PrecompFields (gestionnaire de la case inactif d ici la) ; avant : en entree, d apres la
     # case encore decochee (courbe propre du lecteur montree a la place de la courbe croisee ecrite)

@@ -60,6 +60,7 @@ $want = @{
 $want['274-fn-contenu-calcul.ps1'] += 'Get-DriveK'
 $want['274-fn-contenu-calcul.ps1'] += @('Get-DriveHeadRatio', 'Get-ContentOtherHead', 'Test-ContentAsymGainSlope')   # 12.13
 $want['276-fn-contenu-mesure.ps1'] += 'Get-ContentOtherHeadText'
+$want['276-fn-contenu-mesure.ps1'] += 'Get-ContentZoneText'   # 12.13 : cas Z
 $found = @{}
 foreach ($f in @($want.Keys)) {
     foreach ($fd in (Get-AsAst (Join-Path $mods $f)).FindAll({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
@@ -70,7 +71,7 @@ $miss = @(foreach ($f in @($want.Keys)) { foreach ($n in $want[$f]) { if (-not $
 if ($miss.Count) { throw "fonctions introuvables : $($miss -join ', ')" }
 foreach ($m in '000-entete.ps1', '040-etat-formats.ps1') {
     foreach ($st in (Get-AsAst (Join-Path $mods $m)).EndBlock.Statements) {
-        if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and $st.Left.Extent.Text -match '^\$script:(ContentAsym\w+|ContentHeadRatio\w+|ContentFMax|ScoreAsymK|ContentCalc|CalibCalc)$') { [void]$sb.AppendLine($st.Extent.Text) }
+        if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and $st.Left.Extent.Text -match '^\$script:(ContentAsym\w+|ContentHeadRatio\w+|ContentZoneSeMax|ContentFMax|ScoreAsymK|ContentCalc|CalibCalc)$') { [void]$sb.AppendLine($st.Extent.Text) }
     }
 }
 $gen = Join-Path $here 'gen-as-fonctions.ps1'
@@ -378,6 +379,27 @@ $p3 = @(for ($i = 0; $i -lt $rN.Count; $i++) { foreach ($k in 'NRev', 'Mfix', 'N
 Chk 'Q3' ($rN.Count -eq $rP.Count -and $p3.Count -eq 0 -and [double]::IsNaN([double]$rN[0].A)) "sans type compile : boucle de toujours, $($rN.Count) lectures, marges identiques, asymetrie NaN (analyse compilee absente)"
 $v4a = $csP[[array]::IndexOf($names, 'vide')]; $v4b = Get-ContentTrackStats @($ptr['vide']) 25 ([int]$ncP)
 Chk 'Q4' ($v4a.NRev -eq 0 -and [double]::IsNaN($v4a.Mfix) -and $v4b.NRev -eq 0 -and [double]::IsNaN((Get-ContentAsymOfRevs @($v4a.Revs)).A) -and [double]::IsNaN((Get-ContentTrackAsym @($ptr['vide'])).A)) "piste d un tour sans intervalle : NRev 0, Mfix NaN, asymetrie NaN des deux cotes"
+
+# Z (12.13) : « Optimums par zone » du journal de la mesure : facteur et incertitude de chaque zone, zone non determinee
+'--- Z : optimums par zone du journal (12.13)'
+$nanZ = [double]::NaN
+$zT = [ordered]@{
+    'c20-24 : 0,87 ± 0,20'            = @{ Cyl = '20-24'; K = 0.87; Se = 0.2 }
+    'c0-4 : -0,37 ± 0,10'             = @{ Cyl = '0-4'; K = -0.37; Se = 0.1 }
+    'c10-14 : 5,84 ± 0,49'            = @{ Cyl = '10-14'; K = 5.84; Se = 0.49 }
+    'c10-14 : non déterminé (± 0,50)' = @{ Cyl = '10-14'; K = 0.36; Se = 0.5 }
+    'c0-4 : non déterminé (± 6,65)'   = @{ Cyl = '0-4'; K = 3.52; Se = 6.65 }
+    'c0-4 : non déterminé'            = @{ Cyl = '0-4'; K = $nanZ; Se = $nanZ }
+    'c5-9 : non déterminé'            = @{ Cyl = '5-9'; K = 0.9; Se = $nanZ }
+    'c15-19 : non déterminé'          = @{ Cyl = '15-19'; K = [double]::PositiveInfinity; Se = 0.1 }
+}
+$zBad = @(foreach ($zk in @($zT.Keys)) { $zg = Get-ContentZoneText $zT[$zk]; if ($zg -cne $zk) { "attendu « $zk », rendu « $zg »" } })
+Chk 'Z1' ($zBad.Count -eq 0 -and [double]$script:ContentZoneSeMax -eq 0.5) "$($zT.Count) zones : facteur et incertitude, « non déterminé » a partir de ± $($script:ContentZoneSeMax) ou sans valeur finie ; ecarts : $(if ($zBad.Count) { $zBad -join ' | ' } else { 'aucun' })"
+$z276 = [System.IO.File]::ReadAllText((Join-Path $mods '276-fn-contenu-mesure.ps1'), [System.Text.Encoding]::UTF8)
+$z016 = [System.IO.File]::ReadAllText((Join-Path $mods '016-i18n-mesure-129.ps1'), [System.Text.Encoding]::UTF8)
+$zKeys = @("`$script:I18n['{0}Optimums par zone (cylindres : k ± incertitude) : {1}.'] = '{0}Optimum per zone (cylinders: k ± uncertainty): {1}.'", "`$script:I18n['non déterminé'] = 'not determined'", "`$script:I18n['non déterminé (± {0})'] = 'not determined (± {0})'")
+$zMiss = @($zKeys | Where-Object { $z016.IndexOf($_, [System.StringComparison]::Ordinal) -lt 0 })
+Chk 'Z2' ($zMiss.Count -eq 0 -and $z276.Contains("(T '{0}Optimums par zone (cylindres : k ± incertitude) : {1}.') -f `"`$pre`", ((@(`$fit.Zones) | ForEach-Object { Get-ContentZoneText `$_ }) -join ' ; ')") -and -not $z276.Contains('(cylindres : k) :')) "journal de la mesure : zones rendues par Get-ContentZoneText, ancienne ligne retiree ; entrees anglaises absentes : $($zMiss.Count)"
 
 $nk = if ($script:Fail) { ' ; NON CONFORMES : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-contenu-asymetrie : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

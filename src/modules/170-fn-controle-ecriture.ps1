@@ -177,6 +177,7 @@ function Exit-CheckTab([switch]$Stay) {
 }
 
 function Start-WriteCheck {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'lancement du contrôle') }
     # Etape de chaine apres l ecriture initiale (code retour 0) : relecture de toutes les pistes ecrites
     $rep = $script:Rep
     if (-not $rep) { return }
@@ -303,6 +304,7 @@ function Get-TargetAsymWarn($rep, [bool]$gwError = $false) {
 }
 
 function Invoke-WriteCheckAnalysis {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'analyse du contrôle') }
     $rep = $script:Rep
     if (-not $rep) { return }
     Merge-RepRetries
@@ -630,6 +632,7 @@ function Get-ContentRefArgs($rep, [string]$ref = '') {
 }
 
 function Start-ContentRef($rep) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'référence du contenu') }
     # gw convert lance a part (aucun materiel), sans Start-Gw ni la chaine des commandes : son echec ne doit jamais
     # arreter l ecriture ni le controle. rc9 : lance des le clic (Start-ImageWrite, 140), il est fini bien avant le
     # controle ; a defaut, au debut du controle complet (Start-WriteCheck). Rep.Content = @{ Path ; Proc ; Why (raison
@@ -1220,6 +1223,7 @@ function Format-WriteZone($z) {
 }
 
 function Start-WriteZonePass($rep, $zs) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'zones à réécrire') }
     # 12.11 rc7 (R16) : passe 1 du controle avec des zones ($zs, Find-WriteZones), avant ses commandes : profil de chaque
     # tete decale sur ses zones (Rep.HeadPrecomp ; profils d origine gardes dans Rep.HeadPrecompOrig ; ecriture rapide : le
     # profil commun de Rep.Base en est retire et donne aux deux tetes, une reecriture par tete ensuite), pistes de chaque
@@ -1500,6 +1504,7 @@ function Get-WriteZoneCount($rep) {
 }
 
 function Show-WriteCheckTable($rep) {
+    if ($null -ne $script:UiMarks) { Add-UiMark (T 'tableau du contrôle') }
     # Etat final de chaque piste controlee (derniere mesure) dans l onglet Qualite, avec reecritures et retries
     $keys = Sort-TrackKeys @($rep.State.Keys)
     # 12.11 rc4 (R10) : ecriture pour un lecteur cible avec le facteur par cylindre (Rep.AsymExcess) : le lecteur qui a

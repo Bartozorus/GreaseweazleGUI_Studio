@@ -194,12 +194,26 @@ $timer.Start()
 # temps ecoule depuis son battement precedent : au-dela de 750 ms, le fil de l interface est reste occupe (lecture d une
 # image, calcul, analyse a la fin d une commande gw...) et la fenetre n a pas repondu. Une ligne au journal, seulement
 # quand la case « Chrono » du bandeau est cochee (Add-UiTiming, 110) ; rien n est mesure ni ecrit sinon
+# 12.13 : la ligne dit aussi ou le temps est passe : les fonctions longues posent un repere a leur debut (Add-UiMark,
+# 110 ; horloge UiClock, liste UiMarks videe a chaque battement) et la ligne donne la part de chaque etape reperee
+# (Get-UiMarkText). Le premier battement n est plus compte comme un blocage : il donne la duree du demarrage, de la
+# creation de ce minuteur a la fenetre prete, avec ses etapes (« Durée : démarrage, ... »)
 $script:UiBeat = [System.Diagnostics.Stopwatch]::StartNew()
+$script:UiClock = [System.Diagnostics.Stopwatch]::StartNew()
+$script:UiMarks = New-Object 'System.Collections.Generic.List[object]'
+$script:UiStartPending = $true
 $timerUi = New-Object System.Windows.Forms.Timer
 $timerUi.Interval = 250
 $timerUi.Add_Tick({
     $msUi = $script:UiBeat.ElapsedMilliseconds; $script:UiBeat.Restart()
-    if ($msUi -ge 750 -and $chkTime.Checked) { Add-UiTiming (T 'fenêtre sans réponse') ($msUi - 250) }
+    $nowUi = [double]$script:UiClock.Elapsed.TotalMilliseconds
+    $mkUi = @($script:UiMarks.ToArray()); $script:UiMarks.Clear()
+    if ($script:UiStartPending) {
+        $script:UiStartPending = $false
+        if ($chkTime.Checked) { Add-UiTiming (T 'démarrage') $nowUi (Get-UiMarkText 0 $nowUi $mkUi) }
+        return
+    }
+    if ($msUi -ge 750 -and $chkTime.Checked) { Add-UiTiming (T 'fenêtre sans réponse') ($msUi - 250) (Get-UiMarkText ($nowUi - $msUi) $nowUi $mkUi) }
 })
 $timerUi.Start()
 
@@ -230,6 +244,7 @@ $script:PendingSplit = 0
 $script:PendingLogVisible = $true
 $form.Add_Shown({
     $script:UiReady = $true
+    Add-UiMark (T 'démarrage, fenêtre affichée')
     Render-Banner
     Apply-Cues
     Set-LogVisible $script:PendingLogVisible
@@ -243,16 +258,22 @@ $form.Add_Shown({
     $form.Cursor = [System.Windows.Forms.Cursors]::WaitCursor
     try { Update-Library; if ($txtWFile.Text) { Update-PrecompForImage $txtWFile.Text } else { Update-CurveButton '' } } finally { $form.Cursor = [System.Windows.Forms.Cursors]::Default }
     # Calibrations d un autre calcul : choix de l utilisateur. 12.11 rc3 (R3) : plus de detection des lecteurs ensuite
+    Add-UiMark (T "démarrage, calibrations d'un autre calcul")
     Resolve-OldCalibrations
+    Add-UiMark (T 'démarrage, fin')
 })
+Add-UiMark (T 'démarrage, mise en page')
 Fit-ControlText $form
 # 12.11 (L9) : onglet Ecriture : controles a la suite de leur libelle ou de la case qui les precede, cadre des options
 # avancees selon « Mode expert », lien (Set-WriteTabLayout, 145) ; apres Fit-ControlText, qui fixe la largeur des cases
 Set-WriteTabLayout
 
 # --- Demarrage -----------------------------------------------------------------
+Add-UiMark (T 'démarrage, réglages par défaut')
 Set-Defaults
+Add-UiMark (T 'démarrage, configuration')
 $loaded = Load-Config
+Add-UiMark (T 'démarrage, pages')
 Update-TabSet
 # 12.12 (interface, lot A) : l application s ouvre sur la Bibliotheque quand son dossier est regle, sinon sur l Accueil ;
 # rail accorde a la page
@@ -274,4 +295,5 @@ if ($zipGone -gt 0) { Append-Log ((T "Dossier temporaire : {0} dossier(s) d'arch
 Append-Log ((T "Index       : {0}") -f "$(if ($script:FastIndexOk) { $script:IndexDir } else { (T 'module indisponible, recherche directe') })")
 Append-Log ''
 
+Add-UiMark (T 'démarrage, création de la fenêtre')
 [void]$form.ShowDialog()

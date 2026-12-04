@@ -50,8 +50,8 @@ $inv = [System.Globalization.CultureInfo]::InvariantCulture
 # specification : « banner » et non « top bar », le mot des autres textes anglais de l application pour le bandeau
 $kH1 = "Journal exporté le {0} par Greaseweazle Studio v{1} ; calcul de calibration v{2}, mesure sur l'image v{3}."
 $eH1 = 'Log exported on {0} by Greaseweazle Studio v{1}; calibration calculation v{2}, on-image measurement v{3}.'
-$kH2 = 'Lecteur du bandeau : {0} ; lecteur cible de ses écritures : {1}.'
-$eH2 = 'Drive in the banner: {0}; target drive for its writes: {1}.'
+$kH2 = 'Lecteur qui écrit : {0} ; lecteur cible de ses écritures : {1}.'
+$eH2 = 'Writing drive: {0}; target drive for its writes: {1}.'
 $kMk = '[Journal tronqué : les {0} premiers caractères ont été retirés (400 000 au plus sont gardés). Exportez le journal après chaque opération longue.]'
 $eMk = '[Log truncated: the first {0} characters were removed (at most 400,000 are kept). Export the log after each long operation.]'
 
@@ -298,20 +298,20 @@ $hT = Get-LogExportHeader $when
 $script:TargetDrives = @{}
 $hN = Get-LogExportHeader $when
 $fr1 = "Journal exporté le 13/11/2026 14:05:09 par Greaseweazle Studio v12.11 ; calcul de calibration v12.10, mesure sur l'image v12.9."
-Chk 'J1' (@($hT).Count -eq 2 -and [string]$hT[0] -ceq $fr1 -and [string]$hT[1] -ceq 'Lecteur du bandeau : A ; lecteur cible de ses écritures : 0.') "en-tete, lecteur A, lecteur cible 0 : deux lignes mot pour mot : « $($hT[0]) » / « $($hT[1]) »"
-Chk 'J2' (@($hN).Count -eq 2 -and [string]$hN[0] -ceq $fr1 -and [string]$hN[1] -ceq 'Lecteur du bandeau : A ; lecteur cible de ses écritures : (même lecteur).') "sans lecteur cible : « $($hN[1]) »"
+Chk 'J1' (@($hT).Count -eq 2 -and [string]$hT[0] -ceq $fr1 -and [string]$hT[1] -ceq 'Lecteur qui écrit : A ; lecteur cible de ses écritures : 0.') "en-tete, lecteur A, lecteur cible 0 : deux lignes mot pour mot : « $($hT[0]) » / « $($hT[1]) »"
+Chk 'J2' (@($hN).Count -eq 2 -and [string]$hN[0] -ceq $fr1 -and [string]$hN[1] -ceq 'Lecteur qui écrit : A ; lecteur cible de ses écritures : (même lecteur).') "sans lecteur cible : « $($hN[1]) »"
 $script:Lang = 'en'; Set-TestCulture 'en-US'
 try {
     $script:TargetDrives = @{ A = '0' }; $hTe = Get-LogExportHeader $when
     $script:TargetDrives = @{}; $hNe = Get-LogExportHeader $when
 } finally { $script:Lang = 'fr'; Set-TestCulture 'fr-FR' }
 $en1 = 'Log exported on 13/11/2026 14:05:09 by Greaseweazle Studio v12.11; calibration calculation v12.10, on-image measurement v12.9.'
-Chk 'J3' ([string]$hTe[0] -ceq $en1 -and [string]$hTe[1] -ceq 'Drive in the banner: A; target drive for its writes: 0.' -and [string]$hNe[0] -ceq $en1 -and [string]$hNe[1] -ceq 'Drive in the banner: A; target drive for its writes: (same drive).') "en anglais, culture en-US : « $($hTe[0]) » / « $($hTe[1]) » / « $($hNe[1]) » ; date au meme format"
+Chk 'J3' ([string]$hTe[0] -ceq $en1 -and [string]$hTe[1] -ceq 'Writing drive: A; target drive for its writes: 0.' -and [string]$hNe[0] -ceq $en1 -and [string]$hNe[1] -ceq 'Writing drive: A; target drive for its writes: (same drive).') "en anglais, culture en-US : « $($hTe[0]) » / « $($hTe[1]) » / « $($hNe[1]) » ; date au meme format"
 $script:VersionLabel = 'VV'; $script:CalibCalc = 'CC'; $script:ContentCalc = 'MM'; $cmbDrive.Text = [string]$tgA[0]
 $hS = Get-LogExportHeader $when
 $script:VersionLabel = $real.Version; $script:CalibCalc = $real.CalibCalc; $script:ContentCalc = $real.ContentCalc; $cmbDrive.Text = 'A'
 $hR = Get-LogExportHeader $when
-Chk 'J4' ([string]$hS[0] -ceq 'Journal exporté le 13/11/2026 14:05:09 par Greaseweazle Studio vVV ; calcul de calibration vCC, mesure sur l''image vMM.' -and [string]$hS[1] -ceq "Lecteur du bandeau : $($tgA[0]) ; lecteur cible de ses écritures : (même lecteur)." -and [string]$hR[0] -ceq ($kH1 -f '13/11/2026 14:05:09', $real.Version, $real.CalibCalc, $real.ContentCalc) -and $real.Version -match '^\d+\.\d+') "l en-tete lit les variables de l application : valeurs factices rendues telles quelles ; avec les versions reelles de 000 : « $($hR[0]) »"
+Chk 'J4' ([string]$hS[0] -ceq 'Journal exporté le 13/11/2026 14:05:09 par Greaseweazle Studio vVV ; calcul de calibration vCC, mesure sur l''image vMM.' -and [string]$hS[1] -ceq "Lecteur qui écrit : $($tgA[0]) ; lecteur cible de ses écritures : (même lecteur)." -and [string]$hR[0] -ceq ($kH1 -f '13/11/2026 14:05:09', $real.Version, $real.CalibCalc, $real.ContentCalc) -and $real.Version -match '^\d+\.\d+') "l en-tete lit les variables de l application : valeurs factices rendues telles quelles ; avec les versions reelles de 000 : « $($hR[0]) »"
 $t0 = Get-Date; $hD = Get-LogExportHeader; $dOk = $false; $dTxt = ''
 $mD = [regex]::Match([string]$hD[0], '^Journal exporté le (\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2}) par Greaseweazle Studio v')
 if ($mD.Success) { $dTxt = $mD.Groups[1].Value; $dd = [datetime]::ParseExact($dTxt, 'dd/MM/yyyy HH:mm:ss', $inv); $dOk = ([math]::Abs(($dd - $t0).TotalSeconds) -le 120) }
@@ -327,7 +327,7 @@ try {
     foreach ($cu in $cuList) {
         Set-TestCulture $cu
         $hC = Get-LogExportHeader $when
-        if (@($hC).Count -ne 2 -or [string]$hC[0] -cne $fr1 -or [string]$hC[1] -cne 'Lecteur du bandeau : A ; lecteur cible de ses écritures : 0.') { $badCu += "$cu : « $($hC[0]) »" }
+        if (@($hC).Count -ne 2 -or [string]$hC[0] -cne $fr1 -or [string]$hC[1] -cne 'Lecteur qui écrit : A ; lecteur cible de ses écritures : 0.') { $badCu += "$cu : « $($hC[0]) »" }
         if ($when.ToString('dd/MM/yyyy HH:mm:ss') -cne '13/11/2026 14:05:09') { $difCu += $cu }
     }
 } finally { Set-TestCulture 'fr-FR' }
@@ -360,7 +360,7 @@ $hX = Get-LogExportHeader
 $rxD = '\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2}'
 $rl = @($raw -split "`n")
 $body = ''; if ($rl.Count -ge 3) { $body = $raw.Substring($rl[0].Length + 1 + $rl[1].Length + 1) }
-Chk 'J7' ($logTxt -ceq "Greaseweazle Studio : première ligne du journal`n>>> gw info`n" -and $rl.Count -ge 4 -and ([regex]::Replace($rl[0], $rxD, 'DATE')) -ceq ([regex]::Replace([string]$hX[0], $rxD, 'DATE')) -and $rl[0] -match $rxD -and $rl[1] -ceq [string]$hX[1] -and $rl[1] -ceq 'Lecteur du bandeau : A ; lecteur cible de ses écritures : 0.' -and $body -ceq ($logTxt + [System.Environment]::NewLine) -and [string]$txtLog.Text -ceq $logTxt) "Export-LogFile reelle : le fichier commence par les deux lignes de Get-LogExportHeader, puis porte le journal tel quel ($($logTxt.Length) caracteres) ; le journal affiche est inchange"
+Chk 'J7' ($logTxt -ceq "Greaseweazle Studio : première ligne du journal`n>>> gw info`n" -and $rl.Count -ge 4 -and ([regex]::Replace($rl[0], $rxD, 'DATE')) -ceq ([regex]::Replace([string]$hX[0], $rxD, 'DATE')) -and $rl[0] -match $rxD -and $rl[1] -ceq [string]$hX[1] -and $rl[1] -ceq 'Lecteur qui écrit : A ; lecteur cible de ses écritures : 0.' -and $body -ceq ($logTxt + [System.Environment]::NewLine) -and [string]$txtLog.Text -ceq $logTxt) "Export-LogFile reelle : le fichier commence par les deux lignes de Get-LogExportHeader, puis porte le journal tel quel ($($logTxt.Length) caracteres) ; le journal affiche est inchange"
 $hSave = @($asts[$f540].EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$btnSaveLog.Add_Click(', $ord) })
 $hsCmd = @(); $hsArg = ''; $hsLog = 0
 if ($hSave.Count -eq 1) {
