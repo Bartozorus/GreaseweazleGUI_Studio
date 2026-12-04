@@ -2615,6 +2615,8 @@ $script:I18n["{0}Facteur non mesuré ({1}) : facteur repris de l'autre tête ({2
 $script:I18n['k {0} repris de la tête {1}, mesurée sur cette disquette'] = 'k {0} taken from head {1}, measured on this disk'
 $script:I18n["tête {0} : facteur de la disquette repris de l'autre tête, pas mesuré sur cette tête"] = 'head {0}: disk factor taken from the other head, not measured on this head'
 $script:I18n["{0}Pente de l'asymétrie de cette disquette ({1} × 2/cellule) gardée pour le contrôle de l'écriture qui suit : asymétrie attendue calculée avec elle."] = '{0}Asymmetry slope of this disk ({1} × 2/cell) kept for the check of the write that follows: expected asymmetry computed with it.'
+# 12.13 : ecran de fin d une ecriture pour un lecteur cible
+$script:I18n["Qualité relue par le lecteur {0} et jugée pour le lecteur {1}, dont la lecture n'est pas mesurée."] = 'Quality as read back by drive {0} and judged for drive {1}, whose own reading is not measured.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -3537,7 +3539,7 @@ $script:I18n['sans vérification gw (image flux écrite telle quelle)'] = 'no gw
 $script:I18n["Asymétrie conforme à l'attendu pour une écriture destinée au lecteur cible {0} (médiane attendue {1}, mesurée {2} ; relu par le lecteur {3})."] = 'Asymmetry as expected for a write intended for target drive {0} (median expected {1}, measured {2}; read back by drive {3}).'
 $script:I18n["Asymétrie proche de l'attendu pour une écriture destinée au lecteur cible {0} (médiane attendue {1}, mesurée {2} ; relu par le lecteur {3})."] = 'Asymmetry close to the expected one for a write intended for target drive {0} (median expected {1}, measured {2}; read back by drive {3}).'
 $script:I18n["Asymétrie éloignée de l'attendu pour une écriture destinée au lecteur cible {0} (médiane attendue {1}, mesurée {2} ; relu par le lecteur {3})."] = 'Asymmetry far from the expected one for a write intended for target drive {0} (median expected {1}, measured {2}; read back by drive {3}).'
-$script:I18n["L'écart à l'attendu compte pour {0} point(s) du score moyen, au lieu de {1} pour l'asymétrie mesurée, et ne change pas l'état des pistes. La lecture par le lecteur {2} n'est pas prédite."] = 'The deviation from the expected value accounts for {0} point(s) of the mean score, instead of {1} for the measured asymmetry, and does not change the track status. Reading by drive {2} is not predicted.'
+$script:I18n["L'écart à l'attendu compte pour {0} point(s) du score moyen, au lieu de {1} pour l'asymétrie mesurée, et ne change pas l'état des pistes. Attendue et mesurée sont des valeurs du lecteur {3} : pour le lecteur {2}, c'est leur écart qui compte, et sa lecture n'est pas mesurée."] = 'The deviation from the expected value accounts for {0} point(s) of the mean score, instead of {1} for the measured asymmetry, and does not change the track status. Expected and measured are values of drive {3}: for drive {2}, what matters is their gap, and its reading is not measured.'
 # R10 : infobulle du tableau (Update-QualityTip, 190), derniere ligne ; colonnes ajoutees a l export (Get-AlignTableExport)
 $script:I18n["Contrôle d'une écriture pour un lecteur cible avec le facteur par cylindre : la case « Asym. » garde la valeur mesurée ; sa couleur et le score jugent l'écart à l'asymétrie attendue pour le lecteur qui relit."] = 'Check of a write for a target drive with the per-cylinder factor: the "Asym." cell keeps the measured value; its colour and the score judge the deviation from the asymmetry expected for the drive that reads back.'
 $script:I18n['Asym. attendue'] = 'Expected asym.'
@@ -3701,12 +3703,12 @@ $script:I18n["Mesure de la disquette sur l'image terminée en {0} : écriture de
 $script:I18n["Facteurs mesurés sur l'image avant la 12.11 : le facteur se règle désormais par l'asymétrie de lecture, ils ne sont plus appliqués. Refaites une mesure sur l'image pour chaque marque."] = 'Factors measured on the image before 12.11: the factor is now set from the read asymmetry; they are no longer applied. Measure again on the image for each brand.'
 
 # --- rc6 : asymetrie attendue d une ecriture pour un lecteur cible dans l onglet Qualite (190, 195, 170, R14) ----------------
-$script:I18n["Lecteur cible {0} : asymétrie conforme à l'attendu (attendue {1}, mesurée {2})"] = 'Target drive {0}: asymmetry as expected (expected {1}, measured {2})'
-$script:I18n["Lecteur cible {0} : asymétrie proche de l'attendu (attendue {1}, mesurée {2})"] = 'Target drive {0}: asymmetry close to the expected one (expected {1}, measured {2})'
-$script:I18n["Lecteur cible {0} : asymétrie éloignée de l'attendu (attendue {1}, mesurée {2})"] = 'Target drive {0}: asymmetry far from the expected one (expected {1}, measured {2})'
-$script:I18n["Asymétrie conforme à l'attendu (attendue {0}, mesurée {1})"] = 'Asymmetry as expected (expected {0}, measured {1})'
-$script:I18n["Asymétrie proche de l'attendu (attendue {0}, mesurée {1})"] = 'Asymmetry close to the expected one (expected {0}, measured {1})'
-$script:I18n["Asymétrie éloignée de l'attendu (attendue {0}, mesurée {1})"] = 'Asymmetry far from the expected one (expected {0}, measured {1})'
+$script:I18n["Lecteur cible {0} : asymétrie conforme à l'attendu (écart {1})"] = 'Target drive {0}: asymmetry as expected (gap {1})'
+$script:I18n["Lecteur cible {0} : asymétrie proche de l'attendu (écart {1})"] = 'Target drive {0}: asymmetry close to the expected one (gap {1})'
+$script:I18n["Lecteur cible {0} : asymétrie éloignée de l'attendu (écart {1})"] = 'Target drive {0}: asymmetry far from the expected one (gap {1})'
+$script:I18n["Asymétrie conforme à l'attendu (écart {0})"] = 'Asymmetry as expected (gap {0})'
+$script:I18n["Asymétrie proche de l'attendu (écart {0})"] = 'Asymmetry close to the expected one (gap {0})'
+$script:I18n["Asymétrie éloignée de l'attendu (écart {0})"] = 'Asymmetry far from the expected one (gap {0})'
 $script:I18n["disquette sous-compensée d'environ {0} ns"] = 'disk under-compensated by about {0} ns'
 $script:I18n["disquette sur-compensée d'environ {0} ns"] = 'disk over-compensated by about {0} ns'
 $script:I18n["disquette sous-compensée pour le lecteur cible d'environ {0} ns"] = 'disk under-compensated for the target drive by about {0} ns'
@@ -4739,6 +4741,11 @@ $script:AsymSignPct = 80
 # (facteur par defaut, par la marge, mesure d avant la rc6) : mediane des pentes du lecteur qui ecrit sur les essais
 # (cinq mesures, hors depot), soit p = 0,85 ; 1,8 au plus (a 1,9, un des trois essais redevient « eloignee »)
 $script:AsymExpGainFallback = 1.7
+# 12.13 : ecart a l attendu compte par le score : tendance de la tete (Set-AsymHeadTrend, 190), droite robuste de l ecart
+# juge de ses pistes sur les medianes par blocs de AsymTrendBlock cylindres. Sur 15 ecritures pour un lecteur cible au
+# facteur mesure, relues par lui, l erreur sur le score de la pire piste passe de 27 a 12 points en moyenne (65 a 38
+# au pire) : l ecart propre a une piste ou a une zone, vu par le lecteur qui a ecrit, ne se retrouve pas a sa lecture
+$script:AsymTrendBlock = 10
 $script:AsymExpOkTol = 0.005
 $script:AsymExpNearTol = 0.02
 $script:AsymExpInPct = 80
@@ -16633,6 +16640,8 @@ function Get-WrResult($run) {
             if ($r.Kind -eq 'redo' -and $ok -gt 0 -and $ok -lt $n -and -not $chk.GwError) { $r.Advice += "`n" + ((T 'Les {0} autres pistes sont saines : la disquette peut servir à un essai, pas à une copie de conservation.') -f "$ok") }
             $r.Primary = @{ Text = (T 'RÉESSAYER, AUTRE DISQUETTE'); Act = 'again' }
         }
+        # 12.13 : ecriture pour un lecteur cible : la qualite affichee est celle relue par le lecteur qui a ecrit
+        if ($run.Target -and $null -ne $chk.Score) { $r.Advice += "`n" + ((T "Qualité relue par le lecteur {0} et jugée pour le lecteur {1}, dont la lecture n'est pas mesurée.") -f "$who", (Get-DriveLabel ([string]$run.Target))) }
         return $r
     }
     $wp = $script:WriteProgLast
@@ -19988,6 +19997,7 @@ function Show-WriteCheckTable($rep) {
     # 12.11 rc7 (R16) : gain de la tete de chaque piste (Get-RepAsymGain : 2 x pente mesuree sur l image, sinon le repli)
     if ($rep.AsymExcess) {
         foreach ($k in $keys) { $e = Get-RepAsymExcess $rep $k; if ($null -ne $e) { Set-TrackAsymExpected $rep.State[$k] $e (Get-RepAsymGain $rep $k); if ($rep.State[$k] -and $null -ne $rep.State[$k].AsymExp) { $rep.State[$k].AsymHead = [string](@($k -split '\.')[1]) } } }
+        [void](Set-AsymHeadTrend $rep.State)   # 12.13 : score sur la tendance de l ecart de chaque tete (190)
         $asymFor = @{ Target = [string]$rep.Target; Src = [string]$rep.TargetSrc }
     }
     $last = @{}; $total = 0.0; $count = 0; $nBad = 0; $scItems = @(); $scAll = @()   # 12.12 : scores des pistes lisibles (Get-ScoreVerdict, 190)
@@ -22967,7 +22977,8 @@ function Get-TrackScore($m) {
     # 12.11 : poids de l asymetrie lu dans $script:ScoreAsymK (040, valeur inchangee), que Get-AsymSummary lit aussi
     # 12.11 rc4 (R10) : piste qui porte une asymetrie attendue (Set-TrackAsymExpected) : son ecart a l attendu (AsymDev)
     # est compte a la place de l asymetrie mesuree ; sans elle, meme valeur qu avant
-    $a = if ($null -ne $m.AsymDev) { [double]$m.AsymDev } else { [double]$m.Asym }
+    # 12.13 : ecart juge sur la tendance de sa tete (AsymJudge, Set-AsymHeadTrend) quand elle est posee
+    $a = if ($null -ne $m.AsymJudge) { [double]$m.AsymJudge } elseif ($null -ne $m.AsymDev) { [double]$m.AsymDev } else { [double]$m.Asym }
     return [math]::Round([double]$m.J + [double]$script:ScoreAsymK * $a + 5 * [double]$m.Ooc + 50 * [double]$m.Dr + [double]$m.Stab, 0)
 }
 
@@ -23004,7 +23015,35 @@ function Set-TrackAsymExpected($m, [double]$excessNs, [double]$gain = [double]::
     $m.AsymExp = [double]$x
     $m.AsymGap = ($d3 + $d4) - [double]$x
     $m.AsymDev = [math]::Abs($d3 - [double]$x / 2) + [math]::Abs($d4 - [double]$x / 2)
+    $m.AsymJudge = $null   # 12.13 : tendance de la tete posee ensuite, toutes les pistes connues (Set-AsymHeadTrend)
     $m.Score = Get-TrackScore $m
+}
+
+function Set-AsymHeadTrend($tracks) {
+    # 12.13 : pistes a asymetrie attendue (Set-TrackAsymExpected) : ce que le SCORE compte pour l ecart a l attendu devient
+    # la tendance de la tete (AsymJudge) : droite robuste de l ecart juge de ses pistes (AsymDev) sur les medianes par
+    # blocs de AsymTrendBlock cylindres (Get-WriteHeadLine, 170), jamais negative ; score recalcule. Raison (20 ecritures
+    # pour un lecteur cible relues par lui, hors depot) : l ecart propre a une piste ou a une zone, vu par le lecteur qui
+    # a ecrit, ne se retrouve pas a la lecture du lecteur cible (correlation piste a piste nulle sur les disquettes au
+    # facteur mesure) ; la tendance de la tete, si. AsymDev, AsymGap, la couleur de la case « Asym. » et le jugement par
+    # tete (Get-AsymSummary) restent ceux de chaque piste. $tracks : cle 'cylindre.tete' -> metriques. Rend le nombre de
+    # pistes jugees sur la tendance
+    if (-not $tracks) { return 0 }
+    $by = @{}
+    foreach ($k in @($tracks.Keys)) {
+        $m = $tracks[$k]; $p = @(([string]$k) -split '\.')
+        if (-not $m -or $m.Bad -or $p.Count -ne 2 -or $null -eq $m.AsymDev -or $null -eq $m.AsymExp) { continue }
+        $h = [string]$p[1]
+        if (-not $by.ContainsKey($h)) { $by[$h] = New-Object System.Collections.Generic.List[object] }
+        $by[$h].Add(@{ C = [int]$p[0]; E = [double]$m.AsymDev; M = $m })
+    }
+    $n = 0
+    foreach ($h in @($by.Keys)) {
+        $ln = Get-WriteHeadLine $by[$h].ToArray() ([int]$script:AsymTrendBlock)
+        if (-not $ln) { continue }
+        foreach ($q in $by[$h]) { $q.M.AsymJudge = [math]::Max(0.0, [double]$ln.A + [double]$ln.B * [int]$q.C); $q.M.Score = Get-TrackScore $q.M; $n++ }
+    }
+    return $n
 }
 
 function Set-TargetMeasureExpected($plan, $tracks) {
@@ -23028,6 +23067,7 @@ function Set-TargetMeasureExpected($plan, $tracks) {
         Set-TrackAsymExpected $m ([double]$ex[[math]::Min([int]$p[0], $ex.Count - 1)]) ([double]$plan.Gain[$h])
         if ($null -ne $m.AsymExp) { $m.AsymHead = "$h"; $n++ }
     }
+    if ($n -gt 0) { [void](Set-AsymHeadTrend $tracks) }   # 12.13 : score sur la tendance de chaque tete
     return $n
 }
 
@@ -23118,7 +23158,7 @@ function Get-AsymSummary($ms) {
     foreach ($m in $ok) { if ($null -ne $m.AsymExp) { $ex.Add($m) } }
     if ($ex.Count -gt 0) {
         $s.NExp = $ex.Count; $s.In = 0; $dev = 0.0
-        foreach ($m in $ok) { $dev += $(if ($null -ne $m.AsymDev) { [double]$m.AsymDev } else { [double]$m.Asym }) }
+        foreach ($m in $ok) { $dev += $(if ($null -ne $m.AsymJudge) { [double]$m.AsymJudge } elseif ($null -ne $m.AsymDev) { [double]$m.AsymDev } else { [double]$m.Asym }) }   # 12.13 : comme Get-TrackScore
         foreach ($m in $ex) { if ((Get-AlLevel 'asym' ([double]$m.AsymDev)) -lt 1) { $s.In++ } }
         $s.ExpMed = [double](Get-Median @($ex | ForEach-Object { [double]$_.AsymExp }))
         $s.MeasMed = [double](Get-Median @($ex | ForEach-Object { [double]$_.AsymExp + [double]$_.AsymGap }))
@@ -23160,7 +23200,7 @@ function Get-AsymSummaryText($s, [switch]$Always, $For = $null) {
             'near'  { (T "Asymétrie proche de l'attendu pour une écriture destinée au lecteur cible {0} (médiane attendue {1}, mesurée {2} ; relu par le lecteur {3}).") }
             default { (T "Asymétrie éloignée de l'attendu pour une écriture destinée au lecteur cible {0} (médiane attendue {1}, mesurée {2} ; relu par le lecteur {3}).") }
         }
-        return (($head -f "$($For.Target)", (Format-UiNum ([double]$s.ExpMed) $sg), (Format-UiNum ([double]$s.MeasMed) $sg), "$($For.Src)") + ' ' + ((T "L'écart à l'attendu compte pour {0} point(s) du score moyen, au lieu de {1} pour l'asymétrie mesurée, et ne change pas l'état des pistes. La lecture par le lecteur {2} n'est pas prédite.") -f "$($s.DevPoints)", "$($s.Points)", "$($For.Target)"))
+        return (($head -f "$($For.Target)", (Format-UiNum ([double]$s.ExpMed) $sg), (Format-UiNum ([double]$s.MeasMed) $sg), "$($For.Src)") + ' ' + ((T "L'écart à l'attendu compte pour {0} point(s) du score moyen, au lieu de {1} pour l'asymétrie mesurée, et ne change pas l'état des pistes. Attendue et mesurée sont des valeurs du lecteur {3} : pour le lecteur {2}, c'est leur écart qui compte, et sa lecture n'est pas mesurée.") -f "$($s.DevPoints)", "$($s.Points)", "$($For.Target)", "$($For.Src)"))
     }
     $med = Format-UiNum ([double]$s.Med) '0.000'
     if ($s.Kind -eq '+') { return ((T "Asymétrie positive sur {0} piste(s) sur {1} (médiane {2}) : les intervalles longs sont relus trop longs, comme après une écriture au-dessus du niveau de précompensation qui centre les intervalles pour ce lecteur. Elle compte pour {3} point(s) du score moyen et ne change pas l'état des pistes.") -f "$($s.Pos)", "$($s.N)", $med, "$($s.Points)") }
@@ -23179,18 +23219,20 @@ function Get-AsymExpLine($s, $For, [switch]$Short, [switch]$Compact) {
     # corrigees, Show-WriteCheckTable, 170)
     if ($null -eq $s -or -not $For -or [int]$s.N -le 0 -or [int]$s.NExp -le 0) { return '' }
     $sg = '+0.000;-0.000;0.000'
-    $e = Format-UiNum ([double]$s.ExpMed) $sg; $me = Format-UiNum ([double]$s.MeasMed) $sg
+    # 12.13 : la carte donne l ecart (mesuree - attendue), ce qui vaut pour le lecteur cible ; attendue et mesuree, valeurs
+    # du lecteur qui a relu, restent dans la phrase du resume (Get-AsymSummaryText) et dans le tableau
+    $gp = Format-UiNum ([double]$s.GapMed) $sg
     $head = if ($Short -or $Compact) {
         switch ([string]$s.Judge) {
-            'ok'    { (T "Asymétrie conforme à l'attendu (attendue {0}, mesurée {1})") -f $e, $me }
-            'near'  { (T "Asymétrie proche de l'attendu (attendue {0}, mesurée {1})") -f $e, $me }
-            default { (T "Asymétrie éloignée de l'attendu (attendue {0}, mesurée {1})") -f $e, $me }
+            'ok'    { (T "Asymétrie conforme à l'attendu (écart {0})") -f $gp }
+            'near'  { (T "Asymétrie proche de l'attendu (écart {0})") -f $gp }
+            default { (T "Asymétrie éloignée de l'attendu (écart {0})") -f $gp }
         }
     } else {
         switch ([string]$s.Judge) {
-            'ok'    { (T "Lecteur cible {0} : asymétrie conforme à l'attendu (attendue {1}, mesurée {2})") -f "$($For.Target)", $e, $me }
-            'near'  { (T "Lecteur cible {0} : asymétrie proche de l'attendu (attendue {1}, mesurée {2})") -f "$($For.Target)", $e, $me }
-            default { (T "Lecteur cible {0} : asymétrie éloignée de l'attendu (attendue {1}, mesurée {2})") -f "$($For.Target)", $e, $me }
+            'ok'    { (T "Lecteur cible {0} : asymétrie conforme à l'attendu (écart {1})") -f "$($For.Target)", $gp }
+            'near'  { (T "Lecteur cible {0} : asymétrie proche de l'attendu (écart {1})") -f "$($For.Target)", $gp }
+            default { (T "Lecteur cible {0} : asymétrie éloignée de l'attendu (écart {1})") -f "$($For.Target)", $gp }
         }
     }
     if ([string]$s.Judge -eq 'ok') { return $head }

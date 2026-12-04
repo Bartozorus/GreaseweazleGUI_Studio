@@ -579,6 +579,8 @@ function Get-WrResult($run) {
             if ($r.Kind -eq 'redo' -and $ok -gt 0 -and $ok -lt $n -and -not $chk.GwError) { $r.Advice += "`n" + ((T 'Les {0} autres pistes sont saines : la disquette peut servir à un essai, pas à une copie de conservation.') -f "$ok") }
             $r.Primary = @{ Text = (T 'RÉESSAYER, AUTRE DISQUETTE'); Act = 'again' }
         }
+        # 12.13 : ecriture pour un lecteur cible : la qualite affichee est celle relue par le lecteur qui a ecrit
+        if ($run.Target -and $null -ne $chk.Score) { $r.Advice += "`n" + ((T "Qualité relue par le lecteur {0} et jugée pour le lecteur {1}, dont la lecture n'est pas mesurée.") -f "$who", (Get-DriveLabel ([string]$run.Target))) }
         return $r
     }
     $wp = $script:WriteProgLast

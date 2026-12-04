@@ -206,6 +206,11 @@ $script:AsymSignPct = 80
 # (facteur par defaut, par la marge, mesure d avant la rc6) : mediane des pentes du lecteur qui ecrit sur les essais
 # (cinq mesures, hors depot), soit p = 0,85 ; 1,8 au plus (a 1,9, un des trois essais redevient « eloignee »)
 $script:AsymExpGainFallback = 1.7
+# 12.13 : ecart a l attendu compte par le score : tendance de la tete (Set-AsymHeadTrend, 190), droite robuste de l ecart
+# juge de ses pistes sur les medianes par blocs de AsymTrendBlock cylindres. Sur 15 ecritures pour un lecteur cible au
+# facteur mesure, relues par lui, l erreur sur le score de la pire piste passe de 27 a 12 points en moyenne (65 a 38
+# au pire) : l ecart propre a une piste ou a une zone, vu par le lecteur qui a ecrit, ne se retrouve pas a sa lecture
+$script:AsymTrendBlock = 10
 $script:AsymExpOkTol = 0.005
 $script:AsymExpNearTol = 0.02
 $script:AsymExpInPct = 80

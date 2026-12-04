@@ -1438,6 +1438,7 @@ function Show-WriteCheckTable($rep) {
     # 12.11 rc7 (R16) : gain de la tete de chaque piste (Get-RepAsymGain : 2 x pente mesuree sur l image, sinon le repli)
     if ($rep.AsymExcess) {
         foreach ($k in $keys) { $e = Get-RepAsymExcess $rep $k; if ($null -ne $e) { Set-TrackAsymExpected $rep.State[$k] $e (Get-RepAsymGain $rep $k); if ($rep.State[$k] -and $null -ne $rep.State[$k].AsymExp) { $rep.State[$k].AsymHead = [string](@($k -split '\.')[1]) } } }
+        [void](Set-AsymHeadTrend $rep.State)   # 12.13 : score sur la tendance de l ecart de chaque tete (190)
         $asymFor = @{ Target = [string]$rep.Target; Src = [string]$rep.TargetSrc }
     }
     $last = @{}; $total = 0.0; $count = 0; $nBad = 0; $scItems = @(); $scAll = @()   # 12.12 : scores des pistes lisibles (Get-ScoreVerdict, 190)

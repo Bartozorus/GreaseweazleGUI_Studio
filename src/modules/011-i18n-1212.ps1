@@ -469,3 +469,5 @@ $script:I18n["{0}Facteur non mesuré ({1}) : facteur repris de l'autre tête ({2
 $script:I18n['k {0} repris de la tête {1}, mesurée sur cette disquette'] = 'k {0} taken from head {1}, measured on this disk'
 $script:I18n["tête {0} : facteur de la disquette repris de l'autre tête, pas mesuré sur cette tête"] = 'head {0}: disk factor taken from the other head, not measured on this head'
 $script:I18n["{0}Pente de l'asymétrie de cette disquette ({1} × 2/cellule) gardée pour le contrôle de l'écriture qui suit : asymétrie attendue calculée avec elle."] = '{0}Asymmetry slope of this disk ({1} × 2/cell) kept for the check of the write that follows: expected asymmetry computed with it.'
+# 12.13 : ecran de fin d une ecriture pour un lecteur cible
+$script:I18n["Qualité relue par le lecteur {0} et jugée pour le lecteur {1}, dont la lecture n'est pas mesurée."] = 'Quality as read back by drive {0} and judged for drive {1}, whose own reading is not measured.'

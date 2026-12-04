@@ -132,6 +132,10 @@ $r1['cases'] = ((@($ro.Tiles | ForEach-Object { "$($_.Cap)=$($_.Val)" }) -join '
 $r1['texte'] = ($ro.Text -ceq '« Jeu », disque 1 sur 3, écrit par le lecteur L-A. Contrôle : 160/160 pistes saines.')
 $rt = Get-WrResult (New-PeRun $sel1 '0')
 $r1['lecteur cible'] = ($rt.Text -clike '« Jeu », disque 1 sur 3, écrit par le lecteur L-A pour le lecteur L-0.*' -and $rt.Advice -clike 'La disquette est prête pour le lecteur L-0.*')
+# 12.13 : ecriture pour un lecteur cible : la qualite affichee est celle relue par le lecteur qui a ecrit ; sans lecteur
+# cible ou sans qualite mesuree : rien
+$peNs = New-PeCheck 0; $peNs.Score = $null; $script:LastCheck = $peNs; $rtn = Get-WrResult (New-PeRun $sel1 '0'); $script:LastCheck = New-PeCheck 0
+$r1['lecteur cible : qualite relue par le lecteur qui a ecrit'] = ($rt.Advice.EndsWith("`nQualité relue par le lecteur L-A et jugée pour le lecteur L-0, dont la lecture n'est pas mesurée.") -and $ro.Advice -notlike '*jugée pour le lecteur*' -and $rtn.Advice -notlike '*jugée pour le lecteur*')
 $sel3 = @{ Path = 'x.adf'; Source = 'x.adf'; Title = 'Jeu'; DiskNo = 2; DiskTot = 3; Rec = $gA.Recs[1]; Game = $gA }
 $r3 = Get-WrResult (New-PeRun $sel3)
 $r1['dernier disque du jeu : une autre disquette'] = ($r3.Primary.Act -ceq 'again' -and $r3.Primary.Text -ceq 'ÉCRIRE UNE AUTRE DISQUETTE' -and $null -eq $r3.Next)

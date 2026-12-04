@@ -389,7 +389,7 @@ $script:I18n['sans vérification gw (image flux écrite telle quelle)'] = 'no gw
 $script:I18n["Asymétrie conforme à l'attendu pour une écriture destinée au lecteur cible {0} (médiane attendue {1}, mesurée {2} ; relu par le lecteur {3})."] = 'Asymmetry as expected for a write intended for target drive {0} (median expected {1}, measured {2}; read back by drive {3}).'
 $script:I18n["Asymétrie proche de l'attendu pour une écriture destinée au lecteur cible {0} (médiane attendue {1}, mesurée {2} ; relu par le lecteur {3})."] = 'Asymmetry close to the expected one for a write intended for target drive {0} (median expected {1}, measured {2}; read back by drive {3}).'
 $script:I18n["Asymétrie éloignée de l'attendu pour une écriture destinée au lecteur cible {0} (médiane attendue {1}, mesurée {2} ; relu par le lecteur {3})."] = 'Asymmetry far from the expected one for a write intended for target drive {0} (median expected {1}, measured {2}; read back by drive {3}).'
-$script:I18n["L'écart à l'attendu compte pour {0} point(s) du score moyen, au lieu de {1} pour l'asymétrie mesurée, et ne change pas l'état des pistes. La lecture par le lecteur {2} n'est pas prédite."] = 'The deviation from the expected value accounts for {0} point(s) of the mean score, instead of {1} for the measured asymmetry, and does not change the track status. Reading by drive {2} is not predicted.'
+$script:I18n["L'écart à l'attendu compte pour {0} point(s) du score moyen, au lieu de {1} pour l'asymétrie mesurée, et ne change pas l'état des pistes. Attendue et mesurée sont des valeurs du lecteur {3} : pour le lecteur {2}, c'est leur écart qui compte, et sa lecture n'est pas mesurée."] = 'The deviation from the expected value accounts for {0} point(s) of the mean score, instead of {1} for the measured asymmetry, and does not change the track status. Expected and measured are values of drive {3}: for drive {2}, what matters is their gap, and its reading is not measured.'
 # R10 : infobulle du tableau (Update-QualityTip, 190), derniere ligne ; colonnes ajoutees a l export (Get-AlignTableExport)
 $script:I18n["Contrôle d'une écriture pour un lecteur cible avec le facteur par cylindre : la case « Asym. » garde la valeur mesurée ; sa couleur et le score jugent l'écart à l'asymétrie attendue pour le lecteur qui relit."] = 'Check of a write for a target drive with the per-cylinder factor: the "Asym." cell keeps the measured value; its colour and the score judge the deviation from the asymmetry expected for the drive that reads back.'
 $script:I18n['Asym. attendue'] = 'Expected asym.'
@@ -553,12 +553,12 @@ $script:I18n["Mesure de la disquette sur l'image terminée en {0} : écriture de
 $script:I18n["Facteurs mesurés sur l'image avant la 12.11 : le facteur se règle désormais par l'asymétrie de lecture, ils ne sont plus appliqués. Refaites une mesure sur l'image pour chaque marque."] = 'Factors measured on the image before 12.11: the factor is now set from the read asymmetry; they are no longer applied. Measure again on the image for each brand.'
 
 # --- rc6 : asymetrie attendue d une ecriture pour un lecteur cible dans l onglet Qualite (190, 195, 170, R14) ----------------
-$script:I18n["Lecteur cible {0} : asymétrie conforme à l'attendu (attendue {1}, mesurée {2})"] = 'Target drive {0}: asymmetry as expected (expected {1}, measured {2})'
-$script:I18n["Lecteur cible {0} : asymétrie proche de l'attendu (attendue {1}, mesurée {2})"] = 'Target drive {0}: asymmetry close to the expected one (expected {1}, measured {2})'
-$script:I18n["Lecteur cible {0} : asymétrie éloignée de l'attendu (attendue {1}, mesurée {2})"] = 'Target drive {0}: asymmetry far from the expected one (expected {1}, measured {2})'
-$script:I18n["Asymétrie conforme à l'attendu (attendue {0}, mesurée {1})"] = 'Asymmetry as expected (expected {0}, measured {1})'
-$script:I18n["Asymétrie proche de l'attendu (attendue {0}, mesurée {1})"] = 'Asymmetry close to the expected one (expected {0}, measured {1})'
-$script:I18n["Asymétrie éloignée de l'attendu (attendue {0}, mesurée {1})"] = 'Asymmetry far from the expected one (expected {0}, measured {1})'
+$script:I18n["Lecteur cible {0} : asymétrie conforme à l'attendu (écart {1})"] = 'Target drive {0}: asymmetry as expected (gap {1})'
+$script:I18n["Lecteur cible {0} : asymétrie proche de l'attendu (écart {1})"] = 'Target drive {0}: asymmetry close to the expected one (gap {1})'
+$script:I18n["Lecteur cible {0} : asymétrie éloignée de l'attendu (écart {1})"] = 'Target drive {0}: asymmetry far from the expected one (gap {1})'
+$script:I18n["Asymétrie conforme à l'attendu (écart {0})"] = 'Asymmetry as expected (gap {0})'
+$script:I18n["Asymétrie proche de l'attendu (écart {0})"] = 'Asymmetry close to the expected one (gap {0})'
+$script:I18n["Asymétrie éloignée de l'attendu (écart {0})"] = 'Asymmetry far from the expected one (gap {0})'
 $script:I18n["disquette sous-compensée d'environ {0} ns"] = 'disk under-compensated by about {0} ns'
 $script:I18n["disquette sur-compensée d'environ {0} ns"] = 'disk over-compensated by about {0} ns'
 $script:I18n["disquette sous-compensée pour le lecteur cible d'environ {0} ns"] = 'disk under-compensated for the target drive by about {0} ns'

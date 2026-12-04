@@ -120,8 +120,8 @@ $kNear = "Asymétrie proche de l'attendu pour une écriture destinée au lecteur
 $eNear = 'Asymmetry close to the expected one for a write intended for target drive {0} (median expected {1}, measured {2}; read back by drive {3}).'
 $kOff = "Asymétrie éloignée de l'attendu pour une écriture destinée au lecteur cible {0} (médiane attendue {1}, mesurée {2} ; relu par le lecteur {3})."
 $eOff = 'Asymmetry far from the expected one for a write intended for target drive {0} (median expected {1}, measured {2}; read back by drive {3}).'
-$kTail = "L'écart à l'attendu compte pour {0} point(s) du score moyen, au lieu de {1} pour l'asymétrie mesurée, et ne change pas l'état des pistes. La lecture par le lecteur {2} n'est pas prédite."
-$eTail = 'The deviation from the expected value accounts for {0} point(s) of the mean score, instead of {1} for the measured asymmetry, and does not change the track status. Reading by drive {2} is not predicted.'
+$kTail = "L'écart à l'attendu compte pour {0} point(s) du score moyen, au lieu de {1} pour l'asymétrie mesurée, et ne change pas l'état des pistes. Attendue et mesurée sont des valeurs du lecteur {3} : pour le lecteur {2}, c'est leur écart qui compte, et sa lecture n'est pas mesurée."
+$eTail = 'The deviation from the expected value accounts for {0} point(s) of the mean score, instead of {1} for the measured asymmetry, and does not change the track status. Expected and measured are values of drive {3}: for drive {2}, what matters is their gap, and its reading is not measured.'
 $kTgt = "Contrôle d'une écriture pour un lecteur cible avec le facteur par cylindre : la case « Asym. » garde la valeur mesurée ; sa couleur et le score jugent l'écart à l'asymétrie attendue pour le lecteur qui relit."
 $eTgt = 'Check of a write for a target drive with the per-cylinder factor: the "Asym." cell keeps the measured value; its colour and the score judge the deviation from the asymmetry expected for the drive that reads back.'
 # Cles de la correction retiree (018 jusqu a la 12.10)
@@ -141,14 +141,14 @@ $fnCommon = @{
 # 12.11 rc4 (R10) : Get-AsymExpected et Set-TrackAsymExpected ; New-AlignLastInfo (12.11 rc3) vient ici : rangee avec les
 # fonctions communes, elle empechait de charger la source de la 12.10, qui ne l a pas (cas Q, -Before)
 $fnNew = @('Get-AsymSign', 'Format-AsymCell', 'Get-AsymSummary', 'Get-AsymSummaryText', 'Get-AsymExpected', 'Set-TrackAsymExpected', 'New-AlignLastInfo',
-           'Get-AsymExpLine', 'Set-AlExpColumns', 'Add-AlExpCells',   # 12.11 rc6 (R14) : les trois dernieres
+           'Get-AsymExpLine', 'Set-AsymHeadTrend', 'Set-AlExpColumns', 'Add-AlExpCells',   # 12.11 rc6 (R14) : les trois dernieres
            'Get-AsymExpGain',                                          # 12.11 rc7 (R16)
            'Set-TargetMeasureExpected', 'Get-TargetMeasureWarn',       # 12.12 rc12 : mesure jugee pour le lecteur cible
            'Get-ScoreVerdict', 'Get-ScoreWorstLabel', 'Get-ScoreCountText')   # 12.12 finale : verdict sur la pire piste
 $fnOld = @('Get-AsymRefTable', 'Get-AsymRefs', 'Set-TrackAsymRef')
 $asgCommon = @('$script:HealthErrOk', '$script:JitterStdOk', '$script:JitterStdWatch', '$script:ScpStructMax')
 # 12.11 rc7 (R16) : AsymExpGain (2) remplace par AsymExpGainFallback (1,7) ; constantes de la correction par zones
-$asgNew = @('$script:ScoreAsymK', '$script:AsymSignPct', '$script:AsymExpGainFallback', '$script:AsymExpOkTol', '$script:AsymExpNearTol', '$script:AsymExpInPct', '$script:QualCardLine3H', '$script:QualCardRoom',   # 12.11 rc4 (R10) : les quatre dernieres
+$asgNew = @('$script:ScoreAsymK', '$script:AsymSignPct', '$script:AsymExpGainFallback', '$script:AsymTrendBlock', '$script:AsymExpOkTol', '$script:AsymExpNearTol', '$script:AsymExpInPct', '$script:QualCardLine3H', '$script:QualCardRoom',   # 12.11 rc4 (R10) : les quatre dernieres
             '$script:WriteZoneHalfWin', '$script:WriteZoneMinNs', '$script:WriteZoneGap', '$script:WriteZoneMinCyl', '$script:WriteZoneMinTracks', '$script:WriteZoneF', '$script:WriteZoneCapNs', '$script:WriteZoneAccept',
             '$script:WriteZoneHeadPct',   # 12.11 (version finale) : conseil des zones qui couvrent presque toute une tete
             '$script:WriteHeadMinNs', '$script:WriteHeadF', '$script:WriteHeadBlock', '$script:WriteHeadCapNs', '$script:WriteHeadRespMin', '$script:WriteHeadMoreNs', '$script:WriteHeadMaxMult')   # 12.13 : correction d une tete entiere (serie TE)
@@ -575,18 +575,18 @@ $x3e = ((Test-NearX $sHead.GapMed 0.017) -and $sHead.Judge -ceq 'off' -and (Test
         $sHeadIn63.In -eq 143 -and (Test-NearX $sHeadIn63.GapMed 0.004) -and $sHeadIn63.Judge -ceq 'near' -and $sHeadIn64.In -eq 144 -and $sHeadIn64.Judge -ceq 'ok' -and $sHeadOk.Judge -ceq 'ok' -and $sHeadOne.Judge -ceq 'off' -and $sHead.NExp -eq 160)
 Chk 'X3' ($x3a -and $x3b -and $x3c -and $x3d -and $x3e) "jugement tete par tete, le moins bon garde : une tete a +0,004 et l autre a +0,030 (ecart median de l ensemble 0,017) : « $($sHead.Judge) » ; une tete a 0 et l autre a +0,008 (ensemble 0,004) : « $($sHeadNear.Judge) » ; une tete a 63 puis 64 pistes vertes sur 80 (ensemble 143 et 144 sur 160) : « $($sHeadIn63.Judge) » puis « $($sHeadIn64.Judge) » ; deux tetes conformes : « $($sHeadOk.Judge) » ; une seule tete ecrite : « $($sHeadOne.Judge) » ($x3e) ; 160 pistes a +0,004 de l attendue : « $($sOk.Judge) », $($sOk.DevPoints) point(s) sur l ecart au lieu de $($sOk.Points) ($x3a) ; ecart median 0,0049 / 0,0051 / 0,0199 / 0,0201 / -0,025 : $($sOkEdge.Judge) / $($sNearLo.Judge) / $($sNearHi.Judge) / $($sOffHi.Judge) / $($sOffLo.Judge) ($x3b) ; meme ecart median, 127 puis 128 pistes sur 160 dans la classe verte : $($sIn127.Judge) puis $($sIn128.Judge) ($x3c) ; sans asymetrie attendue : jugement vide, resume de toujours ; 100 pistes sur 160 avec : part du score $($sPart.DevPoints) ($x3d)"
 $tOk = Get-AsymSummaryText $sOk -For $forX; $tNear = Get-AsymSummaryText $sNearLo -For $forX; $tOff = Get-AsymSummaryText $sOffLo -For $forX; $tNg = Get-AsymSummaryText $sNg -For $forX -Always
-$expOk = ($kOk -f 'Atelier 2', '+0,030', '+0,034', 'Banc 1') + ' ' + ($kTail -f '8', '68', 'Atelier 2')
-$expNear = ($kNear -f 'Atelier 2', '+0,030', '+0,035', 'Banc 1') + ' ' + ($kTail -f '10', '70', 'Atelier 2')
-$expOff = ($kOff -f 'Atelier 2', '+0,035', '+0,010', 'Banc 1') + ' ' + ($kTail -f '50', '20', 'Atelier 2')
-$expNg = ($kNear -f 'Atelier 2', '-0,010', '-0,022', 'Banc 1') + ' ' + ($kTail -f '24', '44', 'Atelier 2')
+$expOk = ($kOk -f 'Atelier 2', '+0,030', '+0,034', 'Banc 1') + ' ' + ($kTail -f '8', '68', 'Atelier 2', 'Banc 1')
+$expNear = ($kNear -f 'Atelier 2', '+0,030', '+0,035', 'Banc 1') + ' ' + ($kTail -f '10', '70', 'Atelier 2', 'Banc 1')
+$expOff = ($kOff -f 'Atelier 2', '+0,035', '+0,010', 'Banc 1') + ' ' + ($kTail -f '50', '20', 'Atelier 2', 'Banc 1')
+$expNg = ($kNear -f 'Atelier 2', '-0,010', '-0,022', 'Banc 1') + ' ' + ($kTail -f '24', '44', 'Atelier 2', 'Banc 1')
 $script:Lang = 'en'
 $tOkE = Get-AsymSummaryText $sOk -For $forX; $tNearE = Get-AsymSummaryText $sNearLo -For $forX; $tOffE = Get-AsymSummaryText $sOffLo -For $forX
 $script:Lang = 'fr'
 $x4a = ($tOk -ceq $expOk -and $tNear -ceq $expNear -and $tOff -ceq $expOff -and $tNg -ceq $expNg)
-$x4b = ($tOkE -ceq (($eOk -f 'Atelier 2', '+0.030', '+0.034', 'Banc 1') + ' ' + ($eTail -f '8', '68', 'Atelier 2')) -and $tNearE -ceq (($eNear -f 'Atelier 2', '+0.030', '+0.035', 'Banc 1') + ' ' + ($eTail -f '10', '70', 'Atelier 2')) -and $tOffE -ceq (($eOff -f 'Atelier 2', '+0.035', '+0.010', 'Banc 1') + ' ' + ($eTail -f '50', '20', 'Atelier 2')))
+$x4b = ($tOkE -ceq (($eOk -f 'Atelier 2', '+0.030', '+0.034', 'Banc 1') + ' ' + ($eTail -f '8', '68', 'Atelier 2', 'Banc 1')) -and $tNearE -ceq (($eNear -f 'Atelier 2', '+0.030', '+0.035', 'Banc 1') + ' ' + ($eTail -f '10', '70', 'Atelier 2', 'Banc 1')) -and $tOffE -ceq (($eOff -f 'Atelier 2', '+0.035', '+0.010', 'Banc 1') + ' ' + ($eTail -f '50', '20', 'Atelier 2', 'Banc 1')))
 $x4c = ((Get-AsymSummaryText $sOk) -ceq ($kPos -f '160', '160', '0,034', '68') -and (Get-AsymSummaryText $sPlain -For $forX) -ceq ($kPos -f '160', '160', '0,036', '72') -and (Get-AsymSummaryText (Get-AsymSummary @()) -For $forX) -ceq '')
-$x4d = (@($tOk, $tNear, $tOff) | Where-Object { $_ -notlike "*La lecture par le lecteur Atelier 2 n'est pas prédite." -or $_ -notlike '*relu par le lecteur Banc 1*' }).Count -eq 0
-Chk 'X4' ($x4a -and $x4b -and $x4c -and $x4d) "phrases du jugement, lecteur cible et lecteur qui relit nommes, medianes signees : $(Get-Short $tOk 150) ($x4a) ; en anglais ($x4b) ; sans lecteur cible ou sans asymetrie attendue : phrases de toujours ($x4c) ; chacune dit que la lecture par le lecteur cible n est pas predite ($x4d)"
+$x4d = (@($tOk, $tNear, $tOff) | Where-Object { $_ -notlike "*pour le lecteur Atelier 2, c'est leur écart qui compte, et sa lecture n'est pas mesurée." -or $_ -notlike '*relu par le lecteur Banc 1*' }).Count -eq 0
+Chk 'X4' ($x4a -and $x4b -and $x4c -and $x4d) "phrases du jugement, lecteur cible et lecteur qui relit nommes, medianes signees : $(Get-Short $tOk 150) ($x4a) ; en anglais ($x4b) ; sans lecteur cible ou sans asymetrie attendue : phrases de toujours ($x4c) ; chacune dit que la lecture par le lecteur cible n est pas mesuree ($x4d)"
 function New-StateX {
     # Dix pistes lisibles (cinq cylindres, deux tetes) et une absente ; metriques neuves a chaque appel
     $st = @{}
@@ -607,7 +607,7 @@ Reset-State
 $repX = New-CheckRepX @{ 0 = [int[]]@(30, 30, 30, 30, 30, 30); 1 = [int[]]@(40, 40) }
 $null = Show-WriteCheckTable $repX
 $resX = $script:LastRes; $logX = @($script:RLog); $lastX = $script:AlignLast; $cellsX = @(Get-CellsX)
-$expX5 = ($kOk -f 'Atelier 2', '+0,035', '+0,039', 'Banc 1') + ' ' + ($kTail -f '8', '78', 'Atelier 2')
+$expX5 = ($kOk -f 'Atelier 2', '+0,035', '+0,039', 'Banc 1') + ' ' + ($kTail -f '8', '78', 'Atelier 2', 'Banc 1')
 $wantCells = @(foreach ($c in 0..4) { "$c.0=+0,034/65/0"; "$c.1=+0,044/65/0" }) + @('5.0=-/-/-1')
 $x5a = (($cellsX -join ' ') -ceq ($wantCells -join ' '))
 # 12.12 finale (adapte a dessein) : le score moyen est dans Res.Avg, Res.Score est celui de la pire piste (cas V)
@@ -629,7 +629,7 @@ $repH = New-CheckRepX @{ 0 = [int[]]@(30); 1 = [int[]]@(20) }
 $null = Show-WriteCheckTable $repH
 $resH = $script:LastRes
 $sumH = Get-AsymSummary @($repH.State.Values)
-$expH = ($kOff -f 'Atelier 2', '+0,025', '+0,039', 'Banc 1') + ' ' + ($kTail -f '28', '78', 'Atelier 2')
+$expH = ($kOff -f 'Atelier 2', '+0,025', '+0,039', 'Banc 1') + ' ' + ($kTail -f '28', '78', 'Atelier 2', 'Banc 1')
 $x5e = ($x5e0 -and (Test-NearX $sumH.GapMed 0.014) -and $sumH.Judge -ceq 'off' -and [string]$resH.AsymText -ceq $expH -and (@($script:RLog) -ccontains "Contrôle après écriture : $expH"))
 Chk 'X5' ($x5a -and $x5b -and $x5c -and $x5d -and $x5e) "tete de chaque piste posee avec l asymetrie attendue, et une tete eloignee de l attendu (exces 30 ns tete 0, 20 ns tete 1 : ecart median de l ensemble 0,014) : phrase « eloignee » au resultat et au journal ($x5e) ; controle d une ecriture pour « Atelier 2 » relue par « Banc 1 », exces memorise (30 ns tete 0, 40 ns tete 1) : cases a la valeur mesuree et vertes, score 65 par piste ($x5a) ; score moyen $($resX.Score), phrase « conforme » au resultat et au journal, lecteurs gardes avec le resultat ($x5b) ; derniere mesure au score affiche, asymetrie mesuree et etat gardes, cylindre au-dela du tableau : derniere valeur ($x5c) ; meme controle sans cette memoire : score moyen $($resL.Score), cases de la couleur de la valeur mesuree, phrase de toujours ($x5d)"
 # Export du controle : tableau et resultat de X5 (avec exces memorise), puis sans
@@ -643,7 +643,7 @@ $script:Lang = 'en'; $xXe = Get-AlignTableExport; $hmXe = Get-HeadMap $xXe; $scr
 $r00 = Get-RowX $xX '0.0'; $r01 = Get-RowX $xX '0.1'; $r50 = Get-RowX $xX '5.0'
 $x6a = (@($xX.Cols).Count -eq 14 -and [string]$xX.Cols[11] -ceq 'Cellule ns' -and [string]$xX.Cols[12] -ceq 'Asym. attendue' -and [string]$xX.Cols[13] -ceq "Écart à l'attendu" -and @($xX.Rows | Where-Object { @($_).Count -ne 14 }).Count -eq 0 -and @($xX.Rows).Count -eq 11)
 $x6b = ((@($r00[6], $r00[8], $r00[9], $r00[10], $r00[11], $r00[12], $r00[13]) -join ' ') -ceq '65 0,034 +0,016 +0,018 2000 +0,030 +0,004' -and (@($r01[8], $r01[12], $r01[13]) -join ' ') -ceq '0,044 +0,040 +0,004' -and (@($r50[12], $r50[13]) -join ' ') -ceq '- -')
-$x6c = ($hmX['Asymétrie'] -ceq $expX5 -and [string]$xXe.Cols[12] -ceq 'Expected asym.' -and [string]$xXe.Cols[13] -ceq 'Deviation from expected' -and $hmXe['Asymmetry'] -ceq (($eOk -f 'Atelier 2', '+0.035', '+0.039', 'Banc 1') + ' ' + ($eTail -f '8', '78', 'Atelier 2')))
+$x6c = ($hmX['Asymétrie'] -ceq $expX5 -and [string]$xXe.Cols[12] -ceq 'Expected asym.' -and [string]$xXe.Cols[13] -ceq 'Deviation from expected' -and $hmXe['Asymmetry'] -ceq (($eOk -f 'Atelier 2', '+0.035', '+0.039', 'Banc 1') + ' ' + ($eTail -f '8', '78', 'Atelier 2', 'Banc 1')))
 Reset-State
 $null = Show-WriteCheckTable (New-CheckRepX $null)
 Set-CheckViewX $script:LastRes
@@ -725,16 +725,16 @@ $y1b = ((Test-NearX $repF.State['0.0'].AsymGain 1.7) -and (Test-NearX $repF.Stat
 $y1 = ((Test-NearX $sumH.GapNs 14.0) -and (Test-NearX (Get-AsymSummary @($repX.State.Values)).GapNs 4.0) -and -not $sumX.ContainsKey('GapNs') -and $y1b)
 Chk 'Y1' $y1 "ecart median a l attendu en ns, ecart x cellule / g de chaque piste : gain 2 : $($sumH.GapNs) ns (14 attendu) ; sans gain memorise, repli 1,7 : $(([double]$sumF.GapNs).ToString('0.0', $inv)) ns (-14,1 attendu) ; gains 1,6 et 1,8 par tete : $(([double]$sumG.GapNs).ToString('0.0', $inv)) ns (+15,7 attendu) ($y1b) ; sans asymetrie attendue : aucun"
 # Y2 : ligne de la carte (vraie Show-WriteCheckTable puis Get-AsymExpLine) : jugement, medianes signees, sens et taille
-$wOk = "Lecteur cible Atelier 2 : asymétrie conforme à l'attendu (attendue +0,035, mesurée +0,039)"
-$wOff = "Lecteur cible Atelier 2 : asymétrie éloignée de l'attendu (attendue +0,025, mesurée +0,039) ; disquette sur-compensée d'environ 14 ns"
-$wOffS = "Asymétrie éloignée de l'attendu (attendue +0,025, mesurée +0,039) ; disquette sur-compensée pour le lecteur cible d'environ 14 ns"
-$wU = "Lecteur cible Atelier 2 : asymétrie éloignée de l'attendu (attendue +0,060, mesurée +0,039) ; disquette sous-compensée d'environ 21 ns"
-$sNearY = @{ N = 10; NExp = 10; Judge = 'near'; ExpMed = 0.051; MeasMed = 0.040; GapNs = -0.3 }
-$y2a = ([string]$resX.AsymLine -ceq $wOk -and [string]$resX.AsymJudge -ceq 'ok' -and [string]$resX.AsymLineShort -ceq "Asymétrie conforme à l'attendu (attendue +0,035, mesurée +0,039)" -and [string]$resH.AsymLine -ceq $wOff -and [string]$resH.AsymLineShort -ceq $wOffS -and [string]$resH.AsymJudge -ceq 'off' -and [string]$resU.AsymLine -ceq $wU)
-$y2b = ((Get-AsymExpLine $sNearY $forX) -ceq "Lecteur cible Atelier 2 : asymétrie proche de l'attendu (attendue +0,051, mesurée +0,040) ; disquette sous-compensée d'environ 1 ns" -and (Get-AsymExpLine $sNearY $forX -Compact) -ceq "Asymétrie proche de l'attendu (attendue +0,051, mesurée +0,040) ; disquette sous-compensée d'environ 1 ns" -and (Get-AsymExpLine $sNearY $null) -ceq '' -and (Get-AsymExpLine $sumX $forX) -ceq '' -and (Get-AsymExpLine $null $forX) -ceq '')
+$wOk = "Lecteur cible Atelier 2 : asymétrie conforme à l'attendu (écart +0,004)"
+$wOff = "Lecteur cible Atelier 2 : asymétrie éloignée de l'attendu (écart +0,014) ; disquette sur-compensée d'environ 14 ns"
+$wOffS = "Asymétrie éloignée de l'attendu (écart +0,014) ; disquette sur-compensée pour le lecteur cible d'environ 14 ns"
+$wU = "Lecteur cible Atelier 2 : asymétrie éloignée de l'attendu (écart -0,021) ; disquette sous-compensée d'environ 21 ns"
+$sNearY = @{ N = 10; NExp = 10; Judge = 'near'; ExpMed = 0.051; MeasMed = 0.040; GapMed = -0.011; GapNs = -0.3 }
+$y2a = ([string]$resX.AsymLine -ceq $wOk -and [string]$resX.AsymJudge -ceq 'ok' -and [string]$resX.AsymLineShort -ceq "Asymétrie conforme à l'attendu (écart +0,004)" -and [string]$resH.AsymLine -ceq $wOff -and [string]$resH.AsymLineShort -ceq $wOffS -and [string]$resH.AsymJudge -ceq 'off' -and [string]$resU.AsymLine -ceq $wU)
+$y2b = ((Get-AsymExpLine $sNearY $forX) -ceq "Lecteur cible Atelier 2 : asymétrie proche de l'attendu (écart -0,011) ; disquette sous-compensée d'environ 1 ns" -and (Get-AsymExpLine $sNearY $forX -Compact) -ceq "Asymétrie proche de l'attendu (écart -0,011) ; disquette sous-compensée d'environ 1 ns" -and (Get-AsymExpLine $sNearY $null) -ceq '' -and (Get-AsymExpLine $sumX $forX) -ceq '' -and (Get-AsymExpLine $null $forX) -ceq '')
 $y2c = ([string]$resL.AsymLine -ceq '' -and [string]$resL.AsymJudge -ceq '' -and -not $resM.ContainsKey('AsymLine') -and -not (([string]$resX.AsymLine + [string]$resH.AsymLine + $wU) -match 'score|lira|prédit'))
 $script:Lang = 'en'
-$y2d = ((Get-AsymExpLine $sumH $forX) -ceq 'Target drive Atelier 2: asymmetry far from the expected one (expected +0.025, measured +0.039); disk over-compensated by about 14 ns' -and (Get-AsymExpLine $sumH $forX -Short) -ceq 'Asymmetry far from the expected one (expected +0.025, measured +0.039); disk over-compensated for the target drive by about 14 ns' -and (Get-AsymExpLine $sNearY $forX -Short) -ceq 'Asymmetry close to the expected one (expected +0.051, measured +0.040); disk under-compensated for the target drive by about 1 ns' -and (Get-AsymExpLine $sNearY $forX -Compact) -ceq 'Asymmetry close to the expected one (expected +0.051, measured +0.040); disk under-compensated by about 1 ns' -and (Get-AsymExpLine $sumH $forX -Compact -Short) -ceq (Get-AsymExpLine $sumH $forX -Compact))
+$y2d = ((Get-AsymExpLine $sumH $forX) -ceq 'Target drive Atelier 2: asymmetry far from the expected one (gap +0.014); disk over-compensated by about 14 ns' -and (Get-AsymExpLine $sumH $forX -Short) -ceq 'Asymmetry far from the expected one (gap +0.014); disk over-compensated for the target drive by about 14 ns' -and (Get-AsymExpLine $sNearY $forX -Short) -ceq 'Asymmetry close to the expected one (gap -0.011); disk under-compensated for the target drive by about 1 ns' -and (Get-AsymExpLine $sNearY $forX -Compact) -ceq 'Asymmetry close to the expected one (gap -0.011); disk under-compensated by about 1 ns' -and (Get-AsymExpLine $sumH $forX -Compact -Short) -ceq (Get-AsymExpLine $sumH $forX -Compact))
 $script:Lang = 'fr'
 Chk 'Y2' ($y2a -and $y2b -and $y2c -and $y2d) "ligne de la carte : « $wOk » ($y2a) ; « proche », taille au moins 1 ns, sans lecteur cible ou sans asymetrie attendue : rien ($y2b) ; controle sans exces memorise et mesure : aucune ligne, aucune prediction du lecteur cible ($y2c) ; anglais, formes longue et courte ($y2d)"
 # Y3 : colonnes du tableau : en fin de ligne avec un exces memorise, retirees sans lui, par une mesure et a la reinitialisation
@@ -835,12 +835,12 @@ Chk 'Y6' $y6 $y6d
 # Y7 : table I18n : textes du lot dans la section « rc6 » R14 de 019, memes jalons
 $iRc6 = $t019.IndexOf('# --- rc6 : asymetrie attendue'); $badY = @()
 foreach ($p in @(
-    @("Lecteur cible {0} : asymétrie conforme à l'attendu (attendue {1}, mesurée {2})", 'Target drive {0}: asymmetry as expected (expected {1}, measured {2})'),
-    @("Lecteur cible {0} : asymétrie proche de l'attendu (attendue {1}, mesurée {2})", 'Target drive {0}: asymmetry close to the expected one (expected {1}, measured {2})'),
-    @("Lecteur cible {0} : asymétrie éloignée de l'attendu (attendue {1}, mesurée {2})", 'Target drive {0}: asymmetry far from the expected one (expected {1}, measured {2})'),
-    @("Asymétrie conforme à l'attendu (attendue {0}, mesurée {1})", 'Asymmetry as expected (expected {0}, measured {1})'),
-    @("Asymétrie proche de l'attendu (attendue {0}, mesurée {1})", 'Asymmetry close to the expected one (expected {0}, measured {1})'),
-    @("Asymétrie éloignée de l'attendu (attendue {0}, mesurée {1})", 'Asymmetry far from the expected one (expected {0}, measured {1})'),
+    @("Lecteur cible {0} : asymétrie conforme à l'attendu (écart {1})", 'Target drive {0}: asymmetry as expected (gap {1})'),
+    @("Lecteur cible {0} : asymétrie proche de l'attendu (écart {1})", 'Target drive {0}: asymmetry close to the expected one (gap {1})'),
+    @("Lecteur cible {0} : asymétrie éloignée de l'attendu (écart {1})", 'Target drive {0}: asymmetry far from the expected one (gap {1})'),
+    @("Asymétrie conforme à l'attendu (écart {0})", 'Asymmetry as expected (gap {0})'),
+    @("Asymétrie proche de l'attendu (écart {0})", 'Asymmetry close to the expected one (gap {0})'),
+    @("Asymétrie éloignée de l'attendu (écart {0})", 'Asymmetry far from the expected one (gap {0})'),
     @("disquette sous-compensée d'environ {0} ns", 'disk under-compensated by about {0} ns'), @("disquette sur-compensée d'environ {0} ns", 'disk over-compensated by about {0} ns'),
     @("disquette sous-compensée pour le lecteur cible d'environ {0} ns", 'disk under-compensated for the target drive by about {0} ns'),
     @("disquette sur-compensée pour le lecteur cible d'environ {0} ns", 'disk over-compensated for the target drive by about {0} ns'),
@@ -1591,6 +1591,70 @@ $bad11 = @($k11 | Where-Object { -not $script:I18n.ContainsKey($_) -or (@([regex
 $z11['f) textes'] = ($bad11.Count -eq 0 -and -not $script:I18n.ContainsKey("Zone écartée de l'attendu, {0} : écart médian {1} ns avant la correction de {2} ns, {3} piste(s) saine(s) relue(s) après, il en faut {4} : correction reprise, courbe d'origine sur ces cylindres, pistes réécrites à la passe suivante.") -and
     [string]$script:I18n[$k11[1]] -ceq 'Zone away from the expected value, {0}: median gap {1} ns before, {2} ns after the {3} ns correction (read back by drive {4}, over the {5} tracks healthy at both read-backs): correction kept.')
 Chk 'Z11' (@($z11.Keys | Where-Object { -not $z11[$_] }).Count -eq 0) "$(@($z11d.Keys | ForEach-Object { "$_ : $($z11d[$_])" }) -join ' || ') ; ecarts : $(@($z11.Keys | Where-Object { -not $z11[$_] }) -join ', ')"
+
+# ---------------------------------------------------------------- TR : score sur la tendance de l ecart par tete (12.13)
+"--- TR : score d une ecriture pour un lecteur cible juge sur la tendance de l ecart de chaque tete (12.13)"
+# Jeu fictif : cellule de 2 000 ns, exces de 30 ns, gain 2 : attendue 0,030 ; d3 = d4 = 0,015 + e / 2 : ecart juge e
+function New-StateTr([scriptblock]$dev0, [scriptblock]$dev1, [int]$nCyl = 40) {
+    $trSt = @{}
+    foreach ($trC in 0..($nCyl - 1)) {
+        foreach ($trH in 0, 1) {
+            $trE = [double](& $(if ($trH -eq 0) { $dev0 } else { $dev1 }) $trC)
+            $trM = Get-TrackMetrics (New-TrackX (0.015 + $trE / 2) (0.015 + $trE / 2)); Set-TrackAsymExpected $trM 30 2.0; $trSt["$trC.$trH"] = $trM
+        }
+    }
+    return $trSt
+}
+# TR1 : tete 0, ecart 0,010 partout et 0,060 sur le cylindre 17 ; tete 1, ecart 0,004 + 0,0005 x cylindre. Le score de la
+# piste ecartee rejoint celui de sa tete (57 + 2000 x 0,010 = 77 au lieu de 177) ; AsymDev et AsymGap gardes ; la tete 1
+# suit sa droite ; piste sans asymetrie attendue et piste illisible : rien
+$trSt1 = New-StateTr { param($c) if ($c -eq 17) { 0.060 } else { 0.010 } } { param($c) 0.004 + 0.0005 * $c }
+$trPlain = Get-TrackMetrics (New-TrackX 0.016 0.018); $trSt1['40.0'] = $trPlain; $trBad = Get-TrackMetrics @(); $trSt1['41.0'] = $trBad
+$trSc0 = [double]$trSt1['17.0'].Score; $trScPlain = [double]$trPlain.Score
+$trN1 = Set-AsymHeadTrend $trSt1
+$trM17 = $trSt1['17.0']; $trM5 = $trSt1['5.0']; $trH1a = $trSt1['0.1']; $trH1b = $trSt1['39.1']
+$tr1a = ($trN1 -eq 80 -and $trSc0 -eq 177 -and [double]$trM17.Score -eq 77 -and [double]$trM5.Score -eq 77 -and (Test-NearX $trM17.AsymJudge 0.010) -and [math]::Abs([double]$trM17.AsymDev - 0.060) -lt 1e-9 -and [math]::Abs([double]$trM17.AsymGap - 0.060) -lt 1e-9)
+$tr1b = ([math]::Abs([double]$trH1a.AsymJudge - 0.004) -lt 0.0006 -and [math]::Abs([double]$trH1b.AsymJudge - 0.0235) -lt 0.0006 -and [double]$trH1b.Score -gt [double]$trH1a.Score -and [double]$trH1b.Score -eq [math]::Round(57 + 2000 * [double]$trH1b.AsymJudge, 0))
+$tr1c = ($null -eq $trPlain.AsymJudge -and [double]$trPlain.Score -eq $trScPlain -and $null -eq $trBad.AsymJudge -and (Set-AsymHeadTrend $null) -eq 0 -and (Set-AsymHeadTrend @{}) -eq 0)
+Chk 'TR1' ($tr1a -and $tr1b -and $tr1c) "$trN1 pistes jugees sur la tendance (80) ; piste 17.0 a l ecart de 0,060 parmi des pistes a 0,010 : score $trSc0 -> $($trM17.Score) (177 -> 77), AsymDev et AsymGap gardes ($tr1a) ; tete 1 en pente : ecart juge $(([double]$trH1a.AsymJudge).ToString('0.0000', $inv)) au cylindre 0 et $(([double]$trH1b.AsymJudge).ToString('0.0000', $inv)) au cylindre 39 ($tr1b) ; piste sans attendue, piste illisible, table vide ou absente : rien ($tr1c)"
+# TR2 : la droite ne juge jamais un ecart negatif (ecart 0,020 - 0,001 x cylindre, nul a partir du cylindre 20)
+$trSt2 = New-StateTr { param($c) [math]::Max(0.0, 0.020 - 0.001 * $c) } { param($c) 0.006 }
+[void](Set-AsymHeadTrend $trSt2)
+$trNeg = @($trSt2.Keys | Where-Object { [double]$trSt2[$_].AsymJudge -lt 0 }).Count
+$tr2 = ($trNeg -eq 0 -and [double]$trSt2['39.0'].AsymJudge -eq 0 -and [double]$trSt2['39.0'].Score -eq 57 -and [double]$trSt2['0.0'].AsymJudge -gt 0.010 -and (Test-NearX $trSt2['20.1'].AsymJudge 0.006))
+Chk 'TR2' $tr2 "ecart decroissant jusqu a zero : aucun ecart juge negatif ($trNeg), cylindre 39 juge a $(([double]$trSt2['39.0'].AsymJudge).ToString('0.0000', $inv)) (score $($trSt2['39.0'].Score)), cylindre 0 a $(([double]$trSt2['0.0'].AsymJudge).ToString('0.0000', $inv)) ; tete 1 constante a 0,006"
+# TR3 : reaffichage : Set-TrackAsymExpected remet le score de la piste seule, Set-AsymHeadTrend repose la tendance, deux
+# appels de suite rendent les memes valeurs ; une tete d une seule piste garde son ecart
+Set-TrackAsymExpected $trM17 30 2.0
+$trReset = ($null -eq $trM17.AsymJudge -and [double]$trM17.Score -eq 177)
+[void](Set-AsymHeadTrend $trSt1); $trAgain = @([double]$trM17.Score, [double]$trH1b.Score, [double]$trH1b.AsymJudge)
+[void](Set-AsymHeadTrend $trSt1)
+$trOne = @{ '7.0' = (Get-TrackMetrics (New-TrackX 0.040 0.040)) }; Set-TrackAsymExpected $trOne['7.0'] 30 2.0; $trOneN = Set-AsymHeadTrend $trOne
+$tr3 = ($trReset -and $trAgain[0] -eq 77 -and [double]$trM17.Score -eq 77 -and [double]$trH1b.Score -eq $trAgain[1] -and [double]$trH1b.AsymJudge -eq $trAgain[2] -and $trOneN -eq 1 -and [math]::Abs([double]$trOne['7.0'].AsymJudge - 0.050) -lt 1e-9 -and [double]$trOne['7.0'].Score -eq 157)
+Chk 'TR3' $tr3 "asymetrie attendue reposee : score de la piste seule ($trReset) ; tendance reposee : 77 ; deux appels de suite : memes valeurs ; tete d une seule piste : son ecart (score $($trOne['7.0'].Score))"
+# TR4 : resume : DevPoints compte ce que compte le score (moyenne des ecarts juges), « In » et le jugement par tete
+# restent ceux de chaque piste (la piste 17.0, a 0,060, est hors de la classe verte)
+$trOk4 = @($trSt1.Keys | Where-Object { -not $trSt1[$_].Bad } | ForEach-Object { $trSt1[$_] })
+$trS4 = Get-AsymSummary $trOk4
+$trSum = 0.0; foreach ($trM in $trOk4) { $trSum += $(if ($null -ne $trM.AsymJudge) { [double]$trM.AsymJudge } else { [double]$trM.Asym }) }
+$trWant = [int][math]::Round(2000 * $trSum / $trOk4.Count)
+$trIn = @($trOk4 | Where-Object { $null -ne $_.AsymExp -and [double]$_.AsymDev -lt 0.02 }).Count
+$tr4 = ([int]$trS4.NExp -eq 80 -and [int]$trS4.DevPoints -eq $trWant -and [int]$trS4.In -eq $trIn -and $trIn -lt 80 -and [double]$trM17.AsymDev -ge 0.05)
+Chk 'TR4' $tr4 "resume : $($trS4.NExp) pistes a asymetrie attendue, part de l ecart dans le score moyen $($trS4.DevPoints) point(s) (attendu $trWant), $($trS4.In) piste(s) dans la classe verte, comptees piste par piste ($trIn)"
+# TR5 : vrai Show-WriteCheckTable : la case « Asym. » de la piste ecartee garde sa couleur (classe orange), son score est
+# celui de sa tete ; pire piste et score moyen du controle suivent ; vraie mesure jugee pour le lecteur cible
+# (Set-TargetMeasureExpected) : meme tendance
+Reset-State
+$trSt5 = @{}
+foreach ($trC in 0..39) { foreach ($trH in 0, 1) { $trE = $(if ($trC -eq 17 -and $trH -eq 0) { 0.060 } else { 0.010 }); $trSt5["$trC.$trH"] = Get-TrackMetrics (New-TrackX (0.015 + $trE / 2) (0.015 + $trE / 2)) } }
+$trRep = @{ State = $trSt5; Rewrites = @{}; Retries = @{}; Ignore = $null; SrcWeak = $null; Target = 'Atelier 2'; TargetSrc = 'Banc 1'; AsymExcess = @{ 0 = [int[]]@(30); 1 = [int[]]@(30) }; AsymGain = @{ 0 = 2.0; 1 = 2.0 } }
+$null = Show-WriteCheckTable $trRep
+$trRes = $script:LastRes; $trCells = @(Get-CellsX)
+$trC17 = [string](@($trCells | Where-Object { $_.StartsWith('17.0=') })[0]); $trC16 = [string](@($trCells | Where-Object { $_.StartsWith('16.0=') })[0])
+$trTk = @{}; foreach ($trC in 0..39) { $trE = $(if ($trC -eq 17) { 0.060 } else { 0.010 }); $trTk["$trC.0"] = Get-TrackMetrics (New-TrackX (0.015 + $trE / 2) (0.015 + $trE / 2)) }
+$trNm = Set-TargetMeasureExpected @{ On = $true; Tgt = 'Atelier 2'; Src = '0'; Excess = @{ 0 = @(30); 1 = @(30) }; Gain = @{ 0 = 2.0; 1 = 2.0 } } $trTk
+$tr5 = ($trC17 -ceq '17.0=+0,090/77/2' -and $trC16 -ceq '16.0=+0,040/77/0' -and [double]$trRes.Score -eq 77 -and [double]$trRes.Avg -eq 77 -and $trNm -eq 40 -and [double]$trTk['17.0'].Score -eq 77 -and (Test-NearX $trTk['17.0'].AsymJudge 0.010))
+Chk 'TR5' $tr5 "controle affiche : case de la piste ecartee « $trC17 » (valeur mesuree, score de sa tete, couleur de son propre ecart), voisine « $trC16 » ; pire piste $($trRes.Score), score moyen $($trRes.Avg) ; mesure jugee pour le lecteur cible : $trNm pistes, piste 17.0 a $($trTk['17.0'].Score)"
 
 # ---------------------------------------------------------------- M : mesure jugee pour le lecteur cible (12.12 rc12)
 "--- M : mesure de l onglet jugee pour le lecteur cible (12.12 rc12)"
