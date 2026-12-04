@@ -21844,7 +21844,7 @@ function Complete-CompareRefDecode {
     $a = $script:CmpAuto
     if (-not $a) { return }
     $sel = Select-RefDecodeFormat $a.Results
-    if (-not $sel.Format) { Stop-CompareAuto ((T "format de la référence non reconnu ({0}) : choisissez le format de décodage dans la liste.") -f ($a.RefWhy + ' ; ' + $sel.Text)); return }
+    if (-not $sel.Format) { Stop-CompareAuto ((T "format de la référence non reconnu ({0}) : choisissez le format de décodage dans la liste.") -f ($a.RefWhy + (T ' ; ') + $sel.Text)); return }
     $a.RefWhy = $a.RefWhy + ' : ' + $sel.Text
     Append-Log ((T "Comparaison : format de la référence {0} ({1}).") -f $sel.Format, $a.RefWhy)
     Start-CompareWith $sel.Format
@@ -21935,7 +21935,7 @@ function Complete-CompareDetect($res) {
     $a = $script:CmpAuto
     if (-not $a) { return }
     if ($res.Format -and $res.Format -eq $script:CmpFmt) {
-        $a.Disk = $a.Disk + ' ; ' + ((T "format {0} détecté ensuite") -f $res.Format)
+        $a.Disk = $a.Disk + (T ' ; ') + ((T "format {0} détecté ensuite") -f $res.Format)
         Append-Log ((T "Comparaison : format {0} détecté sur la disquette, celui de la référence : lecture complète.") -f $res.Format)
         $script:Chain.Enqueue({ Start-Gw (Get-CompareReadArgs $script:CmpDiskRead) })
         $script:Chain.Enqueue({ Compare-Images })
@@ -21946,7 +21946,7 @@ function Complete-CompareDetect($res) {
     # FIX2 : ligne « Disquette » propre a la comparaison (format reconnu ou non, scores des decodeurs), sans l action de la
     # restauration (« copie exacte du flux… »)
     $dn = $(if ($res.Kind -eq 'blank' -or $res.Kind -eq 'nofile') { (T 'aucune donnée lisible') } elseif ($res.Format -and $res.Name) { "$($res.Name) ($($res.Format))" } elseif ($res.Format) { $res.Format } else { (T 'format non reconnu') })
-    if ($res.Kind -eq 'protect' -and $res.Format) { $dn += ' ; ' + (T 'piste 0.0 ou 0.1 incomplète') }
+    if ($res.Kind -eq 'protect' -and $res.Format) { $dn += (T ' ; ') + (T 'piste 0.0 ou 0.1 incomplète') }
     $lines = New-Object System.Collections.Generic.List[string]
     $lines.Add(((T "Référence : {0}") -f "$($script:CmpRefName)"))
     $lines.Add(((T "Format    : {0} (détecté : {1} ; disquette {2})") -f $script:CmpFmt, $a.RefWhy, $a.Disk))
@@ -22036,12 +22036,12 @@ function Compare-Images {
             $lines.Add((T '           Ces secteurs portent des deux côtés le motif « secteur illisible » de gw (piste protégée, ou copie'))
             $lines.Add(((T "           ratée) : ils ne sont pas vérifiés. Les autres secteurs correspondent octet pour octet au format {0}.") -f "$fmt"))
             if ($skip) { $lines.Add('           ' + ((T "Réserve : {0}.") -f $skip)) }
-            Append-Log (((T "Comparaison : IDENTIQUE sur les secteurs lus ({0} octets) ; {1}") -f "$($aCmp.Length)", $bothTxt) + $(if ($skip) { ' ; ' + $skip } else { '' }))
+            Append-Log (((T "Comparaison : IDENTIQUE sur les secteurs lus ({0} octets) ; {1}") -f "$($aCmp.Length)", $bothTxt) + $(if ($skip) { (T ' ; ') + $skip } else { '' }))
         } elseif ($same) {
             $lines.Add((T 'RÉSULTAT : IDENTIQUE - la disquette correspond octet pour octet à la référence'))
             $lines.Add(((T "           sur l'ensemble des pistes décodables au format {0}.") -f "$fmt"))
             if ($skip) { $lines.Add('           ' + ((T "Réserve : {0}.") -f $skip)) }
-            Append-Log (((T "Comparaison : IDENTIQUE ({0} octets)") -f "$($aCmp.Length)") + $(if ($skip) { ' ; ' + $skip } else { '' }))
+            Append-Log (((T "Comparaison : IDENTIQUE ({0} octets)") -f "$($aCmp.Length)") + $(if ($skip) { (T ' ; ') + $skip } else { '' }))
         } else {
             $totalSectors = [Math]::Ceiling([Math]::Max($aCmp.Length, $b.Length) / $sectorSize)
             $lines.Add(((T "RÉSULTAT : DIFFÉRENT - {0} octet(s) sur {1} secteur(s) / {2}") -f "$diffBytes", "$($diffSectors.Count)", "$totalSectors"))
@@ -22376,7 +22376,7 @@ function Select-DiskFormat($m) {
                 if ([int]$m.ProbeData -gt 0) {
                     return New-DiskFormatResult 'protect' '' 'flux' ((T "Piste 0 sans donnée lisible, mais données sur {0} des {1} pistes sondées (cylindres 1, 40 et 79) : piste 0 non formatée, protection contre la copie probable. Copie exacte du flux, sans comparaison par secteur.") -f "$([int]$m.ProbeData)", "$([int]$m.ProbeTracks)") $score ((T "{0} ; données sur {1} des {2} pistes sondées : piste 0 non formatée, copie exacte du flux") -f $tail, "$([int]$m.ProbeData)", "$([int]$m.ProbeTracks)") '' (T 'piste 0 non formatée')
                 }
-                $tail += ' ; ' + ((T "aucune donnée sur les {0} pistes sondées (cylindres 1, 40 et 79)") -f "$([int]$m.ProbeTracks)")
+                $tail += (T ' ; ') + ((T "aucune donnée sur les {0} pistes sondées (cylindres 1, 40 et 79)") -f "$([int]$m.ProbeTracks)")
             }
             return New-DiskFormatResult 'blank' '' 'stop' (T 'aucune donnée lisible : disquette vierge, absente ou têtes sales') $score $tail '' (T 'aucune donnée lisible')
         }
@@ -22473,7 +22473,7 @@ function Select-RefDecodeFormat($results) {
     $txt = (T "{0}/{1} secteurs sur les pistes 0.0 et 0.1") -f "$($pick.Found)", "$($pick.Total)"
     # FIX2 : les secteurs manquants de ces pistes portent le motif « secteur illisible » de gw dans la reference convertie ;
     # Compare-Images les signale comme non compares (et non plus « la comparaison signalera ces pistes »)
-    if (@($pick.Inc).Count -gt 0) { $txt += ' ; ' + ((T "piste(s) {0} incomplète(s) : protection contre la copie probable, ces pistes ne peuvent pas être comparées au format {1}") -f ($pick.Inc -join ', '), $pick.Fmt) }
+    if (@($pick.Inc).Count -gt 0) { $txt += (T ' ; ') + ((T "piste(s) {0} incomplète(s) : protection contre la copie probable, ces pistes ne peuvent pas être comparées au format {1}") -f ($pick.Inc -join ', '), $pick.Fmt) }
     return @{ Format = $pick.Fmt; Found = $pick.Found; Total = $pick.Total; Inc = $pick.Inc; Text = $txt }
 }
 
@@ -29814,7 +29814,7 @@ function Get-CalibRedoReport($r, $cal, [string[]]$issues, [string[]]$kinds) {
             if (-not $c) { $L.Add('  ' + ((T "face {0} : trop peu de cylindres encadrés par les deux calibrations pour les comparer") -f "$h")); continue }
             $nCmp++
             $zt = if (@($c.Zones).Count) { (T "zones de désaccord : {0}") -f ((@($c.Zones) | ForEach-Object { "c$($_.Lo)-c$($_.Hi) ($('{0:+0;-0;0}' -f [math]::Round($_.Mean)) ns)" }) -join ', ') } else { (T 'aucune zone de désaccord') }
-            if (@($c.Spots).Count) { $zt += ' ; ' + ((T "écarts ponctuels : {0}") -f ((@($c.Spots) | ForEach-Object { "c$($_.C) ($('{0:+0;-0;0}' -f [math]::Round($_.E)) ns)" }) -join ', ')) }
+            if (@($c.Spots).Count) { $zt += (T ' ; ') + ((T "écarts ponctuels : {0}") -f ((@($c.Spots) | ForEach-Object { "c$($_.C) ($('{0:+0;-0;0}' -f [math]::Round($_.E)) ns)" }) -join ', ')) }
             $L.Add('  ' + ((T "face {0} : niveau B − A {1} ns, écart de forme {2} ns (au plus {3} ns à c{4}), {5}") -f "$h", ('{0:+0;-0;0}' -f [math]::Round($c.Level)), (Format-UiNum $c.Shape), (Format-UiNum ([math]::Round([double]$c.MaxE, 1)) '+0.#;-0.#;0'), "$($c.MaxC)", $zt))
             foreach ($z in @($c.Zones)) { $zd += @{ Lo = [int]$z.Lo; Hi = [int]$z.Hi; Head = $h; Unit = $i }; $flag += ((T "face {0} : {1}") -f "$h", "c$($z.Lo)-c$($z.Hi)") }
             foreach ($s in @($c.Spots)) { $zd += @{ Lo = [int]$s.C; Hi = [int]$s.C; Head = $h; Unit = $i }; $flag += ((T "face {0} : {1}") -f "$h", "c$($s.C)") }
@@ -31840,7 +31840,7 @@ function Complete-LevelCalib {
             if ($script:Restore) {
                 $r = $script:Restore
                 $nt = (T "niveau non mesuré : {0}") -f $(if ($nw) { (T 'une face ne réagit pas à la précompensation') } else { (T 'calibration rapide sans mesure exploitable') })
-                $bt = if ($r.CalibUsed) { ((T "calibration existante ({0}), pas de recalibration") -f "$($r.CalibUsed.Text)") + ' ; ' } elseif ($r.CalSwap) { ((T "faite sur une disquette sacrifiée ({0})") -f "$($r.Calib)") + ' ; ' } else { '' }
+                $bt = if ($r.CalibUsed) { ((T "calibration existante ({0}), pas de recalibration") -f "$($r.CalibUsed.Text)") + (T ' ; ') } elseif ($r.CalSwap) { ((T "faite sur une disquette sacrifiée ({0})") -f "$($r.Calib)") + (T ' ; ') } else { '' }
                 $r.Level = @{ State = 'warn'; Text = "$bt$nt"; Report = $nt }
                 $r.InCall = $true
             }
@@ -31901,11 +31901,11 @@ function Complete-LevelCalib {
                     $cn = (@(@(0, 1) | Where-Object { $cvn = $script:PrecompCurves["${fo}_h$_"]; $cvn -and $cvn.Converged -eq $false }).Count -gt 0)
                     $am = @(@(0, 1) | ForEach-Object { $script:PrecompCurves["${fo}_h$_"] } | Where-Object { Test-CurveAtMax $_ })
                     $bt = if ($cn) { (T 'faite, non convergée sur une tête : voir le journal') } else { (T "faite sur une disquette sacrifiée ({0})") -f "$($r.Calib)" }
-                    if ($am.Count -gt 0) { $bt += ' ; ' + ((T "courbe au plafond de {0} ns de son calcul") -f "$(Get-CurveMaxNs $am[0])"); $cn = $true }
+                    if ($am.Count -gt 0) { $bt += (T ' ; ') + ((T "courbe au plafond de {0} ns de son calcul") -f "$(Get-CurveMaxNs $am[0])"); $cn = $true }
                     $bt
                 } else { '' }
         $lt = (T "niveau mesuré sur la destination : {0} ({1} passe(s))") -f "$lvlTxt", "$($cal.PassesDone)"
-        if ($shapeTxt -eq (T 'approximative')) { $lt += ' ; ' + ((T "forme {0}") -f "$shapeTxt") }
+        if ($shapeTxt -eq (T 'approximative')) { $lt += (T ' ; ') + ((T "forme {0}") -f "$shapeTxt") }
         if ($issues.Count -gt 0) { $lt += (T ' ; ') + ($issues -join (T ' ; ')) }
         $r.Level = @{ State = $(if ($issues.Count -gt 0 -or $cn -or ($r.CalibUsed -and $r.CalibUsed.Notes.Count -gt 0)) { 'warn' } else { 'ok' }); Text = $(if ($base) { "$base ; $lt" } else { $lt }); Report = $lt }
     }
@@ -32977,7 +32977,7 @@ function Test-LevelAdaptVerify($u, [int]$p) {
     $t2 = @($vr.Tier.Keys | Sort-Object | Where-Object { $vr.Tier[$_] -eq 2 -and -not $an.Named.ContainsKey($_) })
     $vr.T1 = $t1; $vr.T2 = $t2
     $ctlTxt = ''
-    foreach ($x in @($vr.Ctl.Keys | Sort-Object)) { $ctlTxt += ' ; ' + ((T 'contrôle c{0} {1} ns (tolérance {2})') -f "$x", (Format-LevelSigned $vr.Ctl[$x].Dev), (Format-UiNum ([math]::Round($vr.Ctl[$x].Tol, 1)) '0.#')) }
+    foreach ($x in @($vr.Ctl.Keys | Sort-Object)) { $ctlTxt += (T ' ; ') + ((T 'contrôle c{0} {1} ns (tolérance {2})') -f "$x", (Format-LevelSigned $vr.Ctl[$x].Dev), (Format-UiNum ([math]::Round($vr.Ctl[$x].Tol, 1)) '0.#')) }
     $none = '-'
     Append-Log ($pfx + ((T 'Vérification de la courbe adaptée à la passe {0} : décalage résiduel moyen {1} ns (tolérance {2}) ; cylindres vérifiés : {3} ; dans la forme : {4}{5}.') -f "$p", (Format-UiNum ([math]::Round($rbar, 1)) '0.#'), (Format-UiNum ([math]::Round($rtol, 1)) '0.#'), $(if ($t1.Count) { Format-CylList ([int[]]$t1) } else { $none }), $(if ($t2.Count) { Format-CylList ([int[]]$t2) } else { $none }), $ctlTxt))
     if ($vr.NewBad.Count -gt 0) {
@@ -39746,7 +39746,7 @@ function Complete-RestoreRead {
                    else { (T "{0} pistes : {1} saines, {2} à surveiller, {3} critiques") -f "$n", "$sane", "$watch", "$crit" }
             # FIX2 (A1 § 3.5) : copie de flux decidee par la detection automatique ou par la relance D12 : etape en « ! », raison
             $st2 = $(if ($crit -gt 0 -or $weakKeys.Count -gt 0) { 'warn' } else { 'ok' }); $d2 = $txt
-            if ($r.Choice -eq 'auto' -and $r.FluxWhy) { $st2 = 'warn'; $d2 = ((T "copie exacte du flux, {0}") -f "$($r.FluxWhy)") + ' ; ' + $txt }
+            if ($r.Choice -eq 'auto' -and $r.FluxWhy) { $st2 = 'warn'; $d2 = ((T "copie exacte du flux, {0}") -f "$($r.FluxWhy)") + (T ' ; ') + $txt }
             Set-RsStep 1 $st2 $d2
             Append-Log ((T "Restauration : flux de l'original, {0}.") -f "$txt")
             if ($weakKeys.Count -gt 0) {
@@ -40080,13 +40080,13 @@ function Start-RestoreWrite {
         elseif ($r.CalibUsed) {
             $d = (T "calibration existante ({0}), pas de recalibration") -f "$($r.CalibUsed.Text)"
             if ($r.CalibUsed.Notes.Count -gt 0) { $d += (T ' ; ') + ($r.CalibUsed.Notes -join (T ' ; ')) }
-            if ($r.LevelNote) { $d += ' ; ' + ((T "niveau non mesuré : {0}") -f "$($r.LevelNote)") }
+            if ($r.LevelNote) { $d += (T ' ; ') + ((T "niveau non mesuré : {0}") -f "$($r.LevelNote)") }
             Set-RsStep 4 $(if ($r.CalibUsed.Notes.Count -gt 0 -or $r.LevelNote) { 'warn' } else { 'ok' }) $d
         }
         elseif ($r.CalibDone -and $r.LevelNote) {
             $s4 = $r.Steps[4]
             $d = if ($s4 -and $s4.Detail) { $s4.Detail } else { (T "faite sur une disquette sacrifiée ({0})") -f "$($r.Calib)" }
-            Set-RsStep 4 'warn' ($d + ' ; ' + ((T "niveau non mesuré : {0}") -f "$($r.LevelNote)"))
+            Set-RsStep 4 'warn' ($d + (T ' ; ') + ((T "niveau non mesuré : {0}") -f "$($r.LevelNote)"))
         }
         Set-RsStep 5 'run' $(if ($script:WriteWarm) { (T 'préchauffage du lecteur') } else { '' })
     } else {

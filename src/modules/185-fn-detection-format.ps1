@@ -275,7 +275,7 @@ function Select-DiskFormat($m) {
                 if ([int]$m.ProbeData -gt 0) {
                     return New-DiskFormatResult 'protect' '' 'flux' ((T "Piste 0 sans donnée lisible, mais données sur {0} des {1} pistes sondées (cylindres 1, 40 et 79) : piste 0 non formatée, protection contre la copie probable. Copie exacte du flux, sans comparaison par secteur.") -f "$([int]$m.ProbeData)", "$([int]$m.ProbeTracks)") $score ((T "{0} ; données sur {1} des {2} pistes sondées : piste 0 non formatée, copie exacte du flux") -f $tail, "$([int]$m.ProbeData)", "$([int]$m.ProbeTracks)") '' (T 'piste 0 non formatée')
                 }
-                $tail += ' ; ' + ((T "aucune donnée sur les {0} pistes sondées (cylindres 1, 40 et 79)") -f "$([int]$m.ProbeTracks)")
+                $tail += (T ' ; ') + ((T "aucune donnée sur les {0} pistes sondées (cylindres 1, 40 et 79)") -f "$([int]$m.ProbeTracks)")
             }
             return New-DiskFormatResult 'blank' '' 'stop' (T 'aucune donnée lisible : disquette vierge, absente ou têtes sales') $score $tail '' (T 'aucune donnée lisible')
         }
@@ -372,7 +372,7 @@ function Select-RefDecodeFormat($results) {
     $txt = (T "{0}/{1} secteurs sur les pistes 0.0 et 0.1") -f "$($pick.Found)", "$($pick.Total)"
     # FIX2 : les secteurs manquants de ces pistes portent le motif « secteur illisible » de gw dans la reference convertie ;
     # Compare-Images les signale comme non compares (et non plus « la comparaison signalera ces pistes »)
-    if (@($pick.Inc).Count -gt 0) { $txt += ' ; ' + ((T "piste(s) {0} incomplète(s) : protection contre la copie probable, ces pistes ne peuvent pas être comparées au format {1}") -f ($pick.Inc -join ', '), $pick.Fmt) }
+    if (@($pick.Inc).Count -gt 0) { $txt += (T ' ; ') + ((T "piste(s) {0} incomplète(s) : protection contre la copie probable, ces pistes ne peuvent pas être comparées au format {1}") -f ($pick.Inc -join ', '), $pick.Fmt) }
     return @{ Format = $pick.Fmt; Found = $pick.Found; Total = $pick.Total; Inc = $pick.Inc; Text = $txt }
 }
 

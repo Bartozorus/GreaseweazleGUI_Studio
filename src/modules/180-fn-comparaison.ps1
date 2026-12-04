@@ -143,7 +143,7 @@ function Complete-CompareRefDecode {
     $a = $script:CmpAuto
     if (-not $a) { return }
     $sel = Select-RefDecodeFormat $a.Results
-    if (-not $sel.Format) { Stop-CompareAuto ((T "format de la référence non reconnu ({0}) : choisissez le format de décodage dans la liste.") -f ($a.RefWhy + ' ; ' + $sel.Text)); return }
+    if (-not $sel.Format) { Stop-CompareAuto ((T "format de la référence non reconnu ({0}) : choisissez le format de décodage dans la liste.") -f ($a.RefWhy + (T ' ; ') + $sel.Text)); return }
     $a.RefWhy = $a.RefWhy + ' : ' + $sel.Text
     Append-Log ((T "Comparaison : format de la référence {0} ({1}).") -f $sel.Format, $a.RefWhy)
     Start-CompareWith $sel.Format
@@ -234,7 +234,7 @@ function Complete-CompareDetect($res) {
     $a = $script:CmpAuto
     if (-not $a) { return }
     if ($res.Format -and $res.Format -eq $script:CmpFmt) {
-        $a.Disk = $a.Disk + ' ; ' + ((T "format {0} détecté ensuite") -f $res.Format)
+        $a.Disk = $a.Disk + (T ' ; ') + ((T "format {0} détecté ensuite") -f $res.Format)
         Append-Log ((T "Comparaison : format {0} détecté sur la disquette, celui de la référence : lecture complète.") -f $res.Format)
         $script:Chain.Enqueue({ Start-Gw (Get-CompareReadArgs $script:CmpDiskRead) })
         $script:Chain.Enqueue({ Compare-Images })
@@ -245,7 +245,7 @@ function Complete-CompareDetect($res) {
     # FIX2 : ligne « Disquette » propre a la comparaison (format reconnu ou non, scores des decodeurs), sans l action de la
     # restauration (« copie exacte du flux… »)
     $dn = $(if ($res.Kind -eq 'blank' -or $res.Kind -eq 'nofile') { (T 'aucune donnée lisible') } elseif ($res.Format -and $res.Name) { "$($res.Name) ($($res.Format))" } elseif ($res.Format) { $res.Format } else { (T 'format non reconnu') })
-    if ($res.Kind -eq 'protect' -and $res.Format) { $dn += ' ; ' + (T 'piste 0.0 ou 0.1 incomplète') }
+    if ($res.Kind -eq 'protect' -and $res.Format) { $dn += (T ' ; ') + (T 'piste 0.0 ou 0.1 incomplète') }
     $lines = New-Object System.Collections.Generic.List[string]
     $lines.Add(((T "Référence : {0}") -f "$($script:CmpRefName)"))
     $lines.Add(((T "Format    : {0} (détecté : {1} ; disquette {2})") -f $script:CmpFmt, $a.RefWhy, $a.Disk))
@@ -335,12 +335,12 @@ function Compare-Images {
             $lines.Add((T '           Ces secteurs portent des deux côtés le motif « secteur illisible » de gw (piste protégée, ou copie'))
             $lines.Add(((T "           ratée) : ils ne sont pas vérifiés. Les autres secteurs correspondent octet pour octet au format {0}.") -f "$fmt"))
             if ($skip) { $lines.Add('           ' + ((T "Réserve : {0}.") -f $skip)) }
-            Append-Log (((T "Comparaison : IDENTIQUE sur les secteurs lus ({0} octets) ; {1}") -f "$($aCmp.Length)", $bothTxt) + $(if ($skip) { ' ; ' + $skip } else { '' }))
+            Append-Log (((T "Comparaison : IDENTIQUE sur les secteurs lus ({0} octets) ; {1}") -f "$($aCmp.Length)", $bothTxt) + $(if ($skip) { (T ' ; ') + $skip } else { '' }))
         } elseif ($same) {
             $lines.Add((T 'RÉSULTAT : IDENTIQUE - la disquette correspond octet pour octet à la référence'))
             $lines.Add(((T "           sur l'ensemble des pistes décodables au format {0}.") -f "$fmt"))
             if ($skip) { $lines.Add('           ' + ((T "Réserve : {0}.") -f $skip)) }
-            Append-Log (((T "Comparaison : IDENTIQUE ({0} octets)") -f "$($aCmp.Length)") + $(if ($skip) { ' ; ' + $skip } else { '' }))
+            Append-Log (((T "Comparaison : IDENTIQUE ({0} octets)") -f "$($aCmp.Length)") + $(if ($skip) { (T ' ; ') + $skip } else { '' }))
         } else {
             $totalSectors = [Math]::Ceiling([Math]::Max($aCmp.Length, $b.Length) / $sectorSize)
             $lines.Add(((T "RÉSULTAT : DIFFÉRENT - {0} octet(s) sur {1} secteur(s) / {2}") -f "$diffBytes", "$($diffSectors.Count)", "$totalSectors"))

@@ -629,7 +629,7 @@ function Complete-RestoreRead {
                    else { (T "{0} pistes : {1} saines, {2} à surveiller, {3} critiques") -f "$n", "$sane", "$watch", "$crit" }
             # FIX2 (A1 § 3.5) : copie de flux decidee par la detection automatique ou par la relance D12 : etape en « ! », raison
             $st2 = $(if ($crit -gt 0 -or $weakKeys.Count -gt 0) { 'warn' } else { 'ok' }); $d2 = $txt
-            if ($r.Choice -eq 'auto' -and $r.FluxWhy) { $st2 = 'warn'; $d2 = ((T "copie exacte du flux, {0}") -f "$($r.FluxWhy)") + ' ; ' + $txt }
+            if ($r.Choice -eq 'auto' -and $r.FluxWhy) { $st2 = 'warn'; $d2 = ((T "copie exacte du flux, {0}") -f "$($r.FluxWhy)") + (T ' ; ') + $txt }
             Set-RsStep 1 $st2 $d2
             Append-Log ((T "Restauration : flux de l'original, {0}.") -f "$txt")
             if ($weakKeys.Count -gt 0) {
@@ -963,13 +963,13 @@ function Start-RestoreWrite {
         elseif ($r.CalibUsed) {
             $d = (T "calibration existante ({0}), pas de recalibration") -f "$($r.CalibUsed.Text)"
             if ($r.CalibUsed.Notes.Count -gt 0) { $d += (T ' ; ') + ($r.CalibUsed.Notes -join (T ' ; ')) }
-            if ($r.LevelNote) { $d += ' ; ' + ((T "niveau non mesuré : {0}") -f "$($r.LevelNote)") }
+            if ($r.LevelNote) { $d += (T ' ; ') + ((T "niveau non mesuré : {0}") -f "$($r.LevelNote)") }
             Set-RsStep 4 $(if ($r.CalibUsed.Notes.Count -gt 0 -or $r.LevelNote) { 'warn' } else { 'ok' }) $d
         }
         elseif ($r.CalibDone -and $r.LevelNote) {
             $s4 = $r.Steps[4]
             $d = if ($s4 -and $s4.Detail) { $s4.Detail } else { (T "faite sur une disquette sacrifiée ({0})") -f "$($r.Calib)" }
-            Set-RsStep 4 'warn' ($d + ' ; ' + ((T "niveau non mesuré : {0}") -f "$($r.LevelNote)"))
+            Set-RsStep 4 'warn' ($d + (T ' ; ') + ((T "niveau non mesuré : {0}") -f "$($r.LevelNote)"))
         }
         Set-RsStep 5 'run' $(if ($script:WriteWarm) { (T 'préchauffage du lecteur') } else { '' })
     } else {

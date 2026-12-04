@@ -1206,7 +1206,7 @@ function Complete-LevelCalib {
             if ($script:Restore) {
                 $r = $script:Restore
                 $nt = (T "niveau non mesuré : {0}") -f $(if ($nw) { (T 'une face ne réagit pas à la précompensation') } else { (T 'calibration rapide sans mesure exploitable') })
-                $bt = if ($r.CalibUsed) { ((T "calibration existante ({0}), pas de recalibration") -f "$($r.CalibUsed.Text)") + ' ; ' } elseif ($r.CalSwap) { ((T "faite sur une disquette sacrifiée ({0})") -f "$($r.Calib)") + ' ; ' } else { '' }
+                $bt = if ($r.CalibUsed) { ((T "calibration existante ({0}), pas de recalibration") -f "$($r.CalibUsed.Text)") + (T ' ; ') } elseif ($r.CalSwap) { ((T "faite sur une disquette sacrifiée ({0})") -f "$($r.Calib)") + (T ' ; ') } else { '' }
                 $r.Level = @{ State = 'warn'; Text = "$bt$nt"; Report = $nt }
                 $r.InCall = $true
             }
@@ -1267,11 +1267,11 @@ function Complete-LevelCalib {
                     $cn = (@(@(0, 1) | Where-Object { $cvn = $script:PrecompCurves["${fo}_h$_"]; $cvn -and $cvn.Converged -eq $false }).Count -gt 0)
                     $am = @(@(0, 1) | ForEach-Object { $script:PrecompCurves["${fo}_h$_"] } | Where-Object { Test-CurveAtMax $_ })
                     $bt = if ($cn) { (T 'faite, non convergée sur une tête : voir le journal') } else { (T "faite sur une disquette sacrifiée ({0})") -f "$($r.Calib)" }
-                    if ($am.Count -gt 0) { $bt += ' ; ' + ((T "courbe au plafond de {0} ns de son calcul") -f "$(Get-CurveMaxNs $am[0])"); $cn = $true }
+                    if ($am.Count -gt 0) { $bt += (T ' ; ') + ((T "courbe au plafond de {0} ns de son calcul") -f "$(Get-CurveMaxNs $am[0])"); $cn = $true }
                     $bt
                 } else { '' }
         $lt = (T "niveau mesuré sur la destination : {0} ({1} passe(s))") -f "$lvlTxt", "$($cal.PassesDone)"
-        if ($shapeTxt -eq (T 'approximative')) { $lt += ' ; ' + ((T "forme {0}") -f "$shapeTxt") }
+        if ($shapeTxt -eq (T 'approximative')) { $lt += (T ' ; ') + ((T "forme {0}") -f "$shapeTxt") }
         if ($issues.Count -gt 0) { $lt += (T ' ; ') + ($issues -join (T ' ; ')) }
         $r.Level = @{ State = $(if ($issues.Count -gt 0 -or $cn -or ($r.CalibUsed -and $r.CalibUsed.Notes.Count -gt 0)) { 'warn' } else { 'ok' }); Text = $(if ($base) { "$base ; $lt" } else { $lt }); Report = $lt }
     }
