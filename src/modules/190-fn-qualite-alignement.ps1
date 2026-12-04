@@ -779,6 +779,10 @@ function Get-TrackMetrics($st) {
     $m.J    = ($list | Measure-Object -Property Jitter -Average).Average
     $m.R3   = ($list | Measure-Object -Property R3 -Average).Average
     $m.R4   = ($list | Measure-Object -Property R4 -Average).Average
+    # 12.13 rc2 : gain structurel de l asymetrie de la piste (ScpRev.Gs, 030), moyenne des tours qui le portent ; NaN sans
+    # eux (piste presque sans intervalle de 3 ou de 4 cellules, tours factices des tests sans ce champ) : Get-TrackAsymGain
+    $gl = @(foreach ($x in $list) { $gp = $x.PSObject.Properties['Gs']; if ($gp -and $null -ne $gp.Value -and -not [double]::IsNaN([double]$gp.Value)) { [double]$gp.Value } })
+    $m.Gs   = $(if ($gl.Count -gt 0) { ($gl | Measure-Object -Average).Average } else { [double]::NaN })
     $m.Ooc  = ($list | Measure-Object -Property OutOfClass -Average).Average
     $m.Dr   = ($list | Measure-Object -Property Dropouts -Average).Average
     $m.Cell = ($list | Measure-Object -Property Cell -Average).Average
@@ -826,6 +830,21 @@ function Get-AsymExpGain([double]$gain = [double]::NaN) {
     return $gain
 }
 
+function Get-TrackAsymGain($m, [double]$gain = [double]::NaN) {
+    # 12.13 rc2 : gain de l asymetrie attendue de la piste $m (metriques de Get-TrackMetrics) : gain de sa tete
+    # (Get-AsymExpGain $gain) x part de ce gain que le contenu de la piste restitue : Gs / AsymGainRef, de AsymGainRelMin
+    # a 1 (Gs : gain structurel de la piste ; constantes et essai du 04/12/2026 : 040). gw ne deplace que les transitions
+    # entre un intervalle de 2 cellules et un plus long : une piste presque vide repond trois fois moins a la
+    # precompensation qu une piste de donnees, et son asymetrie relue se convertit en ns avec ce gain reduit. Part de 1
+    # sans Gs (piste sans ce champ, Gs non mesure) : gain de la tete, comme avant ; Gs nul, mesure (aucune transition
+    # deplacee) : le plancher. $gain = 1 : rend la part seule
+    $g = [double](Get-AsymExpGain $gain)
+    if ($null -eq $m -or $null -eq $m.Gs) { return $g }
+    $s = [double]$m.Gs
+    if ([double]::IsNaN($s) -or [double]::IsInfinity($s) -or $s -lt 0) { return $g }
+    return $g * [math]::Max([double]$script:AsymGainRelMin, [math]::Min(1.0, $s / [double]$script:AsymGainRef))
+}
+
 function Get-AsymExpected([double]$excessNs, [double]$cellNs, [double]$gain = [double]::NaN) {
     # 12.11 rc4 (R10) : asymetrie attendue, signee, d une piste ecrite $excessNs ns au-dessus (> 0) ou au-dessous (< 0) de
     # la precompensation que le lecteur qui la relit aurait ecrite pour lui-meme : g x exces / cellule ; $null sans cellule
@@ -843,12 +862,14 @@ function Set-TrackAsymExpected($m, [double]$excessNs, [double]$gain = [double]::
     # |AsymGap| : une asymetrie d une autre forme que l attendue n est pas effacee ; attendue nulle : « Asym. »), puis
     # recalcule Score (Get-TrackScore). Asym, R3 et R4 gardent les valeurs mesurees ; l etat de la piste (Get-HealthLevel)
     # ne lit rien de tout cela. Piste illisible, cellule ou rapport non mesure : rien. 12.11 rc7 (R16) : gain $gain de la
-    # tete (Get-AsymExpGain), garde dans AsymGain pour convertir l ecart en ns (GapNs, Get-AsymSummary)
+    # tete (Get-AsymExpGain), garde dans AsymGain pour convertir l ecart en ns (GapNs, Get-AsymSummary). 12.13 rc2 : gain
+    # de la piste, celui de sa tete reduit selon son contenu (Get-TrackAsymGain)
     if ($null -eq $m -or $m.Bad) { return }
-    $x = Get-AsymExpected $excessNs ([double]$m.Cell) $gain
+    $g = [double](Get-TrackAsymGain $m $gain)
+    $x = Get-AsymExpected $excessNs ([double]$m.Cell) $g
     $d3 = [double]$m.R3 - 1.5; $d4 = [double]$m.R4 - 2.0
     if ($null -eq $x -or [double]::IsNaN($d3) -or [double]::IsNaN($d4)) { return }
-    $m.AsymGain = [double](Get-AsymExpGain $gain)
+    $m.AsymGain = $g
     $m.AsymExp = [double]$x
     $m.AsymGap = ($d3 + $d4) - [double]$x
     $m.AsymDev = [math]::Abs($d3 - [double]$x / 2) + [math]::Abs($d4 - [double]$x / 2)
@@ -865,20 +886,31 @@ function Set-AsymHeadTrend($tracks) {
     # facteur mesure) ; la tendance de la tete, si. AsymDev, AsymGap, la couleur de la case « Asym. » et le jugement par
     # tete (Get-AsymSummary) restent ceux de chaque piste. $tracks : cle 'cylindre.tete' -> metriques. Rend le nombre de
     # pistes jugees sur la tendance
+    # 12.13 rc2 : une tendance par tete et par famille de pistes. Pistes de donnees (part du gain que leur contenu
+    # restitue, Get-TrackAsymGain $m 1, d au moins WriteZoneGainRelMin) : droite sur leur ecart ramene a celui d une
+    # piste de donnees (AsymDev / part), rendue a chacune selon sa part. Pistes presque vides : droite sur leur ecart
+    # tel que lu. Une piste de donnees n est plus jugee sur l ecart des pistes vides qui l entourent, qui n en montrent
+    # que le tiers ; et cet ecart n est pas divise par leur part : AsymDev, somme de valeurs absolues, porte un plancher
+    # (bruit de la mesure, decalage propre de ces pistes, 040) qui ne vient pas de la precompensation, que la division
+    # triplerait et que la droite reporterait sur les pistes de donnees. Tete aux pistes toutes de part 1 (donnees, ou
+    # sans gain structurel) : valeurs d avant
     if (-not $tracks) { return 0 }
     $by = @{}
     foreach ($k in @($tracks.Keys)) {
         $m = $tracks[$k]; $p = @(([string]$k) -split '\.')
         if (-not $m -or $m.Bad -or $p.Count -ne 2 -or $null -eq $m.AsymDev -or $null -eq $m.AsymExp) { continue }
-        $h = [string]$p[1]
+        $sh = [double](Get-TrackAsymGain $m 1.0)
+        $dat = ($sh -ge [double]$script:WriteZoneGainRelMin)
+        if (-not $dat) { $sh = 1.0 }   # piste presque vide : ecart tel que lu, tendance de ses semblables
+        $h = [string]$p[1] + $(if ($dat) { '' } else { ' v' })
         if (-not $by.ContainsKey($h)) { $by[$h] = New-Object System.Collections.Generic.List[object] }
-        $by[$h].Add(@{ C = [int]$p[0]; E = [double]$m.AsymDev; M = $m })
+        $by[$h].Add(@{ C = [int]$p[0]; E = [double]$m.AsymDev / $sh; M = $m; Sh = $sh })
     }
     $n = 0
     foreach ($h in @($by.Keys)) {
         $ln = Get-WriteHeadLine $by[$h].ToArray() ([int]$script:AsymTrendBlock)
         if (-not $ln) { continue }
-        foreach ($q in $by[$h]) { $q.M.AsymJudge = [math]::Max(0.0, [double]$ln.A + [double]$ln.B * [int]$q.C); $q.M.Score = Get-TrackScore $q.M; $n++ }
+        foreach ($q in $by[$h]) { $q.M.AsymJudge = [math]::Max(0.0, [double]$ln.A + [double]$ln.B * [int]$q.C) * [double]$q.Sh; $q.M.Score = Get-TrackScore $q.M; $n++ }
     }
     return $n
 }
@@ -999,7 +1031,9 @@ function Get-AsymSummary($ms) {
         foreach ($m in $ex) { if ((Get-AlLevel 'asym' ([double]$m.AsymDev)) -lt 1) { $s.In++ } }
         $s.ExpMed = [double](Get-Median @($ex | ForEach-Object { [double]$_.AsymExp }))
         $s.MeasMed = [double](Get-Median @($ex | ForEach-Object { [double]$_.AsymExp + [double]$_.AsymGap }))
-        $s.GapMed = [double](Get-Median @($ex | ForEach-Object { [double]$_.AsymGap }))
+        # 12.13 rc2 : GapMed, l ecart que la carte montre a cote du jugement (Get-AsymExpLine), est comme lui ramene a
+        # celui d une piste de donnees (ecart / part du gain, Get-TrackAsymGain $m 1) ; ExpMed et MeasMed : valeurs lues
+        $s.GapMed = [double](Get-Median @($ex | ForEach-Object { [double]$_.AsymGap / [double](Get-TrackAsymGain $_ 1.0) }))
         # 12.11 rc6 (R14) : GapNs, mediane de l ecart converti en ns (Get-AsymExpected a l envers : ecart x cellule / g) :
         # < 0, disquette sous-compensee pour le lecteur cible ; > 0, sur-compensee. 12.11 rc7 (R16) : g de chaque piste, celui
         # de son attendue (AsymGain, Set-TrackAsymExpected ; piste sans : Get-AsymExpGain, le repli de 040)
@@ -1007,10 +1041,14 @@ function Get-AsymSummary($ms) {
         $s.DevPoints = [int][math]::Round([double]$script:ScoreAsymK * $dev / $ok.Count)
         # Jugement tete par tete (AsymHead, pose par Show-WriteCheckTable : courbe ecrite et facteur de la disquette sont
         # par tete), le moins bon des deux garde ; pistes sans AsymHead : un seul groupe, jugement d ensemble
+        # 12.13 rc2 : ecart de chaque piste ramene a celui d une piste de donnees (divise par la part du gain que son
+        # contenu restitue, Get-TrackAsymGain $m 1) avant la mediane : pour la meme erreur de precompensation, l ecart
+        # d une piste presque vide est trois fois plus petit, et une tete aux pistes presque toutes vides, sous-compensee
+        # de 70 ns, serait jugee « proche » de l attendu. Part de 1 : valeur d avant
         $rk = @{ ok = 0; near = 1; off = 2 }; $s.Judge = 'ok'
         foreach ($hk in @($ex | ForEach-Object { [string]$_.AsymHead } | Sort-Object -Unique)) {
             $gr = @($ex | Where-Object { [string]$_.AsymHead -ceq $hk })
-            $g = [math]::Abs([double](Get-Median @($gr | ForEach-Object { [double]$_.AsymGap })))
+            $g = [math]::Abs([double](Get-Median @($gr | ForEach-Object { [double]$_.AsymGap / [double](Get-TrackAsymGain $_ 1.0) })))
             $in = @($gr | Where-Object { (Get-AlLevel 'asym' ([double]$_.AsymDev)) -lt 1 }).Count
             $j = if ($g -le [double]$script:AsymExpOkTol -and 100 * $in -ge [int]$script:AsymExpInPct * $gr.Count) { 'ok' } elseif ($g -le [double]$script:AsymExpNearTol) { 'near' } else { 'off' }
             if ($rk[$j] -gt $rk[$s.Judge]) { $s.Judge = $j }

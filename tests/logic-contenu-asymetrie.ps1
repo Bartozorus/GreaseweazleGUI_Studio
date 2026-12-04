@@ -18,6 +18,11 @@ $Wt = Get-TestRoot $Wt
 #  K5 a K7  (12.13) tete non mesuree alors que l autre l est sur la meme disquette : rapport habituel entre les tetes du
 #           lecteur (Get-DriveHeadRatio), facteur repris de l autre tete (Get-ContentOtherHead), texte du journal.
 #  K8       (12.13) pente d une disquette a faible reponse gardee pour le gain du controle (Test-ContentAsymGainSlope).
+#  G1 a G4  (12.13 rc2) gain structurel de l asymetrie d un tour (ScpRev.Gs de ScpStats.Analyze) sur des suites
+#           periodiques aux voisins comptes a la main (donnees, piste presque vide, marqueur de 5 cellules), non mesure
+#           sous 30 intervalles de 3 ou de 4 cellules, voisin hors classe ; moyenne des tours (Get-TrackMetrics) ;
+#           asymetrie de la mesure ramenee a celle d une piste de donnees (Get-ContentTrackAsym, Get-ContentAsymOfRevs),
+#           plancher de la part.
 # Fonctions reelles extraites par l arbre syntaxique (bloc C# ScpStats de 030 charge comme logic-qualite-hors-classe),
 # bouchons : T, Append-Log. Aucune relecture reelle, aucun gw, aucune fenetre.
 # Non couvert ici : Complete-ContentMeasure elle-meme (enchainement de la mesure, journal complet, ecriture qui suit),
@@ -46,7 +51,7 @@ if ($cmd.Count -ne 1) { throw "statement Add-Type ScpStats : $($cmd.Count)" }
 [void]$sb.AppendLine($cmd[0].Extent.Text)
 $want = @{
     '010-i18n.ps1' = @('Format-UiNum')
-    '190-fn-qualite-alignement.ps1' = @('Get-TrackMetrics', 'Get-TrackScore', 'Get-HealthLevel')
+    '190-fn-qualite-alignement.ps1' = @('Get-TrackMetrics', 'Get-TrackScore', 'Get-HealthLevel', 'Get-AsymExpGain', 'Get-TrackAsymGain')   # 12.13 rc2 : les deux dernieres
     '274-fn-contenu-calcul.ps1' = @('Get-ContentAsymOls', 'Get-ContentAsymFit', 'Get-ContentAsymChoice', 'Get-ContentAppliedK', 'ConvertTo-FiniteOrNull', 'Get-ConfigDouble', 'Get-RecValues', 'ConvertTo-ContentConfig', 'ConvertFrom-ContentConfig')
     '276-fn-contenu-mesure.ps1' = @('Get-ContentTrackAsym', 'Get-ContentAsymWhyText', 'Get-ContentAsymText', 'Get-ContentAppliedAsymText', 'Format-ContentNum',
                                     'Get-ContentAsymOfRevs', 'Get-ContentPassStats')   # 12.12 finale (vitesse) : cas Q
@@ -71,7 +76,7 @@ $miss = @(foreach ($f in @($want.Keys)) { foreach ($n in $want[$f]) { if (-not $
 if ($miss.Count) { throw "fonctions introuvables : $($miss -join ', ')" }
 foreach ($m in '000-entete.ps1', '040-etat-formats.ps1') {
     foreach ($st in (Get-AsAst (Join-Path $mods $m)).EndBlock.Statements) {
-        if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and $st.Left.Extent.Text -match '^\$script:(ContentAsym\w+|ContentHeadRatio\w+|ContentZoneSeMax|ContentFMax|ScoreAsymK|ContentCalc|CalibCalc)$') { [void]$sb.AppendLine($st.Extent.Text) }
+        if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and $st.Left.Extent.Text -match '^\$script:(ContentAsym\w+|ContentHeadRatio\w+|ContentZoneSeMax|ContentFMax|ScoreAsymK|ContentCalc|CalibCalc|AsymExpGainFallback|AsymGainRef|AsymGainRelMin)$') { [void]$sb.AppendLine($st.Extent.Text) }   # 12.13 rc2 : les trois dernieres
     }
 }
 $gen = Join-Path $here 'gen-as-fonctions.ps1'
@@ -381,6 +386,57 @@ $v4a = $csP[[array]::IndexOf($names, 'vide')]; $v4b = Get-ContentTrackStats @($p
 Chk 'Q4' ($v4a.NRev -eq 0 -and [double]::IsNaN($v4a.Mfix) -and $v4b.NRev -eq 0 -and [double]::IsNaN((Get-ContentAsymOfRevs @($v4a.Revs)).A) -and [double]::IsNaN((Get-ContentTrackAsym @($ptr['vide'])).A)) "piste d un tour sans intervalle : NRev 0, Mfix NaN, asymetrie NaN des deux cotes"
 
 # Z (12.13) : « Optimums par zone » du journal de la mesure : facteur et incertitude de chaque zone, zone non determinee
+'--- G : gain structurel de l asymetrie et asymetrie ramenee a celle d une piste de donnees (12.13 rc2)'
+# Tours factices, cellule de 2000 ns : suite periodique d intervalles de 2, 3, 4 ou 5 cellules (9 : 2,5 cellules, hors
+# classe), 3T et 4T allonges de d ns. Gs = (a3 + a4 + 3,5 x b2) / 2 : a3 (a4) nombre moyen de voisins de 2 cellules d un
+# 3T (4T), b2 nombre moyen de voisins longs d un 2T, comptes a la main sur la periode
+function New-GsFlux([int[]]$period, [int]$n = 3000, [int]$d = 0) {
+    $f = New-Object int[] $n
+    for ($i = 0; $i -lt $n; $i++) { $f[$i] = switch ($period[$i % $period.Count]) { 2 { 4000 } 3 { 6000 + $d } 4 { 8000 + $d } 5 { 10000 } 9 { 5000 } } }
+    return ,$f
+}
+function Get-Gs([int[]]$f) { return [double]([ScpStats]::Analyze($f, 200000000.0)).Gs }
+$gsData = [int[]]@(2, 2, 3, 4)                                 # a3 = a4 = b2 = 1 : 2,75 (modele ideal)
+$gsSeq = [int[]]@(2, 3, 2, 4, 2, 2, 3, 4, 2, 3)                # a3 = 5/3, a4 = 3/2, b2 = 8/5 : 4,383
+$gsMark = [int[]]@(2, 5, 2, 3, 4, 3, 4)                        # a3 = a4 = 1/2, b2 = 2 (le 5T compte comme voisin long) : 4,0
+$gsEmpty = [int[]](@(1..96 | ForEach-Object { 2 }) + @(4, 3, 4, 3))   # a3 = a4 = 1/2, b2 = 2/96 ; 30 periodes, bords : 0,5316
+$gsRun = [int[]](@(1..200 | ForEach-Object { 2 }) + @(1..20 | ForEach-Object { 4; 3 }))   # a3 = a4 = 1/20, b2 = 2/200 ; 10 periodes, bords : 0,0642
+$g1 = @((Get-Gs (New-GsFlux $gsData)), (Get-Gs (New-GsFlux $gsSeq)), (Get-Gs (New-GsFlux $gsMark 3003)), (Get-Gs (New-GsFlux $gsEmpty)), (Get-Gs (New-GsFlux $gsRun 2400)))
+Chk 'G1' ([math]::Abs($g1[0] - 2.75) -lt 0.005 -and [math]::Abs($g1[1] - 4.3833) -lt 0.01 -and [math]::Abs($g1[2] - 4.0) -lt 0.01 -and [math]::Abs($g1[3] - 0.5316) -lt 0.001 -and [math]::Abs($g1[4] - 0.0642) -lt 0.001) "gain structurel : donnees 2-2-3-4 $([math]::Round($g1[0], 4)) (2,75) ; suite des cas T $([math]::Round($g1[1], 4)) (4,383) ; marqueur de 5 cellules voisin long $([math]::Round($g1[2], 4)) (4,0) ; piste presque vide $([math]::Round($g1[3], 4)) (0,5316) ; suite de 4T-3T $([math]::Round($g1[4], 4)) (0,0642)"
+# G2 : 30 intervalles de 3 et de 4 cellules aux deux voisins classes, pas moins (29 : non mesure, rapports gardes) ;
+# intervalle au voisin hors classe ecarte du compte (une periode sur deux : 2,75 garde, 2,5 s il etait compte) ; chaque
+# seuil a part : 30 intervalles de 4 cellules et 29 de 3, ou l inverse : non mesure ; 49 intervalles de 2 cellules parmi
+# des 4T et des 3T alternes : non mesure, 50 : mesure (a3 = 100 / 1499, a4 = 0, b2 = 2 : 3,533)
+function New-GsSparse2([int]$k4, [int]$k3) { $f = New-Object int[] 3000; for ($i = 0; $i -lt 3000; $i++) { $f[$i] = 4000 }; for ($j = 0; $j -lt $k4; $j++) { $f[50 + 90 * $j] = 8000 }; for ($j = 0; $j -lt $k3; $j++) { $f[51 + 90 * $j] = 6000 }; return ,$f }
+function New-GsFew([int]$n2) { $f = New-Object int[] 3000; for ($i = 0; $i -lt 3000; $i++) { $f[$i] = $(if ($i % 2) { 6000 } else { 8000 }) }; for ($j = 0; $j -lt $n2; $j++) { $f[100 + 20 * $j] = 4000 }; return ,$f }
+$g2s = @((Get-Gs (New-GsSparse2 30 29)), (Get-Gs (New-GsSparse2 29 30)), (Get-Gs (New-GsSparse2 30 30)), (Get-Gs (New-GsFew 49)), (Get-Gs (New-GsFew 50)))
+Chk 'G2b' ([double]::IsNaN($g2s[0]) -and [double]::IsNaN($g2s[1]) -and [math]::Abs($g2s[2] - 1.0357) -lt 0.001 -and [double]::IsNaN($g2s[3]) -and [math]::Abs($g2s[4] - 3.533) -lt 0.005) "30 de 4 cellules et 29 de 3 : $($g2s[0]) ; 29 et 30 : $($g2s[1]) ; 30 et 30 : $([math]::Round($g2s[2], 4)) (1,0357) ; 49 intervalles de 2 cellules : $($g2s[3]) ; 50 : $([math]::Round($g2s[4], 4)) (3,533)"
+function New-GsSparse([int]$k) { $f = New-Object int[] 3000; for ($i = 0; $i -lt 3000; $i++) { $f[$i] = 4000 }; for ($j = 0; $j -lt $k; $j++) { $f[50 + 90 * $j] = 8000; $f[51 + 90 * $j] = 6000 }; return ,$f }
+$g2a = [ScpStats]::Analyze((New-GsSparse 30), 200000000.0); $g2b = [ScpStats]::Analyze((New-GsSparse 29), 200000000.0)
+$g2x = Get-Gs (New-GsFlux ([int[]]@(2, 2, 3, 4, 2, 9, 3, 4)))
+Chk 'G2' ([math]::Abs([double]$g2a.Gs - 1.0357) -lt 0.001 -and [double]::IsNaN([double]$g2b.Gs) -and [math]::Abs([double]$g2b.R3 - 1.5) -lt 1e-9 -and [math]::Abs([double]$g2b.R4 - 2.0) -lt 1e-9 -and [ScpStats]::GsMinN -eq 30 -and [math]::Abs($g2x - 2.75) -lt 0.005) "30 intervalles de 3 et de 4 cellules : $([math]::Round([double]$g2a.Gs, 4)) (1,0357) ; 29 : $($g2b.Gs), rapports 3T/2T $($g2b.R3) et 4T/2T $($g2b.R4) gardes ; voisin hors classe ecarte : $([math]::Round($g2x, 4)) (2,75 ; 2,5 s il comptait)"
+# G2c : le seuil de 50 porte sur les intervalles de 2 cellules aux deux voisins classes : 60 intervalles de 2 cellules
+# dont 11 au voisin hors classe (9 cellules) : 49 comptes, non mesure ; dont 10 : 50 comptes, mesure
+function New-GsFewX([int]$n2, [int]$nx) { $f = New-GsFew $n2; for ($j = 0; $j -lt $nx; $j++) { $f[101 + 20 * $j] = 18000 }; return ,$f }
+$g2t = @((Get-Gs (New-GsFewX 60 11)), (Get-Gs (New-GsFewX 60 10)))
+Chk 'G2c' ([double]::IsNaN($g2t[0]) -and -not [double]::IsNaN($g2t[1]) -and $g2t[1] -gt 3.0) "60 intervalles de 2 cellules dont 11 au voisin hors classe : $($g2t[0]) (NaN) ; dont 10 : $([math]::Round($g2t[1], 4)) (mesure, plus de 3)"
+# G3 : Get-TrackMetrics : moyenne des tours qui portent le gain ; tour sans gain mesure hors de la moyenne ; aucun : NaN
+$g3rD = [ScpStats]::Analyze((New-GsFlux $gsData), 200000000.0); $g3rE = [ScpStats]::Analyze((New-GsFlux $gsEmpty), 200000000.0)
+$g3a = [double](Get-TrackMetrics @($g3rD, $g3rE)).Gs; $g3b = [double](Get-TrackMetrics @($g3rD, $g2b)).Gs; $g3c = [double](Get-TrackMetrics @($g2b, $g2b)).Gs
+Chk 'G3' ([math]::Abs($g3a - ($g1[0] + $g1[3]) / 2) -lt 1e-9 -and [math]::Abs($g3b - $g1[0]) -lt 1e-9 -and [double]::IsNaN($g3c)) "gain de la piste : moyenne de deux tours $([math]::Round($g3a, 4)) ; tour sans gain mesure hors de la moyenne : $([math]::Round($g3b, 4)) ; aucun tour mesure : $g3c"
+# G4 : mesure sur l image : 3T et 4T relus 12 ns trop longs, A brute 0,006. Piste de donnees : 0,006 ; piste presque vide
+# (part 0,5316 / 2,2) : 0,006 / 0,2416 = 0,02483 ; suite de 4T-3T (part sous le plancher de 0,2) : 0,006 / 0,2 = 0,03 ;
+# tours deja analyses (Get-ContentAsymOfRevs) : meme valeur ; gain non mesure : A brute
+$g4D = Get-ContentTrackAsym @(@{ Flux = (New-GsFlux $gsData 3000 12); DurNs = 200000000.0 })
+$g4E = Get-ContentTrackAsym @(@{ Flux = (New-GsFlux $gsEmpty 3000 12); DurNs = 200000000.0 }, @{ Flux = (New-GsFlux $gsEmpty 3000 12); DurNs = 200000000.0 })
+$g4R = Get-ContentTrackAsym @(@{ Flux = (New-GsFlux $gsRun 2400 12); DurNs = 200000000.0 })
+$g4O = Get-ContentAsymOfRevs @([ScpStats]::Analyze((New-GsFlux $gsEmpty 3000 12), 200000000.0), [ScpStats]::Analyze((New-GsFlux $gsEmpty 3000 12), 200000000.0))
+$g4sp = New-GsSparse 29; for ($i = 0; $i -lt 3000; $i++) { if ($g4sp[$i] -gt 4000) { $g4sp[$i] += 12 } }
+$g4N = Get-ContentTrackAsym @(@{ Flux = $g4sp; DurNs = 200000000.0 })
+$g4 = ([math]::Abs($g4D.A - 0.006) -lt 1e-9 -and [math]::Abs($g4E.A - 0.006 / (0.5316 / 2.2)) -lt 0.0001 -and [math]::Abs($g4R.A - 0.03) -lt 1e-9 -and $g4O.A -eq $g4E.A -and [math]::Abs($g4N.A - 0.006) -lt 1e-9 -and
+       [double]$script:AsymGainRef -eq 2.2 -and [double]$script:AsymGainRelMin -eq 0.2)
+Chk 'G4' $g4 "A brute 0,006 : piste de donnees $([math]::Round($g4D.A, 5)) ; piste presque vide $([math]::Round($g4E.A, 5)) (0,02483), tours deja analyses $([math]::Round($g4O.A, 5)) ; part sous le plancher : $([math]::Round($g4R.A, 5)) (0,03) ; gain non mesure : $([math]::Round($g4N.A, 5)) ; reference $($script:AsymGainRef), plancher $($script:AsymGainRelMin)"
+
 '--- Z : optimums par zone du journal (12.13)'
 $nanZ = [double]::NaN
 $zT = [ordered]@{

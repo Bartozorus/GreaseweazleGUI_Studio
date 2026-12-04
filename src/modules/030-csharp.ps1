@@ -38,6 +38,7 @@ public class ScpRev {
     public int OutOfClass; public int Dropouts;
     public double Shift; public int ShiftN;   // decalage de pic residuel (ns, > 0 = sous-compense) et effectif minimal
     public double ShiftSE;                    // erreur-type du decalage (ns), d apres la dispersion dans les quatre contextes
+    public double Gs = double.NaN;            // 12.13 rc2 : gain structurel de l asymetrie (contenu du tour), NaN si non mesure
     public int NSL, NSS, NLS, NLL;            // effectifs : 2T entre deux longs / deux courts, 3T entre deux courts / deux longs
     public int Blocks, Unstable, MaxRun;      // stabilite d un tour a l autre (premier tour) : blocs, blocs instables, plus longue suite
     public int RunPos = -1;                   // debut de cette suite, en pour mille du tour
@@ -111,8 +112,25 @@ public static class ScpStats {
                      + Math.Max(0, qLS / nLS - mLS * mLS) / nLS + Math.Max(0, qLL / nLL - mLL * mLL) / nLL;
             r.ShiftSE = Math.Sqrt(v) / 2;
         }
+        // 12.13 rc2 : gain structurel de l asymetrie. gw ne deplace que les transitions entre un intervalle de 2 cellules
+        //    et un intervalle plus long : la precompensation p allonge un 3T (un 4T) de p par voisin de 2 cellules et
+        //    raccourcit un 2T de p par voisin long. Avec a3 (a4) le nombre moyen de voisins de 2 cellules d un 3T (4T)
+        //    et b2 le nombre moyen de voisins longs d un 2T, l asymetrie (R3 - 1,5) + (R4 - 2) varie de
+        //    Gs x p / cellule, Gs = (a3 + a4 + 3,5 x b2) / 2 : 2,75 sur des donnees aleatoires (a3 = a4 = b2 = 1),
+        //    0,5 a 0,9 sur une piste AmigaDOS vide (suite de 2T, marques de secteur). Intervalles aux deux voisins
+        //    classes seulement ; GsMinN intervalles de 3 et de 4 cellules au moins, sinon NaN (asymetrie non fiable).
+        int g2 = 0, g3 = 0, g4 = 0, h2 = 0, h3 = 0, h4 = 0;
+        for (int i = 1; i < n - 1; i++) {
+            int k = cls[i]; if (k < 2 || k > 4) continue;
+            int a = cls[i - 1], b = cls[i + 1]; if (a == 0 || b == 0) continue;
+            if (k == 2) { g2++; if (a >= 3) h2++; if (b >= 3) h2++; }
+            else if (k == 3) { g3++; if (a == 2) h3++; if (b == 2) h3++; }
+            else { g4++; if (a == 2) h4++; if (b == 2) h4++; }
+        }
+        if (g2 >= 50 && g3 >= GsMinN && g4 >= GsMinN) r.Gs = ((double)h3 / g3 + (double)h4 / g4 + 3.5 * h2 / g2) / 2;
         return r;
     }
+    public const int GsMinN = 30;
     // --- Pistes non reproductibles et empreinte -------------------------------------------------------------------
     // Classes des intervalles d un tour : '2' a '5' (nombre de cellules), 'x' hors classe ou trou.
     public static string Classes(int[] flux, double cell) {

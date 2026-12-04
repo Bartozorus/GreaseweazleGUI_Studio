@@ -571,7 +571,7 @@ $script:I18n['Écart'] = 'Gap'
 # Gain de l asymetrie attendue (journal de l ecriture, 170)
 $script:I18n["tête {0} : g = {1}, deux fois la pente mesurée sur l'image"] = 'head {0}: g = {1}, twice the slope measured on the image'
 $script:I18n['tête {0} : g = {1} par défaut, pente non mesurée'] = 'head {0}: g = {1} by default, slope not measured'
-$script:I18n['Contrôle après écriture : asymétrie attendue = g × excès de précompensation / cellule ; {0}.'] = 'Post-write check: expected asymmetry = g × precompensation excess / cell; {0}.'
+$script:I18n['Contrôle après écriture : asymétrie attendue (piste de données) = g × excès de précompensation / cellule, réduite selon son contenu pour une piste presque vide ; {0}.'] = 'Post-write check: expected asymmetry (data track) = g × precompensation excess / cell, reduced according to its content for a nearly empty track; {0}.'
 # Zones du controle (170)
 $script:I18n['tête {0} c{1}'] = 'head {0} c{1}'
 $script:I18n['{0} : écart médian {1} ns, correction {2} ns'] = '{0}: median gap {1} ns, correction {2} ns'

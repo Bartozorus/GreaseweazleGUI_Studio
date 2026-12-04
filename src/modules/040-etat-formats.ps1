@@ -233,6 +233,20 @@ $script:AsymSignPct = 80
 # (facteur par defaut, par la marge, mesure d avant la rc6) : mediane des pentes du lecteur qui ecrit sur les essais
 # (cinq mesures, hors depot), soit p = 0,85 ; 1,8 au plus (a 1,9, un des trois essais redevient « eloignee »)
 $script:AsymExpGainFallback = 1.7
+# 12.13 rc2 : gain propre a chaque piste (Get-TrackAsymGain, 190). Le gain d une tete vaut pour une piste de donnees ; il
+# est multiplie par Gs / AsymGainRef, de AsymGainRelMin a 1, Gs etant le gain structurel de la piste relue (ScpRev.Gs,
+# 030 : (a3 + a4 + 3,5 x b2) / 2, soit 2,75 dans le modele ideal ci-dessus). Essai du 04/12/2026 (hors depot, image dont
+# 17 pistes sur 160 portent des donnees, trois relectures a trois precompensations) : Gs de 2,2 a 2,6 sur les pistes de
+# donnees de trois images et de 0,55 a 0,93 sur les pistes vides ; gain mesure de 1,7 a 1,9 sur les premieres et de
+# 0,58 sur les secondes, soit 0,78 x Gs dans les deux cas. Avec le gain de la tete pour toutes les pistes, la correction
+# d une tete entiere, reglee sur la mediane de pistes presque toutes vides, depassait l attendu de 25 a 40 ns sur les
+# pistes de donnees ; rejouee avec le gain par piste, elle finit a un ecart median de moins de 10 ns de l attendu sur les
+# unes comme sur les autres. AsymGainRef au bas des pistes de donnees : une image pleine garde le gain de sa tete, comme
+# avant. Mesure sur l image rejouee (276 : asymetrie divisee par la part de la piste) : facteur toujours non determine
+# sur cette image presque vide ; sur une image a 24 pistes presque vides sur 160, facteur deplace de 1 % et t de la
+# pente de 30 a 36 et de 35 a 45
+$script:AsymGainRef = 2.2
+$script:AsymGainRelMin = 0.2
 # 12.13 : ecart a l attendu compte par le score : tendance de la tete (Set-AsymHeadTrend, 190), droite robuste de l ecart
 # juge de ses pistes sur les medianes par blocs de AsymTrendBlock cylindres. Sur 15 ecritures pour un lecteur cible au
 # facteur mesure, relues par lui, l erreur sur le score de la pire piste passe de 27 a 12 points en moyenne (65 a 38
@@ -262,6 +276,14 @@ $script:WriteZoneMinTracks = 8
 $script:WriteZoneF = 0.5
 $script:WriteZoneCapNs = 15
 $script:WriteZoneAccept = 0.5
+# 12.13 rc2 : une zone ne se juge que sur des pistes dont le contenu restitue au moins WriteZoneGainRelMin du gain de
+# leur tete (Get-TrackAsymGain, 190). Essai du 04/12/2026 (hors depot, image presque vide) : converti en ns avec le gain
+# reduit d une piste presque vide, l ecart porte le decalage propre a son asymetrie multiplie par trois, soit 10 a 20 ns
+# sur 10 a 27 cylindres de suite, le meme a trois precompensations ecrites : ce n est pas un besoin de precompensation.
+# La correction d une tete entiere garde ces pistes (droite sur les medianes par blocs de toute la tete). Meme seuil
+# pour la tendance du score (Set-AsymHeadTrend, 190) : sous lui, une piste est jugee sur la tendance des pistes presque
+# vides de sa tete, sur leur ecart tel que lu, et les pistes de donnees sur la leur
+$script:WriteZoneGainRelMin = 0.5
 # 12.11 (version finale) : conseil d une correction par zones. Zones d une tete, de meme sens, qui couvrent au moins
 # WriteZoneHeadPct % de ses cylindres ecrits (perimetre du controle) : l ecart a l attendu porte sur presque toute la tete,
 # ce que donne un facteur de la disquette errone (il multiplie toute la courbe de la tete), et non la forme de la courbe

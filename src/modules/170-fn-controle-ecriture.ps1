@@ -934,7 +934,9 @@ function Get-AsymGainText($gains, $measured) {
         if ($measured -and $measured[$h]) { (T "tête {0} : g = {1}, deux fois la pente mesurée sur l'image") -f "$h", $g }
         else { (T 'tête {0} : g = {1} par défaut, pente non mesurée') -f "$h", $g }
     })
-    return ((T 'Contrôle après écriture : asymétrie attendue = g × excès de précompensation / cellule ; {0}.') -f ($it -join (T ' ; ')))
+    # 12.13 rc2 : la formule vaut pour une piste de donnees ; l attendue d une piste presque vide est reduite selon son
+    # contenu (Get-TrackAsymGain, 190), ce que la ligne dit
+    return ((T 'Contrôle après écriture : asymétrie attendue (piste de données) = g × excès de précompensation / cellule, réduite selon son contenu pour une piste presque vide ; {0}.') -f ($it -join (T ' ; ')))
 }
 
 function Get-WriteZoneGap($rep, [string]$k) {
@@ -942,12 +944,15 @@ function Get-WriteZoneGap($rep, [string]$k) {
     # g le gain de sa tete (Get-RepAsymGain, Get-AsymExpGain), attendue du plan (Get-RepAsymExcess, Get-AsymExpected) ;
     # $null pour une piste non retenue : absente, illisible, pas SAINE (niveau 0), zone instable non jugee ou defaut de la
     # copie, piste ignoree par le controle (Rep.Ignore), sans exces memorise, cellule ou rapport non mesure
+    # 12.13 rc2 : g est le gain de la piste, celui de sa tete reduit selon son contenu (Get-TrackAsymGain, 190) : avec le
+    # gain de la tete pour toutes, une piste presque vide paraissait moins ecartee qu elle ne l est, et la correction d une
+    # tete reglee sur elles depassait l attendu sur les pistes de donnees (essai du 04/12/2026)
     $m = $rep.State[$k]
     if ($null -eq $m -or $m.Bad -or $m.Missing -or [int]$m.Level -ne 0 -or $m.Unjudged -or $m.CopyDefect) { return $null }
     if ($rep.Ignore -and $rep.Ignore.ContainsKey($k)) { return $null }
     $e = Get-RepAsymExcess $rep $k
     if ($null -eq $e) { return $null }
-    $g = [double](Get-AsymExpGain (Get-RepAsymGain $rep $k))
+    $g = [double](Get-TrackAsymGain $m (Get-RepAsymGain $rep $k))
     $x = Get-AsymExpected ([double]$e) ([double]$m.Cell) $g
     $d3 = [double]$m.R3 - 1.5; $d4 = [double]$m.R4 - 2.0
     if ($null -eq $x -or [double]::IsNaN($d3) -or [double]::IsNaN($d4)) { return $null }
@@ -968,6 +973,9 @@ function Get-WriteZoneScan($rep) {
     # une suite s arrete apres plus de WriteZoneGap cylindres sans piste retenue, comme apres des cylindres non marques
     # 12.11 (version finale, relecture du banc) : E0Map, cle -> e de chacune des N pistes retenues de la zone (celles de
     # E0), pour juger la zone sur les memes pistes a sa relecture (Complete-WriteZonePass)
+    # 12.13 rc2 : pistes dont le contenu restitue moins de WriteZoneGainRelMin du gain de leur tete (Get-TrackAsymGain
+    # $m 1, 190) non retenues : leur ecart en ns porte, multiplie par trois ou plus, le decalage propre a leur asymetrie
+    # (040) ; la correction d une tete entiere les garde (Get-WriteHeadZones)
     $sMin = [double]$script:WriteZoneMinNs; $hw = [int]$script:WriteZoneHalfWin; $cap = [double]$script:WriteZoneCapNs
     foreach ($h in 0, 1) {
         $pl = New-Object System.Collections.Generic.List[object]
@@ -975,7 +983,7 @@ function Get-WriteZoneScan($rep) {
             $p = @(([string]$k) -split '\.')
             if ($p.Count -ne 2 -or [int]$p[1] -ne $h) { continue }
             $e = Get-WriteZoneGap $rep ([string]$k)
-            if ($null -ne $e) { $pl.Add(@{ C = [int]$p[0]; E = [double]$e; K = [string]$k }) }
+            if ($null -ne $e -and [double](Get-TrackAsymGain $rep.State[[string]$k] 1.0) -ge [double]$script:WriteZoneGainRelMin) { $pl.Add(@{ C = [int]$p[0]; E = [double]$e; K = [string]$k }) }
         }
         $pts = @($pl | Sort-Object -Property @{ Expression = { [int]$_.C } })
         $n = $pts.Count

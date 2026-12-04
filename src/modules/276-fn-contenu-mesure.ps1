@@ -468,13 +468,17 @@ function Get-ContentTrackAsym($revs) {
     # ecriture : chaque tour analyse (ScpStats.Analyze, comme Read-ScpFile), rapports 3T/2T et 4T/2T moyennes sur les tours
     # (Get-TrackMetrics, 190), A = (R3 - 1,5) + (R4 - 2) ; Cell : cellule relue moyenne (ns). Piste absente ou illisible
     # (un tour sans cellule mesuree, Get-TrackMetrics Bad), rapport non mesure, analyse compilee absente : A NaN
+    # 12.13 rc2 : A ramenee a celle d une piste de donnees, divisee par la part du gain que le contenu de la piste
+    # restitue (Get-TrackAsymGain $m 1, 190) : le modele A = s.(w - k.V) de Get-ContentAsymFit (274) suppose la meme pente
+    # pour toutes les pistes, alors qu une piste presque vide repond trois fois moins (pente de 0,23 a 0,30 relevee sur
+    # une image presque vide, hors des bornes du facteur)
     $o = @{ A = [double]::NaN; Cell = [double]::NaN }
     if ($null -eq $revs -or -not $script:ScpStatsOk) { return $o }
     $ls = @(foreach ($rv in @($revs)) { if ($null -ne $rv -and $null -ne $rv.Flux) { [ScpStats]::Analyze([int[]]$rv.Flux, [double]$rv.DurNs) } })
     if ($ls.Count -eq 0) { return $o }
     $m = Get-TrackMetrics $ls
     if ($m.Bad) { return $o }
-    $o.A = ([double]$m.R3 - 1.5) + ([double]$m.R4 - 2.0); $o.Cell = [double]$m.Cell
+    $o.A = (([double]$m.R3 - 1.5) + ([double]$m.R4 - 2.0)) / [double](Get-TrackAsymGain $m 1.0); $o.Cell = [double]$m.Cell
     return $o
 }
 
@@ -485,7 +489,7 @@ function Get-ContentAsymOfRevs($ls) {
     if ($null -eq $ls -or @($ls).Count -eq 0) { return $o }
     $m = Get-TrackMetrics @($ls)
     if ($m.Bad) { return $o }
-    $o.A = ([double]$m.R3 - 1.5) + ([double]$m.R4 - 2.0); $o.Cell = [double]$m.Cell
+    $o.A = (([double]$m.R3 - 1.5) + ([double]$m.R4 - 2.0)) / [double](Get-TrackAsymGain $m 1.0); $o.Cell = [double]$m.Cell
     return $o
 }
 

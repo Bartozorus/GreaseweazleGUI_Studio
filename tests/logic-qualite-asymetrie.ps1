@@ -69,6 +69,16 @@ $Wt = Get-TestRoot $Wt
 #           support, journal ; case decochee, mode reglage du lecteur, plan impossible ou sans lecteur cible : mesure de
 #           toujours ; M4 carte (vraie Get-QualityCardModel) et titre d etat d un controle a verifier ou a refaire sans
 #           piste faible (« Aucune piste analysable » seulement sans piste lisible) ;
+#  TG1 a TG7  12.13 rc2 : gain de l asymetrie attendue propre a chaque piste. TG1 gain structurel de la piste (moyenne des
+#           tours qui le portent) et Get-TrackAsymGain (part de 0,2 a 1 du gain de la tete ; sans gain mesure : gain de la
+#           tete) ; TG2 asymetrie attendue et ecart en ns d une piste presque vide (Set-TrackAsymExpected,
+#           Get-WriteZoneGap), lecture d avant sans gain structurel ; TG3 correction d une tete entiere sur une image
+#           presque vide (vraie Invoke-WriteCheckAnalysis) : gardee des la premiere etape, la ou la lecture d avant
+#           depassait l attendu sur les pistes de donnees ; TG4 jugement par tete (Get-AsymSummary) et tendance du score
+#           (Set-AsymHeadTrend) ramenes a une piste de donnees ; TG5 zones jugees sur des pistes au contenu suffisant
+#           (Get-WriteZoneScan, WriteZoneGainRelMin) ; TG6 tendance du score par famille de pistes : le plancher ou le
+#           decalage propre des pistes presque vides ne se reporte pas sur les pistes de donnees ; TG7 decalage propre des
+#           pistes presque vides et correction d une tete entiere (aucune sous 25 ns ; au-dela, celle de la majorite) ;
 #  Q0 a Q7  equivalence avec la 12.10, avec -Before <racine d une copie de la source de la 12.10> (aucune dans le depot ;
 #           sans elle, une ligne « saute ») : les memes pistes factices passent par les fonctions des deux versions,
 #           chacune chargee dans sa portee. Q1 mesure, deux passes (lignes du tableau au signe pres, derniere mesure,
@@ -82,7 +92,9 @@ $Wt = Get-TestRoot $Wt
 # Non couvert : la ligne de journal du controle dans son enchainement reel (Complete-WriteCheck) ; le dessin de la case
 # (Draw-AlSubItem) et celui de la carte (Render-QualityCard) ; R10 : la valeur du gain de repli AsymExpGainFallback, des
 # tolerances et des parametres des zones (relevees sur trois essais reels, hors depot), l exces memorise par la vraie
-# ecriture (logic-cible-facteur, cas X1 a X4) ; l enchainement reel des commandes gw d une correction par zones.
+# ecriture (logic-cible-facteur, cas X1 a X4) ; l enchainement reel des commandes gw d une correction par zones ; 12.13
+# rc2 : la valeur de AsymGainRef, de AsymGainRelMin et de WriteZoneGainRelMin (relevees sur un essai reel, hors depot),
+# le gain structurel lui-meme (ScpStats.Analyze : logic-contenu-asymetrie, cas G).
 $here = Get-TestWorkDir $MyInvocation.MyCommand.Path $Work
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 $script:NChk = 0; $script:Fail = 0; $script:FailIds = @()
@@ -143,6 +155,7 @@ $fnCommon = @{
 $fnNew = @('Get-AsymSign', 'Format-AsymCell', 'Get-AsymSummary', 'Get-AsymSummaryText', 'Get-AsymExpected', 'Set-TrackAsymExpected', 'New-AlignLastInfo',
            'Get-AsymExpLine', 'Set-AsymHeadTrend', 'Set-AlExpColumns', 'Add-AlExpCells',   # 12.11 rc6 (R14) : les trois dernieres
            'Get-AsymExpGain',                                          # 12.11 rc7 (R16)
+           'Get-TrackAsymGain',                                        # 12.13 rc2 : gain de la piste selon son contenu
            'Set-TargetMeasureExpected', 'Get-TargetMeasureWarn',       # 12.12 rc12 : mesure jugee pour le lecteur cible
            'Get-ScoreVerdict', 'Get-ScoreWorstLabel', 'Get-ScoreCountText')   # 12.12 finale : verdict sur la pire piste
 $fnOld = @('Get-AsymRefTable', 'Get-AsymRefs', 'Set-TrackAsymRef')
@@ -151,7 +164,8 @@ $asgCommon = @('$script:HealthErrOk', '$script:JitterStdOk', '$script:JitterStdW
 $asgNew = @('$script:ScoreAsymK', '$script:AsymSignPct', '$script:AsymExpGainFallback', '$script:AsymTrendBlock', '$script:AsymExpOkTol', '$script:AsymExpNearTol', '$script:AsymExpInPct', '$script:QualCardLine3H', '$script:QualCardRoom',   # 12.11 rc4 (R10) : les quatre dernieres
             '$script:WriteZoneHalfWin', '$script:WriteZoneMinNs', '$script:WriteZoneGap', '$script:WriteZoneMinCyl', '$script:WriteZoneMinTracks', '$script:WriteZoneF', '$script:WriteZoneCapNs', '$script:WriteZoneAccept',
             '$script:WriteZoneHeadPct',   # 12.11 (version finale) : conseil des zones qui couvrent presque toute une tete
-            '$script:WriteHeadMinNs', '$script:WriteHeadF', '$script:WriteHeadBlock', '$script:WriteHeadCapNs', '$script:WriteHeadRespMin', '$script:WriteHeadMoreNs', '$script:WriteHeadMaxMult')   # 12.13 : correction d une tete entiere (serie TE)
+            '$script:WriteHeadMinNs', '$script:WriteHeadF', '$script:WriteHeadBlock', '$script:WriteHeadCapNs', '$script:WriteHeadRespMin', '$script:WriteHeadMoreNs', '$script:WriteHeadMaxMult',   # 12.13 : correction d une tete entiere (serie TE)
+            '$script:AsymGainRef', '$script:AsymGainRelMin', '$script:WriteZoneGainRelMin')   # 12.13 rc2 : gain propre a chaque piste (serie TG)
 $asgOld = @('$script:QualAsymRefOn')
 function New-Gen([string]$root, [string]$outFile, [string[]]$fn190, [string[]]$asg040, [string[]]$asg560) {
     # Fichier de travail : texte des fonctions et des affectations demandees, tel quel ; rend le texte de chaque fonction
@@ -1655,6 +1669,165 @@ $trTk = @{}; foreach ($trC in 0..39) { $trE = $(if ($trC -eq 17) { 0.060 } else 
 $trNm = Set-TargetMeasureExpected @{ On = $true; Tgt = 'Atelier 2'; Src = '0'; Excess = @{ 0 = @(30); 1 = @(30) }; Gain = @{ 0 = 2.0; 1 = 2.0 } } $trTk
 $tr5 = ($trC17 -ceq '17.0=+0,090/77/2' -and $trC16 -ceq '16.0=+0,040/77/0' -and [double]$trRes.Score -eq 77 -and [double]$trRes.Avg -eq 77 -and $trNm -eq 40 -and [double]$trTk['17.0'].Score -eq 77 -and (Test-NearX $trTk['17.0'].AsymJudge 0.010))
 Chk 'TR5' $tr5 "controle affiche : case de la piste ecartee « $trC17 » (valeur mesuree, score de sa tete, couleur de son propre ecart), voisine « $trC16 » ; pire piste $($trRes.Score), score moyen $($trRes.Avg) ; mesure jugee pour le lecteur cible : $trNm pistes, piste 17.0 a $($trTk['17.0'].Score)"
+
+# ---------------------------------------------------------------- TG : gain de l asymetrie propre a chaque piste (12.13 rc2)
+"--- TG : gain de l asymetrie attendue selon le contenu de la piste (12.13 rc2)"
+# Jeu fictif : cellule de 2 000 ns, exces de 30 ns. Les tours d une piste portent son gain structurel (ScpRev.Gs, 030 ;
+# cas G de logic-contenu-asymetrie) : 2,4 pour une piste de donnees (part 1 du gain de sa tete), 0,66 pour une piste
+# presque vide (part 0,3). Ecrite e ns a cote de son attendue, une piste relue montre l asymetrie
+# g x part x (30 + e) / 2000, moitie sur le 3T, moitie sur le 4T. Variables prefixees tg
+function New-RevG([double]$r3, [double]$r4, $gs) { $tgRv = New-Rev 57.0 $r3 $r4 0 0 2000.0; if ($null -ne $gs) { $tgRv | Add-Member -NotePropertyName Gs -NotePropertyValue ([double]$gs) }; return $tgRv }
+function New-TrackG([double]$g, [double]$share, $gs, [double]$e, [double]$ex = 30.0) { $tgS = $g * $share * ($ex + $e) / 2000.0 / 2; return ,@((New-RevG (1.5 + $tgS) (2.0 + $tgS) $gs), (New-RevG (1.5 + $tgS) (2.0 + $tgS) $gs), (New-RevG (1.5 + $tgS) (2.0 + $tgS) $gs)) }
+
+# TG1 : gain structurel de la piste : moyenne des tours qui le portent (2,4 / 2,0 / 2,2 : 2,2 ; NaN et 0,8 : 0,8 ; tours
+# sans ce champ : NaN). Gain de la piste, tete a 1,6 : part 1 a partir de 2,2, proportionnelle en dessous (1,1 : 0,8 ;
+# 0,66 : 0,48), plancher de 0,2 (0,44, 0,22 et 0 mesure : 0,32) ; gain structurel non mesure, negatif, infini, absent, piste
+# absente : gain de la tete ; gain de la tete non mesure : repli de 1,7 ; gain 1 : la part seule
+$tgM1 = Get-TrackMetrics @((New-RevG 1.5 2.0 2.4), (New-RevG 1.5 2.0 2.0), (New-RevG 1.5 2.0 2.2))
+$tgM1b = Get-TrackMetrics @((New-RevG 1.5 2.0 ([double]::NaN)), (New-RevG 1.5 2.0 0.8))
+$tgM1c = Get-TrackMetrics (New-Track 1.5 2.0)
+$tgGn = { param($gs, $gain) [double](Get-TrackAsymGain @{ Gs = $gs } $gain) }
+$tg1a = ([math]::Abs([double]$tgM1.Gs - 2.2) -lt 1e-9 -and [math]::Abs([double]$tgM1b.Gs - 0.8) -lt 1e-9 -and [double]::IsNaN([double]$tgM1c.Gs))
+$tg1b = ((Test-NearX (& $tgGn 2.2 1.6) 1.6) -and (Test-NearX (& $tgGn 2.75 1.6) 1.6) -and (Test-NearX (& $tgGn 1.1 1.6) 0.8) -and (Test-NearX (& $tgGn 0.66 1.6) 0.48) -and (Test-NearX (& $tgGn 0.44 1.6) 0.32) -and (Test-NearX (& $tgGn 0.22 1.6) 0.32))
+$tg1c = (@(@(([double]::NaN), -1.0, ([double]::PositiveInfinity), $null) | ForEach-Object { Test-NearX (& $tgGn $_ 1.6) 1.6 }) -notcontains $false -and (Test-NearX (& $tgGn 0.0 1.6) 0.32))
+$tg1d = ((Test-NearX (Get-TrackAsymGain $null 1.6) 1.6) -and (Test-NearX (Get-TrackAsymGain @{} 1.6) 1.6) -and (Test-NearX (& $tgGn 1.1 ([double]::NaN)) 0.85) -and (Test-NearX (& $tgGn 1.1 1.0) 0.5) -and (Test-NearX (Get-TrackAsymGain $tgM1c 1.0) 1.0) -and [double]$script:AsymGainRef -eq 2.2 -and [double]$script:AsymGainRelMin -eq 0.2)
+Chk 'TG1' ($tg1a -and $tg1b -and $tg1c -and $tg1d) "gain structurel de la piste : $($tgM1.Gs), $($tgM1b.Gs), $($tgM1c.Gs) (2,2 ; 0,8 ; NaN) ($tg1a) ; gain de la piste, tete a 1,6 : 1,6 a 2,2 et au-dela, $(& $tgGn 1.1 1.6) a 1,1, $(& $tgGn 0.66 1.6) a 0,66, plancher $(& $tgGn 0.22 1.6) ($tg1b) ; gain structurel non mesure : gain de la tete, nul : plancher $(& $tgGn 0.0 1.6) ($tg1c) ; repli $(& $tgGn 1.1 ([double]::NaN)), part seule $(& $tgGn 1.1 1.0), reference $($script:AsymGainRef), plancher $($script:AsymGainRelMin) ($tg1d)"
+
+# TG2 : piste presque vide (gain 1,6 x 0,3 = 0,48) et piste de donnees ecrites 20 ns sous leur attendue : asymetrie
+# attendue 0,0072 et 0,024, ecart -0,0048 et -0,016, et le meme ecart de -20 ns (Get-WriteZoneGap) ; la meme piste presque
+# vide sans gain structurel (lecture d avant) : attendue 0,024, ecart lu -27 ns
+$tgE = Get-TrackMetrics (New-TrackG 1.6 0.3 0.66 -20); $tgD = Get-TrackMetrics (New-TrackG 1.6 1.0 2.4 -20); $tgO = Get-TrackMetrics (New-TrackG 1.6 0.3 $null -20)
+foreach ($tgM in $tgE, $tgD, $tgO) { Set-TrackAsymExpected $tgM 30 1.6 }
+$tgRep2 = @{ State = @{ '5.0' = $tgE; '6.0' = $tgD; '7.0' = $tgO }; AsymExcess = @{ 0 = [int[]]@(30) }; AsymGain = @{ 0 = 1.6 }; Ignore = $null }
+$tgG2 = @('5.0', '6.0', '7.0' | ForEach-Object { [double](Get-WriteZoneGap $tgRep2 $_) })
+$tg2a = ((Test-NearX $tgE.AsymGain 0.48) -and (Test-NearX $tgE.AsymExp 0.0072) -and (Test-NearX $tgE.AsymGap -0.0048) -and (Test-NearX $tgE.AsymDev 0.0048) -and (Test-NearX $tgD.AsymGain 1.6) -and (Test-NearX $tgD.AsymExp 0.024) -and (Test-NearX $tgD.AsymGap -0.016))
+$tg2b = ([math]::Abs($tgG2[0] + 20) -lt 1e-6 -and [math]::Abs($tgG2[1] + 20) -lt 1e-6 -and (Test-NearX $tgO.AsymGain 1.6) -and (Test-NearX $tgO.AsymExp 0.024) -and [math]::Abs($tgG2[2] + 27) -lt 1e-6)
+$tg2c = ([double]$tgE.Score -eq 67 -and [double]$tgD.Score -eq 89)
+Chk 'TG2' ($tg2a -and $tg2b -and $tg2c) "piste presque vide : gain $($tgE.AsymGain), attendue $(([double]$tgE.AsymExp).ToString('0.0000', $inv)), ecart $(([double]$tgE.AsymGap).ToString('0.0000', $inv)) ; piste de donnees : attendue $(([double]$tgD.AsymExp).ToString('0.0000', $inv)), ecart $(([double]$tgD.AsymGap).ToString('0.0000', $inv)) ($tg2a) ; ecart en ns : $(($tgG2 | ForEach-Object { $_.ToString('0.0', $inv) }) -join ' / ') (-20 / -20 ; sans gain structurel -27) ($tg2b) ; scores $($tgE.Score) et $($tgD.Score) (67 et 89) ($tg2c)"
+
+# TG3 : correction d une tete entiere sur une image presque vide. Tete 0 ecrite 50 ns sous son attendue sur toute sa
+# surface, cylindres 0 a 7 de donnees, 8 a 79 presque vides ; facteur de cette tete non mesure sur la disquette. Avec le
+# gain de chaque piste : ecart de -50 ns sur toutes, correction de +40 ns, relecture a -10 ns (la disquette repond a 1) :
+# gardee des la premiere etape. Les memes pistes sans gain structurel (lecture d avant) : pistes presque vides lues a
+# -36 ns, correction de +29 ns, relecture a -27,3 ns, reponse 0,30, seconde etape x 4 : +116 ns, soit les pistes de
+# donnees ecrites 66 ns au-dessus de leur attendue
+function New-TracksG([scriptblock]$ef, [bool]$withGs) {
+    $tgT = @{}
+    foreach ($tgC in 0..79) {
+        foreach ($tgH in 0, 1) {
+            $tgIsD = ($tgC -lt 8)
+            $tgT[2 * $tgC + $tgH] = New-TrackG $zG[$tgH] $(if ($tgIsD) { 1.0 } else { 0.3 }) $(if (-not $withGs) { $null } elseif ($tgIsD) { 2.4 } else { 0.66 }) ([double](& $ef $tgC $tgH))
+        }
+    }
+    return $tgT
+}
+function New-RepG([scriptblock]$ef, [bool]$withGs, [hashtable]$set) { $tgRp = New-ZRep $zFlat @() $set; $script:FakeScp[[string]@($tgRp.Scps)[0]] = New-TracksG $ef $withGs; return $tgRp }
+function Set-ReadsG($rep, [scriptblock]$ef, [bool]$withGs) {
+    $tgAll = New-TracksG $ef $withGs; $tgSel = @{}
+    foreach ($tgK in @($rep.Weak)) { $tgTn = [int](Get-TrackKeyOrder $tgK); $tgSel[$tgTn] = $tgAll[$tgTn] }
+    $tgI = 0
+    foreach ($tgF in @($rep.Scps)) { [System.IO.File]::WriteAllBytes($tgF, [byte[]]@()); $script:FakeScp[$tgF] = $(if ($tgI -eq 0) { $tgSel } else { @{} }); $tgI++ }
+}
+function Get-AfterG($map) { $tgMp = $map; return { param($c, $h) if ($h -eq 0) { -50 + [int]$tgMp[[int]$c] } else { 0 } }.GetNewClosure() }
+function Get-DzG($z) { $tgDm = @{}; if ($z -and $z.DzMap) { foreach ($tgC in 0..79) { $tgDm[$tgC] = [int]$z.DzMap[$tgC] } }; return $tgDm }
+$tgE0 = { param($c, $h) if ($h -eq 0) { -50 } else { 0 } }
+$tgR = New-RepG $tgE0 $true $hxSet
+$null = Invoke-WriteCheckAnalysis
+$tgZ = Get-HxZone $tgR; $tgM3 = Get-DzG $tgZ; $tgDz = @($tgM3.Values | Sort-Object -Unique)
+$tgL3 = @($script:RLog | Where-Object { $_ -like "*tête 0 écartée de l'attendu sur toute sa surface*(écart médian -50,0 ns sur 80 piste(s) saine(s))*" }).Count
+$tg3a = ($tgZ -and [int]$tgZ.H -eq 0 -and [int]$tgZ.N -eq 80 -and [math]::Abs([double]$tgZ.E0 + 50) -lt 0.05 -and [math]::Abs([double]$tgZ.A + 50) -lt 0.05 -and [math]::Abs([double]$tgZ.B) -lt 0.001 -and $tgDz.Count -eq 1 -and [int]$tgDz[0] -eq 40 -and [int]$tgZ.Dz -eq 40 -and $tgL3 -eq 1)
+$script:RLog.Clear(); $script:Calls.Clear()
+Set-ReadsG $tgR (Get-AfterG $tgM3) $true
+$null = Invoke-WriteCheckAnalysis
+$tgEnd = -50 + [int](Get-DzG $tgZ)[3]
+$tg3b = ($tgZ -and [string]$tgZ.State -ceq 'ok' -and [int]$tgZ.Step -eq 1 -and -not $tgR.ZonePass -and $tgR.Round -eq 1 -and @($script:Calls) -ccontains 'Complete-WriteCheck' -and [math]::Abs([double]$tgZ.Resp - 1.0) -lt 0.01 -and [math]::Abs([double]$tgZ.EEnd + 10) -lt 0.05 -and $tgEnd -eq -10)
+$tgRo = New-RepG $tgE0 $false $hxSet
+$null = Invoke-WriteCheckAnalysis
+$tgZo = Get-HxZone $tgRo; $tgMo = Get-DzG $tgZo; $tgDzo = @($tgMo.Values | Sort-Object -Unique)
+$tgE0o = $(if ($tgZo) { [double]$tgZo.E0 } else { [double]::NaN })
+Set-ReadsG $tgRo (Get-AfterG $tgMo) $false
+$null = Invoke-WriteCheckAnalysis
+$tgEndo = -50 + [int](Get-DzG $tgZo)[3]
+$tg3c = ($tgZo -and [math]::Abs($tgE0o + 36) -lt 0.05 -and $tgDzo.Count -eq 1 -and [int]$tgDzo[0] -eq 29 -and [string]$tgZo.State -ceq 'pending' -and [int]$tgZo.Step -eq 2 -and [math]::Abs([double]$tgZo.E1 + 27.3) -lt 0.05 -and [math]::Abs([double]$tgZo.Resp - 0.3) -lt 0.005 -and [math]::Abs([double]$tgZo.Mult - 4) -lt 1e-9 -and $tgEndo -eq 66)
+Chk 'TG3' ($tg3a -and $tg3b -and $tg3c) "tete 0 a 50 ns sous l attendu, 72 pistes sur 80 presque vides : ecart median $(if ($tgZ) { ([double]$tgZ.E0).ToString('0.0', $inv) }) ns, correction de +$($tgDz -join '/') ns ($tg3a) ; relue : reponse $(if ($tgZ -and $null -ne $tgZ.Resp) { ([double]$tgZ.Resp).ToString('0.00', $inv) }), gardee a l etape $(if ($tgZ) { $tgZ.Step }), pistes de donnees a $tgEnd ns de leur attendue ($tg3b) ; sans gain structurel : ecart lu $($tgE0o.ToString('0.0', $inv)) ns, correction de +$($tgDzo -join '/') ns, reponse $(if ($tgZo -and $null -ne $tgZo.Resp) { ([double]$tgZo.Resp).ToString('0.00', $inv) }), seconde etape : pistes de donnees a +$tgEndo ns de leur attendue ($tg3c)"
+
+# TG4 : jugement par tete et tendance du score sur une tete aux pistes presque toutes vides (gain 2, cylindres 0 a 3 de
+# donnees, 4 a 39 presque vides), ecrite 40 ns sous son attendue : ecart de -0,040 sur une piste de donnees, de -0,012 sur
+# une piste presque vide. Jugement sur l ecart ramene a celui d une piste de donnees : « eloignee » (la mediane brute,
+# -0,012, donnerait « proche ») ; ecart median -40 ns ; tendance : 0,040 pour une piste de donnees (score 137), 0,012 pour
+# une piste presque vide (score 81 ; la droite des ecarts bruts jugerait toutes les pistes a 0,012). Ecrite 2 ns sous son
+# attendue : « conforme »
+function New-StateG([double]$e) {
+    $tgSt = @{}
+    foreach ($tgC in 0..39) { $tgIsD = ($tgC -lt 4); $tgMt = Get-TrackMetrics (New-TrackG 2.0 $(if ($tgIsD) { 1.0 } else { 0.3 }) $(if ($tgIsD) { 2.4 } else { 0.66 }) $e); Set-TrackAsymExpected $tgMt 30 2.0; $tgMt.AsymHead = '0'; $tgSt["$tgC.0"] = $tgMt }
+    return $tgSt
+}
+$tgSt4 = New-StateG -40
+$tgN4 = Set-AsymHeadTrend $tgSt4
+$tgS4 = Get-AsymSummary @($tgSt4.Values)
+$tgS4b = Get-AsymSummary @((New-StateG -2).Values)
+$tg4a = ([string]$tgS4.Judge -ceq 'off' -and [math]::Abs([double]$tgS4.GapNs + 40) -lt 1e-6 -and [math]::Abs([double]$tgS4.GapMed + 0.04) -lt 1e-9 -and [string]$tgS4b.Judge -ceq 'ok')
+$tg4b = ($tgN4 -eq 40 -and (Test-NearX $tgSt4['2.0'].AsymJudge 0.040) -and [double]$tgSt4['2.0'].Score -eq 137 -and (Test-NearX $tgSt4['20.0'].AsymJudge 0.012) -and [double]$tgSt4['20.0'].Score -eq 81 -and (Test-NearX $tgSt4['2.0'].AsymDev 0.040) -and (Test-NearX $tgSt4['20.0'].AsymDev 0.012))
+Chk 'TG4' ($tg4a -and $tg4b) "tete a 40 ns sous l attendu, 36 pistes sur 40 presque vides : jugement « $($tgS4.Judge) » (off), ecart median $(([double]$tgS4.GapNs).ToString('0.0', $inv)) ns, soit $(([double]$tgS4.GapMed).ToString('0.000', $inv)) ramene a une piste de donnees (-0,040, l ecart de la carte) ; a 2 ns : « $($tgS4b.Judge) » (ok) ($tg4a) ; tendance : piste de donnees $(([double]$tgSt4['2.0'].AsymJudge).ToString('0.000', $inv)) (score $($tgSt4['2.0'].Score)), piste presque vide $(([double]$tgSt4['20.0'].AsymJudge).ToString('0.000', $inv)) (score $($tgSt4['20.0'].Score)) ($tg4b)"
+
+# TG5 : une zone ne se juge que sur des pistes dont le contenu restitue au moins la moitie du gain de leur tete
+# (WriteZoneGainRelMin). Tete 0, 60 cylindres, cylindres 10 a 39 ecrits 20 ns sous leur attendue. Pistes de donnees : une
+# zone, c10-39, +10 ns ; les memes cylindres presque vides (part 0,3) : aucune zone, leur ecart restant lu a -20 ns
+# (Get-WriteZoneGap, que lit la correction d une tete entiere) ; part de 0,5 (gain structurel 1,1) : zone ; part de 0,45
+# (1,0) : aucune ; pistes sans gain structurel : zone, comme avant
+function Get-ZonesG($gs, [double]$share) {
+    $tgSt = @{}
+    foreach ($tgC in 0..59) { $tgIn = ($tgC -ge 10 -and $tgC -le 39); $tgSt["$tgC.0"] = Get-TrackMetrics (New-TrackG 1.6 $(if ($tgIn) { $share } else { 1.0 }) $(if ($tgIn) { $gs } else { 2.4 }) $(if ($tgIn) { -20 } else { 0 })) }
+    $tgRp = @{ State = $tgSt; AsymExcess = @{ 0 = [int[]]@(30) }; AsymGain = @{ 0 = 1.6 }; Ignore = $null }
+    return @{ Zones = @(Get-WriteZoneScan $tgRp); Gap = (Get-WriteZoneGap $tgRp '20.0') }
+}
+$tgZa = Get-ZonesG 2.4 1.0; $tgZb = Get-ZonesG 0.66 0.3; $tgZc = Get-ZonesG 1.1 0.5; $tgZd = Get-ZonesG 1.0 (1.0 / 2.2); $tgZe = Get-ZonesG $null 1.0
+$tgZ1 = { param($x) (@($x.Zones).Count -eq 1 -and [int]$x.Zones[0].H -eq 0 -and [int]$x.Zones[0].C0 -eq 10 -and [int]$x.Zones[0].C1 -eq 39 -and [int]$x.Zones[0].N -eq 30 -and [int]$x.Zones[0].Dz -eq 10 -and [math]::Abs([double]$x.Zones[0].E0 + 20) -lt 1e-6) }
+$tg5 = ((& $tgZ1 $tgZa) -and @($tgZb.Zones).Count -eq 0 -and [math]::Abs([double]$tgZb.Gap + 20) -lt 1e-6 -and (& $tgZ1 $tgZc) -and @($tgZd.Zones).Count -eq 0 -and [math]::Abs([double]$tgZd.Gap + 20) -lt 1e-6 -and (& $tgZ1 $tgZe) -and [double]$script:WriteZoneGainRelMin -eq 0.5)
+Chk 'TG5' $tg5 "cylindres 10 a 39 a 20 ns sous l attendu : pistes de donnees $(@($tgZa.Zones).Count) zone ; presque vides (part 0,3) $(@($tgZb.Zones).Count) zone, ecart lu $(([double]$tgZb.Gap).ToString('0.0', $inv)) ns ; part 0,5 : $(@($tgZc.Zones).Count) ; part 0,45 : $(@($tgZd.Zones).Count) ; sans gain structurel : $(@($tgZe.Zones).Count) ; seuil $($script:WriteZoneGainRelMin)"
+
+# TG6 : tendance du score par famille de pistes (Set-AsymHeadTrend). Tete au gain 2, cylindres 0 a 3 de donnees, 4 a 39
+# presque vides (part 0,3). Cas A : pistes de donnees a 2 ns de leur attendue (ecart 0,002), pistes presque vides a leur
+# attendue mais avec un plancher de mesure (+0,003 sur le 3T, -0,003 sur le 4T : ecart signe nul, AsymDev 0,006) : les
+# pistes de donnees sont jugees a 0,002 (score 61) et non a 0,006 / 0,3 = 0,020 (score 97), les pistes presque vides a
+# 0,006 (score 69) ; jugement « conforme ». Cas B : pistes de donnees a leur attendue, pistes presque vides decalees de
+# +15 ns (ecart lu +0,0045) : pistes de donnees jugees a 0 (score 57) et non a 0,015 (score 87), pistes presque vides a
+# 0,0045 (score 66) ; le jugement de la tete, lui, suit la majorite de ses pistes : « proche », +15 ns, +0,015. Cas C :
+# cas A aux pistes presque vides de parts 0,25 (cylindres pairs) et 0,45 (impairs) : toutes jugees a leur plancher lu,
+# 0,006 (divise par la part puis rendu selon elle, il donnerait 0,0047 et 0,0084)
+function New-StateF([double]$eD, [double]$eV, [double]$fl, [bool]$mix = $false) {
+    $tgSt = @{}
+    foreach ($tgC in 0..39) {
+        $tgIsD = ($tgC -lt 4); $tgSh = $(if ($tgIsD) { 1.0 } elseif (-not $mix) { 0.3 } elseif ($tgC % 2) { 0.45 } else { 0.25 }); $tgGs = $(if ($tgIsD) { 2.4 } elseif (-not $mix) { 0.66 } elseif ($tgC % 2) { 0.99 } else { 0.55 })
+        $tgHf = 2.0 * $tgSh * (30.0 + $(if ($tgIsD) { $eD } else { $eV })) / 2000.0 / 2; $tgFl = $(if ($tgIsD) { 0.0 } else { $fl })
+        $tgMt = Get-TrackMetrics @((New-RevG (1.5 + $tgHf + $tgFl) (2.0 + $tgHf - $tgFl) $tgGs), (New-RevG (1.5 + $tgHf + $tgFl) (2.0 + $tgHf - $tgFl) $tgGs), (New-RevG (1.5 + $tgHf + $tgFl) (2.0 + $tgHf - $tgFl) $tgGs))
+        Set-TrackAsymExpected $tgMt 30 2.0; $tgMt.AsymHead = '0'; $tgSt["$tgC.0"] = $tgMt
+    }
+    return $tgSt
+}
+$tgStA = New-StateF 2 0 0.003; $tgNA = Set-AsymHeadTrend $tgStA; $tgSA = Get-AsymSummary @($tgStA.Values)
+$tgStB = New-StateF 0 15 0; $tgNB = Set-AsymHeadTrend $tgStB; $tgSB = Get-AsymSummary @($tgStB.Values)
+$tgStC = New-StateF 2 0 0.003 $true; $null = Set-AsymHeadTrend $tgStC
+$tg6d = ([math]::Abs([double]$tgStC['20.0'].AsymJudge - 0.006) -lt 1e-9 -and [math]::Abs([double]$tgStC['21.0'].AsymJudge - 0.006) -lt 1e-9 -and [math]::Abs([double]$tgStC['2.0'].AsymJudge - 0.002) -lt 1e-9 -and (Test-NearX $tgStC['20.0'].AsymGain 0.5) -and (Test-NearX $tgStC['21.0'].AsymGain 0.9))
+$tg6a = ($tgNA -eq 40 -and (Test-NearX $tgStA['20.0'].AsymDev 0.006) -and [math]::Abs([double]$tgStA['20.0'].AsymGap) -lt 1e-9 -and (Test-NearX $tgStA['2.0'].AsymJudge 0.002) -and [double]$tgStA['2.0'].Score -eq 61 -and (Test-NearX $tgStA['20.0'].AsymJudge 0.006) -and [double]$tgStA['20.0'].Score -eq 69 -and [string]$tgSA.Judge -ceq 'ok')
+$tg6b = ($tgNB -eq 40 -and [math]::Abs([double]$tgStB['2.0'].AsymJudge) -lt 1e-9 -and [double]$tgStB['2.0'].Score -eq 57 -and (Test-NearX $tgStB['20.0'].AsymJudge 0.0045) -and [double]$tgStB['20.0'].Score -eq 66)
+$tg6c = ([string]$tgSB.Judge -ceq 'near' -and [math]::Abs([double]$tgSB.GapNs - 15) -lt 1e-6 -and [math]::Abs([double]$tgSB.GapMed - 0.015) -lt 1e-9)
+Chk 'TG6' ($tg6a -and $tg6b -and $tg6c -and $tg6d) "pistes presque vides de parts 0,25 et 0,45 au meme plancher : jugees a $(([double]$tgStC['20.0'].AsymJudge).ToString('0.0000', $inv)) et $(([double]$tgStC['21.0'].AsymJudge).ToString('0.0000', $inv)) (0,006 l une et l autre) ($tg6d) ;plancher de 0,006 sur les pistes presque vides : piste de donnees jugee a $(([double]$tgStA['2.0'].AsymJudge).ToString('0.0000', $inv)) (score $($tgStA['2.0'].Score) ; 0,002 et 61), piste presque vide a $(([double]$tgStA['20.0'].AsymJudge).ToString('0.0000', $inv)) (score $($tgStA['20.0'].Score) ; 0,006 et 69), jugement « $($tgSA.Judge) » ($tg6a) ; pistes presque vides decalees de +15 ns : piste de donnees a $(([double]$tgStB['2.0'].AsymJudge).ToString('0.0000', $inv)) (score $($tgStB['2.0'].Score) ; 0 et 57), piste presque vide a $(([double]$tgStB['20.0'].AsymJudge).ToString('0.0000', $inv)) (score $($tgStB['20.0'].Score) ; 0,0045 et 66) ($tg6b) ; jugement de la tete « $($tgSB.Judge) », $(([double]$tgSB.GapNs).ToString('0.0', $inv)) ns, $(([double]$tgSB.GapMed).ToString('0.000', $inv)) (near, +15, +0,015) ($tg6c)"
+
+# TG7 : decalage propre des pistes presque vides et correction d une tete entiere (vraie Invoke-WriteCheckAnalysis, jeu
+# de TG3 : cylindres 0 a 7 de donnees, a leur attendue ; 8 a 79 presque vides). Decalees de +20 ns : aucune correction
+# (ecart median sous le seuil de 25 ns). Decalees de +30 ns : la tete suit la majorite de ses pistes, ecart median
+# +30 ns, correction de -24 ns (limite connue : les pistes de donnees, elles a leur attendue, la recoivent aussi)
+$script:RLog.Clear(); $script:Calls.Clear()
+$tgR7 = New-RepG { param($c, $h) if ($h -eq 0 -and $c -ge 8) { 20 } else { 0 } } $true $hxSet
+$null = Invoke-WriteCheckAnalysis
+$tgZ7 = Get-HxZone $tgR7
+$script:RLog.Clear(); $script:Calls.Clear()
+$tgR7b = New-RepG { param($c, $h) if ($h -eq 0 -and $c -ge 8) { 30 } else { 0 } } $true $hxSet
+$null = Invoke-WriteCheckAnalysis
+$tgZ7b = Get-HxZone $tgR7b; $tgDz7 = @((Get-DzG $tgZ7b).Values | Sort-Object -Unique)
+$tg7 = (-not $tgZ7 -and $tgZ7b -and [int]$tgZ7b.H -eq 0 -and [math]::Abs([double]$tgZ7b.E0 - 30) -lt 0.05 -and $tgDz7.Count -eq 1 -and [int]$tgDz7[0] -eq -24)
+Chk 'TG7' $tg7 "pistes presque vides decalees de +20 ns : $(if ($tgZ7) { 'correction' } else { 'aucune correction' }) (aucune) ; de +30 ns : ecart median $(if ($tgZ7b) { ([double]$tgZ7b.E0).ToString('0.0', $inv) }) ns, correction de $($tgDz7 -join '/') ns (+30,0 et -24)"
 
 # ---------------------------------------------------------------- M : mesure jugee pour le lecteur cible (12.12 rc12)
 "--- M : mesure de l onglet jugee pour le lecteur cible (12.12 rc12)"
