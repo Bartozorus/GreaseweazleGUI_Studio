@@ -543,7 +543,7 @@ function New-HfreqEraseCmds($keys, [string]$extras = '', $driveArgs = $null) {
 
 function Format-EraseTracks($cmds) {
     # Pistes des commandes de New-HfreqEraseCmds pour le journal : valeurs de --tracks, separees par « ; »
-    return ((@(foreach ($c in @($cmds)) { foreach ($a in @($c)) { if ("$a" -like '--tracks=*') { "$a".Substring(9) } } })) -join ' ; ')
+    return ((@(foreach ($c in @($cmds)) { foreach ($a in @($c)) { if ("$a" -like '--tracks=*') { "$a".Substring(9) } } })) -join (T ' ; '))
 }
 
 function Get-TSpecKeys([string]$tspec) {

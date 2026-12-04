@@ -938,7 +938,7 @@ function Start-RestoreWrite {
                     else {
                         $noCalib = $true; $r.CalibUsed = $ci
                         Append-Log ((T "Restauration : calibration existante utilisée ({0}), le lecteur n'est pas recalibré.") -f "$($ci.Text)")
-                        if ($ci.Notes.Count -gt 0) { Append-Log ((T "Remarque sur cette calibration : {0}. Pour la refaire, lancez « Calibrer » dans l'onglet Écriture, « Écriture lente » cochée, avant la restauration.") -f "$($ci.Notes -join ' ; ')") }
+                        if ($ci.Notes.Count -gt 0) { Append-Log ((T "Remarque sur cette calibration : {0}. Pour la refaire, lancez « Calibrer » dans l'onglet Écriture, « Écriture lente » cochée, avant la restauration.") -f "$($ci.Notes -join (T ' ; '))") }
                     }
                 }
             }
@@ -962,7 +962,7 @@ function Start-RestoreWrite {
         elseif ($r.Target) { Set-RsStep 4 'skip' ((T "écriture pour le lecteur cible {0} : courbe croisée {1} → {0}, ni calibration ni mesure de la destination") -f "$($r.Target)", "$($r.Drive)") }
         elseif ($r.CalibUsed) {
             $d = (T "calibration existante ({0}), pas de recalibration") -f "$($r.CalibUsed.Text)"
-            if ($r.CalibUsed.Notes.Count -gt 0) { $d += ' ; ' + ($r.CalibUsed.Notes -join ' ; ') }
+            if ($r.CalibUsed.Notes.Count -gt 0) { $d += (T ' ; ') + ($r.CalibUsed.Notes -join (T ' ; ')) }
             if ($r.LevelNote) { $d += ' ; ' + ((T "niveau non mesuré : {0}") -f "$($r.LevelNote)") }
             Set-RsStep 4 $(if ($r.CalibUsed.Notes.Count -gt 0 -or $r.LevelNote) { 'warn' } else { 'ok' }) $d
         }
@@ -1182,7 +1182,7 @@ function Finish-Restore {
         if ($nKept -gt 0) { $detail += ((T " {0} piste(s) non reproductible(s) de l'original préservée(s), non réécrite(s) : protection d'origine intacte.") -f "$nKept") }
         if ($nPres -gt 0) { $detail += ((T " Cylindres {0} ni réécrits ni contrôlés (disquette reconnue comme l'original) : s'il s'agissait d'une copie, elle est incomplète ; effacez-la puis relancez la restauration.") -f "$(Format-CylList @($pres.Keys | Sort-Object))") }
     } else {
-        $verdict = (T 'RESTAURATION ÉCHOUÉE') + ' : ' + ($reasons -join ' ; ')
+        $verdict = (T 'RESTAURATION ÉCHOUÉE') + ' : ' + ($reasons -join (T ' ; '))
         $detail = (T 'Essayez une autre disquette de destination ; si le problème persiste, nettoyez les têtes du lecteur. Le détail est dans le rapport.')
     }
     Append-Log $verdict
@@ -1202,6 +1202,10 @@ function Fail-Restore([int]$step, [string]$why) {
         $el = $script:EraseLog
         $lost = Sort-TrackKeys @(@($el.Erased.Keys) | Where-Object { -not $el.Written.ContainsKey([string]$_) })
     }
+    # 12.13 : etape ou la restauration s arrete, pour la note du resultat : avant son ecriture (lecture de l original,
+    # attente du changement de disquette et son « Annuler », lecture de controle de la disquette inseree), la disquette
+    # de destination n a rien recu, quel que soit le rang de l etape affichee
+    $noWrite = (@('detect', 'read', 'wait', 'probe') -contains [string]$r.Stage)
     $r.Stage = 'failed'
     $script:Chain.Clear(); $script:WriteQueue.Clear(); $script:GwCapture = $null; $script:AfterCalib = ''
     if ($script:FmtDetect -and $script:FmtDetect.Owner -eq 'restore') { $script:FmtDetect = $null }   # FIX2 : detection interrompue (erreur gw)
@@ -1215,7 +1219,7 @@ function Fail-Restore([int]$step, [string]$why) {
         Append-Log $lostTxt
     }
     Write-RestoreReport $false $verdict
-    $note = if ($step -le 1) { (T 'Rien n''a été écrit : la disquette de destination n''a pas été touchée.') } else { (T 'Le détail est dans le journal et dans le rapport.') }
+    $note = if ($step -le 1 -or $noWrite) { (T 'Rien n''a été écrit : la disquette de destination n''a pas été touchée.') } else { (T 'Le détail est dans le journal et dans le rapport.') }
     if ($lostTxt) { $note = $lostTxt + "`n`n" + $note }
     Show-RestoreResult $false ($verdict + "`n`n" + $note)
     Close-Restore

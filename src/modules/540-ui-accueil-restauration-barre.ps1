@@ -399,6 +399,9 @@ $tabs.TabPages.AddRange([System.Windows.Forms.TabPage[]]$script:AllTabs)   # tou
 # 12.12 (interface, lot A) : les en-tetes des onglets ne sont plus affiches (onglets en boutons de hauteur nulle) : le rail
 # de gauche mene aux rubriques, la bande de titre dit quelle page est affichee et ramene a la page d entree de sa rubrique
 $tabs.Multiline = $false; $tabs.Appearance = 'FlatButtons'; $tabs.SizeMode = 'Fixed'; $tabs.ItemSize = New-Object System.Drawing.Size(0, 1)
+# 12.13 : en-tetes masques hors du parcours de la touche Tab : le focus n y passe plus (il y restait invisible, et les
+# fleches changeaient alors de page sans passer par le rail)
+$tabs.TabStop = $false
 $script:NavBack = [System.Drawing.Color]::FromArgb(243, 245, 249); $script:NavSel = [System.Drawing.Color]::FromArgb(226, 236, 250)
 $pnlRail = New-Object System.Windows.Forms.Panel
 $pnlRail.Name = 'pnlRail'; $pnlRail.Dock = 'Left'; $pnlRail.Width = 148; $pnlRail.BackColor = $script:NavBack

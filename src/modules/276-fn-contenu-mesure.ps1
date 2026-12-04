@@ -24,7 +24,7 @@ function Get-ContentLevels {
 
 function Format-ContentLevels([double[]]$levels) {
     # Niveaux au format de la langue, separes par « ; » (confirmation et journal) : « 1 ; 0,6 ; 0,25 »
-    return ((@($levels) | ForEach-Object { Format-UiNum ([double]$_) '0.##' }) -join ' ; ')
+    return ((@($levels) | ForEach-Object { Format-UiNum ([double]$_) '0.##' }) -join (T ' ; '))
 }
 
 function Format-CylRanges([int[]]$cyls) {
@@ -386,7 +386,7 @@ function New-ContentPass {
     $pk = @($ct.Plan.Pass[$p].BlockK | Where-Object { $null -ne $_ })
     $bk = @(for ($bi = 0; $bi -lt $nb; $bi++) { $c0 = [int]$bc[$bi * $len]; $lk = if ($pk.Count -gt $bi) { [double]$pk[$bi] } else { Get-ContentLevel $bi $p ([double[]]$ct.Levels) }; "c$c0-$($c0 + $len - 1) × $(Format-UiNum $lk '0.##')" })
     $cal.ValueTxt = (T 'tête 0 puis tête 1')
-    Append-Log ((T "Mesure sur l'image : passe {0}/{1}, {2}") -f "$($p + 1)", "$($cal.TotalPasses)", "$($cal.ValueTxt), $($bk -join ' ; ')")
+    Append-Log ((T "Mesure sur l'image : passe {0}/{1}, {2}") -f "$($p + 1)", "$($cal.TotalPasses)", "$($cal.ValueTxt), $($bk -join (T ' ; '))")
     $cal.Phase = 'write'; $cal.PassStart = Get-Date; $cal.PhaseStart = $cal.PassStart
     # 12.11 : plan de la passe pour la barre de progression (110) : ses effacements, une ecriture par tete (memes
     # arguments que la commande lancee, Get-ContentWriteArgs), puis sa relecture ; une reprise apres un arret de gw
@@ -686,7 +686,7 @@ function Write-ContentPassLog($cal, $stats) {
             "c$($_.C) $(Format-UiNum ([double]$_.K) '0.00') $($_.W) -> $m"
         })
         if ($items.Count -eq 0) { continue }
-        Append-Log ((T "[tête {0}] Mesure sur l'image, passe {1}/{2} (cylindre, niveau, précomp écrite -> marge fixe, ns) : {3}") -f "$h", "$($p + 1)", "$($cal.TotalPasses)", ($items -join ' ; '))
+        Append-Log ((T "[tête {0}] Mesure sur l'image, passe {1}/{2} (cylindre, niveau, précomp écrite -> marge fixe, ns) : {3}") -f "$h", "$($p + 1)", "$($cal.TotalPasses)", ($items -join (T ' ; ')))
     }
 }
 
@@ -718,7 +718,7 @@ function Complete-ContentMeasure($cal) {
     $whyTxt = @{ absente = (T "absentes de l'image : {0}"); longue = (T 'longues : {0}'); protegee = (T 'protégées (IPF) : {0}'); vide = (T 'vides ou effacées : {0}')
                  longueur = (T 'longueur hors norme : {0}'); nonmfm = (T 'non MFM ou illisibles à tous les niveaux : {0}'); nonecrite = (T 'non écrites (arrêt de gw) : {0}') }
     $parts = @(foreach ($wy in @($byWhy.Keys)) { if (@($byWhy[$wy]).Count -gt 0) { $whyTxt[$wy] -f (Format-TrackList (Sort-TrackKeys @($byWhy[$wy]))) } })
-    if ($parts.Count -gt 0) { Append-Log ((T "Mesure sur l'image : pistes écartées : {0}.") -f ($parts -join ' ; ')) }
+    if ($parts.Count -gt 0) { Append-Log ((T "Mesure sur l'image : pistes écartées : {0}.") -f ($parts -join (T ' ; '))) }
     $date = Get-Date -Format 'dd/MM/yyyy HH:mm'
     $brand = [string]$ct.Brand
     $kk = @{ 0 = 1.0; 1 = 1.0 }; $src = @{ 0 = 'defaut'; 1 = 'defaut' }; $recs = @(); $res = @(); $sum = @{}
@@ -766,7 +766,7 @@ function Complete-ContentMeasure($cal) {
             if ($oth.ContainsKey($h)) { $ap = @{ K = [double]$oth[$h].K; Src = 'tete' } }   # 12.13 : repris de l autre tete
             $kk[$h] = [double]$ap.K; $src[$h] = [string]$ap.Src
             Append-Log ((T '{0}Facteur mesuré : k = {1} ± {2} (courbure commune en ns {3} /ns, t = {4} ; écart entre zones χ²/ddl {5} ; {6} cylindres, {7} pistes dont {8} pondérées ; écart-type résiduel {9} ns).') -f "$pre", (Format-ContentNum $fit.K '0.00'), (Format-ContentNum $fit.SeK '0.00'), (Format-ContentNum $fit.Q '0.0000'), (Format-ContentNum $fit.TQ '0.0'), (Format-ContentNum $fit.Chi2Ddl '0.0'), "$($fit.NCyl)", "$($fit.N)", "$($fit.NPond)", (Format-ContentNum $fit.S '0.0'))
-            if (@($fit.Zones).Count -gt 0) { Append-Log ((T '{0}Optimums par zone (cylindres : k ± incertitude) : {1}.') -f "$pre", ((@($fit.Zones) | ForEach-Object { Get-ContentZoneText $_ }) -join ' ; ')) }
+            if (@($fit.Zones).Count -gt 0) { Append-Log ((T '{0}Optimums par zone (cylindres : k ± incertitude) : {1}.') -f "$pre", ((@($fit.Zones) | ForEach-Object { Get-ContentZoneText $_ }) -join (T ' ; '))) }
             $kAp = Format-UiNum ([double]$ap.K) '0.00'
             $apTxt = if ($oth.ContainsKey($h)) { Get-ContentOtherHeadText $oth[$h] } else { Get-ContentBrandKText $dr }
             # 12.11 rc6 (R15) : asymetrie retenue : l etat de la marge seul, sans « facteur applique »
@@ -785,7 +785,7 @@ function Complete-ContentMeasure($cal) {
                 'basse' { Append-Log ((T '{0}Optimum au-delà de la borne {1} du facteur : k = {1} retenu.') -f "$pre", (Format-UiNum 0.0 '0.##')) }
             } }
             $lowTxt = [string[]]@(@($fit.Low) | ForEach-Object { "c$($_.C) p$([int]$_.P + 1)" })
-            if ($lowTxt.Count -gt 0) { Append-Log ((T '{0}Pistes à marge anormale, moins prises en compte : {1}.') -f "$pre", ($lowTxt -join ' ; ')) }
+            if ($lowTxt.Count -gt 0) { Append-Log ((T '{0}Pistes à marge anormale, moins prises en compte : {1}.') -f "$pre", ($lowTxt -join (T ' ; '))) }
             if ($aDet) { Append-Log (Get-ContentAppliedAsymText $pre $ch ([double]$fit.K)) }
             $sum[$h] = if ($aDet) { (T 'k {0} mesuré par l''asymétrie') -f "$kAp" } else { switch ($etat) {
                 'plate' { if ([string]$ap.Src -eq 'tete') { (T 'marge plate, k {0} d''après la tête {1}') -f "$kAp", "$($oth[$h].From)" } elseif ([string]$ap.Src -eq 'lecteur') { (T 'marge plate, k {0} de la marque') -f "$kAp" } else { (T 'k 1 par défaut') } }

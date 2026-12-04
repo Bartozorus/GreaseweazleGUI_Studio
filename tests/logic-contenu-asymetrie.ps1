@@ -399,7 +399,7 @@ $z276 = [System.IO.File]::ReadAllText((Join-Path $mods '276-fn-contenu-mesure.ps
 $z016 = [System.IO.File]::ReadAllText((Join-Path $mods '016-i18n-mesure-129.ps1'), [System.Text.Encoding]::UTF8)
 $zKeys = @("`$script:I18n['{0}Optimums par zone (cylindres : k ± incertitude) : {1}.'] = '{0}Optimum per zone (cylinders: k ± uncertainty): {1}.'", "`$script:I18n['non déterminé'] = 'not determined'", "`$script:I18n['non déterminé (± {0})'] = 'not determined (± {0})'")
 $zMiss = @($zKeys | Where-Object { $z016.IndexOf($_, [System.StringComparison]::Ordinal) -lt 0 })
-Chk 'Z2' ($zMiss.Count -eq 0 -and $z276.Contains("(T '{0}Optimums par zone (cylindres : k ± incertitude) : {1}.') -f `"`$pre`", ((@(`$fit.Zones) | ForEach-Object { Get-ContentZoneText `$_ }) -join ' ; ')") -and -not $z276.Contains('(cylindres : k) :')) "journal de la mesure : zones rendues par Get-ContentZoneText, ancienne ligne retiree ; entrees anglaises absentes : $($zMiss.Count)"
+Chk 'Z2' ($zMiss.Count -eq 0 -and $z276.Contains("(T '{0}Optimums par zone (cylindres : k ± incertitude) : {1}.') -f `"`$pre`", ((@(`$fit.Zones) | ForEach-Object { Get-ContentZoneText `$_ }) -join (T ' ; '))") -and -not $z276.Contains('(cylindres : k) :')) "journal de la mesure : zones rendues par Get-ContentZoneText, ancienne ligne retiree ; entrees anglaises absentes : $($zMiss.Count)"
 
 $nk = if ($script:Fail) { ' ; NON CONFORMES : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-contenu-asymetrie : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

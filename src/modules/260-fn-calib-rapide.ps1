@@ -458,7 +458,7 @@ function Start-LevelCalib($lr, [switch]$NoConfirm, [switch]$NoFallback, $Geom = 
         $sets += (Format-CylList ([int[]]$one))
     }
     $cyls = [int[]]@($all.Keys | Sort-Object)
-    $cylTxt = if (@($sets | Sort-Object -Unique).Count -le 1) { $sets[0] } else { ((@(0..($units0.Count - 1) | ForEach-Object { (T "tête {0} : {1}") -f "$($units0[$_].Head)", "$($sets[$_])" })) -join ' ; ') }
+    $cylTxt = if (@($sets | Sort-Object -Unique).Count -le 1) { $sets[0] } else { ((@(0..($units0.Count - 1) | ForEach-Object { (T "tête {0} : {1}") -f "$($units0[$_].Head)", "$($sets[$_])" })) -join (T ' ; ')) }
     # 12.8 (lot 1c) : cylindres de controle de la calibration rapide adaptative (ecriture lente, une courbe par tete ; la
     # courbe commune n est pas adaptee, G6), choisis sous le dernier cylindre de l image
     $ctl0 = if ($slow) { Get-LevelCtlCyls $units0 ([int]$lr.MaxCyl) } else { [int[]]@() }
@@ -715,12 +715,12 @@ function Invoke-LevelStep($cal, $tracks = $null) {
             $u.Trig = @{ Type = $trig.Type; Pass = $p; Reasons = $trig.Reasons; Dec = $dec; Unit = $uc; J = $J }
             $ctlTxt = if (@($u.Ctl).Count -gt 0) { Format-CylList ([int[]]@($u.Ctl)) } else { '-' }
             if ($p -eq 1) {
-                Append-Log ($pfx + ((T "Forme non conforme à la passe 1 ({0}) : calibration rapide adaptative, passe 2 de mesure à une autre précompensation sur les mêmes cylindres (pente propre et vrai zéro de chaque cylindre) ; cylindres de contrôle hors ajustement : {1}.") -f (@($trig.Reasons) -join ' ; '), "$ctlTxt"))
+                Append-Log ($pfx + ((T "Forme non conforme à la passe 1 ({0}) : calibration rapide adaptative, passe 2 de mesure à une autre précompensation sur les mêmes cylindres (pente propre et vrai zéro de chaque cylindre) ; cylindres de contrôle hors ajustement : {1}.") -f (@($trig.Reasons) -join (T ' ; ')), "$ctlTxt"))
                 Set-LevelAdaptTargets $cal $u $e
                 continue
             }
             # Passe 2 : les deux passes lvl1 servent de mesure, analyse immediate, verification a la passe 3
-            Append-Log ($pfx + ((T "Forme non conforme à la passe 2 ({0}) : forme ajustée sur les passes 1 et 2, vérification à la passe 3 ; cylindres de contrôle : {1}.") -f (@($trig.Reasons) -join ' ; '), "$ctlTxt"))
+            Append-Log ($pfx + ((T "Forme non conforme à la passe 2 ({0}) : forme ajustée sur les passes 1 et 2, vérification à la passe 3 ; cylindres de contrôle : {1}.") -f (@($trig.Reasons) -join (T ' ; ')), "$ctlTxt"))
             $u.Mode = 'meas'
             $cal.TotalPasses = [math]::Max([int]$cal.TotalPasses, [int]$script:LevelMaxPasses)
         }
@@ -930,7 +930,7 @@ function Write-LevelPassLog($cal, $u, [int]$p) {
         $items += "c$c$(Get-LevelCylRole $u $c) $(Format-UiNum ([double]$z.Est) '0.0')$($mark[[string]$z.Kind]) ± $sg ($ratio)"
     }
     if ($items.Count -eq 0) { return }
-    Append-Log ((T "{0}Zéros après la passe {1} (pente propre, × référence) : {2}.") -f "$($u.Prefix)", "$p", ($items -join ' ; '))
+    Append-Log ((T "{0}Zéros après la passe {1} (pente propre, × référence) : {2}.") -f "$($u.Prefix)", "$p", ($items -join (T ' ; ')))
 }
 
 function Get-LevelLabel($rec) {
@@ -994,7 +994,7 @@ function Get-LevelUnitResults($cal, [string]$date) {
             switch ($shape.Verdict) {
                 'ok'       { Append-Log ($pfx + ((T "Forme conforme à la référence (écart de forme {0} ns).") -f ('{0:0.#}' -f [math]::Round($e.Tau, 1)))) }
                 'approx'   { Append-Log ($pfx + ((T "Forme approximative (écart de forme {0} ns) : courbe décalée appliquée ; une calibration complète de cette disquette serait plus précise.") -f ('{0:0.#}' -f [math]::Round($e.Tau, 1)))) }
-                'mismatch' { Append-Log ($pfx + ((T "Forme non conforme à la référence : {0}.") -f ($shape.Reasons -join ' ; '))); $issues.Add($pfx + ((T "forme non conforme à la référence : {0}") -f ($shape.Reasons -join ' ; '))); $info.Add($false) }
+                'mismatch' { Append-Log ($pfx + ((T "Forme non conforme à la référence : {0}.") -f ($shape.Reasons -join (T ' ; ')))); $issues.Add($pfx + ((T "forme non conforme à la référence : {0}") -f ($shape.Reasons -join (T ' ; ')))); $info.Add($false) }
             }
             if (-not $u.Conv) { $issues.Add($pfx + ((T "niveau non vérifié par une écriture du motif ({0} passe(s))") -f "$($u.Passes)")); $info.Add($false) }
             if ($u.Sat) { $issues.Add($pfx + ((T 'besoin au-delà de {0} ns sur la plupart des cylindres mesurés (support fatigué ?)') -f "$($script:CalHardNs)")); $info.Add($false) }
@@ -1260,7 +1260,7 @@ function Complete-LevelCalib {
     if ($script:Restore) {
         $r = $script:Restore
         $cn = $false
-        $base = if ($r.CalibUsed) { ((T "calibration existante ({0}), pas de recalibration") -f "$($r.CalibUsed.Text)") + $(if ($r.CalibUsed.Notes.Count -gt 0) { ' ; ' + ($r.CalibUsed.Notes -join ' ; ') } else { '' }) }
+        $base = if ($r.CalibUsed) { ((T "calibration existante ({0}), pas de recalibration") -f "$($r.CalibUsed.Text)") + $(if ($r.CalibUsed.Notes.Count -gt 0) { (T ' ; ') + ($r.CalibUsed.Notes -join (T ' ; ')) } else { '' }) }
                 elseif ($r.CalSwap) {
                     # Calibration faite pendant cette restauration, sur une disquette sacrifiee : sa non-convergence reste signalee
                     $fo = Get-ImageFamily $r.Orig
@@ -1272,12 +1272,12 @@ function Complete-LevelCalib {
                 } else { '' }
         $lt = (T "niveau mesuré sur la destination : {0} ({1} passe(s))") -f "$lvlTxt", "$($cal.PassesDone)"
         if ($shapeTxt -eq (T 'approximative')) { $lt += ' ; ' + ((T "forme {0}") -f "$shapeTxt") }
-        if ($issues.Count -gt 0) { $lt += ' ; ' + ($issues -join ' ; ') }
+        if ($issues.Count -gt 0) { $lt += (T ' ; ') + ($issues -join (T ' ; ')) }
         $r.Level = @{ State = $(if ($issues.Count -gt 0 -or $cn -or ($r.CalibUsed -and $r.CalibUsed.Notes.Count -gt 0)) { 'warn' } else { 'ok' }); Text = $(if ($base) { "$base ; $lt" } else { $lt }); Report = $lt }
     }
     $brandName = [string]$cal.Brand; $brandExplicit = $false
     if ($issues.Count -gt 0) {
-        Append-Log ((T "Calibration : résultat douteux ({0}) : courbe affichée, décision demandée.") -f ($issues -join ' ; '))
+        Append-Log ((T "Calibration : résultat douteux ({0}) : courbe affichée, décision demandée.") -f ($issues -join (T ' ; ')))
         if ($script:Restore) { $script:Restore.InCall = $true }
         # Carte Calibration de l Accueil sans profil dans les champs --precomp : textes de la decision sans ces champs
         $noFields = ([bool]$cal.Home -and -not $toFields)
@@ -1320,7 +1320,7 @@ function Complete-LevelCalib {
             return
         }
         # Calibration complete demandee : bilan avec reserves, remplace par la progression si elle demarre
-        if ($choice -eq 'full') { Set-HomeProgDone $cal 'warn' $issues[0]; Start-LevelFallback $cal ($issues -join ' ; ') $toWrite $noFields; return }
+        if ($choice -eq 'full') { Set-HomeProgDone $cal 'warn' $issues[0]; Start-LevelFallback $cal ($issues -join (T ' ; ')) $toWrite $noFields; return }
         Append-Log (T 'Calibration : résultat accepté malgré les réserves.')
         # 12.8 (lot 1c, § 10.1) : marque nommee dans la fenetre « information » (champ vide : rien n est memorise)
         if ($plan.BrandAsk -and $null -ne $script:CalReviewBrand) {

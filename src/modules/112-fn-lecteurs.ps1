@@ -215,6 +215,11 @@ function Edit-DriveData([string]$from, [string]$to, [switch]$Check) {
     # --- Premier temps : calcul, sans effet -------------------------------------------------------------------------
     $fix = @(); $n = 0; $clash = $false
     $nCurves = @{}; $nOld = [ordered]@{}; $nOldLv = @{}; $nLv = @{}; $nBr = @(); $nCm = @(); $nTd = @{}; $nLast = @{}; $nRc = @{}; $nLw = @{}
+    # 12.13 : (11) bloc des recalages d une version anterieure (TargetRecalLegacy, 120 : objet lu du JSON, rendu tel quel
+    # a l enregistrement) : memes cles « source>cible|famille_hN », certaines suivies de « + ». Sans cela, un lecteur
+    # renomme y restait sous son ancien nom : revenue, la version anterieure ne retrouvait plus ses recalages
+    $nLg = [ordered]@{}
+    $hasLg = ($script:TargetRecalLegacy -is [System.Management.Automation.PSCustomObject])
     $oc = $script:OldCalib
     $hasOld = [bool]($oc -and $null -ne $oc.Curves); $hasOldLv = [bool]($oc -and $null -ne $oc.Levels)
     try {
@@ -304,6 +309,16 @@ function Edit-DriveData([string]$from, [string]$to, [switch]$Check) {
                 $nLw.Add($nk, $e.Value)
             }
         }
+        if ($hasLg) {
+            foreach ($pp in @($script:TargetRecalLegacy.PSObject.Properties)) {
+                $q = [string]$pp.Name; $plus = ''
+                if ($q.EndsWith('+')) { $plus = '+'; $q = $q.Substring(0, $q.Length - 1) }
+                $nk = [string](Get-DriveMovedKey $q $from $to).Key
+                if (-not $nk) { continue }
+                if ($nLg.Contains($nk + $plus)) { $clash = $true }
+                $nLg.Add(($nk + $plus), $pp.Value)
+            }
+        }
     } catch {
         if (-not $clash) { $res.Why = ([string]$_.Exception.Message).Trim(); return $res }
     }
@@ -321,6 +336,11 @@ function Edit-DriveData([string]$from, [string]$to, [switch]$Check) {
     $script:DriveLast = $nLast
     if ($null -ne $script:TargetRecal) { $script:TargetRecal = $nRc }
     if ($null -ne $script:LastTargetWrites) { $script:LastTargetWrites = $nLw }
+    if ($hasLg) {
+        # meme objet, proprietes renommees : les cles ont ete calculees sans conflit au premier temps
+        foreach ($pn in @($script:TargetRecalLegacy.PSObject.Properties | ForEach-Object { [string]$_.Name })) { $script:TargetRecalLegacy.PSObject.Properties.Remove($pn) }
+        foreach ($k in @($nLg.Keys)) { Add-Member -InputObject $script:TargetRecalLegacy -MemberType NoteProperty -Name ([string]$k) -Value $nLg[$k] }
+    }
     foreach ($f in $fix) { $f.O[[string]$f.F] = [string]$f.V }
     $res.Ok = $true
     return $res

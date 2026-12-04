@@ -1510,6 +1510,32 @@ if (-not $Before) {
     Chk 'Q6' ($l8r -and ((Get-LnRegNames) -join ',') -ceq 'Sony MPF920,TEAC FD-235HF' -and $script:DriveRescued -and (Get-TargetDrive 'Sony MPF920') -ceq 'TEAC FD-235HF' -and (Get-TargetDrive 'B') -ceq '1' -and $view8S -ceq 'std,std_h0,std_h1' -and (Get-LogN 'Lecteurs relus dans la copie de secours*Sony MPF920 : 5 courbe(s) dont 2 croisée(s)*Lecteurs cibles rétablis depuis cette copie : Sony MPF920 → TEAC FD-235HF.*') -eq 1 -and (Test-LnInv).Count -eq 0) 'retour : registre relu dans la copie de secours, courbes retrouvees sous leurs noms, lecteur cible du lecteur nomme retabli, une ligne de journal qui le dit'
 }
 
+# M7 (12.13) : renommage et bloc des recalages d une version anterieure (TargetRecalLegacy) : cles du lecteur renomme
+# reecrites, avec et sans « + », comme source et comme cible ; -Check ne change rien ; conflit refuse ; bloc absent ou
+# qui n est pas un objet : laisse tel quel
+'--- M7 : renommage, bloc des recalages d une version anterieure (12.13)'
+$lgKeep = $script:TargetRecalLegacy
+function Get-LgNames { return (@($script:TargetRecalLegacy.PSObject.Properties | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ' ; ') }
+$script:TargetRecalLegacy = [pscustomobject]([ordered]@{ 'ZZ9>0|std_h0' = 1; 'ZZ9>0|std_h0+' = 2; '0>ZZ9|std_h1' = 3; 'A>0|std_h0' = 4 })
+$lgObj = $script:TargetRecalLegacy
+$lg0 = Get-LgNames
+$lgC = Edit-DriveData 'ZZ9' 'YY8' -Check
+$lg1 = Get-LgNames
+$lgR = Edit-DriveData 'ZZ9' 'YY8'
+$lg2 = Get-LgNames
+$lgSame = [object]::ReferenceEquals($lgObj, $script:TargetRecalLegacy)
+$script:TargetRecalLegacy = [pscustomobject]([ordered]@{ 'YY8>0|std_h0' = 1; 'XX7>0|std_h0' = 2 })
+$lgX = Edit-DriveData 'XX7' 'YY8'
+$lg3 = Get-LgNames
+$script:TargetRecalLegacy = 'texte'
+$lgT = Edit-DriveData 'YY8' 'WW6'
+$lg4 = [string]$script:TargetRecalLegacy
+$script:TargetRecalLegacy = $null
+$lgN = Edit-DriveData 'WW6' 'VV5'
+$lg5 = ($null -eq $script:TargetRecalLegacy)
+$script:TargetRecalLegacy = $lgKeep
+Chk 'M7' ($lgC.Ok -and $lg1 -ceq $lg0 -and $lgR.Ok -and $lg2 -ceq 'YY8>0|std_h0=1 ; YY8>0|std_h0+=2 ; 0>YY8|std_h1=3 ; A>0|std_h0=4' -and $lgSame -and -not $lgX.Ok -and $lg3 -ceq 'YY8>0|std_h0=1 ; XX7>0|std_h0=2' -and $lgT.Ok -and $lg4 -ceq 'texte' -and $lgN.Ok -and $lg5) "bloc anterieur : -Check sans effet ($($lg1 -ceq $lg0)) ; renomme : « $lg2 », meme objet ($lgSame) ; conflit refuse ($(-not $lgX.Ok)), bloc intact « $lg3 » ; bloc qui n est pas un objet « $lg4 » et bloc absent ($lg5) laisses"
+
 $nk = if ($script:Fail) { ' ; non conformes : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-lecteurs-registre : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"
 if ($script:Fail) { exit 1 }

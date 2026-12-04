@@ -6302,7 +6302,7 @@ function Get-UiMarkText([double]$fromMs, [double]$toMs, $marks) {
     }
     $parts = @(foreach ($k in @($acc.Keys)) { if ([double]$acc[$k] -ge $min) { '{0} {1} s' -f $k, (Format-UiNum ([double]$acc[$k] / 1000.0) '0.00') } })
     if ($parts.Count -eq 0) { return '' }
-    return ((T 'par étape : {0}') -f ($parts -join ' ; '))
+    return ((T 'par étape : {0}') -f ($parts -join (T ' ; ')))
 }
 
 function Show-AppMessage([string]$text, [string]$title, [string]$buttons = 'OK', [string]$icon = 'Information') {
@@ -7250,6 +7250,11 @@ function Edit-DriveData([string]$from, [string]$to, [switch]$Check) {
     # --- Premier temps : calcul, sans effet -------------------------------------------------------------------------
     $fix = @(); $n = 0; $clash = $false
     $nCurves = @{}; $nOld = [ordered]@{}; $nOldLv = @{}; $nLv = @{}; $nBr = @(); $nCm = @(); $nTd = @{}; $nLast = @{}; $nRc = @{}; $nLw = @{}
+    # 12.13 : (11) bloc des recalages d une version anterieure (TargetRecalLegacy, 120 : objet lu du JSON, rendu tel quel
+    # a l enregistrement) : memes cles « source>cible|famille_hN », certaines suivies de « + ». Sans cela, un lecteur
+    # renomme y restait sous son ancien nom : revenue, la version anterieure ne retrouvait plus ses recalages
+    $nLg = [ordered]@{}
+    $hasLg = ($script:TargetRecalLegacy -is [System.Management.Automation.PSCustomObject])
     $oc = $script:OldCalib
     $hasOld = [bool]($oc -and $null -ne $oc.Curves); $hasOldLv = [bool]($oc -and $null -ne $oc.Levels)
     try {
@@ -7339,6 +7344,16 @@ function Edit-DriveData([string]$from, [string]$to, [switch]$Check) {
                 $nLw.Add($nk, $e.Value)
             }
         }
+        if ($hasLg) {
+            foreach ($pp in @($script:TargetRecalLegacy.PSObject.Properties)) {
+                $q = [string]$pp.Name; $plus = ''
+                if ($q.EndsWith('+')) { $plus = '+'; $q = $q.Substring(0, $q.Length - 1) }
+                $nk = [string](Get-DriveMovedKey $q $from $to).Key
+                if (-not $nk) { continue }
+                if ($nLg.Contains($nk + $plus)) { $clash = $true }
+                $nLg.Add(($nk + $plus), $pp.Value)
+            }
+        }
     } catch {
         if (-not $clash) { $res.Why = ([string]$_.Exception.Message).Trim(); return $res }
     }
@@ -7356,6 +7371,11 @@ function Edit-DriveData([string]$from, [string]$to, [switch]$Check) {
     $script:DriveLast = $nLast
     if ($null -ne $script:TargetRecal) { $script:TargetRecal = $nRc }
     if ($null -ne $script:LastTargetWrites) { $script:LastTargetWrites = $nLw }
+    if ($hasLg) {
+        # meme objet, proprietes renommees : les cles ont ete calculees sans conflit au premier temps
+        foreach ($pn in @($script:TargetRecalLegacy.PSObject.Properties | ForEach-Object { [string]$_.Name })) { $script:TargetRecalLegacy.PSObject.Properties.Remove($pn) }
+        foreach ($k in @($nLg.Keys)) { Add-Member -InputObject $script:TargetRecalLegacy -MemberType NoteProperty -Name ([string]$k) -Value $nLg[$k] }
+    }
     foreach ($f in $fix) { $f.O[[string]$f.F] = [string]$f.V }
     $res.Ok = $true
     return $res
@@ -10069,7 +10089,7 @@ function Load-Config {
             if (-not (Test-Path -LiteralPath $bak)) { try { Copy-Item -LiteralPath $script:ConfigFile -Destination $bak -ErrorAction Stop; Append-Log ((T "Configuration sauvegardée avant le choix sur les anciennes calibrations : {0}") -f "$bak") } catch { $bak = $null } }
         }
         $script:OldCalib = @{ Curves = $old; Std = $oldStd; Long = $oldLong; Levels = $oldLv; Bak = $bak; P0 = $null; P1 = $null }
-        Append-Log ((T "Calibrations faites avec un autre calcul de calibration que le calcul actuel (v{0}) : {1}. Elles sont mises de côté jusqu'à votre choix.") -f "$($script:CalibCalc)", ((@($old.Keys | ForEach-Object { (T "{0}, calcul {1}") -f (Get-DriveCurveLabel $_), (Get-CurveCalcText $old[$_] -Plain) })) -join ' ; '))   # 12.10 : lecteur nomme
+        Append-Log ((T "Calibrations faites avec un autre calcul de calibration que le calcul actuel (v{0}) : {1}. Elles sont mises de côté jusqu'à votre choix.") -f "$($script:CalibCalc)", ((@($old.Keys | ForEach-Object { (T "{0}, calcul {1}") -f (Get-DriveCurveLabel $_), (Get-CurveCalcText $old[$_] -Plain) })) -join (T ' ; ')))   # 12.10 : lecteur nomme
     }
     if ($lostProf) { Append-Log (T 'Profil de famille calibré sans courbe (version antérieure à 12.1) : profil d''origine rétabli.') }
     # Borne des valeurs calibrees : reglage de la configuration, ramene a 300..470 ns ; valeur illisible : defaut, signale
@@ -15020,7 +15040,7 @@ function Get-WriteFactorSrcText([string]$drive, [string]$fam, [int]$h, [double]$
     $dr = Get-DriveK $drive $fam $h $brand
     $bn = [string]$dr.Brand; if (-not $bn.Trim()) { $bn = (T '(non précisée)') } else { $bn = $bn.Trim() }
     if ($src -eq 'lecteur') {
-        if ([int]$dr.N -ge 2) { return ((T 'k {0}, médiane des {1} dernières mesures du lecteur pour la marque « {2} » ({3})') -f "$kt", "$($dr.N)", "$bn", ((@($dr.Ks) | ForEach-Object { Format-UiNum ([double]$_) '0.00' }) -join ' ; ')) }
+        if ([int]$dr.N -ge 2) { return ((T 'k {0}, médiane des {1} dernières mesures du lecteur pour la marque « {2} » ({3})') -f "$kt", "$($dr.N)", "$bn", ((@($dr.Ks) | ForEach-Object { Format-UiNum ([double]$_) '0.00' }) -join (T ' ; '))) }
         $md = if ($dr.Rec -and $dr.Rec.Date) { [string]$dr.Rec.Date } else { '?' }
         return ((T 'k {0} de la dernière mesure du lecteur pour la marque « {1} » (du {2})') -f "$kt", "$bn", "$md")
     }
@@ -18345,7 +18365,7 @@ function New-HfreqEraseCmds($keys, [string]$extras = '', $driveArgs = $null) {
 
 function Format-EraseTracks($cmds) {
     # Pistes des commandes de New-HfreqEraseCmds pour le journal : valeurs de --tracks, separees par « ; »
-    return ((@(foreach ($c in @($cmds)) { foreach ($a in @($c)) { if ("$a" -like '--tracks=*') { "$a".Substring(9) } } })) -join ' ; ')
+    return ((@(foreach ($c in @($cmds)) { foreach ($a in @($c)) { if ("$a" -like '--tracks=*') { "$a".Substring(9) } } })) -join (T ' ; '))
 }
 
 function Get-TSpecKeys([string]$tspec) {
@@ -27917,7 +27937,7 @@ function Resolve-OldCalibrations {
     [void](Set-DlgFit $dlg ([System.Windows.Forms.Screen]::FromControl($form).WorkingArea))
     $dlg.Add_Shown({ $this.Activate(); try { [System.Media.SystemSounds]::Exclamation.Play() } catch { } })
     try { $dr = $dlg.ShowDialog($form) } finally { Clear-DlgGdi $dlg $gdi }
-    $list = (@($o.Curves.Keys | ForEach-Object { (T "{0}, calcul {1}") -f (Get-DriveCurveLabel $_), (Get-CurveCalcText $o.Curves[$_] -Plain) })) -join ' ; '   # 12.10 : lecteur nomme
+    $list = (@($o.Curves.Keys | ForEach-Object { (T "{0}, calcul {1}") -f (Get-DriveCurveLabel $_), (Get-CurveCalcText $o.Curves[$_] -Plain) })) -join (T ' ; ')   # 12.10 : lecteur nomme
     if ($dr -eq [System.Windows.Forms.DialogResult]::OK) {
         # Conservees pour le calcul actuel : reprises sans question aux demarrages suivants, calcul rappele a l usage
         # 12.10 : cles de magasin « lecteur|cle » : chaque courbe retourne sous son lecteur (vue du lecteur courant mise a jour)
@@ -27937,7 +27957,7 @@ function Resolve-OldCalibrations {
         Append-Log ((T "Calibrations d'un autre calcul abandonnées : {0}. Ces courbes sont retirées et leurs profils reviennent aux valeurs d'origine ; recalibrez chaque lecteur concerné depuis la carte « Calibrer le lecteur » de l'Accueil (en « Test rapide », l'écriture d'une image calibrable est refusée d'ici là).") -f "$list")
         # 12.10 : les courbes du calcul actuel (haute densite du calcul 12.7, courbes deja recalibrees) restent : les nommer
         $kept = @(Get-DriveCurveKeys)
-        if ($kept.Count -gt 0) { Append-Log ((T "Calibrations du calcul actuel gardées : {0}.") -f ((@($kept | ForEach-Object { Get-DriveCurveLabel $_ })) -join ' ; ')) }
+        if ($kept.Count -gt 0) { Append-Log ((T "Calibrations du calcul actuel gardées : {0}.") -f ((@($kept | ForEach-Object { Get-DriveCurveLabel $_ })) -join (T ' ; '))) }
     } else {
         Append-Log (T 'Calibrations d''un autre calcul : décision remise au prochain démarrage ; elles ne sont pas utilisées d''ici là.')
         return
@@ -27973,7 +27993,7 @@ function Reset-CalibProfiles {
     if ($curves.Count -eq 0 -and -not $changed -and $nCm -eq 0) {
         [void](Show-AppMessage (T 'Aucune calibration enregistrée : les profils sont déjà ceux d''origine.') (T 'Effacer les calibrations') 'OK' 'Information'); return
     }
-    $list = if ($curves.Count -gt 0) { (@($curves | ForEach-Object { Get-DriveCurveLabel $_ }) -join ' ; ') } else { (T 'aucune') }   # 12.10 : lecteur nomme
+    $list = if ($curves.Count -gt 0) { (@($curves | ForEach-Object { Get-DriveCurveLabel $_ }) -join (T ' ; ')) } else { (T 'aucune') }   # 12.10 : lecteur nomme
     # 12.8 (L6-TEXTES) : texte aligne sur le comportement reel. Copie de la configuration (Backup-ConfigBeforeRef, seulement
     # s il y a une courbe) ; ensuite : Bibliotheque au test standard ou fin, calibration automatique (Start-PresetWrite) ;
     # bouton ECRIRE, jamais de calibration (Start-WriteTabWrite) ; test rapide, ecriture refusee sans reference
@@ -28565,7 +28585,7 @@ function Start-CalibDensify($cal) {
         foreach ($c in $newL) { $u.Dense[$c] = Get-InterpEst $u $c }
         foreach ($c in $bndL) { if ($u.Est.ContainsKey($c)) { $u.Dense[$c] = [int][math]::Max(0, [math]::Min($script:CalMaxNs, [math]::Round([double]$u.Est[$c], 0))) } }
     }
-    Append-Log ((T "Calibration : anomalie de la courbe ({0}) : mesures complémentaires des cylindres {1}, en deux passes, pour distinguer une marche, une rampe ou un point isolé.") -f "$($names -join ' ; ')", "$(Format-CylList $newL)")
+    Append-Log ((T "Calibration : anomalie de la courbe ({0}) : mesures complémentaires des cylindres {1}, en deux passes, pour distinguer une marche, une rampe ou un point isolé.") -f "$($names -join (T ' ; '))", "$(Format-CylList $newL)")
     $cal.Stage = 'densify'; $cal.TotalPasses += 2
     New-CalibPass
     return $true
@@ -28669,7 +28689,7 @@ function Start-CalibFit($cal) {
         $tr = Get-TrendEstimates $u $cal.MaxCyl $dense $dc
         $u.Trend = $tr.Info
         if ($tr.Info.Count -gt 0) {
-            $tt = (@($tr.Info.Keys | Sort-Object | ForEach-Object { $ti = $tr.Info[$_]; (T "c{0} : extrapolation {1} ± {2} ns, tendance {3} ± {4} ns, retenu {5} ns") -f "$_", (Format-LevelNum $ti.Own), (Format-LevelNum $ti.OwnSig), (Format-LevelNum $ti.Trend), (Format-LevelNum $ti.TrendSig), (Format-LevelNum $ti.Est) })) -join ' ; '
+            $tt = (@($tr.Info.Keys | Sort-Object | ForEach-Object { $ti = $tr.Info[$_]; (T "c{0} : extrapolation {1} ± {2} ns, tendance {3} ± {4} ns, retenu {5} ns") -f "$_", (Format-LevelNum $ti.Own), (Format-LevelNum $ti.OwnSig), (Format-LevelNum $ti.Trend), (Format-LevelNum $ti.TrendSig), (Format-LevelNum $ti.Est) })) -join (T ' ; ')
             Append-Log ($u.Prefix + ((T "Besoin au-delà de {0} ns, zéro extrapolé incertain (loin des mesures ou sans pente propre) : combiné avec la tendance de la courbe ({1}). La vérification écrit la courbe à ces cylindres et la mesure.") -f "$($script:CalMaxNs)", "$tt"))
             $u.Fit = Fit-PrecompCurve $tr.Est $tr.Sig $cal.MaxCyl $tr.Kind $dense -Dents $dc
         } else { $u.Fit = Fit-PrecompCurve $u.Est $u.Sig $cal.MaxCyl $u.Kind $dense -Dents $dc }
@@ -29674,8 +29694,8 @@ function Get-CalibRedoReport($r, $cal, [string[]]$issues, [string[]]$kinds) {
         }
     }
     if ([string]$A.Mode -eq 'std') { $L.Add((T "Test standard : la comparaison ne porte que sur les cylindres testés ; un défaut situé entre deux cylindres testés n'est pas vu.")) }
-    $L.Add(((T "Réserves de A : {0}") -f $(if (@($r.AIssues).Count) { @($r.AIssues) -join ' ; ' } else { (T 'aucune') })))
-    $L.Add(((T "Réserves de B : {0}") -f $(if (@($issues).Count) { @($issues) -join ' ; ' } else { (T 'aucune') })))
+    $L.Add(((T "Réserves de A : {0}") -f $(if (@($r.AIssues).Count) { @($r.AIssues) -join (T ' ; ') } else { (T 'aucune') })))
+    $L.Add(((T "Réserves de B : {0}") -f $(if (@($issues).Count) { @($issues) -join (T ' ; ') } else { (T 'aucune') })))
     $L.Add(((T "Contrôle de surface de la première passe : A {0} ; B {1}.") -f (Format-CalibSurfaceState $A.Surf), (Format-CalibSurfaceState $cal.Surf)))
     # Calibration d avant A (meme lecteur, motif de test) : forme de A et de B, niveau retire
     $sA = @(); $sB = @(); $pvWhy = ''; $pvDate = ''; $pvDrive = ''; $lA = @(); $lB = @()
@@ -29714,7 +29734,7 @@ function Get-CalibRedoReport($r, $cal, [string[]]$issues, [string[]]$kinds) {
             default   { $L.Add((T 'Trop peu de cylindres encadrés en commun avec la calibration précédente : pas de comparaison de forme avec elle.')) }
         }
     }
-    if ($flag.Count) { $L.Add(((T "Écart propre à une disquette ({0}) : défaut probable de l'une des deux disquettes ; la comparaison seule ne dit pas laquelle.") -f ($flag -join ' ; '))) }
+    if ($flag.Count) { $L.Add(((T "Écart propre à une disquette ({0}) : défaut probable de l'une des deux disquettes ; la comparaison seule ne dit pas laquelle.") -f ($flag -join (T ' ; ')))) }
     elseif ($nCmp -eq 0) { $L.Add((T "Aucune face n'a pu être comparée : pas de verdict de forme.")) }
     elseif ($maxShape -le $script:LevelTauOk) { $L.Add((T 'Forme commune aux deux disquettes : elle vient du lecteur.')) }
     elseif ($maxShape -le $script:LevelTauMax) { $L.Add(((T "Formes proches sur les deux disquettes (écart de forme jusqu'à {0} ns), sans zone de désaccord.") -f (Format-UiNum $maxShape))) }
@@ -29737,7 +29757,7 @@ function Get-CalibRedoReport($r, $cal, [string[]]$issues, [string[]]$kinds) {
         $cm = [int[]]@(Get-CalibCommonReserve (Get-CalibUnitReserve $ua.Warn) (Get-CalibUnitReserve $ub.Warn))
         if ($cm.Count -gt 0) { $cmnTxt += "$(Format-CylList $cm)$(if ($ub.Prefix) { ' ' + ([string]$ub.Prefix).Trim() })" }
     }
-    if ($cmnTxt.Count -gt 0) { $L.Add(((T "Même écart aux cylindres {0} sur les deux disquettes : il vient du lecteur, pas du support.") -f ($cmnTxt -join ' ; '))) }
+    if ($cmnTxt.Count -gt 0) { $L.Add(((T "Même écart aux cylindres {0} sur les deux disquettes : il vient du lecteur, pas du support.") -f ($cmnTxt -join (T ' ; ')))) }
     elseif ($supA -gt 0 -and $supB -gt 0) { $L.Add((T 'Les deux calibrations ont des réserves liées au support : deux disquettes défectueuses, ou un lecteur instable (préchauffage, têtes à nettoyer).')) }
     if (@(@($r.AKinds) + @($kinds)) -contains 'drift') { $L.Add(((T "Une des deux calibrations a une dérive du lecteur de plus de {0} ns : la comparaison est peu concluante.") -f "$(2 * $script:CalResidual)")) }
     $ncA = [int](@($A.Units | ForEach-Object { @($_.Warn.NonConv).Count }) | Measure-Object -Sum).Sum
@@ -30934,7 +30954,7 @@ function Start-LevelCalib($lr, [switch]$NoConfirm, [switch]$NoFallback, $Geom = 
         $sets += (Format-CylList ([int[]]$one))
     }
     $cyls = [int[]]@($all.Keys | Sort-Object)
-    $cylTxt = if (@($sets | Sort-Object -Unique).Count -le 1) { $sets[0] } else { ((@(0..($units0.Count - 1) | ForEach-Object { (T "tête {0} : {1}") -f "$($units0[$_].Head)", "$($sets[$_])" })) -join ' ; ') }
+    $cylTxt = if (@($sets | Sort-Object -Unique).Count -le 1) { $sets[0] } else { ((@(0..($units0.Count - 1) | ForEach-Object { (T "tête {0} : {1}") -f "$($units0[$_].Head)", "$($sets[$_])" })) -join (T ' ; ')) }
     # 12.8 (lot 1c) : cylindres de controle de la calibration rapide adaptative (ecriture lente, une courbe par tete ; la
     # courbe commune n est pas adaptee, G6), choisis sous le dernier cylindre de l image
     $ctl0 = if ($slow) { Get-LevelCtlCyls $units0 ([int]$lr.MaxCyl) } else { [int[]]@() }
@@ -31191,12 +31211,12 @@ function Invoke-LevelStep($cal, $tracks = $null) {
             $u.Trig = @{ Type = $trig.Type; Pass = $p; Reasons = $trig.Reasons; Dec = $dec; Unit = $uc; J = $J }
             $ctlTxt = if (@($u.Ctl).Count -gt 0) { Format-CylList ([int[]]@($u.Ctl)) } else { '-' }
             if ($p -eq 1) {
-                Append-Log ($pfx + ((T "Forme non conforme à la passe 1 ({0}) : calibration rapide adaptative, passe 2 de mesure à une autre précompensation sur les mêmes cylindres (pente propre et vrai zéro de chaque cylindre) ; cylindres de contrôle hors ajustement : {1}.") -f (@($trig.Reasons) -join ' ; '), "$ctlTxt"))
+                Append-Log ($pfx + ((T "Forme non conforme à la passe 1 ({0}) : calibration rapide adaptative, passe 2 de mesure à une autre précompensation sur les mêmes cylindres (pente propre et vrai zéro de chaque cylindre) ; cylindres de contrôle hors ajustement : {1}.") -f (@($trig.Reasons) -join (T ' ; ')), "$ctlTxt"))
                 Set-LevelAdaptTargets $cal $u $e
                 continue
             }
             # Passe 2 : les deux passes lvl1 servent de mesure, analyse immediate, verification a la passe 3
-            Append-Log ($pfx + ((T "Forme non conforme à la passe 2 ({0}) : forme ajustée sur les passes 1 et 2, vérification à la passe 3 ; cylindres de contrôle : {1}.") -f (@($trig.Reasons) -join ' ; '), "$ctlTxt"))
+            Append-Log ($pfx + ((T "Forme non conforme à la passe 2 ({0}) : forme ajustée sur les passes 1 et 2, vérification à la passe 3 ; cylindres de contrôle : {1}.") -f (@($trig.Reasons) -join (T ' ; ')), "$ctlTxt"))
             $u.Mode = 'meas'
             $cal.TotalPasses = [math]::Max([int]$cal.TotalPasses, [int]$script:LevelMaxPasses)
         }
@@ -31406,7 +31426,7 @@ function Write-LevelPassLog($cal, $u, [int]$p) {
         $items += "c$c$(Get-LevelCylRole $u $c) $(Format-UiNum ([double]$z.Est) '0.0')$($mark[[string]$z.Kind]) ± $sg ($ratio)"
     }
     if ($items.Count -eq 0) { return }
-    Append-Log ((T "{0}Zéros après la passe {1} (pente propre, × référence) : {2}.") -f "$($u.Prefix)", "$p", ($items -join ' ; '))
+    Append-Log ((T "{0}Zéros après la passe {1} (pente propre, × référence) : {2}.") -f "$($u.Prefix)", "$p", ($items -join (T ' ; ')))
 }
 
 function Get-LevelLabel($rec) {
@@ -31470,7 +31490,7 @@ function Get-LevelUnitResults($cal, [string]$date) {
             switch ($shape.Verdict) {
                 'ok'       { Append-Log ($pfx + ((T "Forme conforme à la référence (écart de forme {0} ns).") -f ('{0:0.#}' -f [math]::Round($e.Tau, 1)))) }
                 'approx'   { Append-Log ($pfx + ((T "Forme approximative (écart de forme {0} ns) : courbe décalée appliquée ; une calibration complète de cette disquette serait plus précise.") -f ('{0:0.#}' -f [math]::Round($e.Tau, 1)))) }
-                'mismatch' { Append-Log ($pfx + ((T "Forme non conforme à la référence : {0}.") -f ($shape.Reasons -join ' ; '))); $issues.Add($pfx + ((T "forme non conforme à la référence : {0}") -f ($shape.Reasons -join ' ; '))); $info.Add($false) }
+                'mismatch' { Append-Log ($pfx + ((T "Forme non conforme à la référence : {0}.") -f ($shape.Reasons -join (T ' ; ')))); $issues.Add($pfx + ((T "forme non conforme à la référence : {0}") -f ($shape.Reasons -join (T ' ; ')))); $info.Add($false) }
             }
             if (-not $u.Conv) { $issues.Add($pfx + ((T "niveau non vérifié par une écriture du motif ({0} passe(s))") -f "$($u.Passes)")); $info.Add($false) }
             if ($u.Sat) { $issues.Add($pfx + ((T 'besoin au-delà de {0} ns sur la plupart des cylindres mesurés (support fatigué ?)') -f "$($script:CalHardNs)")); $info.Add($false) }
@@ -31736,7 +31756,7 @@ function Complete-LevelCalib {
     if ($script:Restore) {
         $r = $script:Restore
         $cn = $false
-        $base = if ($r.CalibUsed) { ((T "calibration existante ({0}), pas de recalibration") -f "$($r.CalibUsed.Text)") + $(if ($r.CalibUsed.Notes.Count -gt 0) { ' ; ' + ($r.CalibUsed.Notes -join ' ; ') } else { '' }) }
+        $base = if ($r.CalibUsed) { ((T "calibration existante ({0}), pas de recalibration") -f "$($r.CalibUsed.Text)") + $(if ($r.CalibUsed.Notes.Count -gt 0) { (T ' ; ') + ($r.CalibUsed.Notes -join (T ' ; ')) } else { '' }) }
                 elseif ($r.CalSwap) {
                     # Calibration faite pendant cette restauration, sur une disquette sacrifiee : sa non-convergence reste signalee
                     $fo = Get-ImageFamily $r.Orig
@@ -31748,12 +31768,12 @@ function Complete-LevelCalib {
                 } else { '' }
         $lt = (T "niveau mesuré sur la destination : {0} ({1} passe(s))") -f "$lvlTxt", "$($cal.PassesDone)"
         if ($shapeTxt -eq (T 'approximative')) { $lt += ' ; ' + ((T "forme {0}") -f "$shapeTxt") }
-        if ($issues.Count -gt 0) { $lt += ' ; ' + ($issues -join ' ; ') }
+        if ($issues.Count -gt 0) { $lt += (T ' ; ') + ($issues -join (T ' ; ')) }
         $r.Level = @{ State = $(if ($issues.Count -gt 0 -or $cn -or ($r.CalibUsed -and $r.CalibUsed.Notes.Count -gt 0)) { 'warn' } else { 'ok' }); Text = $(if ($base) { "$base ; $lt" } else { $lt }); Report = $lt }
     }
     $brandName = [string]$cal.Brand; $brandExplicit = $false
     if ($issues.Count -gt 0) {
-        Append-Log ((T "Calibration : résultat douteux ({0}) : courbe affichée, décision demandée.") -f ($issues -join ' ; '))
+        Append-Log ((T "Calibration : résultat douteux ({0}) : courbe affichée, décision demandée.") -f ($issues -join (T ' ; ')))
         if ($script:Restore) { $script:Restore.InCall = $true }
         # Carte Calibration de l Accueil sans profil dans les champs --precomp : textes de la decision sans ces champs
         $noFields = ([bool]$cal.Home -and -not $toFields)
@@ -31796,7 +31816,7 @@ function Complete-LevelCalib {
             return
         }
         # Calibration complete demandee : bilan avec reserves, remplace par la progression si elle demarre
-        if ($choice -eq 'full') { Set-HomeProgDone $cal 'warn' $issues[0]; Start-LevelFallback $cal ($issues -join ' ; ') $toWrite $noFields; return }
+        if ($choice -eq 'full') { Set-HomeProgDone $cal 'warn' $issues[0]; Start-LevelFallback $cal ($issues -join (T ' ; ')) $toWrite $noFields; return }
         Append-Log (T 'Calibration : résultat accepté malgré les réserves.')
         # 12.8 (lot 1c, § 10.1) : marque nommee dans la fenetre « information » (champ vide : rien n est memorise)
         if ($plan.BrandAsk -and $null -ne $script:CalReviewBrand) {
@@ -33206,8 +33226,8 @@ function Get-LevelAdaptOutcome($cal, $u) {
             }
             if ($u.CtlReserve) { $cres += [string]$u.CtlReserve }
             if ($cres.Count -gt 0) {
-                Append-Log ($pfx + ((T "Forme adaptée avec réserve : {0} : vers le centre, la courbe peut s'écarter du besoin de cette disquette ; contrôle après écriture imposé.") -f ($cres -join ' ; ')))
-                $iss.Add(@{ Text = $pfx + ((T "forme adaptée avec réserve ({0}) : vers le centre, la courbe peut s'écarter du besoin ; contrôle après écriture imposé") -f ($cres -join ' ; ')); Info = $false })
+                Append-Log ($pfx + ((T "Forme adaptée avec réserve : {0} : vers le centre, la courbe peut s'écarter du besoin de cette disquette ; contrôle après écriture imposé.") -f ($cres -join (T ' ; '))))
+                $iss.Add(@{ Text = $pfx + ((T "forme adaptée avec réserve ({0}) : vers le centre, la courbe peut s'écarter du besoin ; contrôle après écriture imposé") -f ($cres -join (T ' ; '))); Info = $false })
             }
             if ($vr.Corr) { Append-Log ($pfx + $j2) }
             if ($r.Over.Count -gt 0) {
@@ -33220,8 +33240,8 @@ function Get-LevelAdaptOutcome($cal, $u) {
             if (@($an.Reserve).Count -gt 0) {
                 # 12.8 (G7) : reserve de forme : controle apres ecriture impose, et non calibration complete (elle ferait de
                 # cette disquette la reference du lecteur)
-                Append-Log ($pfx + ((T 'Forme adaptée avec réserve : {0} ; défaut local possible ou forme mal identifiée sur {1} cylindres : contrôle après écriture imposé.') -f (@($an.Reserve) -join ' ; '), "$(@($an.Cs).Count)"))
-                $iss.Add(@{ Text = $pfx + ((T 'forme adaptée avec réserve ({0}) : défaut local possible ; contrôle après écriture imposé') -f (@($an.Reserve) -join ' ; ')); Info = $false })
+                Append-Log ($pfx + ((T 'Forme adaptée avec réserve : {0} ; défaut local possible ou forme mal identifiée sur {1} cylindres : contrôle après écriture imposé.') -f (@($an.Reserve) -join (T ' ; ')), "$(@($an.Cs).Count)"))
+                $iss.Add(@{ Text = $pfx + ((T 'forme adaptée avec réserve ({0}) : défaut local possible ; contrôle après écriture imposé') -f (@($an.Reserve) -join (T ' ; '))); Info = $false })
             }
             $a0 = [double]$an.Fit.Coef['a']; $last = $sh.N - 1
             $dEnd = (Get-LevelPredict $sh $an.Fit $last)[0] - $a0
@@ -33247,7 +33267,7 @@ function Get-LevelAdaptOutcome($cal, $u) {
     }
     if ($u.Named -and $u.Named.Count -gt 0) {
         $nl = @($u.Named.Keys | ForEach-Object { [int]$_ } | Sort-Object | ForEach-Object { "c$_ $($u.Named[$_])" })
-        $iss.Add(@{ Text = $pfx + ((T 'cylindres signalés : {0}') -f ($nl -join ' ; ')); Info = $false })
+        $iss.Add(@{ Text = $pfx + ((T 'cylindres signalés : {0}') -f ($nl -join (T ' ; '))); Info = $false })
     }
     return $r
 }
@@ -33692,10 +33712,10 @@ function Get-LevelBrandCurveGuard($cal) {
     foreach ($u in @($cal.Units)) {
         if (-not ($u.Memo -and $u.Memo.Curve) -or $u.Fail) { continue }
         $why = ''
-        if ($u.Trig) { $why = (T 'adaptation déclenchée : {0}') -f (@($u.Trig.Reasons) -join ' ; ') }
+        if ($u.Trig) { $why = (T 'adaptation déclenchée : {0}') -f (@($u.Trig.Reasons) -join (T ' ; ')) }
         elseif ($u.Est) {
             $sh = Test-LevelShape $u.Est $u 1.0
-            if ($sh.Verdict -eq 'mismatch') { $why = (T 'forme non conforme : {0}') -f (@($sh.Reasons) -join ' ; ') }
+            if ($sh.Verdict -eq 'mismatch') { $why = (T 'forme non conforme : {0}') -f (@($sh.Reasons) -join (T ' ; ')) }
             elseif (-not [double]::IsNaN([double]$u.Est.Delta) -and [math]::Abs([double]$u.Est.Delta - [double]$u.Memo.A) -gt [double]$script:LevelFatigueNs) {
                 $why = (T 'niveau {0} ns par rapport à la courbe de la marque') -f ('{0:+0;-0;0}' -f [math]::Round([double]$u.Est.Delta, 0))
             }
@@ -34188,7 +34208,7 @@ function Write-DiskReachLog($u) {
         $items += ((T 'c{0} {1} -> {2} et {3} -> {4} : {5} ns{6}') -f "$c", "$($xs[$j])", (Format-UiNum ([double]$pts[$xs[$j]].Shift) '+0.0;-0.0;0.0'), "$($xs[$j + 1])", (Format-UiNum ([double]$pts[$xs[$j + 1]].Shift) '+0.0;-0.0;0.0'), "$([math]::Round([double]$u.Est[$c], 0))", "$tag")
     }
     if ($items.Count -eq 0) { return }
-    Append-Log ($u.Prefix + ((T "Mesure directe : zéro recalculé par la corde des deux écritures les plus proches (valeur écrite -> décalage, ns) : {0}. Prolongé : encore sous-compensé à l'estimation, zéro au-delà de la dernière écriture sur la même corde ; borné : besoin au-delà de la borne de {1} ns de cette disquette.") -f ($items -join ' ; '), "$($script:CalHardNs)"))
+    Append-Log ($u.Prefix + ((T "Mesure directe : zéro recalculé par la corde des deux écritures les plus proches (valeur écrite -> décalage, ns) : {0}. Prolongé : encore sous-compensé à l'estimation, zéro au-delà de la dernière écriture sur la même corde ; borné : besoin au-delà de la borne de {1} ns de cette disquette.") -f ($items -join (T ' ; ')), "$($script:CalHardNs)"))
 }
 
 function New-DiskMeasureRecord($cal, $u, $ru, [string]$date) {
@@ -34283,7 +34303,7 @@ function Complete-DiskMeasure($cal, $issues, $kinds, [string]$surfIssue) {
     $lblWProfileInfo.Text = ((T "Profils {0} de cette disquette (mesure complète du {1}, lecteur {2}) : tête 0 de {3} à {4} ns, tête 1 de {5} à {6} ns, une valeur par cylindre ; référence du lecteur inchangée. À n'utiliser que pour cette disquette (bouton Courbe).") -f "$famTxt", "$date", "$($cal.Drive)", "$(@($r0.Values)[0])", "$(@($r0.Values)[-1])", "$(@($r1.Values)[0])", "$(@($r1.Values)[-1])")
     if (-not $script:Restore) { [void](Save-Config) }
     if ($issues.Count -gt 0) {
-        Append-Log ((T "Calibration : résultat douteux ({0}) : courbe affichée, décision demandée.") -f ($issues -join ' ; '))
+        Append-Log ((T "Calibration : résultat douteux ({0}) : courbe affichée, décision demandée.") -f ($issues -join (T ' ; ')))
         if ($script:Restore) { $script:Restore.InCall = $true }
         try { $choice = Show-CalibReview $cal @($issues) $toWrite $false $false $false $null }
         finally { if ($script:Restore) { $script:Restore.InCall = $false; $script:Restore.Idle = Get-Date } }
@@ -34319,10 +34339,10 @@ function Complete-DiskMeasure($cal, $issues, $kinds, [string]$surfIssue) {
         # 12.8 (S3-FLUX, decision 2) : restauration en copie secteur : etape 4 et ligne « Niveau » du rapport (Set-RsCalibDone,
         # Write-RestoreReport), comme apres la calibration rapide de la destination (Complete-LevelCalib)
         $r = $script:Restore
-        $base = if ($r.CalibUsed) { ((T "calibration existante ({0}), pas de recalibration") -f "$($r.CalibUsed.Text)") + $(if ($r.CalibUsed.Notes.Count -gt 0) { ' ; ' + ($r.CalibUsed.Notes -join ' ; ') } else { '' }) }
+        $base = if ($r.CalibUsed) { ((T "calibration existante ({0}), pas de recalibration") -f "$($r.CalibUsed.Text)") + $(if ($r.CalibUsed.Notes.Count -gt 0) { (T ' ; ') + ($r.CalibUsed.Notes -join (T ' ; ')) } else { '' }) }
                 elseif ($r.CalSwap) { (T "faite sur une disquette sacrifiée ({0})") -f "$($r.Calib)" } else { '' }
         $lt = (T "courbe mesurée sur la destination (mesure complète de cette disquette, {0} passe(s))") -f "$($cal.PassesDone)"
-        if ($issues.Count -gt 0) { $lt += ' ; ' + ($issues -join ' ; ') }
+        if ($issues.Count -gt 0) { $lt += (T ' ; ') + ($issues -join (T ' ; ')) }
         $r.Level = @{ State = $(if ($issues.Count -gt 0 -or $surfIssue -or ($r.CalibUsed -and $r.CalibUsed.Notes.Count -gt 0)) { 'warn' } else { 'ok' }); Text = $(if ($base) { "$base ; $lt" } else { $lt }); Report = $lt }
     }
     if ($toWrite) {
@@ -35020,7 +35040,7 @@ function New-CalibPass {
             $writes += ,@("c=$(Format-CylList $cyls):h=0-1", (Get-BracketSpec $cal.Units[0].Bracket))
         }
         $readTs = "c=$(Format-CylList $cyls):h=0-1"
-        $specTxt = (@($cal.Units | ForEach-Object { "$($_.Prefix)$(Get-BracketSpec $_.Bracket)" } | Where-Object { $_ -match '=' })) -join ' ; '
+        $specTxt = (@($cal.Units | ForEach-Object { "$($_.Prefix)$(Get-BracketSpec $_.Bracket)" } | Where-Object { $_ -match '=' })) -join (T ' ; ')
         Append-Log ((T "Calibration : passe d'encadrement des cylindres {0}, encore sous-compensés à {1} ns : precomp {2}") -f (Format-CylList $cyls), "$($cal.MaxCoarse)", "$specTxt")
     } elseif ($cal.Stage -eq 'densify') {
         $cal.ValueTxt = (T "mesure complémentaire {0}") -f "$($cal.DensePass)"
@@ -35033,7 +35053,7 @@ function New-CalibPass {
             $writes += ,@("c=$(Format-CylList $cyls):h=0-1", (Get-BracketSpec $cal.Units[0].Dense))
         }
         $readTs = "c=$(Format-CylList $cyls):h=0-1"
-        $specTxt = (@($cal.Units | ForEach-Object { "$($_.Prefix)$(Get-BracketSpec $_.Dense)" } | Where-Object { $_ -match '=' })) -join ' ; '
+        $specTxt = (@($cal.Units | ForEach-Object { "$($_.Prefix)$(Get-BracketSpec $_.Dense)" } | Where-Object { $_ -match '=' })) -join (T ' ; ')
         Append-Log ((T "Calibration : mesure complémentaire {0} des cylindres {1} : precomp {2}") -f "$($cal.DensePass)", (Format-CylList $cyls), "$specTxt")
     } elseif ($cal.Stage -eq 'reach') {
         # 12.8 (S3-HIGH) : mesure complete de cette disquette : passe de mesure directe (Start-DiskReach) des cylindres dont
@@ -35049,7 +35069,7 @@ function New-CalibPass {
             $writes += ,@("c=$(Format-CylList $cyls):h=0-1", (Get-BracketSpec $cal.Units[0].Reach))
         }
         $readTs = "c=$(Format-CylList $cyls):h=0-1"
-        $specTxt = (@($cal.Units | ForEach-Object { "$($_.Prefix)$(Get-BracketSpec $_.Reach)" } | Where-Object { $_ -match '=' })) -join ' ; '
+        $specTxt = (@($cal.Units | ForEach-Object { "$($_.Prefix)$(Get-BracketSpec $_.Reach)" } | Where-Object { $_ -match '=' })) -join (T ' ; ')
         Append-Log ((T "Mesure complète : passe de mesure directe des cylindres {0}, besoin estimé au-delà de {1} ns (plafond des passes de mesure), écrits à leur estimation, au plus {2} ns : precomp {3}") -f (Format-CylList $cyls), "$($script:CalMaxNs)", "$($script:CalHardNs)", "$specTxt")
     } elseif ($cal.Stage -eq 'level') {
         # Calibration rapide : reference decalee du niveau courant sur les seuls cylindres de mesure ; ecriture rapide une
@@ -35084,14 +35104,14 @@ function New-CalibPass {
             $writes += ,@("c=$(Format-CylList ([int[]]$lst)):h=$($u.Head)", $u.Profile)
         }
         if ($null -ne $cal.Units[0].VerifyList) {
-            $vlTxt = (@($cal.Units | Where-Object { @($_.VerifyList).Count -gt 0 } | ForEach-Object { $uu = $_; "$($uu.Prefix)$(Format-CylList ([int[]]@(@($uu.VerifyList) | Where-Object { @($uu.Witness) -notcontains $_ })))" })) -join ' ; '
+            $vlTxt = (@($cal.Units | Where-Object { @($_.VerifyList).Count -gt 0 } | ForEach-Object { $uu = $_; "$($uu.Prefix)$(Format-CylList ([int[]]@(@($uu.VerifyList) | Where-Object { @($uu.Witness) -notcontains $_ })))" })) -join (T ' ; ')
             # 12.8 (lot 1b) : passe du nouvel essai (Start-CalibRetest), numerotee apres les verifications prevues
             if ([int]$cal.Retests -gt 0) { Append-Log ((T "Calibration : passe de vérification {0}/{1} du nouvel essai, cylindres relus (non convergés, voisins immédiats et cylindres modifiés) : {2}") -f "$($cal.VerifyCount)", "$([int]$cal.VerifyCount)", "$vlTxt") }
             else { Append-Log ((T "Calibration : passe de vérification {0}/{1} ciblée sur les cylindres modifiés : {2}") -f "$($cal.VerifyCount)", "$($script:CalMaxVerify)", "$vlTxt") }
             # 12.8 (lot 1b) : unites ecrites a cette passe seulement (passe du nouvel essai : une tete hors nouvel essai garde
             # les temoins de son jugement, sans etre ecrite)
             $wt = @($cal.Units | Where-Object { @($_.Witness).Count -gt 0 -and @($_.VerifyList).Count -gt 0 } | ForEach-Object { "$($_.Prefix)$(Format-CylList ([int[]]@($_.Witness)))" })
-            if ($wt.Count -gt 0) { Append-Log ((T "Calibration : témoins de dérive, réécrits à leur valeur inchangée et relus pour mesurer l'écart du lecteur entre deux vérifications : {0}") -f ($wt -join ' ; ')) }
+            if ($wt.Count -gt 0) { Append-Log ((T "Calibration : témoins de dérive, réécrits à leur valeur inchangée et relus pour mesurer l'écart du lecteur entre deux vérifications : {0}") -f ($wt -join (T ' ; '))) }
         } else {
             Append-Log ((T "Calibration : passe de vérification {0}/{1}, tête 0 puis tête 1, profils {2} et {3}") -f "$($cal.VerifyCount)", "$($script:CalMaxVerify)", "$($cal.Units[0].Profile)", "$($cal.Units[1].Profile)")
         }
@@ -35196,7 +35216,7 @@ function Write-CalibPassLog($plog, [string]$label) {
             "c$($_.C)$($_.Role) $($_.W) -> $(Format-UiNum ([double]$_.Shift) '+0.0;-0.0;0.0') ± $se"
         })
         if ($items.Count -eq 0) { continue }
-        Append-Log ((T "{0}Mesures de la passe {1} (valeur écrite -> décalage ± erreur-type, ns) : {2}.") -f ((T '[tête {0}] ') -f "$h"), "$label", ($items -join ' ; '))
+        Append-Log ((T "{0}Mesures de la passe {1} (valeur écrite -> décalage ± erreur-type, ns) : {2}.") -f ((T '[tête {0}] ') -f "$h"), "$label", ($items -join (T ' ; ')))
     }
 }
 
@@ -35246,7 +35266,7 @@ function Set-CalibPassOffsets($cal) {
             (T 'face {0} : {1}') -f "$h", ((@(for ($p = 0; $p -lt $n; $p++) { (T 'passe {0} {1}') -f "$($p + 1)", (Format-UiNum ([double]$fa.Alpha[$p]) '+0.0;-0.0;0.0') })) -join ', ')
         })
         $seMax = [double](@(foreach ($fa in @($u.PassAlpha.Values)) { foreach ($x in @($fa.SE)) { [double]$x } }) | Measure-Object -Maximum).Maximum
-        Append-Log ($u.Prefix + ((T "Calibration : décalage propre à chaque passe de mesure, retiré des mesures avant le calcul des zéros (ns de décalage, erreur-type {1} au plus) : {0}. La moyenne de ces décalages, commune à toute la courbe, ne se mesure pas : elle reste dans le niveau de la courbe, que la vérification ne distingue pas de son propre décalage d'écriture.") -f ($faces -join ' ; '), (Format-UiNum $seMax '0.0')))
+        Append-Log ($u.Prefix + ((T "Calibration : décalage propre à chaque passe de mesure, retiré des mesures avant le calcul des zéros (ns de décalage, erreur-type {1} au plus) : {0}. La moyenne de ces décalages, commune à toute la courbe, ne se mesure pas : elle reste dans le niveau de la courbe, que la vérification ne distingue pas de son propre décalage d'écriture.") -f ($faces -join (T ' ; ')), (Format-UiNum $seMax '0.0')))
         foreach ($h in @($u.PassAlpha.Keys | Sort-Object)) {
             $fa = $u.PassAlpha[$h]
             $d1 = [double]$fa.Alpha[0] * $n / ($n - 1); $s1 = [double]$fa.SE[0] * $n / ($n - 1)
@@ -35835,7 +35855,7 @@ function Start-CalibRetest($cal) {
     if ([int]$cal.Retests -ge $maxRt) {
         if ($cal.DiskOnly -and [int]$cal.Retests -gt 0) {
             $left = @(foreach ($u in @($cal.Units)) { if (-not $u.Fit -or -not $u.Profile) { continue }; $nc = [int[]]@(@((Get-CalibWarnings $u ([int]$cal.MaxCyl)).NonConvC) | Where-Object { $null -ne $_ }); if ($nc.Count) { "$($u.Prefix)$(Format-CylList $nc)" } })
-            if ($left.Count -gt 0) { Append-Log ((T "Mesure complète : nombre maximal de nouveaux essais atteint ({0}) ; cylindres encore non convergés : {1}.") -f "$maxRt", ($left -join ' ; ')) }
+            if ($left.Count -gt 0) { Append-Log ((T "Mesure complète : nombre maximal de nouveaux essais atteint ({0}) ; cylindres encore non convergés : {1}.") -f "$maxRt", ($left -join (T ' ; '))) }
         }
         return $false
     }
@@ -35860,10 +35880,10 @@ function Start-CalibRetest($cal) {
     $vLast = [int]$cal.VerifyCount             # derniere verification avant le nouvel essai
     $cal.VerifyCount++
     $cal.TotalPasses = $cal.PassesDone + 1
-    $lt = (@($plan.Go | ForEach-Object { "$($_.U.Prefix)$(Format-CylList ([int[]]@($_.Targets)))" })) -join ' ; '
+    $lt = (@($plan.Go | ForEach-Object { "$($_.U.Prefix)$(Format-CylList ([int[]]@($_.Targets)))" })) -join (T ' ; ')
     if ($cal.DiskOnly) {
         # 12.8 (S3-HIGH) : une ligne par passe de nouvel essai, numerotee, avec les cylindres vises et leurs valeurs (avant -> apres)
-        $lv = (@($plan.Go | ForEach-Object { $pp = $_; $ov = @($pp.U.Fit.Values); "$($pp.U.Prefix)" + ((@($pp.Targets | ForEach-Object { "c$_ $([int]$ov[[int]$_]) -> $([int]$pp.Values[[int]$_])" })) -join ', ') })) -join ' ; '
+        $lv = (@($plan.Go | ForEach-Object { $pp = $_; $ov = @($pp.U.Fit.Values); "$($pp.U.Prefix)" + ((@($pp.Targets | ForEach-Object { "c$_ $([int]$ov[[int]$_]) -> $([int]$pp.Values[[int]$_])" })) -join ', ') })) -join (T ' ; ')
         Append-Log ((T "Mesure complète : nouvel essai automatique {0}/{1} des cylindres non convergés (vérification {2}), valeurs écrites (ns, avant -> après) : {3}") -f "$($cal.Retests)", "$maxRt", "$($cal.VerifyCount)", "$lv")
     }
     else { Append-Log ((T "Calibration : nouvel essai automatique des cylindres non convergés {0} (vérification {1})") -f "$lt", "$($cal.VerifyCount)") }
@@ -36536,7 +36556,7 @@ function Complete-PrecompCalib {
         # (calibration precedente retablie) ou, pour une reserve qui peut venir du support, de refaire la calibration sur une
         # autre disquette (Start-CalibRedo). Restauration : sequence occupee pendant la fenetre (chien de garde).
         $toWrite = ($script:AfterCalib -eq 'write')
-        Append-Log ((T "Calibration : résultat douteux ({0}) : courbe affichée, décision demandée.") -f ($issues -join ' ; '))
+        Append-Log ((T "Calibration : résultat douteux ({0}) : courbe affichée, décision demandée.") -f ($issues -join (T ' ; ')))
         $offerRedo = Test-CalibRedoOffer ([bool]$script:Restore) ([bool]$script:CalRedo) @($kinds)
         if ($cal.Cross) { $offerRedo = $false }   # 12.10 : pas de calibration B (« Refaire sur une autre disquette ») en croise
         while ($true) {
@@ -36576,7 +36596,7 @@ function Complete-PrecompCalib {
             if ($lrA -and $lrA.Ok) {
                 # Reference faite sur la disquette sacrifiee : le niveau de la disquette a ecrire est mesure apres sa remise
                 $lr = $lrA
-                $lc = if ($lr.Ok) { (@($lr.Units | ForEach-Object { Format-CylList ([int[]]@(@(@($_.LCyls) + @($_.Wit) + @($(if ($null -ne $_.Probe) { $_.Probe }))) | Sort-Object -Unique)) } | Sort-Object -Unique)) -join ' ; ' } else { '-' }
+                $lc = if ($lr.Ok) { (@($lr.Units | ForEach-Object { Format-CylList ([int[]]@(@(@($_.LCyls) + @($_.Wit) + @($(if ($null -ne $_.Probe) { $_.Probe }))) | Sort-Object -Unique)) } | Sort-Object -Unique)) -join (T ' ; ') } else { '-' }
                 $q = Show-TimedConfirm 'frmReinsert' (T 'Calibration precomp') ((T "Calibration terminée : elle devient la référence de forme du lecteur {0}.`n`nRetirez la disquette sacrifiée et insérez la disquette à écrire, puis cliquez sur « Mesurer le niveau et écrire » : son niveau de précompensation est mesuré sur les cylindres {1} (2 faces, 1 à 3 écritures du motif par piste), puis l'image est écrite.`nAnnuler : l'image n'est pas écrite.") -f "$($cal.Drive)", "$lc") (T 'Mesurer le niveau et écrire') 'Diagnostic' '' '' '' '' -Seconds 0 -Heading (T 'Insérez la disquette à écrire') -Level 'info' -Picto 'data'
                 if (-not $q.Ok) { Append-Log (T 'Écriture annulée : la disquette à écrire n''a pas été remise après la calibration.'); return }
                 if ($lr.Ok) {
@@ -37599,7 +37619,7 @@ function Get-ContentLevels {
 
 function Format-ContentLevels([double[]]$levels) {
     # Niveaux au format de la langue, separes par « ; » (confirmation et journal) : « 1 ; 0,6 ; 0,25 »
-    return ((@($levels) | ForEach-Object { Format-UiNum ([double]$_) '0.##' }) -join ' ; ')
+    return ((@($levels) | ForEach-Object { Format-UiNum ([double]$_) '0.##' }) -join (T ' ; '))
 }
 
 function Format-CylRanges([int[]]$cyls) {
@@ -37961,7 +37981,7 @@ function New-ContentPass {
     $pk = @($ct.Plan.Pass[$p].BlockK | Where-Object { $null -ne $_ })
     $bk = @(for ($bi = 0; $bi -lt $nb; $bi++) { $c0 = [int]$bc[$bi * $len]; $lk = if ($pk.Count -gt $bi) { [double]$pk[$bi] } else { Get-ContentLevel $bi $p ([double[]]$ct.Levels) }; "c$c0-$($c0 + $len - 1) × $(Format-UiNum $lk '0.##')" })
     $cal.ValueTxt = (T 'tête 0 puis tête 1')
-    Append-Log ((T "Mesure sur l'image : passe {0}/{1}, {2}") -f "$($p + 1)", "$($cal.TotalPasses)", "$($cal.ValueTxt), $($bk -join ' ; ')")
+    Append-Log ((T "Mesure sur l'image : passe {0}/{1}, {2}") -f "$($p + 1)", "$($cal.TotalPasses)", "$($cal.ValueTxt), $($bk -join (T ' ; '))")
     $cal.Phase = 'write'; $cal.PassStart = Get-Date; $cal.PhaseStart = $cal.PassStart
     # 12.11 : plan de la passe pour la barre de progression (110) : ses effacements, une ecriture par tete (memes
     # arguments que la commande lancee, Get-ContentWriteArgs), puis sa relecture ; une reprise apres un arret de gw
@@ -38261,7 +38281,7 @@ function Write-ContentPassLog($cal, $stats) {
             "c$($_.C) $(Format-UiNum ([double]$_.K) '0.00') $($_.W) -> $m"
         })
         if ($items.Count -eq 0) { continue }
-        Append-Log ((T "[tête {0}] Mesure sur l'image, passe {1}/{2} (cylindre, niveau, précomp écrite -> marge fixe, ns) : {3}") -f "$h", "$($p + 1)", "$($cal.TotalPasses)", ($items -join ' ; '))
+        Append-Log ((T "[tête {0}] Mesure sur l'image, passe {1}/{2} (cylindre, niveau, précomp écrite -> marge fixe, ns) : {3}") -f "$h", "$($p + 1)", "$($cal.TotalPasses)", ($items -join (T ' ; ')))
     }
 }
 
@@ -38293,7 +38313,7 @@ function Complete-ContentMeasure($cal) {
     $whyTxt = @{ absente = (T "absentes de l'image : {0}"); longue = (T 'longues : {0}'); protegee = (T 'protégées (IPF) : {0}'); vide = (T 'vides ou effacées : {0}')
                  longueur = (T 'longueur hors norme : {0}'); nonmfm = (T 'non MFM ou illisibles à tous les niveaux : {0}'); nonecrite = (T 'non écrites (arrêt de gw) : {0}') }
     $parts = @(foreach ($wy in @($byWhy.Keys)) { if (@($byWhy[$wy]).Count -gt 0) { $whyTxt[$wy] -f (Format-TrackList (Sort-TrackKeys @($byWhy[$wy]))) } })
-    if ($parts.Count -gt 0) { Append-Log ((T "Mesure sur l'image : pistes écartées : {0}.") -f ($parts -join ' ; ')) }
+    if ($parts.Count -gt 0) { Append-Log ((T "Mesure sur l'image : pistes écartées : {0}.") -f ($parts -join (T ' ; '))) }
     $date = Get-Date -Format 'dd/MM/yyyy HH:mm'
     $brand = [string]$ct.Brand
     $kk = @{ 0 = 1.0; 1 = 1.0 }; $src = @{ 0 = 'defaut'; 1 = 'defaut' }; $recs = @(); $res = @(); $sum = @{}
@@ -38341,7 +38361,7 @@ function Complete-ContentMeasure($cal) {
             if ($oth.ContainsKey($h)) { $ap = @{ K = [double]$oth[$h].K; Src = 'tete' } }   # 12.13 : repris de l autre tete
             $kk[$h] = [double]$ap.K; $src[$h] = [string]$ap.Src
             Append-Log ((T '{0}Facteur mesuré : k = {1} ± {2} (courbure commune en ns {3} /ns, t = {4} ; écart entre zones χ²/ddl {5} ; {6} cylindres, {7} pistes dont {8} pondérées ; écart-type résiduel {9} ns).') -f "$pre", (Format-ContentNum $fit.K '0.00'), (Format-ContentNum $fit.SeK '0.00'), (Format-ContentNum $fit.Q '0.0000'), (Format-ContentNum $fit.TQ '0.0'), (Format-ContentNum $fit.Chi2Ddl '0.0'), "$($fit.NCyl)", "$($fit.N)", "$($fit.NPond)", (Format-ContentNum $fit.S '0.0'))
-            if (@($fit.Zones).Count -gt 0) { Append-Log ((T '{0}Optimums par zone (cylindres : k ± incertitude) : {1}.') -f "$pre", ((@($fit.Zones) | ForEach-Object { Get-ContentZoneText $_ }) -join ' ; ')) }
+            if (@($fit.Zones).Count -gt 0) { Append-Log ((T '{0}Optimums par zone (cylindres : k ± incertitude) : {1}.') -f "$pre", ((@($fit.Zones) | ForEach-Object { Get-ContentZoneText $_ }) -join (T ' ; '))) }
             $kAp = Format-UiNum ([double]$ap.K) '0.00'
             $apTxt = if ($oth.ContainsKey($h)) { Get-ContentOtherHeadText $oth[$h] } else { Get-ContentBrandKText $dr }
             # 12.11 rc6 (R15) : asymetrie retenue : l etat de la marge seul, sans « facteur applique »
@@ -38360,7 +38380,7 @@ function Complete-ContentMeasure($cal) {
                 'basse' { Append-Log ((T '{0}Optimum au-delà de la borne {1} du facteur : k = {1} retenu.') -f "$pre", (Format-UiNum 0.0 '0.##')) }
             } }
             $lowTxt = [string[]]@(@($fit.Low) | ForEach-Object { "c$($_.C) p$([int]$_.P + 1)" })
-            if ($lowTxt.Count -gt 0) { Append-Log ((T '{0}Pistes à marge anormale, moins prises en compte : {1}.') -f "$pre", ($lowTxt -join ' ; ')) }
+            if ($lowTxt.Count -gt 0) { Append-Log ((T '{0}Pistes à marge anormale, moins prises en compte : {1}.') -f "$pre", ($lowTxt -join (T ' ; '))) }
             if ($aDet) { Append-Log (Get-ContentAppliedAsymText $pre $ch ([double]$fit.K)) }
             $sum[$h] = if ($aDet) { (T 'k {0} mesuré par l''asymétrie') -f "$kAp" } else { switch ($etat) {
                 'plate' { if ([string]$ap.Src -eq 'tete') { (T 'marge plate, k {0} d''après la tête {1}') -f "$kAp", "$($oth[$h].From)" } elseif ([string]$ap.Src -eq 'lecteur') { (T 'marge plate, k {0} de la marque') -f "$kAp" } else { (T 'k 1 par défaut') } }
@@ -38539,7 +38559,7 @@ function Get-CalibSurfaceReasons($bad) {
         $cs = [int[]]@(@($bad) | Where-Object { @($_.Why) -contains $k } | ForEach-Object { [int]$_.C } | Sort-Object -Unique)
         if ($cs.Count) { $parts += ((T "{0} aux cylindres {1}") -f "$($names[$k])", (Format-CylList $cs)) }
     }
-    return ($parts -join ' ; ')
+    return ($parts -join (T ' ; '))
 }
 
 function Format-CalibSurfaceShort($sf) {
@@ -38551,7 +38571,7 @@ function Format-CalibSurfaceShort($sf) {
         if ($f.Noisy) { $p += ((T "face {0} : hors classe sur toute la face") -f "$h") }
         else { $p += ((T "face {0} : {1} piste(s) défectueuse(s) sur {2}") -f "$h", "$(@($f.Bad).Count)", "$($f.N)") }
     }
-    return ($p -join ' ; ')
+    return ($p -join (T ' ; '))
 }
 
 function Get-CalibSurfaceFaceLines($sf) {
@@ -38575,7 +38595,7 @@ function Format-CalibSurfaceFaceDefect($f, [int]$h) {
     if ($f.Noisy) { $p += ((T 'intervalles hors classe sur toute la face ({0} par tour en médiane)') -f (Format-UiNum $f.OocMed)) }
     if (@($f.Bad).Count) { $p += (Get-CalibSurfaceReasons $f.Bad) }
     if ([int]$f.DropTot -gt 0) { $p += ((T 'trous de signal dans {0} tour(s) sur {1}') -f "$([int]$f.DropTot)", "$([int]$f.RevTot)") }
-    return ((T "face {0} : {1}") -f "$h", ($p -join ' ; '))
+    return ((T "face {0} : {1}") -f "$h", ($p -join (T ' ; ')))
 }
 
 function Test-CalibCleanHint($sf, $mc, [bool]$hd) {
@@ -38601,7 +38621,7 @@ function Format-CalibSurfaceLog($sf, [bool]$std, [string]$verdict = 'hold', [boo
     $faces = Get-CalibSurfaceFaceLines $sf
     $sfx = if ($std) { (T ' ; contrôle partiel en test standard, cylindres de test seulement') } else { '' }
     $fmt = if ($Mixed) { (T "Contrôle de surface (passe 1, motif de test relu sur 3 tours) : {0}{1}.") } else { (T "Contrôle de surface (passe 1, motif écrit sans précompensation) : {0}{1}.") }
-    $lines = @($fmt -f ($faces -join ' ; '), $sfx)
+    $lines = @($fmt -f ($faces -join (T ' ; ')), $sfx)
     if ($verdict -eq 'none') { return ,$lines }
     if ($sf.Defective) {
         if ($verdict -eq 'reserve') { $lines += ((T "Contrôle de surface : disquette de calibration douteuse ({0}) ; la calibration continue, avec une réserve au bilan.") -f (Format-CalibSurfaceShort $sf)) }
@@ -38609,7 +38629,7 @@ function Format-CalibSurfaceLog($sf, [bool]$std, [string]$verdict = 'hold', [boo
     }
     elseif (@($sf.Bad).Count) {
         $p = @(); foreach ($h in 0, 1) { $b = @($sf.Faces[$h].Bad); if ($b.Count) { $p += ((T "face {0} : {1}") -f "$h", (Get-CalibSurfaceReasons $b)) } }
-        $lines += ((T "Contrôle de surface : défaut ponctuel de la disquette de calibration ({0}) ; la calibration continue.") -f ($p -join ' ; '))
+        $lines += ((T "Contrôle de surface : défaut ponctuel de la disquette de calibration ({0}) ; la calibration continue.") -f ($p -join (T ' ; ')))
     }
     return ,$lines
 }
@@ -38694,7 +38714,7 @@ function Get-CalibMediumCheck($tracks, [int[]]$cyls, [int]$bits, [int]$rpm) {
         $res.Faces[$h] = $f
     }
     $res.Gross = ($res.Rot -or $res.Flux)
-    if ($parts.Count -gt 0) { $res.Log = ((T "Contrôle de vitesse et de densité (passe 1) : {0}.") -f ($parts -join ' ; ')) }
+    if ($parts.Count -gt 0) { $res.Log = ((T "Contrôle de vitesse et de densité (passe 1) : {0}.") -f ($parts -join (T ' ; '))) }
     return $res
 }
 
@@ -38729,7 +38749,7 @@ function Format-CalibSurfaceVerdict($sf, $mc) {
     $s = Format-CalibSurfaceShort $sf; if ($s) { $p += $s }
     if ($mc -and $mc.Rot) { $p += (T 'vitesse du lecteur différente de celle du type de disquette') }
     if ($mc -and $mc.Flux) { $p += (T 'densité relue différente de celle du motif') }
-    return ($p -join ' ; ')
+    return ($p -join (T ' ; '))
 }
 
 function Format-CalibSurfaceReserve($sf) {
@@ -38743,8 +38763,8 @@ function Format-CalibSurfaceReserve($sf) {
         $b = @($f.Bad); $n += $b.Count
         if ($b.Count) { $p += ((T "face {0} : {1}") -f "$h", (Get-CalibSurfaceReasons $b)) }
     }
-    if ($n -eq 0) { return ((T "support : {0} à la première passe") -f ($p -join ' ; ')) }
-    return ((T "support : {0} piste(s) défectueuse(s) à la première passe ({1})") -f "$n", ($p -join ' ; '))
+    if ($n -eq 0) { return ((T "support : {0} à la première passe") -f ($p -join (T ' ; '))) }
+    return ((T "support : {0} piste(s) défectueuse(s) à la première passe ({1})") -f "$n", ($p -join (T ' ; ')))
 }
 
 function Get-CalibSurfaceStates($sf, $mc) {
@@ -38843,7 +38863,7 @@ function Invoke-LevelSurface($cal, $tracks) {
     $sf = $r.Surf; $mc = $r.Medium
     $gross = Test-CalibSurfaceGross $sf $mc
     $cal.Surf = $sf; $cal.Medium = $mc; $cal.SurfGross = $gross
-    Append-Log ((T 'Contrôle de surface de la disquette (calibration rapide, passe 1, cylindres mesurés seulement) : {0}.') -f ((Get-CalibSurfaceFaceLines $sf) -join ' ; '))
+    Append-Log ((T 'Contrôle de surface de la disquette (calibration rapide, passe 1, cylindres mesurés seulement) : {0}.') -f ((Get-CalibSurfaceFaceLines $sf) -join (T ' ; ')))
     foreach ($l in @($r.Logs)) { Append-Log $l }
     $verdict = Format-CalibSurfaceVerdict $sf $mc
     # Decision 3 de decisions127-p5.md : liste « Calibration precomp » au test rapide (index 2 ; en restauration, celle d avant
@@ -38875,7 +38895,7 @@ function Invoke-LevelSurface($cal, $tracks) {
     if ($gross -or $sf.Defective) { Append-Log ((T "Contrôle de surface : disquette douteuse ({0}) ; la calibration rapide continue, avec une réserve si la fenêtre de décision s'ouvre.") -f "$verdict") }
     elseif (@($sf.Bad).Count) {
         $p = @(); foreach ($h in 0, 1) { $b = @($sf.Faces[$h].Bad); if ($b.Count) { $p += ((T "face {0} : {1}") -f "$h", (Get-CalibSurfaceReasons $b)) } }
-        Append-Log ((T 'Contrôle de surface : défaut ponctuel de la disquette ({0}) ; la calibration rapide continue.') -f ($p -join ' ; '))
+        Append-Log ((T 'Contrôle de surface : défaut ponctuel de la disquette ({0}) ; la calibration rapide continue.') -f ($p -join (T ' ; ')))
     }
     return $true
 }
@@ -39897,7 +39917,7 @@ function Start-RestoreWrite {
                     else {
                         $noCalib = $true; $r.CalibUsed = $ci
                         Append-Log ((T "Restauration : calibration existante utilisée ({0}), le lecteur n'est pas recalibré.") -f "$($ci.Text)")
-                        if ($ci.Notes.Count -gt 0) { Append-Log ((T "Remarque sur cette calibration : {0}. Pour la refaire, lancez « Calibrer » dans l'onglet Écriture, « Écriture lente » cochée, avant la restauration.") -f "$($ci.Notes -join ' ; ')") }
+                        if ($ci.Notes.Count -gt 0) { Append-Log ((T "Remarque sur cette calibration : {0}. Pour la refaire, lancez « Calibrer » dans l'onglet Écriture, « Écriture lente » cochée, avant la restauration.") -f "$($ci.Notes -join (T ' ; '))") }
                     }
                 }
             }
@@ -39921,7 +39941,7 @@ function Start-RestoreWrite {
         elseif ($r.Target) { Set-RsStep 4 'skip' ((T "écriture pour le lecteur cible {0} : courbe croisée {1} → {0}, ni calibration ni mesure de la destination") -f "$($r.Target)", "$($r.Drive)") }
         elseif ($r.CalibUsed) {
             $d = (T "calibration existante ({0}), pas de recalibration") -f "$($r.CalibUsed.Text)"
-            if ($r.CalibUsed.Notes.Count -gt 0) { $d += ' ; ' + ($r.CalibUsed.Notes -join ' ; ') }
+            if ($r.CalibUsed.Notes.Count -gt 0) { $d += (T ' ; ') + ($r.CalibUsed.Notes -join (T ' ; ')) }
             if ($r.LevelNote) { $d += ' ; ' + ((T "niveau non mesuré : {0}") -f "$($r.LevelNote)") }
             Set-RsStep 4 $(if ($r.CalibUsed.Notes.Count -gt 0 -or $r.LevelNote) { 'warn' } else { 'ok' }) $d
         }
@@ -40141,7 +40161,7 @@ function Finish-Restore {
         if ($nKept -gt 0) { $detail += ((T " {0} piste(s) non reproductible(s) de l'original préservée(s), non réécrite(s) : protection d'origine intacte.") -f "$nKept") }
         if ($nPres -gt 0) { $detail += ((T " Cylindres {0} ni réécrits ni contrôlés (disquette reconnue comme l'original) : s'il s'agissait d'une copie, elle est incomplète ; effacez-la puis relancez la restauration.") -f "$(Format-CylList @($pres.Keys | Sort-Object))") }
     } else {
-        $verdict = (T 'RESTAURATION ÉCHOUÉE') + ' : ' + ($reasons -join ' ; ')
+        $verdict = (T 'RESTAURATION ÉCHOUÉE') + ' : ' + ($reasons -join (T ' ; '))
         $detail = (T 'Essayez une autre disquette de destination ; si le problème persiste, nettoyez les têtes du lecteur. Le détail est dans le rapport.')
     }
     Append-Log $verdict
@@ -40161,6 +40181,10 @@ function Fail-Restore([int]$step, [string]$why) {
         $el = $script:EraseLog
         $lost = Sort-TrackKeys @(@($el.Erased.Keys) | Where-Object { -not $el.Written.ContainsKey([string]$_) })
     }
+    # 12.13 : etape ou la restauration s arrete, pour la note du resultat : avant son ecriture (lecture de l original,
+    # attente du changement de disquette et son « Annuler », lecture de controle de la disquette inseree), la disquette
+    # de destination n a rien recu, quel que soit le rang de l etape affichee
+    $noWrite = (@('detect', 'read', 'wait', 'probe') -contains [string]$r.Stage)
     $r.Stage = 'failed'
     $script:Chain.Clear(); $script:WriteQueue.Clear(); $script:GwCapture = $null; $script:AfterCalib = ''
     if ($script:FmtDetect -and $script:FmtDetect.Owner -eq 'restore') { $script:FmtDetect = $null }   # FIX2 : detection interrompue (erreur gw)
@@ -40174,7 +40198,7 @@ function Fail-Restore([int]$step, [string]$why) {
         Append-Log $lostTxt
     }
     Write-RestoreReport $false $verdict
-    $note = if ($step -le 1) { (T 'Rien n''a été écrit : la disquette de destination n''a pas été touchée.') } else { (T 'Le détail est dans le journal et dans le rapport.') }
+    $note = if ($step -le 1 -or $noWrite) { (T 'Rien n''a été écrit : la disquette de destination n''a pas été touchée.') } else { (T 'Le détail est dans le journal et dans le rapport.') }
     if ($lostTxt) { $note = $lostTxt + "`n`n" + $note }
     Show-RestoreResult $false ($verdict + "`n`n" + $note)
     Close-Restore
@@ -42463,6 +42487,9 @@ $tabs.TabPages.AddRange([System.Windows.Forms.TabPage[]]$script:AllTabs)   # tou
 # 12.12 (interface, lot A) : les en-tetes des onglets ne sont plus affiches (onglets en boutons de hauteur nulle) : le rail
 # de gauche mene aux rubriques, la bande de titre dit quelle page est affichee et ramene a la page d entree de sa rubrique
 $tabs.Multiline = $false; $tabs.Appearance = 'FlatButtons'; $tabs.SizeMode = 'Fixed'; $tabs.ItemSize = New-Object System.Drawing.Size(0, 1)
+# 12.13 : en-tetes masques hors du parcours de la touche Tab : le focus n y passe plus (il y restait invisible, et les
+# fleches changeaient alors de page sans passer par le rail)
+$tabs.TabStop = $false
 $script:NavBack = [System.Drawing.Color]::FromArgb(243, 245, 249); $script:NavSel = [System.Drawing.Color]::FromArgb(226, 236, 250)
 $pnlRail = New-Object System.Windows.Forms.Panel
 $pnlRail.Name = 'pnlRail'; $pnlRail.Dock = 'Left'; $pnlRail.Width = 148; $pnlRail.BackColor = $script:NavBack

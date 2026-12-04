@@ -196,7 +196,7 @@ Chk 'R1' ($stTrack.Text -eq '' -and -not $stBar.Available -and $stOp.Text -eq $w
 $script:Calls.Clear()
 Invoke-RsCancelClick
 $pend2 = ($null -ne $script:SeqEnd)      # 12.11 (lot L8) : etat de fin de sequence en attente apres l annulation (R15)
-Chk 'R2' ((Test-Idle) -and $stTrack.Text -eq '' -and -not $stBar.Available -and $null -eq $script:Restore -and (Get-Calls "Show-RestoreResult*$(T 'annulée par l''utilisateur')*").Count -eq 1 -and (Get-Calls 'Set-RsLock False').Count -eq 1) "« Annuler » pendant l attente (gestionnaire reel, Stop-Restore, Fail-Restore, Close-Restore) : barre d etat « $($stOp.Text) », icone neutre"
+Chk 'R2' ((Test-Idle) -and $stTrack.Text -eq '' -and -not $stBar.Available -and $null -eq $script:Restore -and (Get-Calls "Show-RestoreResult*$(T 'annulée par l''utilisateur')*").Count -eq 1 -and (Get-Calls "Show-RestoreResult*$(T 'annulée par l''utilisateur')*$(T 'Rien n''a été écrit : la disquette de destination n''a pas été touchée.')").Count -eq 1 -and (Get-Calls "Show-RestoreResult*$(T 'Le détail est dans le journal et dans le rapport.')*").Count -eq 0 -and (Get-Calls 'Set-RsLock False').Count -eq 1) "« Annuler » pendant l attente, note « rien n a ete ecrit » (12.13) (gestionnaire reel, Stop-Restore, Fail-Restore, Close-Restore) : barre d etat « $($stOp.Text) », icone neutre"
 $script:Lang = 'en'
 New-Rs; Enter-Wait
 $enWait = [string]$stOp.Text
@@ -228,12 +228,13 @@ $script:ConfirmAnswer = $true
 Invoke-RsCancelClick
 $pend6 = ($null -ne $script:SeqEnd)
 Chk 'R6' ($keep -and (Test-Idle)) "« Continuer » puis confirmation refusee : attente gardee ($keep) ; puis « Annuler » : « $($stOp.Text) »"
+$nDet0 = (Get-Calls "Show-RestoreResult*$(T 'Le détail est dans le journal et dans le rapport.')*").Count   # 12.13 : note d un echec pendant l ecriture
 New-Rs 'sector'; Enter-Wait -Override
 $script:WriteFails = $true
 Resume-Restore $true
 $script:WriteFails = $false
 $pend7 = ($null -ne $script:SeqEnd)
-Chk 'R7' ($null -eq $script:Restore -and (Test-Idle)) "« Ecraser quand meme » puis echec simule avant toute commande gw (comme une fenetre « Calibration precomp » annulee) : « $($stOp.Text) »"
+Chk 'R7' ($null -eq $script:Restore -and (Test-Idle) -and (Get-Calls "Show-RestoreResult*$(T 'Le détail est dans le journal et dans le rapport.')*").Count -eq $nDet0 + 1) "« Ecraser quand meme » puis echec simule avant toute commande gw (comme une fenetre « Calibration precomp » annulee) : « $($stOp.Text) » ; etape d ecriture : note « le detail est dans le journal » gardee"
 # R15 (12.11, lot L8) : ces trois fins sans commande gw reviennent a « Pret. » aussitot (R2, R6, R7) : Close-Restore ne
 # pose alors aucun etat de fin de sequence, et Update-SeqEnd ne change rien
 if ($hasSe) { Update-SeqEnd }

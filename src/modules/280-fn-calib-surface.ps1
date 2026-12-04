@@ -86,7 +86,7 @@ function Get-CalibSurfaceReasons($bad) {
         $cs = [int[]]@(@($bad) | Where-Object { @($_.Why) -contains $k } | ForEach-Object { [int]$_.C } | Sort-Object -Unique)
         if ($cs.Count) { $parts += ((T "{0} aux cylindres {1}") -f "$($names[$k])", (Format-CylList $cs)) }
     }
-    return ($parts -join ' ; ')
+    return ($parts -join (T ' ; '))
 }
 
 function Format-CalibSurfaceShort($sf) {
@@ -98,7 +98,7 @@ function Format-CalibSurfaceShort($sf) {
         if ($f.Noisy) { $p += ((T "face {0} : hors classe sur toute la face") -f "$h") }
         else { $p += ((T "face {0} : {1} piste(s) défectueuse(s) sur {2}") -f "$h", "$(@($f.Bad).Count)", "$($f.N)") }
     }
-    return ($p -join ' ; ')
+    return ($p -join (T ' ; '))
 }
 
 function Get-CalibSurfaceFaceLines($sf) {
@@ -122,7 +122,7 @@ function Format-CalibSurfaceFaceDefect($f, [int]$h) {
     if ($f.Noisy) { $p += ((T 'intervalles hors classe sur toute la face ({0} par tour en médiane)') -f (Format-UiNum $f.OocMed)) }
     if (@($f.Bad).Count) { $p += (Get-CalibSurfaceReasons $f.Bad) }
     if ([int]$f.DropTot -gt 0) { $p += ((T 'trous de signal dans {0} tour(s) sur {1}') -f "$([int]$f.DropTot)", "$([int]$f.RevTot)") }
-    return ((T "face {0} : {1}") -f "$h", ($p -join ' ; '))
+    return ((T "face {0} : {1}") -f "$h", ($p -join (T ' ; ')))
 }
 
 function Test-CalibCleanHint($sf, $mc, [bool]$hd) {
@@ -148,7 +148,7 @@ function Format-CalibSurfaceLog($sf, [bool]$std, [string]$verdict = 'hold', [boo
     $faces = Get-CalibSurfaceFaceLines $sf
     $sfx = if ($std) { (T ' ; contrôle partiel en test standard, cylindres de test seulement') } else { '' }
     $fmt = if ($Mixed) { (T "Contrôle de surface (passe 1, motif de test relu sur 3 tours) : {0}{1}.") } else { (T "Contrôle de surface (passe 1, motif écrit sans précompensation) : {0}{1}.") }
-    $lines = @($fmt -f ($faces -join ' ; '), $sfx)
+    $lines = @($fmt -f ($faces -join (T ' ; ')), $sfx)
     if ($verdict -eq 'none') { return ,$lines }
     if ($sf.Defective) {
         if ($verdict -eq 'reserve') { $lines += ((T "Contrôle de surface : disquette de calibration douteuse ({0}) ; la calibration continue, avec une réserve au bilan.") -f (Format-CalibSurfaceShort $sf)) }
@@ -156,7 +156,7 @@ function Format-CalibSurfaceLog($sf, [bool]$std, [string]$verdict = 'hold', [boo
     }
     elseif (@($sf.Bad).Count) {
         $p = @(); foreach ($h in 0, 1) { $b = @($sf.Faces[$h].Bad); if ($b.Count) { $p += ((T "face {0} : {1}") -f "$h", (Get-CalibSurfaceReasons $b)) } }
-        $lines += ((T "Contrôle de surface : défaut ponctuel de la disquette de calibration ({0}) ; la calibration continue.") -f ($p -join ' ; '))
+        $lines += ((T "Contrôle de surface : défaut ponctuel de la disquette de calibration ({0}) ; la calibration continue.") -f ($p -join (T ' ; ')))
     }
     return ,$lines
 }
@@ -241,7 +241,7 @@ function Get-CalibMediumCheck($tracks, [int[]]$cyls, [int]$bits, [int]$rpm) {
         $res.Faces[$h] = $f
     }
     $res.Gross = ($res.Rot -or $res.Flux)
-    if ($parts.Count -gt 0) { $res.Log = ((T "Contrôle de vitesse et de densité (passe 1) : {0}.") -f ($parts -join ' ; ')) }
+    if ($parts.Count -gt 0) { $res.Log = ((T "Contrôle de vitesse et de densité (passe 1) : {0}.") -f ($parts -join (T ' ; '))) }
     return $res
 }
 
@@ -276,7 +276,7 @@ function Format-CalibSurfaceVerdict($sf, $mc) {
     $s = Format-CalibSurfaceShort $sf; if ($s) { $p += $s }
     if ($mc -and $mc.Rot) { $p += (T 'vitesse du lecteur différente de celle du type de disquette') }
     if ($mc -and $mc.Flux) { $p += (T 'densité relue différente de celle du motif') }
-    return ($p -join ' ; ')
+    return ($p -join (T ' ; '))
 }
 
 function Format-CalibSurfaceReserve($sf) {
@@ -290,8 +290,8 @@ function Format-CalibSurfaceReserve($sf) {
         $b = @($f.Bad); $n += $b.Count
         if ($b.Count) { $p += ((T "face {0} : {1}") -f "$h", (Get-CalibSurfaceReasons $b)) }
     }
-    if ($n -eq 0) { return ((T "support : {0} à la première passe") -f ($p -join ' ; ')) }
-    return ((T "support : {0} piste(s) défectueuse(s) à la première passe ({1})") -f "$n", ($p -join ' ; '))
+    if ($n -eq 0) { return ((T "support : {0} à la première passe") -f ($p -join (T ' ; '))) }
+    return ((T "support : {0} piste(s) défectueuse(s) à la première passe ({1})") -f "$n", ($p -join (T ' ; ')))
 }
 
 function Get-CalibSurfaceStates($sf, $mc) {
@@ -390,7 +390,7 @@ function Invoke-LevelSurface($cal, $tracks) {
     $sf = $r.Surf; $mc = $r.Medium
     $gross = Test-CalibSurfaceGross $sf $mc
     $cal.Surf = $sf; $cal.Medium = $mc; $cal.SurfGross = $gross
-    Append-Log ((T 'Contrôle de surface de la disquette (calibration rapide, passe 1, cylindres mesurés seulement) : {0}.') -f ((Get-CalibSurfaceFaceLines $sf) -join ' ; '))
+    Append-Log ((T 'Contrôle de surface de la disquette (calibration rapide, passe 1, cylindres mesurés seulement) : {0}.') -f ((Get-CalibSurfaceFaceLines $sf) -join (T ' ; ')))
     foreach ($l in @($r.Logs)) { Append-Log $l }
     $verdict = Format-CalibSurfaceVerdict $sf $mc
     # Decision 3 de decisions127-p5.md : liste « Calibration precomp » au test rapide (index 2 ; en restauration, celle d avant
@@ -422,7 +422,7 @@ function Invoke-LevelSurface($cal, $tracks) {
     if ($gross -or $sf.Defective) { Append-Log ((T "Contrôle de surface : disquette douteuse ({0}) ; la calibration rapide continue, avec une réserve si la fenêtre de décision s'ouvre.") -f "$verdict") }
     elseif (@($sf.Bad).Count) {
         $p = @(); foreach ($h in 0, 1) { $b = @($sf.Faces[$h].Bad); if ($b.Count) { $p += ((T "face {0} : {1}") -f "$h", (Get-CalibSurfaceReasons $b)) } }
-        Append-Log ((T 'Contrôle de surface : défaut ponctuel de la disquette ({0}) ; la calibration rapide continue.') -f ($p -join ' ; '))
+        Append-Log ((T 'Contrôle de surface : défaut ponctuel de la disquette ({0}) ; la calibration rapide continue.') -f ($p -join (T ' ; ')))
     }
     return $true
 }

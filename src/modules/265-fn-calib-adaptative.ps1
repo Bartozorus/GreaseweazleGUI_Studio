@@ -1030,8 +1030,8 @@ function Get-LevelAdaptOutcome($cal, $u) {
             }
             if ($u.CtlReserve) { $cres += [string]$u.CtlReserve }
             if ($cres.Count -gt 0) {
-                Append-Log ($pfx + ((T "Forme adaptée avec réserve : {0} : vers le centre, la courbe peut s'écarter du besoin de cette disquette ; contrôle après écriture imposé.") -f ($cres -join ' ; ')))
-                $iss.Add(@{ Text = $pfx + ((T "forme adaptée avec réserve ({0}) : vers le centre, la courbe peut s'écarter du besoin ; contrôle après écriture imposé") -f ($cres -join ' ; ')); Info = $false })
+                Append-Log ($pfx + ((T "Forme adaptée avec réserve : {0} : vers le centre, la courbe peut s'écarter du besoin de cette disquette ; contrôle après écriture imposé.") -f ($cres -join (T ' ; '))))
+                $iss.Add(@{ Text = $pfx + ((T "forme adaptée avec réserve ({0}) : vers le centre, la courbe peut s'écarter du besoin ; contrôle après écriture imposé") -f ($cres -join (T ' ; '))); Info = $false })
             }
             if ($vr.Corr) { Append-Log ($pfx + $j2) }
             if ($r.Over.Count -gt 0) {
@@ -1044,8 +1044,8 @@ function Get-LevelAdaptOutcome($cal, $u) {
             if (@($an.Reserve).Count -gt 0) {
                 # 12.8 (G7) : reserve de forme : controle apres ecriture impose, et non calibration complete (elle ferait de
                 # cette disquette la reference du lecteur)
-                Append-Log ($pfx + ((T 'Forme adaptée avec réserve : {0} ; défaut local possible ou forme mal identifiée sur {1} cylindres : contrôle après écriture imposé.') -f (@($an.Reserve) -join ' ; '), "$(@($an.Cs).Count)"))
-                $iss.Add(@{ Text = $pfx + ((T 'forme adaptée avec réserve ({0}) : défaut local possible ; contrôle après écriture imposé') -f (@($an.Reserve) -join ' ; ')); Info = $false })
+                Append-Log ($pfx + ((T 'Forme adaptée avec réserve : {0} ; défaut local possible ou forme mal identifiée sur {1} cylindres : contrôle après écriture imposé.') -f (@($an.Reserve) -join (T ' ; ')), "$(@($an.Cs).Count)"))
+                $iss.Add(@{ Text = $pfx + ((T 'forme adaptée avec réserve ({0}) : défaut local possible ; contrôle après écriture imposé') -f (@($an.Reserve) -join (T ' ; '))); Info = $false })
             }
             $a0 = [double]$an.Fit.Coef['a']; $last = $sh.N - 1
             $dEnd = (Get-LevelPredict $sh $an.Fit $last)[0] - $a0
@@ -1071,7 +1071,7 @@ function Get-LevelAdaptOutcome($cal, $u) {
     }
     if ($u.Named -and $u.Named.Count -gt 0) {
         $nl = @($u.Named.Keys | ForEach-Object { [int]$_ } | Sort-Object | ForEach-Object { "c$_ $($u.Named[$_])" })
-        $iss.Add(@{ Text = $pfx + ((T 'cylindres signalés : {0}') -f ($nl -join ' ; ')); Info = $false })
+        $iss.Add(@{ Text = $pfx + ((T 'cylindres signalés : {0}') -f ($nl -join (T ' ; '))); Info = $false })
     }
     return $r
 }
@@ -1516,10 +1516,10 @@ function Get-LevelBrandCurveGuard($cal) {
     foreach ($u in @($cal.Units)) {
         if (-not ($u.Memo -and $u.Memo.Curve) -or $u.Fail) { continue }
         $why = ''
-        if ($u.Trig) { $why = (T 'adaptation déclenchée : {0}') -f (@($u.Trig.Reasons) -join ' ; ') }
+        if ($u.Trig) { $why = (T 'adaptation déclenchée : {0}') -f (@($u.Trig.Reasons) -join (T ' ; ')) }
         elseif ($u.Est) {
             $sh = Test-LevelShape $u.Est $u 1.0
-            if ($sh.Verdict -eq 'mismatch') { $why = (T 'forme non conforme : {0}') -f (@($sh.Reasons) -join ' ; ') }
+            if ($sh.Verdict -eq 'mismatch') { $why = (T 'forme non conforme : {0}') -f (@($sh.Reasons) -join (T ' ; ')) }
             elseif (-not [double]::IsNaN([double]$u.Est.Delta) -and [math]::Abs([double]$u.Est.Delta - [double]$u.Memo.A) -gt [double]$script:LevelFatigueNs) {
                 $why = (T 'niveau {0} ns par rapport à la courbe de la marque') -f ('{0:+0;-0;0}' -f [math]::Round([double]$u.Est.Delta, 0))
             }

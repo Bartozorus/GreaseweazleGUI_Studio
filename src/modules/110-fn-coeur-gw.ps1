@@ -183,7 +183,7 @@ function Get-UiMarkText([double]$fromMs, [double]$toMs, $marks) {
     }
     $parts = @(foreach ($k in @($acc.Keys)) { if ([double]$acc[$k] -ge $min) { '{0} {1} s' -f $k, (Format-UiNum ([double]$acc[$k] / 1000.0) '0.00') } })
     if ($parts.Count -eq 0) { return '' }
-    return ((T 'par étape : {0}') -f ($parts -join ' ; '))
+    return ((T 'par étape : {0}') -f ($parts -join (T ' ; ')))
 }
 
 function Show-AppMessage([string]$text, [string]$title, [string]$buttons = 'OK', [string]$icon = 'Information') {
