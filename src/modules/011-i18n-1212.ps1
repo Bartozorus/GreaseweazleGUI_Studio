@@ -421,6 +421,11 @@ $script:I18n['Cliquez pour changer : page « Lecteurs ».'] = 'Click to change: 
 # Memes regles que ci-dessus. Les modules 010 a 019 etant tous pris, les textes de la 12.13 suivent ceux de la 12.12 dans
 # ce module (les tests chargent les modules 01*-i18n*). Une section par lot.
 
+# Courbe pour un lecteur cible : hausse reportee pour moitie a sa mediane, cylindres tenus par un garde-fou (rc4 ;
+# 140 : Get-TargetTransferSummary)
+$script:I18n['c{0} : hausse demandée par la disquette reportée pour moitié selon le cylindre, pour moitié au même niveau sur ces cylindres'] = 'c{0}: increase required by the disk carried over half varying with the cylinder, half at the same level on these cylinders'
+$script:I18n['c{0} : report au même niveau limité sur ces cylindres (courbe croisée faible, proche de celle du lecteur qui écrit ou en dessous)'] = 'c{0}: same-level carry-over limited on these cylinders (cross curve low, close to the writing drive curve or below it)'
+
 # Correction d une tete entiere d une ecriture pour un lecteur cible (170 : Get-WriteHeadZones, Complete-WriteHeadZone,
 # Get-WriteHeadFixText ; 145 : Get-WritePlan ; 540 : page « Parametres »)
 $script:I18n["Contrôle après écriture : tête {0} écartée de l'attendu sur toute sa surface à la relecture par le lecteur {1} (écart médian {2} ns sur {3} piste(s) saine(s)) ; le facteur de la disquette de cette tête n'a pas été mesuré sur la disquette. Ses {4} piste(s) sont réécrites à la passe {5}/{6} avec la précompensation corrigée de {7}, puis relues ; si la disquette ne répond pas à la correction, la tête reprend sa courbe d'origine."] = 'Post-write check: head {0} away from the expected value over its whole surface when read back by drive {1} (median gap {2} ns over {3} healthy track(s)); the disk factor of this head was not measured on the disk. Its {4} track(s) are rewritten in pass {5}/{6} with the precompensation corrected by {7}, then read back; if the disk does not respond to the correction, the head gets its original curve back.'

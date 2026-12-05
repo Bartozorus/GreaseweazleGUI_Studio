@@ -336,6 +336,9 @@ $script:TargetRecalMaxGapNs = 20
 # 140 ; '2' : regle unique, moyenne de la part en rapport et de la part en ns). Un recalage ne vaut que pour la regle
 # sous laquelle il a ete appris : blocs write.targetRecal2 et write.lastTargetWrite2 de la configuration (172, 120) ;
 # les blocs write.targetRecal et write.lastTargetWrite d une version anterieure sont convertis au chargement.
+# 12.13 rc4 : la hausse au-dessus de X est reportee pour moitie a sa mediane quand D est la courbe propre multipliee
+# par un facteur k > 1 (140) ; hors garde-fous (XferHalfXShare, plancher min(regle unique, D)), cette mediane, donc le
+# niveau sur lequel un recalage se regle, ne change pas : regle '2' gardee, recalages appris repris
 $script:TargetRule = '2'
 # Le recalage n est plus tenu par regime d ecriture (rc1 a rc4 : entree « + » pour un facteur au-dessus de 1).
 # TargetRecalItemKMin : minutes au plus entre la fin d une mesure sur l image et le lancement de l ecriture qui la suit,
@@ -514,6 +517,11 @@ $script:ContentFMax = 4.0
 # partir duquel le facteur par cylindre de la calibration croisee (X/Sp) s applique a la courbe de cette disquette ; en
 # dessous, l ecart de la disquette (D - Sp) est reporte en ns (un rapport y multiplierait le bruit de mesure)
 $script:XferMinNs = 10
+# 12.13 rc4 : hausse au-dessus de X reportee pour moitie a sa mediane (Get-TargetTransferSpec, 140) : mediane prise sur
+# les cylindres 0 a XferHalfCyls - 1 (ceux d une disquette DD, comme Get-TargetRuleShift, 172) ; ajout de ce report au
+# plus XferHalfXShare x X (0,37 x X au plus sur les courbes de l essai du 05/12/2026 : marge d environ un tiers)
+$script:XferHalfCyls = 80
+$script:XferHalfXShare = 0.5
 # 12.11 rc6 (R15) : facteur de la disquette par l asymetrie relue (Get-ContentAsymFit, 274) : moindres carres sans
 # constante A = s.w + g.V(c), k = -g/s, sur les relectures de la mesure sur l image. « Determine » si : au moins
 # ContentAsymMinCyl cylindres a 2 niveaux lisibles ; s > 0 et s x cellule / 2 dans [ContentAsymSRelMin ; ContentAsymSRelMax]

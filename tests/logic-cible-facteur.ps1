@@ -98,9 +98,17 @@ function Get-FkVal([string]$spec, [int]$c) {
 # 12.12 : $base, $f, $hard : D est $base mis a l echelle par $f ; la ou arrondi(min(f x base, max(hard, base))) = D, le
 # rapport et la hausse sont calcules sur cette valeur non arrondie (De) ; la ou de plus base = Sp > 0 (courbe propre),
 # De / Sp est applique aussi sous le seuil ($script:FkExact). Sans $base : regle de la 12.11
+# 12.13 rc4 : seulement quand $base est la courbe propre Sp (meme valeur a chaque cylindre) et $f > 1 : sur les cylindres
+# ou la valeur ci-dessus (avant arrondi) depasse X, la hausse h = w - X devient (h + mediane) / 2 ; mediane des hausses
+# positives des cylindres 0 a 79, au-dela de la derniere entree des courbes la valeur de cette entree (celle que gw
+# ecrit) ; ajout au plus 0,5 x X ; pas de baisse sous min(valeur ci-dessus, De). Ces cylindres : $script:FkHalf ; la
+# mediane : $script:FkHalfNs ; ceux que le plafond ou le plancher tient : $script:FkHalfHeld
 function Get-FkExpect([string]$d, [string]$sp, [string]$x, [int]$n, [int]$cap, [int]$min, [string]$base = '', [double]$f = 1.0, [int]$hard = 0) {
     $o = New-Object int[] $n; $script:FkMixed = @()   # rc5 : cylindres ou la part en rapport et la part en ns different
-    $script:FkExact = @(); $script:FkBorrow = @()
+    $script:FkExact = @(); $script:FkBorrow = @(); $script:FkHalf = @(); $script:FkHalfNs = $null; $script:FkHalfHeld = @()
+    $lastE = 0; foreach ($s in @($d, $sp, $x)) { foreach ($m in [regex]::Matches([string]$s, '(\d+)\s*=\s*(\d+)')) { if ([int]$m.Groups[1].Value -gt $lastE) { $lastE = [int]$m.Groups[1].Value } } }
+    $ws = New-Object double[] $n
+    $uni = ($base -and $f -gt 1 -and @(for ($c = 0; $c -lt $n; $c++) { if ((Get-FkVal $base $c) -ne (Get-FkVal $sp $c)) { $c } }).Count -eq 0)
     $ok = @(for ($c = 0; $c -lt $n; $c++) { if ((Get-FkVal $sp $c) -ge $min) { $c } })
     $de = New-Object double[] $n; $ow = New-Object bool[] $n
     for ($c = 0; $c -lt $n; $c++) {
@@ -125,6 +133,26 @@ function Get-FkExpect([string]$d, [string]$sp, [string]$x, [int]$n, [int]$cap, [
         # 12.12 rc5 : regle unique
         if ($w -gt $xv) { $ns = $xv + [math]::Max(0.0, $dv - $sv); if ($ns -lt $w) { $w = ($w + $ns) / 2; $script:FkMixed += $c } }
         elseif ($w -lt $xv) { $ns = $xv + [math]::Min(0.0, $dv - $sv); if ($ns -gt $w) { $w = ($w + $ns) / 2; $script:FkMixed += $c } }
+        $ws[$c] = $w
+    }
+    # 12.13 rc4 : mediane calculee a part (tri, milieu ou moyenne des deux du milieu), plafond et plancher ecrits ici
+    if ($uni) {
+        if ($n -lt $lastE + 1) { throw "Get-FkExpect : n $n sous la derniere entree $lastE + 1 (mediane incomplete)" }
+        $hl = @(@(for ($c = 0; $c -lt 80; $c++) { $q = [math]::Min($c, $lastE); $hq = $ws[$q] - [double](Get-FkVal $x $q); if ($hq -gt 1e-9) { $hq } }) | Sort-Object)
+        $up = @(for ($c = 0; $c -lt $n; $c++) { if ($ws[$c] - [double](Get-FkVal $x $c) -gt 1e-9) { $c } })
+        if ($hl.Count) {
+            $mid = [math]::Floor($hl.Count / 2); $hm = if ($hl.Count % 2) { $hl[$mid] } else { ($hl[$mid - 1] + $hl[$mid]) / 2 }
+            foreach ($c in $up) {
+                $xv = [double](Get-FkVal $x $c); $w2 = $ws[$c]; $wn = $xv + ($w2 - $xv + $hm) / 2
+                if ($wn -gt $w2 + 0.5 * $xv) { $wn = $w2 + 0.5 * $xv; $script:FkHalfHeld += $c }
+                elseif ($wn -lt [math]::Min($w2, $de[$c])) { $wn = [math]::Min($w2, $de[$c]); $script:FkHalfHeld += $c }
+                $ws[$c] = $wn
+            }
+            $script:FkHalf = $up; $script:FkHalfNs = $hm
+        }
+    }
+    for ($c = 0; $c -lt $n; $c++) {
+        $xv = [double](Get-FkVal $x $c); $w = $ws[$c]
         $w = [math]::Round($w); if ($w -lt 0) { $w = 0 }; $b = [math]::Max([double]$cap, [math]::Max($xv, [double](Get-FkVal $d $c))); if ($w -gt $b) { $w = $b }
         $o[$c] = [int]$w
     }
@@ -430,7 +458,7 @@ $cur = $res['fk']
 # =====================================================================================================================
 '--- U : Get-TargetTransferSpec, Get-TargetTransferSummary, Get-TargetTransferPlan'
 $min = [int]$script:XferMinNs; $cap = 400
-Chk 'U0' ($min -eq 10) "seuil XferMinNs (040) : $min ns"
+Chk 'U0' ($min -eq 10 -and [int]$script:XferHalfCyls -eq 80 -and [double]$script:XferHalfXShare -eq 0.5) "seuil XferMinNs (040) : $min ns ; 12.13 rc4 : mediane de la hausse sur $($script:XferHalfCyls) cylindres, ajout au plus $(Format-UiNum $script:XferHalfXShare '0.0') x X"
 # U1 : D = Sp, profils quelconques (besoin propre sous 10 ns au bord, entrees non alignees) : X rendue telle quelle
 $u1 = @(@('0=4:2=12:40=50:79=90', '0=40:30=80:79=150'), @('0=0:5=9:6=30', '0=12:3=13:9=500'), @('0=200', '0=7:1=8'))
 $u1Bad = @()
@@ -509,21 +537,25 @@ if ($far.Count -eq 0 -or $nDiff -eq 0 -or $tA.Borrow.Count -ne 8) { $u10 += "c :
 # d. Excess reste compte sur D arrondi (ce que le meme lecteur ecrit)
 $bad = @(for ($c = 0; $c -lt 80; $c++) { if ([int]$tN.Excess[$c] -ne [int]$tN.Values[$c] - (Get-FkVal $dU $c)) { $c } })
 if ($bad.Count) { $u10 += "d : exces $($bad.Count) cyl." }
-# e. courbe propre x 1,60 (hausse) : moyenne de 1,6 x X et de X + 0,6 x Sp, arrondie, en tout cylindre (X > Sp) ; la ou
-#    cette moyenne tombe sur un demi-ns exact (c4, c14...), l un ou l autre des deux entiers voisins
+# e. courbe propre x 1,60 (hausse) : moyenne de 1,6 x X et de X + 0,6 x Sp en tout cylindre (X > Sp) ; 12.13 rc4 : sa
+#    hausse 0,3 (X + Sp) = 9,9 + 0,9c, mediane 45,45 ns, reportee pour moitie telle quelle et pour moitie a sa mediane,
+#    ajout au plus 0,5 X (c0, c1 tenus), plancher 1,6 Sp jamais atteint, arrondie ; la ou la valeur tombe sur un demi-ns
+#    exact, l un ou l autre des deux entiers voisins
 $dH = ConvertTo-ScaledSpec $spU 1.60 $cap
 $tH = Get-TargetTransferSpec $dH $spU $xU 80 $cap 0 $spU 1.60 $cap
-$bad = @(for ($c = 0; $c -lt 80; $c++) { $xv = 31 + 2 * $c; $sv = 2 + $c; $id = (1.60 * $xv + $xv + 0.60 * $sv) / 2; $half = ([math]::Abs($id - [math]::Floor($id) - 0.5) -lt 1e-6); if ($(if ($half) { [math]::Abs([int]$tH.Values[$c] - $id) -gt 0.5 + 1e-6 } else { [int]$tH.Values[$c] -ne [int][math]::Round($id) })) { $c } })
-if ($bad.Count -or @($tH.Mixed).Count -ne 80) { $u10 += "e : $($bad.Count) cyl., marques $(@($tH.Mixed).Count)" }
+$hH = @(for ($c = 0; $c -lt 80; $c++) { $xv = 31 + 2 * $c; $sv = 2 + $c; (1.60 * $xv + $xv + 0.60 * $sv) / 2 - $xv }); $sH = @($hH | Sort-Object); $mH = ($sH[39] + $sH[40]) / 2
+$bad = @(for ($c = 0; $c -lt 80; $c++) { $xv = 31 + 2 * $c; $id = [math]::Max([math]::Min($xv + ($hH[$c] + $mH) / 2, $xv + $hH[$c] + 0.5 * $xv), [math]::Min($xv + $hH[$c], 1.60 * (2 + $c))); $half = ([math]::Abs($id - [math]::Floor($id) - 0.5) -lt 1e-6); if ($(if ($half) { [math]::Abs([int]$tH.Values[$c] - $id) -gt 0.5 + 1e-6 } else { [int]$tH.Values[$c] -ne [int][math]::Round($id) })) { $c } })
+if ($bad.Count -or @($tH.Mixed).Count -ne 80 -or @($tH.Half).Count -ne 80 -or [math]::Abs($mH - 45.45) -gt 1e-6 -or [math]::Abs([double]$tH.HalfNs - $mH) -gt 1e-9 -or (@($tH.HalfHeld) -join ',') -ne '0,1') { $u10 += "e : $($bad.Count) cyl., marques $(@($tH.Mixed).Count), a la mediane $(@($tH.Half).Count) ($($tH.HalfNs) ns), tenus $(@($tH.HalfHeld) -join ',')" }
 # f. base mesuree (autre que Sp) x 0,90 : X x (0,9 x base) / Sp au-dessus du seuil ; dessous, facteur non arrondi du
 #    cylindre c8 repris (Borrow) ; rien dans Exact
 $bM = (0..79 | ForEach-Object { "$_=$(5 + 2 * $_)" }) -join ':'; $dM = ConvertTo-ScaledSpec $bM 0.90 $cap
 $tM = Get-TargetTransferSpec $dM $spU $xU 80 $cap 0 $bM 0.90 $cap
+$fHalf = @($tM.Half).Count   # 12.13 rc4 : base mesuree (autre que Sp) : aucune hausse reportee a la mediane
 $eM = Get-FkExpect $dM $spU $xU 80 $cap $min $bM 0.90 $cap
 $bad = @(Get-FkDiff ([int[]]$tM.Values) $eM)
 $r8 = 0.90 * (5 + 2 * 8) / (2 + 8)
 $lowBad = @(for ($c = 0; $c -lt 8; $c++) { $xv = 31 + 2 * $c; $w = $r8 * $xv; $lim = $xv + [math]::Max(0.0, 0.90 * (5 + 2 * $c) - (2 + $c)); if ($w -gt $xv -and $w -gt $lim) { $w = ($w + $lim) / 2 }; if ([int]$tM.Values[$c] -ne [int][math]::Round($w)) { $c } })
-if ($bad.Count -or $lowBad.Count -or $tM.Borrow.Count -ne 8 -or @($tM.Exact).Count -ne 0 -or @($script:FkExact).Count -ne 0) { $u10 += "f : $(Get-List $bad 3), sous le seuil $($lowBad -join ','), repris $($tM.Borrow.Count)" }
+if ($fHalf -or $bad.Count -or $lowBad.Count -or $tM.Borrow.Count -ne 8 -or @($tM.Exact).Count -ne 0 -or @($script:FkExact).Count -ne 0) { $u10 += "f : $(Get-List $bad 3), sous le seuil $($lowBad -join ','), repris $($tM.Borrow.Count)" }
 # g. base qui ne donne pas D (facteur annonce 0,5 pour un D fait a 0,83) : aucun cylindre pris sur la base, courbe de la 12.11
 $tW = Get-TargetTransferSpec $dU $spU $xU 80 $cap 0 $spU 0.5 $cap
 $same = @(for ($c = 0; $c -lt 80; $c++) { if ([math]::Round(0.5 * (2 + $c)) -eq (Get-FkVal $dU $c)) { $c } })
@@ -538,7 +570,73 @@ if ([int]$tC.Values[0] -ne 400 -or (ConvertTo-ScaledSpec '0=300' 1.5 400) -cne '
 $sp0 = '0=0:1=12:2=13'; $x0 = '0=40:1=42:2=44'; $d0 = ConvertTo-ScaledSpec $sp0 0.83 $cap
 $tZ = Get-TargetTransferSpec $d0 $sp0 $x0 3 $cap 0 $sp0 0.83 $cap
 if ([int]$tZ.Values[0] -ne [int][math]::Round((0.83 * 40 + 40) / 2) -or [int]$tZ.Borrow[0] -ne 1 -or @($tZ.Exact).Count -ne 0) { $u10 += "i : $($tZ.Values[0]), repris $($tZ.Borrow[0])" }
-Chk 'U10' ($u10.Count -eq 0) "facteur de la disquette avant l arrondi au ns : sans base, D arrondi ; courbe propre x 0,83 : regle unique sur le facteur exact aux 80 cylindres, dont les 8 sous le seuil sans facteur repris (sans base : $nDiff cylindre(s) differents, $($far.Count) a plus de 0,5 ns de la valeur exacte) ; x 1,60 : moyenne de 1,6 x X et de X + 0,6 x Sp ; base mesuree : valeur non arrondie, voisin repris sous le seuil ; base incoherente : D arrondi ; borne ; Sp nul ; ecarts : $(Get-List $u10)"
+# U11 (12.13 rc4, revue) : a. mediane de la hausse sur les cylindres 0 a 79 : profils arretes a c60 (gw ecrit c61-79 a
+#     la valeur de c60), memes profils poursuivis jusqu a c79 par une entree de meme valeur, plage de 84 cylindres
+#     demandee : meme courbe sur c0-79 et meme mediane, celle des hausses de la regle unique calculees ici,
+#     0,4 x (X + Sp) = 24 + 1,6 min(c, 60), soit 87,2 ns ;
+#  b. courbe croisee nulle de c0 a c9 puis 2 + 2(c - 10), Sp = 10 + 2c, k 1,8 (X < Sp : rapport seul, 1,8 X) : ajout au
+#     plus 0,5 X, pas de baisse sous 1,8 X ; c9 0 ns, c10 au plus 5 ns (sans plafond : 31 ns) ;
+#  c. X = Sp + 5 (lecteurs proches), Sp = 20 + 2c, k 1,8 : jamais sous D (la regle unique y est au-dessus de D), cylindres
+#     tenus cites au journal ;
+#  d. D de forme libre qui croise Sp (test rapide, mesure complete : D = 3c, Sp = 20 + 2c, X = 40 + 2c), sans base ou
+#     avec la base mesuree x 1,2 ; courbe propre x 0,9 : aucune redistribution, regle unique (pas de marche ou D croise Sp)
+$u11 = @()
+$spA11 = (0..60 | ForEach-Object { "$_=$(20 + 2 * $_)" }) -join ':'; $xA11 = (0..60 | ForEach-Object { "$_=$(40 + 2 * $_)" }) -join ':'
+$spB11 = $spA11 + ':79=140'; $xB11 = $xA11 + ':79=160'
+$tA11 = Get-TargetTransferSpec (ConvertTo-ScaledSpec $spA11 1.8 $cap) $spA11 $xA11 0 $cap 0 $spA11 1.8 $cap
+$tB11 = Get-TargetTransferSpec (ConvertTo-ScaledSpec $spB11 1.8 $cap) $spB11 $xB11 0 $cap 0 $spB11 1.8 $cap
+$tC11 = Get-TargetTransferSpec (ConvertTo-ScaledSpec $spA11 1.8 $cap) $spA11 $xA11 84 $cap 0 $spA11 1.8 $cap
+$hA11 = @(@(for ($c = 0; $c -lt 80; $c++) { 0.4 * ((40 + 2 * [math]::Min($c, 60)) + (20 + 2 * [math]::Min($c, 60))) }) | Sort-Object); $mA11 = ($hA11[39] + $hA11[40]) / 2
+$dfA11 = @(Get-FkDiff (Get-FkVals $tA11.Spec 80) (Get-FkVals $tB11.Spec 80)) + @(Get-FkDiff (Get-FkVals $tA11.Spec 80) (Get-FkVals $tC11.Spec 80))
+if ($dfA11.Count -or [math]::Abs($tA11.HalfNs - $mA11) -gt 1e-9 -or [math]::Abs($tB11.HalfNs - $mA11) -gt 1e-9 -or [math]::Abs($tC11.HalfNs - $mA11) -gt 1e-9 -or [math]::Abs($mA11 - 87.2) -gt 1e-9) { $u11 += "a : $(Get-List $dfA11 3) ; medianes $($tA11.HalfNs) / $($tB11.HalfNs) / $($tC11.HalfNs) (attendu $mA11)" }
+$xB = Build-CurveProfile ([int[]]@(for ($c = 0; $c -lt 80; $c++) { if ($c -lt 10) { 0 } else { 2 + 2 * ($c - 10) } })); $spBb = Build-CurveProfile ([int[]]@(for ($c = 0; $c -lt 80; $c++) { 10 + 2 * $c }))
+$tB = Get-TargetTransferSpec (ConvertTo-ScaledSpec $spBb 1.8 $cap) $spBb $xB 0 $cap 0 $spBb 1.8 $cap; $gB = Get-FkVals $tB.Spec 80
+$eB = Get-FkExpect (ConvertTo-ScaledSpec $spBb 1.8 $cap) $spBb $xB 80 $cap $min $spBb 1.8 $cap
+$bB = @(for ($c = 10; $c -lt 80; $c++) { $xv = 2 + 2 * ($c - 10); if ($gB[$c] -gt [math]::Round(2.3 * $xv) -or $gB[$c] -lt [math]::Round(1.8 * $xv)) { "c$c $($gB[$c])" } })
+$hfB = (@($tB.Half) -join ',') -ne ((10..79) -join ',') -or (@($tB.HalfHeld) -join ',') -ne (@($script:FkHalfHeld) -join ',')
+if ($gB[9] -ne 0 -or $gB[10] -gt 5 -or @($tB.HalfHeld) -notcontains 10 -or $bB.Count -or @(Get-FkDiff $gB $eB).Count -or $hfB) { $u11 += "b : c9 $($gB[9]), c10 $($gB[10]) ; a la mediane $(Format-CylList ([int[]]@($tB.Half))) (attendu c10-79, courbe croisee nulle avant), tenus $(Format-CylList ([int[]]@($tB.HalfHeld))) / $(Format-CylList ([int[]]@($script:FkHalfHeld))) ; hors de [1,8 X ; 2,3 X] : $(Get-List $bB 3) ; ecarts a la regle ecrite ici : $(Get-List @(Get-FkDiff $gB $eB) 3)" }
+$spC11 = Build-CurveProfile ([int[]]@(for ($c = 0; $c -lt 80; $c++) { 20 + 2 * $c })); $xC11 = Build-CurveProfile ([int[]]@(for ($c = 0; $c -lt 80; $c++) { 25 + 2 * $c }))
+$dC11 = ConvertTo-ScaledSpec $spC11 1.8 $cap
+$tCc = Get-TargetTransferSpec $dC11 $spC11 $xC11 0 $cap 0 $spC11 1.8 $cap; $gC = Get-FkVals $tCc.Spec 80
+$eC = Get-FkExpect $dC11 $spC11 $xC11 80 $cap $min $spC11 1.8 $cap; $hlC = @($script:FkHalfHeld)
+$unC = @(for ($c = 0; $c -lt 80; $c++) { if ($gC[$c] -lt (Get-FkVal $dC11 $c)) { "c$c $($gC[$c])<$(Get-FkVal $dC11 $c)" } })
+$sC = (Get-TargetTransferSummary $tCc).Text
+$cthl = T 'c{0} : report au même niveau limité sur ces cylindres (courbe croisée faible, proche de celle du lecteur qui écrit ou en dessous)'
+if ($unC.Count -or @($tCc.HalfHeld).Count -eq 0 -or (@($tCc.HalfHeld) -join ',') -ne ($hlC -join ',') -or @(Get-FkDiff $gC $eC).Count -or -not ([string]$sC).Contains(($cthl -f (Format-CylList ([int[]]@($tCc.HalfHeld)))))) { $u11 += "c : sous D $(Get-List $unC 3) ; tenus $(Format-CylList ([int[]]@($tCc.HalfHeld))) ; journal : $sC" }
+$spD11 = Build-CurveProfile ([int[]]@(for ($c = 0; $c -lt 80; $c++) { 20 + 2 * $c })); $xD11 = Build-CurveProfile ([int[]]@(for ($c = 0; $c -lt 80; $c++) { 40 + 2 * $c })); $mD11 = Build-CurveProfile ([int[]]@(for ($c = 0; $c -lt 80; $c++) { 3 * $c }))
+$dD12 = ConvertTo-ScaledSpec $mD11 1.2 $cap
+$tD1 = Get-TargetTransferSpec $mD11 $spD11 $xD11 0 $cap; $tD2 = Get-TargetTransferSpec $dD12 $spD11 $xD11 0 $cap 0 $mD11 1.2 $cap; $tD3 = Get-TargetTransferSpec (ConvertTo-ScaledSpec $spD11 0.9 $cap) $spD11 $xD11 0 $cap 0 $spD11 0.9 $cap
+$gD1 = Get-FkVals $tD1.Spec 80; $gD2 = Get-FkVals $tD2.Spec 80
+$dfD = @(Get-FkDiff $gD1 (Get-FkExpect $mD11 $spD11 $xD11 80 $cap $min)) + @(Get-FkDiff $gD2 (Get-FkExpect $dD12 $spD11 $xD11 80 $cap $min $mD11 1.2 $cap))
+$stD = @(for ($c = 1; $c -lt 80; $c++) { if ([math]::Abs($gD1[$c] - $gD1[$c - 1]) -gt 6) { "c$($c - 1)->c$c $($gD1[$c - 1])->$($gD1[$c])" } })
+if (@($tD1.Half).Count -or @($tD2.Half).Count -or @($tD3.Half).Count -or $dfD.Count -or $stD.Count) { $u11 += "d : a la mediane $(@($tD1.Half).Count) / $(@($tD2.Half).Count) / $(@($tD3.Half).Count) ; ecarts $(Get-List $dfD 3) ; marches $(Get-List $stD 3)" }
+Chk 'U11' ($u11.Count -eq 0) "revue de la rc4 : mediane sur c0-79 ($(Format-UiNum $tA11.HalfNs '0.0') ns, profils arretes a c60, poursuivis, 84 cylindres) ; courbe croisee nulle puis faible : c9 $($gB[9]) ns, c10 $($gB[10]) ns ; X = Sp + 5 : aucun cylindre sous D, cylindres tenus $(Format-CylList ([int[]]@($tCc.HalfHeld))) ; D de forme libre qui croise Sp, facteur sous 1 : regle unique ; ecarts : $(Get-List $u11)"
+# U12 (12.13 rc4) : hausse reportee pour moitie a sa mediane, courbe propre x k (base = Sp), valeurs calculees ici :
+#  a) Sp = 4 + 2c, X = 20 + 2c, k 1,5 : regle unique 26 + 3c, hausse 6 + c, mediane 45,5 ns : 45,75 + 2,5c ; ajout au
+#     plus 0,5 X : 36 + 4c de c0 a c6 (tenus) ; plancher D = 6 + 3c jamais atteint ; journal : cylindres a la mediane
+#     et cylindres tenus ;
+#  b) meme Sp et X, k 2 : regle unique 32 + 4c, hausse 12 + 2c, mediane 91 ns : 71,5 + 3c ; 42 + 5c de c0 a c14
+#     (plafond), D = 8 + 4c de c64 a c79 (plancher) : 31 tenus (a 0,5 ns pres : 71,5 + 3c tombe sur un demi-ns) ;
+#  c) Sp = 40 + 2c, X = 20 + c (X < Sp), k 1,5 : rapport seul 1,5 X, hausse 10 + 0,5c, mediane 29,75 ns :
+#     39,875 + 1,25c jusqu a c39, pas de baisse sous 1,5 X ensuite (c40 a c79 tenus) ;
+#  d) k 0,5 : baisse, rien a la mediane ; sans base (U2, U8) : regle unique seule
+$u12 = @()
+$sp12 = Build-CurveProfile ([int[]]@(for ($c = 0; $c -lt 80; $c++) { 4 + 2 * $c })); $x12 = Build-CurveProfile ([int[]]@(for ($c = 0; $c -lt 80; $c++) { 20 + 2 * $c }))
+$spL = Build-CurveProfile ([int[]]@(for ($c = 0; $c -lt 80; $c++) { 40 + 2 * $c })); $xL = Build-CurveProfile ([int[]]@(for ($c = 0; $c -lt 80; $c++) { 20 + $c }))
+foreach ($q in @(@('a', $sp12, $x12, 1.5, { param($c) if ($c -le 6) { 36 + 4 * $c } else { 45.75 + 2.5 * $c } }, '0,1,2,3,4,5,6', 45.5),
+                 @('b', $sp12, $x12, 2.0, { param($c) if ($c -lt 15) { 42 + 5 * $c } elseif ($c -lt 64) { 71.5 + 3 * $c } else { 8 + 4 * $c } }, ((@(0..14) + @(64..79)) -join ','), 91.0),
+                 @('c', $spL, $xL, 1.5, { param($c) if ($c -lt 40) { 39.875 + 1.25 * $c } else { 30 + 1.5 * $c } }, ((40..79) -join ','), 29.75))) {
+    $tq = Get-TargetTransferSpec (ConvertTo-ScaledSpec $q[1] $q[3] 1000) $q[1] $q[2] 0 1000 0 $q[1] $q[3] 1000; $gq = Get-FkVals $tq.Spec 80
+    $bad = @(for ($c = 0; $c -lt 80; $c++) { if ([math]::Abs($gq[$c] - (& $q[4] $c)) -gt 0.5 + 1e-9) { "c$c $($gq[$c])" } })
+    if ($bad.Count -or @($tq.Half).Count -ne 80 -or (@($tq.HalfHeld) -join ',') -ne $q[5] -or [math]::Abs([double]$tq.HalfNs - $q[6]) -gt 1e-9) { $u12 += "$($q[0]) : $(Get-List $bad 3) ; a la mediane $(@($tq.Half).Count) ($($tq.HalfNs) ns) ; tenus $(Format-CylList ([int[]]@($tq.HalfHeld)))" }
+    if ($q[0] -eq 'a') { $s12 = (Get-TargetTransferSummary $tq).Text }
+}
+$t12d = Get-TargetTransferSpec (ConvertTo-ScaledSpec $sp12 0.5 1000) $sp12 $x12 0 1000 0 $sp12 0.5 1000
+$cth12 = T 'c{0} : hausse demandée par la disquette reportée pour moitié selon le cylindre, pour moitié au même niveau sur ces cylindres'
+$w12 = ($cth12 -f '0-79') + ', ' + ($cthl -f (Format-CylList ([int[]]@(0..6)))) + ')'
+if (@($t12d.Half).Count -or -not ([string]$s12).EndsWith($w12, [System.StringComparison]::Ordinal) -or ([string]$s12).Contains((T 'c{0} : écart de la disquette à la courbe du lecteur reporté pour moitié en proportion, pour moitié en ns') -f '0-79')) { $u12 += "d / journal : baisse $(@($t12d.Half).Count) a la mediane ; « $s12 »" }
+Chk 'U12' ($u12.Count -eq 0) "hausse reportee pour moitie a sa mediane (courbe propre x k) : k 1,5, k 2, X < Sp, valeurs calculees ici, plafond 0,5 X et plancher min(regle unique, D) ; baisse : rien ; journal (k 1,5) : « $s12 » ; ecarts : $(Get-List $u12)"
+Chk 'U10' ($u10.Count -eq 0) "facteur de la disquette avant l arrondi au ns : sans base, D arrondi ; courbe propre x 0,83 : regle unique sur le facteur exact aux 80 cylindres, dont les 8 sous le seuil sans facteur repris (sans base : $nDiff cylindre(s) differents, $($far.Count) a plus de 0,5 ns de la valeur exacte) ; x 1,60 : regle unique puis hausse reportee pour moitie a sa mediane (45,45 ns, c0-1 tenus) ; base mesuree : valeur non arrondie, voisin repris sous le seuil ; base incoherente : D arrondi ; borne ; Sp nul ; ecarts : $(Get-List $u10)"
 # U2b (R13, constat sur materiel ; 12.12 rc5, regle unique) : k = 0,65, Sp au bord sous 10 ns : le facteur de la
 # disquette reste applique sous le seuil (part en rapport, facteur du cylindre 8), a mi-chemin de la part en ns
 $sp2b = Build-CurveProfile ([int[]]@(for ($c = 0; $c -lt 80; $c++) { 2 + $c }))
@@ -589,8 +687,8 @@ $twU = @{ Src = 'A'; Tgt = '0'; Fam = 'std'; Own = @($o0, $o1); Curves = @($x0, 
 $wfU = @{ Apply = $true; F0 = 1.2; F1 = 0.8; FMean = 1.0; Hard = $cap; SrcText = @{ 0 = 'k 1,20 mesuré sur cette disquette'; 1 = 'k 0,80 mesuré sur cette disquette' } }
 $tdU = @{ P0 = $o0.Spec; P1 = $o1.Spec; Kind = @{ 0 = 'own'; 1 = 'own' } }
 $pU = Get-TargetTransferPlan $twU $wfU $tdU $true
-$e5a = Get-FkExpect (ConvertTo-ScaledSpec $o0.Spec 1.2 $cap) $o0.Spec $x0.Spec 84 $cap $min
-$e5b = Get-FkExpect (ConvertTo-ScaledSpec $o1.Spec 0.8 $cap) $o1.Spec $x1.Spec 84 $cap $min
+$e5a = Get-FkExpect (ConvertTo-ScaledSpec $o0.Spec 1.2 $cap) $o0.Spec $x0.Spec 84 $cap $min $o0.Spec 1.2 $cap
+$e5b = Get-FkExpect (ConvertTo-ScaledSpec $o1.Spec 0.8 $cap) $o1.Spec $x1.Spec 84 $cap $min $o1.Spec 0.8 $cap
 $twC = @{ Src = 'A'; Tgt = '0'; Fam = 'std'; Own = @($o0); Curves = @($x0, $x1) }
 $pC = Get-TargetTransferPlan $twC @{ Apply = $false; Hard = $cap } @{ P0 = $o0.Spec; P1 = $o0.Spec; Kind = @{ 0 = 'own'; 1 = 'own' } } $true
 $d5 = @(Get-FkDiff (Get-FkVals $pU.P0 84) $e5a) + @(Get-FkDiff (Get-FkVals $pU.P1 84) $e5b)
@@ -925,7 +1023,11 @@ $jW = @(foreach ($h in 0, 1) {
     $dA1 = [string]$cur['A1'].W[$h]; $nL = 0
     foreach ($s in @($dA1, $own[$h], $xs[$h])) { foreach ($m in [regex]::Matches($s, '(\d+)\s*=\s*(\d+)')) { if ([int]$m.Groups[1].Value -gt $nL) { $nL = [int]$m.Groups[1].Value } } }
     [void](Get-FkExpect $dA1 $own[$h] $xs[$h] ($nL + 1) $cap $min $own[$h] ([double]$fkF['A1'][$h]) $cap)
-    if (@($script:FkMixed).Count) { $tp += (T 'c{0} : écart de la disquette à la courbe du lecteur reporté pour moitié en proportion, pour moitié en ns') -f (Format-CylList ([int[]]@($script:FkMixed))) }
+    # 12.13 rc4 : cylindres en hausse reportee a la mediane (FkHalf) cites a part, apres les autres cylindres de la moyenne
+    $fmx = @(@($script:FkMixed) | Where-Object { @($script:FkHalf) -notcontains $_ })
+    if ($fmx.Count) { $tp += (T 'c{0} : écart de la disquette à la courbe du lecteur reporté pour moitié en proportion, pour moitié en ns') -f (Format-CylList ([int[]]$fmx)) }
+    if (@($script:FkHalf).Count) { $tp += (T 'c{0} : hausse demandée par la disquette reportée pour moitié selon le cylindre, pour moitié au même niveau sur ces cylindres') -f (Format-CylList ([int[]]@($script:FkHalf))) }
+    if (@($script:FkHalfHeld).Count) { $tp += (T 'c{0} : report au même niveau limité sur ces cylindres (courbe croisée faible, proche de celle du lecteur qui écrit ou en dessous)') -f (Format-CylList ([int[]]@($script:FkHalfHeld))) }
     $tl = if ($tp.Count) { ' (' + ($tp -join ', ') + ')' } else { '' }
     (T 'tête {0} : {1}') -f "$h", (((T 'facteur de {0} à {1}, médiane {2}') -f (Format-UiNum $qs[0] '0.00'), (Format-UiNum $qs[-1] '0.00'), (Format-UiNum $md '0.00')) + $tl)
 })
