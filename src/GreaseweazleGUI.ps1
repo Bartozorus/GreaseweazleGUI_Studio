@@ -32,7 +32,7 @@ $script:Version = '12.13'
 # exporte, rapport de restauration, export « Qualite & alignement ») ; $script:Version reste celle des donnees, des
 # calibrations, de la configuration et du controle du workflow de publication. Version publiee : egale a
 # $script:Version ; preversion : suivie de « rcN »
-$script:VersionLabel = '12.13 rc2'
+$script:VersionLabel = '12.13 rc3'
 # Version du calcul de calibration (motif de test, mesure du decalage, ajustement de la courbe, verification), enregistree
 # avec chaque courbe : a changer seulement quand ce calcul change. Une courbe faite avec ce calcul est reprise par les
 # versions suivantes de l application ; une courbe d un autre calcul n est reprise que si l utilisateur la conserve.
@@ -2163,9 +2163,9 @@ $script:I18n['Durée : {0}, {1} s{2}'] = 'Duration: {0}, {1} s{2}'
 $script:I18n['enregistrement de la configuration'] = 'saving the configuration'
 $script:I18n["profil de l'image et ligne « Ce qui va se passer »"] = 'image profile and "What will happen" line'
 $script:I18n['fenêtre sans réponse'] = 'window not responding'
-# Correction par zones (lecteur cible) decochee par defaut : infobulle (520), migration (120), zones citees (170)
-$script:I18n["Décochée par défaut depuis la 12.12 : les relectures par un lecteur cible n'ont pas confirmé ces écarts. Décochée, le contrôle cite les zones au journal sans les corriger."] = 'Unchecked by default since 12.12: read-backs by a target drive did not confirm these gaps. When unchecked, the check lists the zones in the log without correcting them.'
-$script:I18n["Case « Corriger les zones écartées de l'attendu (lecteur cible) » décochée, une seule fois : elle n'est plus cochée par défaut dans cette version. Les relectures par un lecteur cible n'ont pas confirmé les écarts vus par le lecteur qui écrit, et la correction éloignait la disquette de ce que lit le lecteur cible. La case reste dans les options avancées de l'onglet « Écriture »."] = '"Correct zones away from the expected value (target drive)" box unchecked, once only: it is no longer checked by default in this version. Read-backs by a target drive did not confirm the gaps seen by the writing drive, and the correction moved the disk away from what the target drive reads. The box remains in the advanced options of the "Write" tab.'
+# Correction par zones (lecteur cible), decochee par defaut en 12.12, cochee de nouveau en 12.13 rc3 : infobulle (520), migration (120), zones citees (170)
+$script:I18n["Cochée par défaut depuis la 12.13 : sur des écritures relues par un lecteur cible, l'écart des zones vu par le lecteur qui écrit se retrouvait à la lecture du lecteur cible. Décochée, le contrôle cite les zones au journal sans les corriger."] = 'Checked by default since 12.13: on writes read back by a target drive, the zone gaps seen by the writing drive were found again when the target drive read them. When unchecked, the check lists the zones in the log without correcting them.'
+$script:I18n["Case « Corriger les zones écartées de l'attendu (lecteur cible) » cochée, une seule fois : elle est de nouveau cochée par défaut dans cette version. Sur des écritures relues par un lecteur cible, l'écart des zones vu par le lecteur qui écrit se retrouvait à la lecture du lecteur cible, et la correction l'a réduit. Décochez-la dans les options avancées de l'onglet « Écriture » ou dans la page « Paramètres » si vous n'en voulez pas."] = '"Correct zones away from the expected value (target drive)" box checked, once only: it is checked by default again in this version. On writes read back by a target drive, the zone gaps seen by the writing drive were found again when the target drive read them, and the correction reduced them. Uncheck it in the advanced options of the "Write" tab or on the "Settings" page if you do not want it.'
 $script:I18n['{0} : écart médian {1} ns'] = '{0}: median gap {1} ns'
 $script:I18n["Contrôle après écriture : {0} zone(s) écartée(s) de l'attendu à la relecture par le lecteur {1} ({2}), non corrigée(s) : seule une relecture par le lecteur {3} dit ce qu'il lira."] = 'Post-write check: {0} zone(s) away from the expected value when read back by drive {1} ({2}), not corrected: only a read-back by drive {3} tells what it will read.'
 # Verification du contenu par l application, etape 1 (170)
@@ -9457,11 +9457,18 @@ function Update-LegacyZoneFix($cfg) {
     # version anterieure (section write sans le marqueur zoneFixDef = 'off') avec la case cochee : elle est decochee une
     # fois, ligne de journal ; Save-Config ecrit le marqueur, le choix suivant de l utilisateur est garde. Load-Config,
     # apres la lecture de la case
+    # 12.13 rc3 : cochee par defaut de nouveau. Relectures par le lecteur cible du 05/12/2026 (hors depot : une image
+    # pleine ecrite quatre fois sur la meme disquette, case decochee puis cochee) : par blocs de cylindres, l ecart a
+    # l attendu vu par le lecteur qui ecrit se retrouvait a la lecture du lecteur cible, et la correction des zones l a
+    # reduit (score moyen relu 86 -> 80). Configuration d une version anterieure (section write sans le marqueur
+    # zoneFixDef1213 = 'on') avec la case decochee : cochee une fois, ligne de journal ; le marqueur ecrit par Save-Config
+    # garde ensuite le choix de l utilisateur. Nouvelle cle : Save-Config ecrit toujours zoneFixDef = 'off', marqueur que la
+    # 12.12 a la 12.13 rc2 attendent pour laisser la case telle quelle si l utilisateur relance une de ces versions
     $w = Get-Cfg $cfg 'write' $null
-    if ($null -eq $w -or [string](Get-Cfg $w 'zoneFixDef' '') -eq 'off') { return }
-    if (-not $chkWZones.Checked) { return }
-    $chkWZones.Checked = $false
-    Append-Log (T "Case « Corriger les zones écartées de l'attendu (lecteur cible) » décochée, une seule fois : elle n'est plus cochée par défaut dans cette version. Les relectures par un lecteur cible n'ont pas confirmé les écarts vus par le lecteur qui écrit, et la correction éloignait la disquette de ce que lit le lecteur cible. La case reste dans les options avancées de l'onglet « Écriture ».")
+    if ($null -eq $w -or [string](Get-Cfg $w 'zoneFixDef1213' '') -eq 'on') { return }
+    if ($chkWZones.Checked) { return }
+    $chkWZones.Checked = $true
+    Append-Log (T "Case « Corriger les zones écartées de l'attendu (lecteur cible) » cochée, une seule fois : elle est de nouveau cochée par défaut dans cette version. Sur des écritures relues par un lecteur cible, l'écart des zones vu par le lecteur qui écrit se retrouvait à la lecture du lecteur cible, et la correction l'a réduit. Décochez-la dans les options avancées de l'onglet « Écriture » ou dans la page « Paramètres » si vous n'en voulez pas.")
 }
 
 function Test-ContentLevelSettings($cfg) {
@@ -9518,7 +9525,7 @@ function Set-Defaults {
     $txtWPrecomp1.Text = $script:PrecompStd
     $chkWPostCheck.Checked = $true
     $numWRepair.Value = 3
-    $chkWZones.Checked = $false                # 12.11 rc7 (R16) : correction par zones (lecteur cible) ; 12.12 : decochee par defaut
+    $chkWZones.Checked = $true                 # 12.11 rc7 (R16) : correction par zones (lecteur cible) ; 12.12 : decochee par defaut ; 12.13 rc3 : cochee
     # 12.8 (point 7) : reglages de la table (lecteur, mode de calibration, ecriture lente, prechauffages et leur duree,
     # mesure de la disquette, profil precomp, seuil de famille, carte « Calibrer le lecteur », mesure de l onglet
     # Qualite, seuils de jitter, nettoyage de l onglet Outils) : defauts de la table, y compris le seuil precompThresholdNs
@@ -9862,7 +9869,8 @@ function Save-Config {
             precompOn = [bool]$chkWPrecomp.Checked; precomp = $txtWPrecomp.Text; precomp1 = $txtWPrecomp1.Text
             postCheck = [bool]$chkWPostCheck.Checked; repairMax = [int]$numWRepair.Value
             zoneFix = [bool]$chkWZones.Checked  # 12.11 rc7 (R16) : correction par zones au controle d une ecriture pour un lecteur cible ; une version anterieure ignore cette cle
-            zoneFixDef = 'off'                 # 12.12 : marqueur de migration de la case (Update-LegacyZoneFix)
+            zoneFixDef = 'off'                 # 12.12 : marqueur de migration de la case ; garde pour la 12.12 a la 12.13 rc2 (sans lui, elles decocheraient la case une fois)
+            zoneFixDef1213 = 'on'              # 12.13 rc3 : marqueur de migration de la case (Update-LegacyZoneFix), cochee par defaut de nouveau
             precompStd = $(if ($oc -and $oc.Std -and -not $script:PrecompCurves['std']) { $oc.Std } else { $script:PrecompStd })
             precompLong = $(if ($oc -and $oc.Long -and -not $script:PrecompCurves['long']) { $oc.Long } else { $script:PrecompLong })
             precompMaxNs = [int]$script:CalHardNsUser   # borne des valeurs calibrees (300 a 470 ns, 400 par defaut ; 12.7 : celle de la double densite, la haute densite en prend la moitie)
@@ -10180,8 +10188,8 @@ function Load-Config {
     $chkWPostCheck.Checked = [bool](Get-Cfg $w 'postCheck' $true)
     $rm = [int](Get-Cfg $w 'repairMax' 3); $numWRepair.Value = [math]::Max(0, [math]::Min(10, $rm))
     $numWRepair.Enabled = $chkWPostCheck.Checked; $lblWRepair.Enabled = $chkWPostCheck.Checked
-    $chkWZones.Checked = [bool](Get-Cfg $w 'zoneFix' $false)  # 12.11 rc7 (R16) ; 12.12 : decochee par defaut
-    Update-LegacyZoneFix $cfg                  # 12.12 : case cochee d une version anterieure decochee une fois
+    $chkWZones.Checked = [bool](Get-Cfg $w 'zoneFix' $true)   # 12.11 rc7 (R16) ; 12.12 : decochee par defaut ; 12.13 rc3 : cochee
+    Update-LegacyZoneFix $cfg                  # 12.13 rc3 : case decochee d une version anterieure cochee une fois (12.12 : l inverse)
     $txtWPrecomp.Text  = [string](Get-Cfg $w 'precomp' $script:PrecompStd)
     $txtWPrecomp1.Text = [string](Get-Cfg $w 'precomp1' $txtWPrecomp.Text)
     if ($script:OldCalib) { $script:OldCalib.P0 = $txtWPrecomp.Text; $script:OldCalib.P1 = $txtWPrecomp1.Text }   # retablis si conservees
@@ -11945,9 +11953,13 @@ function Request-LibGameWork($g) {
         Add-LibWorkItems $r 'all' $new
     }
     if ($new.Count -eq 0) { return }
-    $old = $script:LibWork.ToArray(); $script:LibWork.Clear()
-    foreach ($w in $new) { $script:LibWork.Enqueue($w) }
-    foreach ($w in $old) { $script:LibWork.Enqueue($w) }
+    # 12.13 rc3 : file refaite d un bloc par .NET (elements demandes, puis ceux qui attendaient, dans leur ordre). Remise
+    # en tete par une boucle, elle coutait un passage sur toute la file a chaque ligne de jeu construite en « Details »
+    # et a chaque jeu choisi : 60 a 100 ms pour 60 000 lectures en attente (« Originaux seulement » sur une collection
+    # entiere, sans filtre de nom), soit une fenetre figee
+    $all = [System.Collections.ArrayList]::new([int]($new.Count + $script:LibWork.Count))
+    $all.AddRange($new); $all.AddRange($script:LibWork)
+    $script:LibWork = [System.Collections.Queue]::new($all)
     $script:LibWorkTotal = $script:LibWorkDone + $script:LibWork.Count
 }
 
@@ -13045,14 +13057,12 @@ function Resolve-LibDatState($r) {
 
 function Request-LibDatWork($r) {
     # Element du panneau dont le CRC-32 reste a calculer : en tete du travail differe
-    $k = Get-LibIpfKey $r
-    $items = $script:LibWork.ToArray()
-    $script:LibWork.Clear()
-    $script:LibWork.Enqueue(@{ T = 'dat'; Rec = $r })
-    foreach ($w in $items) {
-        if ($w.T -eq 'dat' -and (Get-LibIpfKey $w.Rec) -eq $k) { continue }
-        $script:LibWork.Enqueue($w)
-    }
+    # 12.13 rc3 : place en tete sans parcourir la file (voir Request-LibGameWork : la boucle calculait en plus la cle de
+    # chaque element). Une demande deja en file pour le meme fichier y reste : a son tour, l etat du fichier est connu
+    # et Step-LibDatWork ne relit rien
+    $all = [System.Collections.ArrayList]::new([int]($script:LibWork.Count + 1))
+    [void]$all.Add(@{ T = 'dat'; Rec = $r }); $all.AddRange($script:LibWork)
+    $script:LibWork = [System.Collections.Queue]::new($all)
     $script:LibWorkTotal = $script:LibWorkDone + $script:LibWork.Count
 }
 
@@ -16005,8 +16015,9 @@ function Get-WriteAdvDefs {
         @{ Ctl = $numWWarmMin; Def = [double]$script:SettingDefs['warmMinutes'].Def; Label = (T 'Durée du préchauffage :') }
         # 12.11 rc4 (R2) : borne de precompensation, element 0 : automatique (Set-Defaults : Set-PrecompBound $true, 230)
         @{ Ctl = $cmbWBound; Def = 0; Label = (T 'Borne de précompensation :') }
-        # 12.11 rc7 (R16) : correction par zones au controle d une ecriture pour un lecteur cible ; 12.12 : decochee par defaut
-        @{ Ctl = $chkWZones; Def = $false; Label = '' }
+        # 12.11 rc7 (R16) : correction par zones au controle d une ecriture pour un lecteur cible ; 12.12 : decochee par
+        # defaut ; 12.13 rc3 : cochee par defaut (decochee, la ligne la nomme « : decochee »)
+        @{ Ctl = $chkWZones; Def = $true; Label = '' }
     )
 }
 
@@ -20218,7 +20229,7 @@ function Get-RepPassWhat($rep) {
 
 function Add-WriteZoneNote($rep, [int[]]$skipHeads = @()) {
     # 12.12 : controle complet d une ecriture pour un lecteur cible avec asymetrie attendue (Rep.AsymExcess), correction
-    # par zones non demandee (Rep.ZoneFix faux : case decochee, defaut de la 12.12, ou conditions de Get-WriteZonePlan non
+    # par zones non demandee (Rep.ZoneFix faux : case decochee, defaut de la 12.12 a la 12.13 rc2, ou conditions de Get-WriteZonePlan non
     # reunies), garde-fou non declenche : les zones de Get-WriteZoneScan sont citees au journal, une ligne, sans rien
     # changer (ni profil, ni piste a reecrire, ni Rep.Zones : la relecture par le lecteur cible compte tous les cylindres,
     # Get-TargetWriteZoneCyls, 172). Rend le nombre de zones citees
@@ -41159,11 +41170,12 @@ $cmbWBound.Add_MouseWheel({ if (-not $this.DroppedDown -and $_ -is [System.Windo
 # Find-WriteZones, 170), sous la borne de precompensation, derniere rangee du cadre des options avancees ; enregistree
 # dans la configuration (write.zoneFix). 12.12 : decochee par defaut (Set-Defaults ; Update-LegacyZoneFix, 120) : les
 # relectures par le lecteur cible n ont pas confirme les ecarts vus par le lecteur qui ecrit ; decochee, le controle
-# cite les zones sans les corriger (Add-WriteZoneNote, 170)
+# cite les zones sans les corriger (Add-WriteZoneNote, 170). 12.13 rc3 : cochee par defaut de nouveau (relectures par le
+# lecteur cible du 05/12/2026 : Update-LegacyZoneFix, 120)
 $chkWZones = New-Object System.Windows.Forms.CheckBox
-$chkWZones.Name = 'chkWZones'; $chkWZones.Location = '12,272'; $chkWZones.AutoSize = $true; $chkWZones.Checked = $false
+$chkWZones.Name = 'chkWZones'; $chkWZones.Location = '12,272'; $chkWZones.AutoSize = $true; $chkWZones.Checked = $true
 $chkWZones.Text = (T "Corriger les zones écartées de l'attendu (lecteur cible)")
-$tip.SetToolTip($chkWZones, ((T "Écriture pour un lecteur cible avec le facteur par cylindre, contrôle de toutes les pistes et 2 passes de réécriture au moins : quand plusieurs cylindres voisins ({0} au moins) relus par le lecteur qui écrit s'écartent dans le même sens de l'asymétrie attendue, leurs pistes sont réécrites une fois avec la précompensation décalée de la moitié de l'écart ({1} ns au plus), puis relues. La correction est gardée si la zone se rapproche de l'attendu, sinon la zone reprend sa courbe d'origine. Une piste isolée n'est jamais corrigée.`nLa correction ne s'appuie que sur la relecture par le lecteur qui écrit : elle ne garantit pas la lecture par le lecteur cible.") -f "$($script:WriteZoneMinCyl)", "$($script:WriteZoneCapNs)") + "`n" + (T "Décochée par défaut depuis la 12.12 : les relectures par un lecteur cible n'ont pas confirmé ces écarts. Décochée, le contrôle cite les zones au journal sans les corriger."))
+$tip.SetToolTip($chkWZones, ((T "Écriture pour un lecteur cible avec le facteur par cylindre, contrôle de toutes les pistes et 2 passes de réécriture au moins : quand plusieurs cylindres voisins ({0} au moins) relus par le lecteur qui écrit s'écartent dans le même sens de l'asymétrie attendue, leurs pistes sont réécrites une fois avec la précompensation décalée de la moitié de l'écart ({1} ns au plus), puis relues. La correction est gardée si la zone se rapproche de l'attendu, sinon la zone reprend sa courbe d'origine. Une piste isolée n'est jamais corrigée.`nLa correction ne s'appuie que sur la relecture par le lecteur qui écrit : elle ne garantit pas la lecture par le lecteur cible.") -f "$($script:WriteZoneMinCyl)", "$($script:WriteZoneCapNs)") + "`n" + (T "Cochée par défaut depuis la 12.13 : sur des écritures relues par un lecteur cible, l'écart des zones vu par le lecteur qui écrit se retrouvait à la lecture du lecteur cible. Décochée, le contrôle cite les zones au journal sans les corriger."))
 # 12.9 (S1) : ecriture sans surveillance, case a la suite du champ de la duree du prechauffage (position apres l ajout a
 # l onglet). Etat $script:CalibUnattended, pour la session : ni reglage ni configuration, decochee au demarrage et a la fin
 # de la sequence d ecriture (Update-CalibUnattended). Seul effet : avertissement de calibration de la disquette a ecrire
@@ -42689,7 +42701,7 @@ $rowsSet += New-SetRow 'write' (T "Contrôler toutes les pistes après l'écritu
 $rowsSet += New-SetRow 'write' (T 'Passes de réécriture des pistes faibles') (T 'Au plus, après le contrôle ; 0 : contrôle seul, sans réécriture.') 'num' $numWRepair 3
 $rowsSet += New-SetRow 'write' (T 'Préchauffer le lecteur avant une écriture lente') (T 'Le lecteur lit quelques minutes sans écrire avant la première écriture, pour écrire dans son état habituel.') 'chk' 'warmSlowWrite'
 $rowsSet += New-SetRow 'write' (T 'Durée du préchauffage, en minutes') (T 'Au plus ; 0 : aucun préchauffage. Réduit ou sauté quand le lecteur vient de servir. Vaut aussi avant une calibration complète.') 'num' 'warmMinutes'
-$rowsSet += New-SetRow 'write' (T "Corriger les zones écartées de l'attendu (lecteur cible)") (T "Écriture pour un lecteur cible : des cylindres voisins dont l'asymétrie relue s'écarte dans le même sens de l'attendu sont réécrits avec une précompensation corrigée.") 'chk' $chkWZones $false
+$rowsSet += New-SetRow 'write' (T "Corriger les zones écartées de l'attendu (lecteur cible)") (T "Écriture pour un lecteur cible : des cylindres voisins dont l'asymétrie relue s'écarte dans le même sens de l'attendu sont réécrits avec une précompensation corrigée.") 'chk' $chkWZones $true
 # 12.13 : correction d une tete entiere d une ecriture pour un lecteur cible (reglage targetHeadFix, 040 ; Get-WriteHeadZones, 170)
 $rowsSet += New-SetRow 'write' (T "Corriger une tête écartée de l'attendu (lecteur cible)") (T "Écriture pour un lecteur cible : quand le facteur de la disquette d'une tête n'a pas pu être mesuré et que toute cette tête est relue écartée de l'attendu, ses pistes sont réécrites avec une précompensation corrigée, gardée seulement si la relecture se rapproche de l'attendu.") 'chk' 'targetHeadFix'
 $rowsSet += New-SetRow 'write' (T "Ne pas faire vérifier l'écriture par gw") (T "Déconseillé : gw ne relit plus chaque piste après l'avoir écrite. Pour un essai seulement.") 'chk' $chkWNoVerify $false

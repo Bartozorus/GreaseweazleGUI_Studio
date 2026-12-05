@@ -156,10 +156,10 @@ $rR = @($rows | Where-Object { $_.Src -is [System.Windows.Forms.NumericUpDown] -
 $rZ = @($rows | Where-Object { $_.Src -is [System.Windows.Forms.CheckBox] -and $_.Src.Name -ceq 'chkWZones' })[0]
 $numWRepair.Value = 5; $b1 = ($rR.Ctl.Value -eq 5)
 $rR.Ctl.Value = 1; $b2 = ($numWRepair.Value -eq 1)
-$chkWZones.Checked = $true; $b3 = $rZ.Ctl.Checked
-$rZ.Ctl.Checked = $false; $b4 = (-not $chkWZones.Checked)
+$chkWZones.Checked = $false; $b3 = (-not $rZ.Ctl.Checked)   # 12.13 rc3 : case cochee par defaut, le sens onglet vers page part de la decocher
+$rZ.Ctl.Checked = $true; $b4 = $chkWZones.Checked
 $b5 = ([decimal]$rR.Ctl.Maximum -eq $numWRepair.Maximum -and [decimal]$rR.Ctl.Minimum -eq $numWRepair.Minimum)
-$numWRepair.Value = 3
+$numWRepair.Value = 3; $chkWZones.Checked = $true   # defauts rendus (12.13 rc3 : case des zones cochee par defaut)
 Chk 'E3' ($e3.Count -eq 0 -and $b1 -and $b2 -and $b3 -and $b4 -and $b5) "miroirs : $(@($rows | Where-Object { $_.Src -isnot [string] -and $_.Kind -ne 'act' }).Count), defauts compares a Set-Defaults ($($defs.Count) valeurs) : $(if ($e3.Count) { $e3 -join ', ' } else { 'tous egaux' }) ; onglet vers page ($b1, $b3), page vers onglet ($b2, $b4), bornes ($b5)"
 
 '--- E4 : modifie'
@@ -168,8 +168,8 @@ $c0 = [string]$lblSetCount.Text; $m0 = @($rows | Where-Object { $_.IsMod }).Coun
 $numWRepair.Value = 2; $c1 = [string]$lblSetCount.Text; $m1 = $rR.IsMod
 Set-Setting 'warmMinutes' 10; $c2 = [string]$lblSetCount.Text; $m2 = $rW.IsMod
 Reset-SetRow $rR; Reset-SetRow $rW
-# Case miroir : cochee dans l onglet, lien « modifie » : decochee dans l onglet et dans la page
-$chkWZones.Checked = $true; $m5a = $rZ.IsMod; Reset-SetRow $rZ; $m5 = ($m5a -and -not $chkWZones.Checked -and -not $rZ.Ctl.Checked -and -not $rZ.IsMod)
+# Case miroir : decochee dans l onglet, lien « modifie » : cochee dans l onglet et dans la page (12.13 rc3 : cochee par defaut)
+$chkWZones.Checked = $false; $m5a = $rZ.IsMod; Reset-SetRow $rZ; $m5 = ($m5a -and $chkWZones.Checked -and $rZ.Ctl.Checked -and -not $rZ.IsMod)
 $c3 = [string]$lblSetCount.Text; $m3 = (-not $rR.IsMod -and -not $rW.IsMod -and $numWRepair.Value -eq 3 -and [double](Get-Setting 'warmMinutes') -eq 5)
 $rE = @($rows | Where-Object { $_.Src -is [System.Windows.Forms.CheckBox] -and $_.Src.Name -ceq 'chkExpert' })[0]
 $chkExpert.Checked = $true; $m4 = (-not (Test-SetRowModified $rE))

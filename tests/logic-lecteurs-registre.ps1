@@ -591,22 +591,27 @@ $kFile4 = Get-LnFileKeys $script:ConfigFile
 Chk 'M4' ($m4 -and $oldK -ceq 'Sony MPF920|long' -and @($dM4['Keys']).Count -eq 2 -and $r4.Ok -and $r4.N -eq 2 -and $oldK2 -ceq 'Sony MPF-920|long' -and [string]$script:OldCalib.Curves['Sony MPF-920|long'].Drive -ceq 'Sony MPF-920' -and $kFile4 -ceq "Sony MPF-920|long`nSony MPF-920|std") "courbe d un autre calcul en attente du choix : gardee sous son identite ($oldK), comptee parmi les courbes du lecteur, renommee avec lui ($oldK2) et reecrite sous son nom ($($kFile4 -replace "`n", ', '))"
 Chk-Inv 'M4b'
 
-# M5 (12.12) : case « Corriger les zones ecartees de l attendu (lecteur cible) », decochee par defaut. Configuration d une
-# version anterieure (sans le marqueur zoneFixDef) avec la case cochee : decochee une fois, une ligne de journal ; avec le
-# marqueur : choix garde ; case decochee ou cle absente : decochee, sans ligne ; Save-Config ecrit le marqueur
+# M5 (12.12) : case « Corriger les zones ecartees de l attendu (lecteur cible) ». 12.13 rc3 : cochee par defaut de
+# nouveau. Configuration d une version anterieure (sans le marqueur zoneFixDef1213 = 'on' : marqueurs absents, ou
+# zoneFixDef = 'off' de la 12.12 a la 12.13 rc2) avec la case decochee : cochee une fois, une ligne de journal ; avec le
+# marqueur zoneFixDef1213 = 'on' : choix garde ; case cochee ou cle absente : cochee, sans ligne ; Save-Config ecrit
+# zoneFixDef1213 = 'on' et garde zoneFixDef = 'off' (la 12.12 a la 12.13 rc2 decochent la case une fois sans lui). Case
+# mise a l oppose du resultat attendu avant chaque chargement
 $m5 = @()
-foreach ($w5 in @([ordered]@{ eraseMode = 'hfreq'; zoneFix = $true }, [ordered]@{ eraseMode = 'hfreq'; zoneFix = $true; zoneFixDef = 'off' },
-                  [ordered]@{ eraseMode = 'hfreq'; zoneFix = $false }, [ordered]@{ eraseMode = 'hfreq' })) {
+foreach ($c5 in @(@([ordered]@{ eraseMode = 'hfreq'; zoneFix = $false }, $true), @([ordered]@{ eraseMode = 'hfreq'; zoneFix = $false; zoneFixDef = 'off' }, $true),
+                  @([ordered]@{ eraseMode = 'hfreq'; zoneFix = $false; zoneFixDef = 'off'; zoneFixDef1213 = 'on' }, $false), @([ordered]@{ eraseMode = 'hfreq'; zoneFix = $true }, $true),
+                  @([ordered]@{ eraseMode = 'hfreq' }, $true))) {
     Reset-LnWorld 'm5'
-    $script:Log.Clear(); $chkWZones.Checked = $true
-    $cfgM5 = [ordered]@{ global = [ordered]@{ drive = 'A' }; write = $w5; ui = [ordered]@{ homeCalHeads = $true } }
+    $script:Log.Clear(); $chkWZones.Checked = (-not [bool]$c5[1])
+    $cfgM5 = [ordered]@{ global = [ordered]@{ drive = 'A' }; write = $c5[0]; ui = [ordered]@{ homeCalHeads = $true } }
     [System.IO.File]::WriteAllText($script:ConfigFile, ($cfgM5 | ConvertTo-Json -Depth 8), $utf8)
     $l5 = [bool](Load-Config)
-    $m5 += "$([int]$l5)$([int][bool]$chkWZones.Checked)$(Get-LogN "Case « Corriger les zones écartées de l'attendu (lecteur cible) » décochée, une seule fois :*")"
+    $m5 += "$([int]$l5)$([int][bool]$chkWZones.Checked)$(Get-LogN "Case « Corriger les zones écartées de l'attendu (lecteur cible) » cochée, une seule fois :*")"
 }
 [void](Save-Config)
 $m5f = [System.IO.File]::ReadAllText($script:ConfigFile, $utf8)
-Chk 'M5' (($m5 -join ' ') -ceq '101 110 100 100' -and $m5f -match '"zoneFixDef":\s*"off"') "correction par zones (lecteur cible), chargement, case, ligne de journal : cochee sans marqueur, cochee avec marqueur, decochee, cle absente -> $($m5 -join ' ') (101 110 100 100 attendu) ; marqueur ecrit par Save-Config ($($m5f -match '"zoneFixDef":\s*"off"')) ; defaut de Set-Defaults : cas X4 de logic-cible-facteur"
+$m5w = ($m5f -match '"zoneFixDef1213":\s*"on"' -and $m5f -match '"zoneFixDef":\s*"off"')
+Chk 'M5' (($m5 -join ' ') -ceq '111 111 100 110 110' -and $m5w) "correction par zones (lecteur cible), chargement, case, ligne de journal : decochee sans marqueur, decochee avec zoneFixDef 'off', decochee avec zoneFixDef1213 'on', cochee, cle absente -> $($m5 -join ' ') (111 111 100 110 110 attendu) ; marqueurs ecrits par Save-Config, zoneFixDef1213 'on' et zoneFixDef 'off' ($m5w) ; defaut de Set-Defaults : cas X4 de logic-cible-facteur"
 
 # M6 (12.12 rc5) : regle unique de la courbe ecrite pour un lecteur cible. Configuration d une version anterieure (blocs
 # write.targetRecal, avec une entree « + », et write.lastTargetWrite) chargee par la vraie Load-Config : recalages

@@ -1212,7 +1212,7 @@ function Get-RepPassWhat($rep) {
 
 function Add-WriteZoneNote($rep, [int[]]$skipHeads = @()) {
     # 12.12 : controle complet d une ecriture pour un lecteur cible avec asymetrie attendue (Rep.AsymExcess), correction
-    # par zones non demandee (Rep.ZoneFix faux : case decochee, defaut de la 12.12, ou conditions de Get-WriteZonePlan non
+    # par zones non demandee (Rep.ZoneFix faux : case decochee, defaut de la 12.12 a la 12.13 rc2, ou conditions de Get-WriteZonePlan non
     # reunies), garde-fou non declenche : les zones de Get-WriteZoneScan sont citees au journal, une ligne, sans rien
     # changer (ni profil, ni piste a reecrire, ni Rep.Zones : la relecture par le lecteur cible compte tous les cylindres,
     # Get-TargetWriteZoneCyls, 172). Rend le nombre de zones citees

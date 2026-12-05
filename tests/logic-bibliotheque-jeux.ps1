@@ -38,6 +38,9 @@ $Wt = Get-TestRoot $Wt
 #  Revue de la rc1 (12.13) : G19f, tri par « Etat » avec des etats pas encore lus : lectures demandees pour tous les
 #      jeux, liste triee a leur fin seulement ; G19g, lectures demandees d avance en nombre limite, lectures reelles ;
 #      G20c, liste refaite pendant qu une touche est tenue : la ligne choisie le reste, le focus suit la ligne choisie.
+#  G21 (12.13 rc3) : file des lectures en attente remise en tete d un bloc (fenetre figee avec « Originaux seulement » sur
+#      une collection entiere) : ordre, total, demande d identification en double lue une seule fois, duree de la remise
+#      en tete avec 100 000 lectures en attente.
 #  Seconde revue de la rc1 (12.13) : G19h, tri par « Etat » avec « Originaux seulement » et une liste de reference : le
 #      tri attend les identifications, puis les blocs INFO des jeux arrives ; G19i, fiche qui rejoint un jeu deja
 #      parcouru par la preparation du tri ; G20d, liste reconstruite pendant la touche tenue, jeu de la ligne choisie
@@ -1163,6 +1166,68 @@ $bn20 = [object]::ReferenceEquals($script:LibGameCur, (Get-BjGame 'Zone interdit
 Show-LibResults -Keep; Complete-BjScan
 $bn21 = (-not $script:LibScan.KeepPick -and (Test-BjSel 'Zone interdite') -and (Get-BjTitles) -ceq $bsOrder0)
 Chk 'G20d' ($bn14 -and $bn15 -and $bn16 -and $bn17 -and $bn18 -and $bn19 -and $bn20 -and $bn21) "liste reconstruite pendant la touche tenue : jeu de la ligne choisie note a retrouver ($bn14) ; pas encore revenu : la ligne choisie entre-temps ne le remplace pas ($bn15) ; il reparait : rechoisi, focus et panneau compris ($bn16) ; ensuite la ligne choisie prime de nouveau ($bn17, $bn18) ; analyse finie sans lui : plus rien a retrouver ($bn19) ; relachement ($bn20) ; sans touche tenue : rien de note ($bn21)"
+
+'--- G21. file des lectures en attente remise en tete d un bloc (12.13 rc3)'
+# Fenetre figee avec « Originaux seulement » sur une collection entiere sans filtre de nom (essai du 05/12/2026) : la
+# remise en tete de la file la parcourait en entier en PowerShell, a chaque ligne de jeu construite en « Details », a
+# chaque jeu choisi et a chaque fichier de son panneau. G21a : Request-LibGameWork, lectures demandees en tete, celles
+# qui attendaient a la suite dans leur ordre, total a jour ; G21b : Request-LibDatWork, identification en tete, demande
+# en double laissee a sa place, puis une seule lecture du fichier (CRC-32 compte) pour les deux ; G21c : 100 000
+# identifications en attente (file de « Originaux seulement ») : la part de chaque remise en tete qui depend de la
+# longueur de la file (duree avec la file pleine moins duree avec la file vide, meilleur de 3) reste sous 15 ms (la
+# rc2 la parcourait en PowerShell, et Request-LibDatWork calculait la cle de chaque element : plusieurs secondes)
+$chkLibOrig.Checked = $false
+Invoke-BjSearch '' $true
+Stop-LibWork; $script:LibIpfCache = @{}; $script:LibSetCache = @{}
+$gJ = Get-BjGame 'Jardin secret'
+for ($i = 0; $i -lt 50; $i++) { $script:LibWork.Enqueue(@{ T = 'x'; I = $i }) }
+$script:LibWorkDone = 7
+Request-LibGameWork $gJ
+$qa = @($script:LibWork.ToArray()); $na = $qa.Count - 50
+$headOk = ($na -ge 1 -and @($qa[0..($na - 1)] | Where-Object { $_.T -eq 'x' -or $gJ.Recs -notcontains $_.Rec }).Count -eq 0)
+$tailOk = ($na -ge 1 -and (@($qa[$na..($qa.Count - 1)] | ForEach-Object { if ($_.T -eq 'x') { [int]$_.I } else { -1 } }) -join ',') -ceq ((0..49) -join ','))
+Chk 'G21a' ($headOk -and $tailOk -and $script:LibWork -is [System.Collections.Queue] -and $script:LibWorkTotal -eq 7 + $qa.Count) "jeu « Jardin secret » : $na lecture(s) demandee(s) en tete ($headOk), les 50 qui attendaient a la suite dans leur ordre ($tailOk), file $($script:LibWork.GetType().Name), total $($script:LibWorkTotal) ($(7 + $qa.Count) attendu)"
+Stop-LibWork
+[System.IO.File]::WriteAllText($dat, $datText, (New-Object System.Text.UTF8Encoding($false)))
+$script:BjDat = $dat; $script:LibDat = $null; $script:LibDatState = @{}; $script:LibDatZip = @{}
+$datOn = [bool](Get-LibDat)
+$script:LibHashCache = [System.Collections.Generic.Dictionary[string, object]]::new()   # empreinte du fichier oubliee : elle sera lue
+$rJ = @($gJ.Recs | Where-Object { [string]$_.Name -ceq 'JardinSecret_Disk1.ipf' })[0]
+$script:LibWork.Enqueue(@{ T = 'x'; I = 0 }); $script:LibWork.Enqueue(@{ T = 'dat'; Rec = $rJ }); $script:LibWork.Enqueue(@{ T = 'x'; I = 1 })
+Request-LibDatWork $rJ
+$qb = @($script:LibWork.ToArray())
+$ordB = (@($qb | ForEach-Object { if ($_.T -eq 'x') { "x$($_.I)" } elseif ([object]::ReferenceEquals($_.Rec, $rJ)) { [string]$_.T } else { '?' } }) -join ',')
+# Lectures reelles des deux demandes du meme fichier, reperes retires : le CRC-32 n est calcule qu une fois
+$script:LibWork = [System.Collections.Queue]::new([object[]]@($qb | Where-Object { $_.T -ne 'x' }))
+$crcReal = ${function:Get-LibFileCrc32}; $script:BjCrcN = 0
+${function:Get-LibFileCrc32} = { param($p) $script:BjCrcN++; & $crcReal $p }
+try { Invoke-BjWork } finally { ${function:Get-LibFileCrc32} = $crcReal }
+$stB = $script:LibDatState[(Get-LibIpfKey $rJ)]
+Chk 'G21b' ($datOn -and $rJ -and $ordB -ceq 'dat,x0,dat,x1' -and $script:BjCrcN -eq 1 -and $stB -and [string]$stB.State -ceq 'ok' -and $script:LibWork.Count -eq 0) "identification de JardinSecret_Disk1.ipf : file $ordB (dat,x0,dat,x1 : en tete, demande en double laissee a sa place) ; lectures faites : CRC-32 calcule $($script:BjCrcN) fois (1), etat « $(if ($stB) { $stB.State }) » (ok)"
+$rO = @{ Kind = 'image'; Path = 'X:\Autre\Autre_Disk1.ipf'; Size = 901120 }   # autre fichier : rien a retirer de la file
+$bigQ = [System.Collections.ArrayList]::new(100000)
+for ($i = 0; $i -lt 100000; $i++) { [void]$bigQ.Add(@{ T = 'dat'; Rec = $rO }) }
+$t21 = @{}
+foreach ($full in @($false, $true)) {
+    $tDat = [double]::MaxValue; $tGame = [double]::MaxValue
+    for ($k = 0; $k -lt 3; $k++) {
+        if ($full) { $script:LibWork = [System.Collections.Queue]::new($bigQ) } else { $script:LibWork = [System.Collections.Queue]::new() }
+        [GC]::Collect(); [GC]::WaitForPendingFinalizers()   # pas de ramasse-miettes pendant la mesure
+        $sw21 = [System.Diagnostics.Stopwatch]::StartNew(); Request-LibDatWork $rJ; $sw21.Stop(); $tDat = [math]::Min($tDat, $sw21.Elapsed.TotalMilliseconds)
+        $okDat = "$($script:LibWork.Count - [int]$full * 100000)$([int][object]::ReferenceEquals($script:LibWork.Peek().Rec, $rJ))"
+        if ($full) { $script:LibWork = [System.Collections.Queue]::new($bigQ) } else { $script:LibWork = [System.Collections.Queue]::new() }
+        $script:LibWorkAsked = @{}; $script:LibIpfCache = @{}; $script:LibSetCache = @{}
+        [GC]::Collect(); [GC]::WaitForPendingFinalizers()
+        $sw21 = [System.Diagnostics.Stopwatch]::StartNew(); Request-LibGameWork $gJ; $sw21.Stop(); $tGame = [math]::Min($tGame, $sw21.Elapsed.TotalMilliseconds)
+        $okGame = "$($script:LibWork.Count - [int]$full * 100000)$([int]($gJ.Recs -contains $script:LibWork.Peek().Rec))"
+    }
+    $t21[$full] = @($tDat, $tGame, "$okDat/$okGame")
+}
+# File vide : 1 identification, lectures du jeu en tete ; file pleine : les memes, puis les 100 000 qui attendaient
+$q21 = ($t21[$false][2] -ceq $t21[$true][2] -and $t21[$true][2] -match '^11/[1-9]\d*1$')
+$dDat = $t21[$true][0] - $t21[$false][0]; $dGame = $t21[$true][1] - $t21[$false][1]
+Chk 'G21c' ($q21 -and $dDat -lt 15 -and $dGame -lt 15) "100 000 identifications en attente : part due a la file $([math]::Round($dDat, 1)) ms pour remettre une identification en tete ($([math]::Round($t21[$true][0], 1)) ms, file vide $([math]::Round($t21[$false][0], 1))), $([math]::Round($dGame, 1)) ms pour les lectures d un jeu ($([math]::Round($t21[$true][1], 1)) ms, file vide $([math]::Round($t21[$false][1], 1))) ; moins de 15 attendu ; files (nombre ajoute, demande en tete ; identification/jeu) : vide $($t21[$false][2]), pleine $($t21[$true][2]) (memes valeurs, 11/n1 attendu)"
+$script:BjDat = ''; $script:LibDat = $null; $script:LibDatState = @{}; $script:LibDatZip = @{}; $script:LibIpfCache = @{}
 
 Stop-LibWork
 Clear-LibGdi

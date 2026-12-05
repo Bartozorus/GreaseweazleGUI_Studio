@@ -1672,9 +1672,13 @@ function Request-LibGameWork($g) {
         Add-LibWorkItems $r 'all' $new
     }
     if ($new.Count -eq 0) { return }
-    $old = $script:LibWork.ToArray(); $script:LibWork.Clear()
-    foreach ($w in $new) { $script:LibWork.Enqueue($w) }
-    foreach ($w in $old) { $script:LibWork.Enqueue($w) }
+    # 12.13 rc3 : file refaite d un bloc par .NET (elements demandes, puis ceux qui attendaient, dans leur ordre). Remise
+    # en tete par une boucle, elle coutait un passage sur toute la file a chaque ligne de jeu construite en « Details »
+    # et a chaque jeu choisi : 60 a 100 ms pour 60 000 lectures en attente (« Originaux seulement » sur une collection
+    # entiere, sans filtre de nom), soit une fenetre figee
+    $all = [System.Collections.ArrayList]::new([int]($new.Count + $script:LibWork.Count))
+    $all.AddRange($new); $all.AddRange($script:LibWork)
+    $script:LibWork = [System.Collections.Queue]::new($all)
     $script:LibWorkTotal = $script:LibWorkDone + $script:LibWork.Count
 }
 
@@ -2772,14 +2776,12 @@ function Resolve-LibDatState($r) {
 
 function Request-LibDatWork($r) {
     # Element du panneau dont le CRC-32 reste a calculer : en tete du travail differe
-    $k = Get-LibIpfKey $r
-    $items = $script:LibWork.ToArray()
-    $script:LibWork.Clear()
-    $script:LibWork.Enqueue(@{ T = 'dat'; Rec = $r })
-    foreach ($w in $items) {
-        if ($w.T -eq 'dat' -and (Get-LibIpfKey $w.Rec) -eq $k) { continue }
-        $script:LibWork.Enqueue($w)
-    }
+    # 12.13 rc3 : place en tete sans parcourir la file (voir Request-LibGameWork : la boucle calculait en plus la cle de
+    # chaque element). Une demande deja en file pour le meme fichier y reste : a son tour, l etat du fichier est connu
+    # et Step-LibDatWork ne relit rien
+    $all = [System.Collections.ArrayList]::new([int]($script:LibWork.Count + 1))
+    [void]$all.Add(@{ T = 'dat'; Rec = $r }); $all.AddRange($script:LibWork)
+    $script:LibWork = [System.Collections.Queue]::new($all)
     $script:LibWorkTotal = $script:LibWorkDone + $script:LibWork.Count
 }
 
