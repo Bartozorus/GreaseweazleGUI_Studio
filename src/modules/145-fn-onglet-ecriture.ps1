@@ -247,12 +247,12 @@ function Get-WritePlan {
     # 12.11 rc7 (R16) : correction par zones au controle (Get-WriteZonePlan, 140, sur le meme controle $cp : celle de
     # Start-ImageWrite), apres le lecteur cible ; descriptif (retire par la coupe avant les segments critiques)
     # 12.13 : correction d une tete entiere (Get-WriteHeadFixPlan, 140, reglage actif par defaut) : meme ligne, selon ce
-    # qui est demande ; elle ne joue que pour une tete dont le facteur de la disquette n est pas mesure, ce que le plan ne
-    # sait pas encore (la mesure sur l image precede l ecriture)
+    # qui est demande ; elle ne joue que pour une tete dont le facteur de la disquette n est pas mesure (rc6 : ou mesure par
+    # la marge seulement), ce que le plan ne sait pas encore (la mesure sur l image precede l ecriture)
     $zOn = [bool](Get-WriteZonePlan ([bool]$tw.Xfer) $cp $rep).On; $hOn = [bool](Get-WriteHeadFixPlan ([bool]$tw.Xfer) $cp $rep).On
-    if ($zOn -and $hOn) { [void]$sg.Add(@{ T = (T "correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré, d'après la relecture par le lecteur qui écrit"); Crit = $false; K = 'zones' }) }
+    if ($zOn -and $hOn) { [void]$sg.Add(@{ T = (T "correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré ou seulement par la marge, d'après la relecture par le lecteur qui écrit"); Crit = $false; K = 'zones' }) }
     elseif ($zOn) { [void]$sg.Add(@{ T = (T "correction des zones écartées de l'attendu, d'après la relecture par le lecteur qui écrit"); Crit = $false; K = 'zones' }) }
-    elseif ($hOn) { [void]$sg.Add(@{ T = (T "correction d'une tête écartée de l'attendu si son facteur n'a pas été mesuré, d'après la relecture par le lecteur qui écrit"); Crit = $false; K = 'zones' }) }
+    elseif ($hOn) { [void]$sg.Add(@{ T = (T "correction d'une tête écartée de l'attendu si son facteur n'a pas été mesuré ou seulement par la marge, d'après la relecture par le lecteur qui écrit"); Crit = $false; K = 'zones' }) }
     # Options avancees modifiees (le lien les compte)
     $ch = @(Get-WriteAdvChanges)
     if ($ch.Count -gt 0) { [void]$sg.Add(@{ T = ((T 'options avancées : {0}') -f ($ch -join ', ')); Crit = $false; K = 'adv' }) }

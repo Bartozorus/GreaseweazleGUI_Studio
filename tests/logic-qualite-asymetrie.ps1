@@ -79,6 +79,14 @@ $Wt = Get-TestRoot $Wt
 #           (Get-WriteZoneScan, WriteZoneGainRelMin) ; TG6 tendance du score par famille de pistes : le plancher ou le
 #           decalage propre des pistes presque vides ne se reporte pas sur les pistes de donnees ; TG7 decalage propre des
 #           pistes presque vides et correction d une tete entiere (aucune sous 25 ns ; au-dela, celle de la majorite) ;
+#  TE12 a TE16  12.13 rc6 : correction d une tete entiere quand le facteur de la disquette de cette tete n a ete mesure
+#           que par la marge (Rep.HeadSrc 'mesure', Rep.HeadBy 'marge'), vraie Invoke-WriteCheckAnalysis. TE12 detection
+#           a -19,5 ns (sous 25 ns), correction par cylindre, commandes, ligne de journal, reponse 1 gardee ; TE13 facteur
+#           mesure par l asymetrie : zones locales et conseil comme avant ; TE14 couverture des zones de meme sens (50 % a
+#           -18 et a -33 ns, 80 %, 78 %, zones de sens contraires qui ne s ajoutent pas) ; TE15 ecart de 7 et 9 ns, ecart
+#           median de 1 ns sous des zones de 80 % (seuil WriteZoneMinNs), ecart positif, origine 'lecteur', methode absente
+#           ou inconnue, reglage inactif, case des zones decochee ; TE16
+#           Get-WriteZoneHeadCover et zones fournies a Get-WriteHeadZones ;
 #  Q0 a Q7  equivalence avec la 12.10, avec -Before <racine d une copie de la source de la 12.10> (aucune dans le depot ;
 #           sans elle, une ligne « saute ») : les memes pistes factices passent par les fonctions des deux versions,
 #           chacune chargee dans sa portee. Q1 mesure, deux passes (lignes du tableau au signe pres, derniere mesure,
@@ -207,6 +215,7 @@ $defsNew = New-Gen $Wt $genNew $fnNew $asgNew @('$script:CalHardMaxNs')
 $fnX = @('Get-RepAsymExcess', 'Get-RepAsymGain', 'Get-AsymGainText', 'Get-WriteZoneGap', 'Get-WriteZoneScan', 'Get-WriteZoneSpec', 'Get-RepHeadSpec', 'Find-WriteZones', 'Format-WriteZone',
          'Start-WriteZonePass', 'Complete-WriteZonePass', 'Get-WriteZoneCount', 'Invoke-RepNextCmd', 'Complete-WriteCheck', 'Get-TargetStrictKeys', 'Get-TargetStrictText', 'Get-TargetAsymWarn', 'Set-ContentVerdicts', 'Get-ContentVerdict', 'Get-ContentDiffCounts', 'Set-ContentOff', 'Test-ContentOff', 'Get-CheckTrackMap', 'Stop-WriteCheck',
          'Get-WriteZoneHeadAdvice',   # 12.11 (version finale) : conseil des zones qui couvrent presque toute une tete
+         'Get-WriteZoneHeadCover',    # 12.13 rc6 : couverture d une tete par ses zones de meme sens (conseil, tete mesuree par la marge)
          'Get-WriteHeadLine', 'Get-WriteHeadZones', 'Set-WriteHeadApplied', 'Format-WriteHeadDz', 'Complete-WriteHeadZone', 'Get-WriteHeadFixText', 'Get-RepPassWhat',   # 12.13 : tete entiere, libelle de la passe
          'Add-WriteZoneNote',         # 12.12 : zones citees sans correction (case decochee, defaut)
          'Add-ContentCheck', 'Get-ContentCheckText')   # 12.12 : verification du contenu (sans effet sans Rep.Content)
@@ -1467,6 +1476,120 @@ $te11 = (($hxW -join '|') -ceq "||pistes faibles, correction de l'écart à l'at
          $script:WriteHeadMinNs -eq 25 -and $script:WriteHeadF -eq 0.8 -and $script:WriteHeadBlock -eq 10 -and $script:WriteHeadCapNs -eq 150 -and $script:WriteHeadRespMin -eq 0.25 -and $script:WriteHeadMoreNs -eq 12 -and $script:WriteHeadMaxMult -eq 4 -and
          $hx040 -match "targetHeadFix\s+= @\{ Sec = 'write';\s+Key = 'headFix';\s+Type = 'bool';\s+Def = \`$true \}" -and ($hxP -join ',') -ceq 'True,False,False,False,False,False,False')
 Chk 'TE11' $te11 "libelles de la passe : $($hxW -join ' | ') ; anglais : « $hxWe », « $hxDe » ; seuils 25 ns, 0,8, blocs de 10, 150 ns, reponse 0,25, 12 ns, x 4 ; reglage write.headFix actif par defaut ; decision du plan (ecriture pour un lecteur cible au facteur par cylindre, controle applique, 2 passes au moins, reglage actif) : $($hxP -join ',')"
+
+# ---------------------------------------------------------------- TE12 a TE16 : tete mesuree par la marge (12.13 rc6)
+"--- TE12 a TE16 : correction d une tete entiere quand le facteur de la disquette n a ete mesure que par la marge (12.13 rc6)"
+# Meme jeu fictif. Tete 0 a -14 ns (c0-39) puis -25 ns (c40-79), facteur de la disquette de cette tete mesure par la marge
+# seule (Rep.HeadSrc 'mesure', Rep.HeadBy 'marge') ; tete 1 a l attendu. Ecart median -19,5 ns : sous les 25 ns d une tete
+# au facteur non mesure, au-dessus des 8 ns (WriteZoneMinNs) demandes ici ; toutes les pistes du meme cote ; zones de
+# Get-WriteZoneScan : une, c0-79 (100 % des cylindres ecrits). Droite (blocs de 10, Theil-Sen) : B = -11/60 (mediane des
+# 28 pentes entre blocs), A = mediane des residus = -12,258 ; correction par cylindre : arrondi de 0,8 x (12,258 + 11/60 x c) :
+# +10 au cylindre 0, +16 aux cylindres 39 et 40, +21 au 79 ; mediane ecrite 16
+$hxE12 = { param($c, $h) if ($h -ne 0) { 0 } elseif ($c -lt 40) { -14 } else { -25 } }
+$hxSetM = @{ ZoneFix = $true; HeadFix = $true; HeadSrc = @{ 0 = 'mesure'; 1 = 'mesure' }; HeadBy = @{ 0 = 'marge'; 1 = 'asym' } }
+function Get-HxAfter12([double]$r, $map) { $m = $map; return { param($c, $h) if ($h -ne 0) { 0 } elseif ($c -lt 40) { -14 + $r * [int]$m[[int]$c] } else { -25 + $r * [int]$m[[int]$c] } }.GetNewClosure() }
+function New-HxSet([hashtable]$over) { $s = @{}; foreach ($k in @($hxSetM.Keys)) { $s[$k] = $hxSetM[$k] }; foreach ($k in @($over.Keys)) { $s[$k] = $over[$k] }; return $s }
+
+# TE12 : detection, correction par cylindre, commandes et ligne de journal de la passe 1 ; la disquette repond (1) :
+# correction gardee des la premiere etape (jugement de toujours, Complete-WriteHeadZone : ecart restant -4 ns)
+$hxR12 = New-ZRep $hxE12 @() $hxSetM
+$null = Invoke-WriteCheckAnalysis
+$hxZ12 = Get-HxZone $hxR12
+$hxSp12 = [string]$hxR12.HeadPrecomp[0]
+$hxM12 = @{}; if ($hxZ12 -and $hxZ12.DzMap) { foreach ($c in 0..79) { $hxM12[$c] = [int]$hxZ12.DzMap[$c] } }
+$hxCmd12 = @(Get-ZCmds $hxR12)
+$te12a = (@(@($hxR12.Zones) | Where-Object { $_ }).Count -eq 1 -and $hxZ12 -and [string]$hxZ12.By -ceq 'marge' -and [int]$hxZ12.Cover -eq 100 -and [int]$hxZ12.H -eq 0 -and [int]$hxZ12.C0 -eq 0 -and [int]$hxZ12.C1 -eq 79 -and [int]$hxZ12.N -eq 80 -and
+          [int]$hxM12[0] -eq 10 -and [int]$hxM12[39] -eq 16 -and [int]$hxM12[40] -eq 16 -and [int]$hxM12[79] -eq 21 -and [int]$hxZ12.Dz -eq 16 -and [int]$hxZ12.DzLo -eq 10 -and [int]$hxZ12.DzHi -eq 21 -and
+          [math]::Abs([double]$hxZ12.E0 + 19.5) -lt 0.05 -and [math]::Abs([double]$hxZ12.A + 12.258) -lt 0.01 -and [math]::Abs([double]$hxZ12.B + 11.0 / 60) -lt 0.001)
+$te12b = ($hxR12.Round -eq 1 -and $hxR12.ZonePass -and @($hxR12.Weak).Count -eq 80 -and [string]$hxR12.HeadPrecomp[1] -ceq '0=0:10=60' -and
+          (Get-SpecValue $hxSp12 0) -eq 50 -and (Get-SpecValue $hxSp12 39) -eq 56 -and (Get-SpecValue $hxSp12 40) -eq 96 -and (Get-SpecValue $hxSp12 79) -eq 101 -and
+          $hxCmd12.Count -eq 3 -and $hxCmd12[1] -ceq "write --drive=0 --retries=10 --precomp $hxSp12 --tracks=c=0-79:h=0 `"image-factice.adf`"")
+$hxL12 = "Contrôle après écriture : tête 0 écartée de l'attendu sur toute sa surface à la relecture par le lecteur Banc 1 (écart médian -19,5 ns sur 80 piste(s) saine(s), zones écartées sur 100 % de ses cylindres écrits) ; le facteur de la disquette de cette tête n'a été mesuré que par la marge, moins précise que l'asymétrie. Ses 80 piste(s) sont réécrites à la passe 1/3 avec la précompensation corrigée de +10 à +21 ns, puis relues ; si la disquette ne répond pas à la correction, la tête reprend sa courbe d'origine."
+$te12c = (@($script:RLog) -ccontains $hxL12 -and @($script:RLog | Where-Object { $_ -like '*zone(s) écartée(s)*' -or $_ -like "*n'a pas été mesuré sur la disquette*" -or $_ -like '*facteur de la disquette à revoir*' }).Count -eq 0)
+$script:RLog.Clear(); $script:Calls.Clear()
+Set-ZReads $hxR12 (Get-HxAfter12 1.0 $hxM12) @()
+$null = Invoke-WriteCheckAnalysis
+$te12d = ($hxZ12 -and [string]$hxZ12.State -ceq 'ok' -and [int]$hxZ12.Step -eq 1 -and -not $hxR12.ZonePass -and @($script:Calls) -ccontains 'Complete-WriteCheck' -and $null -ne $hxZ12.EEnd -and [math]::Abs([double]$hxZ12.EEnd + 4) -lt 0.05 -and
+          @($script:RLog | Where-Object { $_ -like "Tête 0 écartée de l'attendu : écart médian -19,5 ns avant, -4,0 ns après la correction de +10 à +21 ns (relecture par le lecteur Banc 1, réponse 0,9*) : correction gardée." }).Count -eq 1)
+Chk 'TE12' ($te12a -and $te12b -and $te12c -and $te12d) "tete 0 a -14 puis -25 ns, facteur mesure par la marge : une correction de toute la tete, +10 a +21 ns par cylindre, mediane ecrite $(if ($hxZ12) { $hxZ12.Dz }) ns, couverture $(if ($hxZ12) { $hxZ12.Cover }) % ($te12a) ; passe 1 : tete 0 reecrite avec sa courbe corrigee, tete 1 intacte ($te12b) ; journal : ligne de la tete mesuree par la marge, aucune ligne de zones ni de conseil ($te12c) ; reponse 1 : gardee a la premiere etape, ecart restant $(if ($hxZ12 -and $null -ne $hxZ12.EEnd) { ([double]$hxZ12.EEnd).ToString('0.0', $inv) }) ns ($te12d)"
+
+# TE13 : meme ecart, facteur mesure par l asymetrie (Rep.HeadBy 'asym') : aucune correction de la tete entiere ; zone
+# locale c0-79 (correction +10 ns) et conseil des zones qui couvrent presque toute la tete, comme en rc5
+$hxR13 = New-ZRep $hxE12 @() (New-HxSet @{ HeadBy = @{ 0 = 'asym'; 1 = 'asym' } })
+$null = Invoke-WriteCheckAnalysis
+$hxZ13 = @(@($hxR13.Zones) | Where-Object { $_ })
+$te13 = ($hxZ13.Count -eq 1 -and -not $hxZ13[0].Head -and [int]$hxZ13[0].H -eq 0 -and [int]$hxZ13[0].C0 -eq 0 -and [int]$hxZ13[0].C1 -eq 79 -and [int]$hxZ13[0].Dz -eq 10 -and
+         @($script:RLog | Where-Object { $_ -like "Contrôle après écriture : 1 zone(s) écartée(s) de l'attendu à la relecture par le lecteur Banc 1 (tête 0 c0-79 : écart médian -19,5 ns, correction +10 ns). Leurs 80 piste(s) sont réécrites à la passe 1/3 *" }).Count -eq 1 -and
+         @($script:RLog | Where-Object { $_ -like "Contrôle après écriture : zone(s) écartée(s) de l'attendu sur 100 % des cylindres écrits de la tête 0 (80 sur 80) : facteur de la disquette à revoir*" }).Count -eq 1 -and
+         @($script:RLog | Where-Object { $_ -like '*sur toute sa surface*' }).Count -eq 0)
+Chk 'TE13' $te13 "facteur mesure par l asymetrie : zones seules ($(@($hxZ13 | ForEach-Object { "h$($_.H) c$($_.C0)-$($_.C1) $('{0:+0;-0;0}' -f [int]$_.Dz) ns$(if ($_.Head) { ' tete entiere' })" }) -join ' ; ')), ligne des zones et conseil de la tete 0 comme en rc5"
+
+# TE14 : couverture des zones de meme sens (Get-WriteZoneHeadCover, seuil WriteZoneHeadPct compare sans arrondi). Tete 0 a
+# -6 ns (c0-39) puis -30 ns : ecart median -18 ns, toutes les pistes du meme cote, moities du meme sens, mais une seule
+# zone (c40-79, 50 %) : pas de tete entiere, zone locale c40-79 (+15 ns, borne). Tete 0 a -3 ns sur c0-15 puis -20 ns :
+# zone c16-79, 80 % : correction ; sur c0-16 : zone c17-79, 78 % : rien. Tete 0 a -3 ns (c0-15), -20 ns (c16-69), +20 ns
+# (c70-79) : 87,5 % des pistes du meme cote, zones de 54 et 10 cylindres de sens contraires (80 % a elles deux) : rien,
+# des zones de sens contraires ne s ajoutent pas. Relecture : tete 0 a -6 ns (c0-39) puis -60 ns : ecart median -33 ns,
+# au-dela des 25 ns d une tete au facteur non mesure, zone c40-79 (50 %) : rien non plus, la couverture est toujours exigee
+$hx14 = [ordered]@{}
+$hxR14 = New-ZRep { param($c, $h) if ($h -ne 0) { 0 } elseif ($c -lt 40) { -6 } else { -30 } } @() $hxSetM; $null = Invoke-WriteCheckAnalysis
+$hxZ14 = @(@($hxR14.Zones) | Where-Object { $_ })
+$hx14['50 % : zone locale c40-79 seule'] = ($hxZ14.Count -eq 1 -and -not $hxZ14[0].Head -and [int]$hxZ14[0].C0 -eq 40 -and [int]$hxZ14[0].C1 -eq 79 -and [int]$hxZ14[0].Dz -eq 15)
+$hxR14 = New-ZRep { param($c, $h) if ($h -ne 0) { 0 } elseif ($c -le 15) { -3 } else { -20 } } @() $hxSetM; $null = Invoke-WriteCheckAnalysis
+$hxZ14 = Get-HxZone $hxR14
+$hx14['80 % : tete entiere'] = ($hxZ14 -and [string]$hxZ14.By -ceq 'marge' -and [int]$hxZ14.Cover -eq 80 -and @(@($hxR14.Zones) | Where-Object { $_ }).Count -eq 1 -and @($script:RLog | Where-Object { $_ -like '*zones écartées sur 80 % de ses cylindres écrits*' }).Count -eq 1)
+$hxR14 = New-ZRep { param($c, $h) if ($h -ne 0) { 0 } elseif ($c -le 16) { -3 } else { -20 } } @() $hxSetM; $null = Invoke-WriteCheckAnalysis
+$hx14['78 % : zone locale c17-79 seule'] = (-not (Get-HxZone $hxR14) -and @(@($hxR14.Zones) | Where-Object { $_ }).Count -eq 1 -and @(@($hxR14.Zones) | Where-Object { $_ -and [int]$_.C0 -eq 17 -and [int]$_.C1 -eq 79 }).Count -eq 1)
+$hxR14 = New-ZRep { param($c, $h) if ($h -ne 0) { 0 } elseif ($c -le 15) { -3 } elseif ($c -le 69) { -20 } else { 20 } } @() $hxSetM; $null = Invoke-WriteCheckAnalysis
+$hx14['sens contraires : deux zones locales'] = (-not (Get-HxZone $hxR14) -and @(@($hxR14.Zones) | Where-Object { $_ -and -not $_.Head }).Count -eq 2)
+$hxR14 = New-ZRep { param($c, $h) if ($h -ne 0) { 0 } elseif ($c -lt 40) { -6 } else { -60 } } @() $hxSetM; $null = Invoke-WriteCheckAnalysis
+$hxZ14 = @(@($hxR14.Zones) | Where-Object { $_ })
+$hx14['ecart de 33 ns, 50 % : zone locale c40-79 seule'] = ($hxZ14.Count -eq 1 -and -not $hxZ14[0].Head -and [int]$hxZ14[0].C0 -eq 40 -and [int]$hxZ14[0].C1 -eq 79 -and [int]$hxZ14[0].Dz -eq 15)
+Chk 'TE14' (@($hx14.Keys | Where-Object { -not $hx14[$_] }).Count -eq 0) "$(@($hx14.Keys) -join ' ; ') ; ecarts : $(@($hx14.Keys | Where-Object { -not $hx14[$_] }) -join ', ')"
+
+# TE15 : autres conditions. Facteur mesure par la marge : ecart de -7 ns (sous WriteZoneMinNs) : rien ; de -9 ns : tete
+# entiere (+7 ns par cylindre). Ecart de -19,5 ns (jeu de TE12) : origine 'lecteur' (seuil de 25 ns, methode sans effet),
+# methode absente (controle d avant la rc6), methode inconnue (casse comprise), reglage de la tete entiere inactif : zone
+# locale seule ; case des zones decochee : tete entiere quand meme (zones calculees pour la couverture seulement).
+# Relecture : ecart median de -1 ns sous une zone de 80 % (c0-63 : -9 ns aux cylindres 1, 2 et 3 de chaque groupe de 5,
+# -1 ns ailleurs, mediane glissante -9 ns ; -1 ns sur c64-79 : 41 pistes a -1 ns sur 80) : seuil de l ecart median seul en
+# cause, zone locale c0-63 seule ; tete 0 a +14 puis +25 ns (TE12 au signe pres) : tete entiere de -21 a -10 ns
+$hx15 = [ordered]@{}
+$hxR15 = New-ZRep { param($c, $h) if ($h -eq 0) { -7 } else { 0 } } @() $hxSetM; $null = Invoke-WriteCheckAnalysis
+$hx15['ecart de 7 ns : rien'] = ((Get-HxNone $hxR15) -and $hxR15.Pending.Count -eq 0)
+$hxR15 = New-ZRep { param($c, $h) if ($h -eq 0) { -9 } else { 0 } } @() $hxSetM; $null = Invoke-WriteCheckAnalysis
+$hxZ15 = Get-HxZone $hxR15
+$hx15['ecart de 9 ns : tete entiere +7 ns'] = ($hxZ15 -and [string]$hxZ15.By -ceq 'marge' -and [int]$hxZ15.Cover -eq 100 -and [int]$hxZ15.DzLo -eq 7 -and [int]$hxZ15.DzHi -eq 7 -and @(@($hxR15.Zones) | Where-Object { $_ }).Count -eq 1)
+foreach ($cs in @(@('origine lecteur', @{ HeadSrc = @{ 0 = 'lecteur'; 1 = 'mesure' } }), @('methode absente', @{ HeadBy = $null }), @('methode inconnue', @{ HeadBy = @{ 0 = 'Marge'; 1 = 'asym' } }), @('reglage inactif', @{ HeadFix = $false }))) {
+    $hxR15 = New-ZRep $hxE12 @() (New-HxSet $cs[1]); $null = Invoke-WriteCheckAnalysis
+    $hx15["$($cs[0]) : zone locale seule"] = (-not (Get-HxZone $hxR15) -and @(@($hxR15.Zones) | Where-Object { $_ }).Count -eq 1 -and @(@($hxR15.Zones) | Where-Object { $_ -and -not $_.Head -and [int]$_.H -eq 0 -and [int]$_.C0 -eq 0 -and [int]$_.C1 -eq 79 }).Count -eq 1)
+}
+$hxR15 = New-ZRep { param($c, $h) if ($h -ne 0) { 0 } elseif ($c -le 63 -and @(1, 2, 3) -contains ($c % 5)) { -9 } else { -1 } } @() $hxSetM; $null = Invoke-WriteCheckAnalysis
+$hx15['ecart median de 1 ns, zone de 80 % : zone locale seule'] = (-not (Get-HxZone $hxR15) -and @(@($hxR15.Zones) | Where-Object { $_ }).Count -eq 1 -and @(@($hxR15.Zones) | Where-Object { $_ -and [int]$_.H -eq 0 -and [int]$_.C0 -eq 0 -and [int]$_.C1 -eq 63 }).Count -eq 1)
+$hxR15 = New-ZRep { param($c, $h) if ($h -ne 0) { 0 } elseif ($c -lt 40) { 14 } else { 25 } } @() $hxSetM; $null = Invoke-WriteCheckAnalysis
+$hxZ15 = Get-HxZone $hxR15
+$hx15['ecart de +19,5 ns : tete entiere -21 a -10 ns'] = ($hxZ15 -and [string]$hxZ15.By -ceq 'marge' -and [int]$hxZ15.Cover -eq 100 -and [int]$hxZ15.DzLo -eq -21 -and [int]$hxZ15.DzHi -eq -10 -and [math]::Abs([double]$hxZ15.E0 - 19.5) -lt 0.05 -and @(@($hxR15.Zones) | Where-Object { $_ }).Count -eq 1)
+$hxR15 = New-ZRep $hxE12 @() (New-HxSet @{ ZoneFix = $false }); $null = Invoke-WriteCheckAnalysis
+$hxZ15 = Get-HxZone $hxR15
+$hx15['case des zones decochee : tete entiere'] = ($hxZ15 -and [string]$hxZ15.By -ceq 'marge' -and [int]$hxZ15.Cover -eq 100 -and @(@($hxR15.Zones) | Where-Object { $_ }).Count -eq 1 -and @($script:RLog) -ccontains $hxL12)
+Chk 'TE15' (@($hx15.Keys | Where-Object { -not $hx15[$_] }).Count -eq 0) "$(@($hx15.Keys) -join ' ; ') ; ecarts : $(@($hx15.Keys | Where-Object { -not $hx15[$_] }) -join ', ')"
+
+# TE16 : Get-WriteZoneHeadCover (perimetre de 100 cylindres par tete, zones donnees) : zones de meme sens reunies
+# (chevauchement compte une fois), sens demande ou meilleur des deux, sens contraires non ajoutes, autre tete et cylindres
+# hors du perimetre ignores, aucune zone, perimetre vide, sans controle ; Get-WriteHeadZones avec des zones fournies
+# (aucune : rien) ou calculees par elle
+$hxSc = @{}; foreach ($c in 0..99) { $hxSc["$c.0"] = $true; $hxSc["$c.1"] = $true }
+$hxCr = @{ Scope = $hxSc }
+function Get-HxCov($zs, [int]$h, [int]$sg) { $r = Get-WriteZoneHeadCover $hxCr $zs $h $sg; return "$($r.Best)/$($r.Tot)" }
+$hxZa = @(@{ H = 0; C0 = 0; C1 = 49; E0 = -12.0 }, @{ H = 0; C0 = 40; C1 = 59; E0 = -10.0 }, @{ H = 0; C0 = 70; C1 = 89; E0 = -9.0 })
+$hxZb = @(@{ H = 0; C0 = 0; C1 = 49; E0 = -12.0 }, @{ H = 0; C0 = 50; C1 = 99; E0 = 12.0 }, @{ H = 1; C0 = 0; C1 = 99; E0 = -20.0 })
+$hxCv = @((Get-HxCov $hxZa 0 -1), (Get-HxCov $hxZa 0 0), (Get-HxCov $hxZa 0 1), (Get-HxCov $hxZa 0 -5), (Get-HxCov $hxZb 0 0), (Get-HxCov $hxZb 0 1), (Get-HxCov $hxZb 1 -1), (Get-HxCov @(@{ H = 0; C0 = 90; C1 = 140; E0 = 9.0 }) 0 0), (Get-HxCov @() 0 0))
+$hxCn = Get-WriteZoneHeadCover @{ Scope = @{} } $hxZa 0 0; $hxCu = Get-WriteZoneHeadCover $null $hxZa 0 0
+$hxR16 = New-ZRep $hxE12 @() $hxSetM; $null = Invoke-WriteCheckAnalysis
+$hxH0 = @(Get-WriteHeadZones $hxR16 @()); $hxH1 = @(Get-WriteHeadZones $hxR16 $null)
+$te16 = (($hxCv -join ' ') -ceq '80/100 80/100 0/100 80/100 50/100 50/100 100/100 10/100 0/100' -and [int]$hxCn.Tot -eq 0 -and [int]$hxCn.Best -eq 0 -and [int]$hxCu.Tot -eq 0 -and [int]$hxCu.Best -eq 0 -and
+         $hxH0.Count -eq 0 -and $hxH1.Count -eq 1 -and [int]$hxH1[0].Cover -eq 100 -and [string]$hxH1[0].By -ceq 'marge')
+Chk 'TE16' $te16 "couvertures : $($hxCv -join ' ') ; perimetre vide $($hxCn.Best)/$($hxCn.Tot), sans controle $($hxCu.Best)/$($hxCu.Tot) ; Get-WriteHeadZones : zones fournies vides $($hxH0.Count), calculees $($hxH1.Count)"
 
 # Z9 (12.11, version finale) : conseil quand les zones d une tete couvrent au moins WriteZoneHeadPct % (80) de ses cylindres
 # ecrits. Perimetre fictif de 100 cylindres par tete ; zones donnees directement (tete, cylindres, sens de l ecart)

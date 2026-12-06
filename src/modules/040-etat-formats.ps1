@@ -302,6 +302,14 @@ $script:WriteZoneHeadPct = 80
 # l ecart restant atteint encore WriteHeadMoreNs ns, seconde etape a la passe suivante : correction multipliee par
 # ecart d avant / rapprochement (WriteHeadMaxMult au plus), gardee si l ecart diminue encore, sinon retour a la premiere.
 # Jamais plus de WriteZoneMinNs ns de l autre cote de l attendu
+# 12.13 rc6 : aussi pour une tete dont le facteur n a ete mesure que par la marge (l asymetrie ne l a pas determine),
+# quand ses zones de meme sens (Get-WriteZoneScan) couvrent WriteZoneHeadPct % au moins de ses cylindres ecrits, avec un
+# ecart median de WriteZoneMinNs ns au moins (et non WriteHeadMinNs) ; memes conditions et correction ensuite. Essai de la
+# rc5 du 06/12/2026 (hors depot) : tete 0 mesuree par la marge a k 1,60 (+/- 0,24) au lieu d environ 1,9, ecart median
+# -15,6 ns sur 92 % de ses cylindres, toutes ses pistes du meme cote ; zones corrigees de moitie (+6 a +13 ns), lecteur
+# cible encore decale d environ 0,009 sur toute la tete. Configuration de l utilisateur : facteur de la marge a 0,09
+# pres (ecart-type) du facteur par l asymetrie sur 23 tetes, jusqu a 0,22 a 0,38 d ecart, soit 20 a 50 ns de decalage
+# que les zones (WriteZoneCapNs, WriteZoneF) ne rattrapent qu en partie
 $script:WriteHeadMinNs = 25
 $script:WriteHeadF = 0.8
 $script:WriteHeadBlock = 10

@@ -1047,7 +1047,7 @@ function Get-WriteHeadLine($pts, [int]$blk) {
     return @{ A = [double](Get-Median $res.ToArray()); B = $b }
 }
 
-function Get-WriteHeadZones($rep) {
+function Get-WriteHeadZones($rep, $scan = $null) {
     # 12.13 : correction d une tete entiere d une ecriture pour un lecteur cible, au controle complet, sur la relecture par
     # le lecteur qui ecrit (Rep.State) ; constantes et essais : 040. Tete retenue : correction demandee (Rep.HeadFix,
     # Get-WriteHeadFixPlan, 140), facteur de la disquette de cette tete non mesure sur la disquette (Rep.HeadSrc connue et
@@ -1058,11 +1058,19 @@ function Get-WriteHeadZones($rep) {
     # -WriteHeadF x droite de l ecart (Get-WriteHeadLine), nulle la ou la droite change de signe, WriteHeadCapNs ns au plus.
     # Rend une zone par tete, de la forme de Get-WriteZoneScan, avec en plus Head = $true, DzMap, Step = 1, A, B ; Dz =
     # mediane des corrections des pistes retenues (ligne de journal et reponse, Complete-WriteZonePass)
+    # 12.13 rc6 : tete d origine 'mesure' dont le facteur n a ete mesure que par la marge (Rep.HeadBy 'marge', Get-TargetZoneAdvice,
+    # 172) : retenue aussi, avec deux conditions a la place de l ecart median de WriteHeadMinNs ns : ecart median de
+    # WriteZoneMinNs ns au moins, et zones de Get-WriteZoneScan ($scan, calcule ici s il n est pas donne ; case des zones
+    # sans effet) du signe de cet ecart couvrant WriteZoneHeadPct % au moins des cylindres ecrits de la tete
+    # (Get-WriteZoneHeadCover, la regle du conseil de Get-WriteZoneHeadAdvice). Autres conditions et correction inchangees.
+    # Zone rendue avec By = 'marge' et Cover (pourcentage tronque) ; By = '' sinon
     if (-not $rep -or -not $rep.HeadFix -or -not $rep.Scope -or -not $rep.State) { return }
     $min = [double]$script:WriteHeadMinNs; $cap = [double]$script:WriteHeadCapNs; $f = [double]$script:WriteHeadF
     foreach ($h in 0, 1) {
         $src = ''; if ($rep.HeadSrc) { $src = [string]$rep.HeadSrc[$h] }
-        if (-not $src -or $src -ceq 'mesure') { continue }
+        $by = ''; if ($rep.HeadBy) { $by = [string]$rep.HeadBy[$h] }
+        $mg = ($src -ceq 'mesure' -and $by -ceq 'marge')
+        if (-not $src -or ($src -ceq 'mesure' -and -not $mg)) { continue }
         $pl = New-Object System.Collections.Generic.List[object]
         foreach ($k in @($rep.State.Keys)) {
             $p = @(([string]$k) -split '\.')
@@ -1075,7 +1083,7 @@ function Get-WriteHeadZones($rep) {
         $sc = @(foreach ($k in @($rep.Scope.Keys)) { $p = @(([string]$k) -split '\.'); if ($p.Count -eq 2 -and [int]$p[1] -eq $h) { [int]$p[0] } })
         if ($n -lt [int]$script:WriteZoneMinTracks -or $sc.Count -eq 0 -or $n * 2 -lt $sc.Count) { continue }
         $md = [double](Get-Median @($pts | ForEach-Object { [double]$_.E }))
-        if ([math]::Abs($md) -lt $min) { continue }
+        if ([math]::Abs($md) -lt $(if ($mg) { [double]$script:WriteZoneMinNs } else { $min })) { continue }
         $sg = [math]::Sign($md)
         $same = @($pts | Where-Object { [math]::Sign([double]$_.E) -eq $sg }).Count
         if ($same * 100 -lt [double]$script:WriteZoneHeadPct * $n) { continue }
@@ -1083,6 +1091,13 @@ function Get-WriteHeadZones($rep) {
         $lo = @($pts | Where-Object { [int]$_.C -le $mid } | ForEach-Object { [double]$_.E }); $hi = @($pts | Where-Object { [int]$_.C -gt $mid } | ForEach-Object { [double]$_.E })
         if ($lo.Count -eq 0 -or $hi.Count -eq 0) { continue }
         if ([math]::Sign([double](Get-Median $lo)) -ne $sg -or [math]::Sign([double](Get-Median $hi)) -ne $sg) { continue }
+        $cvp = $null
+        if ($mg) {
+            if ($null -eq $scan) { $scan = @(Get-WriteZoneScan $rep) }
+            $cv = Get-WriteZoneHeadCover $rep $scan $h ([int]$sg)
+            if ([int]$cv.Tot -eq 0 -or [int]$cv.Best * 100 -lt [double]$script:WriteZoneHeadPct * [int]$cv.Tot) { continue }
+            $cvp = [int][math]::Floor(100.0 * [int]$cv.Best / [int]$cv.Tot)
+        }
         $ln = Get-WriteHeadLine $pts ([int]$script:WriteHeadBlock)
         if (-not $ln) { continue }
         $c0 = [int](($sc | Measure-Object -Minimum).Minimum); $c1 = [int](($sc | Measure-Object -Maximum).Maximum)
@@ -1097,7 +1112,8 @@ function Get-WriteHeadZones($rep) {
         $dz = [int][math]::Round([double](Get-Median $dv))
         if ($dz -eq 0) { continue }
         $mp = @{}; foreach ($p in $pts) { $mp[[string]$p.K] = [double]$p.E }
-        @{ H = $h; C0 = $c0; C1 = $c1; E0 = $md; Dz = $dz; DzMap = $dm; Head = $true; Step = 1; A = [double]$ln.A; B = [double]$ln.B; N = $n; E0Map = $mp; State = 'pending'; E1 = $null; Tracks = @() }
+        @{ H = $h; C0 = $c0; C1 = $c1; E0 = $md; Dz = $dz; DzMap = $dm; Head = $true; Step = 1; A = [double]$ln.A; B = [double]$ln.B; N = $n; E0Map = $mp; State = 'pending'; E1 = $null; Tracks = @()
+           By = $(if ($mg) { 'marge' } else { '' }); Cover = $cvp }
     }
 }
 
@@ -1148,7 +1164,8 @@ function Find-WriteZones($rep) {
     # options avancees, Get-WriteZonePlan, 140), au moins 2 passes de reecriture (un repli reste possible), garde-fou
     # « plus de la moitie des pistes faibles » non declenche (Rep.Safety). Zones de Get-WriteZoneScan dont la correction
     # change le profil de leur tete (Get-RepHeadSpec, Get-WriteZoneSpec). Rend les zones une a une, rien sinon
-    # 12.13 : d abord les tetes entieres (Rep.HeadFix, Get-WriteHeadZones : facteur de la disquette non mesure), memes
+    # 12.13 : d abord les tetes entieres (Rep.HeadFix, Get-WriteHeadZones : facteur de la disquette non mesure ; rc6 : ou
+    # mesure par la marge seulement, zones de meme sens sur presque toute la tete), memes
     # conditions ; les zones locales (Rep.ZoneFix) ne sont cherchees que sur une tete sans correction entiere
     if (-not $rep -or -not $rep.AsymExcess -or [int]$rep.Max -lt 2 -or $rep.Safety) { return }
     $hd = @{}
@@ -1268,6 +1285,12 @@ function Start-WriteZonePass($rep, $zs) {
     $hzs = @($zs | Where-Object { $_.Head }); $lzs = @($zs | Where-Object { -not $_.Head })
     foreach ($z in $hzs) {
         Set-WriteHeadApplied $rep $z
+        # 12.13 rc6 : tete mesuree par la marge seulement (Get-WriteHeadZones, By 'marge') : sa ligne dit cette origine et la
+        # couverture de ses zones
+        if ([string]$z.By -ceq 'marge') {
+            Append-Log ((T "Contrôle après écriture : tête {0} écartée de l'attendu sur toute sa surface à la relecture par le lecteur {1} (écart médian {2} ns sur {3} piste(s) saine(s), zones écartées sur {8} % de ses cylindres écrits) ; le facteur de la disquette de cette tête n'a été mesuré que par la marge, moins précise que l'asymétrie. Ses {4} piste(s) sont réécrites à la passe {5}/{6} avec la précompensation corrigée de {7}, puis relues ; si la disquette ne répond pas à la correction, la tête reprend sa courbe d'origine.") -f "$($z.H)", "$($rep.TargetSrc)", (Format-UiNum ([double]$z.E0) '+0.0;-0.0;0.0'), "$([int]$z.N)", "$(@($z.Tracks).Count)", "$($rep.Round)", "$($rep.Max)", (Format-WriteHeadDz $z), "$($z.Cover)")
+            continue
+        }
         Append-Log ((T "Contrôle après écriture : tête {0} écartée de l'attendu sur toute sa surface à la relecture par le lecteur {1} (écart médian {2} ns sur {3} piste(s) saine(s)) ; le facteur de la disquette de cette tête n'a pas été mesuré sur la disquette. Ses {4} piste(s) sont réécrites à la passe {5}/{6} avec la précompensation corrigée de {7}, puis relues ; si la disquette ne répond pas à la correction, la tête reprend sa courbe d'origine.") -f "$($z.H)", "$($rep.TargetSrc)", (Format-UiNum ([double]$z.E0) '+0.0;-0.0;0.0'), "$([int]$z.N)", "$(@($z.Tracks).Count)", "$($rep.Round)", "$($rep.Max)", (Format-WriteHeadDz $z))
     }
     if ($lzs.Count -gt 0) {
@@ -1279,6 +1302,29 @@ function Start-WriteZonePass($rep, $zs) {
         foreach ($l in @(Get-WriteZoneHeadAdvice $rep $lzs)) { Append-Log $l }
     }
     return @($all)
+}
+
+function Get-WriteZoneHeadCover($rep, $zs, [int]$h, [int]$sg = 0) {
+    # 12.13 rc6 : couverture de la tete logique $h par des zones ($zs, de la forme de Get-WriteZoneScan) de meme sens :
+    # cylindres du perimetre du controle (Rep.Scope) de la tete couverts par les cylindres C0 a C1 de ses zones du sens $sg
+    # (signe de E0 : 1 ou -1), reunis ; $sg = 0 : le meilleur des deux sens (des zones de sens contraires ne s ajoutent
+    # pas). Rend @{ Best ; Tot } : cylindres couverts, cylindres du perimetre de la tete (0 sans perimetre). Regle du
+    # conseil (Get-WriteZoneHeadAdvice) et de la correction d une tete mesuree par la marge (Get-WriteHeadZones)
+    $r = @{ Best = 0; Tot = 0 }
+    if (-not $rep -or -not $rep.Scope) { return $r }
+    $cyl = @{}
+    foreach ($k in @($rep.Scope.Keys)) { $p = @(([string]$k) -split '\.'); if ($p.Count -eq 2 -and [int]$p[1] -eq $h) { $cyl[[int]$p[0]] = $true } }
+    $r.Tot = $cyl.Count
+    if ($r.Tot -eq 0) { return $r }
+    $sgs = if ($sg -eq 0) { @(1, -1) } else { @([math]::Sign($sg)) }
+    foreach ($s in $sgs) {
+        $cov = @{}
+        foreach ($z in @(@($zs) | Where-Object { $_ -and [int]$_.H -eq $h -and [math]::Sign([double]$_.E0) -eq $s })) {
+            for ($c = [int]$z.C0; $c -le [int]$z.C1; $c++) { if ($cyl.ContainsKey($c)) { $cov[$c] = $true } }
+        }
+        if ($cov.Count -gt $r.Best) { $r.Best = $cov.Count }
+    }
+    return $r
 }
 
 function Get-WriteZoneHeadAdvice($rep, $zs) {
@@ -1301,18 +1347,10 @@ function Get-WriteZoneHeadAdvice($rep, $zs) {
     $min = [double]$script:WriteZoneHeadPct
     $ad = $rep.ZoneAdvice
     foreach ($h in 0, 1) {
-        $cyl = @{}
-        foreach ($k in @($rep.Scope.Keys)) { $p = @(([string]$k) -split '\.'); if ($p.Count -eq 2 -and [int]$p[1] -eq $h) { $cyl[[int]$p[0]] = $true } }
-        $tot = $cyl.Count
+        # 12.13 rc6 : couverture calculee par Get-WriteZoneHeadCover (meme regle, partagee avec Get-WriteHeadZones)
+        $cv = Get-WriteZoneHeadCover $rep $zs $h 0
+        $tot = [int]$cv.Tot; $best = [int]$cv.Best
         if ($tot -eq 0) { continue }
-        $best = 0
-        foreach ($sg in 1, -1) {
-            $cov = @{}
-            foreach ($z in @(@($zs) | Where-Object { $_ -and [int]$_.H -eq $h -and [math]::Sign([double]$_.E0) -eq $sg })) {
-                for ($c = [int]$z.C0; $c -le [int]$z.C1; $c++) { if ($cyl.ContainsKey($c)) { $cov[$c] = $true } }
-            }
-            if ($cov.Count -gt $best) { $best = $cov.Count }
-        }
         if ($best * 100 -lt $min * $tot) { continue }
         $pct = "$([int][math]::Floor(100.0 * $best / $tot))"
         $ks = ''; $how = ''

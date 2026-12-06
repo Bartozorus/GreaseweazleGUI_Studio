@@ -285,13 +285,21 @@ function Get-TargetZoneAdvice($wf, [bool]$slow, [string]$userTs, [string]$img) {
     # sans effet ; '' : aucune, restauration ou image non mesurable par exemple). Relecture de la version finale : KSrc est
     # une precaution ; aujourd hui une origine 'mesure' implique How 'mesure' (facteur mesure sur l image juste avant
     # l ecriture, Next), et le texte du conseil ne depend que de How
-    $s = @{}
-    foreach ($p in 0, 1) { $v = ''; if ($wf -and $wf.Src) { $v = [string]$wf.Src[$p]; if (-not $v) { $v = [string]$wf.Src["$p"] } }; $s[$p] = $v }
+    # 12.13 rc6 : KBy, methode du facteur mesure de chaque tete logique relue ('asym', 'marge', '' : $wf.By, par tete
+    # physique ; hswap compris), '' pour une origine autre que 'mesure' ; ecriture rapide : 'marge' des qu une tete l est
+    # (le facteur moyen porte l incertitude de la marge), 'asym' si les deux le sont, '' sinon ou si KSrc n est pas 'mesure'
+    $s = @{}; $b = @{}
+    foreach ($p in 0, 1) {
+        $v = ''; if ($wf -and $wf.Src) { $v = [string]$wf.Src[$p]; if (-not $v) { $v = [string]$wf.Src["$p"] } }; $s[$p] = $v
+        $u = ''; if ($wf -and $wf.By) { $u = [string]$wf.By[$p]; if (-not $u) { $u = [string]$wf.By["$p"] } }
+        $b[$p] = $(if ($v -ceq 'mesure' -and @('asym', 'marge') -ccontains $u) { $u } else { '' })
+    }
     if (-not $slow) {
         $m = if ($s[0] -ceq 'mesure' -and $s[1] -ceq 'mesure') { 'mesure' } elseif ($s[0] -ceq 'lecteur' -or $s[1] -ceq 'lecteur') { 'lecteur' } elseif ($s[0] -ceq 'tete' -or $s[1] -ceq 'tete') { 'tete' } else { 'defaut' }
-        $s[0] = $m; $s[1] = $m
+        $mb = if ($m -cne 'mesure') { '' } elseif ($b[0] -ceq 'marge' -or $b[1] -ceq 'marge') { 'marge' } elseif ($b[0] -ceq 'asym' -and $b[1] -ceq 'asym') { 'asym' } else { '' }
+        $s[0] = $m; $s[1] = $m; $b[0] = $mb; $b[1] = $mb
     }
-    return @{ KSrc = (Get-WriteHeadSpecs $userTs $s[0] $s[1]); How = [string](Get-TargetWriteLearnHow $wf $slow $img) }
+    return @{ KSrc = (Get-WriteHeadSpecs $userTs $s[0] $s[1]); KBy = (Get-WriteHeadSpecs $userTs $b[0] $b[1]); How = [string](Get-TargetWriteLearnHow $wf $slow $img) }
 }
 
 function Get-TargetRecalPlan($tw, $wf, $xc, [bool]$slow) {

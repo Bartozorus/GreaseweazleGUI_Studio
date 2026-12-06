@@ -44,6 +44,7 @@ $Wt = Get-TestRoot $Wt
 #     cochee avec une autre mesure, image non mesurable, restauration, facteur non applique) ; L13 tete exclue nommee par
 #     sa tete physique (hswap). Onglet Ecriture simule ($chkWLevel, $cmbWCalMode, $cmbWFmt, $txtWTracks), mesure sur
 #     l image possible ou non par des remplacants de Get-LevelWriteSkip (140) et Test-ContentMeasurable (276).
+#     12.13 rc6 : L14b methode du facteur mesure par tete logique relue (Get-TargetZoneAdvice, KBy).
 # Non couvert ici : l interface affichee (fenetre de confirmation, fenetre « Lecteurs »), une ecriture et une mesure reelles ;
 # les ecritures « meme lecteur » et sans recalage sont couvertes par les empreintes de logic-cible-facteur.
 Import-TestWinForms
@@ -796,6 +797,22 @@ $hw14 = @($a1, $a3, $a6, $a7 | ForEach-Object { [string]$_.How }) -join ' '
 $ph14 = @('sans', 'slow', 'fast', 'mode', 'quickslow', 'quickfast' | ForEach-Object { $x = Get-TargetWriteHowPhrase $_; [bool]$x -and (Get-TargetWriteLearnHowText $_) -ceq ($pfx + $x + '.') })
 $ph14 += @((Get-TargetWriteHowPhrase 'mesure') -ceq '', (Get-TargetWriteHowPhrase '') -ceq '', (Get-TargetWriteHowPhrase 'autre') -ceq '')
 Chk 'L14' ($ks14 -ceq 'mesure/lecteur lecteur/mesure lecteur/lecteur mesure/mesure defaut/defaut' -and $hw14 -ceq 'slow fast mesure ' -and @($ph14 | Where-Object { -not $_ }).Count -eq 0) "origines par tete logique : $ks14 (lente, hswap, rapide mixte, rapide mesuree, rapide k = 1) ; consignes : « $hw14 » (lente case decochee, rapide, mesure faite avant, restauration) ; gestes communs a la ligne de fin d ecriture"
+# L14b (12.13 rc6) : methode du facteur mesure par tete logique relue (Get-TargetZoneAdvice, KBy, d apres $wf.By par tete
+# physique) : lente (marge pour la tete 0 seulement), hswap (inversee) ; rapide : une tete par la marge, 'marge' pour les
+# deux ; les deux par l asymetrie, 'asym' ; une seule methode connue, rien ; origine autre que 'mesure' : rien, meme avec
+# une methode (lente : pour cette tete ; rapide : pour les deux) ; methode absente (plan d avant la rc6), inconnue ou de
+# casse differente : rien ; cles en texte
+$wB1 = $wM.Clone(); $wB1.By = @{ 0 = 'marge'; 1 = 'asym' }
+$wB2 = $wM.Clone(); $wB2.By = @{ 0 = 'asym'; 1 = 'asym' }
+$wB3 = $wM.Clone(); $wB3.By = @{ 0 = 'asym'; 1 = '' }
+$wB4 = $wX.Clone(); $wB4.By = @{ 0 = 'marge'; 1 = 'marge' }
+$wB5 = $wM.Clone(); $wB5.By = @{ 0 = 'Marge'; 1 = 'autre' }
+$wB6 = $wS.Clone(); $wB6.By = @{ '0' = 'marge'; '1' = 'asym' }
+$kb14 = @((Get-TargetZoneAdvice $wB1 $true '' $img14), (Get-TargetZoneAdvice $wB1 $true 'hswap' $img14), (Get-TargetZoneAdvice $wB1 $false '' $img14), (Get-TargetZoneAdvice $wB2 $false '' $img14),
+          (Get-TargetZoneAdvice $wB3 $false '' $img14), (Get-TargetZoneAdvice $wB3 $true '' $img14), (Get-TargetZoneAdvice $wB4 $true '' $img14), (Get-TargetZoneAdvice $wB4 $false '' $img14),
+          (Get-TargetZoneAdvice $wM $true '' $img14), (Get-TargetZoneAdvice $wB5 $true '' $img14), (Get-TargetZoneAdvice $wB6 $true '' $img14)) | ForEach-Object { "$($_.KBy[0])/$($_.KBy[1])" }
+$kb14 = @($kb14) -join ' '
+Chk 'L14b' ($kb14 -ceq 'marge/asym asym/marge marge/marge asym/asym / asym/ marge/ / / / marge/asym' -and @($wM.Keys) -notcontains 'By' -and @($wX.Keys) -notcontains 'By') "methodes par tete logique : $kb14 (lente, hswap, rapide marge+asym, rapide asym+asym, rapide asym seule, lente asym seule, lente mesure+lecteur, rapide mesure+lecteur, sans methode, inconnue, cles en texte)"
 
 # =====================================================================================================================
 # =====================================================================================================================

@@ -255,11 +255,15 @@ function Set-FkStubs {
     function script:Start-ContentMeasure($chk) {
         [void]$script:FkTrace.Add("mesure sur l image lecteur $($chk.Drive) famille $($chk.Fam)")
         # 12.11 rc7 (R16) : pentes de l asymetrie relue des deux tetes (facteur par l asymetrie), comme la fin reelle les transmet
-        $script:WriteFactorNext = @{ Drive = [string]$chk.Drive; Fam = [string]$chk.Fam; Img = [string]$chk.Img; K = @{ 0 = 1.10; 1 = 0.95 }; Src = @{ 0 = 'mesure'; 1 = 'mesure' }; Date = '14/11/2026 10:00'; Brand = ''; SRel = @{ 0 = 0.815; 1 = 0.765 } }
+        # 12.13 rc6 : methode du facteur mesure par tete (By : 'asym' par l asymetrie, 'marge' par la marge seule, '' sinon),
+        # comme la fin reelle (Complete-ContentMeasure, 276) la transmet
+        $script:WriteFactorNext = @{ Drive = [string]$chk.Drive; Fam = [string]$chk.Fam; Img = [string]$chk.Img; K = @{ 0 = 1.10; 1 = 0.95 }; Src = @{ 0 = 'mesure'; 1 = 'mesure' }; Date = '14/11/2026 10:00'; Brand = ''; SRel = @{ 0 = 0.815; 1 = 0.765 }; By = @{ 0 = 'asym'; 1 = 'asym' } }
         # 12.13 (X7) : mesure qui n a determine que la tete 1 : facteur de la tete 0 repris d elle (origine 'tete'), sans pente
         # 12.13 (X8) : disquette a faible reponse : facteur non determine (k 1 par defaut), pentes de cette disquette gardees
-        if ($script:FkNextWeak) { $script:WriteFactorNext.K = @{ 0 = 1.0; 1 = 1.0 }; $script:WriteFactorNext.Src = @{ 0 = 'defaut'; 1 = 'defaut' }; $script:WriteFactorNext.SRel = @{ 0 = 0.23; 1 = 0.26 } }
-        if ($script:FkNextOther) { $script:WriteFactorNext.K = @{ 0 = 1.86; 1 = 1.72 }; $script:WriteFactorNext.Src = @{ 0 = 'tete'; 1 = 'mesure' }; $script:WriteFactorNext.SRel = @{ 0 = $null; 1 = 0.765 } }
+        if ($script:FkNextWeak) { $script:WriteFactorNext.K = @{ 0 = 1.0; 1 = 1.0 }; $script:WriteFactorNext.Src = @{ 0 = 'defaut'; 1 = 'defaut' }; $script:WriteFactorNext.SRel = @{ 0 = 0.23; 1 = 0.26 }; $script:WriteFactorNext.By = @{ 0 = ''; 1 = '' } }
+        if ($script:FkNextOther) { $script:WriteFactorNext.K = @{ 0 = 1.86; 1 = 1.72 }; $script:WriteFactorNext.Src = @{ 0 = 'tete'; 1 = 'mesure' }; $script:WriteFactorNext.SRel = @{ 0 = $null; 1 = 0.765 }; $script:WriteFactorNext.By = @{ 0 = ''; 1 = 'asym' } }
+        # 12.13 rc6 (X9) : tete 0 mesuree par la marge seulement (sans pente), tete 1 par l asymetrie
+        if ($script:FkNextMargin) { $script:WriteFactorNext.K = @{ 0 = 1.60; 1 = 1.72 }; $script:WriteFactorNext.Src = @{ 0 = 'mesure'; 1 = 'mesure' }; $script:WriteFactorNext.SRel = @{ 0 = $null; 1 = 0.765 }; $script:WriteFactorNext.By = @{ 0 = 'marge'; 1 = 'asym' } }
         Append-Log 'bouchon : mesure sur l image terminee'
         Start-ImageWrite -NoWarmup
     }
@@ -309,7 +313,7 @@ function Set-FkCurves([bool]$own, [bool]$cross) {
     Sync-PrecompCurves
 }
 function Reset-FkState {
-    $script:Restore = $null; $script:GwProc = $null; $script:Cal = $null; $script:AfterCalib = ''; $script:LevelPostForce = $false; $script:WriteFactorNext = $null; $script:FkNextOther = $false; $script:FkNextWeak = $false
+    $script:Restore = $null; $script:GwProc = $null; $script:Cal = $null; $script:AfterCalib = ''; $script:LevelPostForce = $false; $script:WriteFactorNext = $null; $script:FkNextOther = $false; $script:FkNextWeak = $false; $script:FkNextMargin = $false
     $script:ScpStatsOk = $true; $script:ScpWeakCache = $null; $script:OpOverride = $null; $script:ContentMeasures = @(); $script:LevelBrand = ''
     $script:DriveReg = [ordered]@{}; $script:TargetDrives = @{}; $script:DriveCurves = @{}; $script:LevelShifts = @{}
     $cmbDrive.SelectedItem = 'A'
@@ -442,6 +446,8 @@ foreach ($pr in $fkRoots) {
         $rr['T1'] = Invoke-FkScenario $scA[0] $true $true $true { $script:FkNextOther = $true }
         # 12.13 (X8) : meme ecriture, mesure sur l image d une disquette a faible reponse
         $rr['W1'] = Invoke-FkScenario $scA[0] $true $true $true { $script:FkNextWeak = $true }
+        # 12.13 rc6 (X9) : meme ecriture, mesure sur l image dont la tete 0 n est determinee que par la marge
+        $rr['M1'] = Invoke-FkScenario $scA[0] $true $true $true { $script:FkNextMargin = $true }
         $rr['R1'] = Invoke-FkScenario $scR $true $true $false
         # 12.11 rc2.1 (cas G) : courbes propres de A au magasin, vue de travail vide (profil non calibre) ou portant les
         # courbes d un autre lecteur (memes valeurs, lecteur 0) ; G3 : vue accordee. Ecriture lente, mesure demandee (B3)
@@ -887,16 +893,16 @@ Chk 'X3' ($x3Bad.Count -eq 0 -and $x3Swap -and @($h1.Trace | Where-Object { $_ -
 function Get-FkGain($r) { if ($r -and $r.Rep -and $r.Rep.AsymGain) { return ('{0}/{1}' -f ([double]$r.Rep.AsymGain[0]).ToString('0.00', [Globalization.CultureInfo]::InvariantCulture), ([double]$r.Rep.AsymGain[1]).ToString('0.00', [Globalization.CultureInfo]::InvariantCulture)) }; return '-' }
 $gWant = @{ C1 = '1.63/1.53'; C2 = '1.70/1.70'; C3 = '1.70/1.70'; C4 = '1.70/1.70'; C5 = '1.70/1.70'; C6 = '1.63/1.53' }
 $x4Bad = @(foreach ($id in @($gWant.Keys | Sort-Object)) { $gv = Get-FkGain $cur[$id]; if ($gv -cne $gWant[$id] -or $cur[$id].Rep.ZoneFix -ne $true -or $cur[$id].Rep.HeadFix -ne $true -or [int]$cur[$id].Rep.ZoneHard -ne [int]$script:CalHardNsUser -or [int]$script:CalHardNsUser -le 0) { "$id : gain $gv, correction par zones $([bool]$cur[$id].Rep.ZoneFix), d une tete entiere $($cur[$id].Rep.HeadFix), borne $($cur[$id].Rep.ZoneHard)" } })
-foreach ($id in @($scA | ForEach-Object { $_.Id })) { if ($cur[$id].Rep -and ($cur[$id].Rep.ContainsKey('AsymGain') -or $cur[$id].Rep.ContainsKey('ZoneFix') -or $cur[$id].Rep.ContainsKey('ZoneHard') -or $cur[$id].Rep.ContainsKey('HeadFix') -or $cur[$id].Rep.ContainsKey('HeadSrc'))) { $x4Bad += "$id : gain ou correction (zones, tete entiere) pour le meme lecteur" } }
+foreach ($id in @($scA | ForEach-Object { $_.Id })) { if ($cur[$id].Rep -and ($cur[$id].Rep.ContainsKey('AsymGain') -or $cur[$id].Rep.ContainsKey('ZoneFix') -or $cur[$id].Rep.ContainsKey('ZoneHard') -or $cur[$id].Rep.ContainsKey('HeadFix') -or $cur[$id].Rep.ContainsKey('HeadSrc') -or $cur[$id].Rep.ContainsKey('HeadBy'))) { $x4Bad += "$id : gain ou correction (zones, tete entiere) pour le meme lecteur" } }
 $gLine = "Contrôle après écriture : asymétrie attendue (piste de données) = g × excès de précompensation / cellule, réduite selon son contenu pour une piste presque vide ; tête 0 : g = 1,63, deux fois la pente mesurée sur l'image ; tête 1 : g = 1,53, deux fois la pente mesurée sur l'image."
 $gLine4 = "Contrôle après écriture : asymétrie attendue (piste de données) = g × excès de précompensation / cellule, réduite selon son contenu pour une piste presque vide ; tête 0 : g = 1,70 par défaut, pente non mesurée ; tête 1 : g = 1,70 par défaut, pente non mesurée."
 $x4l = (@($cur['C1'].Log) -ccontains $gLine -and @($cur['C4'].Log) -ccontains $gLine4)
 $zSeg = "correction des zones écartées de l'attendu, d'après la relecture par le lecteur qui écrit"
 # 12.13 : segment de cle 'zones' selon les deux corrections ; 12.13 rc3 (case cochee par defaut) : les deux (defaut, C1),
 # tete entiere seule (case decochee, Z1), zones seules (reglage desactive, N1), aucun (reglage desactive et case
-# decochee, Y1 ; sans facteur par cylindre, B3)
-$hSeg = "correction d'une tête écartée de l'attendu si son facteur n'a pas été mesuré, d'après la relecture par le lecteur qui écrit"
-$zhSeg = "correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré, d'après la relecture par le lecteur qui écrit"
+# decochee, Y1 ; sans facteur par cylindre, B3). 12.13 rc6 : « ou seulement par la marge »
+$hSeg = "correction d'une tête écartée de l'attendu si son facteur n'a pas été mesuré ou seulement par la marge, d'après la relecture par le lecteur qui écrit"
+$zhSeg = "correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré ou seulement par la marge, d'après la relecture par le lecteur qui écrit"
 function Get-FkZoneSegs($r) { return (@($r.Plan.Segs | Where-Object { [string]$_.K -ceq 'zones' } | ForEach-Object { [string]$_.T }) -join ' | ') }
 $x4p = ((Get-FkZoneSegs $cur['C1']) -ceq $zhSeg -and (Get-FkZoneSegs $cur['Z1']) -ceq $hSeg -and (Get-FkZoneSegs $cur['Y1']) -ceq '' -and (Get-FkZoneSegs $cur['N1']) -ceq $zSeg -and @(1..6 | Where-Object { $cur["Z$_"].Rep.ZoneFix -isnot [bool] -or $cur["Z$_"].Rep.ZoneFix -or $cur["Z$_"].Rep.HeadFix -ne $true -or [int]$cur["Z$_"].Rep.ZoneHard -ne [int]$script:CalHardNsUser }).Count -eq 0 -and $cur['Y1'].Rep.ZoneFix -is [bool] -and -not $cur['Y1'].Rep.ZoneFix -and $cur['Y1'].Rep.HeadFix -is [bool] -and -not $cur['Y1'].Rep.HeadFix -and @(1..4 | Where-Object { $cur["N$_"].Rep.ZoneFix -ne $true -or $cur["N$_"].Rep.HeadFix -isnot [bool] -or $cur["N$_"].Rep.HeadFix }).Count -eq 0 -and $cur['B3'].Plan -and (Get-FkZoneSegs $cur['B3']) -ceq '')
 $cpOk = @{ Post = $true; Blocker = $null }
@@ -925,6 +931,14 @@ function Get-FkZoneAdv($r) { if ($r -and $r.Rep -and $r.Rep.ZoneAdvice) { $a = $
 $x5Want = [ordered]@{ Z1 = 'mesure/mesure mesure'; Z2 = 'defaut/defaut quickslow'; Z3 = 'defaut/defaut mode'; Z4 = 'lecteur/lecteur slow'; C1 = 'mesure/mesure mesure'; C2 = 'defaut/defaut quickslow'; C3 = 'defaut/defaut mode'; C4 = 'lecteur/lecteur slow'; N1 = 'mesure/mesure mesure'; N2 = 'defaut/defaut quickslow'; N3 = 'defaut/defaut mode'; N4 = 'lecteur/lecteur slow'; Y1 = '-' }
 $x5Bad = @(foreach ($id in @($x5Want.Keys)) { $v = Get-FkZoneAdv $cur[$id]; if ($v -cne $x5Want[$id]) { "$id : $v" } })
 foreach ($id in @($x5Want.Keys)) { $hs = $cur[$id].Rep.HeadSrc; $hv = $(if ($null -ne $hs) { "$($hs[0])/$($hs[1])" } else { '-' }); if ($hv -cne ([string]$x5Want[$id]).Split(' ')[0]) { $x5Bad += "$id : origine par tete $hv" } }
+# 12.13 rc6 : methode du facteur mesure par tete (Rep.HeadBy, KBy de Get-TargetZoneAdvice) : 'asym' pour C1, Z1, N1 (mesure
+# sur l image par l asymetrie), vide pour une autre origine, aucune sans conseil (Y1), toujours egale a ZoneAdvice.KBy
+$x5By = [ordered]@{ Z1 = 'asym/asym'; Z2 = '/'; Z3 = '/'; Z4 = '/'; C1 = 'asym/asym'; C2 = '/'; C3 = '/'; C4 = '/'; N1 = 'asym/asym'; N2 = '/'; N3 = '/'; N4 = '/'; Y1 = '-' }
+foreach ($id in @($x5By.Keys)) {
+    $hb = $cur[$id].Rep.HeadBy; $bv = $(if ($null -ne $hb) { "$($hb[0])/$($hb[1])" } else { '-' })
+    $ab = $(if ($cur[$id].Rep.ZoneAdvice -and $null -ne $cur[$id].Rep.ZoneAdvice.KBy) { "$($cur[$id].Rep.ZoneAdvice.KBy[0])/$($cur[$id].Rep.ZoneAdvice.KBy[1])" } else { '-' })
+    if ($bv -cne $x5By[$id] -or $ab -cne $bv) { $x5Bad += "$id : methode par tete $bv (conseil $ab)" }
+}
 foreach ($id in @($scA | ForEach-Object { $_.Id })) { if ($cur[$id].Rep -and $cur[$id].Rep.ContainsKey('ZoneAdvice')) { $x5Bad += "$id : conseil des zones pour le meme lecteur" } }
 # X7 (12.13) : facteur d une tete repris de l autre tete de la meme disquette (origine 'tete', Get-ContentOtherHead) : ligne
 # de l ecriture pour le lecteur cible, origine par tete memorisee (ni 'mesure', ni memoire de la marque : la correction
@@ -939,7 +953,17 @@ $w1 = $cur['W1']
 $w1Src = $(if ($w1.Rep -and $w1.Rep.HeadSrc) { "$($w1.Rep.HeadSrc[0])/$($w1.Rep.HeadSrc[1])" } else { '-' })
 $w1Line = "Contrôle après écriture : asymétrie attendue (piste de données) = g × excès de précompensation / cellule, réduite selon son contenu pour une piste presque vide ; tête 0 : g = 0,46, deux fois la pente mesurée sur l'image ; tête 1 : g = 0,52, deux fois la pente mesurée sur l'image."
 Chk 'X8' ((Get-FkGain $w1) -ceq '0.46/0.52' -and $w1Src -ceq 'defaut/defaut' -and @($w1.Log) -ccontains $w1Line -and (Get-FkGain $cur['C4']) -ceq '1.70/1.70' -and @($w1.Trace | Where-Object { $_ -like 'ERREUR*' }).Count -eq 0) "facteur non determine, pentes de la disquette 0,23 et 0,26 : gain $(Get-FkGain $w1) (origine $w1Src), ligne du journal $(@($w1.Log) -ccontains $w1Line) ; sans mesure (C4) : repli $(Get-FkGain $cur['C4'])"
-Chk 'X5' ($x5Bad.Count -eq 0) "origine du facteur par tete relue (Rep.ZoneAdvice, Rep.HeadSrc) et consigne (vraie Start-ImageWrite) : $(@($x5Want.Keys | ForEach-Object { "$_ $(Get-FkZoneAdv $cur[$_])" }) -join ' ; ') ; ecarts : $(Get-List $x5Bad)"
+# X9 (12.13 rc6) : tete 0 dont le facteur n a ete mesure que par la marge (methode 'marge' transmise par WriteFactorNext,
+# vraie Get-WriteFactorPlan puis vraie Get-TargetZoneAdvice) : origine 'mesure' et methode 'marge' memorisees pour elle
+# (Rep.HeadSrc, Rep.HeadBy : la correction d une tete entiere lui reste possible, Get-WriteHeadZones), 'asym' pour la tete 1 ;
+# correction d une tete entiere demandee ; gain de la tete 0 : repli de 1,70 (aucune pente transmise pour elle, comme
+# Complete-ContentMeasure quand la pente de cette tete n est pas gardee), celui de la tete 1 d apres sa pente
+$m1 = $cur['M1']
+$m1Src = $(if ($m1.Rep -and $m1.Rep.HeadSrc) { "$($m1.Rep.HeadSrc[0])/$($m1.Rep.HeadSrc[1])" } else { '-' })
+$m1By = $(if ($m1.Rep -and $m1.Rep.HeadBy) { "$($m1.Rep.HeadBy[0])/$($m1.Rep.HeadBy[1])" } else { '-' })
+$m1Ab = $(if ($m1.Rep -and $m1.Rep.ZoneAdvice -and $m1.Rep.ZoneAdvice.KBy) { "$($m1.Rep.ZoneAdvice.KBy[0])/$($m1.Rep.ZoneAdvice.KBy[1])" } else { '-' })
+Chk 'X9' ($m1Src -ceq 'mesure/mesure' -and $m1By -ceq 'marge/asym' -and $m1Ab -ceq 'marge/asym' -and $m1.Rep.HeadFix -eq $true -and (Get-FkGain $m1) -ceq '1.70/1.53' -and @($m1.Trace | Where-Object { $_ -like 'ERREUR*' }).Count -eq 0) "tete 0 mesuree par la marge seulement, tete 1 par l asymetrie : origine par tete $m1Src, methode $m1By (conseil $m1Ab), correction d une tete entiere $($m1.Rep.HeadFix), gain $(Get-FkGain $m1)"
+Chk 'X5' ($x5Bad.Count -eq 0) "origine du facteur par tete relue (Rep.ZoneAdvice, Rep.HeadSrc, rc6 : Rep.HeadBy) et consigne (vraie Start-ImageWrite) : $(@($x5Want.Keys | ForEach-Object { "$_ $(Get-FkZoneAdv $cur[$_])" }) -join ' ; ') ; ecarts : $(Get-List $x5Bad)"
 # X6 (12.12 rc12, demande de l utilisateur du 30/11/2026) : mesure de l onglet Qualite par le lecteur A, jugee pour son
 # lecteur cible 0 (vraie Get-TargetMeasurePlan) : exces et gain de chaque tete = ceux qu une vraie ecriture lente pour le
 # lecteur cible, sans mesure de la disquette, memorise avec son controle (Rep.AsymExcess, Rep.AsymGain) : facteur de marque

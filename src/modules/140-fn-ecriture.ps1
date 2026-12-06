@@ -274,7 +274,8 @@ function Get-WriteHeadFixPlan([bool]$xfer, $cp, [int]$passes) {
     # 170) : @{ On ; Asked }. Asked : reglage targetHeadFix (page « Parametres », actif par defaut). On : memes conditions
     # que la correction par zones (Get-WriteZonePlan) : ecriture pour un lecteur cible avec le facteur par cylindre,
     # controle de toutes les pistes applique, 2 passes de reecriture au moins (une correction reprise doit pouvoir etre
-    # reecrite avec la courbe d origine). Le facteur non mesure d une tete et son ecart se decident au controle.
+    # reecrite avec la courbe d origine). Le facteur non mesure d une tete (rc6 : ou mesure par la marge seulement) et son
+    # ecart se decident au controle.
     # Start-ImageWrite (Rep.HeadFix) et la ligne « Ce qui va se passer » (Get-WritePlan, 145) la lisent
     $r = @{ On = $false; Asked = [bool](Get-Setting 'targetHeadFix') }
     if ($r.Asked -and $xfer -and $cp -and [bool]$cp.Post -and -not $cp.Blocker -and $passes -ge 2) { $r.On = $true }
@@ -574,9 +575,12 @@ function Start-ImageWrite([switch]$NoWarmup) {
             # 12.13 : correction d une tete entiere (Get-WriteHeadFixPlan ; Find-WriteZones, 170) : origine du facteur de la
             # disquette par tete relue (Rep.HeadSrc : KSrc de Get-TargetZoneAdvice) ; origine inconnue (erreur ici) : aucune
             # correction d une tete entiere (Get-WriteHeadZones)
+            # 12.13 rc6 : methode du facteur mesure par tete relue (Rep.HeadBy : KBy de Get-TargetZoneAdvice ; 'marge' : la
+            # correction d une tete entiere est possible aussi pour une tete d origine 'mesure')
             $script:Rep.HeadFix = [bool](Get-WriteHeadFixPlan $true $cp ([int]$numWRepair.Value)).On
             if ($script:Rep.ZoneFix -or $script:Rep.HeadFix) { try { $script:Rep.ZoneAdvice = Get-TargetZoneAdvice $wf ([bool]$slow) $userTs ([string]$txtWFile.Text) } catch { $script:Rep.ZoneAdvice = $null } }
             $script:Rep.HeadSrc = $(if ($script:Rep.ZoneAdvice) { $script:Rep.ZoneAdvice.KSrc } else { $null })
+            $script:Rep.HeadBy = $(if ($script:Rep.ZoneAdvice) { $script:Rep.ZoneAdvice.KBy } else { $null })
         }
         if ($script:ImageUnstable) { $script:Rep.Ignore = $script:ImageUnstable }
         $script:Rep.SrcWeak = $script:ImageSrcWeak; $script:Rep.NoJudge = $script:ImageNoJudge; $script:Rep.SrcOver = $script:ImageSrcOver
@@ -1303,7 +1307,11 @@ function Get-WriteFactorPlan([string]$img, [string]$fmt, [bool]$slow, $next = $n
     $hard = [int]$script:CalHardNsUser; if ($hard -le 0) { $hard = [int]$script:CalHardNs }
     $fMax = [double]$script:ContentFMax
     $r = @{ Apply = $false; Why = ''; F0 = 1.0; F1 = 1.0; FMean = 1.0; K = @{ 0 = 1.0; 1 = 1.0 }; Src = @{ 0 = 'defaut'; 1 = 'defaut' }
-            Hard = $hard; Fam = ''; Line = ''; Lines = @(); Target = ''; Curves = @(); Own = @(); SrcText = @{}; Hint = ''; SRel = @{ 0 = $null; 1 = $null }; Next = '' }
+            Hard = $hard; Fam = ''; Line = ''; Lines = @(); Target = ''; Curves = @(); Own = @(); SrcText = @{}; Hint = ''; SRel = @{ 0 = $null; 1 = $null }; Next = ''
+            By = @{ 0 = ''; 1 = '' } }
+    # 12.13 rc6 : By, par tete, methode du facteur mesure sur cette disquette par la mesure qui precede ($next.By, 276) :
+    # 'asym', 'marge' (facteur d origine 'mesure' seulement), '' sinon (autre tete, marque, defaut, mesure sans By).
+    # Correction d une tete entiere au controle d une ecriture pour un lecteur cible (Get-TargetZoneAdvice, Rep.HeadBy)
     # 12.11 rc7 (R16) : SRel, par tete, pente de l asymetrie relue (x 2/cellule) de la mesure dont le facteur est applique,
     # quand ce facteur vient de l asymetrie : mesure sur cette disquette ($next.SRel, 276) ou memoire de la marque
     # (Get-DriveK, SRel) ; $null sinon (facteur par defaut, par la marge, mesure d avant la rc6). Gain de l asymetrie
@@ -1377,9 +1385,10 @@ function Get-WriteFactorPlan([string]$img, [string]$fmt, [bool]$slow, $next = $n
                 $k = [double]$kv; $sv = $null
                 if ($next.Src) { $sv = $next.Src[$h]; if ($null -eq $sv) { $sv = $next.Src["$h"] } }
                 $src = if ($sv) { [string]$sv } else { 'mesure' }
+                if ($src -ceq 'mesure' -and $next.By) { $bv = $next.By[$h]; if ($null -eq $bv) { $bv = $next.By["$h"] }; if (@('asym', 'marge') -ccontains [string]$bv) { $r.By[$h] = [string]$bv } }
             }
         }
-        if ($null -eq $k -or [double]::IsNaN($k) -or [double]::IsInfinity($k)) { $dr = Get-DriveK $drive $fam $h $brand; $k = [double]$dr.K; $src = [string]$dr.Src }
+        if ($null -eq $k -or [double]::IsNaN($k) -or [double]::IsInfinity($k)) { $dr = Get-DriveK $drive $fam $h $brand; $k = [double]$dr.K; $src = [string]$dr.Src; $r.By[$h] = '' }
         $sr = $null
         # 12.13 : pente mesuree sur cette disquette par la mesure qui precede, quelle que soit l origine du facteur (elle
         # peut etre gardee sans le determiner : disquette a faible reponse, Test-ContentAsymGainSlope, 274) ; sinon, facteur

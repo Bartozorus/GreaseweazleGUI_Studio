@@ -18,6 +18,8 @@ $Wt = Get-TestRoot $Wt
 #  K5 a K7  (12.13) tete non mesuree alors que l autre l est sur la meme disquette : rapport habituel entre les tetes du
 #           lecteur (Get-DriveHeadRatio), facteur repris de l autre tete (Get-ContentOtherHead), texte du journal.
 #  K8       (12.13) pente d une disquette a faible reponse gardee pour le gain du controle (Test-ContentAsymGainSlope).
+#  B1       (12.13 rc6) methode du facteur mesure par tete transmise a l ecriture qui suit (WriteFactorNext.By) : texte de
+#           Complete-ContentMeasure seulement (la fonction n est executee que par le banc GUI).
 #  G1 a G4  (12.13 rc2) gain structurel de l asymetrie d un tour (ScpRev.Gs de ScpStats.Analyze) sur des suites
 #           periodiques aux voisins comptes a la main (donnees, piste presque vide, marqueur de 5 cellules), non mesure
 #           sous 30 intervalles de 3 ou de 4 cellules, voisin hors classe ; moyenne des tours (Get-TrackMetrics) ;
@@ -456,6 +458,17 @@ $z016 = [System.IO.File]::ReadAllText((Join-Path $mods '016-i18n-mesure-129.ps1'
 $zKeys = @("`$script:I18n['{0}Optimums par zone (cylindres : k ± incertitude) : {1}.'] = '{0}Optimum per zone (cylinders: k ± uncertainty): {1}.'", "`$script:I18n['non déterminé'] = 'not determined'", "`$script:I18n['non déterminé (± {0})'] = 'not determined (± {0})'")
 $zMiss = @($zKeys | Where-Object { $z016.IndexOf($_, [System.StringComparison]::Ordinal) -lt 0 })
 Chk 'Z2' ($zMiss.Count -eq 0 -and $z276.Contains("(T '{0}Optimums par zone (cylindres : k ± incertitude) : {1}.') -f `"`$pre`", ((@(`$fit.Zones) | ForEach-Object { Get-ContentZoneText `$_ }) -join (T ' ; '))") -and -not $z276.Contains('(cylindres : k) :')) "journal de la mesure : zones rendues par Get-ContentZoneText, ancienne ligne retiree ; entrees anglaises absentes : $($zMiss.Count)"
+# B1 (12.13 rc6) : methode du facteur mesure de chaque tete transmise a l ecriture qui suit (WriteFactorNext.By, lue par
+# Get-WriteFactorPlan, 140) : 'asym' quand l asymetrie determine le facteur, 'marge' quand la marge seule le mesure, ''
+# pour une autre origine (facteur repris de l autre tete, de la marque, k = 1). Texte de Complete-ContentMeasure (276) :
+# executee par le banc GUI seulement ; Get-ContentAsymChoice, qui decide la methode, est couverte par C1 a C4
+$b1 = [ordered]@{
+    'methodes vides au depart' = $z276.Contains("    `$by = @{ 0 = ''; 1 = '' }")
+    'facteur mesure : asym ou marge selon l asymetrie' = $z276.Contains("if ([string]`$ap.Src -ceq 'mesure') { `$by[`$h] = `$(if (`$aDet) { 'asym' } else { 'marge' }) }")
+    'asymetrie seule : asym' = $z276.Contains("`$src[`$h] = 'mesure'; `$sRel[`$h] = [double]`$af.SRel; `$by[`$h] = 'asym'")
+    'transmise avec le facteur' = $z276.Contains("By = @{ 0 = [string]`$by[0]; 1 = [string]`$by[1] } }")
+}
+Chk 'B1' (@($b1.Keys | Where-Object { -not $b1[$_] }).Count -eq 0) "texte de Complete-ContentMeasure : $(@($b1.Keys) -join ' ; ') ; absents : $(@($b1.Keys | Where-Object { -not $b1[$_] }) -join ', ')"
 
 $nk = if ($script:Fail) { ' ; NON CONFORMES : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-contenu-asymetrie : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

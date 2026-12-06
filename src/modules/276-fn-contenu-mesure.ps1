@@ -729,6 +729,11 @@ function Complete-ContentMeasure($cal) {
     # 12.11 rc7 (R16) : pente de l asymetrie relue de chaque tete dont le facteur applique vient de l asymetrie ($null sinon),
     # transmise a l ecriture qui suit (WriteFactorNext.SRel : gain de l asymetrie attendue du controle, Get-WriteFactorPlan)
     $sRel = @{ 0 = $null; 1 = $null }
+    # 12.13 rc6 : methode du facteur mesure sur cette disquette, par tete : 'asym' (asymetrie determinee), 'marge' (la marge
+    # decide : etats mesure, haute, basse), '' (facteur non mesure sur cette tete : autre tete, marque, defaut). Transmise
+    # a l ecriture qui suit (WriteFactorNext.By) : une tete mesuree par la marge seulement peut recevoir la correction d une
+    # tete entiere au controle (Get-WriteHeadZones, 170)
+    $by = @{ 0 = ''; 1 = '' }
     $kMax = if ([double]$script:ContentKMax -gt 0) { [double]$script:ContentKMax } else { 2.0 }
     # 12.13 : tete dont cette mesure ne determine pas le facteur alors que l autre tete de la meme disquette est mesuree :
     # facteur repris de l autre tete (Get-ContentOtherHead, 274 : x rapport habituel entre les tetes du lecteur) a la
@@ -769,6 +774,7 @@ function Complete-ContentMeasure($cal) {
             $ap = @{ K = [double]$ch.K; Src = [string]$ch.Src }
             if ($oth.ContainsKey($h)) { $ap = @{ K = [double]$oth[$h].K; Src = 'tete' } }   # 12.13 : repris de l autre tete
             $kk[$h] = [double]$ap.K; $src[$h] = [string]$ap.Src
+            if ([string]$ap.Src -ceq 'mesure') { $by[$h] = $(if ($aDet) { 'asym' } else { 'marge' }) }
             Append-Log ((T '{0}Facteur mesuré : k = {1} ± {2} (courbure commune en ns {3} /ns, t = {4} ; écart entre zones χ²/ddl {5} ; {6} cylindres, {7} pistes dont {8} pondérées ; écart-type résiduel {9} ns).') -f "$pre", (Format-ContentNum $fit.K '0.00'), (Format-ContentNum $fit.SeK '0.00'), (Format-ContentNum $fit.Q '0.0000'), (Format-ContentNum $fit.TQ '0.0'), (Format-ContentNum $fit.Chi2Ddl '0.0'), "$($fit.NCyl)", "$($fit.N)", "$($fit.NPond)", (Format-ContentNum $fit.S '0.0'))
             if (@($fit.Zones).Count -gt 0) { Append-Log ((T '{0}Optimums par zone (cylindres : k ± incertitude) : {1}.') -f "$pre", ((@($fit.Zones) | ForEach-Object { Get-ContentZoneText $_ }) -join (T ' ; '))) }
             $kAp = Format-UiNum ([double]$ap.K) '0.00'
@@ -821,7 +827,7 @@ function Complete-ContentMeasure($cal) {
                          S = [double]$fit.S; NCyl = [int]$fit.NCyl; N = [int]$fit.N; KApplied = [double]$ap.K; Src = [string]$ap.Src; LowTxt = $lowTxt; Zones = @($fit.Zones) } + $asF)
         } elseif ($aDet) {
             # 12.11 rc6 (R15) : marge non mesuree, asymetrie determinee : elle est appliquee et memorisee
-            $kk[$h] = [double]$ch.K; $src[$h] = 'mesure'; $sRel[$h] = [double]$af.SRel
+            $kk[$h] = [double]$ch.K; $src[$h] = 'mesure'; $sRel[$h] = [double]$af.SRel; $by[$h] = 'asym'
             $why = if (-not $hc.Ok -and [string]$hc.Why -eq 'peu') { (T 'trop peu de pistes exploitables ({0} cylindres)') -f "$($hc.NCyl)" } else { (T 'ajustement impossible') }
             Append-Log ((T '{0}Facteur par la marge non mesuré ({1}).') -f "$pre", "$why")
             Append-Log (Get-ContentAppliedAsymText $pre $ch ([double]::NaN))
@@ -873,7 +879,8 @@ function Complete-ContentMeasure($cal) {
     if ($script:AfterCalib -ne 'write') { $script:WriteFactorNext = $null; return }
     $script:AfterCalib = ''
     $script:WriteFactorNext = @{ Drive = $drive; Fam = $fam; Img = [string]$cal.Image; K = @{ 0 = [double]$kk[0]; 1 = [double]$kk[1] }
-                                 Src = @{ 0 = [string]$src[0]; 1 = [string]$src[1] }; Date = $date; Brand = $brand; SRel = $sRel }
+                                 Src = @{ 0 = [string]$src[0]; 1 = [string]$src[1] }; Date = $date; Brand = $brand; SRel = $sRel
+                                 By = @{ 0 = [string]$by[0]; 1 = [string]$by[1] } }
     # 12.11 rc6 (R15) : « avec le facteur mesuré » seulement quand les deux tetes ecrivent un facteur mesure sur cette
     # disquette ; sinon le facteur de chaque tete (resume de la barre)
     if ([string]$src[0] -eq 'mesure' -and [string]$src[1] -eq 'mesure') { Append-Log ((T "Mesure de la disquette sur l'image terminée en {0} : écriture de l'image avec le facteur mesuré.") -f "$durTxt") }
