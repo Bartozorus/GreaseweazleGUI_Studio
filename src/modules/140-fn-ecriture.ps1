@@ -1714,8 +1714,8 @@ function Get-TargetTransferSpec([string]$dSpec, [string]$spSpec, [string]$xSpec,
     # ecrite est la moyenne de la part en rapport et de la part en ns : X + (k - 1) x (X + Sp) / 2 pour D = k x Sp.
     # La part en ns ne s ecarte jamais de X plus que la part en rapport (hausse : au plus X + max(0, D - Sp) ; baisse :
     # au moins X + min(0, D - Sp)) : avec X <= Sp, la regle reste le rapport seul. D = Sp donne toujours X. Mixed :
-    # cylindres ou les deux parts different (remplace Capped). 12.13 rc4 : une hausse est ensuite reportee pour moitie a
-    # sa mediane (plus bas)
+    # cylindres ou les deux parts different (remplace Capped). 12.13 rc4, rc5 : une hausse est ensuite reportee en partie
+    # a sa mediane (plus bas ; rc4 : moitie, rc5 : deux tiers)
     $last = 0
     foreach ($s in @($dSpec, $spSpec, $xSpec)) {
         foreach ($m in [regex]::Matches([string]$s, '(\d+)\s*=\s*(\d+)')) { if ([int]$m.Groups[1].Value -gt $last) { $last = [int]$m.Groups[1].Value } }
@@ -1771,7 +1771,8 @@ function Get-TargetTransferSpec([string]$dSpec, [string]$spSpec, [string]$xSpec,
     # hausse de la regle unique suit la courbe (k - 1) x (X + Sp) / 2 et grandit avec elle ; relue par le lecteur cible,
     # la courbe ecrite etait en dents de scie (trop basse au debut de chaque segment de la courbe croisee, trop haute a sa
     # fin, 0,045 d asymetrie sur la tete 1), au bon niveau median. La hausse h(c) = w(c) - X(c) des cylindres ou elle est
-    # positive est desormais reportee pour moitie telle quelle et pour moitie a sa mediane : X(c) + (h(c) + mediane) / 2.
+    # positive est desormais reportee pour une part XferShapeShare telle quelle et pour le reste a sa mediane :
+    # X(c) + mediane + XferShapeShare x (h(c) - mediane) (rc4 : la moitie ; rc5 : un tiers, d apres l essai de la rc4, 040).
     # Seulement quand D est la courbe propre du lecteur qui ecrit multipliee par un seul facteur k > 1 ($dBase = Sp a
     # chaque cylindre, $dF > 1 : mesure sur l image, facteur de marque, facteur repris de l autre tete), le cas de ces
     # essais : la hausse y est positive partout ou X l est. Un D de forme libre (test rapide, mesure complete) peut passer
@@ -1783,10 +1784,12 @@ function Get-TargetTransferSpec([string]$dSpec, [string]$spSpec, [string]$xSpec,
     # pas de niveau constant la ou le lecteur cible ne demande presque rien, continuite quand X tend vers 0) ; pas de
     # baisse sous min(regle unique, D) (12.11, revue B1 : jamais sous D la ou X > Sp ; avec X <= Sp, aucune baisse : la
     # mediane des hausses bouge a peine). Hors garde-fous, meme mediane que la regle unique : les recalages appris
-    # restent valables (TargetRule inchange). Rejouee sur la relecture, ecart-type de l asymetrie relue 0,018 -> 0,009
-    # (tete 1) et -> 0,011 (tete 0), fin de la tete 1 +0,030 -> +0,004. Baisse (w < X) et D = Sp inchanges. Half :
+    # restent valables (TargetRule inchange). rc4 (moitie) rejouee sur la relecture : ecart-type de l asymetrie relue
+    # 0,018 -> 0,009 (tete 1) et -> 0,011 (tete 0) ; essayee le 06/12/2026 : tete 0 au niveau de l ecriture du lecteur
+    # cible lui-meme, fin de la tete 1 encore +0,019 ; rc5 (un tiers, 040) rejouee : vers +0,010. Baisse (w < X) et
+    # D = Sp inchanges. Half :
     # cylindres en hausse ; HalfNs : la mediane ; HalfHeld : cylindres tenus par un garde-fou
-    $hN = [int]$script:XferHalfCyls
+    $hN = [int]$script:XferHalfCyls; $sh = [double]$script:XferShapeShare
     $hs = New-Object System.Collections.Generic.List[double]
     if ($baseSp -and $dF -gt 1) { for ($c = 0; $c -lt $hN; $c++) { $q = [math]::Min($c, $n - 1); $hq = $wA[$q] - $xA[$q]; if ($hq -gt 1e-9) { $hs.Add($hq) } } }
     $half = New-Object System.Collections.Generic.List[int]; $held = New-Object System.Collections.Generic.List[int]
@@ -1795,7 +1798,7 @@ function Get-TargetTransferSpec([string]$dSpec, [string]$spSpec, [string]$xSpec,
         for ($c = 0; $c -lt $n; $c++) {
             $hq = $wA[$c] - $xA[$c]
             if (-not ($hq -gt 1e-9)) { continue }
-            $wn = $xA[$c] + ($hq + $hm) / 2
+            $wn = $xA[$c] + $hm + $sh * ($hq - $hm)
             $hi = $wA[$c] + [double]$script:XferHalfXShare * $xA[$c]; $lo = [math]::Min($wA[$c], $deA[$c])
             if ($wn -gt $hi) { $wn = $hi; $held.Add($c) } elseif ($wn -lt $lo) { $wn = $lo; $held.Add($c) }
             $wA[$c] = $wn; $half.Add($c)
@@ -1840,10 +1843,10 @@ function Get-TargetTransferSummary($t) {
     if (@($t.Pooled).Count) { $u += (T 'c{0} sous {1} ns : facteur moyen de la disquette repris ({2})') -f (Format-CylList ([int[]]@($t.Pooled))), $mn, (Format-UiNum $t.PoolF '0.00') }
     if (@($t.Added).Count) { $u += (T 'c{0} sous {1} ns : écart reporté en ns') -f (Format-CylList ([int[]]@($t.Added))), $mn }
     # 12.12 (rc5) : cylindres ou l ecart de la disquette a la courbe propre est reporte par la regle unique (Mixed)
-    # 12.13 rc4 : cylindres de la hausse reportee pour moitie a sa mediane (Half) ; Mixed : les autres cylindres
+    # 12.13 rc4, rc5 : cylindres de la hausse reportee en partie a sa mediane (Half) ; Mixed : les autres cylindres
     $mx = [int[]]@(@($t.Mixed) | Where-Object { @($t.Half) -notcontains $_ })
     if ($mx.Count) { $u += (T 'c{0} : écart de la disquette à la courbe du lecteur reporté pour moitié en proportion, pour moitié en ns') -f (Format-CylList $mx) }
-    if (@($t.Half).Count) { $u += (T 'c{0} : hausse demandée par la disquette reportée pour moitié selon le cylindre, pour moitié au même niveau sur ces cylindres') -f (Format-CylList ([int[]]@($t.Half))) }
+    if (@($t.Half).Count) { $u += (T 'c{0} : hausse demandée par la disquette reportée pour un tiers selon le cylindre, pour deux tiers au même niveau sur ces cylindres') -f (Format-CylList ([int[]]@($t.Half))) }
     if (@($t.HalfHeld).Count) { $u += (T 'c{0} : report au même niveau limité sur ces cylindres (courbe croisée faible, proche de celle du lecteur qui écrit ou en dessous)') -f (Format-CylList ([int[]]@($t.HalfHeld))) }
     $tail = if ($u.Count) { ' (' + ($u -join ', ') + ')' } else { '' }
     if ($v.Count -eq 0) { $s.Text = ((T 'aucun cylindre où le besoin propre atteint {0} ns') -f $mn) + $tail; return $s }

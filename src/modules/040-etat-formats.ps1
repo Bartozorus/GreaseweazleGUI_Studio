@@ -336,7 +336,7 @@ $script:TargetRecalMaxGapNs = 20
 # 140 ; '2' : regle unique, moyenne de la part en rapport et de la part en ns). Un recalage ne vaut que pour la regle
 # sous laquelle il a ete appris : blocs write.targetRecal2 et write.lastTargetWrite2 de la configuration (172, 120) ;
 # les blocs write.targetRecal et write.lastTargetWrite d une version anterieure sont convertis au chargement.
-# 12.13 rc4 : la hausse au-dessus de X est reportee pour moitie a sa mediane quand D est la courbe propre multipliee
+# 12.13 rc4, rc5 : la hausse au-dessus de X est reportee en partie a sa mediane quand D est la courbe propre multipliee
 # par un facteur k > 1 (140) ; hors garde-fous (XferHalfXShare, plancher min(regle unique, D)), cette mediane, donc le
 # niveau sur lequel un recalage se regle, ne change pas : regle '2' gardee, recalages appris repris
 $script:TargetRule = '2'
@@ -517,11 +517,17 @@ $script:ContentFMax = 4.0
 # partir duquel le facteur par cylindre de la calibration croisee (X/Sp) s applique a la courbe de cette disquette ; en
 # dessous, l ecart de la disquette (D - Sp) est reporte en ns (un rapport y multiplierait le bruit de mesure)
 $script:XferMinNs = 10
-# 12.13 rc4 : hausse au-dessus de X reportee pour moitie a sa mediane (Get-TargetTransferSpec, 140) : mediane prise sur
+# 12.13 rc4 : hausse au-dessus de X reportee en partie a sa mediane (Get-TargetTransferSpec, 140) : mediane prise sur
 # les cylindres 0 a XferHalfCyls - 1 (ceux d une disquette DD, comme Get-TargetRuleShift, 172) ; ajout de ce report au
-# plus XferHalfXShare x X (0,37 x X au plus sur les courbes de l essai du 05/12/2026 : marge d environ un tiers)
+# plus XferHalfXShare x X (sur les courbes reelles de cette disquette : 0,37 x X au plus avec la moitie, 0,49 avec un
+# tiers ; s il tient, la courbe y reste entre celle de la rc4 et celle de la rc5)
 $script:XferHalfCyls = 80
 $script:XferHalfXShare = 0.5
+# 12.13 rc5 : part de la hausse qui suit le cylindre (le reste a sa mediane). rc4 : la moitie. Essai de la rc4 (06/12/2026,
+# hors depot : deux ecritures pour le lecteur cible de la meme image sur la meme disquette, relues par lui, comparees a
+# l ecriture de la rc3 et a celle du lecteur cible lui-meme) : gain croise mesure 2,25 (tete 0) et 1,69 (tete 1) ;
+# meilleure part 0,54 pour la tete 0, 0 a 0,2 pour la tete 1 ; pour les deux, le meilleur compromis est vers un tiers
+$script:XferShapeShare = 1.0 / 3
 # 12.11 rc6 (R15) : facteur de la disquette par l asymetrie relue (Get-ContentAsymFit, 274) : moindres carres sans
 # constante A = s.w + g.V(c), k = -g/s, sur les relectures de la mesure sur l image. « Determine » si : au moins
 # ContentAsymMinCyl cylindres a 2 niveaux lisibles ; s > 0 et s x cellule / 2 dans [ContentAsymSRelMin ; ContentAsymSRelMax]

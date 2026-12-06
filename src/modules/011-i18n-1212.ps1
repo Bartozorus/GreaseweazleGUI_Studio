@@ -421,9 +421,9 @@ $script:I18n['Cliquez pour changer : page « Lecteurs ».'] = 'Click to change: 
 # Memes regles que ci-dessus. Les modules 010 a 019 etant tous pris, les textes de la 12.13 suivent ceux de la 12.12 dans
 # ce module (les tests chargent les modules 01*-i18n*). Une section par lot.
 
-# Courbe pour un lecteur cible : hausse reportee pour moitie a sa mediane, cylindres tenus par un garde-fou (rc4 ;
+# Courbe pour un lecteur cible : hausse reportee en partie a sa mediane, cylindres tenus par un garde-fou (rc4, rc5 ;
 # 140 : Get-TargetTransferSummary)
-$script:I18n['c{0} : hausse demandée par la disquette reportée pour moitié selon le cylindre, pour moitié au même niveau sur ces cylindres'] = 'c{0}: increase required by the disk carried over half varying with the cylinder, half at the same level on these cylinders'
+$script:I18n['c{0} : hausse demandée par la disquette reportée pour un tiers selon le cylindre, pour deux tiers au même niveau sur ces cylindres'] = 'c{0}: increase required by the disk carried over one third varying with the cylinder, two thirds at the same level on these cylinders'
 $script:I18n['c{0} : report au même niveau limité sur ces cylindres (courbe croisée faible, proche de celle du lecteur qui écrit ou en dessous)'] = 'c{0}: same-level carry-over limited on these cylinders (cross curve low, close to the writing drive curve or below it)'
 
 # Correction d une tete entiere d une ecriture pour un lecteur cible (170 : Get-WriteHeadZones, Complete-WriteHeadZone,

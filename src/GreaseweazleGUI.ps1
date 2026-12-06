@@ -32,7 +32,7 @@ $script:Version = '12.13'
 # exporte, rapport de restauration, export « Qualite & alignement ») ; $script:Version reste celle des donnees, des
 # calibrations, de la configuration et du controle du workflow de publication. Version publiee : egale a
 # $script:Version ; preversion : suivie de « rcN »
-$script:VersionLabel = '12.13 rc4'
+$script:VersionLabel = '12.13 rc5'
 # Version du calcul de calibration (motif de test, mesure du decalage, ajustement de la courbe, verification), enregistree
 # avec chaque courbe : a changer seulement quand ce calcul change. Une courbe faite avec ce calcul est reprise par les
 # versions suivantes de l application ; une courbe d un autre calcul n est reprise que si l utilisateur la conserve.
@@ -2567,9 +2567,9 @@ $script:I18n['Cliquez pour changer : page « Lecteurs ».'] = 'Click to change: 
 # Memes regles que ci-dessus. Les modules 010 a 019 etant tous pris, les textes de la 12.13 suivent ceux de la 12.12 dans
 # ce module (les tests chargent les modules 01*-i18n*). Une section par lot.
 
-# Courbe pour un lecteur cible : hausse reportee pour moitie a sa mediane, cylindres tenus par un garde-fou (rc4 ;
+# Courbe pour un lecteur cible : hausse reportee en partie a sa mediane, cylindres tenus par un garde-fou (rc4, rc5 ;
 # 140 : Get-TargetTransferSummary)
-$script:I18n['c{0} : hausse demandée par la disquette reportée pour moitié selon le cylindre, pour moitié au même niveau sur ces cylindres'] = 'c{0}: increase required by the disk carried over half varying with the cylinder, half at the same level on these cylinders'
+$script:I18n['c{0} : hausse demandée par la disquette reportée pour un tiers selon le cylindre, pour deux tiers au même niveau sur ces cylindres'] = 'c{0}: increase required by the disk carried over one third varying with the cylinder, two thirds at the same level on these cylinders'
 $script:I18n['c{0} : report au même niveau limité sur ces cylindres (courbe croisée faible, proche de celle du lecteur qui écrit ou en dessous)'] = 'c{0}: same-level carry-over limited on these cylinders (cross curve low, close to the writing drive curve or below it)'
 
 # Correction d une tete entiere d une ecriture pour un lecteur cible (170 : Get-WriteHeadZones, Complete-WriteHeadZone,
@@ -5027,7 +5027,7 @@ $script:TargetRecalMaxGapNs = 20
 # 140 ; '2' : regle unique, moyenne de la part en rapport et de la part en ns). Un recalage ne vaut que pour la regle
 # sous laquelle il a ete appris : blocs write.targetRecal2 et write.lastTargetWrite2 de la configuration (172, 120) ;
 # les blocs write.targetRecal et write.lastTargetWrite d une version anterieure sont convertis au chargement.
-# 12.13 rc4 : la hausse au-dessus de X est reportee pour moitie a sa mediane quand D est la courbe propre multipliee
+# 12.13 rc4, rc5 : la hausse au-dessus de X est reportee en partie a sa mediane quand D est la courbe propre multipliee
 # par un facteur k > 1 (140) ; hors garde-fous (XferHalfXShare, plancher min(regle unique, D)), cette mediane, donc le
 # niveau sur lequel un recalage se regle, ne change pas : regle '2' gardee, recalages appris repris
 $script:TargetRule = '2'
@@ -5208,11 +5208,17 @@ $script:ContentFMax = 4.0
 # partir duquel le facteur par cylindre de la calibration croisee (X/Sp) s applique a la courbe de cette disquette ; en
 # dessous, l ecart de la disquette (D - Sp) est reporte en ns (un rapport y multiplierait le bruit de mesure)
 $script:XferMinNs = 10
-# 12.13 rc4 : hausse au-dessus de X reportee pour moitie a sa mediane (Get-TargetTransferSpec, 140) : mediane prise sur
+# 12.13 rc4 : hausse au-dessus de X reportee en partie a sa mediane (Get-TargetTransferSpec, 140) : mediane prise sur
 # les cylindres 0 a XferHalfCyls - 1 (ceux d une disquette DD, comme Get-TargetRuleShift, 172) ; ajout de ce report au
-# plus XferHalfXShare x X (0,37 x X au plus sur les courbes de l essai du 05/12/2026 : marge d environ un tiers)
+# plus XferHalfXShare x X (sur les courbes reelles de cette disquette : 0,37 x X au plus avec la moitie, 0,49 avec un
+# tiers ; s il tient, la courbe y reste entre celle de la rc4 et celle de la rc5)
 $script:XferHalfCyls = 80
 $script:XferHalfXShare = 0.5
+# 12.13 rc5 : part de la hausse qui suit le cylindre (le reste a sa mediane). rc4 : la moitie. Essai de la rc4 (06/12/2026,
+# hors depot : deux ecritures pour le lecteur cible de la meme image sur la meme disquette, relues par lui, comparees a
+# l ecriture de la rc3 et a celle du lecteur cible lui-meme) : gain croise mesure 2,25 (tete 0) et 1,69 (tete 1) ;
+# meilleure part 0,54 pour la tete 0, 0 a 0,2 pour la tete 1 ; pour les deux, le meilleur compromis est vers un tiers
+$script:XferShapeShare = 1.0 / 3
 # 12.11 rc6 (R15) : facteur de la disquette par l asymetrie relue (Get-ContentAsymFit, 274) : moindres carres sans
 # constante A = s.w + g.V(c), k = -g/s, sur les relectures de la mesure sur l image. « Determine » si : au moins
 # ContentAsymMinCyl cylindres a 2 niveaux lisibles ; s > 0 et s x cellule / 2 dans [ContentAsymSRelMin ; ContentAsymSRelMax]
@@ -15739,8 +15745,8 @@ function Get-TargetTransferSpec([string]$dSpec, [string]$spSpec, [string]$xSpec,
     # ecrite est la moyenne de la part en rapport et de la part en ns : X + (k - 1) x (X + Sp) / 2 pour D = k x Sp.
     # La part en ns ne s ecarte jamais de X plus que la part en rapport (hausse : au plus X + max(0, D - Sp) ; baisse :
     # au moins X + min(0, D - Sp)) : avec X <= Sp, la regle reste le rapport seul. D = Sp donne toujours X. Mixed :
-    # cylindres ou les deux parts different (remplace Capped). 12.13 rc4 : une hausse est ensuite reportee pour moitie a
-    # sa mediane (plus bas)
+    # cylindres ou les deux parts different (remplace Capped). 12.13 rc4, rc5 : une hausse est ensuite reportee en partie
+    # a sa mediane (plus bas ; rc4 : moitie, rc5 : deux tiers)
     $last = 0
     foreach ($s in @($dSpec, $spSpec, $xSpec)) {
         foreach ($m in [regex]::Matches([string]$s, '(\d+)\s*=\s*(\d+)')) { if ([int]$m.Groups[1].Value -gt $last) { $last = [int]$m.Groups[1].Value } }
@@ -15796,7 +15802,8 @@ function Get-TargetTransferSpec([string]$dSpec, [string]$spSpec, [string]$xSpec,
     # hausse de la regle unique suit la courbe (k - 1) x (X + Sp) / 2 et grandit avec elle ; relue par le lecteur cible,
     # la courbe ecrite etait en dents de scie (trop basse au debut de chaque segment de la courbe croisee, trop haute a sa
     # fin, 0,045 d asymetrie sur la tete 1), au bon niveau median. La hausse h(c) = w(c) - X(c) des cylindres ou elle est
-    # positive est desormais reportee pour moitie telle quelle et pour moitie a sa mediane : X(c) + (h(c) + mediane) / 2.
+    # positive est desormais reportee pour une part XferShapeShare telle quelle et pour le reste a sa mediane :
+    # X(c) + mediane + XferShapeShare x (h(c) - mediane) (rc4 : la moitie ; rc5 : un tiers, d apres l essai de la rc4, 040).
     # Seulement quand D est la courbe propre du lecteur qui ecrit multipliee par un seul facteur k > 1 ($dBase = Sp a
     # chaque cylindre, $dF > 1 : mesure sur l image, facteur de marque, facteur repris de l autre tete), le cas de ces
     # essais : la hausse y est positive partout ou X l est. Un D de forme libre (test rapide, mesure complete) peut passer
@@ -15808,10 +15815,12 @@ function Get-TargetTransferSpec([string]$dSpec, [string]$spSpec, [string]$xSpec,
     # pas de niveau constant la ou le lecteur cible ne demande presque rien, continuite quand X tend vers 0) ; pas de
     # baisse sous min(regle unique, D) (12.11, revue B1 : jamais sous D la ou X > Sp ; avec X <= Sp, aucune baisse : la
     # mediane des hausses bouge a peine). Hors garde-fous, meme mediane que la regle unique : les recalages appris
-    # restent valables (TargetRule inchange). Rejouee sur la relecture, ecart-type de l asymetrie relue 0,018 -> 0,009
-    # (tete 1) et -> 0,011 (tete 0), fin de la tete 1 +0,030 -> +0,004. Baisse (w < X) et D = Sp inchanges. Half :
+    # restent valables (TargetRule inchange). rc4 (moitie) rejouee sur la relecture : ecart-type de l asymetrie relue
+    # 0,018 -> 0,009 (tete 1) et -> 0,011 (tete 0) ; essayee le 06/12/2026 : tete 0 au niveau de l ecriture du lecteur
+    # cible lui-meme, fin de la tete 1 encore +0,019 ; rc5 (un tiers, 040) rejouee : vers +0,010. Baisse (w < X) et
+    # D = Sp inchanges. Half :
     # cylindres en hausse ; HalfNs : la mediane ; HalfHeld : cylindres tenus par un garde-fou
-    $hN = [int]$script:XferHalfCyls
+    $hN = [int]$script:XferHalfCyls; $sh = [double]$script:XferShapeShare
     $hs = New-Object System.Collections.Generic.List[double]
     if ($baseSp -and $dF -gt 1) { for ($c = 0; $c -lt $hN; $c++) { $q = [math]::Min($c, $n - 1); $hq = $wA[$q] - $xA[$q]; if ($hq -gt 1e-9) { $hs.Add($hq) } } }
     $half = New-Object System.Collections.Generic.List[int]; $held = New-Object System.Collections.Generic.List[int]
@@ -15820,7 +15829,7 @@ function Get-TargetTransferSpec([string]$dSpec, [string]$spSpec, [string]$xSpec,
         for ($c = 0; $c -lt $n; $c++) {
             $hq = $wA[$c] - $xA[$c]
             if (-not ($hq -gt 1e-9)) { continue }
-            $wn = $xA[$c] + ($hq + $hm) / 2
+            $wn = $xA[$c] + $hm + $sh * ($hq - $hm)
             $hi = $wA[$c] + [double]$script:XferHalfXShare * $xA[$c]; $lo = [math]::Min($wA[$c], $deA[$c])
             if ($wn -gt $hi) { $wn = $hi; $held.Add($c) } elseif ($wn -lt $lo) { $wn = $lo; $held.Add($c) }
             $wA[$c] = $wn; $half.Add($c)
@@ -15865,10 +15874,10 @@ function Get-TargetTransferSummary($t) {
     if (@($t.Pooled).Count) { $u += (T 'c{0} sous {1} ns : facteur moyen de la disquette repris ({2})') -f (Format-CylList ([int[]]@($t.Pooled))), $mn, (Format-UiNum $t.PoolF '0.00') }
     if (@($t.Added).Count) { $u += (T 'c{0} sous {1} ns : écart reporté en ns') -f (Format-CylList ([int[]]@($t.Added))), $mn }
     # 12.12 (rc5) : cylindres ou l ecart de la disquette a la courbe propre est reporte par la regle unique (Mixed)
-    # 12.13 rc4 : cylindres de la hausse reportee pour moitie a sa mediane (Half) ; Mixed : les autres cylindres
+    # 12.13 rc4, rc5 : cylindres de la hausse reportee en partie a sa mediane (Half) ; Mixed : les autres cylindres
     $mx = [int[]]@(@($t.Mixed) | Where-Object { @($t.Half) -notcontains $_ })
     if ($mx.Count) { $u += (T 'c{0} : écart de la disquette à la courbe du lecteur reporté pour moitié en proportion, pour moitié en ns') -f (Format-CylList $mx) }
-    if (@($t.Half).Count) { $u += (T 'c{0} : hausse demandée par la disquette reportée pour moitié selon le cylindre, pour moitié au même niveau sur ces cylindres') -f (Format-CylList ([int[]]@($t.Half))) }
+    if (@($t.Half).Count) { $u += (T 'c{0} : hausse demandée par la disquette reportée pour un tiers selon le cylindre, pour deux tiers au même niveau sur ces cylindres') -f (Format-CylList ([int[]]@($t.Half))) }
     if (@($t.HalfHeld).Count) { $u += (T 'c{0} : report au même niveau limité sur ces cylindres (courbe croisée faible, proche de celle du lecteur qui écrit ou en dessous)') -f (Format-CylList ([int[]]@($t.HalfHeld))) }
     $tail = if ($u.Count) { ' (' + ($u -join ', ') + ')' } else { '' }
     if ($v.Count -eq 0) { $s.Text = ((T 'aucun cylindre où le besoin propre atteint {0} ns') -f $mn) + $tail; return $s }
