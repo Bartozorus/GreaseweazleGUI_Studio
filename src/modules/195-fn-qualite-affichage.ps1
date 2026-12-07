@@ -402,6 +402,8 @@ function Get-QualityCardModel($v) {
                 default { (T '{0} piste(s) en erreur : {1}') -f "$($keys.Count)", "$($keys -join ', ')" }
             }
             if ($r.TargetWarn) { $part += (T ', disquette déconseillée pour le lecteur cible') }   # 12.12 rc12 : mesure jugee pour le lecteur cible (190)
+            # 12.13 (version finale) : pistes protegees d un IPF non jugees (Res.ProtKeys, 190) : la carte le dit aussi
+            if ($r.ProtKeys -and @($r.ProtKeys).Count -gt 0) { $part += ((T ', {0} piste(s) protégée(s) (IPF) non jugée(s)') -f "$(@($r.ProtKeys).Count)") }
             $m.SubShort = $part + ' · ' + $at
             $m.Sub = if ($r.Ctx) { $part + ' · ' + ((T 'lecteur {0}, têtes {1}, {2} tours · {3}') -f "$($r.Ctx.Drive)", "$($r.Ctx.Heads)", "$($r.Ctx.Revs)", $at) } else { $m.SubShort }
         }

@@ -92,7 +92,12 @@ $Wt = Get-TestRoot $Wt
 #           reecrite, ligne propre, jamais comptee saine (meme sans erreur), verdict, bandeau d une zone instable, marque
 #           du tableau, hors de la pire piste et des pistes jugees de l ecran de fin (LastCheck), hors du critere renforce
 #           (temoin a 1 hors classe par tour retenu), seule l autre piste faible reecrite ; sans Rep.IpfProt, piste a
-#           erreurs faible (temoin) ; Rep.Ignore seul (image flux) : lignes et verdict d avant ;
+#           erreurs faible (temoin) ; Rep.Ignore seul (image flux) : lignes et verdict d avant ; version finale : ligne
+#           grise « NON JUGÉE » du tableau ;
+#  TE18     12.13 (version finale) : vraie Invoke-AlignAnalysis, mesure par le lecteur cible d une ecriture IPF
+#           protegee (memoire posee par le cas) : piste protegee hors de l etat du support et de la pire piste, ligne
+#           grise, journal, carte, colonne Etat ; temoins jugees comme avant (sans memoire, autre lecteur cible, sans
+#           piste protegee, autre nombre de pistes, autre famille) ; mesure continue ; illisible ; toutes protegees ;
 #  Q0 a Q7  equivalence avec la 12.10, avec -Before <racine d une copie de la source de la 12.10> (aucune dans le depot ;
 #           sans elle, une ligne « saute ») : les memes pistes factices passent par les fonctions des deux versions,
 #           chacune chargee dans sa portee. Q1 mesure, deux passes (lignes du tableau au signe pres, derniere mesure,
@@ -229,15 +234,17 @@ $defsX = @{}
 # 12.11 rc8 (R17) : recalage du lecteur cible (172), appele par Invoke-AlignAnalysis et Complete-WriteCheck ; aucune
 # ecriture pour un lecteur cible en memoire ici : sans effet
 $fnR = @('Invoke-TargetRecalOffer', 'Get-TargetWriteMemoryFor', 'Complete-TargetWriteMemory',
-         'Get-TargetWriteHowPhrase')   # 12.11 (version finale) : geste de mesure du conseil des zones
+         'Get-TargetWriteHowPhrase',   # 12.11 (version finale) : geste de mesure du conseil des zones
+         'Get-TargetWriteProt', 'Get-TargetReadFamily', 'ConvertTo-RecalDate')   # 12.13 (version finale) : pistes protegees d un IPF a la mesure (TE18)
 # 12.11 (relecture de la version finale) : colonnes des nombres a leur plus longue case (195), appelee par les vraies
 # Invoke-AlignAnalysis et Show-WriteCheckTable ; sans $script:AlColMin (largeurs de 530), sans effet (cas Y9)
 $fnW = @('Set-AlNumColumnWidths')
 foreach ($pm in @(@('170-fn-controle-ecriture.ps1', $fnX), @('230-fn-calib-courbe.ps1', @('Get-SpecValue', 'Build-CurveProfile')), @('172-fn-recalage-cible.ps1', $fnR), @('195-fn-qualite-affichage.ps1', $fnW),
-                      @('140-fn-ecriture.ps1', @('Get-WriteHeadFixPlan')))) {   # 12.13 : decision de la correction d une tete entiere (TE11)
+                      @('140-fn-ecriture.ps1', @('Get-WriteHeadFixPlan')),   # 12.13 : decision de la correction d une tete entiere (TE11)
+                      @('240-fn-calib-mesure.ps1', @('Split-CrossDrive')))) {   # 12.13 (version finale) : cle « source>cible » de la memoire (TE18)
     foreach ($fd in @((Get-Ast (Join-Path $mods $pm[0])).FindAll({ param($x) $x -is $tFn }, $false))) { if (@($pm[1]) -contains $fd.Name) { $defsX[$fd.Name] = $fd.Extent.Text } }
 }
-$missX = @(@($fnX + @('Get-SpecValue', 'Build-CurveProfile', 'Get-WriteHeadFixPlan') + $fnR + $fnW) | Where-Object { -not $defsX.ContainsKey($_) })
+$missX = @(@($fnX + @('Get-SpecValue', 'Build-CurveProfile', 'Get-WriteHeadFixPlan', 'Split-CrossDrive') + $fnR + $fnW) | Where-Object { -not $defsX.ContainsKey($_) })
 if ($missX.Count -gt 0) { throw "fonctions $($missX -join ', ') introuvables sous $Wt (lots R10 et R16 absents de cette source ?)" }
 $genX = Join-Path $here 'gen-r10.ps1'
 [System.IO.File]::WriteAllText($genX, ((@($defsX.Keys | Where-Object { @('Invoke-RepNextCmd', 'Complete-WriteCheck', 'Stop-WriteCheck') -notcontains $_ } | Sort-Object | ForEach-Object { $defsX[$_] }) -join "`r`n`r`n") + "`r`n"), $utf8Bom)
@@ -1611,9 +1618,12 @@ $te17['protegee : ligne propre, une fois'] = (@($ipLog | Where-Object { $_ -ceq 
 $te17['protegee : 159 saines sur 160'] = (@($ipLog) -ccontains 'Contrôle complet : 160 piste(s) mesurée(s), 159 saine(s), 0 à surveiller, 0 critique(s) ou illisible(s).')
 $ipR.State['0.1'].Weak = $true
 $ipT = Invoke-ZComplete $ipR
-$ipRow = @(@($lvAl.Items) | Where-Object { [string]$_.SubItems[1].Text -clike '*, protégée (IPF), non jugée' })
+$ipRow = @(@($lvAl.Items) | Where-Object { [string]$_.SubItems[1].Text -clike '*, protégée (IPF)' })
 $te17['fin : 159 pistes jugees, 159 saines, pire piste autre que 0.1, marque du tableau'] = ([int]$script:LastCheck.Measured -eq 159 -and [int]$script:LastCheck.Healthy -eq 159 -and [string]$script:LastCheckScore.Worst -cne '0.1' -and
     [string]$script:LastCheck.Worst -cne '0.1' -and $ipRow.Count -eq 1 -and [string]$ipRow[0].Text -ceq '0.1')
+# Version finale : ligne grise « NON JUGÉE » (icone « ? »), et non l etat brut de la piste
+$te17['fin : ligne grise NON JUGEE'] = ($ipRow.Count -eq 1 -and [string]$ipRow[0].SubItems[1].Text -ceq 'NON JUGÉE (zone instable), protégée (IPF)' -and [string]$ipRow[0].Tag.State -ceq 'hq' -and
+    $ipRow[0].SubItems[1].BackColor -eq $script:AlColors[1] -and @(@($lvAl.Items) | Where-Object { [string]$_.Tag.State -ceq 'hq' }).Count -eq 1)
 $te17['verdict : 159/160, piste protegee non jugee'] = ($ipT -clike "CONTRÔLE APRÈS ÉCRITURE : 159/160 pistes saines, 1 piste(s) protégée(s) contre la copie dans l'image IPF non jugée(s) : 0.1*" -and $ipT -cnotlike '*non reproductible*')
 $te17['bandeau : zone instable sur une piste protegee'] = (@($script:Calls | Where-Object { $_ -ceq "Set-UnstableBanner Zone instable sur une piste protégée de l'image IPF, non jugée : 0.1" }).Count -eq 1)
 $ipH = New-ZRep $zFlat @() $ipSet; $null = Invoke-WriteCheckAnalysis
@@ -2342,6 +2352,75 @@ if (-not $Before) {
     Chk 'Q6' ($a.Gold -ceq $gold -and $b.Gold -ceq $gold) "valeurs de N3 = celles que rend la source d avant$(if (-not ($a.Gold -ceq $gold)) { ' ; source d avant : ' + $a.Gold })"
     Chk 'Q7' ((Get-StateDigest $a) -ceq $goldStates -and (Get-DecisionDigest $a) -ceq $goldDecisions) "valeurs de N4 et de N5 = celles que rend la source d avant"
 }
+
+# TE18 (12.13, version finale) : mesure par le lecteur cible d une disquette ecrite pour lui depuis une image IPF protegee
+# contre la copie : vraie Invoke-AlignAnalysis, memoire de l ecriture posee ici (cle « A>0 », 10 pistes, famille std,
+# piste protegee 0.1). 0.1 a 40 erreurs par tour : non jugee (ni etat du support, ni pire piste), ligne grise ; jugee
+# comme sans memoire : memoire d un autre lecteur cible, sans piste protegee, autre nombre de pistes, autre famille ;
+# mesure continue : ligne du journal a la premiere passe seulement ; piste protegee illisible : hors des critiques ;
+# toutes les pistes protegees : aucune piste analysable, sans erreur. Recalage hors de ce cas (logic-cible-recalage)
+function Invoke-TargetRecalOffer($res, $tracks) { return 'none' }
+$chkAlTarget = [pscustomobject]@{ Checked = $false }
+$trP = @{}; foreach ($c in 0..4) { $trP[2 * $c] = New-TrackX 0.016 0.018; $trP[2 * $c + 1] = New-TrackX 0.021 0.023 }
+$trP[1] = @((New-Rev 57.0 1.521 2.023 40 0 2000.0), (New-Rev 57.0 1.521 2.023 40 0 2000.0), (New-Rev 57.0 1.521 2.023 40 0 2000.0))
+function New-PtMem([int]$tracks = 10, $prot = @('0.1'), [string]$fam = 'std') {
+    return @{ Id = 'W20261207100000'; Date = '07/12/2026 10:00'; At = '2026-12-07 10:00:00'; Image = 'protegee.ipf'; Fam = $fam; Tracks = $tracks; Prot = [string[]]@($prot); Heads = [int[]]@(0, 1); H = @{} }
+}
+function Invoke-PtMeasure($mem, [string]$key, [int]$pass, $tracks) {
+    Reset-State
+    $script:LastTargetWrites = if ($mem) { @{ $key = $mem } } else { $null }
+    if ($pass -gt 0) { $script:AlignLoop = $true; $script:QualView.Pass = $pass }
+    $script:FakeScp[$script:AlignTmp] = $tracks
+    $null = Invoke-AlignAnalysis
+    return $script:LastRes
+}
+$ptLine = "Mesure : 1 piste(s) protégée(s) contre la copie dans l'image IPF protegee.ipf écrite le 07/12/2026 10:00 pour ce lecteur (densité non standard), non jugée(s) : ni état du support, ni zone instable, ni pire piste : 0.1. Seul le logiciel lancé sur sa machine dit si la protection fonctionne."
+$ptSain = "SUPPORT SAIN  -  9/9 pistes propres (erreurs, trous, stabilité, jitter dans les normes) ; 1 piste(s) protégée(s) contre la copie de l'image IPF, non jugée(s) : 0.1"
+$te18 = [ordered]@{}
+$rT = Invoke-PtMeasure $null '' 0 $trP; $wT = $lvAl.Columns[1].Width
+$te18['temoin sans memoire : 0.1 jugee, pire piste, support pas sain'] = ($rT.Health -ge 1 -and (@($rT.WatchKeys) + @($rT.CritKeys)) -contains '0.1' -and [int]$rT.NTracks -eq 10 -and [string]$rT.Worst -ceq '0.1' -and
+    @($script:RLog | Where-Object { $_ -clike '*image IPF*' }).Count -eq 0)
+$rP = Invoke-PtMeasure (New-PtMem) 'A>0' 0 $trP
+$logP = @($script:RLog)
+$rowP = @(@($lvAl.Items) | Where-Object { [string]$_.Text -ceq '0.1' }); $wP = $lvAl.Columns[1].Width
+$te18['protegee : support sain, 9 pistes jugees, phrase'] = ($rP.Health -eq 0 -and @($rP.WatchKeys).Count -eq 0 -and @($rP.CritKeys).Count -eq 0 -and [int]$rP.NTracks -eq 9 -and [string]$rP.HealthText -ceq $ptSain -and
+    (@($rP.ProtKeys) -join ',') -ceq '0.1')
+$te18['protegee : ligne du journal, une fois, avant l etat du support'] = (@($logP | Where-Object { $_ -ceq $ptLine }).Count -eq 1 -and [array]::IndexOf($logP, $ptLine) -ge 0 -and
+    [array]::IndexOf($logP, $ptLine) -lt [array]::IndexOf($logP, "Mesure : $ptSain"))
+$te18['protegee : pire piste autre, score moyen inchange'] = ([string]$rP.Worst -cne '0.1' -and $rP.Avg -eq $rT.Avg -and $rP.Score -lt $rT.Score)
+$te18['protegee : ligne grise NON JUGEE'] = ($rowP.Count -eq 1 -and [string]$rowP[0].SubItems[1].Text -ceq 'NON JUGÉE, protégée (IPF)' -and [string]$rowP[0].Tag.State -ceq 'hq' -and
+    $rowP[0].SubItems[1].BackColor -eq $script:AlColors[1] -and [string]$rowP[0].SubItems[6].Text -cne '-' -and @(@($lvAl.Items) | Where-Object { [string]$_.Tag.State -ceq 'hq' }).Count -eq 1)
+# Carte (vraie Get-QualityCardModel) : la piste non jugee y est dite ; colonne Etat elargie comme au controle
+$atP = [datetime]::new(2026, 12, 7, 11, 0, 0); $rP.At = $atP; $rT.At = $atP
+$cP = Get-QualityCardModel @{ State = 'result'; Kind = 'measure'; Reason = ''; At = $atP; Has = $true; Pass = 0; Drive = '0'; Heads = '0+1'; Revs = 3; NCyl = 5; RunText = ''; Res = $rP }
+$cT = Get-QualityCardModel @{ State = 'result'; Kind = 'measure'; Reason = ''; At = $atP; Has = $true; Pass = 0; Drive = '0'; Heads = '0+1'; Revs = 3; NCyl = 5; RunText = ''; Res = $rT }
+$te18['carte : piste protegee dite, temoin sans mention ; colonne Etat'] = ([string]$cP.SubShort -ceq '9/9 pistes propres, 1 piste(s) protégée(s) (IPF) non jugée(s) · 11:00' -and -not ([string]$cT.SubShort).Contains('IPF') -and
+    $wP -eq 302 -and $wT -eq 222)
+$tm = [ordered]@{ 'autre lecteur cible' = @((New-PtMem), 'A>5'); 'sans piste protegee' = @((New-PtMem -prot @()), 'A>0')
+                  'autre nombre de pistes' = @((New-PtMem -tracks 160), 'A>0'); 'autre famille' = @((New-PtMem -fam 'hd'), 'A>0') }
+foreach ($v in @($tm.Keys)) {
+    $r = Invoke-PtMeasure $tm[$v][0] $tm[$v][1] 0 $trP
+    $te18["$v : jugee comme sans memoire"] = ($r.Health -eq $rT.Health -and [string]$r.HealthText -ceq [string]$rT.HealthText -and [string]$r.Worst -ceq '0.1' -and @($script:RLog | Where-Object { $_ -clike '*image IPF*' }).Count -eq 0)
+}
+$rL1 = Invoke-PtMeasure (New-PtMem) 'A>0' 1 $trP; $nL1 = @($script:RLog | Where-Object { $_ -ceq $ptLine }).Count
+$rL2 = Invoke-PtMeasure (New-PtMem) 'A>0' 2 $trP; $nL2 = @($script:RLog | Where-Object { $_ -ceq $ptLine }).Count
+$te18['mesure continue : ligne a la premiere passe, piste jamais jugee'] = ($nL1 -eq 1 -and $nL2 -eq 0 -and $rL1.Health -eq 0 -and $rL2.Health -eq 0 -and [string]$rL2.HealthText -ceq $ptSain)
+$trB = @{}; foreach ($k in @($trP.Keys)) { $trB[$k] = $trP[$k] }
+$trB[1] = @((New-Rev ([double]::NaN) 1.5 2.0 0 0 2000.0), (New-Rev ([double]::NaN) 1.5 2.0 0 0 2000.0), (New-Rev ([double]::NaN) 1.5 2.0 0 0 2000.0))
+$rB0 = Invoke-PtMeasure $null '' 0 $trB
+$rowB0 = @(@($lvAl.Items) | Where-Object { [string]$_.Text -ceq '0.1' })
+$rB = Invoke-PtMeasure (New-PtMem) 'A>0' 0 $trB
+$rowB = @(@($lvAl.Items) | Where-Object { [string]$_.Text -ceq '0.1' })
+$te18['illisible : temoin critique, protegee non jugee'] = ($rB0.Health -eq 2 -and [int]$rB0.Bad -eq 1 -and $rowB0.Count -eq 1 -and [string]$rowB0[0].SubItems[1].Text -ceq 'ILLISIBLE' -and [string]$rowB0[0].Tag.State -ceq 'h2' -and
+    $rB.Health -eq 0 -and [int]$rB.Bad -eq 0 -and @($rB.CritKeys).Count -eq 0 -and $rowB.Count -eq 1 -and [string]$rowB[0].SubItems[1].Text -ceq 'NON JUGÉE, protégée (IPF)' -and [string]$rowB[0].Tag.State -ceq 'hq' -and
+    $rowB[0].SubItems[1].BackColor -eq $script:AlColors[1])
+$allK = @(0..4 | ForEach-Object { "$_.0"; "$_.1" })
+$errA = ''; $rA = $null
+try { $rA = Invoke-PtMeasure (New-PtMem -prot $allK) 'A>0' 0 $trP } catch { $errA = "$($_.Exception.Message)" }
+$te18['toutes protegees : aucune piste analysable, sans erreur'] = (-not $errA -and $rA -and [string]$rA.ScoreText -ceq 'Aucune piste analysable' -and $rA.Health -eq 0 -and @($rA.ProtKeys).Count -eq 10)
+$script:LastTargetWrites = $null; $script:AlignLoop = $false
+$te18Bad = @($te18.Keys | Where-Object { -not $te18[$_] })
+Chk 'TE18' ($te18Bad.Count -eq 0) "mesure par le lecteur cible d une ecriture IPF protegee : « $([string]$rP.HealthText) » ; ecarts : $(if ($te18Bad.Count) { $te18Bad -join ', ' } else { 'aucun' })$(if ($errA) { " ; erreur : $errA" })"
 
 $lvAl.Dispose(); $tip.Dispose(); $bold.Dispose()
 $nk = ''; if ($script:Fail) { $nk = ' ; non conformes : ' + (@($script:FailIds) -join ', ') }

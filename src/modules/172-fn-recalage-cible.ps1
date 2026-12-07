@@ -378,9 +378,14 @@ function New-TargetWriteMemory($tw, $wf, $xp, $rc, [bool]$slow, [string]$userTs,
     $how = ''
     # Consigne seulement : une erreur ici ne prive pas l ecriture de sa memoire (raison du refus a la relecture)
     if (@($hs.Values | Where-Object { $_.KLearn }).Count -eq 0) { try { $how = Get-TargetWriteLearnHow $wf $slow $img } catch { $how = '' } }
+    # 12.13 (version finale) : pistes protegees contre la copie de l image IPF (densite non standard, Get-IpfProtectedKeys,
+    # 274), triees, gardees avec la memoire : la mesure de qualite par le lecteur cible ne les juge pas (Get-TargetWriteProt)
+    # et la relecture ne les compte pas (Get-TargetRecalReadback) ; aucune hors IPF
+    $prot = [string[]]@()
+    try { $pkm = Get-IpfProtectedKeys $img; if ($pkm.Count -gt 0) { $pks = Sort-TrackKeys @($pkm.Keys | ForEach-Object { [string]$_ }); $prot = [string[]]@($pks) } } catch { $prot = [string[]]@() }
     $now = Get-Date
     return @{ Id = 'W' + $now.ToString('yyyyMMddHHmmss', [System.Globalization.CultureInfo]::InvariantCulture); Src = [string]$tw.Src; Tgt = [string]$tw.Tgt
-              Fam = [string]$tw.Fam; Image = [System.IO.Path]::GetFileName($img); Slow = $slow; Heads = [int[]]@($hs.Keys | ForEach-Object { [int]$_ } | Sort-Object)
+              Fam = [string]$tw.Fam; Image = [System.IO.Path]::GetFileName($img); Prot = $prot; Slow = $slow; Heads = [int[]]@($hs.Keys | ForEach-Object { [int]$_ } | Sort-Object)
               Check = $check; Written = @{}; PlanTracks = $planTracks; ImgPath = $img; How = $how; Tracks = 0; H = $hs; Verdict = ''; Calc = [string]$script:CalibCalc; Rule = [string]$script:TargetRule; Date = ''; At = '' }
 }
 
@@ -522,6 +527,26 @@ function Get-TargetReadGain([string]$drive, [string]$fam, [int]$h) {
     return @{ G = 2 * $s; Measured = $true }
 }
 
+function Get-TargetWriteProt([string]$drive, $tracks) {
+    # 12.13 (version finale) : pistes protegees contre la copie de l image IPF de la derniere ecriture gardee en memoire
+    # pour le lecteur cible $drive (Get-TargetWriteMemoryFor ; Prot, New-TargetWriteMemory), que la mesure de qualite par
+    # ce lecteur ne juge pas (Invoke-AlignAnalysis, 190) : seulement quand la mesure $tracks (cle 'cylindre.tete' ->
+    # metriques, Get-TrackMetrics) compte autant de pistes que l ecriture, de la meme famille (meme disquette probable,
+    # comme pour le recalage, Get-TargetRecalReadback). Rend @{ Prot = @{ 'c.h' = $true } ; Image ; Date } ; $null sinon
+    # (aucune memoire pour ce lecteur, ecriture sans piste protegee, mesure d une autre etendue ou d une autre famille)
+    if (-not $tracks) { return $null }
+    $wm = Get-TargetWriteMemoryFor $drive
+    if (-not $wm -or -not $wm.Mem) { return $null }
+    $mem = $wm.Mem
+    $pk = @(@($mem.Prot) | Where-Object { $_ } | ForEach-Object { [string]$_ })
+    if ($pk.Count -eq 0 -or @($tracks.Keys).Count -ne [int]$mem.Tracks) { return $null }
+    if ([string](Get-TargetReadFamily $tracks).Fam -ne [string]$mem.Fam) { return $null }
+    $ks = @{}
+    foreach ($k in $pk) { if ($tracks.ContainsKey($k)) { $ks[$k] = $true } }
+    if ($ks.Count -eq 0) { return $null }
+    return @{ Prot = $ks; Image = [string]$mem.Image; Date = [string]$mem.Date }
+}
+
 function Get-TargetReadFamily($tracks) {
     # Famille d une relecture d apres la cellule mediane de ses pistes lisibles : sous 1 500 ns, haute densite ; sous
     # PrecompThresholdNs, long track ; sinon standard. Rend @{ Fam ; Cell }
@@ -623,7 +648,10 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
     if (-not $mem) { $r.Why.Add(@{ Code = 'nomem'; Text = ((T 'aucune écriture pour le lecteur cible {0} en mémoire') -f $drive) }); return $r }
     if ($tgt -cne $drive) { $r.Why.Add(@{ Code = 'notarget'; Text = ((T "lecteur {0} : ce n'est pas le lecteur cible de l'écriture ({1})") -f $drive, $tgt) }) }
     $keys = @($tracks.Keys | ForEach-Object { [string]$_ })
-    $bad = @($keys | Where-Object { $m = $tracks[$_]; -not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak })
+    # 12.13 (version finale) : pistes protegees contre la copie de l image IPF ecrite (Prot, New-TargetWriteMemory) : ni
+    # dans le refus de la relecture ni dans l estimation (leurs intervalles voulus ne disent rien de l ecriture)
+    $pt = @{}; foreach ($pk in @($mem.Prot)) { if ($pk) { $pt[[string]$pk] = $true } }
+    $bad = @($keys | Where-Object { $m = $tracks[$_]; -not $pt.ContainsKey([string]$_) -and (-not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak) })
     if ($health -ne 0 -or $bad.Count -gt 0) {
         $bl = if ($bad.Count -gt 0) { Format-TrackList (Sort-TrackKeys $bad) } else { '-' }
         $r.Why.Add(@{ Code = 'health'; Text = ((T "la relecture n'est pas « SUPPORT SAIN » (piste(s) illisible(s), marginale(s), en erreur ou instable(s) : {0})") -f $bl) })
@@ -652,7 +680,7 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
             $pp = @($k -split '\.')
             if ($pp.Count -ne 2 -or [int]$pp[1] -ne $lh) { continue }
             $c = [int]$pp[0]; $m = $tracks[$k]
-            if (-not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak -or [double]$m.Ooc -ne 0 -or $zs.ContainsKey($c)) { continue }
+            if ($pt.ContainsKey($k) -or -not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak -or [double]$m.Ooc -ne 0 -or $zs.ContainsKey($c)) { continue }
             $d3 = [double]$m.R3 - 1.5; $d4 = [double]$m.R4 - 2.0; $cell = [double]$m.Cell
             if ([double]::IsNaN($d3) -or [double]::IsNaN($d4) -or -not ($cell -gt 0)) { continue }
             $es.Add(($d3 + $d4) * $cell / $o.G)
@@ -965,7 +993,7 @@ function Export-LastTargetWrites {
                                           k = [double]$h.K; kSrc = [string]$h.KSrc; kMeasured = [bool]$h.KMeasured; kLearn = $(if ($null -ne $h.KLearn) { [bool]$h.KLearn } else { $null })
                                           zones = @(@($h.Zones) | ForEach-Object { [int]$_ }) }
         }
-        $o[[string]$k] = [ordered]@{ id = [string]$m.Id; date = [string]$m.Date; at = [string]$m.At; image = [string]$m.Image; fam = [string]$m.Fam; slow = [bool]$m.Slow
+        $o[[string]$k] = [ordered]@{ id = [string]$m.Id; date = [string]$m.Date; at = [string]$m.At; image = [string]$m.Image; prot = @(@($m.Prot) | Where-Object { $_ } | ForEach-Object { [string]$_ }); fam = [string]$m.Fam; slow = [bool]$m.Slow
                                      tracks = [int]$m.Tracks; heads = @(@($m.Heads) | ForEach-Object { [int]$_ }); verdict = [string]$m.Verdict; calc = [string]$m.Calc; rule = $(if ($m.OldRule -eq $true) { '' } else { [string]$script:TargetRule }); h = $hs }
     }
     return $o
@@ -994,6 +1022,7 @@ function Import-LastTargetWrites($o, [switch]$Legacy) {
             }
             if ($hs.Count -eq 0) { $bad++; continue }
             $script:LastTargetWrites[$k] = @{ Id = [string]$v.id; Date = [string]$v.date; At = [string]$v.at; Image = [string]$v.image; Fam = [string]$v.fam; Slow = ($v.slow -eq $true)
+                                              Prot = [string[]]@(@($v.prot) | Where-Object { $null -ne $_ -and [string]$_ -match '^\d+\.[01]$' } | ForEach-Object { [string]$_ })
                                               Tracks = [int]$v.tracks; Heads = [int[]]@(@($v.heads) | Where-Object { $null -ne $_ } | ForEach-Object { [int]$_ }); Verdict = [string]$v.verdict; Calc = [string]$v.calc; H = $hs
                                               Rule = [string]$v.rule; OldRule = [bool]($Legacy -or [string]$v.rule -cne [string]$script:TargetRule) }
             $n++

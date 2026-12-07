@@ -842,11 +842,17 @@ function Get-ContentCheckText($rep) {
         if ($c.By) { return ((T "Vérification du contenu : non faite, {0}. La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié.") -f "$($c.Why)") }
         return ((T "Vérification du contenu (à l'essai) : non faite, {0}. La vérification de gw et le contrôle n'en dépendent pas.") -f "$($c.Why)")
     }
-    $n = $c.Done.Count
+    # 12.13 (version finale) : pistes protegees contre la copie de l image IPF (Rep.IpfProt, non jugees) : ni comparees,
+    # ni differentes, ni non comparees dans la ligne ; leur nombre a part
+    $ipfC = { param($k) $rep.IpfProt -and $rep.IpfProt.ContainsKey([string]$k) }
+    $dk = @(@($c.Done.Keys) | Where-Object { -not (& $ipfC $_) })
+    $skN = @(@($c.Skip.Keys) | Where-Object { -not (& $ipfC $_) }).Count
+    $pN = @(@(@($c.Done.Keys) + @($c.Skip.Keys)) | Where-Object { & $ipfC $_ }).Count
+    $n = $dk.Count
     if ($n -eq 0) { return '' }
-    $bad = Sort-TrackKeys @(@($c.Done.Keys) | Where-Object { [int]$c.Done[$_] -gt 0 })   # tableau, vide compris (pas de @() autour)
-    $sk = if ($c.Skip.Count -gt 0) { (T ' ; {0} piste(s) non comparée(s)') -f "$($c.Skip.Count)" } else { '' }
-    $ns = if ($c.Sure) { @(@($c.Done.Keys) | Where-Object { $c.Sure.ContainsKey([string]$_) }).Count } else { 0 }
+    $bad = Sort-TrackKeys @($dk | Where-Object { [int]$c.Done[$_] -gt 0 })   # tableau, vide compris (pas de @() autour)
+    $sk = $(if ($skN -gt 0) { (T ' ; {0} piste(s) non comparée(s)') -f "$skN" } else { '' }) + $(if ($pN -gt 0) { (T " ; {0} piste(s) protégée(s) contre la copie de l'image IPF, non jugée(s)") -f "$pN" } else { '' })
+    $ns = if ($c.Sure) { @($dk | Where-Object { $c.Sure.ContainsKey([string]$_) }).Count } else { 0 }
     if ($ns -eq 0) {
         if ($bad.Count -eq 0) { return ((T "Vérification du contenu (à l'essai) : {0} piste(s) comparée(s) au flux que gw tire de l'image, aucune différence{1}.") -f "$n", $sk) }
         return ((T "Vérification du contenu (à l'essai) : {0} piste(s) comparée(s) au flux que gw tire de l'image, {1} différente(s) : {2}{3}. Ce constat ne change ni l'état des pistes ni les réécritures.") -f "$n", "$($bad.Count)", "$(Format-TrackList $bad)", $sk)
@@ -1609,8 +1615,10 @@ function Show-WriteCheckTable($rep) {
             elseif ($rep.Retries.ContainsKey($k)) { $mark = ((T " (essais x{0})") -f "$($rep.Retries[$k])") }
             if ([string]$m.Content -ceq 'diff') { $mark += (T ", illisible : contenu différent de l'image") }
             elseif ([string]$m.Content -ceq 'none') { $mark += (T ', contenu non vérifié') }
-            if ($rep.IpfProt -and $rep.IpfProt.ContainsKey([string]$k)) { $mark += (T ', protégée (IPF), non jugée') }   # 12.13 rc7
-            $row = New-AlignRow $k $m $mark '-' -1
+            # 12.13 rc7 : piste protegee d un IPF (Rep.IpfProt) ; version finale : ligne grise « NON JUGÉE » (New-AlignRow -Prot, 190)
+            $ipr = [bool]($rep.IpfProt -and $rep.IpfProt.ContainsKey([string]$k))
+            if ($ipr) { $mark += (T ', protégée (IPF)') }
+            $row = New-AlignRow $k $m $mark '-' -1 -Prot:$ipr
             if ($expCols) { $row = Add-AlExpCells $row $m }
             [void]$lvAl.Items.Add($row)
             if ($m.Bad) { $last[$k] = @{ Score = 9999; Jitter = 0; Asym = 0; Err = 0; Stab = 0; Cell = 0 }; $nBad++; continue }

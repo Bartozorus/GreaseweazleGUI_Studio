@@ -23,6 +23,8 @@ $Wt = Get-TestRoot $Wt
 #  P1       12.13 rc7 : Get-IpfProtectedKeys (pistes d un IPF de densite autre que 2, quels que soient longueur et nombre
 #           de blocs ; autres images, IPF illisible) et Set-WriteIpfIgnore (Rep.Ignore complete par une copie, Rep.IpfProt ;
 #           rien pour une autre image ou un IPF sans piste protegee).
+#  P2       12.13 (version finale) : Get-ContentCheckText sans les pistes protegees d un IPF (Rep.IpfProt) : ni
+#           comparees, ni differentes, ni non comparees, leur nombre a part ; temoin sans Rep.IpfProt.
 #  G3       Get-WriteContentPlan : la verification du contenu remplace celle de gw pour l ecriture lente avec le
 #           controle dont toutes les pistes retenues sont sures ; chaque condition qui l empeche.
 #  D1 a D4  Set-ContentVerdicts, Get-ContentVerdict, Get-ContentCheckText et Set-ContentOff sur de vrais fichiers SCP :
@@ -428,6 +430,22 @@ $siwN = $siw.IndexOf('New-WriteCheck $base'); $siwI = $siw.IndexOf('$null = Set-
 $p1['cablage : Start-ImageWrite pose les pistes protegees apres New-WriteCheck et Rep.Ignore de l image flux'] = ($siwN -gt 0 -and $siwS -gt $siwN -and $siwI -gt $siwS -and $siw.Split([string[]]@('= Set-WriteIpfIgnore '), [System.StringSplitOptions]::None).Count -eq 2)
 $p1Bad = @($p1.Keys | Where-Object { -not $p1[$_] })
 Chk 'P1' ($p1Bad.Count -eq 0) "pistes protegees d un IPF : $(& $kS (Get-IpfProtectedKeys $ccIpfP)) sur 6 (densites 2, 3, 1, 4, 0, 2) ; ecarts : $(if ($p1Bad.Count) { $p1Bad -join ', ' } else { 'aucun' })"
+
+# P2 (12.13, version finale) : ligne de la verification du contenu (Get-ContentCheckText) : pistes protegees d un IPF
+# (Rep.IpfProt) ni comparees, ni differentes, ni non comparees ; leur nombre a part. Comparaisons posees ici
+function New-CcTxtRep($done, $skip, $sure, $prot) { return @{ IpfProt = $prot; Content = @{ Why = ''; Done = $done; Skip = $skip; Sure = $sure; By = $false } } }
+$ccCmp = "au flux que gw tire de l'image"
+$ccPrt = " ; {0} piste(s) protégée(s) contre la copie de l'image IPF, non jugée(s)"
+$ccD = @{ '0.0' = 0; '0.1' = 7; '1.0' = 0; '1.1' = 2 }
+$p2 = [ordered]@{}
+$p2['temoin sans Rep.IpfProt'] = ((Get-ContentCheckText (New-CcTxtRep $ccD @{ '2.0' = $true } $null $null)) -ceq "Vérification du contenu (à l'essai) : 4 piste(s) comparée(s) $ccCmp, 2 différente(s) : 0.1, 1.1 ; 1 piste(s) non comparée(s). Ce constat ne change ni l'état des pistes ni les réécritures.")
+$p2['protegee differente : hors de la liste'] = ((Get-ContentCheckText (New-CcTxtRep $ccD @{ '2.0' = $true } $null @{ '0.1' = $true })) -ceq ("Vérification du contenu (à l'essai) : 3 piste(s) comparée(s) $ccCmp, 1 différente(s) : 1.1 ; 1 piste(s) non comparée(s)" + ($ccPrt -f '1') + ". Ce constat ne change ni l'état des pistes ni les réécritures."))
+$p2['seule differente protegee : aucune difference'] = ((Get-ContentCheckText (New-CcTxtRep @{ '0.0' = 0; '0.1' = 7 } @{} $null @{ '0.1' = $true })) -ceq ("Vérification du contenu (à l'essai) : 1 piste(s) comparée(s) $ccCmp, aucune différence" + ($ccPrt -f '1') + '.'))
+$p2['sures : protegees comparee et non comparee comptees a part'] = ((Get-ContentCheckText (New-CcTxtRep @{ '0.0' = 0; '0.1' = 7; '1.1' = 2 } @{ '2.0' = $true } @{ '0.0' = $true; '0.1' = $true; '1.1' = $true } @{ '0.1' = $true; '2.0' = $true })) -ceq
+    ("Vérification du contenu : 2 piste(s) comparée(s) $ccCmp, 1 différente(s) : 1.1" + ($ccPrt -f '2') + '.'))
+$p2['protegees seules : ligne vide'] = ((Get-ContentCheckText (New-CcTxtRep @{ '0.1' = 7 } @{} $null @{ '0.1' = $true })) -ceq '')
+$p2Bad = @($p2.Keys | Where-Object { -not $p2[$_] })
+Chk 'P2' ($p2Bad.Count -eq 0) "ligne de la verification du contenu avec des pistes protegees d un IPF ; ecarts : $(if ($p2Bad.Count) { $p2Bad -join ', ' } else { 'aucun' })"
 foreach ($p in @($ccIpfP, $ccIpfX)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
 
 # G3 : decision de la verification de gw

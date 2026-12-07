@@ -45,6 +45,9 @@ $Wt = Get-TestRoot $Wt
 #     sa tete physique (hswap). Onglet Ecriture simule ($chkWLevel, $cmbWCalMode, $cmbWFmt, $txtWTracks), mesure sur
 #     l image possible ou non par des remplacants de Get-LevelWriteSkip (140) et Test-ContentMeasurable (276).
 #     12.13 rc6 : L14b methode du facteur mesure par tete logique relue (Get-TargetZoneAdvice, KBy).
+#  P  12.13 (version finale) : P1 pistes protegees d un IPF gardees avec la memoire (Prot, New-TargetWriteMemory) ; P2
+#     configuration (aller-retour, bloc sans « prot », valeurs illisibles) ; P3 Get-TargetWriteProt ; P4 relecture
+#     (Get-TargetRecalReadback) sans ces pistes, dans le refus comme dans l estimation.
 # Non couvert ici : l interface affichee (fenetre de confirmation, fenetre « Lecteurs »), une ecriture et une mesure reelles ;
 # les ecritures « meme lecteur » et sans recalage sont couvertes par les empreintes de logic-cible-facteur.
 Import-TestWinForms
@@ -975,6 +978,65 @@ $keysNew = @('c{0} : écart de la disquette à la courbe du lecteur reporté pou
              "Recalage des courbes croisées : la règle d'écriture pour un lecteur cible change dans cette version. {0} écriture(s) relue(s) convertie(s) à la nouvelle règle, {1} oubliée(s) (facteur de la disquette inconnu, ou courbe croisée recalibrée depuis) ; le recalage se complète à la prochaine relecture par le lecteur cible.")
 $keysOld = @('(facteur au-dessus de 1)', '{0} ns (facteur au-dessus de 1)', 'c{0} : besoin de la disquette au-dessus de la courbe du lecteur, hausse reportée en ns')
 Chk 'S6' (([string]$pEn.Text).Contains('head 0 -3.3 ns, head 1 +3.9 ns') -and -not (([string]$pEn.Text) + $sEn).Contains('factor above 1') -and $whyEn.Contains('head 0: write made with the rule of an earlier version') -and @($keysNew | Where-Object { -not $script:I18n.ContainsKey($_) }).Count -eq 0 -and @($keysOld | Where-Object { $script:I18n.ContainsKey($_) }).Count -eq 0) "anglais : « $($pEn.Text) » ; « $whyEn »"
+
+# =====================================================================================================================
+# P (12.13, version finale) : pistes protegees contre la copie d une image IPF (densite non standard) gardees avec la
+# memoire de l ecriture (Prot), enregistrees, rendues a la mesure du lecteur cible (Get-TargetWriteProt) et hors de la
+# relecture (Get-TargetRecalReadback). Get-IpfProtectedKeys (274, verifiee par logic-controle-contenu P1) remplacee ici
+# par un bouchon : trois pistes protegees pour un chemin .ipf, aucune sinon, une erreur sur demande
+function Get-IpfProtectedKeys([string]$img) {
+    if ($script:PtThrow) { throw 'lecture factice en echec' }
+    if ($img -like '*.ipf') { return @{ '10.1' = $true; '0.1' = $true; '1.0' = $true } }
+    return @{}
+}
+Reset-Fk
+$script:PtThrow = $false
+$pI = New-TargetWriteMemory $tw $wfm $xp $rc $true '' 'C:\factice\protegee.ipf' @(0, 1) $true 0
+$pA = New-TargetWriteMemory $tw $wfm $xp $rc $true '' 'C:\factice\essai.adf' @(0, 1) $true 0
+$script:PtThrow = $true
+$pE = New-TargetWriteMemory $tw $wfm $xp $rc $true '' 'C:\factice\protegee.ipf' @(0, 1) $true 0
+$script:PtThrow = $false
+Chk 'P1' ((@($pI.Prot) -join ',') -ceq '0.1,1.0,10.1' -and $pI.Prot -is [string[]] -and @($pA.Prot).Count -eq 0 -and $pA.Prot -is [string[]] -and @($pE.Prot).Count -eq 0 -and [string]$pE.Image -ceq 'protegee.ipf' -and $pE.H.Count -eq 2) "memoire de l ecriture : pistes protegees triees ($(@($pI.Prot) -join ', ')) ; image ADF : aucune ; lecture de l IPF en echec : aucune, memoire gardee"
+# Configuration : aller-retour, memoire sans Prot (ecrite avant), bloc d une version anterieure (sans « prot ») et valeurs illisibles
+$mP = New-FkMem; $mP.Prot = [string[]]@('0.1', '1.0')
+$script:LastTargetWrites = @{ 'A>0' = $mP; 'B>0' = (New-FkMem -id 'W20261122110000') }
+$oP = (@{ write = @{ lastTargetWrite = (Export-LastTargetWrites) } } | ConvertTo-Json -Depth 8) | ConvertFrom-Json
+$iP = Import-LastTargetWrites $oP.write.lastTargetWrite
+$p2a = ($iP.N -eq 2 -and (@($script:LastTargetWrites['A>0'].Prot) -join ',') -ceq '0.1,1.0' -and @($script:LastTargetWrites['B>0'].Prot).Count -eq 0)
+$jsP = '{"A>0":{"id":"W1","date":"22/11/2026 10:00","at":"2026-11-22 10:00:00","image":"x.ipf","fam":"std","slow":true,"tracks":160,"heads":[0,1],"verdict":"ok","calc":"c","h":{"0":{"phys":0,"w":"0=40","o":0}}},' +
+       '"B>0":{"id":"W2","date":"22/11/2026 10:00","at":"2026-11-22 10:00:00","image":"x.ipf","prot":["0.1","x",null,"3.2","12.1",5,""],"fam":"std","h":{"0":{"phys":0,"w":"0=40","o":0}}}}'
+$iP2 = Import-LastTargetWrites ($jsP | ConvertFrom-Json)
+$p2b = ($iP2.N -eq 2 -and $iP2.Bad -eq 0 -and @($script:LastTargetWrites['A>0'].Prot).Count -eq 0 -and $script:LastTargetWrites['A>0'].Prot -is [string[]] -and (@($script:LastTargetWrites['B>0'].Prot) -join ',') -ceq '0.1,12.1')
+Chk 'P2' ($p2a -and $p2b) "configuration : pistes protegees relues ($p2a) ; bloc sans « prot » : aucune, valeurs illisibles ecartees ($p2b)"
+# Get-TargetWriteProt : derniere ecriture pour le lecteur qui mesure, meme nombre de pistes, meme famille
+$rbP = New-FkRead @{ 0 = 3.0; 1 = 3.0 } $G
+$mQ = New-FkMem; $mQ.Prot = [string[]]@('0.1')
+$script:LastTargetWrites = @{ 'A>0' = $mQ }
+$g1 = Get-TargetWriteProt '0' $rbP
+$g2 = Get-TargetWriteProt 'A' $rbP
+$g3 = Get-TargetWriteProt '0' (New-FkRead @{ 0 = 3.0; 1 = 3.0 } $G 79)
+$g4 = Get-TargetWriteProt '0' (New-FkRead @{ 0 = 3.0; 1 = 3.0 } $G 80 @(0, 1) 1890)
+$g9 = Get-TargetWriteProt '0' $null
+$script:LastTargetWrites = @{ 'A>0' = (New-FkMem) }; $g5 = Get-TargetWriteProt '0' $rbP
+$script:LastTargetWrites = $null; $g6 = Get-TargetWriteProt '0' $rbP
+$mQ3 = New-FkMem; $mQ3.Prot = [string[]]@('85.0'); $script:LastTargetWrites = @{ 'A>0' = $mQ3 }; $g7 = Get-TargetWriteProt '0' $rbP
+$mQo = New-FkMem -id 'W1' -at '2026-11-20 10:00:00'; $mQo.Prot = [string[]]@('0.1')
+$script:LastTargetWrites = @{ 'A>0' = $mQo; 'B>0' = (New-FkMem -id 'W2' -at '2026-11-22 10:00:00') }; $g8 = Get-TargetWriteProt '0' $rbP
+$p3 = ($g1 -and (@($g1.Prot.Keys) -join ',') -ceq '0.1' -and [string]$g1.Image -ceq 'essai.adf' -and [string]$g1.Date -ceq '22/11/2026 10:00' -and
+       $null -eq $g2 -and $null -eq $g3 -and $null -eq $g4 -and $null -eq $g5 -and $null -eq $g6 -and $null -eq $g7 -and $null -eq $g8 -and $null -eq $g9)
+Chk 'P3' $p3 "pistes rendues a la mesure du lecteur cible ; rien pour le lecteur qui a ecrit, 158 pistes, famille long track, memoire sans pistes protegees, aucune memoire, piste hors de la mesure, ecriture plus recente d une autre source sans pistes protegees, mesure absente"
+# Relecture : piste protegee a surveiller et instable : pas de refus « SUPPORT SAIN » ; protegee saine : hors de l estimation
+$mR = New-FkMem; $mR.Prot = [string[]]@('0.1')
+$rbR = New-FkRead @{ 0 = 3.0; 1 = 3.0 } $G; $rbR['0.1'].Level = 1; $rbR['0.1'].Ooc = 40.0; $rbR['0.1'].Weak = $true
+$evR = Get-TargetRecalReadback $mR $rbR 0 $AT '0' '0'
+$evR0 = Get-TargetRecalReadback (New-FkMem) $rbR 0 $AT '0' '0'
+$rbS = New-FkRead @{ 0 = 3.0; 1 = 3.0 } $G
+$evS = Get-TargetRecalReadback $mR $rbS 0 $AT '0' '0'
+$evS0 = Get-TargetRecalReadback (New-FkMem) $rbS 0 $AT '0' '0'
+$p4 = (-not (Test-FkWhy $evR 'health') -and [int]$evR.Heads['1'].N -eq 79 -and (Test-FkWhy $evR0 'health') -and ([string]@($evR0.Why)[0].Text).Contains('0.1') -and
+       [int]$evS.Heads['1'].N -eq 79 -and [int]$evS.Heads['0'].N -eq 80 -and [int]$evS0.Heads['1'].N -eq 80)
+Chk 'P4' $p4 "relecture : piste protegee hors du refus (temoin refuse : $(@($evR0.Why)[0].Text)) et de l estimation (tete 1 : $($evS.Heads['1'].N) pistes, temoin $($evS0.Heads['1'].N))"
+$script:LastTargetWrites = @{}
 
 "=== bilan logic-cible-recalage : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$(if ($script:Fail) { " ; NON CONFORMES : $($script:FailIds -join ', ')" }) ; $([int]$sw.Elapsed.TotalSeconds) s"
 if ($script:Fail -gt 0) { exit 1 }

@@ -1148,25 +1148,29 @@ function Add-AlExpCells($it, $m) {
 }
 
 # Ligne du tableau de l onglet Qualite pour une piste ; $mark complete l etat (ex. « (reecrite x2) »)
-function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$deltaLvl) {
+function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$deltaLvl, [switch]$Prot) {
+    # 12.13 (version finale) : -Prot, piste protegee contre la copie d une image IPF (controle d une ecriture, Rep.IpfProt,
+    # 170 ; mesure par le lecteur cible, Get-TargetWriteProt, 172) : « NON JUGÉE » en gris, illisible comprise
     $healthNames = @{ 0=(T 'SAIN'); 1=(T 'À SURVEILLER'); 2=(T 'CRITIQUE') }
     $healthColor = @{ 0=$script:AlColors[0]; 1=$script:AlColors[2]; 2=$script:AlColors[3] }
     $it = New-Object System.Windows.Forms.ListViewItem($lab)
     $it.UseItemStyleForSubItems = $false
     if ($m.Bad) {
-        $state = if ($m.Missing) { (T 'ABSENTE') } else { (T 'ILLISIBLE') }
+        $state = if ($Prot) { (T 'NON JUGÉE') } elseif ($m.Missing) { (T 'ABSENTE') } else { (T 'ILLISIBLE') }
         foreach ($v in @(($state + $mark),'-','-','-','-','-','-','-','-')) { [void]$it.SubItems.Add([string]$v) }
         $it.SubItems[1].BackColor = $script:AlColors[3]; $it.SubItems[1].ForeColor = [System.Drawing.Color]::White; $it.SubItems[1].Font = $bold
-        $it.Tag = @{ State = $(if ($m.Missing) { 'h2a' } else { 'h2' }); Score = ''; M = $m }   # 12.8 (lot 3b) : icones 16 px (DrawSubItem) ; 12.10 : M, metriques (export)
+        if ($Prot) { $it.SubItems[1].BackColor = $script:AlColors[1]; $it.SubItems[1].ForeColor = $script:AlFg[1] }
+        $it.Tag = @{ State = $(if ($Prot) { 'hq' } elseif ($m.Missing) { 'h2a' } else { 'h2' }); Score = ''; M = $m }   # 12.8 (lot 3b) : icones 16 px (DrawSubItem) ; 12.10 : M, metriques (export)
         return $it
     }
     $hl = [int]$m.Level
     $wk = if ($m.Weak) { (T ' (zone instable)') } else { '' }
     # Zone instable non jugee (controle d une copie dont la source peut porter des zones faibles) : ni SAINE ni faible
-    $stTxt = if ($m.Unjudged -and $hl -eq 0) { (T 'NON JUGÉE') } else { $healthNames[$hl] }
+    $nj = [bool]($Prot -or ($m.Unjudged -and $hl -eq 0))
+    $stTxt = if ($nj) { (T 'NON JUGÉE') } else { $healthNames[$hl] }
     foreach ($v in @(($stTxt + $wk + $mark), ('{0:N1}' -f $m.Ooc), ('{0:N1}' -f $m.Dr), [string]$m.Stab, ('{0:N0}' -f $m.J), ('{0:N0}' -f $m.Score), $delta, (Format-AsymCell $m), ('{0:N0}' -f $m.Cell))) { [void]$it.SubItems.Add($v) }   # 12.11 : case « Asym. » signee
     $it.SubItems[1].BackColor = $healthColor[$hl]; $it.SubItems[1].ForeColor = $script:AlFg[$(@{0=0;1=2;2=3}[$hl])]
-    if ($m.Unjudged -and $hl -eq 0) { $it.SubItems[1].BackColor = $script:AlColors[1]; $it.SubItems[1].ForeColor = $script:AlFg[1] }
+    if ($nj) { $it.SubItems[1].BackColor = $script:AlColors[1]; $it.SubItems[1].ForeColor = $script:AlFg[1] }
     $it.SubItems[1].Font = $bold
     $lvErr = Get-AlLevel 'err' $m.Ooc;    $it.SubItems[2].BackColor = $script:AlColors[$lvErr];  $it.SubItems[2].ForeColor = $script:AlFg[$lvErr]
     $lvDr  = $(if ($m.Dr -le 0) { 0 } elseif ($m.Dr -le 1) { 2 } else { 3 }); $it.SubItems[3].BackColor = $script:AlColors[$lvDr]; $it.SubItems[3].ForeColor = $script:AlFg[$lvDr]
@@ -1178,7 +1182,7 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
     # la case garde la valeur mesuree
     $lvAs  = Get-AlLevel 'asym' $(if ($null -ne $m.AsymDev) { $m.AsymDev } else { $m.Asym });  $it.SubItems[8].BackColor = $script:AlColors[$lvAs];   $it.SubItems[8].ForeColor = $script:AlFg[$lvAs]
     # 12.8 (lot 3b, D15) : icone d etat (colonne Etat) et icone de score (colonne Score), 16 px, dessinees par DrawSubItem
-    $it.Tag = @{ State = $(if ($m.Unjudged -and $hl -eq 0) { 'hq' } else { "h$hl" }); Score = "q$lvSc"; M = $m }   # 12.10 : M, metriques de la piste (export du tableau)
+    $it.Tag = @{ State = $(if ($nj) { 'hq' } else { "h$hl" }); Score = "q$lvSc"; M = $m }   # 12.10 : M, metriques de la piste (export du tableau)
     return $it
 }
 
@@ -1351,10 +1355,17 @@ function Invoke-AlignAnalysis {
     $drvM = if ($script:QualView.Drive) { [string]$script:QualView.Drive } else { [string]$cmbDrive.Text }
     $amk = @{}
     foreach ($tn in @($tracks.Keys)) { $amk["$([math]::Floor($tn / 2)).$($tn % 2)"] = Get-TrackMetrics $tracks[$tn] }
+    # 12.13 (version finale) : pistes protegees contre la copie de l image IPF de la derniere ecriture pour ce lecteur
+    # (Get-TargetWriteProt, 172) : ni etat du support, ni zone instable, ni pire piste ; ligne grise « NON JUGÉE »
+    # (New-AlignRow -Prot) ; le score moyen les garde, comme le controle d une ecriture (Show-WriteCheckTable, 170)
+    $ipfM = $null; try { $ipfM = Get-TargetWriteProt $drvM $amk } catch { $ipfM = $null }
+    $protL = @()
     $tj = $null
     if ($chkAlTarget -and $chkAlTarget.Checked -and -not ($chkAlGuide -and $chkAlGuide.Checked)) { $tj = Get-TargetMeasurePlan $drvM $amk }
     $nExp = if ($tj -and $tj.On) { [int](Set-TargetMeasureExpected $tj $amk) } else { 0 }
-    $lvAl.Columns[1].Width = 222                          # 12.8 (lot 3b) : icone d etat de 16 px devant le texte
+    # 12.8 (lot 3b) : icone d etat de 16 px devant le texte ; 12.13 (version finale) : plus large avec une piste protegee
+    # d un IPF (« NON JUGÉE (zone instable), protégée (IPF) »), comme Show-WriteCheckTable (170)
+    $lvAl.Columns[1].Width = $(if ($ipfM) { 302 } else { 222 })
     Set-AlExpColumns ($nExp -gt 0)                        # 12.11 rc6 (R14) : colonnes « Attendue » et « Ecart » d un jugement pour le lecteur cible seulement
     $lvAl.BeginUpdate()
     try {
@@ -1371,9 +1382,12 @@ function Invoke-AlignAnalysis {
             if ($m.StructOoc -gt 0) { $so += $m.StructOoc; $sot++ }
             if ($m.StructOver -gt 0) { $sov += $lab }
             if ($m.StabFallback) { $fb += $lab }
+            $pr = [bool]($ipfM -and $ipfM.Prot.ContainsKey($key)); $mk = ''
+            if ($pr) { $protL += $lab; $mk = (T ', protégée (IPF)') }
             if ($m.Bad) {
-                $row = New-AlignRow $lab $m '' '-' -1; if ($nExp -gt 0) { $row = Add-AlExpCells $row $m }; [void]$lvAl.Items.Add($row)
+                $row = New-AlignRow $lab $m $mk '-' -1 -Prot:$pr; if ($nExp -gt 0) { $row = Add-AlExpCells $row $m }; [void]$lvAl.Items.Add($row)
                 $last[$key] = @{ Score = 9999; Jitter = 0; Asym = 0; Err = 0; Stab = 0; Cell = 0 }
+                if ($pr) { continue }
                 $crit += ((T "{0} (illisible)") -f "$lab"); $critK += $lab; $nBad++; continue
             }
             # Zone instable : la piste ne se relit pas pareil d un tour a l autre, elle n est pas propre (protection ou
@@ -1383,16 +1397,19 @@ function Invoke-AlignAnalysis {
             # 12.10 (lot 1, D8) : meilleur score par piste retire avec le graphique, seul a le lire ; meilleur global garde
             $last[$key] = @{ Score = $sc; Jitter = $m.J; Asym = $m.Asym; Err = $m.Ooc; Stab = $m.Stab; Cell = $m.Cell }
             $hl = $m.Level
-            if ($m.Weak) { $weakL += $lab }
-            if ($hl -eq 1) { $watch += $lab } elseif ($hl -eq 2) { $crit += ((T "{0} ({1} err/tour)") -f "$lab", "$([math]::Round($m.Ooc,0))"); $critK += $lab }
+            if (-not $pr) {
+                if ($m.Weak) { $weakL += $lab }
+                if ($hl -eq 1) { $watch += $lab } elseif ($hl -eq 2) { $crit += ((T "{0} ({1} err/tour)") -f "$lab", "$([math]::Round($m.Ooc,0))"); $critK += $lab }
+            }
 
             $delta = '-'; $deltaLvl = -1
             if ($script:AlignRef -and $script:AlignRef.ContainsKey($key) -and $script:AlignRef[$key].Score -gt 0) {
                 $pct = ($sc - $script:AlignRef[$key].Score) / $script:AlignRef[$key].Score * 100
                 $delta = ('{0:+0;-0;0} %' -f $pct); $deltaLvl = Get-AlLevel 'delta' $pct
             }
-            $row = New-AlignRow $lab $m '' $delta $deltaLvl; if ($nExp -gt 0) { $row = Add-AlExpCells $row $m }; [void]$lvAl.Items.Add($row)
-            $total += $sc; $count++; $scItems += @{ Key = $lab; Score = $sc; Weak = [bool]$m.Weak }
+            $row = New-AlignRow $lab $m $mk $delta $deltaLvl -Prot:$pr; if ($nExp -gt 0) { $row = Add-AlExpCells $row $m }; [void]$lvAl.Items.Add($row)
+            $total += $sc; $count++
+            if (-not $pr) { $scItems += @{ Key = $lab; Score = $sc; Weak = [bool]$m.Weak } }
         }
         $script:AlignLast = $last
         $script:AlignLastInfo = New-AlignLastInfo $last $(if ($script:QualView.Drive) { [string]$script:QualView.Drive } else { [string]$cmbDrive.Text })   # 12.11 rc3 (R7) : lecteur au lancement de la mesure (Start-AlignCycle)
@@ -1410,7 +1427,7 @@ function Invoke-AlignAnalysis {
             $res.AsymLine = Get-AsymExpLine $asum $asymFor; $res.AsymLineShort = Get-AsymExpLine $asum $asymFor -Short
             $res.AsymJudge = $(if ($res.AsymLine) { [string]$asum.Judge } else { '' })
         }
-        $nTracks = $tracks.Count
+        $nTracks = $tracks.Count - $protL.Count       # 12.13 (version finale) : pistes jugees, les protegees d un IPF a part
 
         # --- Verdict 1 : etat du support (12.8, lot 3b : carte de resultat ; texte complet dans l infobulle et le journal)
         $res.NTracks = $nTracks; $res.WatchKeys = @($watch); $res.CritKeys = @($critK); $res.Bad = $nBad
@@ -1420,6 +1437,13 @@ function Invoke-AlignAnalysis {
             $res.Health = 1; $res.HealthText = ((T "SUPPORT À SURVEILLER  -  {0}/{1} piste(s) marginale(s) : {2}   ->  dump flux recommandé") -f "$($watch.Count)", "$nTracks", "$($watch -join ', ')")
         } else {
             $res.Health = 0; $res.HealthText = ((T "SUPPORT SAIN  -  {0}/{1} pistes propres (erreurs, trous, stabilité, jitter dans les normes)") -f "$nTracks", "$nTracks")
+        }
+        if ($protL.Count -gt 0) {
+            $res.ProtKeys = @($protL)
+            $res.HealthText += ((T " ; {0} piste(s) protégée(s) contre la copie de l'image IPF, non jugée(s) : {1}") -f "$($protL.Count)", "$($protL -join ', ')")
+            if (-not $script:AlignLoop -or [int]$script:QualView.Pass -le 1) {
+                Append-Log ((T "Mesure : {0} piste(s) protégée(s) contre la copie dans l'image IPF {1} écrite le {2} pour ce lecteur (densité non standard), non jugée(s) : ni état du support, ni zone instable, ni pire piste : {3}. Seul le logiciel lancé sur sa machine dit si la protection fonctionne.") -f "$($protL.Count)", "$($ipfM.Image)", "$($ipfM.Date)", "$($protL -join ', ')")
+            }
         }
         # 12.12 rc12 : jugement pour le lecteur cible : ce sur quoi il repose (premiere passe d une mesure continue), puis
         # son avis a la suite de l etat du support (journal, infobulle, export) ; l etat du support ne change pas
@@ -1451,7 +1475,7 @@ function Invoke-AlignAnalysis {
         # --- Verdict 2 : score de lecture. 12.12 (demande de l utilisateur du 30/11/2026) : score et niveau de la pire
         # piste lisible (Get-ScoreVerdict) ; le score moyen garde son role de comparaison : guide de reglage du lecteur,
         # tendance, meilleure moyenne, reference
-        if ($count -gt 0) {
+        if ($count -gt 0 -and @($scItems).Count -gt 0) {
             $sv = Get-ScoreVerdict $scItems
             $avg = [math]::Round($total / $count, 0)
             if (-not $script:AlignBest.ContainsKey('_global') -or $avg -lt $script:AlignBest['_global']) { $script:AlignBest['_global'] = $avg }
