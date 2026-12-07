@@ -87,6 +87,12 @@ $Wt = Get-TestRoot $Wt
 #           median de 1 ns sous des zones de 80 % (seuil WriteZoneMinNs), ecart positif, origine 'lecteur', methode absente
 #           ou inconnue, reglage inactif, case des zones decochee ; TE16
 #           Get-WriteZoneHeadCover et zones fournies a Get-WriteHeadZones ;
+#  TE17     12.13 rc7 : piste protegee d un IPF (Rep.IpfProt, aussi dans Rep.Ignore : Set-WriteIpfIgnore), vraies
+#           Invoke-WriteCheckAnalysis, Complete-WriteCheck et Show-WriteCheckTable : piste a erreurs ni faible ni
+#           reecrite, ligne propre, jamais comptee saine (meme sans erreur), verdict, bandeau d une zone instable, marque
+#           du tableau, hors de la pire piste et des pistes jugees de l ecran de fin (LastCheck), hors du critere renforce
+#           (temoin a 1 hors classe par tour retenu), seule l autre piste faible reecrite ; sans Rep.IpfProt, piste a
+#           erreurs faible (temoin) ; Rep.Ignore seul (image flux) : lignes et verdict d avant ;
 #  Q0 a Q7  equivalence avec la 12.10, avec -Before <racine d une copie de la source de la 12.10> (aucune dans le depot ;
 #           sans elle, une ligne « saute ») : les memes pistes factices passent par les fonctions des deux versions,
 #           chacune chargee dans sa portee. Q1 mesure, deux passes (lignes du tableau au signe pres, derniere mesure,
@@ -1590,6 +1596,45 @@ $hxH0 = @(Get-WriteHeadZones $hxR16 @()); $hxH1 = @(Get-WriteHeadZones $hxR16 $n
 $te16 = (($hxCv -join ' ') -ceq '80/100 80/100 0/100 80/100 50/100 50/100 100/100 10/100 0/100' -and [int]$hxCn.Tot -eq 0 -and [int]$hxCn.Best -eq 0 -and [int]$hxCu.Tot -eq 0 -and [int]$hxCu.Best -eq 0 -and
          $hxH0.Count -eq 0 -and $hxH1.Count -eq 1 -and [int]$hxH1[0].Cover -eq 100 -and [string]$hxH1[0].By -ceq 'marge')
 Chk 'TE16' $te16 "couvertures : $($hxCv -join ' ') ; perimetre vide $($hxCn.Best)/$($hxCn.Tot), sans controle $($hxCu.Best)/$($hxCu.Tot) ; Get-WriteHeadZones : zones fournies vides $($hxH0.Count), calculees $($hxH1.Count)"
+
+# TE17 (12.13 rc7) : piste 0.1 protegee d un IPF (densite non standard), avec des erreurs a chaque tour (6 hors classe)
+$ipLine = "Contrôle : 1 piste(s) protégée(s) contre la copie dans l'image IPF (densité non standard), non jugée(s) : ni réécrite(s) ni comptée(s) : 0.1. Seul le logiciel lancé sur sa machine dit si la protection fonctionne."
+$ipOld = 'Contrôle : 1 piste(s) non reproductible(s) ou déjà critique(s) dans la source, non comptée(s) : 0.1'
+$ipSet = @{ Ignore = @{ '0.1' = $true }; IpfProt = @{ '0.1' = $true } }
+$ipC = New-ZRep $zFlat @('0.1'); $null = Invoke-WriteCheckAnalysis
+$te17 = [ordered]@{}
+$te17['temoin sans Rep.IpfProt : 0.1 faible et reecrite'] = (@($ipC.Weak) -contains '0.1' -and $ipC.Pending.Count -gt 0)
+$ipR = New-ZRep $zFlat @('0.1') $ipSet; $null = Invoke-WriteCheckAnalysis
+$ipLog = @($script:RLog)
+$te17['protegee : ni faible ni reecrite'] = (@(@($ipR.Weak) | Where-Object { $_ }).Count -eq 0 -and $ipR.Pending.Count -eq 0 -and $ipR.Round -eq 0)
+$te17['protegee : ligne propre, une fois'] = (@($ipLog | Where-Object { $_ -ceq $ipLine }).Count -eq 1 -and @($ipLog | Where-Object { $_ -clike '*non reproductible(s) ou déjà critique(s)*' }).Count -eq 0)
+$te17['protegee : 159 saines sur 160'] = (@($ipLog) -ccontains 'Contrôle complet : 160 piste(s) mesurée(s), 159 saine(s), 0 à surveiller, 0 critique(s) ou illisible(s).')
+$ipR.State['0.1'].Weak = $true
+$ipT = Invoke-ZComplete $ipR
+$ipRow = @(@($lvAl.Items) | Where-Object { [string]$_.SubItems[1].Text -clike '*, protégée (IPF), non jugée' })
+$te17['fin : 159 pistes jugees, 159 saines, pire piste autre que 0.1, marque du tableau'] = ([int]$script:LastCheck.Measured -eq 159 -and [int]$script:LastCheck.Healthy -eq 159 -and [string]$script:LastCheckScore.Worst -cne '0.1' -and
+    [string]$script:LastCheck.Worst -cne '0.1' -and $ipRow.Count -eq 1 -and [string]$ipRow[0].Text -ceq '0.1')
+$te17['verdict : 159/160, piste protegee non jugee'] = ($ipT -clike "CONTRÔLE APRÈS ÉCRITURE : 159/160 pistes saines, 1 piste(s) protégée(s) contre la copie dans l'image IPF non jugée(s) : 0.1*" -and $ipT -cnotlike '*non reproductible*')
+$te17['bandeau : zone instable sur une piste protegee'] = (@($script:Calls | Where-Object { $_ -ceq "Set-UnstableBanner Zone instable sur une piste protégée de l'image IPF, non jugée : 0.1" }).Count -eq 1)
+$ipH = New-ZRep $zFlat @() $ipSet; $null = Invoke-WriteCheckAnalysis
+$te17['protegee sans erreur : citee, jamais saine'] = (@($script:RLog) -ccontains $ipLine -and @($script:RLog) -ccontains 'Contrôle complet : 160 piste(s) mesurée(s), 159 saine(s), 0 à surveiller, 0 critique(s) ou illisible(s).')
+# Critere renforce d un lecteur cible : 0.1 saine a 1 intervalle hors classe par tour : retenue (temoin), pas protegee.
+# Plafond du critere (040 : TargetStrictMax, absent de ce banc ailleurs) pose pour ce cas seulement
+$script:TargetStrictMax = 16
+$ipK = New-ZRep $zFlat @(); $script:FakeScp[$ipK.Scps[0]][1] = New-ZTrack $zG[1] 0 1.0; $null = Invoke-WriteCheckAnalysis
+$ipK2 = New-ZRep $zFlat @() $ipSet; $script:FakeScp[$ipK2.Scps[0]][1] = New-ZTrack $zG[1] 0 1.0; $null = Invoke-WriteCheckAnalysis
+$te17['critere renforce : temoin 0.1 retenue, protegee non'] = (@($ipK.StrictLeft) -contains '0.1' -and @(@($ipK2.StrictLeft) | Where-Object { $_ }).Count -eq 0 -and $ipK2.Pending.Count -eq 0)
+Remove-Variable -Scope script -Name TargetStrictMax
+# Protegee a erreurs et 5.0 faible : seule 5.0 est reecrite
+$ipW = New-ZRep $zFlat @('0.1', '5.0') $ipSet; $null = Invoke-WriteCheckAnalysis
+$te17['protegee et 5.0 faible : seule 5.0 reecrite'] = ((@(@($ipW.Weak) | Where-Object { $_ }) -join ',') -ceq '5.0' -and $ipW.Pending.Count -gt 0)
+$ipS = New-ZRep $zFlat @('0.1') @{ Ignore = @{ '0.1' = $true } }; $null = Invoke-WriteCheckAnalysis
+$ipSLog = @($script:RLog)
+$ipST = Invoke-ZComplete $ipS
+$te17['Rep.Ignore seul : comme avant'] = (@($ipSLog) -ccontains $ipOld -and @($ipSLog | Where-Object { $_ -clike '*image IPF*' }).Count -eq 0 -and @(@($ipS.Weak) | Where-Object { $_ }).Count -eq 0 -and
+                                         $ipST -clike 'CONTRÔLE APRÈS ÉCRITURE : 159/160 pistes saines, 1 piste(s) non reproductible(s) ou déjà critique(s) non comptée(s) : 0.1*')
+$te17Bad = @($te17.Keys | Where-Object { -not $te17[$_] })
+Chk 'TE17' ($te17Bad.Count -eq 0) "piste protegee d un IPF : verdict « $ipT » ; Rep.Ignore seul : « $ipST » ; ecarts : $(if ($te17Bad.Count) { $te17Bad -join ', ' } else { 'aucun' })"
 
 # Z9 (12.11, version finale) : conseil quand les zones d une tete couvrent au moins WriteZoneHeadPct % (80) de ses cylindres
 # ecrits. Perimetre fictif de 100 cylindres par tete ; zones donnees directement (tete, cylindres, sens de l ecart)

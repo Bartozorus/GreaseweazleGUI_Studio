@@ -158,6 +158,19 @@ function Get-ContentImageSkip([string]$img, [int[]]$cyls) {
     return $skip
 }
 
+function Get-IpfProtectedKeys([string]$img) {
+    # 12.13 rc7 : pistes d un IPF de densite autre que 2 (auto) : protection contre la copie, bruit, voulus par l image
+    # (meme champ que la raison 'protegee' de Get-ContentImageSkip, ici quels que soient la longueur et le nombre de blocs
+    # de la piste) ; leurs intervalles hors des classes standard viennent de l image. 'c.h' -> $true ; vide : autre image,
+    # IPF illisible ou sans telle piste (le controle les juge alors comme avant)
+    $out = @{}
+    if (-not $img -or [System.IO.Path]::GetExtension($img).ToLower() -ne '.ipf') { return $out }
+    $ipf = $null; try { $ipf = Get-IpfTrackInfo $img } catch { $ipf = $null }
+    if (-not $ipf) { return $out }
+    foreach ($k in @($ipf.Keys)) { if ([int64]$ipf[$k].Den -ne 2) { $out[[string]$k] = $true } }
+    return $out
+}
+
 function Get-ContentExclusions($obs, [double]$zMax = 5e-4, [double]$cellsTol = 0.02, [double]$fluxMin = 0.5) {
     # Pistes exclues apres la relecture (A.2), pour toute la mesure (aux 3 niveaux), 'c.h' -> raison, d apres les lectures
     # de la piste aux passes ($obs : @{ C ; H ; P ; NRev ; N ; Z ; Cells ; Flux }) ; medianes prises sur toutes les lectures

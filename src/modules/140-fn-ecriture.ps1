@@ -584,6 +584,9 @@ function Start-ImageWrite([switch]$NoWarmup) {
         }
         if ($script:ImageUnstable) { $script:Rep.Ignore = $script:ImageUnstable }
         $script:Rep.SrcWeak = $script:ImageSrcWeak; $script:Rep.NoJudge = $script:ImageNoJudge; $script:Rep.SrcOver = $script:ImageSrcOver
+        # 12.13 rc7 : image IPF : pistes de densite non standard (protection contre la copie) non jugees par le controle
+        # (Set-WriteIpfIgnore, 170) ; une erreur ici laisse le controle comme avant
+        try { $null = Set-WriteIpfIgnore $script:Rep ([string]$txtWFile.Text) } catch { }
         # SCP non analyse (module absent, restauration : voir Start-RestoreWrite) ou analyse en echec : rien n est juge
         if ([System.IO.Path]::GetExtension($txtWFile.Text).ToLower() -eq '.scp' -and ($script:ImageScpFailed -or ((-not $script:Restore) -and $null -eq $script:ImageNoJudge))) { $script:Rep.UnstDefect = $false }
         # 12.12 rc9 : flux de reference de l image lance des maintenant (gw convert, sans materiel) : il est pret bien

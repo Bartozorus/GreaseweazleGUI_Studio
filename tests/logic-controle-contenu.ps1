@@ -20,6 +20,9 @@ $Wt = Get-TestRoot $Wt
 #           descripteurs de blocs : piste ordinaire dont l index tombe dans le blanc de piste, et les cas ecartes
 #           (protection, nombre de blocs, piste longue, donnees trop pres de l index d un cote ou de l autre, blanc de
 #           piste inconnu, piste vide) ; autres images, --format, --diskdefs.
+#  P1       12.13 rc7 : Get-IpfProtectedKeys (pistes d un IPF de densite autre que 2, quels que soient longueur et nombre
+#           de blocs ; autres images, IPF illisible) et Set-WriteIpfIgnore (Rep.Ignore complete par une copie, Rep.IpfProt ;
+#           rien pour une autre image ou un IPF sans piste protegee).
 #  G3       Get-WriteContentPlan : la verification du contenu remplace celle de gw pour l ecriture lente avec le
 #           controle dont toutes les pistes retenues sont sures ; chaque condition qui l empeche.
 #  D1 a D4  Set-ContentVerdicts, Get-ContentVerdict, Get-ContentCheckText et Set-ContentOff sur de vrais fichiers SCP :
@@ -68,7 +71,8 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-
 $new = @('Get-ContentRefArgs', 'Start-ContentRef', 'Get-ContentRef', 'Get-FluxTrimmed', 'Compare-TrackContent', 'Add-ContentCheck', 'Get-ContentCheckText')
 # rc9 (etape 2) : fonctions ajoutees, et celles qu elles lisent (images, champ Pistes)
 $new2 = @('Get-ContentGapWindows', 'Get-FluxIndexAt', 'Get-FluxSegments',   # 12.13 : blanc de piste d un IPF (serie R)
-          'Test-ContentRefApplies', 'Get-ContentSureKeys', 'Test-RefIndexGap', 'Test-ContentOff', 'Set-ContentOff', 'Get-ContentDiffCounts', 'Set-ContentVerdicts', 'Get-ContentVerdict', 'Get-WriteContentPlan')
+          'Test-ContentRefApplies', 'Get-ContentSureKeys', 'Test-RefIndexGap', 'Test-ContentOff', 'Set-ContentOff', 'Get-ContentDiffCounts', 'Set-ContentVerdicts', 'Get-ContentVerdict', 'Get-WriteContentPlan',
+          'Get-IpfProtectedKeys', 'Set-WriteIpfIgnore')   # 12.13 rc7 : pistes protegees d un IPF (serie P)
 $load = @($new + $new2 + @('Read-ScpTrackRevs', 'Get-ScpRevTable', 'Get-TSpecExtras', 'Get-TrackKeyOrder', 'Sort-TrackKeys', 'Format-TrackList', 'Format-CylList', 'Add-UiTiming',
                            'Get-ImageTrackSet', 'Get-ImageCylinders', 'Get-IpfTrackInfo', 'Get-BE32', 'Get-TSpecSelection', 'Get-TSpecHeads', 'Test-TSpecKey'))
 $miss = @($load | Where-Object { -not $all.ContainsKey($_) })
@@ -400,6 +404,31 @@ $g2 = [ordered]@{
 }
 $g2Bad = @($g2.Keys | Where-Object { -not $g2[$_] })
 Chk 'G2' ($g2Bad.Count -eq 0 -and [int64]$script:ContentSureMaxBits -eq 101600) "pistes sures : image ADF au format AmigaDOS de gw (160 pistes ; aucune avec un autre --format ou --diskdefs) ; IPF : $(& $kS $sIpf) sur 11 pistes (ecartees : densite 3, 12 blocs, piste longue, donnees a 0,6 ms de l index, blanc de piste de 0,8 ms avant l index, blanc de piste inconnu, piste vide, un bit de trop) ; flux, image absente : aucune ; ecarts : $(if ($g2Bad.Count) { $g2Bad -join ', ' } else { 'aucun' })"
+
+# P1 (12.13 rc7) : pistes protegees d un IPF : densite 3 (protection), 1 (bruit, piste vide), 4 (piste longue), 0 ; 2 : non
+$ccIpfP = Join-Path $imgDir 'protegee.ipf'
+New-CcIpf $ccIpfP @((New-CcTrk 0 0), (New-CcTrk 0 1 3), (New-CcTrk 1 0 1 0 0 0 0 $true), (New-CcTrk 1 1 4 110000), (New-CcTrk 2 0 0), (New-CcTrk 2 1))
+$ccIpfX = Join-Path $imgDir 'illisible.ipf'; [System.IO.File]::WriteAllBytes($ccIpfX, [System.Text.Encoding]::ASCII.GetBytes('XXXX0000000000000000'))
+$pIg = @{ '5.0' = $true }
+$pRa = @{ Ignore = $null; IpfProt = $null }; $pNa = Set-WriteIpfIgnore $pRa $ccIpfP
+$pRb = @{ Ignore = $pIg; IpfProt = $null }; $pNb = Set-WriteIpfIgnore $pRb $ccIpfP
+$pRc = @{ Ignore = $pIg; IpfProt = $null }; $pNc = Set-WriteIpfIgnore $pRc $ccAdf
+$pRd = @{ Ignore = $null; IpfProt = $null }; $pNd = Set-WriteIpfIgnore $pRd $ccIpfOk
+$p1 = [ordered]@{
+    'IPF : densites 0, 1, 3 et 4 protegees, 2 non' = ((& $kS (Get-IpfProtectedKeys $ccIpfP)) -ceq '0.1,1.0,1.1,2.0')
+    'IPF du melange : 0.1 seule' = ((& $kS (Get-IpfProtectedKeys $ccIpf)) -ceq '0.1')
+    'IPF ordinaire, ADF, SCP, IPF illisible ou absent, sans image : aucune' = ((Get-IpfProtectedKeys $ccIpfOk).Count -eq 0 -and (Get-IpfProtectedKeys $ccAdf).Count -eq 0 -and (Get-IpfProtectedKeys $ccScp).Count -eq 0 -and
+        (Get-IpfProtectedKeys $ccIpfX).Count -eq 0 -and (Get-IpfProtectedKeys (Join-Path $imgDir 'absente.ipf')).Count -eq 0 -and (Get-IpfProtectedKeys '').Count -eq 0)
+    'Set-WriteIpfIgnore, Ignore vide : Ignore et IpfProt poses' = ($pNa -eq 4 -and (& $kS $pRa.Ignore) -ceq '0.1,1.0,1.1,2.0' -and (& $kS $pRa.IpfProt) -ceq '0.1,1.0,1.1,2.0')
+    'Set-WriteIpfIgnore, Ignore deja pose : complete par une copie' = ($pNb -eq 4 -and (& $kS $pRb.Ignore) -ceq '0.1,1.0,1.1,2.0,5.0' -and -not [object]::ReferenceEquals($pRb.Ignore, $pIg) -and (& $kS $pIg) -ceq '5.0' -and (& $kS $pRb.IpfProt) -ceq '0.1,1.0,1.1,2.0')
+    'Set-WriteIpfIgnore, autre image ou IPF sans protection : rien' = ($pNc -eq 0 -and [object]::ReferenceEquals($pRc.Ignore, $pIg) -and $null -eq $pRc.IpfProt -and $pNd -eq 0 -and $null -eq $pRd.Ignore -and $null -eq $pRd.IpfProt -and (Set-WriteIpfIgnore $null $ccIpfP) -eq 0)
+}
+$siw = if ($all.ContainsKey('Start-ImageWrite')) { [string]$all['Start-ImageWrite'].Extent.Text } else { '' }
+$siwN = $siw.IndexOf('New-WriteCheck $base'); $siwI = $siw.IndexOf('$null = Set-WriteIpfIgnore $script:Rep ([string]$txtWFile.Text)'); $siwS = $siw.IndexOf('$script:Rep.SrcOver = $script:ImageSrcOver')
+$p1['cablage : Start-ImageWrite pose les pistes protegees apres New-WriteCheck et Rep.Ignore de l image flux'] = ($siwN -gt 0 -and $siwS -gt $siwN -and $siwI -gt $siwS -and $siw.Split([string[]]@('= Set-WriteIpfIgnore '), [System.StringSplitOptions]::None).Count -eq 2)
+$p1Bad = @($p1.Keys | Where-Object { -not $p1[$_] })
+Chk 'P1' ($p1Bad.Count -eq 0) "pistes protegees d un IPF : $(& $kS (Get-IpfProtectedKeys $ccIpfP)) sur 6 (densites 2, 3, 1, 4, 0, 2) ; ecarts : $(if ($p1Bad.Count) { $p1Bad -join ', ' } else { 'aucun' })"
+foreach ($p in @($ccIpfP, $ccIpfX)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
 
 # G3 : decision de la verification de gw
 $script:ScpStatsOk = $true; $script:Restore = $null; $script:ContentOff = @{}

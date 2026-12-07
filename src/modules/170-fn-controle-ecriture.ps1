@@ -45,6 +45,7 @@ function New-WriteCheck([string[]]$base, [string]$image, [string]$userTSpec, [in
         # Zone instable relue sur la copie = defaut de la copie, sauf source capable d en porter (voir Set-CopyUnstable)
         UnstDefect = (-not (Test-SourceMayHaveWeak $image)); NoJudge = $null; SrcWeak = $null
         SrcOver = $null                                        # 12.8.2 : pistes deja hors norme dans la source (Test-SrcOverErr)
+        IpfProt = $null                                        # 12.13 rc7 : pistes protegees d un IPF, aussi dans Ignore (Set-WriteIpfIgnore)
     }
     # Une mesure continue de l onglet Qualite ecraserait le resultat du controle : elle est arretee
     $script:AlignLoop = $false; $script:AlignNextAt = $null; $script:AlLastMove = 0
@@ -85,6 +86,24 @@ function Test-SrcOverErr($m) {
     # d origine, qu une reecriture ne peut pas corriger. Le controle de la copie l ignore comme une piste critique : ni
     # reecrite, ni comptee faible. Piste illisible : non (deja critique).
     return ($null -ne $m -and -not $m.Bad -and [double]$m.Ooc -gt $script:HealthErrOk)
+}
+
+function Set-WriteIpfIgnore($rep, [string]$image) {
+    # 12.13 rc7 : ecriture d une image IPF, au lancement du controle (Start-ImageWrite, 140) : pistes de densite autre que
+    # la densite standard dans l image (Get-IpfProtectedKeys, 274 : protection contre la copie, bruit). Leurs intervalles
+    # hors classe, voulus, etaient comptes comme des erreurs : piste faible sur toute disquette, trois reecritures pour
+    # rien. Elles rejoignent les pistes que le controle ne compte pas (Rep.Ignore : ni reecrites, ni comptees, ni dans
+    # les zones, la verification du contenu ou le critere renforce d un lecteur cible), avec leur ligne propre (Rep.IpfProt).
+    # Rep.Ignore est remplace par une copie completee (l ensemble d une image flux n est jamais modifie). Rend le nombre
+    # de pistes ajoutees ; 0 : autre image, IPF illisible ou sans piste protegee (rien ne change)
+    if (-not $rep) { return 0 }
+    $pk = Get-IpfProtectedKeys $image
+    if ($pk.Count -eq 0) { return 0 }
+    $ig = @{}
+    if ($rep.Ignore) { foreach ($k in @($rep.Ignore.Keys)) { $ig[[string]$k] = $true } }
+    foreach ($k in @($pk.Keys)) { $ig[[string]$k] = $true }
+    $rep.Ignore = $ig; $rep.IpfProt = $pk
+    return $pk.Count
 }
 
 function Set-CopyUnstable($rep, [string]$k, $m) {
@@ -344,7 +363,7 @@ function Invoke-WriteCheckAnalysis {
     foreach ($k in $expected) {
         $m = $rep.State[$k]
         if ($m.Bad -or $m.Level -ge 2) { $crit += $k } elseif ($m.Level -eq 1) { $watch += $k }
-        elseif (-not $m.Unjudged -and -not ($m.Weak -and $rep.Ignore -and $rep.Ignore.ContainsKey($k))) { $healthy++ }
+        elseif (-not $m.Unjudged -and -not ($m.Weak -and $rep.Ignore -and $rep.Ignore.ContainsKey($k)) -and -not ($rep.IpfProt -and $rep.IpfProt.ContainsKey($k))) { $healthy++ }   # 12.13 rc7 : piste protegee d un IPF, jamais saine (non jugee)
     }
     $unjK = @($expected | Where-Object { $rep.State[$_].Unjudged -and -not $rep.State[$_].Bad -and $rep.State[$_].Level -lt 1 })
     if ($unjK.Count -gt 0 -and $rep.Round -eq 0) { Append-Log ((T "Contrôle : zone instable sur {0} piste(s) non jugée(s) ({1}) : la source peut en contenir (protection) sans que l'application puisse le vérifier. Ni réécrites ni comptées comme saines.") -f "$($unjK.Count)", "$(Format-TrackList $unjK)") }
@@ -373,7 +392,11 @@ function Invoke-WriteCheckAnalysis {
         # Restauration d un flux ou image SCP : pistes deja critiques ou non reproductibles (zone instable), non comptees.
         # 12.8.2 (decision du 27/10/2026) : pistes deja hors norme par leurs erreurs dans la source (Rep.SrcOver, aussi dans
         # Rep.Ignore : Copylock, defaut d origine), non reecrites, signalees par une ligne a part
-        $ign = @(@($watch) + @($crit) | Where-Object { $rep.Ignore.ContainsKey($_) })
+        # 12.13 rc7 : pistes protegees d un IPF (Rep.IpfProt) : toutes celles du controle citees a part, quel que soit leur
+        # etat (non jugees), au premier controle
+        $ipf = @($expected | Where-Object { $rep.IpfProt -and $rep.IpfProt.ContainsKey($_) })
+        if ($ipf.Count -gt 0 -and $rep.Round -eq 0) { Append-Log ((T "Contrôle : {0} piste(s) protégée(s) contre la copie dans l'image IPF (densité non standard), non jugée(s) : ni réécrite(s) ni comptée(s) : {1}. Seul le logiciel lancé sur sa machine dit si la protection fonctionne.") -f "$($ipf.Count)", "$(Format-TrackList $ipf)") }
+        $ign = @(@($watch) + @($crit) | Where-Object { $rep.Ignore.ContainsKey($_) -and -not ($rep.IpfProt -and $rep.IpfProt.ContainsKey($_)) })
         $ovr = @($ign | Where-Object { $rep.SrcOver -and $rep.SrcOver.ContainsKey($_) })
         $ign = @($ign | Where-Object { -not ($rep.SrcOver -and $rep.SrcOver.ContainsKey($_)) })
         if ($ign.Count -gt 0 -and $rep.Round -eq 0) { Append-Log ((T "Contrôle : {0} piste(s) non reproductible(s) ou déjà critique(s) dans la source, non comptée(s) : {1}") -f "$($ign.Count)", "$(Format-TrackList $ign)") }
@@ -1571,7 +1594,7 @@ function Show-WriteCheckTable($rep) {
     $last = @{}; $total = 0.0; $count = 0; $nBad = 0; $scItems = @(); $scAll = @()   # 12.12 : scores des pistes lisibles (Get-ScoreVerdict, 190)
     # 12.8 (lot 3b) : icone d etat de 16 px devant le texte de la colonne Etat
     # rc9 : plus large quand une piste porte un etat du contenu (Set-ContentVerdicts), dit a la suite de son etat
-    $lvAl.Columns[1].Width = $(if (@($rep.State.Values | Where-Object { $_.Content }).Count -gt 0) { 372 } elseif (@($rep.State.Values | Where-Object { $_.Weak }).Count -gt 0) { 302 } else { 222 })
+    $lvAl.Columns[1].Width = $(if (@($rep.State.Values | Where-Object { $_.Content }).Count -gt 0) { 372 } elseif (@($rep.State.Values | Where-Object { $_.Weak }).Count -gt 0 -or ($rep.IpfProt -and $rep.IpfProt.Count -gt 0)) { 302 } else { 222 })
     # 12.11 rc6 (R14) : colonnes « Attendue » et « Ecart » quand une piste porte une asymetrie attendue (Set-AlExpColumns,
     # 190) ; sans elle, tableau de toujours
     $expCols = [bool]($asymFor -and @($keys | Where-Object { $rep.State[$_] -and $null -ne $rep.State[$_].AsymExp }).Count -gt 0)
@@ -1586,14 +1609,16 @@ function Show-WriteCheckTable($rep) {
             elseif ($rep.Retries.ContainsKey($k)) { $mark = ((T " (essais x{0})") -f "$($rep.Retries[$k])") }
             if ([string]$m.Content -ceq 'diff') { $mark += (T ", illisible : contenu différent de l'image") }
             elseif ([string]$m.Content -ceq 'none') { $mark += (T ', contenu non vérifié') }
+            if ($rep.IpfProt -and $rep.IpfProt.ContainsKey([string]$k)) { $mark += (T ', protégée (IPF), non jugée') }   # 12.13 rc7
             $row = New-AlignRow $k $m $mark '-' -1
             if ($expCols) { $row = Add-AlExpCells $row $m }
             [void]$lvAl.Items.Add($row)
             if ($m.Bad) { $last[$k] = @{ Score = 9999; Jitter = 0; Asym = 0; Err = 0; Stab = 0; Cell = 0 }; $nBad++; continue }
             $last[$k] = @{ Score = $m.Score; Jitter = $m.J; Asym = $m.Asym; Err = $m.Ooc; Stab = $m.Stab; Cell = $m.Cell }
             $total += $m.Score; $count++; $scAll += @{ Key = [string]$k; Score = $m.Score; Weak = [bool]$m.Weak }
-            # Relecture finale : piste dite illisible parce que son contenu differe de l image : hors du verdict sur la pire piste
-            if ([string]$m.Content -cne 'diff') { $scItems += @{ Key = [string]$k; Score = $m.Score; Weak = [bool]$m.Weak } }
+            # Relecture finale : piste dite illisible parce que son contenu differe de l image : hors du verdict sur la pire piste.
+            # 12.13 rc7 : piste protegee d un IPF (Rep.IpfProt, non jugee) aussi : ses intervalles voulus ne font pas la pire piste
+            if ([string]$m.Content -cne 'diff' -and -not ($rep.IpfProt -and $rep.IpfProt.ContainsKey([string]$k))) { $scItems += @{ Key = [string]$k; Score = $m.Score; Weak = [bool]$m.Weak } }
         }
     } finally { $lvAl.EndUpdate() }
     Set-AlNumColumnWidths                                 # 12.11 (version finale) : colonnes des nombres a leur plus longue case (195)
@@ -1601,12 +1626,15 @@ function Show-WriteCheckTable($rep) {
     $inIgn = { param($k) $rep.Ignore -and $rep.Ignore.ContainsKey($k) }
     $defK = @($keys | Where-Object { $rep.State[$_].CopyDefect })
     $srcK = @($keys | Where-Object { $rep.State[$_].Weak -and (& $inIgn $_) -and $rep.SrcWeak -and $rep.SrcWeak.ContainsKey($_) })
-    $crtK = @($keys | Where-Object { $rep.State[$_].Weak -and (& $inIgn $_) -and -not ($rep.SrcWeak -and $rep.SrcWeak.ContainsKey($_)) })
+    $ipfP = { param($k) $rep.IpfProt -and $rep.IpfProt.ContainsKey($k) }   # 12.13 rc7 : piste protegee d un IPF
+    $crtK = @($keys | Where-Object { $rep.State[$_].Weak -and (& $inIgn $_) -and -not ($rep.SrcWeak -and $rep.SrcWeak.ContainsKey($_)) -and -not (& $ipfP $_) })
+    $ipwK = @($keys | Where-Object { $rep.State[$_].Weak -and (& $ipfP $_) })
     $unkK = @($keys | Where-Object { $rep.State[$_].Unjudged -and -not (& $inIgn $_) })
     Set-UnstableBanner @(
         $(if ($defK.Count -gt 0) { (T "Zone instable sur la copie, défaut probable du support (la source n'en contient pas) : {0}") -f "$(Format-TrackList $defK)" }),
         $(if ($srcK.Count -gt 0) { (T "Zone instable de la source (protection probable, non reproductible) : {0}") -f "$(Format-TrackList $srcK)" }),
         $(if ($crtK.Count -gt 0) { (T "Zone instable sur une piste déjà critique dans la source : {0}") -f "$(Format-TrackList $crtK)" }),
+        $(if ($ipwK.Count -gt 0) { (T "Zone instable sur une piste protégée de l'image IPF, non jugée : {0}") -f "$(Format-TrackList $ipwK)" }),
         $(if ($unkK.Count -gt 0) { (T "Zone instable non jugée (la source peut contenir une protection) : {0}") -f "$(Format-TrackList $unkK)" }))
     $script:AlignLast = $last
     $script:AlignLastInfo = New-AlignLastInfo $last ([string]$cmbDrive.Text)   # 12.11 rc3 (R7) : lecteur qui a relu (liste du bandeau inactive pendant le controle)
@@ -1660,9 +1688,11 @@ function Complete-WriteCheck([switch]$GwError) {
     $nRew = $rep.Rewrites.Count
     # Pistes ignorees (non reproductibles ou deja critiques) : ni saines ni faibles, signalees a part ; de meme les pistes
     # a zone instable non jugee
-    $ignK = @(@($rep.State.Keys) | Where-Object { $rep.Ignore -and $rep.Ignore.ContainsKey($_) -and ($rep.State[$_].Bad -or $rep.State[$_].Level -ge 1 -or $rep.State[$_].Weak) })
-    $unjK = @(@($rep.State.Keys) | Where-Object { $rep.State[$_].Unjudged -and -not $rep.State[$_].Bad -and $rep.State[$_].Level -lt 1 -and -not ($rep.Ignore -and $rep.Ignore.ContainsKey($_)) })
-    $nOk = $n - $ignK.Count - $unjK.Count
+    # 12.13 rc7 : pistes protegees d un IPF (Rep.IpfProt) : toutes non jugees, quel que soit leur etat, citees a part
+    $ipfK = @(@($rep.State.Keys) | Where-Object { $rep.IpfProt -and $rep.IpfProt.ContainsKey($_) })
+    $ignK = @(@($rep.State.Keys) | Where-Object { $rep.Ignore -and $rep.Ignore.ContainsKey($_) -and ($rep.State[$_].Bad -or $rep.State[$_].Level -ge 1 -or $rep.State[$_].Weak) -and -not ($rep.IpfProt -and $rep.IpfProt.ContainsKey($_)) })
+    $unjK = @(@($rep.State.Keys) | Where-Object { $rep.State[$_].Unjudged -and -not $rep.State[$_].Bad -and $rep.State[$_].Level -lt 1 -and -not ($rep.Ignore -and $rep.Ignore.ContainsKey($_)) -and -not ($rep.IpfProt -and $rep.IpfProt.ContainsKey($_)) })
+    $nOk = $n - $ignK.Count - $unjK.Count - $ipfK.Count
     # 12.8.2 : pistes deja hors norme dans la source (Rep.SrcOver) citees a part des pistes non reproductibles ou critiques
     $ovrK = @($ignK | Where-Object { $rep.SrcOver -and $rep.SrcOver.ContainsKey($_) })
     $ignC = @($ignK | Where-Object { -not ($rep.SrcOver -and $rep.SrcOver.ContainsKey($_)) })
@@ -1676,6 +1706,7 @@ function Complete-WriteCheck([switch]$GwError) {
         $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0}/{1} pistes saines") -f "$nOk", "$n")
         if ($ignC.Count -gt 0) { $txt += ((T ", {0} piste(s) non reproductible(s) ou déjà critique(s) non comptée(s) : {1}") -f "$($ignC.Count)", "$(Format-TrackList (Sort-TrackKeys $ignC))") }
         if ($ovrK.Count -gt 0) { $txt += ((T ", {0} piste(s) déjà hors norme dans l'original non comptée(s) : {1}") -f "$($ovrK.Count)", "$(Format-TrackList (Sort-TrackKeys $ovrK))") }
+        if ($ipfK.Count -gt 0) { $txt += ((T ", {0} piste(s) protégée(s) contre la copie dans l'image IPF non jugée(s) : {1}") -f "$($ipfK.Count)", "$(Format-TrackList (Sort-TrackKeys $ipfK))") }
         if ($unjK.Count -gt 0) { $txt += ((T ", {0} piste(s) à zone instable non jugée(s) : {1}") -f "$($unjK.Count)", "$(Format-TrackList (Sort-TrackKeys $unjK))") }
         if ($nRew -gt 0) { $txt += ((T ", après réécriture de {0} piste(s) en {1} passe(s)") -f "$nRew", "$($rep.Round)") }
         $lvl = 0
@@ -1737,7 +1768,7 @@ function Complete-WriteCheck([switch]$GwError) {
     # l ecran de fin de la page « Ecrire » (147). rc10 : pistes saines = pistes comptees moins les pistes encore faibles
     # (la rc9 ne les retirait pas : « 160 sur 160 » sous un verdict « a refaire »)
     $sc = $script:LastCheckScore
-    $script:LastCheck = @{ Ok = ($lvl -eq 0); Level = $lvl; Text = $txt; Short = $short; Weak = $weak; Measured = $n; Rounds = $rep.Round; Rewrites = $nRew; GwError = [bool]$GwError
+    $script:LastCheck = @{ Ok = ($lvl -eq 0); Level = $lvl; Text = $txt; Short = $short; Weak = $weak; Measured = ($n - $ipfK.Count); Rounds = $rep.Round; Rewrites = $nRew; GwError = [bool]$GwError
                            Healthy = [math]::Max(0, $nOk - $weak.Count); Score = $(if ($sc) { $sc.Score } else { $null }); ScoreLvl = $(if ($sc) { [int]$sc.Lvl } else { 3 }); Map = (Get-CheckTrackMap $rep)
                            Worst = $(if ($sc) { [string]$sc.Worst } else { '' }) }
     if ($script:Restore) {
