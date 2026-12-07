@@ -93,10 +93,10 @@ $Wt = Get-TestRoot $Wt
 #           du tableau, hors de la pire piste et des pistes jugees de l ecran de fin (LastCheck), hors du critere renforce
 #           (temoin a 1 hors classe par tour retenu), seule l autre piste faible reecrite ; sans Rep.IpfProt, piste a
 #           erreurs faible (temoin) ; Rep.Ignore seul (image flux) : lignes et verdict d avant ; version finale : ligne
-#           grise « NON JUGÉE » du tableau ;
+#           « NON JUGÉE » du tableau (fond des pistes non jugees, icone « ? ») ;
 #  TE18     12.13 (version finale) : vraie Invoke-AlignAnalysis, mesure par le lecteur cible d une ecriture IPF
 #           protegee (memoire posee par le cas) : piste protegee hors de l etat du support et de la pire piste, ligne
-#           grise, journal, carte, colonne Etat ; temoins jugees comme avant (sans memoire, autre lecteur cible, sans
+#           « NON JUGÉE », journal, carte, colonne Etat ; temoins jugees comme avant (sans memoire, autre lecteur cible, sans
 #           piste protegee, autre nombre de pistes, autre famille) ; mesure continue ; illisible ; toutes protegees ;
 #  Q0 a Q7  equivalence avec la 12.10, avec -Before <racine d une copie de la source de la 12.10> (aucune dans le depot ;
 #           sans elle, une ligne « saute ») : les memes pistes factices passent par les fonctions des deux versions,
@@ -1621,8 +1621,8 @@ $ipT = Invoke-ZComplete $ipR
 $ipRow = @(@($lvAl.Items) | Where-Object { [string]$_.SubItems[1].Text -clike '*, protégée (IPF)' })
 $te17['fin : 159 pistes jugees, 159 saines, pire piste autre que 0.1, marque du tableau'] = ([int]$script:LastCheck.Measured -eq 159 -and [int]$script:LastCheck.Healthy -eq 159 -and [string]$script:LastCheckScore.Worst -cne '0.1' -and
     [string]$script:LastCheck.Worst -cne '0.1' -and $ipRow.Count -eq 1 -and [string]$ipRow[0].Text -ceq '0.1')
-# Version finale : ligne grise « NON JUGÉE » (icone « ? »), et non l etat brut de la piste
-$te17['fin : ligne grise NON JUGEE'] = ($ipRow.Count -eq 1 -and [string]$ipRow[0].SubItems[1].Text -ceq 'NON JUGÉE (zone instable), protégée (IPF)' -and [string]$ipRow[0].Tag.State -ceq 'hq' -and
+# Version finale : etat « NON JUGÉE » (fond des pistes non jugees, icone « ? »), et non l etat brut de la piste
+$te17['fin : etat NON JUGEE'] = ($ipRow.Count -eq 1 -and [string]$ipRow[0].SubItems[1].Text -ceq 'NON JUGÉE (zone instable), protégée (IPF)' -and [string]$ipRow[0].Tag.State -ceq 'hq' -and
     $ipRow[0].SubItems[1].BackColor -eq $script:AlColors[1] -and @(@($lvAl.Items) | Where-Object { [string]$_.Tag.State -ceq 'hq' }).Count -eq 1)
 $te17['verdict : 159/160, piste protegee non jugee'] = ($ipT -clike "CONTRÔLE APRÈS ÉCRITURE : 159/160 pistes saines, 1 piste(s) protégée(s) contre la copie dans l'image IPF non jugée(s) : 0.1*" -and $ipT -cnotlike '*non reproductible*')
 $te17['bandeau : zone instable sur une piste protegee'] = (@($script:Calls | Where-Object { $_ -ceq "Set-UnstableBanner Zone instable sur une piste protégée de l'image IPF, non jugée : 0.1" }).Count -eq 1)
@@ -2355,7 +2355,7 @@ if (-not $Before) {
 
 # TE18 (12.13, version finale) : mesure par le lecteur cible d une disquette ecrite pour lui depuis une image IPF protegee
 # contre la copie : vraie Invoke-AlignAnalysis, memoire de l ecriture posee ici (cle « A>0 », 10 pistes, famille std,
-# piste protegee 0.1). 0.1 a 40 erreurs par tour : non jugee (ni etat du support, ni pire piste), ligne grise ; jugee
+# piste protegee 0.1). 0.1 a 40 erreurs par tour : non jugee (ni etat du support, ni pire piste), etat « NON JUGÉE » ; jugee
 # comme sans memoire : memoire d un autre lecteur cible, sans piste protegee, autre nombre de pistes, autre famille ;
 # mesure continue : ligne du journal a la premiere passe seulement ; piste protegee illisible : hors des critiques ;
 # toutes les pistes protegees : aucune piste analysable, sans erreur. Recalage hors de ce cas (logic-cible-recalage)
@@ -2388,7 +2388,7 @@ $te18['protegee : support sain, 9 pistes jugees, phrase'] = ($rP.Health -eq 0 -a
 $te18['protegee : ligne du journal, une fois, avant l etat du support'] = (@($logP | Where-Object { $_ -ceq $ptLine }).Count -eq 1 -and [array]::IndexOf($logP, $ptLine) -ge 0 -and
     [array]::IndexOf($logP, $ptLine) -lt [array]::IndexOf($logP, "Mesure : $ptSain"))
 $te18['protegee : pire piste autre, score moyen inchange'] = ([string]$rP.Worst -cne '0.1' -and $rP.Avg -eq $rT.Avg -and $rP.Score -lt $rT.Score)
-$te18['protegee : ligne grise NON JUGEE'] = ($rowP.Count -eq 1 -and [string]$rowP[0].SubItems[1].Text -ceq 'NON JUGÉE, protégée (IPF)' -and [string]$rowP[0].Tag.State -ceq 'hq' -and
+$te18['protegee : etat NON JUGEE'] = ($rowP.Count -eq 1 -and [string]$rowP[0].SubItems[1].Text -ceq 'NON JUGÉE, protégée (IPF)' -and [string]$rowP[0].Tag.State -ceq 'hq' -and
     $rowP[0].SubItems[1].BackColor -eq $script:AlColors[1] -and [string]$rowP[0].SubItems[6].Text -cne '-' -and @(@($lvAl.Items) | Where-Object { [string]$_.Tag.State -ceq 'hq' }).Count -eq 1)
 # Carte (vraie Get-QualityCardModel) : la piste non jugee y est dite ; colonne Etat elargie comme au controle
 $atP = [datetime]::new(2026, 12, 7, 11, 0, 0); $rP.At = $atP; $rT.At = $atP

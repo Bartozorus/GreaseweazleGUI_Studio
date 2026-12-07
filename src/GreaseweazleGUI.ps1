@@ -20733,7 +20733,7 @@ function Show-WriteCheckTable($rep) {
             elseif ($rep.Retries.ContainsKey($k)) { $mark = ((T " (essais x{0})") -f "$($rep.Retries[$k])") }
             if ([string]$m.Content -ceq 'diff') { $mark += (T ", illisible : contenu différent de l'image") }
             elseif ([string]$m.Content -ceq 'none') { $mark += (T ', contenu non vérifié') }
-            # 12.13 rc7 : piste protegee d un IPF (Rep.IpfProt) ; version finale : ligne grise « NON JUGÉE » (New-AlignRow -Prot, 190)
+            # 12.13 rc7 : piste protegee d un IPF (Rep.IpfProt) ; version finale : etat « NON JUGÉE » (New-AlignRow -Prot, 190)
             $ipr = [bool]($rep.IpfProt -and $rep.IpfProt.ContainsKey([string]$k))
             if ($ipr) { $mark += (T ', protégée (IPF)') }
             $row = New-AlignRow $k $m $mark '-' -1 -Prot:$ipr
@@ -24076,7 +24076,7 @@ function Add-AlExpCells($it, $m) {
 # Ligne du tableau de l onglet Qualite pour une piste ; $mark complete l etat (ex. « (reecrite x2) »)
 function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$deltaLvl, [switch]$Prot) {
     # 12.13 (version finale) : -Prot, piste protegee contre la copie d une image IPF (controle d une ecriture, Rep.IpfProt,
-    # 170 ; mesure par le lecteur cible, Get-TargetWriteProt, 172) : « NON JUGÉE » en gris, illisible comprise
+    # 170 ; mesure par le lecteur cible, Get-TargetWriteProt, 172) : « NON JUGÉE » sur le fond des pistes non jugees (AlColors[1]), icone « ? » (hq), illisible comprise
     $healthNames = @{ 0=(T 'SAIN'); 1=(T 'À SURVEILLER'); 2=(T 'CRITIQUE') }
     $healthColor = @{ 0=$script:AlColors[0]; 1=$script:AlColors[2]; 2=$script:AlColors[3] }
     $it = New-Object System.Windows.Forms.ListViewItem($lab)
@@ -24282,7 +24282,7 @@ function Invoke-AlignAnalysis {
     $amk = @{}
     foreach ($tn in @($tracks.Keys)) { $amk["$([math]::Floor($tn / 2)).$($tn % 2)"] = Get-TrackMetrics $tracks[$tn] }
     # 12.13 (version finale) : pistes protegees contre la copie de l image IPF de la derniere ecriture pour ce lecteur
-    # (Get-TargetWriteProt, 172) : ni etat du support, ni zone instable, ni pire piste ; ligne grise « NON JUGÉE »
+    # (Get-TargetWriteProt, 172) : ni etat du support, ni zone instable, ni pire piste ; etat « NON JUGÉE »
     # (New-AlignRow -Prot) ; le score moyen les garde, comme le controle d une ecriture (Show-WriteCheckTable, 170)
     $ipfM = $null; try { $ipfM = Get-TargetWriteProt $drvM $amk } catch { $ipfM = $null }
     $protL = @()

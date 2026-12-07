@@ -1615,7 +1615,7 @@ function Show-WriteCheckTable($rep) {
             elseif ($rep.Retries.ContainsKey($k)) { $mark = ((T " (essais x{0})") -f "$($rep.Retries[$k])") }
             if ([string]$m.Content -ceq 'diff') { $mark += (T ", illisible : contenu différent de l'image") }
             elseif ([string]$m.Content -ceq 'none') { $mark += (T ', contenu non vérifié') }
-            # 12.13 rc7 : piste protegee d un IPF (Rep.IpfProt) ; version finale : ligne grise « NON JUGÉE » (New-AlignRow -Prot, 190)
+            # 12.13 rc7 : piste protegee d un IPF (Rep.IpfProt) ; version finale : etat « NON JUGÉE » (New-AlignRow -Prot, 190)
             $ipr = [bool]($rep.IpfProt -and $rep.IpfProt.ContainsKey([string]$k))
             if ($ipr) { $mark += (T ', protégée (IPF)') }
             $row = New-AlignRow $k $m $mark '-' -1 -Prot:$ipr
