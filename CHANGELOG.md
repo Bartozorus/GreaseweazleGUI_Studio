@@ -5,6 +5,41 @@ Le numéro de version est celui de `$script:Version` dans `src/GreaseweazleGUI.p
 
 Chaque version s'ouvre sur un résumé de ce qu'elle apporte, puis classe ses changements en Nouveautés, Améliorations et Corrections. La rubrique « À savoir pour la mise à jour » indique ce qu'il faut faire en installant la version, par exemple recalibrer un lecteur. « Pour les développeurs » regroupe la compilation, la publication et le format de configuration. Le fonctionnement détaillé est décrit dans le [wiki](https://github.com/Bartozorus/GreaseweazleGUI_Studio/wiki).
 
+## [12.14] - 2026-??-??
+
+Cette version porte sur la qualité des disquettes écrites pour un lecteur cible et sur le réglage d'un lecteur démonté. Chaque piste d'une image IPF reçoit maintenant la précompensation de sa propre longueur : les pistes de longueur standard d'une image à longues pistes, souvent le cylindre 0 ou la piste d'une protection, étaient écrites avec la précompensation des longues pistes et relues trop compensées. Le recalage de la courbe par la relecture du lecteur cible n'est plus arrêté à 16 ns. Un assistant d'alignement aide à régler le capteur de piste 0 d'un lecteur, puis à contrôler ses têtes.
+
+Rien de cette préversion n'a encore été essayé sur le matériel. La précompensation par piste a été rejouée sur des écritures réelles déjà relues par le lecteur cible : au cylindre 0, elle retire près de 40 ns, pour 30 à 45 ns de trop mesurés à la relecture. Sur un échantillon de 300 images IPF, environ une sur cinq a une ou deux pistes d'une autre longueur que les autres : le cylindre 0 d'une image à longues pistes, ou la longue piste d'une protection dans une image standard. L'assistant d'alignement a été conçu d'après les sources de gw et de son firmware, et vérifié sur des pistes fabriquées, sans lecteur.
+
+### Nouveautés
+
+- **Assistant d'alignement du lecteur.** Une nouvelle page de la rubrique « Lecteurs » aide à régler un lecteur après un démontage. On l'ouvre par le bouton « Assistant d'alignement… » de la page « Lecteurs » ou par le lien du même nom de la page « Qualité & alignement ». Elle agit sur le lecteur branché au Greaseweazle et ne fait que lire : la disquette de référence n'est pas modifiée. Cette disquette doit être au format standard (AmigaDOS ou PC) et avoir été écrite par un lecteur bien réglé.
+  - **Étape 1, capteur de piste 0.** « Contrôler le capteur » éloigne la tête, fait rechercher le capteur au Greaseweazle comme à une mise sous tension, puis lit les cylindres 0 à 3 et compare le cylindre inscrit dans les en-têtes de secteurs au cylindre demandé. Un bandeau lisible de loin donne le verdict (capteur correct, décalé de tant de cylindres, introuvable, résultat incohérent) et dit dans quel sens déplacer le capteur. « En continu » relance le contrôle pendant que vous déplacez le capteur. « Tester la répétabilité (10 retours) » vérifie que la tête revient au cylindre 0 depuis dix cylindres de départ différents.
+  - **Étape 2, alignement des têtes.** La page rappelle que l'alignement n'a pas à être retouché quand seul le circuit du capteur a été déplacé, et ouvre le guide de réglage de la page « Qualité & alignement ».
+  - **Étape 3, contrôle final.** Lecture des cylindres 0, 1, 2, 39, 40, 41, 78 et 79 avec les deux têtes, et verdict sur l'ensemble : cylindre lu et tête lue comparés à ceux demandés.
+  - **Capteur introuvable.** gw répond de la même façon quand aucun lecteur n'est relié et alimenté : le conseil fait d'abord vérifier que la tête se déplace. Pendant cette recherche, la tête peut buter en fin de course : le claquement est attendu.
+  - **Ce que l'assistant ne voit pas.** Il constate sur quel cylindre la tête s'arrête, pas la marge du capteur à l'intérieur d'un pas : la page décrit la méthode pour le centrer (repérer les deux positions où le résultat change, fixer le capteur au milieu). Sans disquette d'alignement analogique ni oscilloscope, il ne mesure pas non plus l'alignement radial des têtes.
+- **Écriture d'une image IPF : précompensation selon la longueur de chaque piste.** Une image est écrite avec la courbe de précompensation de sa famille, standard 2 us ou long track 1,89 us. Quand une piste n'a pas la longueur des autres pistes de l'image, elle reçoit maintenant la précompensation qui correspond à sa longueur, calculée d'après les courbes des deux familles ; les autres pistes ne changent pas. L'écart se mesure depuis la longueur médiane des pistes de l'image : une image dont toutes les pistes sont un peu plus longues ou plus courtes que la longueur nominale n'est pas touchée. Une ligne du journal donne les pistes adaptées et la valeur avant et après. La relecture par le lecteur cible ne tient pas compte de ces pistes pour estimer le recalage. La règle s'applique aux images IPF en double densité écrites avec le profil « Auto », quand les courbes des deux familles existent ; sinon le journal dit pourquoi rien n'est adapté. Elle se règle par la case « Adapter la précompensation à la longueur de chaque piste (images IPF) » de la page « Paramètres », cochée par défaut.
+
+### Améliorations
+
+- **Recalage du lecteur cible : plafond porté de 16 à 32 ns.** Quand les relectures par le lecteur cible demandaient plus de 16 ns, le recalage restait à ce plafond et les disquettes suivantes gardaient le même écart. Le plafond est maintenant de 32 ns. Quand il est atteint, la fenêtre et le journal le disent et conseillent de refaire la calibration croisée.
+- **Recalage du lecteur cible : proposé seulement quand il change la courbe.** La fenêtre de recalage n'est plus proposée quand le nouveau recalage différerait de moins de 2 ns de celui en vigueur pour chaque tête : une ligne du journal le dit, et rien n'est enregistré.
+- **Mesure de la disquette sur l'image : pistes d'une autre longueur écartées.** Les pistes qui n'ont pas la longueur des autres pistes de l'image ne répondent pas à la précompensation comme elles : elles ne comptent plus dans la mesure du facteur de la disquette.
+- **Onglet « Qualité » : piste protégée lisible sans couleur d'asymétrie.** Sur une piste de protection que le lecteur lit, la cellule « Asym. » garde sa valeur mais n'est plus colorée comme une anomalie : l'asymétrie d'une telle piste ne se juge pas comme celle d'une piste ordinaire.
+
+### À savoir pour la mise à jour
+
+- Aucune calibration n'est à refaire. Les calibrations et les recalages enregistrés restent valables.
+- Un recalage enregistré à 16 ns pourra augmenter à la prochaine relecture d'une disquette par le lecteur cible.
+- La colonne « Asym. » additionne les écarts des intervalles moyens et longs sans leur signe. Quand ces deux écarts sont de signes opposés, la précompensation ne peut pas les annuler ensemble : la valeur ne descend alors pas à zéro, même sur une disquette que le lecteur a écrite lui-même.
+- Pour revenir à l'écriture de la 12.13, décochez la case « Adapter la précompensation à la longueur de chaque piste (images IPF) » de la page « Paramètres ».
+
+### Pour les développeurs
+
+- Modules nouveaux : `142-fn-precomp-longueur.ps1` (précompensation selon la longueur des pistes), `196-fn-alignement-assistant.ps1` et `532-ui-alignement.ps1` (assistant d'alignement). La classe C# `ScpStats` reçoit la méthode `SectorIds` (en-têtes de secteurs AmigaDOS et IBM MFM d'un tour de flux, sans somme de contrôle).
+- Suites nouvelles : `tests/logic-precomp-longueur-piste.ps1` et `tests/logic-alignement-assistant.ps1`.
+
 ## [12.13] - 2026-12-07
 
 Cette version porte sur l'écriture pour un lecteur cible. Une tête entière écartée de l'attendu, parce que la mesure de la disquette n'a pas pu déterminer son facteur, est corrigée après l'écriture. La courbe écrite pour le lecteur cible est plus régulière quand la disquette demande au lecteur qui écrit beaucoup plus de précompensation que d'habitude. Le score annoncé suit de plus près ce que lira le lecteur cible, et la correction des zones écartées de l'attendu est de nouveau cochée par défaut. La vérification du contenu d'une image IPF ne donne plus de fausses différences, et les pistes protégées contre la copie d'une image IPF ne sont plus comptées comme des erreurs. La Bibliothèque occupe moins de mémoire, ne se fige plus avec « Originaux seulement », et sa liste des jeux se trie par colonne.
