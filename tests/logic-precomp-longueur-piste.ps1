@@ -29,14 +29,17 @@ $Wt = Get-TestRoot $Wt
 #     fabrique, valeurs deja mises a l echelle ; hors champ : reglage decoche ou absent, profil force, sans --precomp,
 #     codage non MFM, autre image, haute densite, champ Pistes illisible, IPF sans piste ; IPF sans piste d une autre
 #     longueur : chaines identiques ; ecriture pour un lecteur cible (courbes croisees, asymetrie attendue, courbe
-#     croisee ou courbe propre de l autre famille absente).
+#     croisee ou courbe propre de l autre famille absente) ; relecture du lot A : borne de l ecriture ($wf.Hard, sinon
+#     CalHardNs : W6), reecritures du controle et des zones sur les profils adaptes (Get-RepHeadSpec, Get-WriteZoneSpec :
+#     W7), forme des chaines transmises et cylindres changes, un par un (W8).
 #  M  champ Mix : memoire de l ecriture (New-TargetWriteMemory), configuration (aller-retour, bloc sans « mix », valeurs
 #     illisibles), estimation du recalage (Get-TargetRecalReadback : hors de l estimation, toujours dans « SUPPORT
 #     SAIN »), Get-TargetWriteMix.
 #  K  mesure sur l image : Get-TrackLenMeasureSkip ; vraie Test-ContentMeasurable sur l IPF fabrique (raison
 #     « longueur », reglage decoche : comme avant).
 #  S  source : constantes et reglage (040), cles de traduction, ligne de la page « Parametres » (540), place de l appel
-#     dans Start-ImageWrite (140 : apres les autres regles, avant les commandes).
+#     dans Start-ImageWrite (140 : apres les autres regles, avant les commandes) ; relecture du lot A : reglage compte
+#     dans la signature de la ligne « Ce qui va se passer » (Get-WritePlanSig, 145 : S5).
 # Non couvert ici : une ecriture et une relecture reelles (aucun gw, aucun lecteur), la fenetre et la page
 # « Parametres » affichees, Start-ImageWrite executee (son texte seulement, cas S4).
 Import-TestWinForms
@@ -445,6 +448,54 @@ $w5oOk = ($w5o -and [string]$w5o.P0 -ceq '0=132:1=110:10=116:11=110:40=90:70=70'
 Chk 'W5' ($w5ok -and $w5cOk -and $w5oOk) "ecriture pour le lecteur cible : tete 0 « $(if ($w5) { $w5.P0 } else { '-' }) », tete 1 « $(if ($w5) { $w5.P1 } else { '-' }) », exces attendus 0.0 $(if ($w5 -and $w5.Asym) { $w5.Asym['0.0'] }), 10.0 $(if ($w5 -and $w5.Asym) { $w5.Asym['10.0'] }), 0.1 $(if ($w5 -and $w5.Asym) { $w5.Asym['0.1'] }), 40.1 $(if ($w5 -and $w5.Asym) { $w5.Asym['40.1'] }) ($w5ok) ; sans courbe croisee long track : rien ($w5cOk) ; sans courbe propre long track : adaptees, sans asymetrie attendue ($w5oOk)"
 
 # =====================================================================================================================
+# W (suite, relecture du lot A) : borne de l ecriture, reecritures du controle et des zones, forme des chaines
+# W6 : borne de la valeur adaptee : celle du facteur de cette ecriture ($wf.Hard, Get-WriteFactorPlan), sinon CalHardNs.
+# Attentes a la main, sur l ecriture de W1 (tete 0 : 0.0 : 100 x 1,2 = 120 ; 10.0 : 105 ; tete 1 : 0.1 : 99 ; 40.1 : 77) :
+#   borne 105 : 0.0 : 120 -> 105 ; 10.0 : 105 ; tete 1 sous la borne ;
+#   borne 95, sous la valeur de la tete 0 (100, jamais abaissee : chaine recue, pistes gardees dans Mix) ; tete 1 :
+#   0.1 : 99 -> 95 ; 40.1 : 77 ;
+#   sans facteur ($null), borne nulle ou absente : CalHardNs, mise ici a 104 : 0.0 : 104 ; 10.0 : 105 -> 104
+Reset-TlStore
+$w6a = Get-TrackLenWrite $ipfS '(auto)' $true '' @(0, 1) $F0 $F1 $twO '' @{ Apply = $false; Hard = 105 } $null $null
+$w6b = Get-TrackLenWrite $ipfS '(auto)' $true '' @(0, 1) $F0 $F1 $twO '' @{ Apply = $false; Hard = 95 } $null $null
+$hardWas = $script:CalHardNs; $script:CalHardNs = 104
+$w6c = @(foreach ($wfX in @($null, @{ Apply = $false; Hard = 0 }, @{ Apply = $false })) { $x = Get-TrackLenWrite $ipfS '(auto)' $true '' @(0, 1) $F0 $F1 $twO '' $wfX $null $null; if ($x) { "$($x.P0) | $($x.P1)" } else { '-' } })
+$script:CalHardNs = $hardWas
+$w6aOk = ($w6a -and [string]$w6a.P0 -ceq '0=105:1=100:10=105:11=100:40=80:70=60' -and [string]$w6a.P1 -ceq '0=99:1=90:40=77:41=70:70=50')
+$w6bOk = ($w6b -and [string]$w6b.P0 -ceq $F0 -and [string]$w6b.P1 -ceq '0=95:1=90:40=77:41=70:70=50' -and (@($w6b.Mix) -join ',') -ceq '0.0,0.1,10.0,40.1')
+$w6cOk = ($w6c.Count -eq 3 -and @($w6c | Where-Object { $_ -cne '0=104:1=100:10=104:11=100:40=80:70=60 | 0=99:1=90:40=77:41=70:70=50' }).Count -eq 0)
+Chk 'W6' ($w6aOk -and $w6bOk -and $w6cOk -and $script:CalHardNs -eq 140) "borne de la valeur adaptee : borne du facteur 105 : tete 0 « $(if ($w6a) { $w6a.P0 } else { '-' }) » ($w6aOk) ; borne 95 sous la valeur de la tete 0 : « $(if ($w6b) { $w6b.P0 } else { '-' }) », tete 1 « $(if ($w6b) { $w6b.P1 } else { '-' }) » ($w6bOk) ; sans facteur, borne nulle ou absente : CalHardNs (104) : $($w6c -join ' / ') ($w6cOk)"
+# W7 : reecritures du controle et des zones (170) sur les profils adaptes de W1 et de W4. Get-RepHeadSpec rend la chaine
+# de la tete telle qu elle a ete ecrite (Rep.HeadPrecomp en ecriture lente, --precomp de Rep.Base en ecriture rapide).
+# Get-WriteZoneSpec : tete 0, zone des cylindres 5 a 20 a -10 ns : hors de la zone, la piste adaptee 0.0 garde sa valeur
+# (120) ; dans la zone, la piste adaptee 10.0 part de sa valeur adaptee (105 - 10 = 95), ses voisines de la leur
+# (100 - 10 = 90) ; tete 1, zone des cylindres 30 a 50 a +6 ns : 40.1 : 77 + 6 = 83, voisines 90 + 6 = 96 et 70 + 6 = 76,
+# piste adaptee 0.1 hors de la zone : 99 ; sans zone : meme chaine
+$repZ = @{ HeadPrecomp = @{ 0 = [string]$w1.P0; 1 = [string]$w1.P1 }; Base = @('write', '--precomp', '0=1') }
+$repZf = @{ HeadPrecomp = $null; Base = @('write', '--tracks=c=0-79', '--precomp', [string]$w4.P0, 'image.ipf') }
+$zh = @((Get-RepHeadSpec $repZ 0), (Get-RepHeadSpec $repZ 1), (Get-RepHeadSpec $repZf 0), (Get-RepHeadSpec $repZf 1))
+$z0 = Get-WriteZoneSpec $zh[0] @(@{ C0 = 5; C1 = 20; Dz = -10 }) 140
+$z1 = Get-WriteZoneSpec $zh[1] @(@{ C0 = 30; C1 = 50; Dz = 6 }) 140
+$zN = Get-WriteZoneSpec $zh[0] @() 140
+Chk 'W7' ($zh[0] -ceq '0=120:1=100:10=105:11=100:40=80:70=60' -and $zh[1] -ceq '0=99:1=90:40=77:41=70:70=50' -and $zh[2] -ceq '0=114:1=95:40=75:70=55' -and $zh[3] -ceq $zh[2] -and
+          $z0 -ceq '0=120:1=100:5=90:10=95:11=90:21=100:40=80:70=60' -and $z1 -ceq '0=99:1=90:30=96:40=83:41=76:51=70:70=50' -and $zN -ceq $zh[0]) "reecritures du controle : profils adaptes rendus par Get-RepHeadSpec (lente « $($zh[0]) » et « $($zh[1]) », rapide « $($zh[2]) ») ; zones : tete 0, cylindres 5 a 20 a -10 ns « $z0 », tete 1, cylindres 30 a 50 a +6 ns « $z1 » ; sans zone : meme chaine"
+# W8 : forme des chaines transmises a gw (elements c=ns, cylindres croissants sans doublon a partir de 0) et cylindres
+# dont la valeur change, un par un sur 100 cylindres (au-dela du dernier cylindre d une disquette) : ceux des pistes
+# adaptees et eux seuls, le cylindre suivant garde la valeur de la chaine recue
+function Test-TlChain([string]$spec) {
+    if ($spec -notmatch '^\d+=\d+(:\d+=\d+)*$') { return $false }
+    $prev = -1
+    foreach ($e in ($spec -split ':')) { $c = [int](($e -split '=')[0]); if ($c -le $prev -or ($prev -lt 0 -and $c -ne 0)) { return $false }; $prev = $c }
+    return $true
+}
+function Get-TlChanged([string]$from, [string]$to, [int]$n = 100) { return ((@(0..($n - 1) | Where-Object { (Get-SpecValue $from $_) -ne (Get-SpecValue $to $_) })) -join ',') }
+$w8c = @([string]$w1.P0, [string]$w1.P1, [string]$w1k.P0, [string]$w4.P0, [string]$w5.P0, [string]$w5.P1, [string]$w6a.P0, [string]$w6b.P1, $z0, $z1)
+$w8Bad = @($w8c | Where-Object { -not (Test-TlChain $_) })
+$w8d = @((Get-TlChanged $F0 ([string]$w1.P0)), (Get-TlChanged $F1 ([string]$w1.P1)), (Get-TlChanged $FC ([string]$w4.P0)), (Get-TlChanged $X0 ([string]$w5.P0)), (Get-TlChanged $X1 ([string]$w5.P1)))
+Chk 'W8' ($w8Bad.Count -eq 0 -and -not (Test-TlChain '0=100:40=80:40=70') -and -not (Test-TlChain '40=80:0=100') -and -not (Test-TlChain '1=100:40=80') -and -not (Test-TlChain '0=100:') -and
+          ($w8d -join ' ; ') -ceq '0,10 ; 0,40 ; 0 ; 0,10 ; 0,40') "chaines transmises : $($w8c.Count) chaines aux cylindres croissants sans doublon (ecarts : $(if ($w8Bad.Count) { $w8Bad -join ' / ' } else { 'aucun' })) ; cylindres changes sur 100 : $($w8d -join ' ; ') (attendu 0,10 ; 0,40 ; 0 ; 0,10 ; 0,40)"
+
+# =====================================================================================================================
 # M : champ Mix de la memoire d une ecriture pour un lecteur cible
 $xpM = @{ T = @{ 0 = @{ Spec = '0=50:40=40'; Recal = 0 }; 1 = @{ Spec = '0=48:40=38'; Recal = 0 } } }
 $rcM = @{ O = @{ 0 = 0.0; 1 = 0.0 }; XDate = @{ 0 = $D; 1 = $D }; XKey = @{ 0 = 'std_h0'; 1 = 'std_h1' } }
@@ -564,6 +615,14 @@ $iScale = $txW.IndexOf('ConvertTo-ScaledSpec $pc0 $wf.FMean $wf.Hard'); $iXfer =
 $iFast = $txW.IndexOf("`$base += '--precomp'; `$base += `$pc0"); $iHead = $txW.IndexOf('$headPc = ')
 Chk 'S4' ($iCall -gt 0 -and $iUse -gt $iCall -and $iScale -gt 0 -and $iScale -lt $iCall -and $iXfer -gt 0 -and $iXfer -lt $iCall -and $iFast -gt $iUse -and $iHead -gt $iUse -and @([regex]::Matches($txW, 'Get-TrackLenWrite ')).Count -eq 1 -and
           $txW.Contains('$(if ($tl) { $tl.Mix } else { $null })') -and $txW.Contains('$script:Rep.AsymMix = $tl.Asym')) "Start-ImageWrite : un appel de Get-TrackLenWrite, apres le facteur de la disquette et la courbe du lecteur cible, avant les profils des commandes ; Mix transmis a la memoire, exces transmis au controle"
+
+# S5 (relecture du lot A) : la ligne « Ce qui va se passer » de l onglet Ecriture (Get-WritePlan, 145) lit ce reglage par
+# la consigne de mesure (Test-ContentMeasurable, 276 : pistes ecartees de la mesure) : il compte dans la signature de ses
+# entrees (Get-WritePlanSig), sans quoi la ligne gardee en memoire ne suivrait pas la case de la page « Parametres » ;
+# controle sur le texte de la fonction seulement
+$fdP = @((Get-Ast (Join-Path $mods '145-fn-onglet-ecriture.ps1')).FindAll({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false) | Where-Object { $_.Name -ceq 'Get-WritePlanSig' })
+$txP = if ($fdP.Count -eq 1) { [string]$fdP[0].Extent.Text } else { '' }
+Chk 'S5' ($txP.Contains("[string](Get-Setting 'trackLenFix')") -and $txP.Contains("[string](Get-Setting 'targetHeadFix')")) "signature de la ligne « Ce qui va se passer » (Get-WritePlanSig, 145) : reglage trackLenFix compte, comme targetHeadFix"
 
 "=== bilan logic-precomp-longueur-piste : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$(if ($script:Fail) { " ; NON CONFORMES : $($script:FailIds -join ', ')" }) ; $([int]$sw.Elapsed.TotalSeconds) s"
 if ($script:Fail -gt 0) { exit 1 }

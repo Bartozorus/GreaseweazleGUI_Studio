@@ -18,6 +18,10 @@ $Wt = Get-TestRoot $Wt
 # 12.14 : L1 a L3, precompensation adaptee a la longueur de chaque piste d un IPF (Get-TrackLenWrite, 142) par la vraie
 # Start-ImageWrite : --precomp transmis a gw en ecriture lente, avec hswap et en ecriture rapide, ligne de journal ;
 # reglage decoche ou absent, IPF aux pistes de meme longueur, image ADF : profils inchanges.
+# 12.14 (relecture du lot A) : L4, hors champ de cette regle (profils Standard, Long track et Manuel, case --precomp
+# decochee, format haute densite, format GCR, image ADF, SCP ecrit tel quel) : commandes transmises a gw et journal
+# compares argument par argument a ceux du reglage decoche ; temoin en profil Auto : seules les valeurs de --precomp
+# different.
 # Sur 2c1eb08 (ancienne source), C6, C7, C8, P1, P2, T1, D1 et D2 sont NON. Aucun gw, aucune fenetre, aucun Add-Type,
 # aucune evaluation de texte.
 $ErrorActionPreference = 'Stop'
@@ -399,6 +403,75 @@ $l2f = ($lF.Pc -ceq '0=114:1=95:40=75:70=55' -and $lF.Len.Count -eq 1 -and ([str
 Chk 'L2' ($l2h -and $l2f) "hswap : face 0 par la tete 1, face 1 par la tete 0 : --precomp [$($lH.Pc)] ($l2h)$(if ($lH.Err) { " ; erreur : $($lH.Err)" }) ; ecriture rapide : --precomp [$($lF.Pc)], piste 10.0 laissee et citee au journal, reglage decoche [$($lFoff.Pc)] ($l2f)$(if ($lF.Err) { " ; erreur : $($lF.Err)" })"
 $lU = Invoke-LenScn $ipfSame $true $true; $lA = Invoke-LenScn $adf $true $true
 Chk 'L3' ($lU.Pc -ceq "$LF0 | $LF1" -and $lU.Len.Count -eq 0 -and -not $lU.Err -and $lA.Pc -ceq "$LF0 | $LF1" -and $lA.Len.Count -eq 0 -and -not $lA.Err) "temoins, reglage coche : IPF aux pistes de meme longueur [$($lU.Pc)] et image ADF [$($lA.Pc)] : courbes du lecteur telles quelles, aucune ligne de journal"
+Set-Curves; $script:TargetDrives = @{}
+
+# L4 (relecture du lot A) : hors champ, les commandes transmises a gw et le journal sont ceux du reglage decoche, argument
+# par argument (toutes les commandes de l ecriture : file de l ecriture lente, commande de l ecriture rapide). IPF aux
+# pistes de deux longueurs hors du profil Auto (Standard, Long track, Manuel aux champs « 0=100:40=80 » et « 0=90:40=70 »,
+# des chaines que la regle saurait adapter), sans --precomp (case decochee apres le calcul du profil, comme P1), avec un
+# format haute densite, avec un format GCR ; images autres qu un IPF (ADF, SCP ecrit tel quel). --precomp attendu ecrit
+# ici a la main : les courbes du lecteur ou les champs du profil Manuel, tels quels. Temoins : le meme IPF en profil
+# Auto, ecriture lente et rapide : memes commandes, seules les valeurs de --precomp different
+function Get-LenCmdText {
+    # Commandes relevees par les bouchons (Start-WriteWarmup : file de l ecriture lente ; Start-Gw : ecriture rapide) :
+    # arguments separes par « | », une commande par ligne
+    $cmds = New-Object System.Collections.Generic.List[string]
+    if ($null -ne $script:WQ) { foreach ($q in $script:WQ) { $cmds.Add((@($q | ForEach-Object { [string]$_ }) -join '|')) } }
+    if ($null -ne $script:GwA) { $cmds.Add((@($script:GwA | ForEach-Object { [string]$_ }) -join '|')) }
+    return ($cmds -join "`n")
+}
+function Get-LenMasked([string]$t) { return [regex]::Replace($t, '(?<=\|--precomp\|)[^|\n]*', 'PC') }
+function Invoke-LenArgs([string]$file, [string]$fmt, [int]$prof, [bool]$slow, [bool]$precomp, [bool]$fix) {
+    # Comme Invoke-LenScn, avec le format, le profil et la case --precomp ; courbe haute densite du lecteur A en plus.
+    # Rend les commandes (Get-LenCmdText), les --precomp (Get-WritePc), le journal et l erreur
+    $script:DriveCurves = @{}; $script:PrecompCurves = @{}
+    $lt = 'Long track 1,89 us'
+    Set-DriveCurve 'A' 'std' (New-LenCurve $LFC 100000); Set-DriveCurve 'A' 'std_h0' (New-LenCurve $LF0 100000); Set-DriveCurve 'A' 'std_h1' (New-LenCurve $LF1 100000)
+    Set-DriveCurve 'A' 'long' (New-LenCurve $LGC 105000 $lt); Set-DriveCurve 'A' 'long_h0' (New-LenCurve $LG0 105000 $lt); Set-DriveCurve 'A' 'long_h1' (New-LenCurve $LG1 105000 $lt)
+    Set-DriveCurve 'A' 'hd' (New-Curve 'A' '' $SP.hd 'Haute densité 1 us')
+    Sync-PrecompCurves
+    $script:TargetDrives = @{}
+    $script:Settings['trackLenFix'] = $fix
+    $chkWSlow.Checked = $slow; $chkWPrecomp.Checked = $true
+    $txtWFile.Text = $file; $cmbWFmt.Text = $fmt; $cmbWProfile.SelectedIndex = $prof; $txtWTracks.Text = ''
+    $txtWPrecomp.Text = '0=100:40=80'; $txtWPrecomp1.Text = '0=90:40=70'
+    Reset-Run
+    Update-PrecompForImage $file
+    if (-not $precomp) { $chkWPrecomp.Checked = $false; Update-WLevelUi; Update-CurveButton $file }
+    Reset-Run
+    $err = ''
+    try { Start-ImageWrite } catch { $err = "$($_.Exception.Message)" }
+    $w = Get-WritePc
+    $r = @{ Cmd = (Get-LenCmdText); Pc = ($w.Pc -join ' | '); Kind = [string]$w.Kind; Log = (@($script:Log.ToArray()) -join "`n"); Err = $err }
+    $chkWPrecomp.Checked = $true; $script:Settings.Remove('trackLenFix'); $cmbWFmt.Text = '(auto)'; $cmbWProfile.SelectedIndex = 0; $chkWSlow.Checked = $true
+    return $r
+}
+# Cas : nom, image, format, profil, ecriture lente, case --precomp, --precomp attendu ($null : non compare), nature
+$l4cases = @(@('IPF, profil Standard, lente', $ipfLen, '(auto)', 1, $true, $true, "$LF0 | $LF1", 'pc'), @('IPF, profil Standard, rapide', $ipfLen, '(auto)', 1, $false, $true, $LFC, 'pc'),
+             @('IPF, profil Long track, lente', $ipfLen, '(auto)', 2, $true, $true, "$LG0 | $LG1", 'pc'), @('IPF, profil Long track, rapide', $ipfLen, '(auto)', 2, $false, $true, $LGC, 'pc'),
+             @('IPF, profil Manuel, lente', $ipfLen, '(auto)', 3, $true, $true, '0=100:40=80 | 0=90:40=70', 'pc'), @('IPF, profil Manuel, rapide', $ipfLen, '(auto)', 3, $false, $true, '0=100:40=80', 'pc'),
+             @('IPF, case --precomp decochee, lente', $ipfLen, '(auto)', 0, $true, $false, $null, 'aucune'), @('IPF, case --precomp decochee, rapide', $ipfLen, '(auto)', 0, $false, $false, $null, 'aucune'),
+             @('IPF, format haute densite', $ipfLen, 'ibm.1440', 0, $true, $true, $null, 'pc'), @('IPF, format GCR', $ipfLen, 'commodore.1541', 0, $true, $true, $null, 'aucune'),
+             @('ADF, lente', $adf, '(auto)', 0, $true, $true, "$LF0 | $LF1", 'pc'), @('ADF, rapide', $adf, '(auto)', 0, $false, $true, $LFC, 'pc'),
+             @('SCP ecrit tel quel', $scp, '(auto)', 0, $true, $true, $null, 'aucune'))
+$l4Bad = @()
+foreach ($cs in $l4cases) {
+    $on = Invoke-LenArgs $cs[1] $cs[2] $cs[3] $cs[4] $cs[5] $true; $off = Invoke-LenArgs $cs[1] $cs[2] $cs[3] $cs[4] $cs[5] $false
+    $why = @()
+    if ($on.Err -or $off.Err) { $why += "erreur « $($on.Err)$($off.Err) »" }
+    if (-not $on.Cmd) { $why += 'aucune commande' }
+    if ($on.Cmd -cne $off.Cmd) { $why += "commandes [$($on.Pc)] / [$($off.Pc)]" }
+    if ($on.Log -cne $off.Log) { $why += 'journal' }
+    if ($on.Kind -cne $cs[7]) { $why += "nature $($on.Kind)" }
+    if ($null -ne $cs[6] -and $on.Pc -cne [string]$cs[6]) { $why += "--precomp [$($on.Pc)]" }
+    "  L4 $($cs[0]) : $($on.Kind) [$($on.Pc)]$(if ($why.Count) { ' ; ECART : ' + ($why -join ', ') })"
+    if ($why.Count) { $l4Bad += "$($cs[0]) ($($why -join ', '))" }
+}
+$l4s1 = Invoke-LenArgs $ipfLen '(auto)' 0 $true $true $true; $l4s0 = Invoke-LenArgs $ipfLen '(auto)' 0 $true $true $false
+$l4f1 = Invoke-LenArgs $ipfLen '(auto)' 0 $false $true $true; $l4f0 = Invoke-LenArgs $ipfLen '(auto)' 0 $false $true $false
+$l4sOk = ($l4s1.Pc -ceq "$wS0 | $wS1" -and $l4s0.Pc -ceq "$LF0 | $LF1" -and $l4s1.Cmd -cne $l4s0.Cmd -and (Get-LenMasked $l4s1.Cmd) -ceq (Get-LenMasked $l4s0.Cmd) -and (Get-LenMasked $l4s1.Cmd).Contains('|--precomp|PC|') -and -not $l4s1.Err -and -not $l4s0.Err)
+$l4fOk = ($l4f1.Pc -ceq '0=114:1=95:40=75:70=55' -and $l4f0.Pc -ceq $LFC -and $l4f1.Cmd -cne $l4f0.Cmd -and (Get-LenMasked $l4f1.Cmd) -ceq (Get-LenMasked $l4f0.Cmd) -and (Get-LenMasked $l4f1.Cmd).Contains('|--precomp|PC|') -and -not $l4f1.Err -and -not $l4f0.Err)
+Chk 'L4' ($l4Bad.Count -eq 0 -and $l4sOk -and $l4fOk) "hors champ ($($l4cases.Count) cas : profils Standard, Long track et Manuel, case --precomp decochee, haute densite, GCR, ADF, SCP ecrit tel quel) : commandes gw et journal identiques a ceux du reglage decoche ; ecarts : $(if ($l4Bad.Count) { $l4Bad -join ' ; ' } else { 'aucun' }) ; temoins en profil Auto : seules les valeurs de --precomp different, lente [$($l4s1.Pc)] contre [$($l4s0.Pc)] ($l4sOk), rapide [$($l4f1.Pc)] contre [$($l4f0.Pc)] ($l4fOk)"
 Set-Curves; $script:TargetDrives = @{}
 
 # ================================================================ T. infobulle du bouton (520, cles i18n)

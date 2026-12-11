@@ -16691,6 +16691,8 @@ function Get-WritePlanSig {
     # module d analyse SCP ; borne precompMaxNs ; courbes du magasin par
     # lecteur et de la vue du lecteur courant (cle, date, lecteur, methode, nombre de valeurs) ; courbes adaptees des
     # calibrations rapides (cle, modele, profil)
+    # 12.14 (relecture du lot A) : reglage trackLenFix : la consigne de mesure de la ligne le lit (Test-ContentMeasurable,
+    # 276 : pistes d une autre longueur ecartees de la mesure sur l image)
     $img = [string]$txtWFile.Text
     $fi = 'absent'
     try { $it = Get-Item -LiteralPath $img -ErrorAction Stop; $fi = "$($it.GetType().Name)|$($it.Length)|$($it.LastWriteTimeUtc.Ticks)" } catch { }
@@ -16710,7 +16712,7 @@ function Get-WritePlanSig {
     $parts = @([string]$script:Lang, $img, $fi, [string]$cmbWFmt.Text, [string]$cmbDrive.Text, (Get-DriveLabel ([string]$cmbDrive.Text)), (Get-TargetDrive),
                "$($chkWSlow.Checked)|$($chkWPreErase.Checked)|$($chkWEraseEmpty.Checked)|$($chkWPostCheck.Checked)|$($numWRepair.Value)|$($chkWLevel.Checked)|$($cmbWCalMode.SelectedIndex)",
                "$($cmbWProfile.SelectedIndex)|$($chkWPrecomp.Checked)|$($chkWHard.Checked)|$($chkWTG43.Checked)", [string]$txtWPrecomp.Text, [string]$txtWPrecomp1.Text, [string]$txtWTracks.Text, [string]$cmbWDensel.Text,
-               [string](Get-Setting 'calMode'), [string](Get-Setting 'levelBeforeWriteMode'), [string](Get-Setting 'measureAsk'), [string](Get-Setting 'targetHeadFix'), (@(Get-WriteAdvChanges) -join '|'),
+               [string](Get-Setting 'calMode'), [string](Get-Setting 'levelBeforeWriteMode'), [string](Get-Setting 'measureAsk'), [string](Get-Setting 'targetHeadFix'), [string](Get-Setting 'trackLenFix'), (@(Get-WriteAdvChanges) -join '|'),
                $rs, "$($script:ScpStatsOk)|$($script:CalHardNsUser)", $cv.ToString(), $ls, [string]$script:LevelBrand, $km.ToString())
     return ($parts -join "`n")
 }
