@@ -25,6 +25,13 @@ $Wt = Get-TestRoot $Wt
 #           sous 30 intervalles de 3 ou de 4 cellules, voisin hors classe ; moyenne des tours (Get-TrackMetrics) ;
 #           asymetrie de la mesure ramenee a celle d une piste de donnees (Get-ContentTrackAsym, Get-ContentAsymOfRevs),
 #           plancher de la part.
+#  NM1 a NM4  (12.14 rc2) asymetrie non mesuree d une piste presque sans intervalle de 3 ou de 4 cellules, sur le vrai
+#           ScpStats.Analyze (flux fictifs, attendus calcules a la main) : NM1 un seul intervalle de 3 cellules par tour,
+#           aucun de 4 (rapport 4T/2T NaN, jitter fini : la mesure levait une exception) ; NM2 sept intervalles de 3
+#           cellules et deux de 4 (rapports finis, gain structurel non mesure) ; NM3 seuil de 30 intervalles de 3 et de 4
+#           cellules aux deux voisins classes ; NM4 tours mixtes (un seul au gain mesure : piste mesuree), mesure sur
+#           l image (Get-ContentTrackAsym, Get-ContentAsymOfRevs : A NaN, piste ecartee de l ajustement). G4 adapte : la
+#           piste au gain structurel non mesure rendait son asymetrie brute, elle n en rend plus (regle de la rc2).
 # Fonctions reelles extraites par l arbre syntaxique (bloc C# ScpStats de 030 charge comme logic-qualite-hors-classe),
 # bouchons : T, Append-Log. Aucune relecture reelle, aucun gw, aucune fenetre.
 # Non couvert ici : Complete-ContentMeasure elle-meme (enchainement de la mesure, journal complet, ecriture qui suit),
@@ -428,16 +435,88 @@ $g3a = [double](Get-TrackMetrics @($g3rD, $g3rE)).Gs; $g3b = [double](Get-TrackM
 Chk 'G3' ([math]::Abs($g3a - ($g1[0] + $g1[3]) / 2) -lt 1e-9 -and [math]::Abs($g3b - $g1[0]) -lt 1e-9 -and [double]::IsNaN($g3c)) "gain de la piste : moyenne de deux tours $([math]::Round($g3a, 4)) ; tour sans gain mesure hors de la moyenne : $([math]::Round($g3b, 4)) ; aucun tour mesure : $g3c"
 # G4 : mesure sur l image : 3T et 4T relus 12 ns trop longs, A brute 0,006. Piste de donnees : 0,006 ; piste presque vide
 # (part 0,5316 / 2,2) : 0,006 / 0,2416 = 0,02483 ; suite de 4T-3T (part sous le plancher de 0,2) : 0,006 / 0,2 = 0,03 ;
-# tours deja analyses (Get-ContentAsymOfRevs) : meme valeur ; gain non mesure : A brute
+# tours deja analyses (Get-ContentAsymOfRevs) : meme valeur ; gain non mesure dans le seul tour de la piste (29 intervalles
+# de 3 et de 4 cellules) : asymetrie non mesuree, A NaN (12.14 rc2, adapte a dessein : A brute de 0,006 jusqu a la rc1 ;
+# une piste presque sans intervalle long ne dit rien de l asymetrie, Get-TrackMetrics la declare non mesuree)
 $g4D = Get-ContentTrackAsym @(@{ Flux = (New-GsFlux $gsData 3000 12); DurNs = 200000000.0 })
 $g4E = Get-ContentTrackAsym @(@{ Flux = (New-GsFlux $gsEmpty 3000 12); DurNs = 200000000.0 }, @{ Flux = (New-GsFlux $gsEmpty 3000 12); DurNs = 200000000.0 })
 $g4R = Get-ContentTrackAsym @(@{ Flux = (New-GsFlux $gsRun 2400 12); DurNs = 200000000.0 })
 $g4O = Get-ContentAsymOfRevs @([ScpStats]::Analyze((New-GsFlux $gsEmpty 3000 12), 200000000.0), [ScpStats]::Analyze((New-GsFlux $gsEmpty 3000 12), 200000000.0))
 $g4sp = New-GsSparse 29; for ($i = 0; $i -lt 3000; $i++) { if ($g4sp[$i] -gt 4000) { $g4sp[$i] += 12 } }
 $g4N = Get-ContentTrackAsym @(@{ Flux = $g4sp; DurNs = 200000000.0 })
-$g4 = ([math]::Abs($g4D.A - 0.006) -lt 1e-9 -and [math]::Abs($g4E.A - 0.006 / (0.5316 / 2.2)) -lt 0.0001 -and [math]::Abs($g4R.A - 0.03) -lt 1e-9 -and $g4O.A -eq $g4E.A -and [math]::Abs($g4N.A - 0.006) -lt 1e-9 -and
+$g4 = ([math]::Abs($g4D.A - 0.006) -lt 1e-9 -and [math]::Abs($g4E.A - 0.006 / (0.5316 / 2.2)) -lt 0.0001 -and [math]::Abs($g4R.A - 0.03) -lt 1e-9 -and $g4O.A -eq $g4E.A -and [double]::IsNaN([double]$g4N.A) -and [math]::Abs([double]$g4N.Cell - 2000) -lt 1e-9 -and
        [double]$script:AsymGainRef -eq 2.2 -and [double]$script:AsymGainRelMin -eq 0.2)
-Chk 'G4' $g4 "A brute 0,006 : piste de donnees $([math]::Round($g4D.A, 5)) ; piste presque vide $([math]::Round($g4E.A, 5)) (0,02483), tours deja analyses $([math]::Round($g4O.A, 5)) ; part sous le plancher : $([math]::Round($g4R.A, 5)) (0,03) ; gain non mesure : $([math]::Round($g4N.A, 5)) ; reference $($script:AsymGainRef), plancher $($script:AsymGainRelMin)"
+Chk 'G4' $g4 "A brute 0,006 : piste de donnees $([math]::Round($g4D.A, 5)) ; piste presque vide $([math]::Round($g4E.A, 5)) (0,02483), tours deja analyses $([math]::Round($g4O.A, 5)) ; part sous le plancher : $([math]::Round($g4R.A, 5)) (0,03) ; gain non mesure dans le seul tour : asymetrie non mesuree, A $($g4N.A) (NaN), cellule $($g4N.Cell) ; reference $($script:AsymGainRef), plancher $($script:AsymGainRelMin)"
+
+'--- NM : asymetrie non mesuree d une piste presque sans intervalle de 3 ou de 4 cellules (12.14 rc2)'
+# Flux fictifs, vrai ScpStats.Analyze, attendus calcules a la main. Intervalles de 2 cellules : tous de 4 000 ns (jitter 0,
+# cellule 2 000 ns) ou, avec -Jit, trois de 3 980 ns pour un de 4 060 ns : moyenne 4 000 ns, variance
+# (3 x 20² + 60²) / 4 = 1 200, jitter racine(1 200) = 34,641 ns, mediane 3 980 ns donc cellule 1 990 ns. Intervalles longs
+# isoles parmi eux, a pas regulier : 6 160 ns (3 cellules, rapport 6 160 / 4 000 = 1,54), 8 120 ns (4 cellules, 2,03),
+# 9 950 ns (5 cellules : marqueur tolere, hors des rapports), 6 550 ns (3 cellules, 1,6375). Asymetrie d une piste
+# mesuree : |1,54 - 1,5| + |2,03 - 2| = 0,07, soit 2 000 x 0,07 = 140 points de score. Variables prefixees nm
+function New-NmFlux([int]$n2, [int[]]$longs, [switch]$Jit) {
+    $n = $n2 + $longs.Count; $f = New-Object int[] $n
+    $step = [int][math]::Floor($n / ($longs.Count + 1)); $j = 0; $k = 0
+    for ($i = 0; $i -lt $n; $i++) {
+        if ($j -lt $longs.Count -and $i -eq ($j + 1) * $step) { $f[$i] = $longs[$j]; $j++; continue }
+        $f[$i] = $(if (-not $Jit) { 4000 } elseif ($k % 4 -eq 3) { 4060 } else { 3980 }); $k++
+    }
+    return ,$f
+}
+function Get-NmRev([int[]]$f) { return [ScpStats]::Analyze($f, 200000000.0) }
+function Test-NmNear($a, [double]$b, [double]$tol = 1e-9) { return ($null -ne $a -and -not [double]::IsNaN([double]$a) -and [math]::Abs([double]$a - $b) -lt $tol) }
+function Test-NmNA($m, [int]$score) {
+    # Piste lisible a asymetrie non mesuree : Asym 0, rapports NaN, score attendu, etat SAIN ; aucun NaN converti en entier
+    return (-not $m.Bad -and $m.AsymNA -eq $true -and [double]$m.Asym -eq 0 -and [double]::IsNaN([double]$m.R3) -and [double]::IsNaN([double]$m.R4) -and [int]$m.Score -eq $score -and [int]$m.Level -eq 0)
+}
+function Get-NmLongs([int]$n3, [int]$n4, [int]$n5 = 0) {
+    # $n3 intervalles de 3 cellules, $n4 de 4 et $n5 de 5, alternes tant qu il en reste de chaque sorte
+    $l = New-Object System.Collections.Generic.List[int]
+    for ($i = 0; $i -lt [math]::Max($n3, [math]::Max($n4, $n5)); $i++) { if ($i -lt $n3) { $l.Add(6160) }; if ($i -lt $n4) { $l.Add(8120) }; if ($i -lt $n5) { $l.Add(9950) } }
+    return ,[int[]]$l.ToArray()
+}
+# NM1 : 50 000 intervalles de 2 cellules et UN de 3 cellules par tour, aucun de 4 : rapport 4T/2T NaN, jitter fini. Avant
+# la rc2 : Asym et Score NaN, exception a la conversion en entier du resume. Score = jitter arrondi : 0, et 35 avec -Jit
+$nmR1 = Get-NmRev (New-NmFlux 50000 ([int[]]@(6550))); $nmR1j = Get-NmRev (New-NmFlux 50000 ([int[]]@(6550)) -Jit)
+$nmM1 = Get-TrackMetrics @($nmR1, $nmR1, $nmR1); $nmM1j = Get-TrackMetrics @($nmR1j, $nmR1j, $nmR1j)
+$nm1a = ($nmR1.NFlux -eq 50001 -and (Test-NmNear $nmR1.R3 1.6375) -and [double]::IsNaN([double]$nmR1.R4) -and [double]$nmR1.Jitter -eq 0 -and (Test-NmNear $nmR1.Cell 2000) -and [double]::IsNaN([double]$nmR1.Gs) -and
+         (Test-NmNear $nmR1j.R3 1.6375) -and [double]::IsNaN([double]$nmR1j.R4) -and (Test-NmNear $nmR1j.Jitter 34.641016 1e-5) -and (Test-NmNear $nmR1j.Cell 1990))
+$nm1b = ((Test-NmNA $nmM1 0) -and (Test-NmNA $nmM1j 35) -and (Test-NmNear $nmM1j.J 34.641016 1e-5) -and (Test-NmNear $nmM1j.Cell 1990) -and [double]$nmM1j.Ooc -eq 0 -and [double]$nmM1j.Stab -eq 0 -and [double]::IsNaN([double]$nmM1j.Gs) -and $nmM1.ContainsKey('AsymNA'))
+Chk 'NM1' ($nm1a -and $nm1b) "50 000 intervalles de 2 cellules et un de 3 par tour : tour au rapport 3T/2T $($nmR1.R3), 4T/2T $($nmR1.R4), jitter $([math]::Round([double]$nmR1j.Jitter, 3)) ns avec -Jit (34,641) ($nm1a) ; piste lisible, asymetrie non mesuree : AsymNA $($nmM1j.AsymNA), Asym $($nmM1j.Asym), R3 $($nmM1j.R3), R4 $($nmM1j.R4), score $($nmM1.Score) et $($nmM1j.Score) (0 et 35 : le jitter arrondi), etat $($nmM1j.Level) ($nm1b)"
+# NM2 : 7 intervalles de 3 cellules et 2 de 4 par tour : rapports finis (1,54 et 2,03) mais gain structurel non mesure
+# (moins de 30) : non mesuree, score 35 ; jusqu a la rc1, 35 + 140 = 175 et la piste devenait la pire d un original sain
+$nmR2 = Get-NmRev (New-NmFlux 4000 (Get-NmLongs 7 2) -Jit)
+$nmM2 = Get-TrackMetrics @($nmR2, $nmR2, $nmR2)
+$nm2a = ($nmR2.NFlux -eq 4009 -and (Test-NmNear $nmR2.R3 1.54) -and (Test-NmNear $nmR2.R4 2.03) -and [double]::IsNaN([double]$nmR2.Gs) -and (Test-NmNear $nmR2.Jitter 34.641016 1e-5) -and [int]$nmR2.OutOfClass -eq 0)
+Chk 'NM2' ($nm2a -and (Test-NmNA $nmM2 35)) "7 intervalles de 3 cellules et 2 de 4 par tour : tour aux rapports $($nmR2.R3) et $($nmR2.R4) (1,54 et 2,03), gain structurel $($nmR2.Gs) ($nm2a) ; piste : AsymNA $($nmM2.AsymNA), Asym $($nmM2.Asym), R3 $($nmM2.R3), R4 $($nmM2.R4), score $($nmM2.Score) (35 ; 175 avec l asymetrie de 0,07), etat $($nmM2.Level)"
+# NM3 : seuil. 30 intervalles de 3 cellules et 30 de 4, isoles (deux voisins de 2 cellules chacun) : gain structurel
+# (2 + 2 + 3,5 x 120 / 3 998) / 2 = 2,0525, piste mesuree, asymetrie 0,07, score 35 + 140 = 175. 29 de l un ou de
+# l autre : non mesuree, score 35. Sans -Jit : 30 et 30, score 140 ; le voisin d un intervalle de 3 cellules remplace par
+# un intervalle hors classe (5 000 ns, 2,5 cellules) : 29 comptes, non mesuree, 1 erreur par tour, score 5 x 1 = 5
+$nmR3 = Get-NmRev (New-NmFlux 4000 (Get-NmLongs 30 30) -Jit); $nmR3a = Get-NmRev (New-NmFlux 4000 (Get-NmLongs 29 30) -Jit); $nmR3b = Get-NmRev (New-NmFlux 4000 (Get-NmLongs 30 29) -Jit)
+$nmM3 = Get-TrackMetrics @($nmR3, $nmR3, $nmR3); $nmM3a = Get-TrackMetrics @($nmR3a, $nmR3a, $nmR3a); $nmM3b = Get-TrackMetrics @($nmR3b, $nmR3b, $nmR3b)
+$nmF3 = New-NmFlux 4000 (Get-NmLongs 30 30); $nmR3n = Get-NmRev $nmF3
+$nmP3 = [array]::IndexOf($nmF3, 6160); $nmF3x = [int[]]$nmF3.Clone(); $nmF3x[$nmP3 + 1] = 5000; $nmR3x = Get-NmRev $nmF3x
+$nmM3n = Get-TrackMetrics @($nmR3n, $nmR3n, $nmR3n); $nmM3x = Get-TrackMetrics @($nmR3x, $nmR3x, $nmR3x)
+$nm3a = ((Test-NmNear $nmR3.Gs 2.0525 0.001) -and -not $nmM3.Bad -and $nmM3.AsymNA -eq $false -and (Test-NmNear $nmM3.Asym 0.07) -and (Test-NmNear $nmM3.R3 1.54) -and (Test-NmNear $nmM3.R4 2.03) -and [int]$nmM3.Score -eq 175 -and [int]$nmM3.Level -eq 0)
+$nm3b = ((Test-NmNear $nmR3a.R3 1.54) -and (Test-NmNear $nmR3a.R4 2.03) -and [double]::IsNaN([double]$nmR3a.Gs) -and (Test-NmNA $nmM3a 35) -and (Test-NmNear $nmR3b.R3 1.54) -and (Test-NmNear $nmR3b.R4 2.03) -and [double]::IsNaN([double]$nmR3b.Gs) -and (Test-NmNA $nmM3b 35))
+$nm3c = ($nmP3 -gt 0 -and $nmM3n.AsymNA -eq $false -and [int]$nmM3n.Score -eq 140 -and (Test-NmNear $nmM3n.Asym 0.07) -and [int]$nmR3x.OutOfClass -eq 1 -and (Test-NmNear $nmR3x.R3 1.54) -and (Test-NmNear $nmR3x.R4 2.03) -and [double]::IsNaN([double]$nmR3x.Gs) -and
+         [double]$nmM3x.Ooc -eq 1 -and (Test-NmNA $nmM3x 5))
+Chk 'NM3' ($nm3a -and $nm3b -and $nm3c) "30 intervalles de 3 cellules et 30 de 4 : gain structurel $([math]::Round([double]$nmR3.Gs, 4)) (2,0525), mesuree, asymetrie $([math]::Round([double]$nmM3.Asym, 4)), score $($nmM3.Score) (175) ($nm3a) ; 29 et 30, 30 et 29 : non mesuree, scores $($nmM3a.Score) et $($nmM3b.Score) (35) ($nm3b) ; sans jitter : score $($nmM3n.Score) (140) ; un voisin hors classe : 29 comptes, AsymNA $($nmM3x.AsymNA), $($nmM3x.Ooc) erreur par tour, score $($nmM3x.Score) (5) ($nm3c)"
+# NM4 : tours mixtes, meme nombre d intervalles (4 060) : un tour au gain mesure (30 et 30), un tour sans (7 de 3 cellules,
+# 2 de 4, 51 marqueurs de 5 cellules) : piste mesuree comme jusqu ici (rapports moyens 1,54 et 2,03, score 175) ; deux
+# tours sans gain mesure : non mesuree. Mesure sur l image (276) : A NaN pour la piste non mesuree, qui sort de
+# l ajustement ; piste mesuree : 0,07 / (2,0525 / 2,2) = 0,07503
+$nmF4 = New-NmFlux 4000 (Get-NmLongs 7 2 51) -Jit; $nmR4 = Get-NmRev $nmF4
+$nmM4 = Get-TrackMetrics @($nmR3, $nmR4); $nmM4b = Get-TrackMetrics @($nmR4, $nmR4)
+$nm4a = ($nmR4.NFlux -eq 4060 -and $nmR3.NFlux -eq 4060 -and (Test-NmNear $nmR4.R3 1.54) -and (Test-NmNear $nmR4.R4 2.03) -and [double]::IsNaN([double]$nmR4.Gs) -and [int]$nmR4.OutOfClass -eq 0 -and
+         $nmM4.AsymNA -eq $false -and (Test-NmNear $nmM4.Asym 0.07) -and (Test-NmNear $nmM4.R3 1.54) -and (Test-NmNear $nmM4.R4 2.03) -and [int]$nmM4.Score -eq 175 -and [int]$nmM4.Level -eq 0 -and (Test-NmNear $nmM4.Gs ([double]$nmR3.Gs)) -and (Test-NmNA $nmM4b 35))
+$nmC4 = Get-ContentTrackAsym @(@{ Flux = (New-NmFlux 4000 (Get-NmLongs 7 2) -Jit); DurNs = 200000000.0 }, @{ Flux = (New-NmFlux 4000 (Get-NmLongs 7 2) -Jit); DurNs = 200000000.0 })
+$nmC4o = Get-ContentAsymOfRevs @($nmR2, $nmR2); $nmC4m = Get-ContentTrackAsym @(@{ Flux = (New-NmFlux 4000 (Get-NmLongs 30 30) -Jit); DurNs = 200000000.0 })
+$nmC4one = Get-ContentTrackAsym @(@{ Flux = (New-NmFlux 50000 ([int[]]@(6550))); DurNs = 200000000.0 })
+$nm4b = ([double]::IsNaN([double]$nmC4.A) -and (Test-NmNear $nmC4.Cell 1990) -and [double]::IsNaN([double]$nmC4o.A) -and [double]::IsNaN([double]$nmC4one.A) -and (Test-NmNear $nmC4m.A 0.07503 0.0001))
+Chk 'NM4' ($nm4a -and $nm4b) "tour au gain mesure et tour sans (rapports $($nmR4.R3) et $($nmR4.R4)) : mesuree, asymetrie $([math]::Round([double]$nmM4.Asym, 4)), score $($nmM4.Score) (175) ; deux tours sans : AsymNA $($nmM4b.AsymNA), score $($nmM4b.Score) (35) ($nm4a) ; mesure sur l image : A $($nmC4.A), $($nmC4o.A) et $($nmC4one.A) pour les pistes non mesurees (NaN), $([math]::Round([double]$nmC4m.A, 5)) pour la piste mesuree (0,07503) ($nm4b)"
 
 '--- Z : optimums par zone du journal (12.13)'
 $nanZ = [double]::NaN

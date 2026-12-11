@@ -16,6 +16,9 @@ $Wt = Get-TestRoot $Wt
 # Get-AsymSummary, Get-AsymSummaryText (190), Get-Median (230), Format-UiNum (010), $script:ScoreAsymK et
 # $script:AsymSignPct (040). Adaptes : A2 (libelles de l en-tete), B1 a B7, C1, D1 et F2 (une ligne d en-tete de plus) ;
 # ajoutes : A6 (valeur de la ligne « Asymetrie »), G2 (« - » sans piste lisible).
+# 12.14 rc2 : piste lisible a asymetrie non mesuree (cle AsymNA des metriques, Get-TrackMetrics ; Test-AsymNA, 190, charge
+# en plus) : « - » dans « Asym. », « Ecart 3T » et « Ecart 4T ». Ajoutes : J1 (ligne de l export, case de l ecran), J2
+# (ligne « Asymetrie » de l en-tete, asymetrie non finie sans la cle, tableau sans piste mesuree).
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 Set-TestCulture 'fr-FR'
@@ -47,7 +50,7 @@ $d190 = Get-ExFnDefs (Join-Path $mods '190-fn-qualite-alignement.ps1')
 $d195 = Get-ExFnDefs (Join-Path $mods '195-fn-qualite-affichage.ps1')
 $d230 = Get-ExFnDefs (Join-Path $mods '230-fn-calib-courbe.ps1')
 $d010 = Get-ExFnDefs (Join-Path $mods '010-i18n.ps1')
-foreach ($p in @(@($d190, '190', @('New-AlignRow', 'New-AlignLastInfo', 'Get-AlignRefLabel', 'Get-AlLevel', 'Get-AlignTableExport', 'Format-CsvField', 'ConvertTo-AlignTableText', 'Get-AlignTableSep', 'Export-AlignTable', 'Get-AsymSign', 'Format-AsymCell', 'Get-AsymSummary', 'Get-AsymSummaryText')),
+foreach ($p in @(@($d190, '190', @('New-AlignRow', 'New-AlignLastInfo', 'Get-AlignRefLabel', 'Get-AlLevel', 'Get-AlignTableExport', 'Format-CsvField', 'ConvertTo-AlignTableText', 'Get-AlignTableSep', 'Export-AlignTable', 'Get-AsymSign', 'Format-AsymCell', 'Get-AsymSummary', 'Get-AsymSummaryText', 'Test-AsymNA')),
                  @($d195, '195', @('Get-QualStaleText')), @($d230, '230', @('Get-Median')), @($d010, '010', @('Format-UiNum')))) {
     foreach ($n in $p[2]) {
         if (-not $p[0].ContainsKey($n)) { throw "fonction $n introuvable dans $($p[1]) (correctif pas encore applique ?)" }
@@ -242,6 +245,44 @@ Chk 'I2' ($script:AlignRefLabel -ceq 'lecteur Sony (A), tête 0+1, 15/11 18:48' 
 $s170 = [System.IO.File]::ReadAllText((Join-Path $mods '170-fn-controle-ecriture.ps1')); $s190 = [System.IO.File]::ReadAllText((Join-Path $mods '190-fn-qualite-alignement.ps1'))
 $rxL = '\$script:AlignLast = \$last\r?\n\s*\$script:AlignLastInfo = New-AlignLastInfo \$last '
 Chk 'I3' ([regex]::Matches($s170, '\$script:AlignLast = ').Count -eq 1 -and [regex]::IsMatch($s170, $rxL) -and [regex]::Matches($s190, '\$script:AlignLast = ').Count -eq 1 -and [regex]::IsMatch($s190, $rxL) -and $s530.Contains('$script:AlignLast = $null; $script:AlignLastInfo = $null')) 'controle apres ecriture (170) et mesure (190) : AlignLastInfo pose avec AlignLast ; Reinitialiser (530) l efface'
+
+# ================================================================ J. 12.14 rc2 : piste a asymetrie non mesuree
+# Piste lisible presque sans intervalle de 3 ou de 4 cellules : ses metriques portent AsymNA, des rapports NaN et une
+# asymetrie de 0 (Get-TrackMetrics, 190). Export : « - » dans « Asym. », « Ecart 3T » et « Ecart 4T », autres colonnes a
+# leur valeur. Metriques fictives : jitter 40 ns, 1 erreur par tour, stabilite 2 : score 40 + 5 + 2 = 47. Ligne
+# « Asymetrie » de l en-tete : sur les deux pistes mesurees (0,025 de sens opposes ; +0,020 et +0,031, soit 0,051, score
+# 30 + 102 = 132) : mediane 0,038, sans signe commun, part du score 2 000 x 0,076 / 3 pistes lisibles = 50,7 -> 51 (76
+# si elle etait rapportee aux deux pistes mesurees)
+"--- J : piste a asymetrie non mesuree (12.14 rc2)"
+function New-MNa([double]$ooc, [double]$stab, [double]$j, [double]$cell) {
+    $m = New-M $ooc 0 $stab $j 1.5 2.0 $cell 0
+    $m.AsymNA = $true; $m.R3 = [double]::NaN; $m.R4 = [double]::NaN
+    return $m
+}
+Set-MeasureView
+$lvAl.Items.Clear()
+[void]$lvAl.Items.Add((New-AlignRow '0.0' (New-M 0 0 1 23.4 1.512 1.987 2000 0) '' '-' -1))
+[void]$lvAl.Items.Add((New-AlignRow '0.1' (New-MNa 1 2 40 2000) '' '-' -1))
+[void]$lvAl.Items.Add((New-AlignRow '1.0' (New-M 0 0 0 30 1.52 2.031 2000 0) '' '-' -1))
+[void]$lvAl.Items.Add((New-AlignRow '1.1' (New-M 0 0 0 0 0 0 0 2 -Bad) '' '-' -1))
+$xj = Get-AlignTableExport
+$LJ = Get-Lines (ConvertTo-AlignTableText $xj ';')
+$cj = $lvAl.Items[1].SubItems
+$j1 = ($LJ[14] -eq '0.1;SAIN;1,0;0,0;2;40;47;-;-;-;-;2000' -and $LJ[13] -eq '0.0;SAIN;0,0;0,0;1;23;74;-;0,025;+0,012;-0,013;2000' -and $LJ[15] -eq '1.0;SAIN;0,0;0,0;0;30;132;-;0,051;+0,020;+0,031;2000' -and $LJ[16] -eq '1.1;ILLISIBLE;-;-;-;-;-;-;-;-;-;-' -and
+       [string]$cj[8].Text -eq '-' -and $cj[8].BackColor.ToArgb() -eq $cj[9].BackColor.ToArgb() -and $cj[8].ForeColor.ToArgb() -eq $cj[9].ForeColor.ToArgb() -and [string]$cj[6].Text -eq '47' -and
+       $lvAl.Items[2].SubItems[8].BackColor.ToArgb() -eq $script:AlColors[2].ToArgb() -and [string]$lvAl.Items[2].SubItems[8].Text -eq '+0,051')
+Chk 'J1' $j1 "piste a asymetrie non mesuree : $($LJ[14]) ; a l ecran : case « $($cj[8].Text) » sans couleur de niveau, score « $($cj[6].Text) » ; piste mesuree : $($LJ[15])"
+$vj = @{}; foreach ($h in $xj.Head) { $vj[[string]$h[0]] = [string]$h[1] }
+# Asymetrie NaN dans des metriques sans la cle AsymNA (precaution de Test-AsymNA) : meme ligne ; tableau sans piste mesuree
+$mjN = New-M 1 0 2 40 1.5 2.0 2000 0; $mjN.Asym = [double]::NaN; $mjN.R4 = [double]::NaN; $mjN.Score = 47
+$lvAl.Items.Clear()
+[void]$lvAl.Items.Add((New-AlignRow '0.1' $mjN '' '-' -1)); [void]$lvAl.Items.Add((New-AlignRow '2.0' (New-MNa 0 0 30 2000) '' '-' -1))
+$xj2 = Get-AlignTableExport
+$vj2 = @{}; foreach ($h in $xj2.Head) { $vj2[[string]$h[0]] = [string]$h[1] }
+$j2 = ($vj['Asymétrie'] -eq 'médiane 0,038, sans signe commun ; 51 point(s) du score moyen' -and $vj['Pistes'] -eq '4' -and (@($xj2.Rows[0]) -join ';') -eq '0.1;SAIN;1,0;0,0;2;40;47;-;-;-;-;2000' -and (@($xj2.Rows[1]) -join ';') -eq '2.0;SAIN;0,0;0,0;0;30;30;-;-;-;-;2000' -and
+       $vj2['Asymétrie'] -eq '-' -and $vj2['Pistes'] -eq '2')
+Chk 'J2' $j2 "ligne « Asymétrie » sur les pistes mesurees : $($vj['Asymétrie']) ; asymetrie NaN sans la cle : $(@($xj2.Rows[0]) -join ';') ; tableau sans piste mesuree : « $($vj2['Asymétrie']) »"
+$lvAl.Items.Clear()
 
 $lvAl.Dispose(); $bold.Dispose()
 $nk = if ($script:Fail) { ' ; non conformes : ' + (@($script:FailIds) -join ', ') } else { '' }

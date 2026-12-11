@@ -1686,6 +1686,12 @@ function Show-WriteCheckTable($rep) {
     $zt = ''; if ($zc.N -gt 0) { $zt = (T ' ; zones corrigées : {0} sur {1}') -f "$($zc.Ok)", "$($zc.N)" }
     $zt += [string](Get-WriteHeadFixText $rep).Card
     if ($res.AsymLine -and $zt) { $res.AsymLineBare = $res.AsymLineShort; $res.AsymLineCompact = (Get-AsymExpLine $asum $asymFor -Compact) + $zt; $res.AsymLine += $zt; $res.AsymLineShort += $zt }
+    # 12.14 rc2 : pistes lisibles a asymetrie non mesuree (Test-AsymNA, 190 : trop peu d intervalles de 3 ou de 4 cellules ;
+    # case « Asym. » « - », rien dans leur score, hors du resume) : une ligne par controle, sur l etat final des pistes.
+    # Ici, avec la phrase du resume, et non avec les lignes des hors classe de Invoke-WriteCheckAnalysis : cette fonction
+    # decide des pistes faibles et des reecritures sans rien lire de l asymetrie
+    $naK = @($keys | Where-Object { Test-AsymNA $rep.State[$_] })
+    if ($naK.Count -gt 0) { Append-Log ((T "Contrôle après écriture : asymétrie non mesurée sur {0} piste(s), qui portent trop peu d'intervalles de 3 ou de 4 cellules (piste de remplissage ou presque vide) ; elle ne compte pas dans leur score : {1}.") -f "$($naK.Count)", "$(Format-TrackList $naK)") }
     if ($res.AsymText) { Append-Log ((T "Contrôle après écriture : {0}") -f $res.AsymText) }
     Set-QualityResult $res
 }

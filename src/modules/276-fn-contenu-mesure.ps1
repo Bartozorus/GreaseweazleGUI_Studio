@@ -481,6 +481,10 @@ function Get-ContentTrackAsym($revs) {
     # restitue (Get-TrackAsymGain $m 1, 190) : le modele A = s.(w - k.V) de Get-ContentAsymFit (274) suppose la meme pente
     # pour toutes les pistes, alors qu une piste presque vide repond trois fois moins (pente de 0,23 a 0,30 relevee sur
     # une image presque vide, hors des bornes du facteur)
+    # 12.14 rc2 : piste a asymetrie non mesuree (AsymNA de Get-TrackMetrics : moins de GsMinN intervalles de 3 ou de 4
+    # cellules dans chaque tour, 030, ou aucun dans un tour) : R3 et R4 NaN, donc A NaN, et la piste est ecartee de
+    # l ajustement comme toute lecture sans asymetrie (Get-ContentHeadFits, Get-ContentAsymFit) ; avant, la premiere
+    # rendait sa valeur brute. De meme pour Get-ContentAsymOfRevs
     $o = @{ A = [double]::NaN; Cell = [double]::NaN }
     if ($null -eq $revs -or -not $script:ScpStatsOk) { return $o }
     $ls = @(foreach ($rv in @($revs)) { if ($null -ne $rv -and $null -ne $rv.Flux) { [ScpStats]::Analyze([int[]]$rv.Flux, [double]$rv.DurNs) } })

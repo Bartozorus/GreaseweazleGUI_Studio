@@ -54,6 +54,11 @@ $Wt = Get-TestRoot $Wt
 #     fenetre, rien d enregistre, ligne de journal par tete, texte anglais ; Q4 relecture proposee des 2 ns ; Q5 recalage
 #     au plafond : texte de la tete dans la fenetre, ligne de journal d un recalage enregistre et d une relecture non
 #     proposee.
+#  12.14 rc2 : R17 pistes a asymetrie non mesuree (cle AsymNA de la vraie Get-TrackMetrics, 190 : rapports NaN) : relecture
+#     admise, pistes hors de l estimation (nombre de pistes, blocs, mediane et estimation par tete calcules a la main, et
+#     egaux a ceux de la meme relecture ou ces pistes sont ecartees par une erreur) ; M2c memoire d une ecriture dont le
+#     controle n a aucune piste a asymetrie mesuree (verdict vide, aucune exception), ou en porte parmi des pistes
+#     eloignees de l attendu (verdict « off »).
 # Non couvert ici : l interface affichee (fenetre de confirmation, fenetre « Lecteurs »), une ecriture et une mesure reelles ;
 # les ecritures « meme lecteur » et sans recalage sont couvertes par les empreintes de logic-cible-facteur.
 Import-TestWinForms
@@ -311,6 +316,37 @@ $memn = New-FkMem; $memn.H['0'].XKey = ''
 $evN = Get-TargetRecalReadback $memn $rb 0 $AT '0' '0' 'A'
 Reset-Fk
 Chk 'R16' ($evA.Ok -and $evA.Heads['0'].Ok -and $evA.Heads['1'].Ok -and $evB.Ok -and $evB.Heads['0'].Ok -and -not $evB.Heads['1'].Ok -and (@($evB.Heads['1'].Why) -join ' ').Contains('recalibrée') -and -not $evC.Ok -and -not $evC.Heads['0'].Ok -and -not $evC.Heads['1'].Ok -and $evN.Heads['0'].Ok) 'courbe croisee de la tete 1 recalibree depuis l ecriture : tete 1 refusee ; calcul change : les deux ; cle absente : courbe de la tete reprise'
+# 12.14 rc2 (R17) : pistes a asymetrie non mesuree (cle AsymNA de la vraie Get-TrackMetrics, 190 : rapports 3T/2T et
+# 4T/2T NaN ; regle a : rapport 4T/2T NaN dans chaque tour ; regle b : rapports finis, champ Gs porte et NaN). SAINES,
+# elles ne font pas refuser la relecture, et la garde du rapport non mesure les tient hors de l estimation : sans elle,
+# leur ecart NaN entrerait dans la mediane de la tete. Tete 0 : cylindres 10 a 14 (une periode entiere de e(c) : il
+# reste 15 pistes a chacune des cinq valeurs, mediane 6). Tete 1 : les 16 cylindres 4, 9, 14 ... 79 (c mod 5 = 4, la
+# plus haute valeur, 5) : il reste 16 pistes a chacune des valeurs 3, 3,5, 4 et 4,5, mediane des 64 = (3,5 + 4) / 2 =
+# 3,75 ; 16 ecarts NaN de plus la deplaceraient, ou qu un tri les range (en tete : 3,5 ; en queue : 4). Attendu : 75
+# et 64 pistes, medianes 6 et 3,75, estimations -6 et -3,75, 8 blocs par tete (le bloc des cylindres 10 a 19 garde 5
+# pistes sur la tete 0, chaque bloc 8 sur la tete 1) ; memes valeurs que la relecture ou ces 21 pistes, mesurees, sont
+# ecartees par une erreur (Ooc 0,7, comme en R1)
+function New-FkNaRev([bool]$ruleB) {
+    # Tour factice (proprietes de ScpRev que lit Get-TrackMetrics), jitter 57 ns, cellule 2 000 ns
+    $o = [pscustomobject]@{ Jitter = 57.0; R3 = 1.56; R4 = $(if ($ruleB) { 2.07 } else { [double]::NaN }); OutOfClass = 0; Dropouts = 0; Cell = 2000.0; NFlux = 40000; Blocks = 0; Unstable = 0; MaxRun = 0; RunPos = -1 }
+    if ($ruleB) { $o | Add-Member -NotePropertyName Gs -NotePropertyValue ([double]::NaN) }
+    return $o
+}
+function New-FkNaTrack([bool]$ruleB) { return (Get-TrackMetrics @((New-FkNaRev $ruleB), (New-FkNaRev $ruleB), (New-FkNaRev $ruleB))) }
+$naKeys = @('10.0', '11.0', '12.0', '13.0', '14.0') + @(0..15 | ForEach-Object { "$(5 * $_ + 4).1" })
+$mem = New-FkMem
+$rbN = New-FkRead @{ 0 = 6.0; 1 = 4.0 } $G
+$naI = 0; foreach ($k in $naKeys) { $rbN[$k] = New-FkNaTrack ([bool]($naI % 2)); $naI++ }
+$naPre = (@($naKeys | Where-Object { $m = $rbN[$_]; $m.AsymNA -ne $true -or $m.Bad -or $m.Weak -or [int]$m.Level -ne 0 -or -not [double]::IsNaN([double]$m.R3) -or -not [double]::IsNaN([double]$m.R4) -or [double]$m.Cell -ne 2000 -or [double]$m.Ooc -ne 0 }).Count -eq 0)
+$evN = Get-TargetRecalReadback $mem $rbN 0 $AT '0' '0'
+$rbW = New-FkRead @{ 0 = 6.0; 1 = 4.0 } $G
+foreach ($k in $naKeys) { $rbW[$k].Ooc = 0.7 }
+$evW = Get-TargetRecalReadback $mem $rbW 0 $AT '0' '0'
+$r17a = ($naPre -and $evN.Ok -and -not (Test-FkWhy $evN 'health') -and @($evN.Why).Count -eq 0 -and $evN.Heads['0'].Ok -and $evN.Heads['1'].Ok -and [string]$evN.Fam -eq 'std')
+$r17b = ([int]$evN.Heads['0'].N -eq 75 -and [int]$evN.Heads['1'].N -eq 64 -and [int]$evN.Heads['0'].Blocks -eq 8 -and [int]$evN.Heads['1'].Blocks -eq 8 -and $null -ne $evN.Heads['0'].Med -and $null -ne $evN.Heads['1'].Med -and
+         (Near ([double]$evN.Heads['0'].Med) 6.0) -and (Near ([double]$evN.Heads['1'].Med) 3.75) -and (Near ([double]$evN.Heads['0'].Est) -6.0) -and (Near ([double]$evN.Heads['1'].Est) -3.75) -and $naKeys.Count -eq 21)
+$r17c = ($evW.Ok -and @('0', '1' | Where-Object { [int]$evN.Heads[$_].N -ne [int]$evW.Heads[$_].N -or [int]$evN.Heads[$_].Blocks -ne [int]$evW.Heads[$_].Blocks -or -not (Near ([double]$evN.Heads[$_].Med) ([double]$evW.Heads[$_].Med) 1e-12) -or -not (Near ([double]$evN.Heads[$_].Est) ([double]$evW.Heads[$_].Est) 1e-12) }).Count -eq 0)
+Chk 'R17' ($r17a -and $r17b -and $r17c) "21 pistes a asymetrie non mesuree (rapports NaN, SAINES : $naPre) : relecture admise ($r17a) ; pistes retenues $($evN.Heads['0'].N) et $($evN.Heads['1'].N) (75 et 64), blocs $($evN.Heads['0'].Blocks) et $($evN.Heads['1'].Blocks) (8), medianes $($evN.Heads['0'].Med) et $($evN.Heads['1'].Med) (6 et 3,75), estimations $($evN.Heads['0'].Est) et $($evN.Heads['1'].Est) (-6 et -3,75) ($r17b) ; memes valeurs que la relecture ou ces pistes sont ecartees par une erreur ($r17c)"
 
 # =====================================================================================================================
 # C : cumul dans le magasin
@@ -508,6 +544,35 @@ $zr = @(@{ H = 0; C0 = 20; C1 = 29; State = 'ok' }, @{ H = 0; C0 = 40; C1 = 49; 
 $z2h0 = ((Get-TargetWriteZoneCyls @{ Zones = $zr; Round = 2 } 0) -join ','); $z2h1 = ((Get-TargetWriteZoneCyls @{ Zones = $zr; Round = 3 } 1) -join ',')
 $z1h0 = ((Get-TargetWriteZoneCyls @{ Zones = $zr; Round = 1 } 0) -join ','); $z1h1 = ((Get-TargetWriteZoneCyls @{ Zones = $zr; Round = 1 } 1) -join ',')
 Chk 'M2b' ($z2h0 -eq ((20..29) -join ',') -and $z2h1 -eq '60,61,62' -and $z1h0 -eq ((@(20..29) + @(40..49)) -join ',') -and $z1h1 -eq ((@(50..54) + @(60..62)) -join ',') -and (Get-TargetWriteZoneCyls @{ Zones = @(); Round = 2 } 0).Count -eq 0) "12.12, zone reprise puis reecrite : comptee de nouveau (passe 2 et suivantes : tete 0 '$z2h0', tete 1 '$z2h1') ; sans passe ensuite : exclue (tete 0 '$z1h0', tete 1 '$z1h1')"
+# 12.14 rc2 (M2c) : controle dont aucune piste n a d asymetrie mesuree (cle AsymNA de la vraie Get-TrackMetrics, 190 :
+# image de pistes de remplissage) : le resume n a ni piste mesuree ni jugement (N 0, cles NExp et Judge absentes) :
+# verdict vide, memoire gardee avec ses 160 pistes, aucune exception. Les memes pistes non mesurees sur un cylindre sur
+# quatre, les autres a -0,025 de leur asymetrie attendue (au-dela de la tolerance « proche » de 0,02) : verdict « off »,
+# les pistes non mesurees n y changent rien
+$script:TargetWritePending = (New-TargetWriteMemory $tw $wfm $xp $rc $true '' 'C:\factice\essai.adf' @(0, 1) $true 0)
+$stN = @{}
+for ($c = 0; $c -lt 80; $c++) { foreach ($h in 0, 1) { $stN["$c.$h"] = New-FkNaTrack ([bool]$h) } }
+$repN = @{ State = $stN; Written = @{}; HeadPrecomp = @{ 0 = '0=50:40=40'; 1 = '0=48:40=38' }; Zones = @() }
+$sumN = Get-AsymSummary @($stN.Values)
+$errN = ''; $savN = $script:Saves
+try { Complete-TargetWriteMemory $true $repN } catch { $errN = "$($_.Exception.Message)" }
+$lmN = $script:LastTargetWrites['A>0']
+$m2cA = (-not $errN -and [int]$sumN.N -eq 0 -and [int]$sumN.NA -eq 160 -and -not $sumN.ContainsKey('Judge') -and $null -eq $script:TargetWritePending -and $lmN -and $lmN.ContainsKey('Verdict') -and [string]$lmN.Verdict -ceq '' -and
+         [int]$lmN.Tracks -eq 160 -and [string]$lmN.H['0'].W -eq '0=50:40=40' -and $script:Saves -eq $savN + 1)
+$script:TargetWritePending = (New-TargetWriteMemory $tw $wfm $xp $rc $true '' 'C:\factice\essai.adf' @(0, 1) $true 0)
+$stO = @{}
+for ($c = 0; $c -lt 80; $c++) {
+    foreach ($h in 0, 1) {
+        if ($c % 4 -eq 0) { $stO["$c.$h"] = New-FkNaTrack ([bool]$h); continue }
+        $m = @{ Bad = $false; Weak = $false; Level = 0; Ooc = 0.0; R3 = 1.505; R4 = 2.005; Cell = 2000; Asym = 0.010; Score = 60; J = 40 }
+        $m.AsymExp = 0.035; $m.AsymGap = -0.025; $m.AsymDev = 0.025; $m.AsymHead = "$h"; $stO["$c.$h"] = $m
+    }
+}
+$errO = ''
+try { Complete-TargetWriteMemory $true @{ State = $stO; Written = @{}; HeadPrecomp = @{ 0 = '0=50:40=40'; 1 = '0=48:40=38' }; Zones = @() } } catch { $errO = "$($_.Exception.Message)" }
+$lmO = $script:LastTargetWrites['A>0']
+$m2cB = (-not $errO -and $lmO -and [string]$lmO.Verdict -ceq 'off' -and [int]$lmO.Tracks -eq 160)
+Chk 'M2c' ($m2cA -and $m2cB) "controle sans piste a asymetrie mesuree : resume N $($sumN.N), NA $($sumN.NA), verdict garde « $(if ($lmN) { $lmN.Verdict }) » (vide), $(if ($lmN) { $lmN.Tracks }) pistes$(if ($errN) { ' ; erreur : ' + $errN }) ($m2cA) ; 40 pistes non mesurees parmi 120 pistes a -0,025 de l attendue : verdict « $(if ($lmO) { $lmO.Verdict }) » (off)$(if ($errO) { ' ; erreur : ' + $errO }) ($m2cB)"
 $script:TargetWritePending = (New-TargetWriteMemory $tw $wfm $xp $rc $true '' 'C:\factice\essai.adf' @(0, 1) $true 0)
 Complete-TargetWriteMemory $false
 Chk 'M3' (-not $script:LastTargetWrites.ContainsKey('A>0') -and (@($script:Log) -join ' ').Contains('interrompue')) 'ecriture interrompue : memoire de la paire retiree'

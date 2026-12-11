@@ -2681,6 +2681,10 @@ $script:I18n["Tête {0} : recalage au plafond de ± {1} ns, l'écart dépasse ce
 $script:I18n['tête {0} : écart relu {1} ns, recalage en vigueur {2} ns, {3} ns avec cette relecture'] = 'head {0}: gap read {1} ns, adjustment in force {2} ns, {3} ns with this read-back'
 $script:I18n['tête {0} : écart relu {1} ns, aucun recalage en vigueur, {2} ns avec cette relecture'] = 'head {0}: gap read {1} ns, no adjustment in force, {2} ns with this read-back'
 $script:I18n["Recalage de la courbe croisée {0} → {1} sur cette relecture non proposé : variation inférieure à {2} ns une fois le recalage arrondi au ns ({3}) ; rien n'est enregistré."] = 'Cross curve adjustment {0} → {1} on this read-back not offered: change below {2} ns once the adjustment is rounded to the ns ({3}); nothing is saved.'
+# 12.14 rc2 : asymetrie non mesuree d une piste presque sans intervalle de 3 ou de 4 cellules (190 : Invoke-AlignAnalysis ;
+# 170 : Show-WriteCheckTable)
+$script:I18n["Mesure : asymétrie non mesurée sur {0} piste(s), qui portent trop peu d'intervalles de 3 ou de 4 cellules (piste de remplissage ou presque vide) ; elle ne compte pas dans leur score : {1}."] = 'Measurement: asymmetry not measured on {0} track(s), which carry too few intervals of 3 or 4 cells (filler track or nearly empty track); it does not count in their score: {1}.'
+$script:I18n["Contrôle après écriture : asymétrie non mesurée sur {0} piste(s), qui portent trop peu d'intervalles de 3 ou de 4 cellules (piste de remplissage ou presque vide) ; elle ne compte pas dans leur score : {1}."] = 'Post-write check: asymmetry not measured on {0} track(s), which carry too few intervals of 3 or 4 cells (filler track or nearly empty track); it does not count in their score: {1}.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -5168,6 +5172,8 @@ $script:HealthErrOk = 2
 # par Get-AsymSummary pour la part de l asymetrie dans le score moyen) et part des pistes lisibles, en pourcentage, qui
 # doivent porter le meme signe pour que le resume de l asymetrie le dise (Get-AsymSummary ; lectures gardees du
 # 02/11/2026, un lecteur en long track : toutes les pistes ou presque portaient le signe de l ecriture)
+# 12.14 rc2 : une piste a asymetrie non mesuree (cle AsymNA de Get-TrackMetrics : presque aucun intervalle de 3 ou de 4
+# cellules) ne recoit rien de ScoreAsymK, et AsymSignPct se compte sur les seules pistes dont l asymetrie est mesuree
 $script:ScoreAsymK = 2000
 $script:AsymSignPct = 80
 # 12.11 rc4 (R10) : asymetrie attendue d une disquette ecrite pour un lecteur cible avec le facteur par cylindre et relue
@@ -21389,6 +21395,12 @@ function Show-WriteCheckTable($rep) {
     $zt = ''; if ($zc.N -gt 0) { $zt = (T ' ; zones corrigées : {0} sur {1}') -f "$($zc.Ok)", "$($zc.N)" }
     $zt += [string](Get-WriteHeadFixText $rep).Card
     if ($res.AsymLine -and $zt) { $res.AsymLineBare = $res.AsymLineShort; $res.AsymLineCompact = (Get-AsymExpLine $asum $asymFor -Compact) + $zt; $res.AsymLine += $zt; $res.AsymLineShort += $zt }
+    # 12.14 rc2 : pistes lisibles a asymetrie non mesuree (Test-AsymNA, 190 : trop peu d intervalles de 3 ou de 4 cellules ;
+    # case « Asym. » « - », rien dans leur score, hors du resume) : une ligne par controle, sur l etat final des pistes.
+    # Ici, avec la phrase du resume, et non avec les lignes des hors classe de Invoke-WriteCheckAnalysis : cette fonction
+    # decide des pistes faibles et des reecritures sans rien lire de l asymetrie
+    $naK = @($keys | Where-Object { Test-AsymNA $rep.State[$_] })
+    if ($naK.Count -gt 0) { Append-Log ((T "Contrôle après écriture : asymétrie non mesurée sur {0} piste(s), qui portent trop peu d'intervalles de 3 ou de 4 cellules (piste de remplissage ou presque vide) ; elle ne compte pas dans leur score : {1}.") -f "$($naK.Count)", "$(Format-TrackList $naK)") }
     if ($res.AsymText) { Append-Log ((T "Contrôle après écriture : {0}") -f $res.AsymText) }
     Set-QualityResult $res
 }
@@ -24360,6 +24372,11 @@ function Show-JitterSettings {
 
 # Metriques d une piste (liste de ScpRev, un par tour) : base commune de l onglet Qualite et du
 # controle apres ecriture, pour que « piste faible » ait partout la meme definition.
+# 12.14 rc2 : AsymNA (cle toujours presente), vrai pour une piste lisible dont l asymetrie n est pas mesuree : elle porte
+# trop peu d intervalles de 3 ou de 4 cellules (piste de remplissage, piste presque vide). Asym vaut alors 0 (elle ne
+# compte pas dans Score), R3 et R4 NaN (rapport non mesure) ; Score et Level restent des nombres. Avant : le rapport
+# NaN d un tour sans aucun intervalle de 3 ou de 4 cellules donnait Asym et Score NaN, et le resume de l asymetrie
+# (Get-AsymSummary) levait une exception a leur conversion en entier : mesure et controle apres ecriture sans resultat
 function Get-TrackMetrics($st) {
     # 12.8.2 : Ooc sans le premier intervalle de la lecture ni les hors classe de la zone de l index, Stab sur tours
     # alignes (Read-ScpFile, Set-ScpTrackPost : propriete Post du tour 0) ; ZoneOoc : hors classe ecartes (tous tours) ;
@@ -24367,7 +24384,7 @@ function Get-TrackMetrics($st) {
     # (moins de 3 tours, haute densite, secteurs durs, piste sans post-traitement : calibration) ; StabFallback :
     # alignement tente mais sans ancres communes (repli sur l ecart du nombre de flux, signale au journal). 12.10 (S13) :
     # StructOoc : hors classe reproductibles retires (tous tours) ; StructOver : plafond ScpStructMax depasse, aucun retire
-    $m = @{ Bad = $false; Missing = $false; J = 0.0; R3 = 0.0; R4 = 0.0; Ooc = 0.0; Dr = 0.0; Cell = 0.0; Stab = 0.0; Asym = 0.0; Score = 9999; Level = 2
+    $m = @{ Bad = $false; Missing = $false; J = 0.0; R3 = 0.0; R4 = 0.0; Ooc = 0.0; Dr = 0.0; Cell = 0.0; Stab = 0.0; Asym = 0.0; AsymNA = $false; Score = 9999; Level = 2
             Weak = $false; ShortUnstable = $false; Blocks = 0; Unstable = 0; MaxRun = 0; RunPos = -1; ZoneOoc = 0; ZoneFarNs = 0; StabAligned = $false; StabFallback = $false; StructOoc = 0; StructOver = 0 }
     $list = @($st)
     if ($list.Count -eq 0) { $m.Bad = $true; return $m }
@@ -24380,6 +24397,18 @@ function Get-TrackMetrics($st) {
     # eux (piste presque sans intervalle de 3 ou de 4 cellules, tours factices des tests sans ce champ) : Get-TrackAsymGain
     $gl = @(foreach ($x in $list) { $gp = $x.PSObject.Properties['Gs']; if ($gp -and $null -ne $gp.Value -and -not [double]::IsNaN([double]$gp.Value)) { [double]$gp.Value } })
     $m.Gs   = $(if ($gl.Count -gt 0) { ($gl | Measure-Object -Average).Average } else { [double]::NaN })
+    # 12.14 rc2 : asymetrie non mesuree (AsymNA) : a) rapport moyen 3T/2T ou 4T/2T non fini (un tour sans aucun intervalle
+    # de 3 ou de 4 cellules : ScpStats.Analyze rend ce rapport NaN, avec un jitter fini) ; b) des tours portent le champ Gs
+    # et aucun n a de gain structurel fini (moins de GsMinN intervalles de 3 ou de 4 cellules dans chaque tour, 030 : les
+    # rapports sont finis mais ne reposent que sur une poignee d intervalles, et leur asymetrie faisait de la piste la
+    # pire d un original sain). Tours sans le champ Gs (tours factices des tests) : mesuree des que les deux rapports sont
+    # finis, comme avant. Rapports non mesures : NaN, convention que suivent deja les lecteurs de l asymetrie signee
+    # (asymetrie attendue d une ecriture pour un lecteur cible, plus bas ; Get-WriteZoneGap, 170 ;
+    # Get-TargetRecalReadback, 172 ; Get-ContentTrackAsym, 276)
+    $gsN = 0; $gsF = 0
+    foreach ($x in $list) { $gp = $x.PSObject.Properties['Gs']; if ($gp -and $null -ne $gp.Value) { $gsN++; if (-not [double]::IsNaN([double]$gp.Value) -and -not [double]::IsInfinity([double]$gp.Value)) { $gsF++ } } }
+    $m.AsymNA = [bool]([double]::IsNaN([double]$m.R3) -or [double]::IsInfinity([double]$m.R3) -or [double]::IsNaN([double]$m.R4) -or [double]::IsInfinity([double]$m.R4) -or ($gsN -gt 0 -and $gsF -eq 0))
+    if ($m.AsymNA) { $m.R3 = [double]::NaN; $m.R4 = [double]::NaN }
     $m.Ooc  = ($list | Measure-Object -Property OutOfClass -Average).Average
     $m.Dr   = ($list | Measure-Object -Property Dropouts -Average).Average
     $m.Cell = ($list | Measure-Object -Property Cell -Average).Average
@@ -24393,7 +24422,7 @@ function Get-TrackMetrics($st) {
         if ([int]$pp.Value.StabAl -ge 0) { $m.Stab = [int]$pp.Value.StabAl; $m.StabAligned = $true }
         elseif ($pp.Value.Tried) { $m.StabFallback = $true }
     }
-    $m.Asym = [math]::Abs($m.R3 - 1.5) + [math]::Abs($m.R4 - 2.0)
+    $m.Asym = $(if ($m.AsymNA) { 0.0 } else { [math]::Abs($m.R3 - 1.5) + [math]::Abs($m.R4 - 2.0) })   # 12.14 rc2 : non mesuree, 0
     $m.Score = Get-TrackScore $m
     $m.Level = Get-HealthLevel $m.Ooc $m.Dr $m.Stab $m.J
     # Stabilite d un tour a l autre (Read-ScpFile, premier tour) : blocs de 32 intervalles absents d au moins deux autres
@@ -24416,7 +24445,10 @@ function Get-TrackScore($m) {
     # 12.11 rc4 (R10) : piste qui porte une asymetrie attendue (Set-TrackAsymExpected) : son ecart a l attendu (AsymDev)
     # est compte a la place de l asymetrie mesuree ; sans elle, meme valeur qu avant
     # 12.13 : ecart juge sur la tendance de sa tete (AsymJudge, Set-AsymHeadTrend) quand elle est posee
+    # 12.14 rc2 : asymetrie non mesuree (AsymNA, Get-TrackMetrics) : comptee pour 0 ; de meme, par precaution, une valeur
+    # non finie dans des metriques construites ailleurs : le score reste un nombre
     $a = if ($null -ne $m.AsymJudge) { [double]$m.AsymJudge } elseif ($null -ne $m.AsymDev) { [double]$m.AsymDev } else { [double]$m.Asym }
+    if ($m.AsymNA -or [double]::IsNaN($a) -or [double]::IsInfinity($a)) { $a = 0.0 }
     return [math]::Round([double]$m.J + [double]$script:ScoreAsymK * $a + 5 * [double]$m.Ooc + 50 * [double]$m.Dr + [double]$m.Stab, 0)
 }
 
@@ -24461,6 +24493,8 @@ function Set-TrackAsymExpected($m, [double]$excessNs, [double]$gain = [double]::
     # ne lit rien de tout cela. Piste illisible, cellule ou rapport non mesure : rien. 12.11 rc7 (R16) : gain $gain de la
     # tete (Get-AsymExpGain), garde dans AsymGain pour convertir l ecart en ns (GapNs, Get-AsymSummary). 12.13 rc2 : gain
     # de la piste, celui de sa tete reduit selon son contenu (Get-TrackAsymGain)
+    # 12.14 rc2 : piste a asymetrie non mesuree (AsymNA, Get-TrackMetrics : R3 et R4 NaN) : rien non plus, par la garde
+    # du rapport non mesure ; ni AsymExp ni AsymDev, et « - » dans les colonnes « Attendue » et « Ecart » (Add-AlExpCells)
     if ($null -eq $m -or $m.Bad) { return }
     $g = [double](Get-TrackAsymGain $m $gain)
     $x = Get-AsymExpected $excessNs ([double]$m.Cell) $g
@@ -24573,11 +24607,23 @@ function Get-TargetMeasureWarn($plan, $s, $tracks) {
     return $r
 }
 
+function Test-AsymNA($m) {
+    # 12.14 rc2 : vrai pour une piste lisible dont l asymetrie n est pas mesuree : AsymNA pose par Get-TrackMetrics (trop
+    # peu d intervalles de 3 ou de 4 cellules) ou, par precaution, Asym non finie dans des metriques construites ailleurs.
+    # Faux pour une piste absente ou illisible. Lue par la case « Asym. » (Format-AsymCell, New-AlignRow), le resume
+    # (Get-AsymSummary), l export (Get-AlignTableExport) et le journal (Invoke-AlignAnalysis ; Show-WriteCheckTable, 170)
+    if ($null -eq $m -or $m.Bad) { return $false }
+    if ($m.AsymNA) { return $true }
+    $a = [double]$m.Asym
+    return ([double]::IsNaN($a) -or [double]::IsInfinity($a))
+}
+
 function Get-AsymSign($m) {
     # 12.11 : signe de l asymetrie d une piste, d apres les ecarts des rapports moyens 3T/2T et 4T/2T a leurs valeurs
     # nominales (1,5 et 2) : +1 si les deux sont positifs (intervalles longs relus trop longs), -1 si les deux sont
     # negatifs (trop courts), 0 s ils sont de sens opposes ou nuls, ou si la piste est illisible
-    if ($null -eq $m -or $m.Bad) { return 0 }
+    # 12.14 rc2 : 0 aussi pour une piste a asymetrie non mesuree (AsymNA, Get-TrackMetrics)
+    if ($null -eq $m -or $m.Bad -or $m.AsymNA) { return 0 }
     $d3 = [double]$m.R3 - 1.5; $d4 = [double]$m.R4 - 2.0
     if ($d3 -gt 0 -and $d4 -gt 0) { return 1 }
     if ($d3 -lt 0 -and $d4 -lt 0) { return -1 }
@@ -24588,6 +24634,8 @@ function Format-AsymCell($m) {
     # 12.11 : texte de la case « Asym. » du tableau : valeur au format de toujours, precedee du signe de Get-AsymSign
     # quand la case n est pas verte (Get-AlLevel 'asym' au moins 1) et que les deux ecarts vont dans le meme sens ;
     # l export garde la valeur sans signe, a cote de ses colonnes « Ecart 3T » et « Ecart 4T »
+    # 12.14 rc2 : « - » pour une piste a asymetrie non mesuree (Test-AsymNA), a l ecran comme dans l export
+    if (Test-AsymNA $m) { return '-' }
     $t = '{0:N3}' -f $m.Asym
     if ((Get-AlLevel 'asym' $m.Asym) -lt 1) { return $t }
     $s = Get-AsymSign $m
@@ -24604,17 +24652,25 @@ function Get-AsymSummary($ms) {
     # de l infobulle de la carte et de l en-tete de l export (Get-AsymSummaryText). Lectures gardees du 02/11/2026 (un
     # lecteur, long track) : signe + a la courbe entiere, - au quart de la courbe, aucun resume au facteur mesure
     # $ms : tableau, liste ou table seule ; foreach et non @() : sous PowerShell 7, @() sur une List[object] echoue
+    # 12.14 rc2 : pistes lisibles a asymetrie non mesuree (Test-AsymNA : AsymNA de Get-TrackMetrics, ou Asym non finie de
+    # metriques construites ailleurs) comptees a part, dans NA : ni dans N, Pos, Neg et la mediane, ni dans les
+    # statistiques de l asymetrie attendue. Points et DevPoints restent rapportes au nombre de toutes les pistes
+    # lisibles, comme le score moyen, ou ces pistes comptent pour 0. Aucune piste mesuree : N = 0 et resume vide, comme
+    # sans piste lisible (ni NExp ni Judge : lus comme 0 et '' par les appelants). Avant : une seule asymetrie NaN
+    # rendait la somme NaN et sa conversion en entier levait une exception
     $ok = New-Object System.Collections.Generic.List[object]
     foreach ($x in $ms) { if ($null -ne $x -and -not $x.Bad) { $ok.Add($x) } }
-    $s = @{ N = $ok.Count; Pos = 0; Neg = 0; Med = 0.0; Points = 0; Kind = '' }
-    if ($ok.Count -eq 0) { return $s }
+    $mes = New-Object System.Collections.Generic.List[object]
+    foreach ($x in $ok) { if (-not (Test-AsymNA $x)) { $mes.Add($x) } }
+    $s = @{ N = $mes.Count; NA = $ok.Count - $mes.Count; Pos = 0; Neg = 0; Med = 0.0; Points = 0; Kind = '' }
+    if ($mes.Count -eq 0) { return $s }
     $sum = 0.0
-    foreach ($m in $ok) {
+    foreach ($m in $mes) {
         $g = Get-AsymSign $m
         if ($g -gt 0) { $s.Pos++ } elseif ($g -lt 0) { $s.Neg++ }
         $sum += [double]$m.Asym
     }
-    $s.Med = [double](Get-Median @($ok | ForEach-Object { [double]$_.Asym }))
+    $s.Med = [double](Get-Median @($mes | ForEach-Object { [double]$_.Asym }))
     $s.Points = [int][math]::Round([double]$script:ScoreAsymK * $sum / $ok.Count)
     if ((Get-AlLevel 'asym' $s.Med) -ge 1) {
         if (100 * $s.Pos -ge [int]$script:AsymSignPct * $s.N) { $s.Kind = '+' }
@@ -24632,10 +24688,10 @@ function Get-AsymSummary($ms) {
     # resume de toujours. GapMed, In, ExpMed, MeasMed et DevPoints restent ceux de l ensemble (la phrase ne change pas)
     $s.NExp = 0; $s.Judge = ''
     $ex = New-Object System.Collections.Generic.List[object]
-    foreach ($m in $ok) { if ($null -ne $m.AsymExp) { $ex.Add($m) } }
+    foreach ($m in $mes) { if ($null -ne $m.AsymExp) { $ex.Add($m) } }
     if ($ex.Count -gt 0) {
         $s.NExp = $ex.Count; $s.In = 0; $dev = 0.0
-        foreach ($m in $ok) { $dev += $(if ($null -ne $m.AsymJudge) { [double]$m.AsymJudge } elseif ($null -ne $m.AsymDev) { [double]$m.AsymDev } else { [double]$m.Asym }) }   # 12.13 : comme Get-TrackScore
+        foreach ($m in $mes) { $dev += $(if ($null -ne $m.AsymJudge) { [double]$m.AsymJudge } elseif ($null -ne $m.AsymDev) { [double]$m.AsymDev } else { [double]$m.Asym }) }   # 12.13 : comme Get-TrackScore
         foreach ($m in $ex) { if ((Get-AlLevel 'asym' ([double]$m.AsymDev)) -lt 1) { $s.In++ } }
         $s.ExpMed = [double](Get-Median @($ex | ForEach-Object { [double]$_.AsymExp }))
         $s.MeasMed = [double](Get-Median @($ex | ForEach-Object { [double]$_.AsymExp + [double]$_.AsymGap }))
@@ -24670,6 +24726,7 @@ function Get-AsymSummaryText($s, [switch]$Always, $For = $null) {
     # score moyen. Sans signe commun : chaine vide, ou forme courte avec -Always (en-tete de l export) ; sans piste
     # lisible : chaine vide. La phrase reste conditionnelle (« comme apres une ecriture... » : regle etablie sur un seul
     # lecteur) et ne donne aucune consigne : le conseil de mesure reste celui de Get-WriteFactorHint (140)
+    # 12.14 rc2 : les pistes comptees sont celles dont l asymetrie est mesuree (N de Get-AsymSummary) ; aucune : chaine vide
     # 12.11 rc4 (R10) : $For = @{ Target ; Src } (resultat d un controle apres une ecriture pour le lecteur cible Target,
     # relue par le lecteur Src, Show-WriteCheckTable) et pistes a asymetrie attendue : la phrase juge l ecart a l attendu
     # (Judge : conforme, proche, eloignee), donne les medianes attendue et mesuree, signees, et la part de l ecart dans le
@@ -24747,7 +24804,8 @@ function Set-AlExpColumns([bool]$on) {
 
 function Add-AlExpCells($it, $m) {
     # 12.11 rc6 (R14) : cases des colonnes de Set-AlExpColumns pour une ligne de New-AlignRow (format de l export) ;
-    # « - » pour une piste illisible ou sans asymetrie attendue
+    # « - » pour une piste illisible ou sans asymetrie attendue (12.14 rc2 : dont toute piste a asymetrie non mesuree,
+    # Set-TrackAsymExpected ne pose rien sur elle)
     while ($it.SubItems.Count -lt 10) { [void]$it.SubItems.Add('-') }
     if ($m -and -not $m.Bad -and $null -ne $m.AsymExp) {
         [void]$it.SubItems.Add(('{0:+0.000;-0.000;0.000}' -f [double]$m.AsymExp)); [void]$it.SubItems.Add(('{0:+0.000;-0.000;0.000}' -f [double]$m.AsymGap))
@@ -24759,6 +24817,9 @@ function Add-AlExpCells($it, $m) {
 function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$deltaLvl, [switch]$Prot) {
     # 12.13 (version finale) : -Prot, piste protegee contre la copie d une image IPF (controle d une ecriture, Rep.IpfProt,
     # 170 ; mesure par le lecteur cible, Get-TargetWriteProt, 172) : « NON JUGÉE » sur le fond des pistes non jugees (AlColors[1]), icone « ? » (hq), illisible comprise
+    # 12.14 rc2 : piste lisible a asymetrie non mesuree (Test-AsymNA) : case « Asym. » « - » (Format-AsymCell), sans
+    # couleur de niveau (fond et texte par defaut de la liste, comme la case d une piste protegee) ; score, etat et
+    # autres cases comme d habitude
     $healthNames = @{ 0=(T 'SAIN'); 1=(T 'À SURVEILLER'); 2=(T 'CRITIQUE') }
     $healthColor = @{ 0=$script:AlColors[0]; 1=$script:AlColors[2]; 2=$script:AlColors[3] }
     $it = New-Object System.Windows.Forms.ListViewItem($lab)
@@ -24790,7 +24851,7 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
     # la case garde la valeur mesuree
     # 12.14 : piste protegee d un IPF (-Prot), non jugee : la case « Asym. » garde le fond et la couleur de texte par
     # defaut de la liste (ses intervalles voulus ne disent rien de l ecriture) ; les autres cases gardent leur niveau
-    if (-not $Prot) { $lvAs  = Get-AlLevel 'asym' $(if ($null -ne $m.AsymDev) { $m.AsymDev } else { $m.Asym });  $it.SubItems[8].BackColor = $script:AlColors[$lvAs];   $it.SubItems[8].ForeColor = $script:AlFg[$lvAs] }
+    if (-not $Prot -and -not (Test-AsymNA $m)) { $lvAs  = Get-AlLevel 'asym' $(if ($null -ne $m.AsymDev) { $m.AsymDev } else { $m.Asym });  $it.SubItems[8].BackColor = $script:AlColors[$lvAs];   $it.SubItems[8].ForeColor = $script:AlFg[$lvAs] }
     # 12.8 (lot 3b, D15) : icone d etat (colonne Etat) et icone de score (colonne Score), 16 px, dessinees par DrawSubItem
     $it.Tag = @{ State = $(if ($nj) { 'hq' } else { "h$hl" }); Score = "q$lvSc"; M = $m }   # 12.10 : M, metriques de la piste (export du tableau)
     return $it
@@ -24802,6 +24863,8 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
 # absolues ; le signe dit si les intervalles longs sont relus trop longs (+) ou trop courts (-). Valeurs relues dans
 # Item.Tag.M (metriques de la piste gardees par New-AlignRow) et ecrites sans separateur de milliers, avec le separateur
 # decimal de la langue du poste ; sans Tag.M, texte affiche tel quel
+# 12.14 rc2 : piste lisible a asymetrie non mesuree (Test-AsymNA) : « - » dans « Asym. », « Ecart 3T » et « Ecart 4T »
+# (et dans les colonnes de l asymetrie attendue, qu elle ne porte pas) ; les autres colonnes gardent leurs valeurs
 function Get-AlignTableExport {
     $v = $script:QualView
     $r = $v.Res
@@ -24836,7 +24899,10 @@ function Get-AlignTableExport {
     foreach ($it in @($lvAl.Items)) {
         $m = if ($it.Tag -is [hashtable] -and $it.Tag.ContainsKey('M')) { $it.Tag.M } else { $null }
         $sub = @(0..9 | ForEach-Object { if ($_ -lt $it.SubItems.Count) { [string]$it.SubItems[$_].Text } else { '' } })
-        if ($m -and -not $m.Bad) {
+        if ($m -and -not $m.Bad -and (Test-AsymNA $m)) {
+            $row = @($sub[0], $sub[1], ('{0:0.0}' -f [double]$m.Ooc), ('{0:0.0}' -f [double]$m.Dr), ('{0:0}' -f [double]$m.Stab), ('{0:0}' -f [double]$m.J),
+                     ('{0:0}' -f [double]$m.Score), $sub[7], '-', '-', '-', ('{0:0}' -f [double]$m.Cell))
+        } elseif ($m -and -not $m.Bad) {
             $row = @($sub[0], $sub[1], ('{0:0.0}' -f [double]$m.Ooc), ('{0:0.0}' -f [double]$m.Dr), ('{0:0}' -f [double]$m.Stab), ('{0:0}' -f [double]$m.J),
                      ('{0:0}' -f [double]$m.Score), $sub[7], ('{0:0.000}' -f [double]$m.Asym), ('{0:+0.000;-0.000;0.000}' -f ([double]$m.R3 - 1.5)),
                      ('{0:+0.000;-0.000;0.000}' -f ([double]$m.R4 - 2.0)), ('{0:0}' -f [double]$m.Cell))
@@ -24956,6 +25022,7 @@ function Invoke-AlignAnalysis {
     if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T 'analyse du flux de la mesure') $swAl.Elapsed.TotalMilliseconds }
 
     $last = @{}; $watch = @(); $crit = @(); $weakL = @(); $critK = @(); $nBad = 0
+    $naL = @()                                            # 12.14 rc2 : pistes lisibles a asymetrie non mesuree (journal)
     $res = @{ Kind = 'measure'; Score = $null; Lvl = 3; Count = 0; Bad = 0; Health = 0; NTracks = 0; WatchKeys = @(); CritKeys = @(); Avg = $null; Worst = ''; WorstWeak = $false; NAt = $null
               HealthText = ''; ScoreText = ''; Prev = $null; Best = $null; RefAvg = $null; AsymText = '' }
     # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : metriques de toutes les pistes d abord ($amk, cle
@@ -25003,6 +25070,7 @@ function Invoke-AlignAnalysis {
             # Zone instable : la piste ne se relit pas pareil d un tour a l autre, elle n est pas propre (protection ou
             # defaut du support, l application ne peut pas trancher sur une disquette inconnue) : au moins A SURVEILLER
             if ($m.Weak -and $m.Level -lt 1) { $m.Level = 1 }
+            if (Test-AsymNA $m) { $naL += $lab }
             $sc = $m.Score
             # 12.10 (lot 1, D8) : meilleur score par piste retire avec le graphique, seul a le lire ; meilleur global garde
             $last[$key] = @{ Score = $sc; Jitter = $m.J; Asym = $m.Asym; Err = $m.Ooc; Stab = $m.Stab; Cell = $m.Cell }
@@ -25077,6 +25145,8 @@ function Invoke-AlignAnalysis {
             # support ; pistes au-dela du plafond ScpStructMax par tour : tout compte, liste a part
             if ($so -gt 0) { Append-Log ((T "Mesure : {0} intervalle(s) hors classe reproductibles d'un tour à l'autre à la même position, sur {1} piste(s), non compté(s) : raccord d'écriture d'une longue piste ou protection ; un petit défaut fixe du support (jusqu'à {2} intervalles par tour) y passerait aussi.") -f "$so", "$sot", "$($script:ScpStructMax)") }
             if ($sov.Count -gt 0) { Append-Log ((T "Mesure : {0} piste(s) avec plus de {1} intervalles hors classe reproductibles par tour, tous comptés comme erreurs (au-delà d'un raccord d'écriture ou d'une protection : défaut du support ou écriture à revoir) : {2}.") -f "$($sov.Count)", "$($script:ScpStructMax)", "$(Format-TrackList $sov)") }
+            # 12.14 rc2 : pistes a asymetrie non mesuree (Test-AsymNA) : case « Asym. » « - », rien dans leur score
+            if ($naL.Count -gt 0) { Append-Log ((T "Mesure : asymétrie non mesurée sur {0} piste(s), qui portent trop peu d'intervalles de 3 ou de 4 cellules (piste de remplissage ou presque vide) ; elle ne compte pas dans leur score : {1}.") -f "$($naL.Count)", "$(Format-TrackList $naL)") }
         }
         if ($weakL.Count -gt 0) { Append-Log ((T "Mesure : zone instable d'un tour à l'autre sur {0} piste(s) : {1}. Bits faibles d'une protection contre la copie probable, ou défaut localisé du support : une copie faite depuis un flux n'en écrit qu'un tour et ne les reproduit pas fidèlement.") -f "$($weakL.Count)", "$($weakL -join ', ')") }
         $clu = @(Get-UnstableClusters $weakL)
@@ -40097,6 +40167,10 @@ function Get-ContentTrackAsym($revs) {
     # restitue (Get-TrackAsymGain $m 1, 190) : le modele A = s.(w - k.V) de Get-ContentAsymFit (274) suppose la meme pente
     # pour toutes les pistes, alors qu une piste presque vide repond trois fois moins (pente de 0,23 a 0,30 relevee sur
     # une image presque vide, hors des bornes du facteur)
+    # 12.14 rc2 : piste a asymetrie non mesuree (AsymNA de Get-TrackMetrics : moins de GsMinN intervalles de 3 ou de 4
+    # cellules dans chaque tour, 030, ou aucun dans un tour) : R3 et R4 NaN, donc A NaN, et la piste est ecartee de
+    # l ajustement comme toute lecture sans asymetrie (Get-ContentHeadFits, Get-ContentAsymFit) ; avant, la premiere
+    # rendait sa valeur brute. De meme pour Get-ContentAsymOfRevs
     $o = @{ A = [double]::NaN; Cell = [double]::NaN }
     if ($null -eq $revs -or -not $script:ScpStatsOk) { return $o }
     $ls = @(foreach ($rv in @($revs)) { if ($null -ne $rv -and $null -ne $rv.Flux) { [ScpStats]::Analyze([int[]]$rv.Flux, [double]$rv.DurNs) } })

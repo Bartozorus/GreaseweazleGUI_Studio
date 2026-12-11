@@ -246,6 +246,8 @@ $script:HealthErrOk = 2
 # par Get-AsymSummary pour la part de l asymetrie dans le score moyen) et part des pistes lisibles, en pourcentage, qui
 # doivent porter le meme signe pour que le resume de l asymetrie le dise (Get-AsymSummary ; lectures gardees du
 # 02/11/2026, un lecteur en long track : toutes les pistes ou presque portaient le signe de l ecriture)
+# 12.14 rc2 : une piste a asymetrie non mesuree (cle AsymNA de Get-TrackMetrics : presque aucun intervalle de 3 ou de 4
+# cellules) ne recoit rien de ScoreAsymK, et AsymSignPct se compte sur les seules pistes dont l asymetrie est mesuree
 $script:ScoreAsymK = 2000
 $script:AsymSignPct = 80
 # 12.11 rc4 (R10) : asymetrie attendue d une disquette ecrite pour un lecteur cible avec le facteur par cylindre et relue

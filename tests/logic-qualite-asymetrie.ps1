@@ -104,6 +104,24 @@ $Wt = Get-TestRoot $Wt
 #  TE20     12.14 : Get-TargetMeasureWarn : pistes protegees (Prot) et pistes a la precompensation adaptee a leur longueur
 #           (Mix) de la derniere ecriture pour le lecteur qui mesure, hors des pistes saines en erreur ; temoins (sans
 #           memoire, autre lecteur cible, autre nombre de pistes, autre famille) ; asymetrie eloignee inchangee ;
+#  NA1 a NA8  12.14 rc2 : asymetrie non mesuree d une piste presque sans intervalle de 3 ou de 4 cellules (cle AsymNA de
+#           Get-TrackMetrics : rapport moyen 3T/2T ou 4T/2T non fini, ou aucun tour au gain structurel fini parmi ceux
+#           qui portent le champ Gs). NA1 regle sur des tours factices (rapport NaN ou infini, champ Gs, tours mixtes,
+#           temoins mesures) ; NA2 score (jitter, erreurs et stabilite seuls, arrondi de .NET, valeur non finie comptee
+#           pour 0) ; NA3 resume (pistes non mesurees hors de N, Pos, Neg et de la mediane, comptees dans NA, part du
+#           score rapportee a toutes les pistes lisibles ; aucune piste mesuree ; asymetrie non finie de metriques
+#           construites ailleurs) ; NA4 asymetrie attendue (rien de pose, resume d un controle pour un lecteur cible,
+#           mesure jugee pour le lecteur cible) ; NA5 case « - » sans couleur de niveau, ligne du tableau, export ; NA6
+#           vraie Invoke-AlignAnalysis (aucune exception, ligne du journal une fois, mesure continue, toutes les pistes
+#           non mesurees, mesure jugee pour le lecteur cible) ; NA7 vraie Show-WriteCheckTable (ligne du journal,
+#           controle d une ecriture pour un lecteur cible et son export, piste protegee, temoins sans ligne, avis de
+#           Get-TargetAsymWarn sans piste mesuree) ; NA8 cles de la table I18n et couleur des deux lignes au journal ;
+#  NA9, NA10  12.14 rc2 (relecture du lot) : NA9 une piste a asymetrie non mesuree n a pas d ecart a l attendu
+#           (Get-WriteZoneGap, 170 : $null) et les zones d une ecriture pour un lecteur cible sont celles des memes
+#           pistes sans elle (Get-WriteZoneScan) ; NA10 controle d une ecriture pour un lecteur cible sans aucune piste
+#           a asymetrie mesuree, dans son enchainement reel (vraies Invoke-WriteCheckAnalysis, Complete-WriteCheck,
+#           Show-WriteCheckTable, Get-TargetAsymWarn et Complete-TargetWriteMemory, memoire de l ecriture en attente) :
+#           verdict, resultat, tableau, journal, memoire gardee au verdict vide ;
 #  Q0 a Q7  equivalence avec la 12.10, avec -Before <racine d une copie de la source de la 12.10> (aucune dans le depot ;
 #           sans elle, une ligne « saute ») : les memes pistes factices passent par les fonctions des deux versions,
 #           chacune chargee dans sa portee. Q1 mesure, deux passes (lignes du tableau au signe pres, derniere mesure,
@@ -182,7 +200,8 @@ $fnNew = @('Get-AsymSign', 'Format-AsymCell', 'Get-AsymSummary', 'Get-AsymSummar
            'Get-AsymExpGain',                                          # 12.11 rc7 (R16)
            'Get-TrackAsymGain',                                        # 12.13 rc2 : gain de la piste selon son contenu
            'Set-TargetMeasureExpected', 'Get-TargetMeasureWarn',       # 12.12 rc12 : mesure jugee pour le lecteur cible
-           'Get-ScoreVerdict', 'Get-ScoreWorstLabel', 'Get-ScoreCountText')   # 12.12 finale : verdict sur la pire piste
+           'Get-ScoreVerdict', 'Get-ScoreWorstLabel', 'Get-ScoreCountText',   # 12.12 finale : verdict sur la pire piste
+           'Test-AsymNA')                                              # 12.14 rc2 : asymetrie non mesuree (serie NA)
 $fnOld = @('Get-AsymRefTable', 'Get-AsymRefs', 'Set-TrackAsymRef')
 $asgCommon = @('$script:HealthErrOk', '$script:JitterStdOk', '$script:JitterStdWatch', '$script:ScpStructMax')
 # 12.11 rc7 (R16) : AsymExpGain (2) remplace par AsymExpGainFallback (1,7) ; constantes de la correction par zones
@@ -242,7 +261,8 @@ $defsX = @{}
 $fnR = @('Invoke-TargetRecalOffer', 'Get-TargetWriteMemoryFor', 'Complete-TargetWriteMemory',
          'Get-TargetWriteHowPhrase',   # 12.11 (version finale) : geste de mesure du conseil des zones
          'Get-TargetWriteProt', 'Get-TargetReadFamily', 'ConvertTo-RecalDate',   # 12.13 (version finale) : pistes protegees d un IPF a la mesure (TE18)
-         'Get-TargetWriteMix')        # 12.14 : pistes a la precompensation adaptee a leur longueur (TE20)
+         'Get-TargetWriteMix',        # 12.14 : pistes a la precompensation adaptee a leur longueur (TE20)
+         'Get-TargetWriteZoneCyls', 'Get-TargetWriteNoLearn', 'Get-TargetWriteKLearnWhy', 'Get-TargetWriteLearnHowText')   # 12.14 rc2 : fin de la memoire d une ecriture pour un lecteur cible (NA10)
 # 12.11 (relecture de la version finale) : colonnes des nombres a leur plus longue case (195), appelee par les vraies
 # Invoke-AlignAnalysis et Show-WriteCheckTable ; sans $script:AlColMin (largeurs de 530), sans effet (cas Y9)
 $fnW = @('Set-AlNumColumnWidths')
@@ -2494,6 +2514,353 @@ foreach ($v in @($tw.Keys)) { $wv = Get-WarnKeys $tw[$v][0] $tw[$v][1]; $te20["$
 $script:LastTargetWrites = $null
 $te20Bad = @($te20.Keys | Where-Object { -not $te20[$_] })
 Chk 'TE20' ($te20Bad.Count -eq 0) "avis d une mesure jugee pour le lecteur cible : $(@($te20.Keys) -join ' ; ') ; sans memoire « $($w0.K) », avec « $($wa.K) » ; ecarts : $(if ($te20Bad.Count) { $te20Bad -join ', ' } else { 'aucun' })"
+
+# ---------------------------------------------------------------- NA : asymetrie non mesuree (12.14 rc2)
+"--- NA : asymetrie non mesuree d une piste presque sans intervalle de 3 ou de 4 cellules (12.14 rc2)"
+# Une piste lisible dont un tour ne porte aucun intervalle de 3 ou de 4 cellules a un rapport 3T/2T ou 4T/2T NaN avec un
+# jitter fini (ScpStats.Analyze, 030) : son asymetrie et son score valaient NaN, et le resume de l asymetrie levait une
+# exception a leur conversion en entier : ni la mesure ni le controle apres ecriture n affichaient de resultat. Regle :
+# asymetrie non mesuree (AsymNA) quand a) un rapport moyen n est pas fini, ou b) des tours portent le champ Gs et aucun
+# n a de gain structurel fini (moins de 30 intervalles de 3 ou de 4 cellules par tour : rapports finis, sur une poignee
+# d intervalles). Tours factices, valeurs inventees, attendus calcules a la main ; le vrai ScpStats.Analyze sur des
+# flux : logic-contenu-asymetrie (NM1 a NM4). Lecteurs fictifs ALPHA (ecrit et relit) et BETA (cible). Variables
+# prefixees na
+$naKM = "Mesure : asymétrie non mesurée sur {0} piste(s), qui portent trop peu d'intervalles de 3 ou de 4 cellules (piste de remplissage ou presque vide) ; elle ne compte pas dans leur score : {1}."
+$naKC = "Contrôle après écriture : asymétrie non mesurée sur {0} piste(s), qui portent trop peu d'intervalles de 3 ou de 4 cellules (piste de remplissage ou presque vide) ; elle ne compte pas dans leur score : {1}."
+$naFor = @{ Target = 'BETA'; Src = 'ALPHA' }
+# Tour de la regle a : rapport 4T/2T NaN (aucun intervalle de 4 cellules), sans champ Gs ; cellule de 2 000 ns
+function New-NaRevA([double]$j = 57.0, [double]$ooc = 0, [int]$nflux = 40000) { return (New-Rev $j 1.6375 ([double]::NaN) $ooc 0 2000.0 $nflux) }
+function New-NaTrackA { return ,@((New-NaRevA), (New-NaRevA), (New-NaRevA)) }
+# Piste de la regle b : rapports finis (ecarts +0,060 et +0,070, soit 0,130 et 260 points s ils etaient comptes), champ
+# Gs porte par chaque tour et NaN
+function New-NaTrackB { return ,@((New-RevG 1.56 2.07 ([double]::NaN)), (New-RevG 1.56 2.07 ([double]::NaN)), (New-RevG 1.56 2.07 ([double]::NaN))) }
+function New-NaMs([int]$n, [string]$rule) { return @(1..$n | ForEach-Object { if ($rule -ceq 'a') { Get-TrackMetrics (New-NaTrackA) } else { Get-TrackMetrics (New-NaTrackB) } }) }
+function Test-NaMetrics($m, [int]$score) {
+    # Piste lisible a asymetrie non mesuree : Asym 0, rapports NaN, score attendu, etat SAIN
+    return (-not $m.Bad -and $m.AsymNA -eq $true -and [double]$m.Asym -eq 0 -and [double]::IsNaN([double]$m.R3) -and [double]::IsNaN([double]$m.R4) -and [int]$m.Score -eq $score -and [int]$m.Level -eq 0)
+}
+function Get-NaRows([string[]]$labs) { return @(@($lvAl.Items) | Where-Object { $labs -ccontains [string]$_.Text }) }
+function Get-NaLogCount([string]$like) { return @($script:RLog | Where-Object { $_ -like $like }).Count }
+
+# NA1 : regle, sur des tours factices. Jitter 57 ns, aucune erreur, meme nombre de flux : score 57 quand l asymetrie
+# n est pas mesuree ; mesuree (0,130) : 57 + 2 000 x 0,130 = 317
+$naMa = Get-TrackMetrics (New-NaTrackA)
+$naMa1 = Get-TrackMetrics @((New-Rev 57.0 ([double]::NaN) 2.01 0 0 2000.0), (New-Rev 57.0 1.51 2.01 0 0 2000.0), (New-Rev 57.0 1.51 2.01 0 0 2000.0))
+$naMaI = Get-TrackMetrics @((New-Rev 57.0 1.51 ([double]::PositiveInfinity) 0 0 2000.0), (New-Rev 57.0 1.51 2.01 0 0 2000.0))
+$naMb = Get-TrackMetrics (New-NaTrackB)
+$naMbW = Get-TrackMetrics @((New-RevG 1.56 2.07 $null), (New-RevG 1.56 2.07 ([double]::NaN)))
+$naMx = Get-TrackMetrics @((New-RevG 1.56 2.07 2.1), (New-RevG 1.56 2.07 ([double]::NaN)), (New-RevG 1.56 2.07 ([double]::NaN)))
+$naMg = Get-TrackMetrics @((New-RevG 1.56 2.07 2.1), (New-RevG 1.56 2.07 2.1), (New-RevG 1.56 2.07 2.1))
+$naM0 = Get-TrackMetrics (New-TrackX 0.06 0.07)
+$naMp = Get-TrackMetrics (New-Track 1.511 2.025)
+$naBad = Get-TrackMetrics @()
+$na1a = ((Test-NaMetrics $naMa 57) -and [double]$naMa.J -eq 57 -and [double]$naMa.Cell -eq 2000 -and [double]::IsNaN([double]$naMa.Gs) -and (Test-NaMetrics $naMa1 57) -and (Test-NaMetrics $naMaI 57))
+$na1b = ((Test-NaMetrics $naMb 57) -and [double]::IsNaN([double]$naMb.Gs) -and (Test-NaMetrics $naMbW 57))
+$na1c = ($naMx.AsymNA -eq $false -and (Test-NearX $naMx.Asym 0.13) -and (Test-NearX $naMx.R3 1.56) -and (Test-NearX $naMx.R4 2.07) -and [int]$naMx.Score -eq 317 -and (Test-NearX $naMx.Gs 2.1) -and $naMg.AsymNA -eq $false -and [int]$naMg.Score -eq 317)
+$na1d = ($naM0.ContainsKey('AsymNA') -and $naM0.AsymNA -eq $false -and (Test-NearX $naM0.Asym 0.13) -and [int]$naM0.Score -eq 317 -and $naMp.AsymNA -eq $false -and [int]$naMp.Score -eq 129 -and $naBad.Bad -and $naBad.ContainsKey('AsymNA') -and $naBad.AsymNA -eq $false)
+Chk 'NA1' ($na1a -and $na1b -and $na1c -and $na1d) "tours sans champ Gs, rapport 4T/2T NaN dans chaque tour, 3T/2T NaN dans un seul, 4T/2T infini : non mesuree, Asym $($naMa.Asym), R3 $($naMa.R3), R4 $($naMa.R4), score $($naMa.Score), $($naMa1.Score) et $($naMaI.Score) (57), etat $($naMa.Level) ($na1a) ; rapports finis et gain structurel NaN dans chaque tour qui porte le champ : non mesuree, score $($naMb.Score) et $($naMbW.Score) (57 ; 317 si elle comptait) ($na1b) ; un tour au gain structurel fini sur trois, ou les trois : mesuree, asymetrie $([math]::Round([double]$naMx.Asym, 3)), score $($naMx.Score) et $($naMg.Score) (317) ($na1c) ; tours sans champ Gs aux rapports finis : mesuree comme avant, scores $($naM0.Score) et $($naMp.Score) (317 et 129) ; piste illisible : cle AsymNA presente et fausse ($na1d)"
+
+# NA2 : score d une piste a asymetrie non mesuree. Get-TrackScore seule : jitter 50 ns, 1,3 erreur par tour, stabilite
+# 2 : 50 + 5 x 1,3 + 2 = 58,5, que [math]::Round de .NET arrondit au pair : 58 ; 1,5 erreur par tour : 50 + 7,5 + 2 =
+# 59,5, au pair aussi : 60 (les deux demi-points ecartent l arrondi vers le haut comme la troncature). Par
+# Get-TrackMetrics : 1,5 erreur par tour, nombres de flux 40 000, 40 002 et 40 001 (stabilite 2) : 59,5 -> 60 ; 1,5,
+# exact en binaire comme la somme de trois tours et son tiers, pour que le demi-point ne tienne pas a l arithmetique
+# flottante de la moyenne des tours (Measure-Object). Temoin mesure : asymetrie 0,021, 1 erreur : 50 + 42 + 5 + 2 = 99 ;
+# la meme declaree non mesuree : 57
+$naSc = Get-TrackMetrics @((New-NaRevA 50.0 1.5 40000), (New-NaRevA 50.0 1.5 40002), (New-NaRevA 50.0 1.5 40001))
+$naScD = Get-TrackScore @{ J = 50.0; Asym = 0.0; AsymNA = $true; Ooc = 1.3; Dr = 0.0; Stab = 2 }
+$naScU = Get-TrackScore @{ J = 50.0; Asym = 0.0; AsymNA = $true; Ooc = 1.5; Dr = 0.0; Stab = 2 }
+$naScN = Get-TrackScore @{ J = 50.0; Asym = [double]::NaN; Ooc = 1.3; Dr = 0.0; Stab = 2 }
+$naScI = Get-TrackScore @{ J = 50.0; Asym = [double]::PositiveInfinity; Ooc = 1.3; Dr = 0.0; Stab = 2 }
+$naScW = Get-TrackScore @{ J = 50.0; Asym = 0.021; Ooc = 1.0; Dr = 0.0; Stab = 2 }
+$naScWn = Get-TrackScore @{ J = 50.0; Asym = 0.021; AsymNA = $true; Ooc = 1.0; Dr = 0.0; Stab = 2 }
+$na2 = ((Test-NaMetrics $naSc 60) -and [double]$naSc.Stab -eq 2 -and [double]$naSc.Ooc -eq 1.5 -and [double]$naSc.J -eq 50 -and $naScD -eq 58 -and $naScU -eq 60 -and $naScN -eq 58 -and $naScI -eq 58 -and $naScW -eq 99 -and $naScWn -eq 57)
+Chk 'NA2' $na2 "Get-TrackScore seule, jitter 50, stabilite 2, asymetrie non mesuree : 1,3 erreur par tour $naScD (58,5 arrondi au pair : 58), 1,5 erreur par tour $naScU (59,5 arrondi au pair : 60) ; par Get-TrackMetrics, 1,5 erreur par tour, stabilite $($naSc.Stab) : score $($naSc.Score) (60) ; asymetrie NaN ou infinie de metriques sans la cle : $naScN et $naScI (58, un nombre) ; temoin mesure a 0,021 : $naScW (99), declare non mesure : $naScWn (57)"
+
+# NA3 : resume. 8 pistes positives (0,036), 2 de sens opposes (0,030), 4 non mesurees (2 par regle), 1 illisible :
+# N 10, NA 4, Pos 8 (80 % des 10 mesurees, pas des 14 lisibles : signe commun), mediane 0,036, part du score moyen
+# 2 000 x (8 x 0,036 + 2 x 0,030) / 14 pistes lisibles = 696 / 14 = 49,7 -> 50 (70 si elle etait rapportee aux 10)
+$naL1 = @(New-Ms 8 1.511 2.025) + @(New-Ms 2 1.480 2.010) + @(New-NaMs 2 'a') + @(New-NaMs 2 'b') + @((Get-TrackMetrics @()))
+$naE3 = ''; $naS1 = $null
+try { $naS1 = Get-AsymSummary $naL1 } catch { $naE3 = "$($_.Exception.Message)" }
+$naT1 = Get-AsymSummaryText $naS1
+$na3a = (-not $naE3 -and $naS1 -and $naS1.N -eq 10 -and $naS1.NA -eq 4 -and $naS1.Pos -eq 8 -and $naS1.Neg -eq 0 -and (Test-NearX $naS1.Med 0.036) -and $naS1.Points -eq 50 -and $naS1.Kind -ceq '+' -and $naT1 -ceq ($kPos -f '8', '10', '0,036', '50'))
+# Aucune piste mesuree (3 non mesurees, 1 illisible) : N 0, NA 3, resume vide, phrases vides
+$naS2 = Get-AsymSummary (@(New-NaMs 2 'a') + @(New-NaMs 1 'b') + @((Get-TrackMetrics @())))
+$na3b = ($naS2.N -eq 0 -and $naS2.NA -eq 3 -and $naS2.Pos -eq 0 -and $naS2.Neg -eq 0 -and $naS2.Points -eq 0 -and $naS2.Kind -ceq '' -and [double]$naS2.Med -eq 0 -and [int]$naS2.NExp -eq 0 -and [string]$naS2.Judge -ceq '' -and
+         (Get-AsymSummaryText $naS2) -ceq '' -and (Get-AsymSummaryText $naS2 -Always) -ceq '' -and (Get-AsymSummaryText $naS2 -For $naFor) -ceq '' -and (Get-AsymExpLine $naS2 $naFor) -ceq '')
+# Metriques construites ailleurs, sans la cle AsymNA, a l asymetrie NaN ou infinie : non mesurees, aucune exception.
+# 3 pistes positives et ces deux-la : part du score 2 000 x 3 x 0,036 / 5 = 43,2 -> 43
+$naD1 = @{ Bad = $false; Asym = [double]::NaN; R3 = 1.5; R4 = [double]::NaN }; $naD2 = @{ Bad = $false; Asym = [double]::PositiveInfinity; R3 = 1.5; R4 = 2.0 }
+$naE3c = ''; $naS3 = $null
+try { $naS3 = Get-AsymSummary (@(New-Ms 3 1.511 2.025) + @($naD1, $naD2)) } catch { $naE3c = "$($_.Exception.Message)" }
+$na3c = (-not $naE3c -and $naS3 -and $naS3.N -eq 3 -and $naS3.NA -eq 2 -and $naS3.Pos -eq 3 -and $naS3.Points -eq 43 -and $naS3.Kind -ceq '+' -and (Test-AsymNA $naD1) -and (Test-AsymNA $naD2) -and (Test-AsymNA $naMa) -and (Test-AsymNA $naMb) -and
+         -not (Test-AsymNA $null) -and -not (Test-AsymNA $naBad) -and -not (Test-AsymNA $naMp) -and -not (Test-AsymNA $naMx))
+$na3d = ((Get-AsymSummary @()).NA -eq 0 -and (Get-AsymSummary (New-Ms 4 1.511 2.025)).NA -eq 0 -and (Get-AsymSummary (New-Ms 4 1.511 2.025)).N -eq 4)
+Chk 'NA3' ($na3a -and $na3b -and $na3c -and $na3d) "8 positives, 2 de sens opposes, 4 non mesurees, 1 illisible : N $($naS1.N), NA $($naS1.NA), Pos $($naS1.Pos), mediane $([math]::Round([double]$naS1.Med, 3)), part du score $($naS1.Points) (50), signe « $($naS1.Kind) »$(if ($naE3) { ' ; erreur : ' + $naE3 }) ($na3a) ; aucune piste mesuree : N $($naS2.N), NA $($naS2.NA), phrases vides avec et sans -Always ($na3b) ; asymetrie NaN ou infinie sans la cle AsymNA : N $($naS3.N), NA $($naS3.NA), part $($naS3.Points) (43)$(if ($naE3c) { ' ; erreur : ' + $naE3c }) ($na3c) ; sans piste non mesuree : NA 0 ($na3d)"
+
+# NA4 : asymetrie attendue (ecriture pour un lecteur cible). Rien n est pose sur une piste non mesuree, son score reste
+# 57. Resume de 6 pistes a asymetrie attendue (ecarts +0,016 et +0,018, exces 30 ns, gain 2 : attendue 0,030, mesuree
+# 0,034, ecart +0,004 soit 4 ns) et de 2 pistes non mesurees : NExp 6 ; part de l ecart 2 000 x 6 x 0,004 / 8 = 6 ;
+# part de l asymetrie mesuree 2 000 x 6 x 0,034 / 8 = 51 (8 et 68 si elles etaient rapportees aux 6)
+$naE1 = Get-TrackMetrics (New-NaTrackA); Set-TrackAsymExpected $naE1 30 2.0
+$naE2 = Get-TrackMetrics (New-NaTrackB); Set-TrackAsymExpected $naE2 30 2.0
+$na4a = (@($naE1, $naE2 | Where-Object { $_.ContainsKey('AsymExp') -or $_.ContainsKey('AsymDev') -or $_.ContainsKey('AsymGap') -or $_.ContainsKey('AsymGain') -or [int]$_.Score -ne 57 }).Count -eq 0)
+$naSx = Get-AsymSummary (@(New-MsX 6 0.016 0.018 30) + @($naE1, $naE2))
+$naTx = Get-AsymSummaryText $naSx -For $naFor
+$na4b = ($naSx.N -eq 6 -and $naSx.NA -eq 2 -and $naSx.NExp -eq 6 -and $naSx.In -eq 6 -and (Test-NearX $naSx.ExpMed 0.030) -and (Test-NearX $naSx.MeasMed 0.034) -and (Test-NearX $naSx.GapMed 0.004) -and [math]::Abs([double]$naSx.GapNs - 4.0) -lt 1e-6 -and
+         $naSx.DevPoints -eq 6 -and $naSx.Points -eq 51 -and $naSx.Judge -ceq 'ok' -and $naTx -ceq (($kOk -f 'BETA', '+0,030', '+0,034', 'ALPHA') + ' ' + ($kTail -f '6', '51', 'BETA', 'ALPHA')))
+# Colonnes « Attendue » et « Ecart » : « - » ; mesure jugee pour le lecteur cible (exces 60 ns, gain 2 : attendue 0,060
+# sur la piste mesuree) : une piste sur trois la porte
+$naRowE = Add-AlExpCells (New-AlignRow '0.0' $naE1 '' '-' -1) $naE1
+$naPlan = @{ On = $true; Tgt = 'BETA'; Src = 'ALPHA'; Excess = @{ 0 = @(60); 1 = @(60) }; Gain = @{ 0 = 2.0; 1 = 2.0 } }
+$naTk = @{ '0.0' = (Get-TrackMetrics (New-TrackX 0.016 0.018)); '1.0' = (Get-TrackMetrics (New-NaTrackA)); '2.1' = (Get-TrackMetrics (New-NaTrackB)) }
+$naNx = Set-TargetMeasureExpected $naPlan $naTk
+$na4c = ($naRowE.SubItems.Count -eq 12 -and (@(8, 10, 11 | ForEach-Object { [string]$naRowE.SubItems[$_].Text }) -join ' ') -ceq '- - -' -and $naNx -eq 1 -and (Test-NearX $naTk['0.0'].AsymExp 0.06) -and
+         -not $naTk['1.0'].ContainsKey('AsymExp') -and -not $naTk['1.0'].ContainsKey('AsymHead') -and -not $naTk['2.1'].ContainsKey('AsymExp') -and [int]$naTk['1.0'].Score -eq 57 -and [int]$naTk['2.1'].Score -eq 57)
+# Metriques construites ailleurs, a l asymetrie NaN ou infinie et sans la cle AsymNA (cas NA3), melees a des pistes a
+# asymetrie attendue : hors de la part de l ecart comme de celle de l asymetrie mesuree, aucune exception. Six pistes a
+# +0,004 de l attendue et ces deux-la : part de l ecart 2 000 x 6 x 0,004 / 8 = 6, part de la mesuree 2 000 x 6 x 0,034
+# / 8 = 51 ; comptees dans la somme de l ecart, leur asymetrie NaN la rendrait NaN (exception a sa conversion en entier)
+$naE4d = ''; $naSd = $null
+try { $naSd = Get-AsymSummary (@(New-MsX 6 0.016 0.018 30) + @($naD1, $naD2)) } catch { $naE4d = "$($_.Exception.Message)" }
+$na4d = (-not $naE4d -and $naSd -and $naSd.N -eq 6 -and $naSd.NA -eq 2 -and $naSd.NExp -eq 6 -and $naSd.In -eq 6 -and $naSd.DevPoints -eq 6 -and $naSd.Points -eq 51 -and $naSd.Judge -ceq 'ok' -and (Test-NearX $naSd.GapMed 0.004))
+Chk 'NA4' ($na4a -and $na4b -and $na4c -and $na4d) "Set-TrackAsymExpected sur une piste non mesuree : ni attendue ni ecart, score 57 ($na4a) ; 6 pistes a asymetrie attendue et 2 non mesurees : NExp $($naSx.NExp), ecart median $([math]::Round([double]$naSx.GapMed, 4)), part de l ecart $($naSx.DevPoints) (6), de la mesuree $($naSx.Points) (51), jugement « $($naSx.Judge) » ($na4b) ; cases « Attendue » et « Écart » « - », mesure jugee pour le lecteur cible : $naNx piste sur 3 porte l attendue ($na4c) ; 6 pistes a asymetrie attendue et 2 metriques a l asymetrie non finie sans la cle AsymNA : NExp $(if ($naSd) { $naSd.NExp }), NA $(if ($naSd) { $naSd.NA }), part de l ecart $(if ($naSd) { $naSd.DevPoints }) (6), de la mesuree $(if ($naSd) { $naSd.Points }) (51)$(if ($naE4d) { ' ; erreur : ' + $naE4d }) ($na4d)"
+
+# NA5 : case « Asym. », ligne du tableau, export. Case « - », fond et couleur de texte par defaut de la liste (ceux de la
+# case « Cellule », jamais coloree) ; score 57 en classe verte, etat SAIN ; temoin mesure a 0,130 : case rouge, score 317
+$naRowA = New-AlignRow '0.1' $naMa '' '-' -1; $naRowB = New-AlignRow '1.0' $naMb '' '-' -1; $naRowM = New-AlignRow '1.1' $naM0 '' '-' -1
+$naRowP = New-AlignRow '1.0' $naMb ', protégée (IPF)' '-' -1 -Prot
+$na5a = ((Format-AsymCell $naMa) -ceq '-' -and (Format-AsymCell $naMb) -ceq '-' -and (Format-AsymCell $naD1) -ceq '-' -and (Get-AsymSign $naMa) -eq 0 -and (Get-AsymSign $naMb) -eq 0 -and (Format-AsymCell $naMx) -ceq '+0,130' -and (Format-AsymCell $naM0) -ceq '+0,130' -and
+         (Get-AsymSign @{ Bad = $false; AsymNA = $true; R3 = 1.56; R4 = 2.07 }) -eq 0 -and (Get-AsymSign @{ Bad = $false; AsymNA = $false; R3 = 1.56; R4 = 2.07 }) -eq 1)   # signe : la cle AsymNA seule suffit (metriques aux rapports finis)
+$na5b = ([string]$naRowA.SubItems[8].Text -ceq '-' -and [string]$naRowB.SubItems[8].Text -ceq '-' -and (Test-SameCell $naRowA.SubItems[8] $naRowA.SubItems[9]) -and (Test-SameCell $naRowB.SubItems[8] $naRowB.SubItems[9]) -and -not (Test-CellLevel $naRowB.SubItems[8] 3) -and
+         [string]$naRowM.SubItems[8].Text -ceq '+0,130' -and (Test-CellLevel $naRowM.SubItems[8] 3) -and (Test-SameCell $naRowM.SubItems[9] $naRowA.SubItems[9]) -and
+         [string]$naRowA.SubItems[1].Text -ceq 'SAIN' -and [string]$naRowA.Tag.State -ceq 'h0' -and [string]$naRowA.SubItems[6].Text -ceq '57' -and (Test-CellLevel $naRowA.SubItems[6] 0) -and [string]$naRowA.Tag.Score -ceq 'q0' -and
+         [string]$naRowM.SubItems[6].Text -ceq '317' -and (Test-CellLevel $naRowM.SubItems[6] 2) -and [string]$naRowP.SubItems[8].Text -ceq '-' -and (Test-SameCell $naRowP.SubItems[8] $naRowP.SubItems[9]) -and [string]$naRowP.Tag.State -ceq 'hq')
+# Export : « - » dans « Asym. », « Ecart 3T » et « Ecart 4T », autres colonnes a leur valeur ; en-tete « Asymetrie » sur
+# la seule piste mesuree, part du score 2 000 x 0,036 / 3 pistes lisibles = 24 ; tableau sans piste mesuree : « - »
+Reset-State; Set-ResultView
+[void]$lvAl.Items.Add((New-AlignRow '0.0' $naMp '' '-' -1)); [void]$lvAl.Items.Add((New-AlignRow '0.1' $naMa '' '-' -1)); [void]$lvAl.Items.Add((New-AlignRow '1.0' $naMb '' '-' -1)); [void]$lvAl.Items.Add((New-AlignRow '1.1' $naBad '' '-' -1))
+$naX = Get-AlignTableExport; $naHm = Get-HeadMap $naX
+$lvAl.Items.Clear(); [void]$lvAl.Items.Add((New-AlignRow '0.1' $naMa '' '-' -1)); [void]$lvAl.Items.Add((New-AlignRow '1.0' $naMb '' '-' -1))
+$naHm2 = Get-HeadMap (Get-AlignTableExport)
+$lvAl.Items.Clear()
+$na5c = ((@($naX.Rows[1]) -join ';') -ceq '0.1;SAIN;0,0;0,0;0;57;57;-;-;-;-;2000' -and (@($naX.Rows[2]) -join ';') -ceq '1.0;SAIN;0,0;0,0;0;57;57;-;-;-;-;2000' -and (@($naX.Rows[0][8], $naX.Rows[0][9], $naX.Rows[0][10]) -join ';') -ceq '0,036;+0,011;+0,025' -and
+         (@($naX.Rows[3]) -join ';') -ceq '1.1;ILLISIBLE;-;-;-;-;-;-;-;-;-;-' -and @($naX.Cols).Count -eq 12 -and $naHm['Asymétrie'] -ceq ($kPos -f '1', '1', '0,036', '24') -and $naHm['Pistes'] -ceq '4' -and $naHm2['Asymétrie'] -ceq '-')
+Chk 'NA5' ($na5a -and $na5b -and $na5c) "case « $(Format-AsymCell $naMa) », signe $(Get-AsymSign $naMa) ; temoin mesure « $(Format-AsymCell $naM0) » ($na5a) ; ligne du tableau : case sans couleur de niveau, score « $($naRowA.SubItems[6].Text) » vert, etat « $($naRowA.SubItems[1].Text) » ; temoin : case rouge, score « $($naRowM.SubItems[6].Text) » ; piste protegee : case « - » ($na5b) ; export : $(@($naX.Rows[1]) -join ';') ; en-tete : $(Get-Short $naHm['Asymétrie'] 60) ; sans piste mesuree : « $($naHm2['Asymétrie']) » ($na5c)"
+
+# NA6 : vraie Invoke-AlignAnalysis. Dix pistes : huit mesurees (0,036 : score 57 + 72 = 129) et deux non mesurees, 1.1
+# (regle a) et 3.0 (regle b), score 57. Score moyen (8 x 129 + 2 x 57) / 10 = 114,6 -> 115 ; pire piste 129 ; part de
+# l asymetrie 2 000 x 8 x 0,036 / 10 = 57,6 -> 58. Avant la rc2, la piste 1.1 levait une exception (aucun resultat) et
+# la piste 3.0, a 317, etait la pire
+function New-NaTracks { $t = Get-TrackSet 10 1.511 2.025; $t[3] = New-NaTrackA; $t[6] = New-NaTrackB; return $t }
+$chkAlTarget = [pscustomobject]@{ Checked = $false }; $chkAlGuide = [pscustomobject]@{ Checked = $false }
+Reset-State; $script:LastTargetWrites = $null
+$script:FakeScp[$script:AlignTmp] = New-NaTracks
+$naE6 = ''
+try { $null = Invoke-AlignAnalysis } catch { $naE6 = "$($_.Exception.Message)" }
+$naR6 = $script:LastRes; $naLog6 = @($script:RLog); $naLine6 = ($naKM -f '2', '1.1, 3.0'); $naExp6 = ($kPos -f '8', '8', '0,036', '58')
+$naI6 = [array]::IndexOf($naLog6, $naLine6); $naISc = -1; $naIH = -1
+for ($i = 0; $i -lt $naLog6.Count; $i++) { if ($naLog6[$i].StartsWith('Mesure : score ')) { $naISc = $i }; if ($naLog6[$i].StartsWith('Mesure : SUPPORT SAIN')) { $naIH = $i } }
+$naRw6 = @(Get-NaRows @('1.1', '3.0'))
+$naOt6 = @(@($lvAl.Items) | Where-Object { @('1.1', '3.0') -cnotcontains [string]$_.Text } | ForEach-Object { [string]$_.SubItems[8].Text } | Sort-Object -Unique)
+$na6a = (-not $naE6 -and $naR6 -and $naR6.Count -eq 10 -and $naR6.Bad -eq 0 -and $naR6.Health -eq 0 -and $naR6.Avg -eq 115 -and $naR6.Score -eq 129 -and @('1.1', '3.0') -cnotcontains [string]$naR6.Worst -and [string]$naR6.AsymText -ceq $naExp6 -and
+         [int]$script:AlignLast['1.1'].Score -eq 57 -and [int]$script:AlignLast['3.0'].Score -eq 57 -and [double]$script:AlignLast['1.1'].Asym -eq 0 -and [double]$script:AlignLast['3.0'].Asym -eq 0 -and [int]$script:AlignLast['0.0'].Score -eq 129)
+$na6b = (@($naLog6 | Where-Object { $_ -ceq $naLine6 }).Count -eq 1 -and (Get-NaLogCount '*asymétrie non mesurée*') -eq 1 -and $naIH -ge 0 -and $naI6 -gt $naIH -and $naISc -gt $naI6 -and $naLog6[$naISc + 1] -ceq "Mesure : $naExp6")
+$na6c = ($naRw6.Count -eq 2 -and @($naRw6 | Where-Object { [string]$_.SubItems[8].Text -cne '-' -or -not (Test-SameCell $_.SubItems[8] $_.SubItems[9]) -or [string]$_.SubItems[6].Text -cne '57' -or [string]$_.SubItems[1].Text -cne 'SAIN' }).Count -eq 0 -and ($naOt6 -join ' ') -ceq '+0,036')
+# Mesure continue : ligne a la premiere passe seulement, resultat et cases gardes a la deuxieme
+Reset-State; $script:AlignLoop = $true; $script:QualView.Pass = 1
+$script:FakeScp[$script:AlignTmp] = New-NaTracks
+$null = Invoke-AlignAnalysis; $naP1 = @($script:RLog | Where-Object { $_ -ceq $naLine6 }).Count
+$script:RLog.Clear(); $script:QualView.Pass = 2
+$null = Invoke-AlignAnalysis; $naP2 = Get-NaLogCount '*asymétrie non mesurée*'; $naR6p = $script:LastRes
+$naRw6p = @(Get-NaRows @('1.1', '3.0') | Where-Object { [string]$_.SubItems[8].Text -ceq '-' })
+$script:AlignLoop = $false
+$na6d = ($naP1 -eq 1 -and $naP2 -eq 0 -and $naR6p.Avg -eq 115 -and [string]$naR6p.AsymText -ceq $naExp6 -and $naRw6p.Count -eq 2)
+# Toutes les pistes non mesurees (disquette de pistes de remplissage) : resultat affiche, score 57, aucune phrase
+# d asymetrie, les quatre pistes citees
+Reset-State
+$script:FakeScp[$script:AlignTmp] = @{ 0 = (New-NaTrackA); 1 = (New-NaTrackA); 2 = (New-NaTrackB); 3 = (New-NaTrackA) }
+$naE6z = ''
+try { $null = Invoke-AlignAnalysis } catch { $naE6z = "$($_.Exception.Message)" }
+$naR6z = $script:LastRes
+$na6e = (-not $naE6z -and $naR6z -and $naR6z.Count -eq 4 -and $naR6z.Avg -eq 57 -and $naR6z.Score -eq 57 -and $naR6z.Health -eq 0 -and [string]$naR6z.AsymText -ceq '' -and @(Get-AsymLines).Count -eq 0 -and
+         @($script:RLog) -ccontains ($naKM -f '4', '0.0, 0.1, 1.0, 1.1') -and @(@($lvAl.Items) | Where-Object { [string]$_.SubItems[8].Text -cne '-' }).Count -eq 0)
+# Mesure jugee pour le lecteur cible (plan du bouchon de M3 : exces 60 ns, gain 2 ; pistes de X7, cellule 2 000 ns) :
+# attendue sur les huit pistes mesurees (scores 109 et 89, cas M3), rien sur les deux autres (57, cases « - ») ; score
+# moyen (4 x 109 + 4 x 89 + 2 x 57) / 10 = 90,6 -> 91
+Reset-State; $script:M3Calls = 0
+$chkAlTarget.Checked = $true
+$script:M3Plan = @{ On = $true; Why = ''; Tgt = 'BETA'; Src = '0'; Excess = @{ 0 = @(60); 1 = @(60) }; Gain = @{ 0 = 2.0; 1 = 2.0 }; Text = 'Mesure jugée pour une lecture par le lecteur cible BETA : (texte du plan).' }
+$naTrT = @{}; foreach ($c in 0..4) { $naTrT[2 * $c] = New-TrackX 0.016 0.018; $naTrT[2 * $c + 1] = New-TrackX 0.021 0.023 }
+$naTrT[3] = New-NaTrackA; $naTrT[6] = New-NaTrackB
+$script:FakeScp[$script:AlignTmp] = $naTrT
+$naE6t = ''
+try { $null = Invoke-AlignAnalysis } catch { $naE6t = "$($_.Exception.Message)" }
+$naR6t = $script:LastRes; $naRw6t = @(Get-NaRows @('1.1', '3.0'))
+$chkAlTarget.Checked = $false
+$na6f = (-not $naE6t -and $naR6t -and $lvAl.Columns.Count -eq 12 -and $naRw6t.Count -eq 2 -and @($naRw6t | Where-Object { $_.SubItems.Count -ne 12 -or [string]$_.SubItems[8].Text -cne '-' -or [string]$_.SubItems[10].Text -cne '-' -or [string]$_.SubItems[11].Text -cne '-' }).Count -eq 0 -and
+         @(@($lvAl.Items) | Where-Object { $null -ne $_.Tag.M.AsymExp }).Count -eq 8 -and [int]$script:AlignLast['0.0'].Score -eq 109 -and [int]$script:AlignLast['0.1'].Score -eq 89 -and [int]$script:AlignLast['1.1'].Score -eq 57 -and [int]$script:AlignLast['3.0'].Score -eq 57 -and
+         $naR6t.Avg -eq 91 -and $naR6t.AsymFor -and [string]$naR6t.AsymFor.Target -ceq 'BETA' -and @($script:RLog) -ccontains $naLine6)
+Chk 'NA6' ($na6a -and $na6b -and $na6c -and $na6d -and $na6e -and $na6f) "vraie mesure de 8 pistes mesurees et de 2 non mesurees : resultat affiche, score moyen $($naR6.Avg) (115), pire piste $($naR6.Worst) a $($naR6.Score) (129), pistes 1.1 et 3.0 a 57$(if ($naE6) { ' ; erreur : ' + $naE6 }) ($na6a) ; une ligne au journal, apres l etat du support et avant le score : « $(Get-Short $naLine6 60) » ($na6b) ; cases « - » sans couleur, les autres « $($naOt6 -join ' ') » ($na6c) ; mesure continue : $naP1 ligne a la passe 1, $naP2 a la passe 2 ($na6d) ; toutes les pistes non mesurees : score $($naR6z.Score), aucune phrase d asymetrie$(if ($naE6z) { ' ; erreur : ' + $naE6z }) ($na6e) ; mesure jugee pour le lecteur cible : attendue sur 8 pistes, score moyen $($naR6t.Avg) (91)$(if ($naE6t) { ' ; erreur : ' + $naE6t }) ($na6f)"
+
+# NA7 : vraie Show-WriteCheckTable. Pistes de X5 (tete 0 : 0,034, score 125 ; tete 1 : 0,044, score 145), 1.1 (regle a)
+# et 3.0 (regle b) non mesurees (57), 5.0 absente. Score moyen (4 x 125 + 4 x 145 + 2 x 57) / 10 = 119,4 -> 119 ; mediane
+# (0,034 + 0,044) / 2 = 0,039 ; part de l asymetrie 2 000 x (4 x 0,034 + 4 x 0,044) / 10 = 62,4 -> 62
+function New-NaState {
+    $st = @{}
+    foreach ($c in 0..4) { $st["$c.0"] = Get-TrackMetrics (New-TrackX 0.016 0.018); $st["$c.1"] = Get-TrackMetrics (New-TrackX 0.021 0.023) }
+    $st['1.1'] = Get-TrackMetrics (New-NaTrackA); $st['3.0'] = Get-TrackMetrics (New-NaTrackB)
+    $mm = Get-TrackMetrics @(); $mm.Missing = $true; $st['5.0'] = $mm
+    return $st
+}
+function New-NaRep($excess, $prot = $null) {
+    $r = @{ State = (New-NaState); Rewrites = @{}; Retries = @{}; Ignore = $null; SrcWeak = $null; Target = 'BETA'; TargetSrc = 'ALPHA' }
+    if ($excess) { $r.AsymExcess = $excess; $r.AsymGain = @{ 0 = 2.0; 1 = 2.0 } }
+    if ($prot) { $r.IpfProt = $prot }
+    return $r
+}
+Reset-State
+$naE7 = ''
+try { $null = Show-WriteCheckTable (New-NaRep $null) } catch { $naE7 = "$($_.Exception.Message)" }
+$naR7 = $script:LastRes; $naLog7 = @($script:RLog); $naLine7 = ($naKC -f '2', '1.1, 3.0'); $naExp7 = ($kPos -f '8', '8', '0,039', '62')
+$naCells7 = @(Get-CellsX)
+$naWant7 = @(foreach ($c in 0..4) { if ($c -eq 3) { '3.0=-/57/-1' } else { "$c.0=+0,034/125/1" }; if ($c -eq 1) { '1.1=-/57/-1' } else { "$c.1=+0,044/145/1" } }) + @('5.0=-/-/-1')
+$naI7 = [array]::IndexOf($naLog7, $naLine7)
+$na7a = (-not $naE7 -and $naR7 -and $naR7.Count -eq 10 -and $naR7.Bad -eq 1 -and $naR7.Avg -eq 119 -and $naR7.Score -eq 145 -and [string]$naR7.AsymText -ceq $naExp7 -and ($naCells7 -join ' ') -ceq ($naWant7 -join ' ') -and
+         @($naLog7 | Where-Object { $_ -ceq $naLine7 }).Count -eq 1 -and $naI7 -ge 0 -and $naLog7[$naI7 + 1] -ceq "Contrôle après écriture : $naExp7" -and [int]$script:AlignLast['1.1'].Score -eq 57 -and [double]$script:AlignLast['3.0'].Asym -eq 0)
+# Controle d une ecriture pour le lecteur cible BETA relue par ALPHA (exces 30 ns tete 0, 40 ns tete 1, gain 2 : cas
+# X5) : huit pistes a +0,004 de l attendue (score 65), rien sur les deux non mesurees (57, « - » dans les cinq colonnes
+# de l asymetrie). Score moyen (8 x 65 + 2 x 57) / 10 = 63,4 -> 63 ; part de l ecart 2 000 x 8 x 0,004 / 10 = 6,4 -> 6
+Reset-State
+$naE7t = ''
+try { $null = Show-WriteCheckTable (New-NaRep @{ 0 = [int[]]@(30); 1 = [int[]]@(40) }) } catch { $naE7t = "$($_.Exception.Message)" }
+$naR7t = $script:LastRes; $naExp7t = ($kOk -f 'BETA', '+0,035', '+0,039', 'ALPHA') + ' ' + ($kTail -f '6', '62', 'BETA', 'ALPHA')
+$naRw7t = @(Get-NaRows @('1.1', '3.0')); $naN7t = @($script:RLog | Where-Object { $_ -ceq $naLine7 }).Count
+$na7b = (-not $naE7t -and $naR7t -and $naR7t.Avg -eq 63 -and $naR7t.Count -eq 10 -and [string]$naR7t.AsymText -ceq $naExp7t -and [string]$naR7t.AsymJudge -ceq 'ok' -and $naN7t -eq 1 -and $naRw7t.Count -eq 2 -and
+         @($naRw7t | Where-Object { $_.SubItems.Count -ne 12 -or [string]$_.SubItems[8].Text -cne '-' -or [string]$_.SubItems[10].Text -cne '-' -or [string]$_.SubItems[11].Text -cne '-' -or [string]$_.SubItems[6].Text -cne '57' }).Count -eq 0)
+Set-CheckViewX $naR7t
+$naX7 = Get-AlignTableExport; $naX11 = Get-RowX $naX7 '1.1'; $naX30 = Get-RowX $naX7 '3.0'; $naX00 = Get-RowX $naX7 '0.0'
+$na7c = (@($naX7.Cols).Count -eq 14 -and (@($naX11) -join ';') -ceq '1.1;SAIN;0,0;0,0;0;57;57;-;-;-;-;2000;-;-' -and (@($naX30) -join ';') -ceq '3.0;SAIN;0,0;0,0;0;57;57;-;-;-;-;2000;-;-' -and
+         (@($naX00[6], $naX00[8], $naX00[9], $naX00[10], $naX00[11], $naX00[12], $naX00[13]) -join ' ') -ceq '65 0,034 +0,016 +0,018 2000 +0,030 +0,004' -and (Get-HeadMap $naX7)['Asymétrie'] -ceq $naExp7t)
+# Piste non mesuree et protegee contre la copie (image IPF) : « NON JUGÉE », case « - », toujours citee
+Reset-State
+$null = Show-WriteCheckTable (New-NaRep $null @{ '1.1' = $true })
+$naRwP = @(Get-NaRows @('1.1'))
+$na7d = (@($script:RLog | Where-Object { $_ -ceq $naLine7 }).Count -eq 1 -and $naRwP.Count -eq 1 -and [string]$naRwP[0].SubItems[1].Text -ceq 'NON JUGÉE, protégée (IPF)' -and [string]$naRwP[0].SubItems[8].Text -ceq '-' -and [string]$naRwP[0].Tag.State -ceq 'hq')
+# Temoins : controle et mesure sans piste non mesuree : aucune ligne
+Reset-State
+$null = Show-WriteCheckTable (New-CheckRepX $null); $naW1 = Get-NaLogCount '*asymétrie non mesurée*'
+Reset-State
+$script:FakeScp[$script:AlignTmp] = Get-TrackSet 10 1.511 2.025
+$null = Invoke-AlignAnalysis; $naW2 = Get-NaLogCount '*asymétrie non mesurée*'
+$na7e = ($naW1 -eq 0 -and $naW2 -eq 0)
+# Avis du bilan pour le lecteur cible (vraie Get-TargetAsymWarn, 170 ; facteur d une tete non mesure sur la disquette) :
+# aucune piste mesuree, donc resume sans NExp ni Judge : aucun avis, aucune exception ; temoin : quatre pistes a -0,025
+# de l attendue (ecarts +0,005 et +0,005, exces 35 ns : attendue 0,035), eloignees : avis
+$naKeepP = $script:TargetWritePending
+$script:TargetWritePending = @{ H = @{ '0' = @{ KSrc = 'courbe' } } }
+$naStZ = @{ '0.0' = (Get-TrackMetrics (New-NaTrackA)); '1.0' = (Get-TrackMetrics (New-NaTrackB)) }
+$naStW = @{}; $naIx = 0; foreach ($naMw in @(New-MsX 4 0.005 0.005 35)) { $naStW["$naIx.0"] = $naMw; $naIx++ }
+$naE7w = ''; $naWz = $null; $naWw = $null
+try {
+    $naWz = Get-TargetAsymWarn @{ State = $naStZ; Target = 'BETA'; TargetSrc = 'ALPHA'; AsymExcess = @{ 0 = [int[]]@(30) } }
+    $naWw = Get-TargetAsymWarn @{ State = $naStW; Target = 'BETA'; TargetSrc = 'ALPHA'; AsymExcess = @{ 0 = [int[]]@(35) } }
+} catch { $naE7w = "$($_.Exception.Message)" }
+$script:TargetWritePending = $naKeepP
+$na7f = (-not $naE7w -and $naWz -and -not $naWz.Warn -and [string]$naWz.Text -ceq '' -and $naWw -and [bool]$naWw.Warn -and ([string]$naWw.Text).Contains('BETA'))
+Chk 'NA7' ($na7a -and $na7b -and $na7c -and $na7d -and $na7e -and $na7f) "vrai controle de 8 pistes mesurees, 2 non mesurees et 1 absente : score moyen $($naR7.Avg) (119), pire piste $($naR7.Score) (145), une ligne au journal juste avant la phrase du resume$(if ($naE7) { ' ; erreur : ' + $naE7 }) ($na7a) ; ecriture pour un lecteur cible : score moyen $($naR7t.Avg) (63), jugement « $($naR7t.AsymJudge) », « - » dans « Asym. », « Attendue » et « Écart »$(if ($naE7t) { ' ; erreur : ' + $naE7t }) ($na7b) ; export : $(@($naX11) -join ';') ($na7c) ; piste protegee non mesuree : citee, « $(if ($naRwP.Count) { $naRwP[0].SubItems[1].Text }) » ($na7d) ; temoins sans piste non mesuree : $naW1 et $naW2 ligne ($na7e) ; avis pour le lecteur cible sans piste mesuree : $(if ($naWz) { [bool]$naWz.Warn }), temoin eloigne de l attendu : $(if ($naWw) { [bool]$naWw.Warn })$(if ($naE7w) { ' ; erreur : ' + $naE7w }) ($na7f)"
+
+# NA8 : cles des deux lignes dans la table I18n (011), textes anglais ; couleur au journal : texte courant
+$naMiss = @($naKM, $naKC | Where-Object { -not $script:I18n.ContainsKey($_) })
+$naEn = @($naKM, $naKC | ForEach-Object { [string]$script:I18n[$_] })
+$script:LogColors = @{ cmd = 'cmd'; dim = 'dim'; std = 'std'; ok = 'ok'; warn = 'warn'; err = 'err' }
+$naCols = @()
+foreach ($naLang in 'fr', 'en') {
+    $script:Lang = $naLang
+    $naCols += [string](Get-LogColor ((T $naKM) -f '2', '1.1, 3.0'))
+    $naCols += [string](Get-LogColor ((T $naKC) -f '2', '1.1, 3.0'))
+}
+$script:Lang = 'en'; $naEnLine = (T $naKM) -f '2', '1.1, 3.0'; $script:Lang = 'fr'
+$na8 = ($naMiss.Count -eq 0 -and $naEn[0].StartsWith('Measurement: asymmetry not measured on {0} track(s)') -and $naEn[1].StartsWith('Post-write check: asymmetry not measured on {0} track(s)') -and
+        @($naEn | Where-Object { -not $_.Contains('{1}') -or $_ -match '[éèêàçù]' }).Count -eq 0 -and ($naCols -join ' ') -ceq 'std std std std' -and $naEnLine.EndsWith('it does not count in their score: 1.1, 3.0.'))
+Chk 'NA8' $na8 "cles absentes de la table I18n : $($naMiss.Count) ; anglais : « $(Get-Short $naEnLine 70) » ; couleur au journal (vraie Get-LogColor), mesure puis controle, en francais puis en anglais : $($naCols -join ' ') (texte courant attendu)"
+$script:LastTargetWrites = $null; $script:AlignLoop = $false
+
+# NA9 : ecart a l attendu et zones d une ecriture pour un lecteur cible (170 : Get-WriteZoneGap, Get-WriteZoneScan), que
+# lisent la correction par zones et celle d une tete entiere. Une piste a asymetrie non mesuree n a pas d ecart a
+# l attendu : Get-WriteZoneGap rend $null par sa garde du rapport non mesure, dont la regle b depend (ses rapports,
+# finis a la lecture, sont forces a NaN par Get-TrackMetrics). Tete 0, 60 cylindres, gain 1,6, exces 30 ns, cylindres
+# 10 a 39 ecrits 20 ns sous leur attendue (jeu de TG5 : une zone c10-39, 30 pistes, ecart median -20 ns, correction
+# arrondi(0,5 x 20) = +10 ns). Pistes non mesurees : 20.0 (regle a) et 25.0 (regle b) dans la zone, 5.0 (regle b) et
+# 50.0 (regle a) dehors. Attendu, avec elles comme sans leurs cles : la meme zone sur les 28 pistes mesurees (un
+# cylindre manquant ne coupe pas la suite : WriteZoneGap vaut 2), ecart median -20 ns, correction +10 ns, 28 pistes
+# dans E0Map. Sans la garde, leur ecart vaudrait NaN et elles seraient retenues (30 pistes, deux NaN dans E0Map)
+function New-NaZoneRep([string]$mode) {
+    # $mode : 'avec' (pistes non mesurees posees), 'sans' (leurs cles retirees), 'temoin' (toutes les pistes mesurees)
+    $naSt = @{}
+    foreach ($naC in 0..59) { $naIn = ($naC -ge 10 -and $naC -le 39); $naSt["$naC.0"] = Get-TrackMetrics (New-TrackG 1.6 1.0 2.4 $(if ($naIn) { -20 } else { 0 })) }
+    if ($mode -ceq 'avec') { $naSt['20.0'] = Get-TrackMetrics (New-NaTrackA); $naSt['25.0'] = Get-TrackMetrics (New-NaTrackB); $naSt['5.0'] = Get-TrackMetrics (New-NaTrackB); $naSt['50.0'] = Get-TrackMetrics (New-NaTrackA) }
+    elseif ($mode -ceq 'sans') { foreach ($naK in '20.0', '25.0', '5.0', '50.0') { $naSt.Remove($naK) } }
+    return @{ State = $naSt; AsymExcess = @{ 0 = [int[]]@(30) }; AsymGain = @{ 0 = 1.6 }; Ignore = $null }
+}
+function Get-NaZoneText($rep) {
+    $naOut = @()
+    foreach ($naZ in @(Get-WriteZoneScan $rep)) { $naOut += "h$($naZ.H) c$($naZ.C0)-$($naZ.C1) n$($naZ.N) dz$($naZ.Dz) e$(([double]$naZ.E0).ToString('0.0', $inv)) map$(@($naZ.E0Map.Keys).Count)" }
+    return ($naOut -join ' ; ')
+}
+$naZa = New-NaZoneRep 'avec'; $naZs = New-NaZoneRep 'sans'; $naZt = New-NaZoneRep 'temoin'
+$naGapN = (@(foreach ($naK in '20.0', '25.0', '5.0', '50.0') { if ($null -eq (Get-WriteZoneGap $naZa $naK)) { 'aucun' } else { 'ecart' } }) -join ' ')
+$naGapW = @((Get-WriteZoneGap $naZa '21.0'), (Get-WriteZoneGap $naZt '20.0'), (Get-WriteZoneGap $naZt '25.0'), (Get-WriteZoneGap $naZa '6.0'))
+$na9a = (@('20.0', '25.0', '5.0', '50.0' | Where-Object { -not (Test-AsymNA $naZa.State[$_]) -or [int]$naZa.State[$_].Level -ne 0 -or [double]$naZa.State[$_].Cell -ne 2000 }).Count -eq 0 -and $naGapN -ceq 'aucun aucun aucun aucun' -and
+         @($naGapW | Where-Object { $null -eq $_ }).Count -eq 0 -and [math]::Abs([double]$naGapW[0] + 20) -lt 1e-6 -and [math]::Abs([double]$naGapW[1] + 20) -lt 1e-6 -and [math]::Abs([double]$naGapW[2] + 20) -lt 1e-6 -and [math]::Abs([double]$naGapW[3]) -lt 1e-6)
+$naTa = Get-NaZoneText $naZa; $naTs = Get-NaZoneText $naZs; $naTt = Get-NaZoneText $naZt
+$naZz = @(Get-WriteZoneScan $naZa)
+$naMapNa = @(foreach ($naK in '20.0', '25.0') { if ($naZz.Count -ne 1 -or $naZz[0].E0Map.ContainsKey($naK)) { $naK } })
+$na9b = ($naTa -ceq 'h0 c10-39 n28 dz10 e-20.0 map28' -and $naTs -ceq 'h0 c10-39 n28 dz10 e-20.0 map28' -and $naTt -ceq 'h0 c10-39 n30 dz10 e-20.0 map30' -and $naMapNa.Count -eq 0)
+Chk 'NA9' ($na9a -and $na9b) "ecart a l attendu des pistes non mesurees 20.0, 25.0, 5.0 et 50.0 (SAINES, exces memorise) : $naGapN ; temoins mesures : $(($naGapW | ForEach-Object { if ($null -eq $_) { 'aucun' } else { ([double]$_).ToString('0.0', $inv) } }) -join ' / ') ns (-20 / -20 / -20 / 0) ($na9a) ; zones avec ces pistes « $naTa », sans leurs cles « $naTs » (c10-39, 28 pistes, +10 ns), toutes mesurees « $naTt » (30 pistes) ; pistes non mesurees dans E0Map : $($naMapNa.Count) ($na9b)"
+
+# NA10 : controle d une ecriture pour un lecteur cible dont aucune piste n a d asymetrie mesuree (image faite de pistes
+# de remplissage), dans son enchainement reel : vraies Invoke-WriteCheckAnalysis, Complete-WriteCheck,
+# Show-WriteCheckTable et Get-TargetAsymWarn (170), vraie Complete-TargetWriteMemory (172) avec la memoire de
+# l ecriture en attente (tete 0 au facteur mesure sur la disquette, tete 1 au facteur de la marque : l avis pour le
+# lecteur cible lit alors le resume). 160 pistes, tete 0 regle a, tete 1 regle b, jitter 57 ns, aucune erreur : score
+# 57 chacune. Resume sans piste mesuree : N 0, ni NExp ni Judge. Attendus : aucune exception ; ni zone ni reecriture ;
+# « 160/160 pistes saines », sans avis ; score 57 (pire piste et moyenne) ; ni phrase ni ligne de carte de
+# l asymetrie, lecteurs gardes avec le resultat ; tableau sans les colonnes « Attendue » et « Ecart », 160 cases
+# « - » ; une ligne au journal pour les 160 pistes (les 24 premieres citees, puis « ... (+136) »), aucune phrase du
+# resume ; memoire gardee pour la paire ALPHA>BETA : verdict vide, 160 pistes, courbe de la tete 0, configuration
+# enregistree une fois
+function Save-Config { $script:NaSaves = 1 + [int]$script:NaSaves; return $true }
+$naKeepP = $script:TargetWritePending; $naKeepL = $script:LastTargetWrites
+$naRz = New-ZRep $zFlat @() @{ Target = 'BETA'; TargetSrc = 'ALPHA' }
+$naAll = @{}; foreach ($naC in 0..79) { $naAll[2 * $naC] = New-NaTrackA; $naAll[2 * $naC + 1] = New-NaTrackB }
+$script:FakeScp[[string]@($naRz.Scps)[0]] = $naAll
+$script:NaSaves = 0; $script:LastTargetWrites = @{}; $script:LastCheck = $null
+$script:TargetWritePending = @{ Id = 'W20261211100000'; Src = 'ALPHA'; Tgt = 'BETA'; Image = 'image-factice.adf'; ImgPath = 'image-factice.adf'; Fam = 'std'; Slow = $true; Check = $true; How = ''; PlanTracks = 160; Written = @{}; Heads = [int[]]@(0, 1)
+                                H = @{ '0' = @{ Phys = 0; W = ''; O = 0; KSrc = 'mesure'; KMeasured = $true; KLearn = $true; Zones = [int[]]@() }
+                                       '1' = @{ Phys = 1; W = ''; O = 0; KSrc = 'lecteur'; KMeasured = $true; KLearn = $false; Zones = [int[]]@() } } }
+$naE10 = ''; $naT10 = ''; $naCallA = @(); $naPendA = -1
+try {
+    $null = Invoke-WriteCheckAnalysis
+    $naCallA = @($script:Calls); $naPendA = [int]$naRz.Pending.Count
+    $naT10 = Invoke-ZComplete $naRz
+} catch { $naE10 = "$($_.Exception.Message)" }
+$naR10 = $script:LastRes; $naLog10 = @($script:RLog); $naMem10 = $script:LastTargetWrites['ALPHA>BETA']; $naPendP = $script:TargetWritePending
+$script:TargetWritePending = $naKeepP; $script:LastTargetWrites = $naKeepL
+$naV10 = 'CONTRÔLE APRÈS ÉCRITURE : 160/160 pistes saines (relu par le lecteur ALPHA, pas par le lecteur cible BETA)'
+$naLine10 = ($naKC -f '160', ((@(0..11 | ForEach-Object { "$_.0"; "$_.1" }) -join ', ') + ' ... (+136)'))
+$na10a = (-not $naE10 -and $naCallA -ccontains 'Complete-WriteCheck' -and $naPendA -eq 0 -and [int]$naRz.Round -eq 0 -and (Get-ZZones $naRz) -ceq '' -and @(@($naRz.Weak) | Where-Object { $_ }).Count -eq 0 -and
+          $naLog10 -ccontains 'Contrôle complet : 160 piste(s) mesurée(s), 160 saine(s), 0 à surveiller, 0 critique(s) ou illisible(s).' -and $naT10 -ceq $naV10 -and $naLog10 -ccontains $naV10 -and
+          $script:LastCheck -and [int]$script:LastCheck.Level -eq 0 -and [int]$script:LastCheck.Healthy -eq 160 -and [int]$script:LastCheck.Score -eq 57)
+$na10b = ($naR10 -and [string]$naR10.Kind -ceq 'check' -and $naR10.Count -eq 160 -and $naR10.Bad -eq 0 -and $naR10.Avg -eq 57 -and $naR10.Score -eq 57 -and $naR10.AsymFor -and [string]$naR10.AsymFor.Target -ceq 'BETA' -and [string]$naR10.AsymFor.Src -ceq 'ALPHA' -and
+          [string]$naR10.AsymText -ceq '' -and [string]$naR10.AsymLine -ceq '' -and [string]$naR10.AsymLineShort -ceq '' -and [string]$naR10.AsymJudge -ceq '' -and $lvAl.Columns.Count -eq 10 -and $lvAl.Items.Count -eq 160 -and
+          @(@($lvAl.Items) | Where-Object { $_.SubItems.Count -ne 10 -or [string]$_.SubItems[8].Text -cne '-' -or [string]$_.SubItems[6].Text -cne '57' -or [string]$_.SubItems[1].Text -cne 'SAIN' }).Count -eq 0)
+$na10c = (@($naLog10 | Where-Object { $_ -ceq $naLine10 }).Count -eq 1 -and @($naLog10 | Where-Object { $_ -like '*asymétrie non mesurée*' }).Count -eq 1 -and @($naLog10 | Where-Object { $_ -match 'Asymétrie (positive|négative|conforme|proche|éloignée)' -or $_ -like "*éloignée de l'attendu*" }).Count -eq 0)
+$na10d = ($null -eq $naPendP -and $naMem10 -and $naMem10.ContainsKey('Verdict') -and [string]$naMem10.Verdict -ceq '' -and [int]$naMem10.Tracks -eq 160 -and [string]$naMem10.H['0'].W -ceq '0=40:40=80' -and [string]$naMem10.H['1'].W -ceq '0=0:10=60' -and
+          -not $naMem10.ContainsKey('Written') -and [int]$script:NaSaves -eq 1 -and @($naLog10 | Where-Object { $_ -clike 'Écriture pour le lecteur cible BETA gardée en mémoire (*, 160 piste(s)) : *La tête 1 ne servira pas à ce recalage*' }).Count -eq 1)
+Chk 'NA10' ($na10a -and $na10b -and $na10c -and $na10d) "controle reel de 160 pistes sans asymetrie mesuree, ecrites pour le lecteur cible BETA : ni zone ni reecriture, verdict « $(Get-Short $naT10 110) »$(if ($naE10) { ' ; erreur : ' + $naE10 }) ($na10a) ; resultat : score $(if ($naR10) { $naR10.Score }) et moyenne $(if ($naR10) { $naR10.Avg }) (57), ni phrase ni ligne de carte, $($lvAl.Columns.Count) colonnes, 160 cases « - » ($na10b) ; journal : une ligne pour les 160 pistes, aucune phrase du resume ($na10c) ; memoire gardee : verdict « $(if ($naMem10) { $naMem10.Verdict }) » (vide), $(if ($naMem10) { $naMem10.Tracks }) pistes, $($script:NaSaves) enregistrement ($na10d)"
+$script:LastTargetWrites = $null; $script:AlignLoop = $false
 
 $lvAl.Dispose(); $tip.Dispose(); $bold.Dispose()
 $nk = ''; if ($script:Fail) { $nk = ' ; non conformes : ' + (@($script:FailIds) -join ', ') }
