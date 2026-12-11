@@ -215,11 +215,13 @@ $script:PrecompLongDefault = $script:PrecompLong
 $script:PrecompHdDefault = '0=70:40=100:65=140'   # 12.7 : profil d origine haute densite (hd), celui de la 12.6 pour un ADF ou un IMG HD (H)
 $script:PrecompThresholdNs = 1950                   # cellule < seuil -> profil long track
 # 12.14 : precompensation selon la longueur de chaque piste d une image IPF (142). Une image est ecrite avec la courbe de
-# sa famille (standard ou long track, selon sa cellule mediane) ; une piste d une autre longueur recoit la part t de l ecart
-# entre les courbes des deux familles : t = (bits de la piste - bits de la famille) / (bits de l autre famille - bits de
-# la famille), borne a [0 ; 1] (Get-TrackLenShare). Longueurs des familles : champ Bits des courbes (motif de leur
-# calibration), a defaut TrackLenStdBits et TrackLenLongBits. Sous TrackLenMinShare, la piste garde la valeur de la
-# famille de l image (une piste AmigaDOS d un IPF, plus longue que le motif standard de 1,3 %, reste sous ce seuil).
+# sa famille (standard ou long track, selon sa cellule mediane) ; une piste a part des autres recoit la part t de l ecart
+# entre les courbes des deux familles : t = (bits de la piste - mediane des pistes de l image) / (bits de l autre famille
+# - bits de la famille), borne a [0 ; 1] (Get-TrackLenShareRel). La part est mesuree depuis la longueur mediane des pistes
+# de l image, pour laquelle la valeur de la tete est reglee, et non depuis la longueur du motif de la courbe (une piste
+# AmigaDOS d un IPF est plus longue que le motif standard de 1,3 %). Les longueurs des familles ne donnent que l echelle,
+# avec son signe : champ Bits des courbes (motif de leur calibration), a defaut TrackLenStdBits et TrackLenLongBits. Sous
+# TrackLenMinShare, la piste garde la valeur de la famille de l image.
 # TrackLenPairTol : ecriture rapide (un seul profil pour les deux tetes), un cylindre n est adapte que si ses deux pistes
 # ont la meme part a cet ecart pres (Get-TrackLenPlan)
 $script:TrackLenStdBits = 100000

@@ -22,6 +22,9 @@ $Wt = Get-TestRoot $Wt
 # decochee, format haute densite, format GCR, image ADF, SCP ecrit tel quel) : commandes transmises a gw et journal
 # compares argument par argument a ceux du reglage decoche ; temoin en profil Auto : seules les valeurs de --precomp
 # different.
+# 12.14 (verification du lot A4) : L5, part mesuree depuis la longueur mediane des pistes de l image, par la vraie
+# Start-ImageWrite : image standard dont toutes les pistes depassent ensemble la longueur du motif des courbes (rien
+# d adapte, ecriture lente et rapide), image a longues pistes au cylindre 0 de longueur standard (parts bornees a 1).
 # Sur 2c1eb08 (ancienne source), C6, C7, C8, P1, P2, T1, D1 et D2 sont NON. Aucun gw, aucune fenetre, aucun Add-Type,
 # aucune evaluation de texte.
 $ErrorActionPreference = 'Stop'
@@ -73,7 +76,7 @@ $code += "`r`n`r`n" + (@(@('Get-TargetRecalPlan', 'Get-TargetRecalEntry', 'Get-T
 $code += "`r`n`r`n" + [regex]::Match([System.IO.File]::ReadAllText((Join-Path $m '040-etat-formats.ps1'), [System.Text.Encoding]::UTF8), '(?m)^\$script:XferMinNs = \d+').Value
 # 12.14 : precompensation selon la longueur de chaque piste d un IPF, appelee par Start-ImageWrite (142, 274, 150),
 # chargee quand la source l a ; reglage trackLenFix absent de la table d ici : sans effet hors des cas L
-$code += "`r`n`r`n" + (@(@('Get-TrackLenOther', 'Test-TrackLenSpec', 'Get-TrackLenCurve', 'Get-TrackLenFamilyBits', 'Get-TrackLenShare', 'Get-TrackLenValue', 'Get-TrackLenPlan', 'Get-TrackLenAsymExcess', 'Get-TrackLenLogText', 'Get-TrackLenWrite', 'Get-IpfTrackBits', 'Get-IpfTrackInfo', 'Get-TSpecSelection', 'Test-TSpecKey', 'Get-TrackKeyOrder', 'Sort-TrackKeys', 'Format-TrackList') | Where-Object { $all.ContainsKey($_) } | ForEach-Object { $all[$_] }) -join "`r`n`r`n")
+$code += "`r`n`r`n" + (@(@('Get-TrackLenOther', 'Test-TrackLenSpec', 'Get-TrackLenCurve', 'Get-TrackLenFamilyBits', 'Get-TrackLenShareRel', 'Get-TrackLenValue', 'Get-TrackLenPlan', 'Get-TrackLenAsymExcess', 'Get-TrackLenLogText', 'Get-TrackLenWrite', 'Get-IpfTrackBits', 'Get-IpfTrackInfo', 'Get-TSpecSelection', 'Test-TSpecKey', 'Get-TrackKeyOrder', 'Sort-TrackKeys', 'Format-TrackList') | Where-Object { $all.ContainsKey($_) } | ForEach-Object { $all[$_] }) -join "`r`n`r`n")
 $gen = Join-Path $here 'gen-1210-rc6fix1-d.ps1'
 [System.IO.File]::WriteAllText($gen, $code, (New-Object System.Text.UTF8Encoding($true)))
 . $gen
@@ -344,15 +347,15 @@ Chk 'P3' ($p3en -and $p3c -eq $SP.std) "temoin : sans image, case --precomp deco
 #   rapide (courbe commune) : cylindre 0, deux pistes de part 1 : 95 x 1,2 = 114 ; cylindre 10 : une piste de part 0,8
 #   face a une piste de la longueur de la famille : laissee
 function Set-LenBE32([byte[]]$b, [int]$o, [int64]$v) { $b[$o] = [byte](($v -shr 24) -band 255); $b[$o + 1] = [byte](($v -shr 16) -band 255); $b[$o + 2] = [byte](($v -shr 8) -band 255); $b[$o + 3] = [byte]($v -band 255) }
-function New-LenIpf([string]$path, $over) {
+function New-LenIpf([string]$path, $over, [int64]$base = 100000) {
     # CAPS (12 octets), puis un IMGE (80 octets) par piste : cylindre (+12), tete (+16), densite 2 (+20), bits de la
-    # piste (+48 : 100 000, ou la valeur de $over), 11 blocs (+52), cle des donnees (+64)
+    # piste (+48 : $base, 100 000 par defaut, ou la valeur de $over), 11 blocs (+52), cle des donnees (+64)
     $ms = New-Object System.IO.MemoryStream
     $hd = New-Object byte[] 12; [System.Text.Encoding]::ASCII.GetBytes('CAPS').CopyTo($hd, 0); Set-LenBE32 $hd 4 12; $ms.Write($hd, 0, 12)
     $n = 0
     for ($c = 0; $c -lt 80; $c++) {
         foreach ($s in 0, 1) {
-            $n++; $nb = if ($over.ContainsKey("$c.$s")) { [int64]$over["$c.$s"] } else { [int64]100000 }
+            $n++; $nb = if ($over.ContainsKey("$c.$s")) { [int64]$over["$c.$s"] } else { [int64]$base }
             $rec = New-Object byte[] 80; [System.Text.Encoding]::ASCII.GetBytes('IMGE').CopyTo($rec, 0); Set-LenBE32 $rec 4 80
             Set-LenBE32 $rec 12 $c; Set-LenBE32 $rec 16 $s; Set-LenBE32 $rec 20 2; Set-LenBE32 $rec 36 2300; Set-LenBE32 $rec 48 $nb; Set-LenBE32 $rec 52 11; Set-LenBE32 $rec 64 $n
             $ms.Write($rec, 0, 80)
@@ -472,6 +475,28 @@ $l4f1 = Invoke-LenArgs $ipfLen '(auto)' 0 $false $true $true; $l4f0 = Invoke-Len
 $l4sOk = ($l4s1.Pc -ceq "$wS0 | $wS1" -and $l4s0.Pc -ceq "$LF0 | $LF1" -and $l4s1.Cmd -cne $l4s0.Cmd -and (Get-LenMasked $l4s1.Cmd) -ceq (Get-LenMasked $l4s0.Cmd) -and (Get-LenMasked $l4s1.Cmd).Contains('|--precomp|PC|') -and -not $l4s1.Err -and -not $l4s0.Err)
 $l4fOk = ($l4f1.Pc -ceq '0=114:1=95:40=75:70=55' -and $l4f0.Pc -ceq $LFC -and $l4f1.Cmd -cne $l4f0.Cmd -and (Get-LenMasked $l4f1.Cmd) -ceq (Get-LenMasked $l4f0.Cmd) -and (Get-LenMasked $l4f1.Cmd).Contains('|--precomp|PC|') -and -not $l4f1.Err -and -not $l4f0.Err)
 Chk 'L4' ($l4Bad.Count -eq 0 -and $l4sOk -and $l4fOk) "hors champ ($($l4cases.Count) cas : profils Standard, Long track et Manuel, case --precomp decochee, haute densite, GCR, ADF, SCP ecrit tel quel) : commandes gw et journal identiques a ceux du reglage decoche ; ecarts : $(if ($l4Bad.Count) { $l4Bad -join ' ; ' } else { 'aucun' }) ; temoins en profil Auto : seules les valeurs de --precomp different, lente [$($l4s1.Pc)] contre [$($l4s0.Pc)] ($l4sOk), rapide [$($l4f1.Pc)] contre [$($l4f0.Pc)] ($l4fOk)"
+# L5 (verification du lot A4) : part mesuree depuis la longueur mediane des pistes de l image, par la vraie
+# Start-ImageWrite, sur des IPF dont la mediane n est pas la longueur du motif des courbes (100 000 et 105 000 bits :
+# echelle de 5 000 bits). Attentes a la main :
+#   a) image standard dont toutes les pistes depassent ensemble le motif : 100 pistes de 101 208 bits, tete 0 des
+#      cylindres 0 a 29 de 101 600 bits, tete 1 des memes cylindres de 101 707 bits ; mediane 101 208 ; part la plus
+#      forte : 499 / 5 000 = 0,0998, sous le seuil de 0,25 : courbes du lecteur telles quelles, aucune ligne, en
+#      ecriture lente comme en ecriture rapide (mesurees depuis le motif, les 60 pistes auraient les parts 0,32 et 0,34,
+#      au-dessus du seuil) ;
+#   b) image a longues pistes (mediane 105 560 bits : famille long track), cylindre 0 de longueur standard : 0.0 de
+#      100 320 bits, 0.1 de 100 296 bits : parts 5 240 / 5 000 et 5 264 / 5 000, bornees a 1 : tete 0 : 120 x 100 / 120
+#      = 100 ; tete 1 : 99 x 90 / 99 = 90 (mesurees depuis le motif de 105 000 bits : parts 0,936 et 0,941, valeurs 101
+#      et 91) ; reglage decoche : courbes long track du lecteur telles quelles
+$ovTog = @{}; foreach ($c in 0..29) { $ovTog["$c.0"] = 101600; $ovTog["$c.1"] = 101707 }
+$ipfTog = Join-Path $img 'standard-ensemble.ipf'; New-LenIpf $ipfTog $ovTog 101208
+$ipfLng = Join-Path $img 'longues-cylindre0.ipf'; New-LenIpf $ipfLng @{ '0.0' = 100320; '0.1' = 100296 } 105560
+$l5a = Invoke-LenScn $ipfTog $true $true; $l5af = Invoke-LenScn $ipfTog $false $true
+$l5b = Invoke-LenScn $ipfLng $true $true; $l5bo = Invoke-LenScn $ipfLng $true $false
+$w5 = '0=100:1=120:40=100:70=90 | 0=90:1=99:40=84:70=65'
+$line5 = "Précompensation adaptée à la longueur de 2 piste(s) : 0.0, 0.1. Ces pistes n'ont pas la longueur des autres pistes de l'image (Long track 1,89 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Long track 1,89 us et celle de la famille Standard 2 us ; tête 0 : cylindre 0, 120 → 100 ns ; tête 1 : cylindre 0, 99 → 90 ns."
+$l5aOk = ($l5a.Kind -eq 'pc' -and $l5a.Pc -ceq "$LF0 | $LF1" -and $l5a.Len.Count -eq 0 -and -not $l5a.Err -and $l5af.Pc -ceq $LFC -and $l5af.Len.Count -eq 0 -and -not $l5af.Err)
+$l5bOk = ($l5b.Kind -eq 'pc' -and $l5b.Pc -ceq $w5 -and $l5b.Len.Count -eq 1 -and [string]$l5b.Len[0] -ceq $line5 -and -not $l5b.Err -and $l5bo.Pc -ceq "$LG0 | $LG1" -and $l5bo.Len.Count -eq 0 -and -not $l5bo.Err)
+Chk 'L5' ($l5aOk -and $l5bOk) "part depuis la mediane de l image : image standard dont toutes les pistes depassent ensemble le motif : lente [$($l5a.Pc)], rapide [$($l5af.Pc)], aucune ligne ($l5aOk)$(if ($l5a.Err) { " ; erreur : $($l5a.Err)" }) ; image a longues pistes, cylindre 0 de longueur standard : [$($l5b.Pc)], reglage decoche [$($l5bo.Pc)] ($l5bOk)$(if ($l5b.Err) { " ; erreur : $($l5b.Err)" })"
 Set-Curves; $script:TargetDrives = @{}
 
 # ================================================================ T. infobulle du bouton (520, cles i18n)
