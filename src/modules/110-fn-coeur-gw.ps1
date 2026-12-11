@@ -42,8 +42,10 @@ function Set-Busy([bool]$busy) {
     # grisees pendant chaque commande gw) : zone des pages gardee active quand la page « Ecrire » montre l ecriture en
     # cours (Test-WrRunShown, 147 : seul son bouton « Arreter » y est actif) ; $script:PagesBusy : etat repris a chaque
     # changement de page (Update-PagesEnabled)
+    # 12.14 : de meme quand la page « Assistant d alignement » montre un de ses controles en cours (Test-AlignAssistShown,
+    # 196 : bouton « Arreter » et bandeau de resultat, lu pendant le reglage du lecteur)
     $script:PagesBusy = $busy
-    $tabs.Enabled = -not $busy -or [bool](Test-WrRunShown)
+    $tabs.Enabled = -not $busy -or [bool](Test-WrRunShown) -or [bool](Test-AlignAssistShown)
     $btnStop.Enabled = $busy -or $loop
     $btnCfgSave.Enabled = -not $busy -and -not $script:Restore
     $btnCfgReset.Enabled = -not $busy -and -not $script:Restore -and -not $loop

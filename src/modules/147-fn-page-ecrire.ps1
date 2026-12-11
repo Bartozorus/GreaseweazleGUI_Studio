@@ -780,7 +780,8 @@ function Test-WrRunShown {
 function Update-PagesEnabled {
     # rc12 : changement de page (gestionnaire de $tabs, 540) : zone des pages active au repos ; pendant une commande gw
     # ($script:PagesBusy, Set-Busy), seulement sur la page « Ecrire » qui montre l ecriture en cours
-    $on = -not $script:PagesBusy -or (Test-WrRunShown)
+    # 12.14 : ou sur la page « Assistant d alignement » pendant un de ses controles (Test-AlignAssistShown, 196)
+    $on = -not $script:PagesBusy -or (Test-WrRunShown) -or (Test-AlignAssistShown)
     if ($tabs.Enabled -ne $on) { $tabs.Enabled = $on }
 }
 

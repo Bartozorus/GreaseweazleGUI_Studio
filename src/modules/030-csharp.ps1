@@ -392,6 +392,105 @@ public static class ScpStats {
         } catch (AggregateException ae) { throw ae.Flatten().InnerExceptions[0]; }
         return outp;
     }
+    // 12.14 (assistant d alignement, 196) : en-tetes de secteurs d un tour, pour savoir quel cylindre est sous la tete.
+    // flux : intervalles d un tour en ns ; cellNs <= 0 : cellule estimee du flux (IdCell). Chaque intervalle est arrondi
+    // a 2, 3 ou 4 cellules (hors plage : resynchronisation) ; recherche de deux synchros 0x4489. AmigaDOS (genre 1) : mot
+    // long « info » en bits impairs puis pairs (octet de format 0xFF, piste = cylindre x 2 + tete, secteur, secteurs
+    // avant l intervalle). IBM MFM (genre 2) : troisieme synchro, marque FE, cylindre, tete, secteur, taille. Aucune
+    // somme de controle : bornes de chaque champ. Retour : quadruplets a plat [genre, cylindre, tete, secteur]
+    public static int[] SectorIds(int[] flux, double cellNs) {
+        var ids = new List<int>();
+        if (flux == null || flux.Length < 64) return ids.ToArray();
+        double cell = cellNs;
+        if (!(cell > 0)) cell = IdCell(flux);
+        if (double.IsNaN(cell) || double.IsInfinity(cell) || cell < 300) return ids.ToArray();
+        // Suite des cellules MFM : 0, 1, ou 2 = rupture (intervalle hors plage)
+        var bits = new List<byte>(flux.Length * 3);
+        for (int i = 0; i < flux.Length; i++) {
+            int k = (int)Math.Floor(flux[i] / cell + 0.5);
+            if (k < 2 || k > 4) { bits.Add(2); continue; }
+            for (int j = 1; j < k; j++) bits.Add(0);
+            bits.Add(1);
+        }
+        int n = bits.Count, p = 0, valid = 0; uint reg = 0;
+        while (p < n) {
+            byte b = bits[p]; p++;
+            if (b > 1) { reg = 0; valid = 0; continue; }
+            reg = (reg << 1) | (uint)b; if (valid < 32) valid++;
+            if (valid < 32 || reg != 0x44894489u) continue;
+            if (IdWord(bits, p, 16) == 0x4489) {
+                if (IdWord(bits, p + 16, 16) == 0x5554) {
+                    int c = IdByte(IdWord(bits, p + 32, 16)), h = IdByte(IdWord(bits, p + 48, 16));
+                    int r = IdByte(IdWord(bits, p + 64, 16)), sz = IdByte(IdWord(bits, p + 80, 16));
+                    if (c >= 0 && c <= 85 && h >= 0 && h <= 1 && r >= 0 && r <= 40 && sz >= 0 && sz <= 6) {
+                        ids.Add(2); ids.Add(c); ids.Add(h); ids.Add(r); p += 80;
+                    }
+                }
+                // Troisieme synchro passee, registre vide : pas de lecture AmigaDOS a cheval sur elle
+                p += 16; reg = 0; valid = 0; continue;
+            }
+            long odd = IdWord(bits, p, 32), even = IdWord(bits, p + 32, 32);
+            if (odd < 0 || even < 0) continue;
+            long info = ((odd & 0x55555555L) << 1) | (even & 0x55555555L);
+            int fmt = (int)((info >> 24) & 0xFF), trk = (int)((info >> 16) & 0xFF);
+            int sec = (int)((info >> 8) & 0xFF), gap = (int)(info & 0xFF);
+            if (fmt == 0xFF && trk <= 167 && sec <= 21 && gap >= 1 && gap <= 22) {
+                ids.Add(1); ids.Add(trk / 2); ids.Add(trk % 2); ids.Add(sec);
+                p += 64; reg = 0; valid = 0;
+            }
+        }
+        return ids.ToArray();
+    }
+    // Mot de « count » cellules a partir de p ; -1 : fin du tour ou rupture dans le mot
+    static long IdWord(List<byte> bits, int p, int count) {
+        if (p < 0 || p + count > bits.Count) return -1;
+        long w = 0;
+        for (int i = 0; i < count; i++) { byte b = bits[p + i]; if (b > 1) return -1; w = (w << 1) | (long)b; }
+        return w;
+    }
+    // Octet de donnees d un mot MFM de 16 cellules (bits de donnees aux rangs pairs) ; -1 : mot absent
+    static int IdByte(long w) {
+        if (w < 0) return -1;
+        int v = 0;
+        for (int i = 7; i >= 0; i--) v = (v << 1) | (int)((w >> (2 * i)) & 1);
+        return v;
+    }
+    // Cellule estimee d un tour (double et haute densite) : intervalle le plus frequent (histogramme a pas de 50 ns,
+    // lisse sur 3 pas), pris pour 2, 3 puis 4 cellules ; hypothese gardee : celle qui range le plus d intervalles a
+    // +/- 0,2 cellule de 2, 3 ou 4 cellules (a egalite, la premiere : intervalle court dominant = 2 cellules), puis
+    // moyenne des intervalles ranges. NaN : moins de 64 intervalles, ou moins de la moitie ranges
+    static double IdCell(int[] flux) {
+        const int NB = 400; const double STEP = 50.0;
+        var h = new int[NB]; int tot = 0;
+        for (int i = 0; i < flux.Length; i++) {
+            if (flux[i] <= 0) continue;
+            int b = (int)(flux[i] / STEP);
+            if (b < NB) { h[b]++; tot++; }
+        }
+        if (tot < 64) return double.NaN;
+        int best = -1; long bestV = 0;
+        for (int i = 1; i < NB - 1; i++) {
+            long v = (long)h[i - 1] + h[i] + h[i + 1];
+            if (v > bestV) { bestV = v; best = i; }
+        }
+        if (best < 0) return double.NaN;
+        double pk = ((best - 0.5) * h[best - 1] + (best + 0.5) * h[best] + (best + 1.5) * h[best + 1]) * STEP / bestV;
+        double cellBest = double.NaN, fracBest = 0.0;
+        for (int k = 2; k <= 4; k++) {
+            double c = pk / k;
+            if (c < 300) continue;
+            int ok = 0; double sf = 0, sk = 0;
+            for (int i = 0; i < flux.Length; i++) {
+                double r = flux[i] / c; int q = (int)Math.Floor(r + 0.5);
+                if (q < 2 || q > 4 || Math.Abs(r - q) > 0.2) continue;
+                ok++; sf += flux[i]; sk += q;
+            }
+            double frac = (double)ok / flux.Length;
+            if (sk > 0 && frac > fracBest + 0.01) { fracBest = frac; cellBest = sf / sk; }
+        }
+        if (fracBest < 0.5) return double.NaN;
+        return cellBest;
+    }
 }
 public static class CalibPattern {
     // Motif de test de la calibration precomp : image HFE v1 telle que gw la lit (image/hfe.py). En-tete de 512 octets

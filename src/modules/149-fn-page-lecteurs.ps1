@@ -96,11 +96,14 @@ function New-DrvPage($page) {
     $kCal = New-DrvPageButton 'btnDrCalib' (T 'Calibrer le lecteur qui écrit…') 'Stopwatch' 'primary'
     $kCross = New-DrvPageButton 'btnDrCross' (T 'Calibrer pour le lecteur qui lira…') 'Switch' 'normal'
     $kBack = New-DrvPageButton 'btnDrCalBack' (T 'Calibration précédente…') 'History' 'normal'
-    $page.Controls.AddRange(@($box, $lblL, $lv, $bAdd, $st, $gw, $title, $sub, $bA, $bB, $bC, $lblC, $bR, $bV, $lvC, $info, $help, $kCal, $kCross, $kBack))
+    # 12.14 : acces a la page « Assistant d alignement » (532), sous « Ajouter un lecteur… » : visible sans faire defiler
+    # la page (l assistant agit sur le lecteur branche, pas sur le lecteur choisi dans la liste)
+    $kAlign = New-DrvPageButton 'btnDrAlign' (T "Assistant d'alignement…") 'Repair' 'normal'
+    $page.Controls.AddRange(@($box, $lblL, $lv, $bAdd, $st, $gw, $title, $sub, $bA, $bB, $bC, $lblC, $bR, $bV, $lvC, $info, $help, $kCal, $kCross, $kBack, $kAlign))
     $s = @{ Dlg = $form; Lv = $lv; Title = $title; Sub = $sub; A = $bA; B = $bB; C = $bC; View = $bV; Recal = $bR; Curves = $lvC; Info = $info; Help = $help; Add = $bAdd; State = $st
             Gdi = @($fS, $fT, $fB); Bold = $fB; Rows = @(); CRows = @(); Busy = $false; InfoBase = ''
             Page = $page; Who = $box; WhoTitle = $who; WriterLbl = $lW; ReaderLbl = $lR; Writer = $cW; Reader = $cR; CrossTitle = $xT; CrossSub = $xS; ListTitle = $lblL
-            Gw = $gw; GwTitle = $gT; GwState = $gS; GwTest = $gTest; GwTools = $gTools; CurvesTitle = $lblC; Calib = $kCal; Cross = $kCross; Back = $kBack; Sync = $false }
+            Gw = $gw; GwTitle = $gT; GwState = $gS; GwTest = $gTest; GwTools = $gTools; CurvesTitle = $lblC; Calib = $kCal; Cross = $kCross; Back = $kBack; Align = $kAlign; Sync = $false }
     $script:DrvPage = $s
     $lv.Add_SelectedIndexChanged({ $s = $script:DrvPage; if ($s -and -not $s.Busy -and $s.Lv.SelectedItems.Count -gt 0) { Set-DrivesDialogDetail $s; Update-DrvPageLayout } })
     $lvC.Add_SelectedIndexChanged({ $s = $script:DrvPage; if ($s -and -not $s.Busy) { Update-DrivesDialogRecal $s; Update-DrvPageLayout } })
@@ -122,6 +125,7 @@ function New-DrvPage($page) {
     $kCross.Add_Click({ [void](Start-CrossCalib); Show-DrvPage })
     $kBack.Add_Click({ [void](Start-CalibBack); Show-DrvPage })
     $gTools.Add_LinkClicked({ Show-Tab $tabT })
+    $kAlign.Add_Click({ Show-Tab $tabAlign; Update-NavRail })
     return $s
 }
 
@@ -214,7 +218,9 @@ function Update-DrvPageLayout {
     $c0 = [math]::Min(190, [System.Windows.Forms.TextRenderer]::MeasureText((Get-DriveWidestName $s.Bold), $s.Bold).Width + 8)
     $s.Lv.Columns[0].Width = $c0; $s.Lv.Columns[1].Width = [math]::Max(60, $wL - 4 - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth - $c0)
     $s.Add.Location = New-Object System.Drawing.Point((14 + $sx), ($s.Lv.Bottom + 8))
-    $s.State.SetBounds((14 + $sx), ($s.Add.Bottom + 4), $wL, [math]::Max(40, (Get-DrvTextHeight (Get-DrivesStateSamples $f) $f $wL)))
+    $yS = $s.Add.Bottom + 4
+    if ($s.Align) { $s.Align.Location = New-Object System.Drawing.Point((14 + $sx), ($s.Add.Bottom + 6)); $yS = $s.Align.Bottom + 4 }
+    $s.State.SetBounds((14 + $sx), $yS, $wL, [math]::Max(40, (Get-DrvTextHeight (Get-DrivesStateSamples $f) $f $wL)))
     $s.Gw.SetBounds((14 + $sx), ($s.State.Bottom + 8), $wL, $(if ($s.GwClean) { 160 } else { 120 }))
     $s.GwTitle.SetBounds(12, 8, 200, 20); $s.GwState.SetBounds(12, 32, ($wL - 24), 22)
     # Port du Greaseweazle (champ « COM : » du bandeau, masque depuis la pastille « materiel ») : miroir dans la carte

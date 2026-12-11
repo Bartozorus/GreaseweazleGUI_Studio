@@ -148,6 +148,8 @@ $timer.Add_Tick({
         $script:AlignNextAt = $null
         Start-AlignCycle
     }
+    # 12.14 : assistant d alignement (196) : cycle suivant du mode continu a son heure, retour au repos apres un arret
+    if ($script:AlAssist -and $script:AlAssist.Run) { Update-AlignAssistRun }
     # 12.8 (lot 5, D20) : sans commande gw, barre de boutons dans l etat de Get-AppBusy : entree dans la pause d une mesure
     # continue (analyse faite apres la fin de gw, mesure suivante attendue) et sortie sans commande gw (Arreter, erreur
     # d analyse, autre operation)

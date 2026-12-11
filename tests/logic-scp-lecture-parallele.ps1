@@ -11,7 +11,8 @@ $Wt = Get-TestRoot $Wt
 #  P3  fichier tronque : erreur de la piste elle-meme (hors des bornes), jamais celle de la bibliotheque de taches.
 #  P4  AnalyzeFile : pistes dans l ordre de la table, numero lu dans l en-tete de piste, deux appels identiques.
 #  P5  cablage (statique) : Read-ScpFile appelle AnalyzeFile et plus Decode ni Analyze ; durees des trois analyses au
-#      journal sous la garde de la case « Chrono », textes anglais presents.
+#      journal sous la garde de la case « Chrono », textes anglais presents. 12.14 : Read-AlignAssistRows (196,
+#      assistant d alignement) est le second appelant admis d AnalyzeFile.
 # Fonctions reelles extraites par l arbre syntaxique, bloc C# ScpStats de 030 copie tel quel ; aucun gw, aucune fenetre.
 # Non couvert ici : le gain de temps (il depend du nombre de coeurs du poste) ; l equivalence sur de vraies relectures a
 # ete controlee hors depot.
@@ -247,8 +248,10 @@ $p5b = @(foreach ($fnm in @($tm.Keys)) {
     $t = [string]$all[$fnm]; $k = [string]$tm[$fnm]
     if (-not ($t -match 'if \(\$chkTime -and \$chkTime\.Checked\) \{ Add-UiTiming \(T [''"]' + [regex]::Escape($k) + '[''"]\)') -or -not $script:I18n.ContainsKey($k) -or -not [string]$script:I18n[$k]) { $fnm }
 })
+# 12.14 : second appelant admis, Read-AlignAssistRows (196, assistant d alignement : en-tetes de secteurs du tour 0 de
+# chaque piste lue, meme lecture du fichier que Read-ScpFile)
 $users = @($all.Keys | Where-Object { $all[$_] -match '\[ScpStats\]::AnalyzeFile' } | Sort-Object)
-Chk 'P5' ($p5a -and $p5b.Count -eq 0 -and ($users -join ',') -ceq 'Read-ScpFile') "Read-ScpFile appelle AnalyzeFile et plus Decode, Analyze ni Instability ($p5a) ; seule fonction a l appeler : $($users -join ', ') ; durees des trois analyses sous la garde de la case « Chrono », texte anglais present (en defaut : $(if ($p5b.Count) { $p5b -join ', ' } else { 'aucune' }))"
+Chk 'P5' ($p5a -and $p5b.Count -eq 0 -and ($users -join ',') -ceq 'Read-AlignAssistRows,Read-ScpFile') "Read-ScpFile appelle AnalyzeFile et plus Decode, Analyze ni Instability ($p5a) ; seules fonctions a l appeler (12.14 : avec Read-AlignAssistRows, 196) : $($users -join ', ') ; durees des trois analyses sous la garde de la case « Chrono », texte anglais present (en defaut : $(if ($p5b.Count) { $p5b -join ', ' } else { 'aucune' }))"
 
 foreach ($p in @($gen, $fA, $fB, $fC, $fD, $fT)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
 $nk = if ($script:Fail) { ' ; NON CONFORMES : ' + (@($script:FailIds) -join ', ') } else { '' }

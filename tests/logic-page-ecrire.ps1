@@ -38,6 +38,8 @@ $Wt = Get-TestRoot $Wt
 #      bas pendant une commande gw, et entre deux commandes tant que l operation continue ; rien sinon.
 #  A2  rc12 : zone des pages active pendant une commande gw quand la page « Ecrire » montre l ecriture en cours (vraies
 #      Set-Busy et Get-AppBusy, Test-WrRunShown, Update-PagesEnabled) ; inactive sur une autre page, apres l ecriture.
+#  A3  12.14 : de meme quand la page « Assistant d alignement » montre un de ses controles en cours
+#      (Test-AlignAssistShown, 196) ; inactive sur une autre page et quand le controle est fini.
 # Fonctions reelles extraites par l arbre syntaxique ; controles WinForms reels jamais affiches. Non couvert : le rendu de la
 # page (verifie hors ecran a la preparation de la preversion) et une ecriture reelle (essai sur materiel).
 function Chk([string]$id, [bool]$ok, [string]$d) {
@@ -67,7 +69,7 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-
     foreach ($fd in (Get-PeAst $f.FullName).FindAll({ param($x) $x -is $tFn }, $false)) { $all[$fd.Name] = $fd }
 }
 $p147 = @((Get-PeAst (Join-Path $mods '147-fn-page-ecrire.ps1')).FindAll({ param($x) $x -is $tFn }, $false) | ForEach-Object { $_.Name })
-$load = @($p147 + @('Set-Busy', 'Get-AppBusy', 'Get-CheckTrackMap', 'Exit-CheckTab', 'Enter-CheckTab', 'Start-LibWrite', 'Set-WritePreset', 'Get-FaceSafeWrite', 'Exit-OpOverride', 'Complete-WriteProgress', 'Get-TSpecExtras', 'Get-GwCmdUnits', 'Sort-TrackKeys', 'Format-TrackList', 'Get-TrackKeyOrder', 'Format-CylList', 'Get-RepPassWhat'))
+$load = @($p147 + @('Set-Busy', 'Test-AlignAssistShown', 'Get-AppBusy', 'Get-CheckTrackMap', 'Exit-CheckTab', 'Enter-CheckTab', 'Start-LibWrite', 'Set-WritePreset', 'Get-FaceSafeWrite', 'Exit-OpOverride', 'Complete-WriteProgress', 'Get-TSpecExtras', 'Get-GwCmdUnits', 'Sort-TrackKeys', 'Format-TrackList', 'Get-TrackKeyOrder', 'Format-CylList', 'Get-RepPassWhat'))
 $miss = @($load | Where-Object { -not $all.ContainsKey($_) })
 if ($miss.Count) { throw "fonctions introuvables : $($miss -join ', ')" }
 $sb = New-Object System.Text.StringBuilder
@@ -541,6 +543,29 @@ $a2['au repos : active, bouton du bas inactif'] = ($tabs.Enabled -and -not $btnS
 $a2Bad = @($a2.Keys | Where-Object { -not $a2[$_] })
 Chk 'A2' ($a2Bad.Count -eq 0) "zone des pages pendant une commande gw (Set-Busy, Update-PagesEnabled) : $(@($a2.Keys) -join ' ; ') ; ecarts : $(if ($a2Bad.Count) { $a2Bad -join ', ' } else { 'aucun' })"
 $script:WrView = 'form'; $script:WrRun = $null
+# A3 (12.14) : vraie Test-AlignAssistShown (196), lue par Set-Busy et Update-PagesEnabled : page « Assistant d alignement »
+# affichee pendant un de ses controles : zone active pendant une commande gw ; autre page : inactive ; retour : active ;
+# controle fini : inactive pendant une commande ; au repos : active
+$tabAlign = New-Object System.Windows.Forms.TabPage
+$tabs.TabPages.Add($tabAlign)
+$script:AlAssist = @{ Run = $true }
+$tabs.SelectedTab = $tabAlign
+$a3 = [ordered]@{}
+Set-Busy $true
+$a3['controle en cours affiche : active pendant la commande, bouton du bas actif'] = ($tabs.Enabled -and $btnStop.Enabled)
+$tabs.SelectedTab = $tabX; Update-PagesEnabled
+$a3['autre page : inactive'] = (-not $tabs.Enabled)
+$tabs.SelectedTab = $tabAlign; Update-PagesEnabled
+$a3['retour a la page : active'] = [bool]$tabs.Enabled
+$script:AlAssist.Run = $false; Set-Busy $true
+$a3['controle fini : inactive pendant une commande'] = (-not $tabs.Enabled)
+$script:AlAssist = $null; Set-Busy $true
+$a3['assistant jamais lance : inactive pendant une commande'] = (-not $tabs.Enabled)
+Set-Busy $false
+$a3['au repos : active, bouton du bas inactif'] = ($tabs.Enabled -and -not $btnStop.Enabled)
+$a3Bad = @($a3.Keys | Where-Object { -not $a3[$_] })
+Chk 'A3' ($a3Bad.Count -eq 0) "zone des pages pendant une commande gw, page « Assistant d alignement » (Test-AlignAssistShown) : $(@($a3.Keys) -join ' ; ') ; ecarts : $(if ($a3Bad.Count) { $a3Bad -join ', ' } else { 'aucun' })"
+$tabs.SelectedTab = $tabWr
 
 function Get-PeText([string]$n) { return [System.IO.File]::ReadAllText((Get-ChildItem -LiteralPath $mods -Filter "$n-*.ps1" | Select-Object -First 1).FullName, [System.Text.Encoding]::UTF8) }
 $t510 = Get-PeText '510'; $t540 = Get-PeText '540'; $t600 = Get-PeText '600'; $t522 = Get-PeText '522'

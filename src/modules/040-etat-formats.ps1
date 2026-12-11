@@ -173,6 +173,25 @@ $script:AlPos       = $null     # guide : position courante du stepper en crans 
 $script:AlLastMove  = 0         # guide : dernier deplacement declare (+1 / -1 / 0)
 $script:AlPosScores = @{}       # guide : position -> meilleur score moyen mesure a cette position
 $script:AlignRef    = $null     # reference memorisee (meme structure)
+# 12.14 : assistant d alignement du lecteur (196, 532). Cylindre lu d une piste : au moins AlignIdMin en-tetes de secteurs
+# d accord, et AlignIdShare des en-tetes de la piste. Controle du capteur de piste 0 : la tete part du cylindre
+# AlignHomeDepart, gw reset, lecture des cylindres AlignHomeCyls (tete 0). Test de repetabilite : AlignRepeatN retours,
+# departs successifs AlignRepeatDeparts. Controle final : cylindres AlignFinalCyls, deux tetes. Pause entre deux cycles
+# en continu : AlignPauseDef s par defaut, AlignPauseMax au plus (rien n est enregistre dans la configuration)
+$script:AlignIdMin = 3; $script:AlignIdShare = 0.6
+$script:AlignHomeDepart = 6; $script:AlignHomeCyls = @(0, 1, 2, 3)
+$script:AlignRepeatN = 10; $script:AlignRepeatDeparts = @(2, 5, 10, 20, 40, 79, 1, 3, 60, 30)
+$script:AlignFinalCyls = @(0, 1, 2, 39, 40, 41, 78, 79)
+$script:AlignPauseDef = 2; $script:AlignPauseMax = 30
+# Relecture 12.14 : signal de piste 0 encore actif a AlignTrk0Far cylindres ou plus de la position prise pour la piste 0
+# (Get-AlignFaultVerdict, 196) : capteur declenche bien trop tot ; en dessous, le sens de la correction n est pas connu
+$script:AlignTrk0Far = 5
+# Etat de l assistant : Run (controle en cours), Mode (home, repeat, final), Pass (retour du test de repetabilite), Loop
+# (en continu), Plan, Cmds et Step (commandes gw du cycle, prochaine a lancer), Fault (echec de gw du cycle), Passes
+# (retours faits), Cycles (compteur), Wait et NextAt (etape en attente et heure du cycle suivant, pause du mode continu),
+# Scp (fichier lu), StepNo (etape affichee), Res (dernier resultat par etape), Shown (resultat affiche)
+$script:AlAssist = @{ Run = $false; Mode = ''; Pass = 0; Loop = $false; Plan = $null; Cmds = @(); Step = 0; Fault = $null; Passes = @(); Cycles = 0
+                      Wait = $null; NextAt = $null; Scp = ''; StepNo = 1; Res = @{}; Shown = $null }
 # 12.8 (lot 3) : etat unique de l affichage de l onglet Qualite (Set-QualityPending, Set-QualityResult, Set-QualityStale,
 # Reset-QualityView ; module 195) : empty | run | result | stale ; contenu de la carte calcule (QualCard) ; ressources GDI+
 # en cache (pinceaux, stylos, polices, formats, pictogrammes), liberees a la fermeture ; icones d etat de l onglet Ecriture

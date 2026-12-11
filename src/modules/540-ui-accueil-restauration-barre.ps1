@@ -355,11 +355,12 @@ $lstSetCat.SelectedIndex = 1
 # expert pour montrer l une d elles
 # 12.12 rc9 : page « Ecrire » ($tabWr, 522) apres la Bibliotheque, pour tous
 $tabWr.Tag = $tabW.Tag
-$script:AllTabs = @($tabH, $tabRs, $tabL, $tabWr, $tabW, $tabR, $tabCv, $tabCmp, $tabAl, $tabT, $tabD, $tabC, $tabDk, $tabDr, $tabSet)
-$script:NoviceTabs = @($tabH, $tabRs, $tabL, $tabWr, $tabW, $tabR, $tabCv, $tabCmp, $tabAl, $tabT, $tabDk, $tabDr, $tabSet)
+# 12.14 : page « Assistant d alignement » ($tabAlign, 532), pour tous, dans la rubrique « Lecteurs »
+$script:AllTabs = @($tabH, $tabRs, $tabL, $tabWr, $tabW, $tabR, $tabCv, $tabCmp, $tabAl, $tabT, $tabD, $tabC, $tabDk, $tabDr, $tabSet, $tabAlign)
+$script:NoviceTabs = @($tabH, $tabRs, $tabL, $tabWr, $tabW, $tabR, $tabCv, $tabCmp, $tabAl, $tabT, $tabDk, $tabDr, $tabSet, $tabAlign)
 # Rubriques du rail : pages de chacune, la premiere etant sa page d entree (Get-NavKey, Show-NavPage, 100)
 $script:NavPages = [ordered]@{
-    Home = @($tabH); Lib = @($tabL, $tabWr, $tabW); Disk = @($tabDk, $tabR, $tabRs, $tabAl, $tabCmp, $tabCv); Drives = @($tabDr, $tabT, $tabC)
+    Home = @($tabH); Lib = @($tabL, $tabWr, $tabW); Disk = @($tabDk, $tabR, $tabRs, $tabAl, $tabCmp, $tabCv); Drives = @($tabDr, $tabT, $tabC, $tabAlign)
     Set = @($tabSet, $tabD)
 }
 $chkExpert.Add_CheckedChanged({ Update-TabSet })
