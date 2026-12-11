@@ -469,6 +469,15 @@ function Start-ImageWrite([switch]$NoWarmup) {
     }
     foreach ($wl in @($wf.Lines)) { Append-Log $wl }
     if ($xp) { Append-Log $xp.Line; if ($wf.Hint) { Append-Log $wf.Hint } }
+    # 12.14 : precompensation adaptee a la longueur de chaque piste d une image IPF (Get-TrackLenWrite, 142 ; reglage
+    # trackLenFix de la page « Parametres ») : appliquee en dernier aux profils des tetes physiques, apres le facteur de
+    # la disquette, la courbe pour le lecteur cible et son recalage ; une ligne de journal, avant la premiere passe
+    # d ecriture. Les reecritures du controle et des zones partent de ces profils (Rep.Base, Rep.HeadPrecomp, 170).
+    # Hors champ ou reglage decoche : $tl $null, profils inchanges. Une erreur n arrete jamais l ecriture
+    $tl = $null
+    try { $tl = Get-TrackLenWrite ([string]$txtWFile.Text) ([string]$cmbWFmt.Text) ([bool]$slow) $userTs $heads $pc0 $pc1 $tw $tgtDrive $wf $xp $ie }
+    catch { $tl = $null; Append-Log ((T 'Précompensation selon la longueur des pistes non appliquée : {0}') -f "$($_.Exception.Message)") }
+    if ($tl) { $pc0 = $tl.P0; $pc1 = $tl.P1; if ($tl.Line) { Append-Log $tl.Line } }
     # 12.8 (FIX1C, constat 3, G1) : controle impose aussi quand un profil ecrit est la courbe adaptee d une calibration
     # rapide (bouton Calibrer au test rapide, puis ECRIRE sans nouvelle mesure), meme case decochee. 12.11 (L10) : controle
     # decide par Get-WriteCheckPlan (Post, ByCurve, Blocker), dont la ligne « Ce qui va se passer » tire aussi son segment.
@@ -533,7 +542,13 @@ function Start-ImageWrite([switch]$NoWarmup) {
     # l ecriture precedente pour la meme paire retiree des le lancement (Set-TargetWritePending, 172)
     $script:TargetWritePending = $null
     if ($tgtDrive -and $xp) {
-        try { Set-TargetWritePending (New-TargetWriteMemory $tw $wf $xp $xp.Recal ([bool]$slow) $userTs ([string]$txtWFile.Text) $heads ([bool]($post -and -not $blocker)) (@($eraseKeys | Where-Object { $_ }).Count)) }
+        try {
+            # 12.14 : pistes dont la precompensation a ete adaptee a leur longueur (Mix) gardees avec la memoire, et courbe
+            # de chaque tete telle qu elle est ecrite (profils adaptes : $headPc en ecriture lente, $pc0 en ecriture rapide)
+            $twm = New-TargetWriteMemory $tw $wf $xp $xp.Recal ([bool]$slow) $userTs ([string]$txtWFile.Text) $heads ([bool]($post -and -not $blocker)) (@($eraseKeys | Where-Object { $_ }).Count) $(if ($tl) { $tl.Mix } else { $null })
+            if ($tl -and $tl.Plan -and $tl.Plan.On) { foreach ($lk in @($twm.H.Keys)) { $ws = if ($slow) { $headPc[[int]$lk] } else { $pc0 }; if ($ws) { $twm.H[$lk].W = [string]$ws } } }
+            Set-TargetWritePending $twm
+        }
         catch { $script:TargetWritePending = $null; Append-Log ((T 'Écriture pour le lecteur cible {0} non gardée en mémoire : {1}') -f "$tgtDrive", "$($_.Exception.Message)") }
     }
     # 12.11 (L11) : barre de l onglet pendant l ecriture et son controle (Start-WriteProgress, 160) : plan des commandes de
@@ -558,6 +573,9 @@ function Start-ImageWrite([switch]$NoWarmup) {
         # pas connue, rien n est memorise et le controle juge l asymetrie mesuree, comme avant
         if ($tgtDrive -and $xp) {
             $script:Rep.AsymExcess = Get-WriteHeadSpecs $userTs $xp.T[0].Excess $xp.T[1].Excess
+            # 12.14 : pistes dont la precompensation a ete adaptee a leur longueur : exces calcule avec la valeur ecrite et
+            # le besoin de leur longueur, lu avant Rep.AsymExcess (Get-RepAsymExcess, 170 ; Get-TrackLenAsymExcess, 142)
+            if ($tl -and $tl.Asym -and $tl.Asym.Count -gt 0) { $script:Rep.AsymMix = $tl.Asym }
             # 12.11 rc7 (R16) : gain de l asymetrie attendue par tete relue (hswap compris, comme l exces) : 2 x pente de
             # l asymetrie relue de la mesure dont le facteur est applique ($wf.SRel, Get-WriteFactorPlan), sinon le repli
             # (Get-AsymExpGain, 190) ; une ligne de journal. Correction par zones decidee par Get-WriteZonePlan (Rep.ZoneFix,

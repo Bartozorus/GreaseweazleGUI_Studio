@@ -948,12 +948,23 @@ function Get-TargetMeasureWarn($plan, $s, $tracks) {
     # SAINES ou le lecteur qui mesure compte des erreurs (Ooc > 0 : ni la zone de l index ni les intervalles
     # reproductibles, comme l etat de la piste). @{ Warn ; Text (suite de l etat du support, '' sinon) ; Keys (pistes saines
     # en erreur) }
+    # 12.14 : les pistes saines en erreur ne comptent plus les pistes que la mesure ne juge pas : pistes protegees contre
+    # la copie de l image IPF de la derniere ecriture gardee en memoire pour le lecteur qui mesure (Get-TargetWriteProt,
+    # 172 : les lignes « NON JUGÉE » du tableau, Invoke-AlignAnalysis) et pistes de cette ecriture dont la
+    # precompensation a ete adaptee a leur longueur (Mix, Get-TargetWriteMix, 172)
     $r = @{ Warn = $false; Text = ''; Keys = @() }
     if (-not $plan -or -not $plan.On) { return $r }
     $tgt = [string]$plan.Tgt
     $parts = @()
+    $skip = @{}
+    try {
+        $wp = Get-TargetWriteProt ([string]$plan.Src) $tracks
+        if ($wp -and $wp.Prot) { foreach ($k in @($wp.Prot.Keys)) { $skip[[string]$k] = $true } }
+        $wx = Get-TargetWriteMix ([string]$plan.Src) $tracks
+        if ($wx) { foreach ($k in @($wx.Keys)) { $skip[[string]$k] = $true } }
+    } catch { $skip = @{} }
     if ($s -and [int]$s.NExp -gt 0 -and [string]$s.Judge -ceq 'off') { $parts += (T " ; pour le lecteur cible {0} : asymétrie éloignée de l'attendu sur une disquette dont le facteur n'a pas été mesuré, sa lecture par le lecteur {0} n'est pas assurée  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas") -f $tgt }
-    $ek = @(foreach ($k in @($tracks.Keys)) { $m = $tracks[$k]; if ($m -and -not $m.Bad -and -not $m.Weak -and [int]$m.Level -eq 0 -and [double]$m.Ooc -gt 0) { [string]$k } })
+    $ek = @(foreach ($k in @($tracks.Keys)) { $m = $tracks[$k]; if ($m -and -not $skip.ContainsKey([string]$k) -and -not $m.Bad -and -not $m.Weak -and [int]$m.Level -eq 0 -and [double]$m.Ooc -gt 0) { [string]$k } })
     if ($ek.Count -gt 0) {
         # Sort-TrackKeys rend deja un tableau protege : pas de @() autour
         $sk = Sort-TrackKeys $ek
@@ -1180,7 +1191,9 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
     if ($deltaLvl -ge 0) { $it.SubItems[7].BackColor = $script:AlColors[$deltaLvl]; $it.SubItems[7].ForeColor = $script:AlFg[$deltaLvl] }
     # 12.11 rc4 (R10) : piste a asymetrie attendue (Set-TrackAsymExpected) : la couleur juge l ecart a l attendu (AsymDev),
     # la case garde la valeur mesuree
-    $lvAs  = Get-AlLevel 'asym' $(if ($null -ne $m.AsymDev) { $m.AsymDev } else { $m.Asym });  $it.SubItems[8].BackColor = $script:AlColors[$lvAs];   $it.SubItems[8].ForeColor = $script:AlFg[$lvAs]
+    # 12.14 : piste protegee d un IPF (-Prot), non jugee : la case « Asym. » garde le fond et la couleur de texte par
+    # defaut de la liste (ses intervalles voulus ne disent rien de l ecriture) ; les autres cases gardent leur niveau
+    if (-not $Prot) { $lvAs  = Get-AlLevel 'asym' $(if ($null -ne $m.AsymDev) { $m.AsymDev } else { $m.Asym });  $it.SubItems[8].BackColor = $script:AlColors[$lvAs];   $it.SubItems[8].ForeColor = $script:AlFg[$lvAs] }
     # 12.8 (lot 3b, D15) : icone d etat (colonne Etat) et icone de score (colonne Score), 16 px, dessinees par DrawSubItem
     $it.Tag = @{ State = $(if ($nj) { 'hq' } else { "h$hl" }); Score = "q$lvSc"; M = $m }   # 12.10 : M, metriques de la piste (export du tableau)
     return $it

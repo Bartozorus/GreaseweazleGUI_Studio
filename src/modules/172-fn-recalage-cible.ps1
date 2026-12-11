@@ -350,7 +350,7 @@ function Get-TargetRecalPlan($tw, $wf, $xc, [bool]$slow) {
     return $r
 }
 
-function New-TargetWriteMemory($tw, $wf, $xp, $rc, [bool]$slow, [string]$userTs, [string]$img, $heads, [bool]$check, [int]$planTracks) {
+function New-TargetWriteMemory($tw, $wf, $xp, $rc, [bool]$slow, [string]$userTs, [string]$img, $heads, [bool]$check, [int]$planTracks, $mix = $null) {
     # Memoire d une ecriture pour un lecteur cible, posee au lancement (Start-ImageWrite, 140 : $script:TargetWritePending)
     # et gardee a la fin de l ecriture (Complete-TargetWriteMemory) : identifiant, lecteurs, famille, image, ecriture lente
     # ou rapide, tetes logiques ecrites, controle prevu ; par tete logique ecrite (H, cle '0' ou '1') : tete physique qui
@@ -383,9 +383,14 @@ function New-TargetWriteMemory($tw, $wf, $xp, $rc, [bool]$slow, [string]$userTs,
     # et la relecture ne les compte pas (Get-TargetRecalReadback) ; aucune hors IPF
     $prot = [string[]]@()
     try { $pkm = Get-IpfProtectedKeys $img; if ($pkm.Count -gt 0) { $pks = Sort-TrackKeys @($pkm.Keys | ForEach-Object { [string]$_ }); $prot = [string[]]@($pks) } } catch { $prot = [string[]]@() }
+    # 12.14 : pistes dont la precompensation a ete adaptee a leur longueur ($mix : cles 'c.h', Get-TrackLenPlan, 142),
+    # triees, gardees avec la memoire (Mix) : elles ne portent pas la courbe de la famille de l image, la relecture par le
+    # lecteur cible ne les compte pas dans l estimation du recalage (Get-TargetRecalReadback) ; aucune sans elles
+    $mx = [string[]]@()
+    try { $mkl = @(@($mix) | Where-Object { $_ } | ForEach-Object { [string]$_ }); if ($mkl.Count -gt 0) { $mks = Sort-TrackKeys $mkl; $mx = [string[]]@($mks) } } catch { $mx = [string[]]@() }
     $now = Get-Date
     return @{ Id = 'W' + $now.ToString('yyyyMMddHHmmss', [System.Globalization.CultureInfo]::InvariantCulture); Src = [string]$tw.Src; Tgt = [string]$tw.Tgt
-              Fam = [string]$tw.Fam; Image = [System.IO.Path]::GetFileName($img); Prot = $prot; Slow = $slow; Heads = [int[]]@($hs.Keys | ForEach-Object { [int]$_ } | Sort-Object)
+              Fam = [string]$tw.Fam; Image = [System.IO.Path]::GetFileName($img); Prot = $prot; Mix = $mx; Slow = $slow; Heads = [int[]]@($hs.Keys | ForEach-Object { [int]$_ } | Sort-Object)
               Check = $check; Written = @{}; PlanTracks = $planTracks; ImgPath = $img; How = $how; Tracks = 0; H = $hs; Verdict = ''; Calc = [string]$script:CalibCalc; Rule = [string]$script:TargetRule; Date = ''; At = '' }
 }
 
@@ -547,6 +552,23 @@ function Get-TargetWriteProt([string]$drive, $tracks) {
     return @{ Prot = $ks; Image = [string]$mem.Image; Date = [string]$mem.Date }
 }
 
+function Get-TargetWriteMix([string]$drive, $tracks) {
+    # 12.14 : pistes dont la precompensation a ete adaptee a leur longueur (Mix, New-TargetWriteMemory) dans la derniere
+    # ecriture gardee en memoire pour le lecteur cible $drive, presentes dans la mesure $tracks (cle 'cylindre.tete' ->
+    # metriques) : @{ 'c.h' = $true }, aux conditions de Get-TargetWriteProt (autant de pistes que l ecriture, meme
+    # famille) ; table vide sinon. Pour l avis d une mesure jugee pour le lecteur cible (Get-TargetMeasureWarn, 190)
+    $ks = @{}
+    if (-not $tracks) { return $ks }
+    $wm = Get-TargetWriteMemoryFor $drive
+    if (-not $wm -or -not $wm.Mem) { return $ks }
+    $mem = $wm.Mem
+    $mk = @(@($mem.Mix) | Where-Object { $_ } | ForEach-Object { [string]$_ })
+    if ($mk.Count -eq 0 -or @($tracks.Keys).Count -ne [int]$mem.Tracks) { return $ks }
+    if ([string](Get-TargetReadFamily $tracks).Fam -ne [string]$mem.Fam) { return $ks }
+    foreach ($k in $mk) { if ($tracks.ContainsKey($k)) { $ks[$k] = $true } }
+    return $ks
+}
+
 function Get-TargetReadFamily($tracks) {
     # Famille d une relecture d apres la cellule mediane de ses pistes lisibles : sous 1 500 ns, haute densite ; sous
     # PrecompThresholdNs, long track ; sinon standard. Rend @{ Fam ; Cell }
@@ -651,6 +673,10 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
     # 12.13 (version finale) : pistes protegees contre la copie de l image IPF ecrite (Prot, New-TargetWriteMemory) : ni
     # dans le refus de la relecture ni dans l estimation (leurs intervalles voulus ne disent rien de l ecriture)
     $pt = @{}; foreach ($pk in @($mem.Prot)) { if ($pk) { $pt[[string]$pk] = $true } }
+    # 12.14 : pistes dont la precompensation a ete adaptee a leur longueur (Mix, New-TargetWriteMemory) : hors de
+    # l estimation seulement (elles ne portent pas la courbe croisee de la famille de l image) ; leur etat compte
+    # toujours pour « SUPPORT SAIN »
+    $mxk = @{}; foreach ($pk in @($mem.Mix)) { if ($pk) { $mxk[[string]$pk] = $true } }
     $bad = @($keys | Where-Object { $m = $tracks[$_]; -not $pt.ContainsKey([string]$_) -and (-not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak) })
     if ($health -ne 0 -or $bad.Count -gt 0) {
         $bl = if ($bad.Count -gt 0) { Format-TrackList (Sort-TrackKeys $bad) } else { '-' }
@@ -680,7 +706,7 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
             $pp = @($k -split '\.')
             if ($pp.Count -ne 2 -or [int]$pp[1] -ne $lh) { continue }
             $c = [int]$pp[0]; $m = $tracks[$k]
-            if ($pt.ContainsKey($k) -or -not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak -or [double]$m.Ooc -ne 0 -or $zs.ContainsKey($c)) { continue }
+            if ($pt.ContainsKey($k) -or $mxk.ContainsKey($k) -or -not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak -or [double]$m.Ooc -ne 0 -or $zs.ContainsKey($c)) { continue }
             $d3 = [double]$m.R3 - 1.5; $d4 = [double]$m.R4 - 2.0; $cell = [double]$m.Cell
             if ([double]::IsNaN($d3) -or [double]::IsNaN($d4) -or -not ($cell -gt 0)) { continue }
             $es.Add(($d3 + $d4) * $cell / $o.G)
@@ -774,7 +800,57 @@ function Get-TargetRecalHeadText($mem, $o, $u, [string]$tgt) {
     $eff = if ($dl -eq 0) { (T 'courbe écrite pour le lecteur {0} inchangée par rapport à cette écriture') -f $tgt }
            elseif ($pc.Count -gt 0) { (T 'courbe écrite pour le lecteur {0} : {1} ns par rapport à cette écriture ({2} % à {3} % selon le cylindre)').Replace(' %', $nb + '%').Replace(' ns', $nb + 'ns') -f $tgt, $dlt, (Format-UiNum ([double]($pc | Measure-Object -Minimum).Minimum) '+0;-0;0').Replace('-', $mn), (Format-UiNum ([double]($pc | Measure-Object -Maximum).Maximum) '+0;-0;0').Replace('-', $mn) }
            else { (T 'courbe écrite pour le lecteur {0} : {1} ns par rapport à cette écriture').Replace(' ns', $nb + 'ns') -f $tgt, $dlt }
-    return ((T 'Tête {0} : {1} pistes retenues, écart médian {2} ns ({3}) ; recalage {4} ns, au lieu de {5} ; {6}.') -f "$lk", "$($o.N)", (Format-UiNum $med $sg), $sens, (Format-UiNum ([double]$u.New.Ns) $sg), $oldTxt, $eff)
+    $line = ((T 'Tête {0} : {1} pistes retenues, écart médian {2} ns ({3}) ; recalage {4} ns, au lieu de {5} ; {6}.') -f "$lk", "$($o.N)", (Format-UiNum $med $sg), $sens, (Format-UiNum ([double]$u.New.Ns) $sg), $oldTxt, $eff)
+    # 12.14 : recalage calcule au plafond (Get-TargetRecalStep) : dit a la suite de la ligne de la tete, avec le conseil
+    if ((Get-TargetRecalStep $u).Cap) { $line += ' ' + ((T "Recalage au plafond de ± {0} ns : l'écart entre la courbe croisée et le besoin du lecteur {1} dépasse ce qu'un recalage corrige ; refaites la calibration croisée ({2}).") -f (Format-UiNum ([double]$script:TargetRecalCapNs) '0'), $tgt, (Get-CalibFamilyName ([string]$mem.Fam))) }
+    return $line
+}
+
+function Get-TargetRecalStep($u) {
+    # 12.14 : pas du recalage d une tete apres une relecture admise ($u : element de Get-TargetRecalUpdate). @{ Old :
+    # recalage en vigueur arrondi au ns, celui qui s ajoute a la courbe ecrite (0 sans entree, ou entree remise a zero :
+    # autre courbe croisee, autre calcul) ; New : recalage arrondi au ns apres cette relecture ; Step : |New - Old| ;
+    # Cap : le recalage calcule atteint le plafond +/- TargetRecalCapNs (Get-TargetRecalNs l y borne) }
+    $old = 0; $new = 0; $cap = $false
+    if ($u -and $u.Old -and -not $u.Reset) { $old = [int][math]::Round([double]$u.Old.Ns) }
+    if ($u -and $u.New) {
+        $new = [int][math]::Round([double]$u.New.Ns)
+        $cap = ([double]$script:TargetRecalCapNs -gt 0 -and [math]::Abs([double]$u.New.Ns) -ge [double]$script:TargetRecalCapNs)
+    }
+    return @{ Old = $old; New = $new; Step = [int][math]::Abs($new - $old); Cap = [bool]$cap }
+}
+
+function Test-TargetRecalWorth($updates) {
+    # 12.14 : une relecture admise vaut-elle d etre proposee ($updates : Get-TargetRecalUpdate) ? Vrai quand le recalage
+    # arrondi au ns d une tete retenue au moins change d au moins TargetRecalMinStepNs (Get-TargetRecalStep) ; faux quand
+    # toutes les tetes changent de moins (fenetre non proposee, rien d enregistre : Invoke-TargetRecalOffer), ou sans tete
+    $min = [int]$script:TargetRecalMinStepNs
+    foreach ($u in $updates) { if ($u -and [int](Get-TargetRecalStep $u).Step -ge $min) { return $true } }
+    return $false
+}
+
+function Get-TargetRecalCapText([string]$src, [string]$tgt, [string]$fam, $updates) {
+    # 12.14 : suite d une ligne de journal quand le recalage calcule d une tete atteint le plafond (Get-TargetRecalStep) :
+    # tetes physiques au plafond et conseil de refaire la calibration croisee ; '' sinon
+    $hs = @(foreach ($u in $updates) { if ($u -and (Get-TargetRecalStep $u).Cap) { "$([int]$u.Phys)" } })
+    if ($hs.Count -eq 0) { return '' }
+    return ' ' + ((T "Tête {0} : recalage au plafond de ± {1} ns, l'écart dépasse ce qu'un recalage corrige : refaites la calibration croisée {2} → {3} ({4}).") -f ($hs -join ', '), (Format-UiNum ([double]$script:TargetRecalCapNs) '0'), $src, $tgt, (Get-CalibFamilyName $fam))
+}
+
+function Get-TargetRecalSmallText([string]$src, [string]$tgt, $mem, $ev, $updates) {
+    # 12.14 : ligne de journal d une relecture admise qui n est pas proposee (Test-TargetRecalWorth faux) : par tete
+    # retenue (tete physique, comme la ligne d un recalage enregistre), ecart median relu, recalage en vigueur et recalage
+    # que donnerait cette relecture ; la raison ; tete au plafond dite a la suite (Get-TargetRecalCapText)
+    $sg = '+0.0;-0.0;0.0'
+    $it = @(foreach ($u in $updates) {
+        if (-not $u) { continue }
+        $o = $ev.Heads["$($u.Head)"]
+        $md = if ($o -and $null -ne $o.Med) { [double]$o.Med } else { 0.0 }
+        if ($u.Old -and -not $u.Reset) { (T 'tête {0} : écart relu {1} ns, recalage en vigueur {2} ns, {3} ns avec cette relecture') -f "$($u.Phys)", (Format-UiNum $md $sg), (Format-UiNum ([double]$u.Old.Ns) $sg), (Format-UiNum ([double]$u.New.Ns) $sg) }
+        else { (T 'tête {0} : écart relu {1} ns, aucun recalage en vigueur, {2} ns avec cette relecture') -f "$($u.Phys)", (Format-UiNum $md $sg), (Format-UiNum ([double]$u.New.Ns) $sg) }
+    })
+    $line = (T "Recalage de la courbe croisée {0} → {1} sur cette relecture non proposé : variation inférieure à {2} ns une fois le recalage arrondi au ns ({3}) ; rien n'est enregistré.") -f $src, $tgt, "$([int]$script:TargetRecalMinStepNs)", ($it -join (T ' ; '))
+    return ($line + (Get-TargetRecalCapText $src $tgt ([string]$mem.Fam) $updates))
 }
 
 function Invoke-TargetRecalOffer($res, $tracks) {
@@ -787,7 +863,10 @@ function Invoke-TargetRecalOffer($res, $tracks) {
     # montre le recalage calcule par tete (Get-TargetRecalHeadText) ; confirmee : entrees du magasin remplacees
     # (Get-TargetRecalUpdate), une ligne de journal, configuration enregistree. Pendant une mesure continue : rien
     # d evalue, une ligne a la premiere passe. Sans memoire pour ce lecteur : rien (une mesure ordinaire ne dit rien).
-    # Rend 'none', 'loop', 'refused', 'declined' ou 'stored'
+    # 12.14 : relecture admise qui ne changerait le recalage arrondi au ns d aucune tete retenue d au moins
+    # TargetRecalMinStepNs (Test-TargetRecalWorth) : fenetre non proposee, rien d enregistre, une ligne de journal
+    # (Get-TargetRecalSmallText) ; tete au plafond : dit dans la fenetre et au journal (Get-TargetRecalCapText).
+    # Rend 'none', 'loop', 'refused', 'small' (12.14), 'declined' ou 'stored'
     if (-not $res -or [string]$res.Kind -ne 'measure') { return 'none' }
     $drv = if ($res.Ctx -and $res.Ctx.Drive) { [string]$res.Ctx.Drive } else { [string]$cmbDrive.Text }
     $wm = Get-TargetWriteMemoryFor $drv
@@ -818,6 +897,7 @@ function Invoke-TargetRecalOffer($res, $tracks) {
     }
     if ($hw.Count -gt 0) { Append-Log ((T 'Recalage de la courbe croisée {0} → {1} : {2}.') -f $src, $tgt, ($hw -join (T ' ; '))) }
     $up = Get-TargetRecalUpdate $src $tgt $mem $ev (Get-Date)
+    if (-not (Test-TargetRecalWorth $up)) { Append-Log (Get-TargetRecalSmallText $src $tgt $mem $ev $up); return 'small' }
     $lines = @(foreach ($u in $up) { Get-TargetRecalHeadText $mem $ev.Heads["$($u.Head)"] $u $tgt })
     $lines += @($hw)
     # rc8 (rendu) : g des deux tetes separes par T(' ; ') comme les listes de Format-WritePlan (145) : « ; » en anglais
@@ -828,7 +908,7 @@ function Invoke-TargetRecalOffer($res, $tracks) {
     if ($null -eq $script:TargetRecal) { $script:TargetRecal = @{} }
     $sg = '+0.0;-0.0;0.0'
     $it = @(foreach ($u in $up) { $script:TargetRecal[[string]$u.Key] = $u.New; (T 'tête {0} {1} ns') -f "$($u.Phys)", (Format-UiNum ([double]$u.New.Ns) $sg) })
-    Append-Log ((T "Courbe croisée {0} → {1} recalée sur la relecture de l'écriture du {2} : {3} ; ajouté aux prochaines écritures pour le lecteur {1} (courbe croisée inchangée).") -f $src, $tgt, "$($mem.Date)", ($it -join (T ' ; ')))
+    Append-Log (((T "Courbe croisée {0} → {1} recalée sur la relecture de l'écriture du {2} : {3} ; ajouté aux prochaines écritures pour le lecteur {1} (courbe croisée inchangée).") -f $src, $tgt, "$($mem.Date)", ($it -join (T ' ; '))) + (Get-TargetRecalCapText $src $tgt ([string]$mem.Fam) $up))
     [void](Save-Config)
     return 'stored'
 }
@@ -993,7 +1073,8 @@ function Export-LastTargetWrites {
                                           k = [double]$h.K; kSrc = [string]$h.KSrc; kMeasured = [bool]$h.KMeasured; kLearn = $(if ($null -ne $h.KLearn) { [bool]$h.KLearn } else { $null })
                                           zones = @(@($h.Zones) | ForEach-Object { [int]$_ }) }
         }
-        $o[[string]$k] = [ordered]@{ id = [string]$m.Id; date = [string]$m.Date; at = [string]$m.At; image = [string]$m.Image; prot = @(@($m.Prot) | Where-Object { $_ } | ForEach-Object { [string]$_ }); fam = [string]$m.Fam; slow = [bool]$m.Slow
+        # 12.14 : mix, pistes dont la precompensation a ete adaptee a leur longueur (Mix), comme prot
+        $o[[string]$k] = [ordered]@{ id = [string]$m.Id; date = [string]$m.Date; at = [string]$m.At; image = [string]$m.Image; prot = @(@($m.Prot) | Where-Object { $_ } | ForEach-Object { [string]$_ }); mix = @(@($m.Mix) | Where-Object { $_ } | ForEach-Object { [string]$_ }); fam = [string]$m.Fam; slow = [bool]$m.Slow
                                      tracks = [int]$m.Tracks; heads = @(@($m.Heads) | ForEach-Object { [int]$_ }); verdict = [string]$m.Verdict; calc = [string]$m.Calc; rule = $(if ($m.OldRule -eq $true) { '' } else { [string]$script:TargetRule }); h = $hs }
     }
     return $o
@@ -1023,6 +1104,7 @@ function Import-LastTargetWrites($o, [switch]$Legacy) {
             if ($hs.Count -eq 0) { $bad++; continue }
             $script:LastTargetWrites[$k] = @{ Id = [string]$v.id; Date = [string]$v.date; At = [string]$v.at; Image = [string]$v.image; Fam = [string]$v.fam; Slow = ($v.slow -eq $true)
                                               Prot = [string[]]@(@($v.prot) | Where-Object { $null -ne $_ -and [string]$_ -match '^\d+\.[01]$' } | ForEach-Object { [string]$_ })
+                                              Mix = [string[]]@(@($v.mix) | Where-Object { $null -ne $_ -and [string]$_ -match '^\d+\.[01]$' } | ForEach-Object { [string]$_ })
                                               Tracks = [int]$v.tracks; Heads = [int[]]@(@($v.heads) | Where-Object { $null -ne $_ } | ForEach-Object { [int]$_ }); Verdict = [string]$v.verdict; Calc = [string]$v.calc; H = $hs
                                               Rule = [string]$v.rule; OldRule = [bool]($Legacy -or [string]$v.rule -cne [string]$script:TargetRule) }
             $n++

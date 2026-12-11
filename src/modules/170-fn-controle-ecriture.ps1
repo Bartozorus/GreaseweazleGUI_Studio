@@ -934,6 +934,10 @@ function Get-RepAsymExcess($rep, [string]$k) {
     # cylindre de courbe ecrite - courbe que le lecteur qui ecrit aurait ecrite pour lui-meme sur cette disquette). Cylindre
     # au-dela du tableau : derniere valeur (les profils y sont constants) ; $null sans cette memoire pour la piste
     if (-not $rep -or -not $rep.AsymExcess) { return $null }
+    # 12.14 : piste dont la precompensation a ete adaptee a sa longueur (Rep.AsymMix, pose par Start-ImageWrite, 140 :
+    # Get-TrackLenAsymExcess, 142) : exces calcule avec la valeur ecrite et le besoin de sa longueur ; $null : aucune
+    # asymetrie attendue pour elle (pas de courbe propre de l autre famille). Les autres pistes : calcul inchange
+    if ($rep.AsymMix -and $rep.AsymMix.ContainsKey($k)) { $mv = $rep.AsymMix[$k]; if ($null -eq $mv) { return $null }; return [double]$mv }
     $p = @($k -split '\.')
     if ($p.Count -ne 2) { return $null }
     $ex = $rep.AsymExcess[[int]$p[1]]

@@ -15,6 +15,9 @@ $Wt = Get-TestRoot $Wt
 # Cas : C1 a C5 (temoins de la RC6 et du profil Auto) ; C6 profils forces sans lecteur cible (B1) ; C7 haute densite non
 # calibrable en Auto (B1) ; C8 matrice hors profil Manuel ; C9 profil Manuel (m3) ; P1 a P3 case --precomp (m3) ; T1 cles
 # i18n de l infobulle (m5) ; D1 CHANGELOG (B1, m1, m3) ; D2 wiki (B1, m3, m4).
+# 12.14 : L1 a L3, precompensation adaptee a la longueur de chaque piste d un IPF (Get-TrackLenWrite, 142) par la vraie
+# Start-ImageWrite : --precomp transmis a gw en ecriture lente, avec hswap et en ecriture rapide, ligne de journal ;
+# reglage decoche ou absent, IPF aux pistes de meme longueur, image ADF : profils inchanges.
 # Sur 2c1eb08 (ancienne source), C6, C7, C8, P1, P2, T1, D1 et D2 sont NON. Aucun gw, aucune fenetre, aucun Add-Type,
 # aucune evaluation de texte.
 $ErrorActionPreference = 'Stop'
@@ -64,6 +67,9 @@ $code += "`r`n`r`n" + (@(@('Get-TargetDFields', 'Get-TargetTransferPlan', 'Get-T
 # (Get-TargetRecalK, Test-TargetRecalUp), lus par Get-TargetRecalPlan et New-TargetWriteMemory
 $code += "`r`n`r`n" + (@(@('Get-TargetRecalPlan', 'Get-TargetRecalEntry', 'Get-TargetRecalKey', 'Get-TargetRecalK', 'Test-TargetRecalUp', 'Test-ManualPrecomp', 'New-TargetWriteMemory', 'Test-TargetRecalKMeasured', 'Test-TargetRecalKLearn', 'Set-TargetWritePending') | Where-Object { $all.ContainsKey($_) } | ForEach-Object { $all[$_] }) -join "`r`n`r`n")
 $code += "`r`n`r`n" + [regex]::Match([System.IO.File]::ReadAllText((Join-Path $m '040-etat-formats.ps1'), [System.Text.Encoding]::UTF8), '(?m)^\$script:XferMinNs = \d+').Value
+# 12.14 : precompensation selon la longueur de chaque piste d un IPF, appelee par Start-ImageWrite (142, 274, 150),
+# chargee quand la source l a ; reglage trackLenFix absent de la table d ici : sans effet hors des cas L
+$code += "`r`n`r`n" + (@(@('Get-TrackLenOther', 'Test-TrackLenSpec', 'Get-TrackLenCurve', 'Get-TrackLenFamilyBits', 'Get-TrackLenShare', 'Get-TrackLenValue', 'Get-TrackLenPlan', 'Get-TrackLenAsymExcess', 'Get-TrackLenLogText', 'Get-TrackLenWrite', 'Get-IpfTrackBits', 'Get-IpfTrackInfo', 'Get-TSpecSelection', 'Test-TSpecKey', 'Get-TrackKeyOrder', 'Sort-TrackKeys', 'Format-TrackList') | Where-Object { $all.ContainsKey($_) } | ForEach-Object { $all[$_] }) -join "`r`n`r`n")
 $gen = Join-Path $here 'gen-1210-rc6fix1-d.ps1'
 [System.IO.File]::WriteAllText($gen, $code, (New-Object System.Text.UTF8Encoding($true)))
 . $gen
@@ -320,6 +326,80 @@ Chk 'P2' ($p2.Count -eq 0) "m3 : case decochee avant le calcul du profil (image 
 Set-Curves; $script:TargetDrives = @{}; $chkWSlow.Checked = $false; $txtWFile.Text = ''; $cmbWFmt.Text = '(auto)'; $cmbWProfile.SelectedIndex = 0
 $chkWPrecomp.Checked = $false; Update-CurveButton ''; $p3en = [bool]$btnWCurve.Enabled; $p3c = Get-Click; $chkWPrecomp.Checked = $true
 Chk 'P3' ($p3en -and $p3c -eq $SP.std) "temoin : sans image, case --precomp decochee : bouton actif sur la courbe standard du lecteur, comme avant (bouton $p3en, clic [$p3c])"
+
+# ================================================================ L. 12.14 : precompensation selon la longueur des pistes
+"--- L : precompensation adaptee a la longueur de chaque piste d un IPF (vraies Start-ImageWrite et Get-TrackLenWrite)"
+# IPF fabrique (enregistrement CAPS, un IMGE par piste, aucune donnee) : 80 cylindres, deux tetes, 100 000 bits par piste ;
+# pistes 0.0 et 0.1 de 105 000 bits (longueur du motif long track : part 1) ; piste 10.0 de 104 000 bits (part 0,8).
+# Courbes du lecteur A, communes et par tete, des deux familles (motifs de 100 000 et de 105 000 bits) ; rapports long
+# track / standard aux cylindres 0 et 10 : tete 0 : 1,2 ; tete 1 : 1,1 ; courbe commune : 1,2. Attentes a la main :
+#   lente : tete 0 : cylindre 0 : 100 x 1,2 = 120 ; cylindre 10 : 100 x (1 + 0,8 x 0,2) = 116 ; tete 1 : cylindre 0 :
+#   90 x 1,1 = 99 ;
+#   lente avec hswap (la face h est ecrite par la tete 1 - h) : face 0 par la tete 1 : cylindre 0 : 99 ; cylindre 10 :
+#   90 x (1 + 0,8 x 0,1) = 97,2 -> 97 ; face 1 par la tete 0 : cylindre 0 : 120 ;
+#   rapide (courbe commune) : cylindre 0, deux pistes de part 1 : 95 x 1,2 = 114 ; cylindre 10 : une piste de part 0,8
+#   face a une piste de la longueur de la famille : laissee
+function Set-LenBE32([byte[]]$b, [int]$o, [int64]$v) { $b[$o] = [byte](($v -shr 24) -band 255); $b[$o + 1] = [byte](($v -shr 16) -band 255); $b[$o + 2] = [byte](($v -shr 8) -band 255); $b[$o + 3] = [byte]($v -band 255) }
+function New-LenIpf([string]$path, $over) {
+    # CAPS (12 octets), puis un IMGE (80 octets) par piste : cylindre (+12), tete (+16), densite 2 (+20), bits de la
+    # piste (+48 : 100 000, ou la valeur de $over), 11 blocs (+52), cle des donnees (+64)
+    $ms = New-Object System.IO.MemoryStream
+    $hd = New-Object byte[] 12; [System.Text.Encoding]::ASCII.GetBytes('CAPS').CopyTo($hd, 0); Set-LenBE32 $hd 4 12; $ms.Write($hd, 0, 12)
+    $n = 0
+    for ($c = 0; $c -lt 80; $c++) {
+        foreach ($s in 0, 1) {
+            $n++; $nb = if ($over.ContainsKey("$c.$s")) { [int64]$over["$c.$s"] } else { [int64]100000 }
+            $rec = New-Object byte[] 80; [System.Text.Encoding]::ASCII.GetBytes('IMGE').CopyTo($rec, 0); Set-LenBE32 $rec 4 80
+            Set-LenBE32 $rec 12 $c; Set-LenBE32 $rec 16 $s; Set-LenBE32 $rec 20 2; Set-LenBE32 $rec 36 2300; Set-LenBE32 $rec 48 $nb; Set-LenBE32 $rec 52 11; Set-LenBE32 $rec 64 $n
+            $ms.Write($rec, 0, 80)
+        }
+    }
+    [System.IO.File]::WriteAllBytes($path, $ms.ToArray()); $ms.Dispose()
+}
+$ipfLen = Join-Path $img 'longueurs.ipf'; New-LenIpf $ipfLen @{ '0.0' = 105000; '0.1' = 105000; '10.0' = 104000 }
+$ipfSame = Join-Path $img 'longueur-unique.ipf'; New-LenIpf $ipfSame @{}
+$LF0 = '0=100:40=80:70=60'; $LF1 = '0=90:40=70:70=50'; $LG0 = '0=120:40=100:70=90'; $LG1 = '0=99:40=84:70=65'; $LFC = '0=95:40=75:70=55'; $LGC = '0=114:40=90:70=66'
+function New-LenCurve([string]$spec, [int]$bits, [string]$fam = 'Standard 2 us') {
+    $cv = New-Curve 'A' '' $spec $fam; $cv['Bits'] = $bits; $cv['Values'] = [int[]]@(0..79 | ForEach-Object { Get-SpecValue $spec $_ }); return $cv
+}
+function Invoke-LenScn([string]$file, [bool]$slow, $fix, [string]$ts = '') {
+    # Comme Invoke-Scn (profil Auto, sans lecteur cible), avec les courbes ci-dessus ; $fix : reglage trackLenFix ($null :
+    # absent de la table, comme dans les autres cas de ce test) ; $ts : champ Pistes
+    $script:DriveCurves = @{}; $script:PrecompCurves = @{}
+    $lt = 'Long track 1,89 us'
+    Set-DriveCurve 'A' 'std' (New-LenCurve $LFC 100000); Set-DriveCurve 'A' 'std_h0' (New-LenCurve $LF0 100000); Set-DriveCurve 'A' 'std_h1' (New-LenCurve $LF1 100000)
+    Set-DriveCurve 'A' 'long' (New-LenCurve $LGC 105000 $lt); Set-DriveCurve 'A' 'long_h0' (New-LenCurve $LG0 105000 $lt); Set-DriveCurve 'A' 'long_h1' (New-LenCurve $LG1 105000 $lt)
+    Sync-PrecompCurves
+    $script:TargetDrives = @{}
+    if ($null -eq $fix) { $script:Settings.Remove('trackLenFix') } else { $script:Settings['trackLenFix'] = [bool]$fix }
+    $chkWSlow.Checked = $slow; $chkWPrecomp.Checked = $true
+    $txtWFile.Text = $file; $cmbWFmt.Text = '(auto)'; $cmbWProfile.SelectedIndex = 0; $txtWTracks.Text = $ts
+    $txtWPrecomp.Text = 'MAN0'; $txtWPrecomp1.Text = 'MAN1'
+    Reset-Run
+    Update-PrecompForImage $file
+    Reset-Run
+    $err = ''
+    try { Start-ImageWrite } catch { $err = "$($_.Exception.Message)" }
+    $w = Get-WritePc
+    $lg = @($script:Log.ToArray())
+    $txtWTracks.Text = ''; $script:Settings.Remove('trackLenFix')
+    return @{ Pc = ($w.Pc -join ' | '); Kind = $w.Kind; Log = $lg; Len = @($lg | Where-Object { $_ -like 'Précompensation*longueur*' }); Err = $err }
+}
+$lS = Invoke-LenScn $ipfLen $true $true; $lSoff = Invoke-LenScn $ipfLen $true $false; $lSabs = Invoke-LenScn $ipfLen $true $null
+$wS0 = '0=120:1=100:10=116:11=100:40=80:70=60'; $wS1 = '0=99:1=90:40=70:70=50'
+$lineS = "Précompensation adaptée à la longueur de 3 piste(s) : 0.0, 0.1, 10.0. Ces pistes n'ont pas la longueur des autres pistes de l'image (Standard 2 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Standard 2 us et celle de la famille Long track 1,89 us ; tête 0 : cylindre 0, 100 → 120 ns ; tête 1 : cylindre 0, 90 → 99 ns."
+$iLen = [array]::IndexOf([string[]]$lS.Log, $lineS); $iSlow = -1
+for ($i = 0; $i -lt $lS.Log.Count; $i++) { if ($lS.Log[$i] -like 'Écriture lente :*') { $iSlow = $i } }
+$l1 = ($lS.Kind -eq 'pc' -and $lS.Pc -ceq "$wS0 | $wS1" -and -not $lS.Err -and $lS.Len.Count -eq 1 -and $iLen -ge 0 -and $iSlow -gt $iLen -and $lS.Log[$iSlow].Contains("precomp tête 0 : $wS0 ; tête 1 : $wS1"))
+$l1off = ($lSoff.Pc -ceq "$LF0 | $LF1" -and $lSoff.Len.Count -eq 0 -and -not $lSoff.Err -and $lSabs.Pc -ceq "$LF0 | $LF1" -and $lSabs.Len.Count -eq 0 -and -not $lSabs.Err)
+Chk 'L1' ($l1 -and $l1off) "ecriture lente, reglage coche : --precomp [$($lS.Pc)], ligne de journal avant « Ecriture lente », qui cite les profils adaptes ($l1)$(if ($lS.Err) { " ; erreur : $($lS.Err)" }) ; reglage decoche [$($lSoff.Pc)] ou absent [$($lSabs.Pc)] : courbes du lecteur telles quelles, aucune ligne ($l1off)"
+$lH = Invoke-LenScn $ipfLen $true $true 'hswap'; $lF = Invoke-LenScn $ipfLen $false $true; $lFoff = Invoke-LenScn $ipfLen $false $false
+$l2h = ($lH.Pc -ceq '0=99:1=90:10=97:11=90:40=70:70=50 | 0=120:1=100:40=80:70=60' -and $lH.Len.Count -eq 1 -and -not $lH.Err)
+$l2f = ($lF.Pc -ceq '0=114:1=95:40=75:70=55' -and $lF.Len.Count -eq 1 -and ([string]$lF.Len[0]).Contains('cylindre 0 : 95 → 114 ns. 1 piste(s)') -and ([string]$lF.Len[0]).EndsWith(': 10.0.') -and -not $lF.Err -and $lFoff.Pc -ceq $LFC -and $lFoff.Len.Count -eq 0)
+Chk 'L2' ($l2h -and $l2f) "hswap : face 0 par la tete 1, face 1 par la tete 0 : --precomp [$($lH.Pc)] ($l2h)$(if ($lH.Err) { " ; erreur : $($lH.Err)" }) ; ecriture rapide : --precomp [$($lF.Pc)], piste 10.0 laissee et citee au journal, reglage decoche [$($lFoff.Pc)] ($l2f)$(if ($lF.Err) { " ; erreur : $($lF.Err)" })"
+$lU = Invoke-LenScn $ipfSame $true $true; $lA = Invoke-LenScn $adf $true $true
+Chk 'L3' ($lU.Pc -ceq "$LF0 | $LF1" -and $lU.Len.Count -eq 0 -and -not $lU.Err -and $lA.Pc -ceq "$LF0 | $LF1" -and $lA.Len.Count -eq 0 -and -not $lA.Err) "temoins, reglage coche : IPF aux pistes de meme longueur [$($lU.Pc)] et image ADF [$($lA.Pc)] : courbes du lecteur telles quelles, aucune ligne de journal"
+Set-Curves; $script:TargetDrives = @{}
 
 # ================================================================ T. infobulle du bouton (520, cles i18n)
 "--- T : infobulle du bouton « Courbe » (520) et cles i18n"

@@ -88,6 +88,14 @@ function Test-ContentMeasurable([string]$img, [string]$fmt) {
     if ([bool]$script:CalHardAuto -and $fam -eq 'long') { $hard = [int]$script:CalHardMaxNs }
     $lv = Get-ContentLevels
     $pre = Get-ContentImageSkip $img ([int[]]$bl.Cyls)
+    # 12.14 : pistes d un IPF dont la longueur n est pas celle de la famille mesuree (part t >= TrackLenMinShare,
+    # Get-TrackLenMeasureSkip, 142 ; reglage trackLenFix) : ecartees avant l ecriture des passes, raison 'longueur' (celle
+    # des pistes ecartees apres la relecture pour leur longueur) ; elles ne repondent pas comme la famille mesuree et
+    # l ecriture qui suit leur donne la precompensation de leur longueur. Une erreur ici ne prive pas de la mesure
+    try {
+        $tls = Get-TrackLenMeasureSkip $img $fam $cvs (Get-FamilyCurves (Get-TrackLenOther $fam) $true)
+        foreach ($k in @($tls.Keys)) { $kc = [int](([string]$k -split '\.')[0]); if (-not $pre.ContainsKey([string]$k) -and @($bl.Cyls) -contains $kc) { $pre[[string]$k] = 'longueur' } }
+    } catch { }
     $plan = Get-ContentPlan ([int[]]@(Get-RecValues $c0)) ([int[]]@(Get-RecValues $c1)) $nc $lv $hard $pre
     if (-not $plan.Ok -or [int]$plan.NCylHead[0] -lt [int]$script:ContentMinCyl -or [int]$plan.NCylHead[1] -lt [int]$script:ContentMinCyl) {
         $r.Why = (T "trop de pistes exclues de l'image (protégées, longues ou vides)"); return $r

@@ -171,6 +171,19 @@ function Get-IpfProtectedKeys([string]$img) {
     return $out
 }
 
+function Get-IpfTrackBits([string]$img) {
+    # 12.14 : longueur de chaque piste d un IPF, en bits (trkbits de son enregistrement IMGE) : 'c.h' -> bits, pour les
+    # pistes qui portent des donnees (blocs et bits non nuls) ; table vide : autre image, IPF illisible ou sans piste.
+    # Lecture du fichier gardee en memoire par Get-IpfTrackInfo (aucune memoire propre ici). Precompensation selon la
+    # longueur de chaque piste (Get-TrackLenPlan, 142)
+    $out = @{}
+    if (-not $img -or [System.IO.Path]::GetExtension($img).ToLower() -ne '.ipf') { return $out }
+    $ipf = $null; try { $ipf = Get-IpfTrackInfo $img } catch { $ipf = $null }
+    if (-not $ipf) { return $out }
+    foreach ($k in @($ipf.Keys)) { $t = $ipf[$k]; if ([int64]$t.Blocks -gt 0 -and [int64]$t.Bits -gt 0) { $out[[string]$k] = [int64]$t.Bits } }
+    return $out
+}
+
 function Get-ContentExclusions($obs, [double]$zMax = 5e-4, [double]$cellsTol = 0.02, [double]$fluxMin = 0.5) {
     # Pistes exclues apres la relecture (A.2), pour toute la mesure (aux 3 niveaux), 'c.h' -> raison, d apres les lectures
     # de la piste aux passes ($obs : @{ C ; H ; P ; NRev ; N ; Z ; Cells ; Flux }) ; medianes prises sur toutes les lectures

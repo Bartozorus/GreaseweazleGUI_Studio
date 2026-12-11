@@ -98,6 +98,12 @@ $Wt = Get-TestRoot $Wt
 #           protegee (memoire posee par le cas) : piste protegee hors de l etat du support et de la pire piste, ligne
 #           « NON JUGÉE », journal, carte, colonne Etat ; temoins jugees comme avant (sans memoire, autre lecteur cible, sans
 #           piste protegee, autre nombre de pistes, autre famille) ; mesure continue ; illisible ; toutes protegees ;
+#  TE19     12.14 : case « Asym. » d une piste protegee lisible (New-AlignRow -Prot) : valeur gardee, fond et couleur de
+#           texte par defaut de la liste, autres cases a leur niveau ; avec une asymetrie attendue ; piste jugee : couleur
+#           de toujours ; piste protegee illisible : inchangee ; vraie Invoke-AlignAnalysis (scenario de TE18) ;
+#  TE20     12.14 : Get-TargetMeasureWarn : pistes protegees (Prot) et pistes a la precompensation adaptee a leur longueur
+#           (Mix) de la derniere ecriture pour le lecteur qui mesure, hors des pistes saines en erreur ; temoins (sans
+#           memoire, autre lecteur cible, autre nombre de pistes, autre famille) ; asymetrie eloignee inchangee ;
 #  Q0 a Q7  equivalence avec la 12.10, avec -Before <racine d une copie de la source de la 12.10> (aucune dans le depot ;
 #           sans elle, une ligne « saute ») : les memes pistes factices passent par les fonctions des deux versions,
 #           chacune chargee dans sa portee. Q1 mesure, deux passes (lignes du tableau au signe pres, derniere mesure,
@@ -235,7 +241,8 @@ $defsX = @{}
 # ecriture pour un lecteur cible en memoire ici : sans effet
 $fnR = @('Invoke-TargetRecalOffer', 'Get-TargetWriteMemoryFor', 'Complete-TargetWriteMemory',
          'Get-TargetWriteHowPhrase',   # 12.11 (version finale) : geste de mesure du conseil des zones
-         'Get-TargetWriteProt', 'Get-TargetReadFamily', 'ConvertTo-RecalDate')   # 12.13 (version finale) : pistes protegees d un IPF a la mesure (TE18)
+         'Get-TargetWriteProt', 'Get-TargetReadFamily', 'ConvertTo-RecalDate',   # 12.13 (version finale) : pistes protegees d un IPF a la mesure (TE18)
+         'Get-TargetWriteMix')        # 12.14 : pistes a la precompensation adaptee a leur longueur (TE20)
 # 12.11 (relecture de la version finale) : colonnes des nombres a leur plus longue case (195), appelee par les vraies
 # Invoke-AlignAnalysis et Show-WriteCheckTable ; sans $script:AlColMin (largeurs de 530), sans effet (cas Y9)
 $fnW = @('Set-AlNumColumnWidths')
@@ -2421,6 +2428,72 @@ $te18['toutes protegees : aucune piste analysable, sans erreur'] = (-not $errA -
 $script:LastTargetWrites = $null; $script:AlignLoop = $false
 $te18Bad = @($te18.Keys | Where-Object { -not $te18[$_] })
 Chk 'TE18' ($te18Bad.Count -eq 0) "mesure par le lecteur cible d une ecriture IPF protegee : « $([string]$rP.HealthText) » ; ecarts : $(if ($te18Bad.Count) { $te18Bad -join ', ' } else { 'aucun' })$(if ($errA) { " ; erreur : $errA" })"
+
+# TE19 (12.14) : case « Asym. » d une piste protegee contre la copie. Ses intervalles sont voulus par la protection : la
+# case garde la valeur mesuree, sans la couleur d un niveau (fond et texte par defaut de la liste, ceux de la case
+# « Cellule », jamais coloree) ; les cases erreurs, trous, stabilite, jitter et score gardent leur niveau
+function Test-SameCell($a, $b) { return ($a.BackColor.ToArgb() -eq $b.BackColor.ToArgb() -and $a.ForeColor.ToArgb() -eq $b.ForeColor.ToArgb()) }
+function Test-CellLevel($c, [int]$lv) { return ($c.BackColor.ToArgb() -eq $script:AlColors[$lv].ToArgb() -and $c.ForeColor.ToArgb() -eq $script:AlFg[$lv].ToArgb()) }
+$te19 = [ordered]@{}
+# Ecarts +0,060 et +0,070 : asymetrie 0,130, niveau 3 (rouge, texte blanc) ; 30 erreurs par tour : case erreurs rouge
+$mPa = Get-TrackMetrics @((New-Rev 57.0 1.56 2.07 30 0 2000.0), (New-Rev 57.0 1.56 2.07 30 0 2000.0), (New-Rev 57.0 1.56 2.07 30 0 2000.0))
+$rowJ = New-AlignRow '0.1' $mPa '' '-' -1
+$rowQ = New-AlignRow '0.1' $mPa ', protégée (IPF)' '-' -1 -Prot
+$te19['jeu : asymetrie de niveau 3, erreurs de niveau 3'] = ((Get-AlLevel 'asym' $mPa.Asym) -eq 3 -and (Get-AlLevel 'err' $mPa.Ooc) -eq 3)
+$te19['piste jugee : case Asym. a la couleur de son niveau'] = (Test-CellLevel $rowJ.SubItems[8] 3)
+$te19['protegee : valeur gardee'] = ([string]$rowQ.SubItems[8].Text -ceq '+0,130' -and [string]$rowQ.SubItems[8].Text -ceq [string]$rowJ.SubItems[8].Text)
+$te19['protegee : fond et texte par defaut (ceux de la case Cellule)'] = ((Test-SameCell $rowQ.SubItems[8] $rowQ.SubItems[9]) -and -not (Test-CellLevel $rowQ.SubItems[8] 3) -and (Test-SameCell $rowQ.SubItems[9] $rowJ.SubItems[9]))
+$te19['protegee : autres cases a leur niveau'] = (@(2..6 | Where-Object { -not (Test-SameCell $rowQ.SubItems[$_] $rowJ.SubItems[$_]) }).Count -eq 0 -and (Test-CellLevel $rowQ.SubItems[2] 3) -and
+    [string]$rowQ.SubItems[1].Text -ceq 'NON JUGÉE, protégée (IPF)' -and [string]$rowQ.Tag.State -ceq 'hq' -and $rowQ.SubItems[1].BackColor.ToArgb() -eq $script:AlColors[1].ToArgb())
+# Asymetrie attendue (ecriture pour un lecteur cible) : la couleur de la piste jugee suit l ecart a l attendu, la piste
+# protegee reste sans couleur
+$mPe = Get-TrackMetrics (New-TrackX 0.060 0.070); Set-TrackAsymExpected $mPe 30 2.0
+$rowJe = New-AlignRow '0.1' $mPe '' '-' -1
+$rowQe = New-AlignRow '0.1' $mPe ', protégée (IPF)' '-' -1 -Prot
+$te19['asymetrie attendue : jugee coloree, protegee sans couleur'] = ($null -ne $mPe.AsymDev -and (Test-CellLevel $rowJe.SubItems[8] (Get-AlLevel 'asym' $mPe.AsymDev)) -and (Test-SameCell $rowQe.SubItems[8] $rowQe.SubItems[9]))
+$rowQb = New-AlignRow '0.1' $mBad ', protégée (IPF)' '-' -1 -Prot
+$te19['protegee illisible : ligne inchangee'] = ([string]$rowQb.SubItems[8].Text -ceq '-' -and [string]$rowQb.SubItems[1].Text -ceq 'NON JUGÉE, protégée (IPF)' -and [string]$rowQb.Tag.State -ceq 'hq')
+# Vraie Invoke-AlignAnalysis, scenario de TE18 (piste 0.1 : ecarts +0,021 et +0,023, asymetrie 0,044, niveau 1)
+$null = Invoke-PtMeasure $null '' 0 $trP
+$rowT9 = @(@($lvAl.Items) | Where-Object { [string]$_.Text -ceq '0.1' })
+$t9w = ($rowT9.Count -eq 1 -and (Test-CellLevel $rowT9[0].SubItems[8] 1) -and -not (Test-SameCell $rowT9[0].SubItems[8] $rowT9[0].SubItems[9]))
+$null = Invoke-PtMeasure (New-PtMem) 'A>0' 0 $trP
+$rowP9 = @(@($lvAl.Items) | Where-Object { [string]$_.Text -ceq '0.1' }); $rowO9 = @(@($lvAl.Items) | Where-Object { [string]$_.Text -ceq '1.1' })
+$te19['mesure par le lecteur cible : case Asym. de la piste protegee sans couleur, temoin et autres pistes colores'] = ($t9w -and $rowP9.Count -eq 1 -and [string]$rowP9[0].SubItems[8].Text -ceq '+0,044' -and
+    (Test-SameCell $rowP9[0].SubItems[8] $rowP9[0].SubItems[9]) -and (Test-CellLevel $rowP9[0].SubItems[2] 3) -and $rowO9.Count -eq 1 -and (Test-CellLevel $rowO9[0].SubItems[8] 1))
+$script:LastTargetWrites = $null; $script:AlignLoop = $false
+$te19Bad = @($te19.Keys | Where-Object { -not $te19[$_] })
+Chk 'TE19' ($te19Bad.Count -eq 0) "case « Asym. » d une piste protegee : $(@($te19.Keys) -join ' ; ') ; ecarts : $(if ($te19Bad.Count) { $te19Bad -join ', ' } else { 'aucun' })"
+
+# TE20 (12.14) : avis d une mesure jugee pour le lecteur cible (Get-TargetMeasureWarn) : les pistes saines en erreur ne
+# comptent ni les pistes protegees (Prot) ni les pistes a la precompensation adaptee a leur longueur (Mix) de la derniere
+# ecriture gardee en memoire pour le lecteur qui mesure (plan.Src), aux conditions de Get-TargetWriteProt (autant de
+# pistes, meme famille). Dix pistes saines, cellule 2000 ns, erreurs sur 0.1, 2.0 et 3.1
+function New-WarnTracks { $t = @{}; foreach ($c in 0..4) { foreach ($h in 0, 1) { $t["$c.$h"] = @{ Level = 0; Ooc = 0.0; Cell = 2000.0 } } }; $t['0.1'].Ooc = 0.4; $t['2.0'].Ooc = 0.6; $t['3.1'].Ooc = 0.2; return $t }
+function New-WarnMem($prot, $mix, [int]$tracks = 10, [string]$fam = 'std') { $m = New-PtMem -tracks $tracks -prot $prot -fam $fam; $m.Mix = [string[]]@($mix); return $m }
+function Get-WarnKeys($mem, [string]$key, [string]$judge = 'near') {
+    $script:LastTargetWrites = if ($mem) { @{ $key = $mem } } else { $null }
+    $w = Get-TargetMeasureWarn @{ On = $true; Tgt = 'BETA'; Src = '0' } @{ NExp = 10; Judge = $judge } (New-WarnTracks)
+    return @{ K = (@($w.Keys) -join ','); Warn = [bool]$w.Warn; Text = [string]$w.Text }
+}
+$te20 = [ordered]@{}
+$w0 = Get-WarnKeys $null ''
+$te20['temoin sans memoire : trois pistes saines en erreur'] = ($w0.K -ceq '0.1,2.0,3.1' -and $w0.Warn -and $w0.Text -ceq ($kErrW -f 'BETA', '3', '0.1, 2.0, 3.1'))
+$wa = Get-WarnKeys (New-WarnMem @('0.1') @('2.0')) 'A>0'
+$te20['piste protegee et piste adaptee a sa longueur : hors de l avis'] = ($wa.K -ceq '3.1' -and $wa.Warn -and $wa.Text -ceq ($kErrW -f 'BETA', '1', '3.1'))
+$wb = Get-WarnKeys (New-WarnMem @() @('2.0', '3.1')) 'A>0'
+$wc = Get-WarnKeys (New-WarnMem @('0.1', '3.1') @()) 'A>0'
+$te20['Mix seul, Prot seul'] = ($wb.K -ceq '0.1' -and $wc.K -ceq '2.0')
+$wd = Get-WarnKeys (New-WarnMem @('0.1') @('2.0', '3.1', '70.0')) 'A>0'
+$te20['toutes exclues : aucun avis, texte vide'] = ($wd.K -ceq '' -and -not $wd.Warn -and $wd.Text -ceq '')
+$we = Get-WarnKeys (New-WarnMem @('0.1') @('2.0', '3.1')) 'A>0' 'off'
+$te20['asymetrie eloignee : avis garde, sans les pistes exclues'] = ($we.K -ceq '' -and $we.Warn -and $we.Text -ceq ($kAsymW -f 'BETA'))
+$tw = [ordered]@{ 'autre lecteur cible' = @((New-WarnMem @('0.1') @('2.0')), 'A>5'); 'autre nombre de pistes' = @((New-WarnMem @('0.1') @('2.0') 160), 'A>0'); 'autre famille' = @((New-WarnMem @('0.1') @('2.0') 10 'long'), 'A>0')
+                  'memoire sans Mix ni Prot' = @((New-PtMem -prot @()), 'A>0') }
+foreach ($v in @($tw.Keys)) { $wv = Get-WarnKeys $tw[$v][0] $tw[$v][1]; $te20["$v : comme sans memoire"] = ($wv.K -ceq '0.1,2.0,3.1') }
+$script:LastTargetWrites = $null
+$te20Bad = @($te20.Keys | Where-Object { -not $te20[$_] })
+Chk 'TE20' ($te20Bad.Count -eq 0) "avis d une mesure jugee pour le lecteur cible : $(@($te20.Keys) -join ' ; ') ; sans memoire « $($w0.K) », avec « $($wa.K) » ; ecarts : $(if ($te20Bad.Count) { $te20Bad -join ', ' } else { 'aucun' })"
 
 $lvAl.Dispose(); $tip.Dispose(); $bold.Dispose()
 $nk = ''; if ($script:Fail) { $nk = ' ; non conformes : ' + (@($script:FailIds) -join ', ') }

@@ -2664,6 +2664,24 @@ $script:I18n['démarrage'] = 'startup'
 $script:I18n['autre'] = 'other'
 $script:I18n['par étape : {0}'] = 'by step: {0}'
 $script:I18n['tri {0}/{1}'] = 'sorting {0}/{1}'
+# 12.14 (lot A) : precompensation adaptee a la longueur de chaque piste d une image IPF (142, 140, page « Parametres »)
+$script:I18n['Adapter la précompensation à la longueur de chaque piste (images IPF)'] = 'Adapt the precompensation to the length of each track (IPF images)'
+$script:I18n["Image IPF : une piste qui n'a pas la longueur des autres pistes de l'image (piste de longueur standard d'une image à longues pistes, ou l'inverse) est écrite avec la précompensation de sa longueur, d'après les courbes de calibration des deux familles."] = 'IPF image: a track that does not have the length of the other tracks of the image (a standard-length track in a long-track image, or the reverse) is written with the precompensation of its length, from the calibration curves of both families.'
+$script:I18n['Précompensation selon la longueur des pistes non appliquée : {0}'] = 'Precompensation by track length not applied: {0}'
+$script:I18n["Précompensation non adaptée à la longueur des pistes : les pistes de l'image ont une longueur médiane de {0} bits, éloignée de celle de la courbe de sa famille ({1}, {2} bits) ; toutes les pistes gardent la précompensation de cette famille."] = 'Precompensation not adapted to track length: the tracks of the image have a median length of {0} bits, far from that of the curve of its family ({1}, {2} bits); all tracks keep the precompensation of this family.'
+$script:I18n['aucune courbe du lecteur {0} pour la famille {1}'] = 'no curve of drive {0} for the {1} family'
+$script:I18n["Précompensation non adaptée à la longueur de {0} piste(s) d'une autre longueur que les autres pistes de l'image ({1}) : {2} ; ces pistes gardent la précompensation de la famille de l'image ({3})."] = 'Precompensation not adapted to the length of {0} track(s) whose length differs from the other tracks of the image ({1}): {2}; these tracks keep the precompensation of the family of the image ({3}).'
+$script:I18n["{0} piste(s) d'une autre longueur gardent la précompensation de la famille de l'image, les deux têtes de leur cylindre n'ayant pas la même longueur (une écriture rapide n'a qu'une valeur par cylindre, l'écriture lente en a une par tête) : {1}."] = '{0} track(s) of another length keep the precompensation of the family of the image, because the two heads of their cylinder do not have the same length (a fast write has a single value per cylinder, the slow write has one per head): {1}.'
+$script:I18n['Précompensation selon la longueur des pistes : {0}'] = 'Precompensation by track length: {0}'
+$script:I18n['tête {0} : cylindre {1}, {2} → {3} ns'] = 'head {0}: cylinder {1}, {2} → {3} ns'
+$script:I18n['cylindre {0} : {1} → {2} ns'] = 'cylinder {0}: {1} → {2} ns'
+$script:I18n["Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3} ; {4}."] = 'Precompensation adapted to the length of {0} track(s): {1}. These tracks do not have the length of the other tracks of the image ({2}) and receive the precompensation of their length, between that of the {2} family and that of the {3} family; {4}.'
+# 12.14 (lot A) : recalage de la courbe croisee (172) : relecture non proposee sous TargetRecalMinStepNs, recalage au plafond
+$script:I18n["Recalage au plafond de ± {0} ns : l'écart entre la courbe croisée et le besoin du lecteur {1} dépasse ce qu'un recalage corrige ; refaites la calibration croisée ({2})."] = 'Adjustment at its limit of ± {0} ns: the gap between the cross curve and what drive {1} needs is beyond what an adjustment corrects; run the cross calibration again ({2}).'
+$script:I18n["Tête {0} : recalage au plafond de ± {1} ns, l'écart dépasse ce qu'un recalage corrige : refaites la calibration croisée {2} → {3} ({4})."] = 'Head {0}: adjustment at its limit of ± {1} ns, the gap is beyond what an adjustment corrects: run the cross calibration {2} → {3} again ({4}).'
+$script:I18n['tête {0} : écart relu {1} ns, recalage en vigueur {2} ns, {3} ns avec cette relecture'] = 'head {0}: gap read {1} ns, adjustment in force {2} ns, {3} ns with this read-back'
+$script:I18n['tête {0} : écart relu {1} ns, aucun recalage en vigueur, {2} ns avec cette relecture'] = 'head {0}: gap read {1} ns, no adjustment in force, {2} ns with this read-back'
+$script:I18n["Recalage de la courbe croisée {0} → {1} sur cette relecture non proposé : variation inférieure à {2} ns une fois le recalage arrondi au ns ({3}) ; rien n'est enregistré."] = 'Cross curve adjustment {0} → {1} on this read-back not offered: change below {2} ns once the adjustment is rounded to the ns ({3}); nothing is saved.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -4898,6 +4916,18 @@ $script:PrecompStdDefault  = $script:PrecompStd     # profils d origine, retabli
 $script:PrecompLongDefault = $script:PrecompLong
 $script:PrecompHdDefault = '0=70:40=100:65=140'   # 12.7 : profil d origine haute densite (hd), celui de la 12.6 pour un ADF ou un IMG HD (H)
 $script:PrecompThresholdNs = 1950                   # cellule < seuil -> profil long track
+# 12.14 : precompensation selon la longueur de chaque piste d une image IPF (142). Une image est ecrite avec la courbe de
+# sa famille (standard ou long track, selon sa cellule mediane) ; une piste d une autre longueur recoit la part t de l ecart
+# entre les courbes des deux familles : t = (bits de la piste - bits de la famille) / (bits de l autre famille - bits de
+# la famille), borne a [0 ; 1] (Get-TrackLenShare). Longueurs des familles : champ Bits des courbes (motif de leur
+# calibration), a defaut TrackLenStdBits et TrackLenLongBits. Sous TrackLenMinShare, la piste garde la valeur de la
+# famille de l image (une piste AmigaDOS d un IPF, plus longue que le motif standard de 1,3 %, reste sous ce seuil).
+# TrackLenPairTol : ecriture rapide (un seul profil pour les deux tetes), un cylindre n est adapte que si ses deux pistes
+# ont la meme part a cet ecart pres (Get-TrackLenPlan)
+$script:TrackLenStdBits = 100000
+$script:TrackLenLongBits = 105500
+$script:TrackLenMinShare = 0.25
+$script:TrackLenPairTol = 0.1
 # 12.8 (point 7) : seuils du prereglage Standard, constante unique : reglage par defaut, jugement d un original et
 # garde-fou du controle apres ecriture (toujours Standard, quel que soit le reglage)
 $script:JitterStdOk = 120
@@ -5035,7 +5065,14 @@ $script:WriteHeadMaxMult = 4
 # ecrite (Get-TargetTransferSpec, 140), le recalage porte toute la part constante de l ecart entre la courbe croisee
 # et le besoin du lecteur cible : 9 a 16 ns releves selon la famille (double densite standard, long track) sur les
 # relectures du 22 au 28/11/2026, la ou la regle precedente en absorbait une partie sous k = 1
-$script:TargetRecalCapNs = 16
+# 12.14 : plafond porte de 16 a 32 ns. Une tete dont les relectures successives demandent plus de 16 ns restait au
+# plafond et gardait le reste de l ecart a chaque ecriture ; un recalage appris est recalcule sur ses estimations au
+# chargement (Import-TargetRecal, 172), donc avec ce plafond. Une tete au plafond : la fenetre et le journal le disent et
+# conseillent de refaire la calibration croisee (Get-TargetRecalHeadText, Invoke-TargetRecalOffer).
+# TargetRecalMinStepNs : une relecture n est proposee que si le recalage arrondi au ns d une tete retenue au moins
+# changerait d au moins cette valeur (Test-TargetRecalWorth, 172) ; sinon une ligne de journal, rien n est enregistre
+$script:TargetRecalCapNs = 32
+$script:TargetRecalMinStepNs = 2
 $script:TargetRecalFirstShare = 0.75
 $script:TargetRecalMaxItems = 5
 $script:TargetRecalWShare = 0.25
@@ -5200,6 +5237,9 @@ $script:SettingDefs = [ordered]@{
     # Get-WriteHeadZones, 170), active par defaut ; ligne de la page « Parametres » (540), sans case dans l onglet Ecriture.
     # Cle neuve write.headFix
     targetHeadFix      = @{ Sec = 'write';   Key = 'headFix';            Type = 'bool';   Def = $true }
+    # 12.14 : precompensation adaptee a la longueur de chaque piste d une image IPF (Get-TrackLenPlan, 142), active par
+    # defaut ; ligne de la page « Parametres » (540), sans case dans l onglet Ecriture. Cle neuve write.trackLenFix
+    trackLenFix        = @{ Sec = 'write';   Key = 'trackLenFix';        Type = 'bool';   Def = $true }
     jitterOk           = @{ Sec = 'quality'; Key = 'jitterOk';           Type = 'int';    Def = $script:JitterStdOk;    Min = 30; Max = 300; Var = 'JitterOk' }
     jitterWatch        = @{ Sec = 'quality'; Key = 'jitterWatch';        Type = 'int';    Def = $script:JitterStdWatch; Min = 40; Max = 600; Var = 'JitterWatch' }
     cleanPasses        = @{ Sec = 'tools';   Key = 'passes';             Type = 'int';    Def = 3;        Min = 1; Max = 20 }
@@ -14520,6 +14560,15 @@ function Start-ImageWrite([switch]$NoWarmup) {
     }
     foreach ($wl in @($wf.Lines)) { Append-Log $wl }
     if ($xp) { Append-Log $xp.Line; if ($wf.Hint) { Append-Log $wf.Hint } }
+    # 12.14 : precompensation adaptee a la longueur de chaque piste d une image IPF (Get-TrackLenWrite, 142 ; reglage
+    # trackLenFix de la page « Parametres ») : appliquee en dernier aux profils des tetes physiques, apres le facteur de
+    # la disquette, la courbe pour le lecteur cible et son recalage ; une ligne de journal, avant la premiere passe
+    # d ecriture. Les reecritures du controle et des zones partent de ces profils (Rep.Base, Rep.HeadPrecomp, 170).
+    # Hors champ ou reglage decoche : $tl $null, profils inchanges. Une erreur n arrete jamais l ecriture
+    $tl = $null
+    try { $tl = Get-TrackLenWrite ([string]$txtWFile.Text) ([string]$cmbWFmt.Text) ([bool]$slow) $userTs $heads $pc0 $pc1 $tw $tgtDrive $wf $xp $ie }
+    catch { $tl = $null; Append-Log ((T 'Précompensation selon la longueur des pistes non appliquée : {0}') -f "$($_.Exception.Message)") }
+    if ($tl) { $pc0 = $tl.P0; $pc1 = $tl.P1; if ($tl.Line) { Append-Log $tl.Line } }
     # 12.8 (FIX1C, constat 3, G1) : controle impose aussi quand un profil ecrit est la courbe adaptee d une calibration
     # rapide (bouton Calibrer au test rapide, puis ECRIRE sans nouvelle mesure), meme case decochee. 12.11 (L10) : controle
     # decide par Get-WriteCheckPlan (Post, ByCurve, Blocker), dont la ligne « Ce qui va se passer » tire aussi son segment.
@@ -14584,7 +14633,13 @@ function Start-ImageWrite([switch]$NoWarmup) {
     # l ecriture precedente pour la meme paire retiree des le lancement (Set-TargetWritePending, 172)
     $script:TargetWritePending = $null
     if ($tgtDrive -and $xp) {
-        try { Set-TargetWritePending (New-TargetWriteMemory $tw $wf $xp $xp.Recal ([bool]$slow) $userTs ([string]$txtWFile.Text) $heads ([bool]($post -and -not $blocker)) (@($eraseKeys | Where-Object { $_ }).Count)) }
+        try {
+            # 12.14 : pistes dont la precompensation a ete adaptee a leur longueur (Mix) gardees avec la memoire, et courbe
+            # de chaque tete telle qu elle est ecrite (profils adaptes : $headPc en ecriture lente, $pc0 en ecriture rapide)
+            $twm = New-TargetWriteMemory $tw $wf $xp $xp.Recal ([bool]$slow) $userTs ([string]$txtWFile.Text) $heads ([bool]($post -and -not $blocker)) (@($eraseKeys | Where-Object { $_ }).Count) $(if ($tl) { $tl.Mix } else { $null })
+            if ($tl -and $tl.Plan -and $tl.Plan.On) { foreach ($lk in @($twm.H.Keys)) { $ws = if ($slow) { $headPc[[int]$lk] } else { $pc0 }; if ($ws) { $twm.H[$lk].W = [string]$ws } } }
+            Set-TargetWritePending $twm
+        }
         catch { $script:TargetWritePending = $null; Append-Log ((T 'Écriture pour le lecteur cible {0} non gardée en mémoire : {1}') -f "$tgtDrive", "$($_.Exception.Message)") }
     }
     # 12.11 (L11) : barre de l onglet pendant l ecriture et son controle (Start-WriteProgress, 160) : plan des commandes de
@@ -14609,6 +14664,9 @@ function Start-ImageWrite([switch]$NoWarmup) {
         # pas connue, rien n est memorise et le controle juge l asymetrie mesuree, comme avant
         if ($tgtDrive -and $xp) {
             $script:Rep.AsymExcess = Get-WriteHeadSpecs $userTs $xp.T[0].Excess $xp.T[1].Excess
+            # 12.14 : pistes dont la precompensation a ete adaptee a leur longueur : exces calcule avec la valeur ecrite et
+            # le besoin de leur longueur, lu avant Rep.AsymExcess (Get-RepAsymExcess, 170 ; Get-TrackLenAsymExcess, 142)
+            if ($tl -and $tl.Asym -and $tl.Asym.Count -gt 0) { $script:Rep.AsymMix = $tl.Asym }
             # 12.11 rc7 (R16) : gain de l asymetrie attendue par tete relue (hswap compris, comme l exces) : 2 x pente de
             # l asymetrie relue de la mesure dont le facteur est applique ($wf.SRel, Get-WriteFactorPlan), sinon le repli
             # (Get-AsymExpGain, 190) ; une ligne de journal. Correction par zones decidee par Get-WriteZonePlan (Rep.ZoneFix,
@@ -16077,6 +16135,290 @@ function Set-TargetDriveFromUi {
     Update-SlowUi
     Update-PrecompForImage $txtWFile.Text
     if ($chkAlTarget) { Update-AlTargetUi }               # 12.12 rc12 : case « Juger pour le lecteur cible » de l onglet Qualite (195)
+}
+# ============================== FONCTIONS : PRECOMPENSATION SELON LA LONGUEUR DES PISTES ====================
+# 12.14 : une image IPF est ecrite avec la courbe de precompensation de sa famille (standard 2 us ou long track 1,89 us,
+# d apres sa cellule mediane), alors que certaines de ses pistes n ont pas la longueur des autres : pistes de longueur
+# standard d une image a longues pistes (cylindre 0, piste d une protection), longue piste d une image standard. Ces
+# pistes etaient ecrites avec la precompensation de l autre longueur. Ici, chaque piste recoit la part t de l ecart entre
+# les courbes des deux familles qui correspond a sa longueur (constantes TrackLen*, 040) :
+#   t = (bits de la piste - bits de la famille F) / (bits de l autre famille G - bits de F), borne a [0 ; 1] ;
+#   W'(c) = W(c) x (1 + t x (RG(c) / RF(c) - 1)), arrondi au ns ;
+# W : valeur de la tete apres toutes les autres regles (facteur de la disquette, courbe pour le lecteur cible, recalage) ;
+# RF, RG : courbes des deux familles de meme origine que la courbe ecrite et de la meme tete physique (courbes croisees
+# « source>cible » d une ecriture pour un lecteur cible, courbes du lecteur sinon). Fonctions de calcul sans interface
+# (Get-TrackLenShare, Get-TrackLenValue, Get-TrackLenPlan, Get-TrackLenAsymExcess, Get-TrackLenLogText,
+# Get-TrackLenMeasureSkip) ; Get-TrackLenWrite lit l onglet pour Start-ImageWrite (140). Reglage trackLenFix (040,
+# page « Parametres ») ; decoche : rien n est calcule, profils transmis identiques a ceux de la 12.13
+
+function Get-TrackLenOther([string]$fam) {
+    # Autre famille double densite : 'long' pour 'std', 'std' pour 'long' ; '' pour toute autre famille (haute densite)
+    if ($fam -eq 'std') { return 'long' }
+    if ($fam -eq 'long') { return 'std' }
+    return ''
+}
+
+function Test-TrackLenSpec([string]$spec) {
+    # Profil --precomp fait des seules entrees « cylindre=ns » jointes par « : » (profils du mode Auto) ; un profil d une
+    # autre forme (type=..., champ vide) n est jamais reconstruit
+    return [bool]($spec -and $spec -match '^\s*\d+\s*=\s*\d+\s*(:\s*\d+\s*=\s*\d+\s*)*$')
+}
+
+function Get-TrackLenCurve($curves, [int]$phys) {
+    # Courbe de la tete physique $phys dans les courbes appliquees a une famille (une courbe commune, ou deux par tete :
+    # Get-FamilyCurves, Get-DriveFamilyCurves, Get-TargetCurves) : la premiere pour la tete 0, la derniere pour la tete 1 ;
+    # $null sans courbe ou sans profil lisible
+    $l = @(foreach ($c in $curves) { if ($c) { $c } })
+    if ($l.Count -eq 0) { return $null }
+    $cv = $l[$(if ($phys -eq 0) { 0 } else { $l.Count - 1 })]
+    if (-not (Test-TrackLenSpec ([string]$cv.Spec))) { return $null }
+    return $cv
+}
+
+function Get-TrackLenFamilyBits([string]$fam, $curveF = $null, $curveG = $null) {
+    # Longueurs de piste des deux familles, en bits : @{ F ; G }, F pour la famille $fam de l ecriture, G pour l autre.
+    # Champ Bits des courbes (bits du motif de leur calibration) quand il est renseigne, sinon TrackLenStdBits ou
+    # TrackLenLongBits ; longueurs incoherentes (famille long track pas plus longue que la standard) : les deux
+    # constantes
+    $nom = @{ std = [double]$script:TrackLenStdBits; long = [double]$script:TrackLenLongBits }
+    $g = Get-TrackLenOther $fam
+    if (-not $g) { return @{ F = 0.0; G = 0.0 } }
+    $bf = if ($curveF -and $null -ne $curveF.Bits -and [double]$curveF.Bits -gt 0) { [double]$curveF.Bits } else { [double]$nom[$fam] }
+    $bg = if ($curveG -and $null -ne $curveG.Bits -and [double]$curveG.Bits -gt 0) { [double]$curveG.Bits } else { [double]$nom[$g] }
+    $lg = if ($fam -eq 'long') { $bf } else { $bg }
+    $st = if ($fam -eq 'long') { $bg } else { $bf }
+    if (-not ($lg -gt $st)) { $bf = [double]$nom[$fam]; $bg = [double]$nom[$g] }
+    return @{ F = $bf; G = $bg }
+}
+
+function Get-TrackLenShare([double]$bits, [double]$bitsF, [double]$bitsG) {
+    # Part t d une piste de $bits bits entre la longueur de la famille de l ecriture ($bitsF, t = 0) et celle de l autre
+    # famille ($bitsG, t = 1), bornee a [0 ; 1] ; 0 sans longueur exploitable
+    if (-not ($bits -gt 0) -or -not ($bitsF -gt 0) -or -not ($bitsG -gt 0) -or $bitsF -eq $bitsG) { return 0.0 }
+    return [double][math]::Max(0.0, [math]::Min(1.0, ($bits - $bitsF) / ($bitsG - $bitsF)))
+}
+
+function Get-TrackLenValue([int]$w, [double]$t, [double]$rf, [double]$rg, [int]$hard) {
+    # Valeur ecrite d une piste de part $t : W' = W x (1 + t x (RG / RF - 1)), arrondie au ns (au pair, comme
+    # ConvertTo-ScaledSpec, 274), au moins 0 et au plus max($hard, W) : la borne de precompensation en vigueur, sans
+    # jamais abaisser par elle une valeur qui la depasse deja. Inchangee : part nulle, valeur nulle, RF nul ou negatif
+    if (-not ($t -gt 0) -or $w -le 0 -or -not ($rf -gt 0)) { return $w }
+    if ($t -gt 1) { $t = 1.0 }
+    if ($rg -lt 0) { $rg = 0.0 }
+    $v = [math]::Round($w * (1.0 + $t * ($rg / $rf - 1.0)))
+    return [int][math]::Max(0.0, [math]::Min($v, [double][math]::Max($hard, $w)))
+}
+
+function Get-TrackLenPlan($bits, [string]$fam, [bool]$slow, $specs, $physMap, $heads, $sel, $rf, $rg, [int]$hard) {
+    # Plan de l adaptation d une ecriture, sans interface. $bits : 'c.h' -> bits des pistes de l image (Get-IpfTrackBits,
+    # 274) ; $fam : famille de l ecriture ; $specs : profils --precomp des tetes PHYSIQUES apres toutes les autres regles
+    # (@{ 0 ; 1 } ; ecriture rapide : profil commun en 0) ; $physMap : tete logique -> tete physique qui l ecrit
+    # (Get-WriteHeadSpecs, hswap compris) ; $heads : tetes logiques ecrites ; $sel : pistes retenues par le champ Pistes
+    # (Get-TSpecSelection, $null : toutes) ; $rf, $rg : courbes de rapport des familles F et G ; $hard : borne en vigueur.
+    # Rend @{ On (une piste adaptee au moins) ; Why ('' ; 'image', 'curveF', 'curveG' : rien n est adapte, voir plus bas) ;
+    # Fam ; Other ; Specs = @{ 0 ; 1 } (profils des tetes physiques : la chaine recue, telle quelle, quand aucune de ses
+    # valeurs ne change) ; Mix (cles 'c.h' adaptees, triees) ; Tracks ('c.h' -> @{ T ; Cyl ; Phys ; Old ; New }) ;
+    # First (ecriture lente : tete logique -> @{ Cyl ; Old ; New } de son premier cylindre adapte ; rapide : cle 0) ;
+    # Concerned (pistes ecrites de part t >= TrackLenMinShare, triees) ; Left (ecriture rapide : pistes concernees
+    # laissees, les deux pistes du cylindre n ayant pas la meme part) ; BitsF ; BitsG ; MedBits }.
+    #  - Longueurs des familles : celles des courbes de la tete 0 (Get-TrackLenFamilyBits).
+    #  - Garde 'image' : la longueur mediane des pistes de l image donne elle-meme une part >= TrackLenMinShare (image
+    #    dont la longueur courante n est pas celle de la courbe de sa famille) : la regle, faite pour des pistes a part,
+    #    changerait toutes les pistes et priverait la relecture par le lecteur cible de toutes ses pistes : rien.
+    #  - 'curveF', 'curveG' : courbe de rapport de la famille absente ou sans profil lisible : rien.
+    #  - Ecriture lente : chaque tete a son profil, chaque piste concernee recoit sa part. Ecriture rapide : un seul profil
+    #    pour les deux tetes : un cylindre n est adapte que si ses deux pistes ecrites ont la meme part a TrackLenPairTol
+    #    pres (moyenne des deux, au moins TrackLenMinShare) ; une seule piste ecrite de longueur connue : la sienne.
+    #  - Piste inchangee, donc hors de Mix : valeur ecrite nulle, RF nul au cylindre, profil de la tete d une autre forme.
+    $g = Get-TrackLenOther $fam
+    $r = @{ On = $false; Why = ''; Fam = $fam; Other = $g; Specs = @{ 0 = $null; 1 = $null }; Mix = [string[]]@(); Tracks = @{}; First = @{}
+            Concerned = [string[]]@(); Left = [string[]]@(); BitsF = 0.0; BitsG = 0.0; MedBits = 0.0 }
+    if ($specs) { $r.Specs[0] = $specs[0]; $r.Specs[1] = $specs[1] }
+    if (-not $g -or -not $bits -or $bits.Count -eq 0) { return $r }
+    if ($sel -and $null -ne $sel.Ok -and -not $sel.Ok) { return $r }
+    $len = Get-TrackLenFamilyBits $fam (Get-TrackLenCurve $rf 0) (Get-TrackLenCurve $rg 0)
+    $r.BitsF = [double]$len.F; $r.BitsG = [double]$len.G
+    $min = [double]$script:TrackLenMinShare
+    $hs = @{}; foreach ($h in @($heads)) { if ($null -ne $h) { $hs[[int]$h] = $true } }
+    $share = @{}
+    foreach ($k in @($bits.Keys)) {
+        $ks = [string]$k; $p = @($ks -split '\.')
+        if ($p.Count -ne 2 -or -not $hs.ContainsKey([int]$p[1])) { continue }
+        if ($sel -and -not (Test-TSpecKey $sel $ks)) { continue }
+        $share[$ks] = Get-TrackLenShare ([double]$bits[$k]) $r.BitsF $r.BitsG
+    }
+    $conc = @($share.Keys | Where-Object { [double]$share[$_] -ge $min })
+    if ($conc.Count -eq 0) { return $r }
+    $cs = Sort-TrackKeys $conc
+    $r.Concerned = [string[]]@($cs)
+    $r.MedBits = [double](Get-Median @($bits.Values))
+    if ((Get-TrackLenShare $r.MedBits $r.BitsF $r.BitsG) -ge $min) { $r.Why = 'image'; return $r }
+    if ($null -eq (Get-TrackLenCurve $rg 0)) { $r.Why = 'curveG'; return $r }
+    if ($null -eq (Get-TrackLenCurve $rf 0)) { $r.Why = 'curveF'; return $r }
+    $jobs = if ($slow) { @(foreach ($h in @($hs.Keys | Sort-Object)) { @{ H = [int]$h; Phys = [int]$physMap[[int]$h]; Heads = @([int]$h) } }) }
+            else { @(@{ H = 0; Phys = 0; Heads = @($hs.Keys | Sort-Object) }) }
+    $tol = [double]$script:TrackLenPairTol
+    $left = @{}
+    foreach ($j in $jobs) {
+        $ph = [int]$j.Phys
+        $spec = [string]$r.Specs[$ph]
+        $cF = Get-TrackLenCurve $rf $ph; $cG = Get-TrackLenCurve $rg $ph
+        if (-not (Test-TrackLenSpec $spec) -or -not $cF -or -not $cG) { continue }
+        $byCyl = @{}
+        foreach ($k in $conc) { $p = @($k -split '\.'); if (@($j.Heads) -contains [int]$p[1]) { $byCyl[[int]$p[0]] = $true } }
+        $new = @{}; $chg = $false
+        foreach ($c in @($byCyl.Keys | Sort-Object)) {
+            $ks = @(foreach ($h in @($j.Heads)) { if ($share.ContainsKey("$c.$h")) { "$c.$h" } })
+            if ($ks.Count -eq 0) { continue }
+            $t = [double]$share[$ks[0]]
+            if ($ks.Count -ge 2) {
+                $tb = [double]$share[$ks[1]]
+                if ([math]::Abs($t - $tb) -gt $tol -or (($t + $tb) / 2) -lt $min) { foreach ($k in $ks) { if ([double]$share[$k] -ge $min) { $left[$k] = $true } }; continue }
+                $t = ($t + $tb) / 2
+            }
+            $w = [int](Get-SpecValue $spec $c)
+            $f = [double](Get-SpecValue ([string]$cF.Spec) $c); $gv = [double](Get-SpecValue ([string]$cG.Spec) $c)
+            if ($w -le 0 -or -not ($f -gt 0)) { continue }
+            $v = [int](Get-TrackLenValue $w $t $f $gv $hard)
+            $new[$c] = $v
+            if ($v -ne $w) { $chg = $true }
+            foreach ($k in $ks) { $r.Tracks[$k] = @{ T = $t; Cyl = [int]$c; Phys = $ph; Old = $w; New = $v } }
+        }
+        if ($new.Count -eq 0) { continue }
+        $c0 = [int](@($new.Keys | Sort-Object)[0])
+        $r.First[[int]$j.H] = @{ Cyl = $c0; Old = [int](Get-SpecValue $spec $c0); New = [int]$new[$c0] }
+        if (-not $chg) { continue }
+        # Profil reconstruit par cylindre : jusqu au dernier cylindre de la chaine et un cylindre au moins apres le dernier
+        # cylindre adapte (gw garde la derniere valeur au-dela : elle doit etre celle de la chaine recue)
+        $n = 84
+        foreach ($m in [regex]::Matches($spec, '(\d+)\s*=')) { $n = [math]::Max($n, [int]$m.Groups[1].Value + 1) }
+        foreach ($c in @($new.Keys)) { $n = [math]::Max($n, [int]$c + 2) }
+        $vals = New-Object int[] $n
+        for ($c = 0; $c -lt $n; $c++) { $vals[$c] = [int](Get-SpecValue $spec $c) }
+        foreach ($c in @($new.Keys)) { $vals[[int]$c] = [int]$new[$c] }
+        $r.Specs[$ph] = Build-CurveProfile $vals
+    }
+    if ($left.Count -gt 0) { $ls = Sort-TrackKeys @($left.Keys); $r.Left = [string[]]@($ls) }
+    if ($r.Tracks.Count -gt 0) { $ms = Sort-TrackKeys @($r.Tracks.Keys); $r.Mix = [string[]]@($ms); $r.On = $true }
+    return $r
+}
+
+function Get-TrackLenAsymExcess($plan, $xt, $spF, $spG) {
+    # Asymetrie attendue du controle d une ecriture pour un lecteur cible (Rep.AsymMix, Get-RepAsymExcess, 170) : exces
+    # de precompensation de chaque piste adaptee, calcule avec la valeur reellement ecrite et le besoin du lecteur qui
+    # ecrit ramene a la longueur de la piste : exces' = W' - D x (1 + t x (SpG(c) / SpF(c) - 1)). D : courbe de cette
+    # disquette pour le lecteur qui ecrit, valeur ecrite avant l adaptation moins son exces ($xt : tete physique ->
+    # Get-TargetTransferSpec, champs Values et Excess) ; SpF, SpG : courbes PROPRES du lecteur qui ecrit pour les deux
+    # familles. Rend 'c.h' -> exces' en ns, ou $null (aucune asymetrie attendue pour cette piste) : pas de courbe propre
+    # de l autre famille, SpF nul au cylindre, valeurs de la tete absentes. Table vide sans piste adaptee
+    $out = @{}
+    if (-not $plan -or -not $plan.On -or -not $xt) { return $out }
+    foreach ($k in @($plan.Mix)) {
+        $a = $plan.Tracks[[string]$k]
+        if (-not $a) { continue }
+        $out[[string]$k] = $null
+        $p = [int]$a.Phys; $c = [int]$a.Cyl
+        $t = $xt[$p]
+        if (-not $t) { continue }
+        $vals = @($t['Values']); $exc = @($t['Excess'])
+        if ($vals.Count -eq 0 -or $exc.Count -eq 0 -or $null -eq $vals[0] -or $null -eq $exc[0]) { continue }
+        $d = [double]$vals[[math]::Min($c, $vals.Count - 1)] - [double]$exc[[math]::Min($c, $exc.Count - 1)]
+        $cF = Get-TrackLenCurve $spF $p; $cG = Get-TrackLenCurve $spG $p
+        if (-not $cF -or -not $cG) { continue }
+        $f = [double](Get-SpecValue ([string]$cF.Spec) $c); $gv = [double](Get-SpecValue ([string]$cG.Spec) $c)
+        if (-not ($f -gt 0)) { continue }
+        $need = [math]::Max(0.0, $d * (1.0 + [double]$a.T * ($gv / $f - 1.0)))
+        $out[[string]$k] = [double]$a.New - $need
+    }
+    return $out
+}
+
+function Get-TrackLenLogText($plan, [bool]$slow, [string]$src, [string]$tgt) {
+    # Ligne de journal de l adaptation d une ecriture (une par ecriture, avant sa premiere passe) ; '' quand il n y a rien
+    # a dire (aucune piste d une autre longueur). $src : lecteur qui ecrit ; $tgt : lecteur cible ('' : meme lecteur).
+    # Pistes adaptees : leur nombre, leurs cles, la valeur avant et apres au premier cylindre concerne de chaque tete.
+    # Rien d adapte : la raison (courbe de l autre famille absente, image dont la longueur courante n est pas celle de
+    # sa famille). Ecriture rapide : pistes laissees quand les deux tetes d un cylindre n ont pas la meme longueur
+    if (-not $plan -or @($plan.Concerned).Count -eq 0) { return '' }
+    $fF = Get-CalibFamilyName ([string]$plan.Fam); $fG = Get-CalibFamilyName ([string]$plan.Other)
+    $nC = @($plan.Concerned).Count
+    if ([string]$plan.Why -eq 'image') {
+        return ((T "Précompensation non adaptée à la longueur des pistes : les pistes de l'image ont une longueur médiane de {0} bits, éloignée de celle de la courbe de sa famille ({1}, {2} bits) ; toutes les pistes gardent la précompensation de cette famille.") -f (Format-UiNum ([double]$plan.MedBits) '0'), $fF, (Format-UiNum ([double]$plan.BitsF) '0'))
+    }
+    if ([string]$plan.Why -eq 'curveF' -or [string]$plan.Why -eq 'curveG') {
+        $mf = if ([string]$plan.Why -eq 'curveF') { $fF } else { $fG }
+        $wy = if ($tgt) { (T 'aucune courbe croisée {0} → {1} pour la famille {2}') -f $src, $tgt, $mf } else { (T 'aucune courbe du lecteur {0} pour la famille {1}') -f $src, $mf }
+        return ((T "Précompensation non adaptée à la longueur de {0} piste(s) d'une autre longueur que les autres pistes de l'image ({1}) : {2} ; ces pistes gardent la précompensation de la famille de l'image ({3}).") -f "$nC", (Format-TrackList @($plan.Concerned)), $wy, $fF)
+    }
+    $lf = ''
+    if (@($plan.Left).Count -gt 0) {
+        $lf = (T "{0} piste(s) d'une autre longueur gardent la précompensation de la famille de l'image, les deux têtes de leur cylindre n'ayant pas la même longueur (une écriture rapide n'a qu'une valeur par cylindre, l'écriture lente en a une par tête) : {1}.") -f "$(@($plan.Left).Count)", (Format-TrackList @($plan.Left))
+    }
+    if (-not $plan.On) { if ($lf) { return ((T 'Précompensation selon la longueur des pistes : {0}') -f $lf) }; return '' }
+    $fs = @(foreach ($h in @($plan.First.Keys | Sort-Object)) {
+        $o = $plan.First[$h]
+        if ($slow) { (T 'tête {0} : cylindre {1}, {2} → {3} ns') -f "$h", "$($o.Cyl)", "$($o.Old)", "$($o.New)" }
+        else { (T 'cylindre {0} : {1} → {2} ns') -f "$($o.Cyl)", "$($o.Old)", "$($o.New)" }
+    })
+    $line = (T "Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3} ; {4}.") -f "$(@($plan.Mix).Count)", (Format-TrackList @($plan.Mix)), $fF, $fG, ($fs -join (T ' ; '))
+    if ($lf) { $line += ' ' + $lf }
+    return $line
+}
+
+function Get-TrackLenMeasureSkip([string]$img, [string]$fam, $curvesF, $curvesG) {
+    # Mesure de la disquette sur l image (Test-ContentMeasurable, 276) : pistes de l image IPF dont la longueur donne une
+    # part t >= TrackLenMinShare, qui ne repondent pas comme la famille mesuree : 'c.h' -> $true, a ecarter avant
+    # l ecriture des passes. Table vide : reglage trackLenFix decoche, autre image, famille sans autre famille, ou image
+    # dont la longueur mediane donne elle-meme cette part (garde 'image' de Get-TrackLenPlan : rien n est adapte a
+    # l ecriture, rien n est ecarte ici)
+    $out = @{}
+    if (-not [bool](Get-Setting 'trackLenFix')) { return $out }
+    if (-not (Get-TrackLenOther $fam)) { return $out }
+    $bits = Get-IpfTrackBits $img
+    if (-not $bits -or $bits.Count -eq 0) { return $out }
+    $len = Get-TrackLenFamilyBits $fam (Get-TrackLenCurve $curvesF 0) (Get-TrackLenCurve $curvesG 0)
+    $min = [double]$script:TrackLenMinShare
+    if ((Get-TrackLenShare ([double](Get-Median @($bits.Values))) ([double]$len.F) ([double]$len.G)) -ge $min) { return $out }
+    foreach ($k in @($bits.Keys)) { if ((Get-TrackLenShare ([double]$bits[$k]) ([double]$len.F) ([double]$len.G)) -ge $min) { $out[[string]$k] = $true } }
+    return $out
+}
+
+function Get-TrackLenWrite([string]$img, [string]$fmt, [bool]$slow, [string]$userTs, $heads, $pc0, $pc1, $tw, [string]$tgtDrive, $wf, $xp, $ie) {
+    # Adaptation de l ecriture lancee par Start-ImageWrite (140), appliquee en dernier aux profils --precomp des tetes
+    # physiques ($pc0, $pc1 ; ecriture rapide : $pc0 seul). $null hors champ, sans rien dire : reglage trackLenFix decoche,
+    # profil autre qu Auto, ecriture sans --precomp (case decochee, flux ecrit tel quel, codage non MFM), image autre
+    # qu un IPF lisible, haute densite, famille autre que standard ou long track, champ Pistes illisible. Sinon
+    # @{ P0 ; P1 (profils a transmettre) ; Line (ligne de journal, '' sans rien a dire) ; Mix (cles adaptees) ; Plan ;
+    # Asym ('c.h' -> exces de l asymetrie attendue, Get-TrackLenAsymExcess ; $null hors ecriture pour un lecteur cible
+    # avec le facteur par cylindre) }. Courbes de rapport : croisees « source>cible » des deux familles pour un lecteur
+    # cible (Get-TargetCurves, memes regles que la courbe ecrite), sinon celles du lecteur du bandeau (Get-FamilyCurves)
+    if (-not [bool](Get-Setting 'trackLenFix')) { return $null }
+    if ([int]$cmbWProfile.SelectedIndex -ne 0) { return $null }
+    if (-not $pc0 -and -not $pc1) { return $null }
+    if ($ie -and $ie.NonMfm) { return $null }
+    if (-not $img -or [System.IO.Path]::GetExtension($img).ToLower() -ne '.ipf') { return $null }
+    if (Get-HighDensityReason $img $fmt) { return $null }
+    $fam = if ($tgtDrive) { [string]$tw.Fam } else { [string](Get-WriteImageFamily $img $fmt) }
+    $g = Get-TrackLenOther $fam
+    if (-not $g) { return $null }
+    $bits = Get-IpfTrackBits $img
+    if (-not $bits -or $bits.Count -eq 0) { return $null }
+    $sel = Get-TSpecSelection $userTs
+    if (-not $sel.Ok) { return $null }
+    $src = if ($tw -and $tw.Src) { [string]$tw.Src } else { [string]$cmbDrive.Text }
+    # Get-FamilyCurves : tableau protege par la virgule (pas de @() autour) ; Get-TargetCurves : courbes une a une
+    if ($tgtDrive) { $rf = @($tw.Curves); $rg = @(Get-TargetCurves $g $slow $src $tgtDrive) }
+    else { $rf = Get-FamilyCurves $fam $slow; $rg = Get-FamilyCurves $g $slow }
+    $hard = 0; if ($wf -and $null -ne $wf.Hard) { $hard = [int]$wf.Hard }
+    if ($hard -le 0) { $hard = [int]$script:CalHardNs }
+    $map = Get-WriteHeadSpecs $userTs 0 1
+    $plan = Get-TrackLenPlan $bits $fam $slow @{ 0 = $pc0; 1 = $pc1 } $map $heads $sel $rf $rg $hard
+    $asym = $null
+    if ($plan.On -and $tgtDrive -and $xp) {
+        $spG = Get-DriveFamilyCurves $src $g $slow
+        $asym = Get-TrackLenAsymExcess $plan $xp.T @($tw.Own) $spG
+    }
+    return @{ P0 = $plan.Specs[0]; P1 = $(if ($slow) { $plan.Specs[1] } else { $pc1 }); Line = (Get-TrackLenLogText $plan $slow $src $tgtDrive); Mix = $plan.Mix; Plan = $plan; Asym = $asym }
 }
 # ============================== FONCTIONS : ONGLET ECRITURE ====================
 # 12.11 (L9) : onglet Ecriture en trois etapes (cadre « 1. Image a ecrire », cadre « 2. Disquette et lecteur », bouton
@@ -20052,6 +20394,10 @@ function Get-RepAsymExcess($rep, [string]$k) {
     # cylindre de courbe ecrite - courbe que le lecteur qui ecrit aurait ecrite pour lui-meme sur cette disquette). Cylindre
     # au-dela du tableau : derniere valeur (les profils y sont constants) ; $null sans cette memoire pour la piste
     if (-not $rep -or -not $rep.AsymExcess) { return $null }
+    # 12.14 : piste dont la precompensation a ete adaptee a sa longueur (Rep.AsymMix, pose par Start-ImageWrite, 140 :
+    # Get-TrackLenAsymExcess, 142) : exces calcule avec la valeur ecrite et le besoin de sa longueur ; $null : aucune
+    # asymetrie attendue pour elle (pas de courbe propre de l autre famille). Les autres pistes : calcul inchange
+    if ($rep.AsymMix -and $rep.AsymMix.ContainsKey($k)) { $mv = $rep.AsymMix[$k]; if ($null -eq $mv) { return $null }; return [double]$mv }
     $p = @($k -split '\.')
     if ($p.Count -ne 2) { return $null }
     $ex = $rep.AsymExcess[[int]$p[1]]
@@ -21343,7 +21689,7 @@ function Get-TargetRecalPlan($tw, $wf, $xc, [bool]$slow) {
     return $r
 }
 
-function New-TargetWriteMemory($tw, $wf, $xp, $rc, [bool]$slow, [string]$userTs, [string]$img, $heads, [bool]$check, [int]$planTracks) {
+function New-TargetWriteMemory($tw, $wf, $xp, $rc, [bool]$slow, [string]$userTs, [string]$img, $heads, [bool]$check, [int]$planTracks, $mix = $null) {
     # Memoire d une ecriture pour un lecteur cible, posee au lancement (Start-ImageWrite, 140 : $script:TargetWritePending)
     # et gardee a la fin de l ecriture (Complete-TargetWriteMemory) : identifiant, lecteurs, famille, image, ecriture lente
     # ou rapide, tetes logiques ecrites, controle prevu ; par tete logique ecrite (H, cle '0' ou '1') : tete physique qui
@@ -21376,9 +21722,14 @@ function New-TargetWriteMemory($tw, $wf, $xp, $rc, [bool]$slow, [string]$userTs,
     # et la relecture ne les compte pas (Get-TargetRecalReadback) ; aucune hors IPF
     $prot = [string[]]@()
     try { $pkm = Get-IpfProtectedKeys $img; if ($pkm.Count -gt 0) { $pks = Sort-TrackKeys @($pkm.Keys | ForEach-Object { [string]$_ }); $prot = [string[]]@($pks) } } catch { $prot = [string[]]@() }
+    # 12.14 : pistes dont la precompensation a ete adaptee a leur longueur ($mix : cles 'c.h', Get-TrackLenPlan, 142),
+    # triees, gardees avec la memoire (Mix) : elles ne portent pas la courbe de la famille de l image, la relecture par le
+    # lecteur cible ne les compte pas dans l estimation du recalage (Get-TargetRecalReadback) ; aucune sans elles
+    $mx = [string[]]@()
+    try { $mkl = @(@($mix) | Where-Object { $_ } | ForEach-Object { [string]$_ }); if ($mkl.Count -gt 0) { $mks = Sort-TrackKeys $mkl; $mx = [string[]]@($mks) } } catch { $mx = [string[]]@() }
     $now = Get-Date
     return @{ Id = 'W' + $now.ToString('yyyyMMddHHmmss', [System.Globalization.CultureInfo]::InvariantCulture); Src = [string]$tw.Src; Tgt = [string]$tw.Tgt
-              Fam = [string]$tw.Fam; Image = [System.IO.Path]::GetFileName($img); Prot = $prot; Slow = $slow; Heads = [int[]]@($hs.Keys | ForEach-Object { [int]$_ } | Sort-Object)
+              Fam = [string]$tw.Fam; Image = [System.IO.Path]::GetFileName($img); Prot = $prot; Mix = $mx; Slow = $slow; Heads = [int[]]@($hs.Keys | ForEach-Object { [int]$_ } | Sort-Object)
               Check = $check; Written = @{}; PlanTracks = $planTracks; ImgPath = $img; How = $how; Tracks = 0; H = $hs; Verdict = ''; Calc = [string]$script:CalibCalc; Rule = [string]$script:TargetRule; Date = ''; At = '' }
 }
 
@@ -21540,6 +21891,23 @@ function Get-TargetWriteProt([string]$drive, $tracks) {
     return @{ Prot = $ks; Image = [string]$mem.Image; Date = [string]$mem.Date }
 }
 
+function Get-TargetWriteMix([string]$drive, $tracks) {
+    # 12.14 : pistes dont la precompensation a ete adaptee a leur longueur (Mix, New-TargetWriteMemory) dans la derniere
+    # ecriture gardee en memoire pour le lecteur cible $drive, presentes dans la mesure $tracks (cle 'cylindre.tete' ->
+    # metriques) : @{ 'c.h' = $true }, aux conditions de Get-TargetWriteProt (autant de pistes que l ecriture, meme
+    # famille) ; table vide sinon. Pour l avis d une mesure jugee pour le lecteur cible (Get-TargetMeasureWarn, 190)
+    $ks = @{}
+    if (-not $tracks) { return $ks }
+    $wm = Get-TargetWriteMemoryFor $drive
+    if (-not $wm -or -not $wm.Mem) { return $ks }
+    $mem = $wm.Mem
+    $mk = @(@($mem.Mix) | Where-Object { $_ } | ForEach-Object { [string]$_ })
+    if ($mk.Count -eq 0 -or @($tracks.Keys).Count -ne [int]$mem.Tracks) { return $ks }
+    if ([string](Get-TargetReadFamily $tracks).Fam -ne [string]$mem.Fam) { return $ks }
+    foreach ($k in $mk) { if ($tracks.ContainsKey($k)) { $ks[$k] = $true } }
+    return $ks
+}
+
 function Get-TargetReadFamily($tracks) {
     # Famille d une relecture d apres la cellule mediane de ses pistes lisibles : sous 1 500 ns, haute densite ; sous
     # PrecompThresholdNs, long track ; sinon standard. Rend @{ Fam ; Cell }
@@ -21644,6 +22012,10 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
     # 12.13 (version finale) : pistes protegees contre la copie de l image IPF ecrite (Prot, New-TargetWriteMemory) : ni
     # dans le refus de la relecture ni dans l estimation (leurs intervalles voulus ne disent rien de l ecriture)
     $pt = @{}; foreach ($pk in @($mem.Prot)) { if ($pk) { $pt[[string]$pk] = $true } }
+    # 12.14 : pistes dont la precompensation a ete adaptee a leur longueur (Mix, New-TargetWriteMemory) : hors de
+    # l estimation seulement (elles ne portent pas la courbe croisee de la famille de l image) ; leur etat compte
+    # toujours pour « SUPPORT SAIN »
+    $mxk = @{}; foreach ($pk in @($mem.Mix)) { if ($pk) { $mxk[[string]$pk] = $true } }
     $bad = @($keys | Where-Object { $m = $tracks[$_]; -not $pt.ContainsKey([string]$_) -and (-not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak) })
     if ($health -ne 0 -or $bad.Count -gt 0) {
         $bl = if ($bad.Count -gt 0) { Format-TrackList (Sort-TrackKeys $bad) } else { '-' }
@@ -21673,7 +22045,7 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
             $pp = @($k -split '\.')
             if ($pp.Count -ne 2 -or [int]$pp[1] -ne $lh) { continue }
             $c = [int]$pp[0]; $m = $tracks[$k]
-            if ($pt.ContainsKey($k) -or -not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak -or [double]$m.Ooc -ne 0 -or $zs.ContainsKey($c)) { continue }
+            if ($pt.ContainsKey($k) -or $mxk.ContainsKey($k) -or -not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak -or [double]$m.Ooc -ne 0 -or $zs.ContainsKey($c)) { continue }
             $d3 = [double]$m.R3 - 1.5; $d4 = [double]$m.R4 - 2.0; $cell = [double]$m.Cell
             if ([double]::IsNaN($d3) -or [double]::IsNaN($d4) -or -not ($cell -gt 0)) { continue }
             $es.Add(($d3 + $d4) * $cell / $o.G)
@@ -21767,7 +22139,57 @@ function Get-TargetRecalHeadText($mem, $o, $u, [string]$tgt) {
     $eff = if ($dl -eq 0) { (T 'courbe écrite pour le lecteur {0} inchangée par rapport à cette écriture') -f $tgt }
            elseif ($pc.Count -gt 0) { (T 'courbe écrite pour le lecteur {0} : {1} ns par rapport à cette écriture ({2} % à {3} % selon le cylindre)').Replace(' %', $nb + '%').Replace(' ns', $nb + 'ns') -f $tgt, $dlt, (Format-UiNum ([double]($pc | Measure-Object -Minimum).Minimum) '+0;-0;0').Replace('-', $mn), (Format-UiNum ([double]($pc | Measure-Object -Maximum).Maximum) '+0;-0;0').Replace('-', $mn) }
            else { (T 'courbe écrite pour le lecteur {0} : {1} ns par rapport à cette écriture').Replace(' ns', $nb + 'ns') -f $tgt, $dlt }
-    return ((T 'Tête {0} : {1} pistes retenues, écart médian {2} ns ({3}) ; recalage {4} ns, au lieu de {5} ; {6}.') -f "$lk", "$($o.N)", (Format-UiNum $med $sg), $sens, (Format-UiNum ([double]$u.New.Ns) $sg), $oldTxt, $eff)
+    $line = ((T 'Tête {0} : {1} pistes retenues, écart médian {2} ns ({3}) ; recalage {4} ns, au lieu de {5} ; {6}.') -f "$lk", "$($o.N)", (Format-UiNum $med $sg), $sens, (Format-UiNum ([double]$u.New.Ns) $sg), $oldTxt, $eff)
+    # 12.14 : recalage calcule au plafond (Get-TargetRecalStep) : dit a la suite de la ligne de la tete, avec le conseil
+    if ((Get-TargetRecalStep $u).Cap) { $line += ' ' + ((T "Recalage au plafond de ± {0} ns : l'écart entre la courbe croisée et le besoin du lecteur {1} dépasse ce qu'un recalage corrige ; refaites la calibration croisée ({2}).") -f (Format-UiNum ([double]$script:TargetRecalCapNs) '0'), $tgt, (Get-CalibFamilyName ([string]$mem.Fam))) }
+    return $line
+}
+
+function Get-TargetRecalStep($u) {
+    # 12.14 : pas du recalage d une tete apres une relecture admise ($u : element de Get-TargetRecalUpdate). @{ Old :
+    # recalage en vigueur arrondi au ns, celui qui s ajoute a la courbe ecrite (0 sans entree, ou entree remise a zero :
+    # autre courbe croisee, autre calcul) ; New : recalage arrondi au ns apres cette relecture ; Step : |New - Old| ;
+    # Cap : le recalage calcule atteint le plafond +/- TargetRecalCapNs (Get-TargetRecalNs l y borne) }
+    $old = 0; $new = 0; $cap = $false
+    if ($u -and $u.Old -and -not $u.Reset) { $old = [int][math]::Round([double]$u.Old.Ns) }
+    if ($u -and $u.New) {
+        $new = [int][math]::Round([double]$u.New.Ns)
+        $cap = ([double]$script:TargetRecalCapNs -gt 0 -and [math]::Abs([double]$u.New.Ns) -ge [double]$script:TargetRecalCapNs)
+    }
+    return @{ Old = $old; New = $new; Step = [int][math]::Abs($new - $old); Cap = [bool]$cap }
+}
+
+function Test-TargetRecalWorth($updates) {
+    # 12.14 : une relecture admise vaut-elle d etre proposee ($updates : Get-TargetRecalUpdate) ? Vrai quand le recalage
+    # arrondi au ns d une tete retenue au moins change d au moins TargetRecalMinStepNs (Get-TargetRecalStep) ; faux quand
+    # toutes les tetes changent de moins (fenetre non proposee, rien d enregistre : Invoke-TargetRecalOffer), ou sans tete
+    $min = [int]$script:TargetRecalMinStepNs
+    foreach ($u in $updates) { if ($u -and [int](Get-TargetRecalStep $u).Step -ge $min) { return $true } }
+    return $false
+}
+
+function Get-TargetRecalCapText([string]$src, [string]$tgt, [string]$fam, $updates) {
+    # 12.14 : suite d une ligne de journal quand le recalage calcule d une tete atteint le plafond (Get-TargetRecalStep) :
+    # tetes physiques au plafond et conseil de refaire la calibration croisee ; '' sinon
+    $hs = @(foreach ($u in $updates) { if ($u -and (Get-TargetRecalStep $u).Cap) { "$([int]$u.Phys)" } })
+    if ($hs.Count -eq 0) { return '' }
+    return ' ' + ((T "Tête {0} : recalage au plafond de ± {1} ns, l'écart dépasse ce qu'un recalage corrige : refaites la calibration croisée {2} → {3} ({4}).") -f ($hs -join ', '), (Format-UiNum ([double]$script:TargetRecalCapNs) '0'), $src, $tgt, (Get-CalibFamilyName $fam))
+}
+
+function Get-TargetRecalSmallText([string]$src, [string]$tgt, $mem, $ev, $updates) {
+    # 12.14 : ligne de journal d une relecture admise qui n est pas proposee (Test-TargetRecalWorth faux) : par tete
+    # retenue (tete physique, comme la ligne d un recalage enregistre), ecart median relu, recalage en vigueur et recalage
+    # que donnerait cette relecture ; la raison ; tete au plafond dite a la suite (Get-TargetRecalCapText)
+    $sg = '+0.0;-0.0;0.0'
+    $it = @(foreach ($u in $updates) {
+        if (-not $u) { continue }
+        $o = $ev.Heads["$($u.Head)"]
+        $md = if ($o -and $null -ne $o.Med) { [double]$o.Med } else { 0.0 }
+        if ($u.Old -and -not $u.Reset) { (T 'tête {0} : écart relu {1} ns, recalage en vigueur {2} ns, {3} ns avec cette relecture') -f "$($u.Phys)", (Format-UiNum $md $sg), (Format-UiNum ([double]$u.Old.Ns) $sg), (Format-UiNum ([double]$u.New.Ns) $sg) }
+        else { (T 'tête {0} : écart relu {1} ns, aucun recalage en vigueur, {2} ns avec cette relecture') -f "$($u.Phys)", (Format-UiNum $md $sg), (Format-UiNum ([double]$u.New.Ns) $sg) }
+    })
+    $line = (T "Recalage de la courbe croisée {0} → {1} sur cette relecture non proposé : variation inférieure à {2} ns une fois le recalage arrondi au ns ({3}) ; rien n'est enregistré.") -f $src, $tgt, "$([int]$script:TargetRecalMinStepNs)", ($it -join (T ' ; '))
+    return ($line + (Get-TargetRecalCapText $src $tgt ([string]$mem.Fam) $updates))
 }
 
 function Invoke-TargetRecalOffer($res, $tracks) {
@@ -21780,7 +22202,10 @@ function Invoke-TargetRecalOffer($res, $tracks) {
     # montre le recalage calcule par tete (Get-TargetRecalHeadText) ; confirmee : entrees du magasin remplacees
     # (Get-TargetRecalUpdate), une ligne de journal, configuration enregistree. Pendant une mesure continue : rien
     # d evalue, une ligne a la premiere passe. Sans memoire pour ce lecteur : rien (une mesure ordinaire ne dit rien).
-    # Rend 'none', 'loop', 'refused', 'declined' ou 'stored'
+    # 12.14 : relecture admise qui ne changerait le recalage arrondi au ns d aucune tete retenue d au moins
+    # TargetRecalMinStepNs (Test-TargetRecalWorth) : fenetre non proposee, rien d enregistre, une ligne de journal
+    # (Get-TargetRecalSmallText) ; tete au plafond : dit dans la fenetre et au journal (Get-TargetRecalCapText).
+    # Rend 'none', 'loop', 'refused', 'small' (12.14), 'declined' ou 'stored'
     if (-not $res -or [string]$res.Kind -ne 'measure') { return 'none' }
     $drv = if ($res.Ctx -and $res.Ctx.Drive) { [string]$res.Ctx.Drive } else { [string]$cmbDrive.Text }
     $wm = Get-TargetWriteMemoryFor $drv
@@ -21811,6 +22236,7 @@ function Invoke-TargetRecalOffer($res, $tracks) {
     }
     if ($hw.Count -gt 0) { Append-Log ((T 'Recalage de la courbe croisée {0} → {1} : {2}.') -f $src, $tgt, ($hw -join (T ' ; '))) }
     $up = Get-TargetRecalUpdate $src $tgt $mem $ev (Get-Date)
+    if (-not (Test-TargetRecalWorth $up)) { Append-Log (Get-TargetRecalSmallText $src $tgt $mem $ev $up); return 'small' }
     $lines = @(foreach ($u in $up) { Get-TargetRecalHeadText $mem $ev.Heads["$($u.Head)"] $u $tgt })
     $lines += @($hw)
     # rc8 (rendu) : g des deux tetes separes par T(' ; ') comme les listes de Format-WritePlan (145) : « ; » en anglais
@@ -21821,7 +22247,7 @@ function Invoke-TargetRecalOffer($res, $tracks) {
     if ($null -eq $script:TargetRecal) { $script:TargetRecal = @{} }
     $sg = '+0.0;-0.0;0.0'
     $it = @(foreach ($u in $up) { $script:TargetRecal[[string]$u.Key] = $u.New; (T 'tête {0} {1} ns') -f "$($u.Phys)", (Format-UiNum ([double]$u.New.Ns) $sg) })
-    Append-Log ((T "Courbe croisée {0} → {1} recalée sur la relecture de l'écriture du {2} : {3} ; ajouté aux prochaines écritures pour le lecteur {1} (courbe croisée inchangée).") -f $src, $tgt, "$($mem.Date)", ($it -join (T ' ; ')))
+    Append-Log (((T "Courbe croisée {0} → {1} recalée sur la relecture de l'écriture du {2} : {3} ; ajouté aux prochaines écritures pour le lecteur {1} (courbe croisée inchangée).") -f $src, $tgt, "$($mem.Date)", ($it -join (T ' ; '))) + (Get-TargetRecalCapText $src $tgt ([string]$mem.Fam) $up))
     [void](Save-Config)
     return 'stored'
 }
@@ -21986,7 +22412,8 @@ function Export-LastTargetWrites {
                                           k = [double]$h.K; kSrc = [string]$h.KSrc; kMeasured = [bool]$h.KMeasured; kLearn = $(if ($null -ne $h.KLearn) { [bool]$h.KLearn } else { $null })
                                           zones = @(@($h.Zones) | ForEach-Object { [int]$_ }) }
         }
-        $o[[string]$k] = [ordered]@{ id = [string]$m.Id; date = [string]$m.Date; at = [string]$m.At; image = [string]$m.Image; prot = @(@($m.Prot) | Where-Object { $_ } | ForEach-Object { [string]$_ }); fam = [string]$m.Fam; slow = [bool]$m.Slow
+        # 12.14 : mix, pistes dont la precompensation a ete adaptee a leur longueur (Mix), comme prot
+        $o[[string]$k] = [ordered]@{ id = [string]$m.Id; date = [string]$m.Date; at = [string]$m.At; image = [string]$m.Image; prot = @(@($m.Prot) | Where-Object { $_ } | ForEach-Object { [string]$_ }); mix = @(@($m.Mix) | Where-Object { $_ } | ForEach-Object { [string]$_ }); fam = [string]$m.Fam; slow = [bool]$m.Slow
                                      tracks = [int]$m.Tracks; heads = @(@($m.Heads) | ForEach-Object { [int]$_ }); verdict = [string]$m.Verdict; calc = [string]$m.Calc; rule = $(if ($m.OldRule -eq $true) { '' } else { [string]$script:TargetRule }); h = $hs }
     }
     return $o
@@ -22016,6 +22443,7 @@ function Import-LastTargetWrites($o, [switch]$Legacy) {
             if ($hs.Count -eq 0) { $bad++; continue }
             $script:LastTargetWrites[$k] = @{ Id = [string]$v.id; Date = [string]$v.date; At = [string]$v.at; Image = [string]$v.image; Fam = [string]$v.fam; Slow = ($v.slow -eq $true)
                                               Prot = [string[]]@(@($v.prot) | Where-Object { $null -ne $_ -and [string]$_ -match '^\d+\.[01]$' } | ForEach-Object { [string]$_ })
+                                              Mix = [string[]]@(@($v.mix) | Where-Object { $null -ne $_ -and [string]$_ -match '^\d+\.[01]$' } | ForEach-Object { [string]$_ })
                                               Tracks = [int]$v.tracks; Heads = [int[]]@(@($v.heads) | Where-Object { $null -ne $_ } | ForEach-Object { [int]$_ }); Verdict = [string]$v.verdict; Calc = [string]$v.calc; H = $hs
                                               Rule = [string]$v.rule; OldRule = [bool]($Legacy -or [string]$v.rule -cne [string]$script:TargetRule) }
             $n++
@@ -23874,12 +24302,23 @@ function Get-TargetMeasureWarn($plan, $s, $tracks) {
     # SAINES ou le lecteur qui mesure compte des erreurs (Ooc > 0 : ni la zone de l index ni les intervalles
     # reproductibles, comme l etat de la piste). @{ Warn ; Text (suite de l etat du support, '' sinon) ; Keys (pistes saines
     # en erreur) }
+    # 12.14 : les pistes saines en erreur ne comptent plus les pistes que la mesure ne juge pas : pistes protegees contre
+    # la copie de l image IPF de la derniere ecriture gardee en memoire pour le lecteur qui mesure (Get-TargetWriteProt,
+    # 172 : les lignes « NON JUGÉE » du tableau, Invoke-AlignAnalysis) et pistes de cette ecriture dont la
+    # precompensation a ete adaptee a leur longueur (Mix, Get-TargetWriteMix, 172)
     $r = @{ Warn = $false; Text = ''; Keys = @() }
     if (-not $plan -or -not $plan.On) { return $r }
     $tgt = [string]$plan.Tgt
     $parts = @()
+    $skip = @{}
+    try {
+        $wp = Get-TargetWriteProt ([string]$plan.Src) $tracks
+        if ($wp -and $wp.Prot) { foreach ($k in @($wp.Prot.Keys)) { $skip[[string]$k] = $true } }
+        $wx = Get-TargetWriteMix ([string]$plan.Src) $tracks
+        if ($wx) { foreach ($k in @($wx.Keys)) { $skip[[string]$k] = $true } }
+    } catch { $skip = @{} }
     if ($s -and [int]$s.NExp -gt 0 -and [string]$s.Judge -ceq 'off') { $parts += (T " ; pour le lecteur cible {0} : asymétrie éloignée de l'attendu sur une disquette dont le facteur n'a pas été mesuré, sa lecture par le lecteur {0} n'est pas assurée  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas") -f $tgt }
-    $ek = @(foreach ($k in @($tracks.Keys)) { $m = $tracks[$k]; if ($m -and -not $m.Bad -and -not $m.Weak -and [int]$m.Level -eq 0 -and [double]$m.Ooc -gt 0) { [string]$k } })
+    $ek = @(foreach ($k in @($tracks.Keys)) { $m = $tracks[$k]; if ($m -and -not $skip.ContainsKey([string]$k) -and -not $m.Bad -and -not $m.Weak -and [int]$m.Level -eq 0 -and [double]$m.Ooc -gt 0) { [string]$k } })
     if ($ek.Count -gt 0) {
         # Sort-TrackKeys rend deja un tableau protege : pas de @() autour
         $sk = Sort-TrackKeys $ek
@@ -24106,7 +24545,9 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
     if ($deltaLvl -ge 0) { $it.SubItems[7].BackColor = $script:AlColors[$deltaLvl]; $it.SubItems[7].ForeColor = $script:AlFg[$deltaLvl] }
     # 12.11 rc4 (R10) : piste a asymetrie attendue (Set-TrackAsymExpected) : la couleur juge l ecart a l attendu (AsymDev),
     # la case garde la valeur mesuree
-    $lvAs  = Get-AlLevel 'asym' $(if ($null -ne $m.AsymDev) { $m.AsymDev } else { $m.Asym });  $it.SubItems[8].BackColor = $script:AlColors[$lvAs];   $it.SubItems[8].ForeColor = $script:AlFg[$lvAs]
+    # 12.14 : piste protegee d un IPF (-Prot), non jugee : la case « Asym. » garde le fond et la couleur de texte par
+    # defaut de la liste (ses intervalles voulus ne disent rien de l ecriture) ; les autres cases gardent leur niveau
+    if (-not $Prot) { $lvAs  = Get-AlLevel 'asym' $(if ($null -ne $m.AsymDev) { $m.AsymDev } else { $m.Asym });  $it.SubItems[8].BackColor = $script:AlColors[$lvAs];   $it.SubItems[8].ForeColor = $script:AlFg[$lvAs] }
     # 12.8 (lot 3b, D15) : icone d etat (colonne Etat) et icone de score (colonne Score), 16 px, dessinees par DrawSubItem
     $it.Tag = @{ State = $(if ($nj) { 'hq' } else { "h$hl" }); Score = "q$lvSc"; M = $m }   # 12.10 : M, metriques de la piste (export du tableau)
     return $it
@@ -37319,6 +37760,19 @@ function Get-IpfProtectedKeys([string]$img) {
     return $out
 }
 
+function Get-IpfTrackBits([string]$img) {
+    # 12.14 : longueur de chaque piste d un IPF, en bits (trkbits de son enregistrement IMGE) : 'c.h' -> bits, pour les
+    # pistes qui portent des donnees (blocs et bits non nuls) ; table vide : autre image, IPF illisible ou sans piste.
+    # Lecture du fichier gardee en memoire par Get-IpfTrackInfo (aucune memoire propre ici). Precompensation selon la
+    # longueur de chaque piste (Get-TrackLenPlan, 142)
+    $out = @{}
+    if (-not $img -or [System.IO.Path]::GetExtension($img).ToLower() -ne '.ipf') { return $out }
+    $ipf = $null; try { $ipf = Get-IpfTrackInfo $img } catch { $ipf = $null }
+    if (-not $ipf) { return $out }
+    foreach ($k in @($ipf.Keys)) { $t = $ipf[$k]; if ([int64]$t.Blocks -gt 0 -and [int64]$t.Bits -gt 0) { $out[[string]$k] = [int64]$t.Bits } }
+    return $out
+}
+
 function Get-ContentExclusions($obs, [double]$zMax = 5e-4, [double]$cellsTol = 0.02, [double]$fluxMin = 0.5) {
     # Pistes exclues apres la relecture (A.2), pour toute la mesure (aux 3 niveaux), 'c.h' -> raison, d apres les lectures
     # de la piste aux passes ($obs : @{ C ; H ; P ; NRev ; N ; Z ; Cells ; Flux }) ; medianes prises sur toutes les lectures
@@ -38222,6 +38676,14 @@ function Test-ContentMeasurable([string]$img, [string]$fmt) {
     if ([bool]$script:CalHardAuto -and $fam -eq 'long') { $hard = [int]$script:CalHardMaxNs }
     $lv = Get-ContentLevels
     $pre = Get-ContentImageSkip $img ([int[]]$bl.Cyls)
+    # 12.14 : pistes d un IPF dont la longueur n est pas celle de la famille mesuree (part t >= TrackLenMinShare,
+    # Get-TrackLenMeasureSkip, 142 ; reglage trackLenFix) : ecartees avant l ecriture des passes, raison 'longueur' (celle
+    # des pistes ecartees apres la relecture pour leur longueur) ; elles ne repondent pas comme la famille mesuree et
+    # l ecriture qui suit leur donne la precompensation de leur longueur. Une erreur ici ne prive pas de la mesure
+    try {
+        $tls = Get-TrackLenMeasureSkip $img $fam $cvs (Get-FamilyCurves (Get-TrackLenOther $fam) $true)
+        foreach ($k in @($tls.Keys)) { $kc = [int](([string]$k -split '\.')[0]); if (-not $pre.ContainsKey([string]$k) -and @($bl.Cyls) -contains $kc) { $pre[[string]$k] = 'longueur' } }
+    } catch { }
     $plan = Get-ContentPlan ([int[]]@(Get-RecValues $c0)) ([int[]]@(Get-RecValues $c1)) $nc $lv $hard $pre
     if (-not $plan.Ok -or [int]$plan.NCylHead[0] -lt [int]$script:ContentMinCyl -or [int]$plan.NCylHead[1] -lt [int]$script:ContentMinCyl) {
         $r.Why = (T "trop de pistes exclues de l'image (protégées, longues ou vides)"); return $r
@@ -42965,6 +43427,8 @@ $rowsSet += New-SetRow 'write' (T 'Durée du préchauffage, en minutes') (T 'Au 
 $rowsSet += New-SetRow 'write' (T "Corriger les zones écartées de l'attendu (lecteur cible)") (T "Écriture pour un lecteur cible : des cylindres voisins dont l'asymétrie relue s'écarte dans le même sens de l'attendu sont réécrits avec une précompensation corrigée.") 'chk' $chkWZones $true
 # 12.13 : correction d une tete entiere d une ecriture pour un lecteur cible (reglage targetHeadFix, 040 ; Get-WriteHeadZones, 170)
 $rowsSet += New-SetRow 'write' (T "Corriger une tête écartée de l'attendu (lecteur cible)") (T "Écriture pour un lecteur cible : quand le facteur de la disquette d'une tête n'a pas pu être mesuré, ou seulement par la marge, et que toute cette tête est relue écartée de l'attendu, ses pistes sont réécrites avec une précompensation corrigée, gardée seulement si la relecture se rapproche de l'attendu.") 'chk' 'targetHeadFix'
+# 12.14 : precompensation adaptee a la longueur de chaque piste d une image IPF (reglage trackLenFix, 040 ; Get-TrackLenPlan, 142)
+$rowsSet += New-SetRow 'write' (T 'Adapter la précompensation à la longueur de chaque piste (images IPF)') (T "Image IPF : une piste qui n'a pas la longueur des autres pistes de l'image (piste de longueur standard d'une image à longues pistes, ou l'inverse) est écrite avec la précompensation de sa longueur, d'après les courbes de calibration des deux familles.") 'chk' 'trackLenFix'
 $rowsSet += New-SetRow 'write' (T "Ne pas faire vérifier l'écriture par gw") (T "Déconseillé : gw ne relit plus chaque piste après l'avoir écrite. Pour un essai seulement.") 'chk' $chkWNoVerify $false
 $rowsSet += New-SetRow 'measure' (T 'Mesurer la disquette avant une écriture lente') (T "Une mesure règle la précompensation pour la disquette insérée avant de l'écrire.") 'chk' 'levelBeforeWrite'
 $rowsSet += New-SetRow 'measure' (T 'Type de mesure') (T "Sur l'image à écrire : 40 cylindres de l'image écrits à trois niveaux, puis relus (environ 12 min). Au motif : mesure rapide ou complète de la disquette.") 'cmb' 'levelBeforeWriteMode'

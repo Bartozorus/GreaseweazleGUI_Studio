@@ -36,6 +36,9 @@ $Wt = Get-TestRoot $Wt
 #     Pistes : exces de la tete qui ecrit chaque face. L asymetrie attendue elle-meme : logic-qualite-asymetrie (X1 a X9).
 #     X5 (12.11, version finale) : la vraie Start-ImageWrite pose avec la correction par zones ce que peut demander son
 #     conseil (Rep.ZoneAdvice, Get-TargetZoneAdvice) : origine du facteur par tete relue et consigne de mesure.
+#     X10 (12.14) : precompensation adaptee a la longueur de chaque piste d un IPF (Get-TrackLenWrite, 142) par la vraie
+#     Start-ImageWrite : profils ecrits pour le lecteur cible, exces des pistes adaptees (Rep.AsymMix), memoire de
+#     l ecriture (Mix, courbe ecrite), hswap, meme lecteur ; reglage decoche : rien.
 # Relecture de la rc2 : borne max(borne, X, D) (C1, C3 : aucun cylindre ecrit sous la courbe du meme lecteur quand X > Sp),
 # cas R1, texte de la vraie fenetre de la mesure sur l image avec un lecteur cible (D5).
 # Harnais de logic-ecriture-plan : fonctions reelles de tous les modules fn, etat, onglet construit par les instructions
@@ -290,6 +293,26 @@ function Set-FkStubs {
 $fkImg = Join-Path $here 'img'
 if (-not (Test-Path -LiteralPath $fkImg)) { [void](New-Item -ItemType Directory -Path $fkImg -Force) }
 $imAdf = Join-Path $fkImg 'jeu.adf'; [System.IO.File]::WriteAllBytes($imAdf, (New-Object byte[] 901120))
+# 12.14 (X10) : IPF fabrique (enregistrement CAPS, un IMGE par piste, aucune donnee) : 80 cylindres, deux tetes, pistes de
+# 101 344 bits (longueur du motif des courbes d ici) ; pistes 0.0 et 0.1 de 106 344 bits ; piste 10.1 de 103 844 bits
+function Set-FkBE32([byte[]]$b, [int]$o, [int64]$v) { $b[$o] = [byte](($v -shr 24) -band 255); $b[$o + 1] = [byte](($v -shr 16) -band 255); $b[$o + 2] = [byte](($v -shr 8) -band 255); $b[$o + 3] = [byte]($v -band 255) }
+function New-FkIpf([string]$path, $over) {
+    # CAPS (12 octets), puis un IMGE (80 octets) par piste : cylindre (+12), tete (+16), densite 2 (+20), bits de la
+    # piste (+48 : 101 344, ou la valeur de $over), 11 blocs (+52), cle des donnees (+64)
+    $ms = New-Object System.IO.MemoryStream
+    $hd = New-Object byte[] 12; [System.Text.Encoding]::ASCII.GetBytes('CAPS').CopyTo($hd, 0); Set-FkBE32 $hd 4 12; $ms.Write($hd, 0, 12)
+    $n = 0
+    for ($c = 0; $c -lt 80; $c++) {
+        foreach ($s in 0, 1) {
+            $n++; $nb = if ($over.ContainsKey("$c.$s")) { [int64]$over["$c.$s"] } else { [int64]101344 }
+            $rec = New-Object byte[] 80; [System.Text.Encoding]::ASCII.GetBytes('IMGE').CopyTo($rec, 0); Set-FkBE32 $rec 4 80
+            Set-FkBE32 $rec 12 $c; Set-FkBE32 $rec 16 $s; Set-FkBE32 $rec 20 2; Set-FkBE32 $rec 36 2300; Set-FkBE32 $rec 48 $nb; Set-FkBE32 $rec 52 11; Set-FkBE32 $rec 64 $n
+            $ms.Write($rec, 0, 80)
+        }
+    }
+    [System.IO.File]::WriteAllBytes($path, $ms.ToArray()); $ms.Dispose()
+}
+$imMix = Join-Path $fkImg 'jeu-longueurs.ipf'; New-FkIpf $imMix @{ '0.0' = 106344; '0.1' = 106344; '10.1' = 103844 }
 function New-FkCurve([string]$drive, [int[]]$v, [string]$date) {
     $cy = [int[]]@(for ($c = 0; $c -lt $v.Count; $c += 4) { $c })
     return @{ Values = $v; Cyls = $cy; Kinds = [string[]]@($cy | ForEach-Object { 'interp' }); Res = [double[]]@($cy | ForEach-Object { 0.5 }); Ys = [double[]]@($cy | ForEach-Object { [double]$v[$_] })
@@ -394,6 +417,40 @@ function Invoke-FkScenario($sc, [bool]$tgt, [bool]$own, [bool]$withPlan, [script
     # table vide, que l ecriture complete : lecteur cible, exces memorise)
     return @{ Trace = $tr; Log = @($script:FkLog | ForEach-Object { & $fkNorm $_ }); Plan = $plan; Chk = $chk; Side = $side; W = $wr; Slow = [bool]$chkWSlow.Checked; Tw = $twx; Rep = $script:Rep }
 }
+function Add-FkLongCurves {
+    # 12.14 (X10) : courbes long track du lecteur A et de la paire A -> 0, de rapport constant a la courbe standard de la
+    # meme tete (Set-FkCurves) : croisees : tete 0 x 2, tete 1 x 3, commune x 2 ; propres : tete 0 x 3, tete 1 x 2,
+    # commune x 3 ; motif de 106 344 bits
+    $l = @{ 'A|long' = @('A', 18, 9, '01/11/2026 10:00'); 'A|long_h0' = @('A', 12, 9, '01/11/2026 11:00'); 'A|long_h1' = @('A', 14, 4, '01/11/2026 11:00')
+            'A>0|long' = @('A>0', 60, 8, '02/11/2026 10:00'); 'A>0|long_h0' = @('A>0', 50, 10, '02/11/2026 11:00'); 'A>0|long_h1' = @('A>0', 105, 12, '02/11/2026 11:00') }
+    foreach ($k in @($l.Keys)) { $cv = New-FkCurve ([string]$l[$k][0]) (Get-FkLin ([int]$l[$k][1]) ([int]$l[$k][2])) ([string]$l[$k][3]); $cv['Bits'] = 106344; $script:DriveCurves[$k] = $cv }
+    Sync-PrecompCurves
+}
+function Invoke-FkLenScenario([bool]$tgt, [bool]$fix, [bool]$swap) {
+    # 12.14 (X10) : ecriture lente de l IPF aux pistes de deux longueurs, facteur de marque 1,25, sans mesure (vraie
+    # Start-WriteTabWrite, comme Invoke-FkScenario) ; $fix : reglage trackLenFix ; $swap : hswap dans le champ Pistes.
+    # Profils ecrits par face (W), controle (Rep) et memoire de l ecriture en attente (Mem)
+    Reset-FkState
+    $txtWFile.Text = $imMix; $cmbWFmt.SelectedIndex = 0
+    Set-FkCurves $true $true
+    Add-FkLongCurves
+    if ($tgt) { $script:TargetDrives['A'] = '0' }
+    $chkWSlow.Checked = $true; $chkWLevel.Checked = $false; Set-FkBrand 1.25
+    $txtWTracks.Text = $(if ($swap) { 'hswap' } else { '' })
+    Set-Setting 'trackLenFix' $fix
+    Update-WLevelUi
+    $script:FkTrace.Clear(); $script:FkLog.Clear()
+    $script:WriteQueue.Clear(); $script:Chain.Clear(); $script:WriteArgs = $null; $script:Rep = $null; $script:TargetWritePending = $null
+    try { Start-WriteTabWrite } catch { [void]$script:FkTrace.Add("ERREUR $($_.Exception.Message)") }
+    $tr = @($script:FkTrace.ToArray()); $wr = @{}
+    foreach ($t in $tr) {
+        if ($t -notmatch '^(file|gw|ecriture) write ') { continue }
+        $m = [regex]::Match($t, '--precomp (\S+)'); if (-not $m.Success) { continue }
+        $hm = [regex]::Match($t, '--tracks=\S*h=(\d)(?![-,\d])')
+        if ($hm.Success) { $wr[[int]$hm.Groups[1].Value] = $m.Groups[1].Value }
+    }
+    return @{ Trace = $tr; Log = @($script:FkLog.ToArray()); W = $wr; Rep = $script:Rep; Mem = $script:TargetWritePending; Fmt = [string]$cmbWFmt.Text }
+}
 function Get-FkPrint($r, [switch]$TOnly) {
     $t = Get-FkSha (@($r.Trace) -join "`n")
     if ($TOnly) { return $t }
@@ -454,6 +511,11 @@ foreach ($pr in $fkRoots) {
         $rr['G1'] = Invoke-FkScenario $scB[2] $true $true $true { foreach ($k in $script:CurveKeys) { $script:PrecompCurves[$k] = $null }; $script:PrecompStd = $script:PrecompStdDefault }
         $rr['G2'] = Invoke-FkScenario $scB[2] $true $true $true { foreach ($k in @('std', 'std_h0', 'std_h1')) { $o = $script:PrecompCurves[$k].Clone(); $o.Drive = '0'; $script:PrecompCurves[$k] = $o } }
         $rr['G3'] = Invoke-FkScenario $scB[2] $true $true $true
+        # 12.14 (X10) : IPF aux pistes de deux longueurs, facteur de marque 1,25 : lecteur cible (L0 reglage decoche, L1
+        # coche), avec hswap (L2, L3), meme lecteur (L4, L5)
+        $rr['L0'] = Invoke-FkLenScenario $true $false $false; $rr['L1'] = Invoke-FkLenScenario $true $true $false
+        $rr['L2'] = Invoke-FkLenScenario $true $false $true; $rr['L3'] = Invoke-FkLenScenario $true $true $true
+        $rr['L4'] = Invoke-FkLenScenario $false $false $false; $rr['L5'] = Invoke-FkLenScenario $false $true $false
         # 12.11 rc4 (R10, cas X3) : hswap, meme lecteur puis lecteur cible
         $rr['H0'] = Invoke-FkScenario $scH $false $true $false
         $rr['H1'] = Invoke-FkScenario $scH $true $true $false
@@ -964,6 +1026,89 @@ $m1By = $(if ($m1.Rep -and $m1.Rep.HeadBy) { "$($m1.Rep.HeadBy[0])/$($m1.Rep.Hea
 $m1Ab = $(if ($m1.Rep -and $m1.Rep.ZoneAdvice -and $m1.Rep.ZoneAdvice.KBy) { "$($m1.Rep.ZoneAdvice.KBy[0])/$($m1.Rep.ZoneAdvice.KBy[1])" } else { '-' })
 Chk 'X9' ($m1Src -ceq 'mesure/mesure' -and $m1By -ceq 'marge/asym' -and $m1Ab -ceq 'marge/asym' -and $m1.Rep.HeadFix -eq $true -and (Get-FkGain $m1) -ceq '1.70/1.53' -and @($m1.Trace | Where-Object { $_ -like 'ERREUR*' }).Count -eq 0) "tete 0 mesuree par la marge seulement, tete 1 par l asymetrie : origine par tete $m1Src, methode $m1By (conseil $m1Ab), correction d une tete entiere $($m1.Rep.HeadFix), gain $(Get-FkGain $m1)"
 Chk 'X5' ($x5Bad.Count -eq 0) "origine du facteur par tete relue (Rep.ZoneAdvice, Rep.HeadSrc, rc6 : Rep.HeadBy) et consigne (vraie Start-ImageWrite) : $(@($x5Want.Keys | ForEach-Object { "$_ $(Get-FkZoneAdv $cur[$_])" }) -join ' ; ') ; ecarts : $(Get-List $x5Bad)"
+# X10 (12.14) : precompensation adaptee a la longueur de chaque piste d un IPF, par la vraie Start-ImageWrite (ecriture
+# lente, facteur de marque 1,25). Pistes 0.0 et 0.1 a la longueur du motif long track (part 1), piste 10.1 a mi-chemin
+# (part 0,5). Rapports long track / standard, constants le long de chaque courbe (Add-FkLongCurves) : courbes croisees
+# A -> 0 : tete 0 x 2, tete 1 x 3 ; courbes propres de A : tete 0 x 3, tete 1 x 2. Attentes calculees ici d apres la
+# regle, a partir de l ecriture temoin (meme ecriture, reglage decoche : profil W et exces de chaque face) :
+#   W' = W x (1 + t x (rapport des courbes de l ecriture - 1)), arrondi au ns ; aux autres cylindres : W ;
+#   exces' = W' - D x (1 + t x (rapport des courbes propres - 1)), avec D = W - exces ;
+# rapports de la tete qui ecrit la face (hswap : l autre tete). Lecteur cible : courbes croisees pour W', courbes propres
+# pour le besoin ; meme lecteur : courbes propres pour W', aucun exces memorise
+$lenT = @{ '0.0' = 1.0; '0.1' = 1.0; '10.1' = 0.5 }
+$lenRx = @{ 0 = 2.0; 1 = 3.0 }; $lenRo = @{ 0 = 3.0; 1 = 2.0 }
+function Get-FkLenBad($off, $on, [bool]$swap, [bool]$tgt) {
+    # Ecarts, un par un, entre les profils ecrits (reglage coche) et l attendu tire de l ecriture temoin
+    foreach ($h in 0, 1) {
+        if (-not $off.W.ContainsKey($h) -or -not $on.W.ContainsKey($h)) { "face $h non ecrite"; continue }
+        $p = if ($swap) { 1 - $h } else { $h }
+        $rt = if ($tgt) { [double]$lenRx[$p] } else { [double]$lenRo[$p] }
+        $wo = Get-FkVals ([string]$off.W[$h]) 84; $wn = Get-FkVals ([string]$on.W[$h]) 84
+        for ($c = 0; $c -lt 84; $c++) {
+            $want = [int]$wo[$c]
+            if ($lenT.ContainsKey("$c.$h")) {
+                $want = [int][math]::Round($wo[$c] * (1 + [double]$lenT["$c.$h"] * ($rt - 1)))
+                if ($want -ge $cap -or $want -eq [int]$wo[$c]) { "face $h c$c : attendu $want hors du cas teste (borne $cap, temoin $($wo[$c]))" }
+            }
+            if ([int]$wn[$c] -ne $want) { "face $h c$c $($wn[$c])/$want" }
+        }
+    }
+}
+function Get-FkLenAsymBad($off, $on, [bool]$swap) {
+    # Ecarts, un par un, entre les exces memorises pour les pistes adaptees (Rep.AsymMix) et l attendu
+    if (-not $on.Rep -or -not $on.Rep.AsymMix) { 'aucun exces memorise pour les pistes adaptees'; return }
+    if (-not $off.Rep -or -not $off.Rep.AsymExcess -or -not $on.Rep.AsymExcess) { 'exces par cylindre absent'; return }
+    $ks = @($on.Rep.AsymMix.Keys | Sort-Object) -join ','
+    if ($ks -cne (@($lenT.Keys | Sort-Object) -join ',')) { "pistes « $ks »" }
+    foreach ($k in @($lenT.Keys)) {
+        $c = [int]($k -split '\.')[0]; $h = [int]($k -split '\.')[1]; $p = if ($swap) { 1 - $h } else { $h }
+        $d = (Get-FkVal ([string]$off.W[$h]) $c) - [int]@($off.Rep.AsymExcess[$h])[$c]
+        $want = (Get-FkVal ([string]$on.W[$h]) $c) - [math]::Max(0.0, $d * (1 + [double]$lenT[$k] * ([double]$lenRo[$p] - 1)))
+        $got = $on.Rep.AsymMix[$k]
+        if ($null -eq $got -or [math]::Abs([double]$got - $want) -gt 1e-6) { "$k exces $got/$want" }
+    }
+    foreach ($h in 0, 1) { if ((@($on.Rep.AsymExcess[$h]) -join ',') -cne (@($off.Rep.AsymExcess[$h]) -join ',')) { "exces par cylindre de la face $h change" } }
+}
+function Get-FkLenMemBad($off, $on) {
+    # Ecarts de la memoire de l ecriture en attente : pistes adaptees (Mix), courbe ecrite de chaque face
+    if (-not $on.Mem -or -not $off.Mem) { 'memoire de l ecriture absente'; return }
+    if ((@($on.Mem.Mix) -join ',') -cne '0.0,0.1,10.1') { "Mix « $(@($on.Mem.Mix) -join ',') »" }
+    if (@($off.Mem.Mix).Count -ne 0) { "Mix du temoin « $(@($off.Mem.Mix) -join ',') »" }
+    foreach ($h in 0, 1) { if (-not $on.Mem.H["$h"] -or [string]$on.Mem.H["$h"].W -cne [string]$on.W[$h]) { "courbe ecrite gardee pour la face $h" } }
+}
+$l0 = $cur['L0']; $l1 = $cur['L1']; $l2 = $cur['L2']; $l3 = $cur['L3']; $l4 = $cur['L4']; $l5 = $cur['L5']
+$x10 = [ordered]@{}
+$x10['lecteur cible, profils'] = @(Get-FkLenBad $l0 $l1 $false $true)
+$x10['lecteur cible, exces'] = @(Get-FkLenAsymBad $l0 $l1 $false)
+$x10['lecteur cible, memoire'] = @(Get-FkLenMemBad $l0 $l1)
+$x10['hswap, profils'] = @(Get-FkLenBad $l2 $l3 $true $true)
+$x10['hswap, exces'] = @(Get-FkLenAsymBad $l2 $l3 $true)
+$x10['hswap, memoire'] = @(Get-FkLenMemBad $l2 $l3)
+$x10['meme lecteur, profils'] = @(Get-FkLenBad $l4 $l5 $false $false)
+$x10o = @()
+foreach ($id in 'L0', 'L1', 'L2', 'L3', 'L4', 'L5') {
+    $r = $cur[$id]
+    foreach ($e in @($r.Trace | Where-Object { $_ -like 'ERREUR*' })) { $x10o += "$id : $e" }
+    foreach ($e in @($r.Log | Where-Object { $_ -like '*non appliquée*' -or $_ -like '*non gardée en mémoire*' })) { $x10o += "$id : $e" }
+    if ([string]$r.Fmt -cne '(auto)') { $x10o += "$id : format « $($r.Fmt) »" }
+}
+foreach ($id in 'L1', 'L3', 'L5') {
+    $r = $cur[$id]
+    if (@($r.Log | Where-Object { $_ -like 'Précompensation adaptée à la longueur de 3 piste(s) : 0.0, 0.1, 10.1. *' }).Count -ne 1) { $x10o += "$id : ligne de journal" }
+    if (@($r.Log | Where-Object { $_ -like 'Écriture lente :*' -and $_.Contains("precomp tête 0 : $($r.W[0]) ; tête 1 : $($r.W[1])") }).Count -ne 1) { $x10o += "$id : profils de la ligne « Ecriture lente »" }
+}
+foreach ($id in 'L1', 'L3') { $r = $cur[$id]; if (@($r.Trace | Where-Object { $_ -like 'controle base*' -and $_.EndsWith("precomp $($r.W[0])/$($r.W[1])") }).Count -ne 1) { $x10o += "$id : profils transmis au controle" } }
+foreach ($id in 'L0', 'L2', 'L4') {
+    $r = $cur[$id]
+    if (@($r.Log | Where-Object { $_ -like 'Précompensation*longueur*' }).Count -ne 0) { $x10o += "$id : ligne de journal avec le reglage decoche" }
+    if ($r.Rep -and $r.Rep.ContainsKey('AsymMix')) { $x10o += "$id : exces des pistes adaptees avec le reglage decoche" }
+}
+if ($l5.Rep -and ($l5.Rep.ContainsKey('AsymMix') -or $l5.Rep.ContainsKey('AsymExcess'))) { $x10o += 'L5 : exces memorise pour le meme lecteur' }
+if ($l4.Mem -or $l5.Mem) { $x10o += 'memoire d une ecriture pour le meme lecteur' }
+$x10['journal, controle, temoins'] = $x10o
+$x10Bad = @($x10.Keys | Where-Object { @($x10[$_]).Count -gt 0 } | ForEach-Object { "$_ : $(Get-List $x10[$_] 3)" })
+function Get-FkLenShow($r) { return "0.0 $(if ($r.W.ContainsKey(0)) { Get-FkVal ([string]$r.W[0]) 0 } else { '-' }) ns, 0.1 $(if ($r.W.ContainsKey(1)) { Get-FkVal ([string]$r.W[1]) 0 } else { '-' }) ns, 10.1 $(if ($r.W.ContainsKey(1)) { Get-FkVal ([string]$r.W[1]) 10 } else { '-' }) ns" }
+Chk 'X10' ($x10Bad.Count -eq 0) "IPF aux pistes de deux longueurs (0.0 et 0.1 part 1, 10.1 part 0,5), ecriture lente, facteur de marque 1,25 : lecteur cible 0 : temoin $(Get-FkLenShow $l0), reglage coche $(Get-FkLenShow $l1), exces des pistes adaptees $(if ($l1.Rep -and $l1.Rep.AsymMix) { (@($l1.Rep.AsymMix.Keys | Sort-Object) | ForEach-Object { "$_ $($l1.Rep.AsymMix[$_])" }) -join ', ' } else { '-' }), pistes gardees en memoire $(if ($l1.Mem) { @($l1.Mem.Mix) -join ', ' } else { '-' }) ; hswap : temoin $(Get-FkLenShow $l2), reglage coche $(Get-FkLenShow $l3) ; meme lecteur : temoin $(Get-FkLenShow $l4), reglage coche $(Get-FkLenShow $l5) ; ecarts : $(Get-List $x10Bad)"
 # X6 (12.12 rc12, demande de l utilisateur du 30/11/2026) : mesure de l onglet Qualite par le lecteur A, jugee pour son
 # lecteur cible 0 (vraie Get-TargetMeasurePlan) : exces et gain de chaque tete = ceux qu une vraie ecriture lente pour le
 # lecteur cible, sans mesure de la disquette, memorise avec son controle (Rep.AsymExcess, Rep.AsymGain) : facteur de marque

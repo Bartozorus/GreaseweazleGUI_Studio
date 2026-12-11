@@ -11,7 +11,7 @@ $Wt = Get-TestRoot $Wt
 #     arrondi au ns, limite a 25 % de la valeur du cylindre, valeur nulle inchangee, borne max(borne, X, D) ; exces apres ;
 #     courbe egale a X (D = Sp) : profil recalcule.
 #  N  cumul : somme des estimations / (n + p), p = (1 - F) / F, F = TargetRecalFirstShare = 0,75 (version finale : les trois
-#     quarts des la premiere ecriture relue ; rc8 : p = 1), plafond 16 ns (8 ns jusqu a la rc4 de la 12.12), une decimale (arrondi au pair de .NET :
+#     quarts des la premiere ecriture relue ; rc8 : p = 1), plafond 32 ns (12.14 ; 16 ns en 12.12 et 12.13, 8 ns jusqu a la rc4 de la 12.12), une decimale (arrondi au pair de .NET :
 #     -3,75 -> -3,8) ; N2 f(1) a f(5) exacts (0,75 ; 6/7 ; 0,9 ; 12/13 ; 15/16) et plafond ; N3 la constante commande le
 #     resultat (0,5 : regle de la rc8 ; 1 : moyenne ; hors de ]0 ; 1] : 0).
 #  R  relecture par le lecteur cible (Get-TargetRecalReadback) : estimation exacte (g mesure, borne, repli 1,7 ; pistes en
@@ -48,6 +48,12 @@ $Wt = Get-TestRoot $Wt
 #  P  12.13 (version finale) : P1 pistes protegees d un IPF gardees avec la memoire (Prot, New-TargetWriteMemory) ; P2
 #     configuration (aller-retour, bloc sans « prot », valeurs illisibles) ; P3 Get-TargetWriteProt ; P4 relecture
 #     (Get-TargetRecalReadback) sans ces pistes, dans le refus comme dans l estimation.
+#  Q  12.14 : Q1 entree enregistree au plafond de la 12.13 recalculee au chargement avec le plafond de 32 ns ; Q2 pas du
+#     recalage et decision (Get-TargetRecalStep, Test-TargetRecalWorth : arrondi au ns, entree remise a zero, seuil de
+#     TargetRecalMinStepNs, plafond) ; Q3 relecture non proposee (premiere relecture, puis recalage en vigueur) : aucune
+#     fenetre, rien d enregistre, ligne de journal par tete, texte anglais ; Q4 relecture proposee des 2 ns ; Q5 recalage
+#     au plafond : texte de la tete dans la fenetre, ligne de journal d un recalage enregistre et d une relecture non
+#     proposee.
 # Non couvert ici : l interface affichee (fenetre de confirmation, fenetre « Lecteurs »), une ecriture et une mesure reelles ;
 # les ecritures « meme lecteur » et sans recalage sont couvertes par les empreintes de logic-cible-facteur.
 Import-TestWinForms
@@ -199,25 +205,30 @@ Chk 'U5' ([string]$sx.Spec -ceq (Build-CurveProfile $sx.Values) -and [string]$sx
 # N : cumul
 $n1 = Get-TargetRecalNs @(@{ Est = -6.0 })
 $n2 = Get-TargetRecalNs @(@{ Est = -6.0 }, @{ Est = -3.0 })
-$n3 = Get-TargetRecalNs @(@{ Est = -30.0 })
-$n4 = Get-TargetRecalNs @(@{ Est = 30.0 }, @{ Est = 30.0 })
+$n3 = Get-TargetRecalNs @(@{ Est = -60.0 })
+$n4 = Get-TargetRecalNs @(@{ Est = 60.0 }, @{ Est = 60.0 })
+$n3b = Get-TargetRecalNs @(@{ Est = -30.0 })
+$n4b = Get-TargetRecalNs @(@{ Est = 30.0 }, @{ Est = 30.0 })
 $n5 = Get-TargetRecalNs @(@{ Est = -4.0 }, @{ Est = -4.0 }, @{ Est = -4.0 }, @{ Est = -4.0 }, @{ Est = -4.0 })
 $n6 = Get-TargetRecalNs @(@{ Est = -5.55 })
-# Attentes calculees a la main, somme / (n + 1/3) : -6 / (4/3) = -4,5 ; -9 / (7/3) = -3,857 -> -3,9 ; -30 / (4/3) = -22,5 et
-# 60 / (7/3) = 25,7 : plafond -16 et 16 (12.12 rc5 ; 8 ns avant) ; -20 / (16/3) = -3,75 -> -3,8 (au pair) ; -5,55 / (4/3) =
-# -4,1625 -> -4,2. La regle de la rc8 (n + 1) donnait -3,0 ; -3,0 ; plafond ; plafond ; -3,3 ; -2,8
-Chk 'N1' ($script:TargetRecalFirstShare -eq 0.75 -and (Near $n1 -4.5) -and (Near $n2 -3.9) -and $script:TargetRecalCapNs -eq 16 -and (Near $n3 -16.0) -and (Near $n4 16.0) -and (Near $n5 -3.8) -and (Near (Get-TargetRecalNs @()) 0) -and (Near $n6 -4.2)) "somme/(n+1/3) : $n1, $n2 ; plafond : $n3, $n4 ; cinq ecritures : $n5 ; une decimale : $n6"
+# Attentes calculees a la main, somme / (n + 1/3) : -6 / (4/3) = -4,5 ; -9 / (7/3) = -3,857 -> -3,9 ; -60 / (4/3) = -45 et
+# 120 / (7/3) = 51,4 : plafond -32 et 32 (12.14 ; 16 en 12.12 rc5, 8 ns avant) ; -30 / (4/3) = -22,5 et 60 / (7/3) = 25,7,
+# que le plafond de 16 ns arretait : gardes ; -20 / (16/3) = -3,75 -> -3,8 (au pair) ; -5,55 / (4/3) = -4,1625 -> -4,2.
+# La regle de la rc8 (n + 1) donnait -3,0 ; -3,0 ; plafond ; plafond ; -3,3 ; -2,8
+Chk 'N1' ($script:TargetRecalFirstShare -eq 0.75 -and (Near $n1 -4.5) -and (Near $n2 -3.9) -and $script:TargetRecalCapNs -eq 32 -and (Near $n3 -32.0) -and (Near $n4 32.0) -and (Near $n3b -22.5) -and (Near $n4b 25.7) -and (Near $n5 -3.8) -and (Near (Get-TargetRecalNs @()) 0) -and (Near $n6 -4.2)) "somme/(n+1/3) : $n1, $n2 ; plafond : $n3, $n4 ; sous le plafond de 32 ns : $n3b, $n4b ; cinq ecritures : $n5 ; une decimale : $n6"
 # Part f(n) de l ecart moyen m retenue, avec des moyennes dont le produit est exact : f(1) = 3/4 (m -4 : -3) ; f(2) = 6/7
 # (m -7 : -6) ; f(3) = 9/10 (m -5 : -4,5) ; f(4) = 12/13 (m -6,5 : -6) ; f(5) = 15/16 (m -3,2 : -3) ; plafond des deux
-# cotes : m +24 et -24 donneraient +18 et -18 ; sous le plafond, m +12 et -12 donnent +9 et -9
+# cotes : m +48 et -48 donneraient +36 et -36 ; sous le plafond, m +12 et -12 donnent +9 et -9, m +24 et -24 +18 et -18
+# (12.14 : au plafond de 16 ns jusqu a la 12.13)
 $f1 = Get-TargetRecalNs @(@{ Est = -4.0 })
 $f2 = Get-TargetRecalNs @(@{ Est = -7.0 }, @{ Est = -7.0 })
 $f3 = Get-TargetRecalNs @(1..3 | ForEach-Object { @{ Est = -5.0 } })
 $f4 = Get-TargetRecalNs @(1..4 | ForEach-Object { @{ Est = -6.5 } })
 $f5 = Get-TargetRecalNs @(1..5 | ForEach-Object { @{ Est = -3.2 } })
-$cp = Get-TargetRecalNs @(@{ Est = 24.0 }); $cm = Get-TargetRecalNs @(@{ Est = -24.0 })
+$cp = Get-TargetRecalNs @(@{ Est = 48.0 }); $cm = Get-TargetRecalNs @(@{ Est = -48.0 })
 $cu = Get-TargetRecalNs @(@{ Est = 12.0 }); $cd = Get-TargetRecalNs @(@{ Est = -12.0 })
-Chk 'N2' ((Near $f1 -3.0) -and (Near ($f1 / -4.0) 0.75) -and (Near $f2 -6.0) -and (Near ($f2 / -7.0) (6.0 / 7)) -and (Near $f3 -4.5) -and (Near $f4 -6.0) -and (Near $f5 -3.0) -and (Near $cp 16.0) -and (Near $cm -16.0) -and (Near $cu 9.0) -and (Near $cd -9.0)) "f(1) = $($f1 / -4.0), f(2) = $($f2 / -7.0) ; f(3) a f(5) : $f3, $f4, $f5 ; plafond : $cp, $cm"
+$cu2 = Get-TargetRecalNs @(@{ Est = 24.0 }); $cd2 = Get-TargetRecalNs @(@{ Est = -24.0 })
+Chk 'N2' ((Near $f1 -3.0) -and (Near ($f1 / -4.0) 0.75) -and (Near $f2 -6.0) -and (Near ($f2 / -7.0) (6.0 / 7)) -and (Near $f3 -4.5) -and (Near $f4 -6.0) -and (Near $f5 -3.0) -and (Near $cp 32.0) -and (Near $cm -32.0) -and (Near $cu 9.0) -and (Near $cd -9.0) -and (Near $cu2 18.0) -and (Near $cd2 -18.0)) "f(1) = $($f1 / -4.0), f(2) = $($f2 / -7.0) ; f(3) a f(5) : $f3, $f4, $f5 ; plafond : $cp, $cm ; sous le plafond : $cu2, $cd2"
 # La constante de 040 commande le resultat : 0,5 redonne la regle de la rc8 (-6 : -3) ; 1, la moyenne (-6 et -3 : -4,5) ;
 # 0 ou 1,5 : aucun recalage
 $fs = $script:TargetRecalFirstShare
@@ -1037,6 +1048,108 @@ $p4 = (-not (Test-FkWhy $evR 'health') -and [int]$evR.Heads['1'].N -eq 79 -and (
        [int]$evS.Heads['1'].N -eq 79 -and [int]$evS.Heads['0'].N -eq 80 -and [int]$evS0.Heads['1'].N -eq 80)
 Chk 'P4' $p4 "relecture : piste protegee hors du refus (temoin refuse : $(@($evR0.Why)[0].Text)) et de l estimation (tete 1 : $($evS.Heads['1'].N) pistes, temoin $($evS0.Heads['1'].N))"
 $script:LastTargetWrites = @{}
+
+# =====================================================================================================================
+# Q : 12.14 : plafond de 32 ns, relecture non proposee sous TargetRecalMinStepNs, recalage au plafond
+# Q1 : entree enregistree au plafond de la 12.13 (ns -16,0) avec quatre estimations inventees, toutes au-dela de 13 ns :
+# au chargement, ns est recalcule sur les estimations (Import-TargetRecal, Get-TargetRecalNs) : somme -76,0 x 0,75 /
+# (4 x 0,75 + 0,25) = -57 / 3,25 = -17,54 -> -17,5, que le plafond de 16 ns arretait (temoin : constante remise a 16)
+Reset-Fk
+$jsQ = '{ "A>0|std_h0": { "ns": -16.0, "n": 4, "xDate": "' + $XD + '", "xKey": "std_h0", "calc": "' + $script:CalibCalc + '", "at": "2026-11-22 11:00:00", "items": [' +
+       '{ "writeId": "W1", "date": "19/11/2026 10:00", "est": -13.5, "pistes": 80, "nr": 1, "read": "2026-11-19 11:00:00", "k": 1.7 },' +
+       '{ "writeId": "W2", "date": "20/11/2026 10:00", "est": -22.0, "pistes": 80, "nr": 1, "read": "2026-11-20 11:00:00", "k": 1.7 },' +
+       '{ "writeId": "W3", "date": "21/11/2026 10:00", "est": -19.0, "pistes": 80, "nr": 1, "read": "2026-11-21 11:00:00", "k": 1.7 },' +
+       '{ "writeId": "W4", "date": "22/11/2026 10:00", "est": -21.5, "pistes": 80, "nr": 1, "read": "2026-11-22 11:00:00", "k": 1.7 } ] } }'
+$iQ = Import-TargetRecal ($jsQ | ConvertFrom-Json)
+$q1 = [double]$script:TargetRecal['A>0|std_h0'].Ns; $q1n = [int]$script:TargetRecal['A>0|std_h0'].N
+$capQ = $script:TargetRecalCapNs; $script:TargetRecalCapNs = 16
+[void](Import-TargetRecal ($jsQ | ConvertFrom-Json)); $q1w = [double]$script:TargetRecal['A>0|std_h0'].Ns
+$script:TargetRecalCapNs = $capQ
+Chk 'Q1' ($script:TargetRecalCapNs -eq 32 -and [int]$iQ.N -eq 1 -and [int]$iQ.Bad -eq 0 -and $q1n -eq 4 -and (Near $q1 -17.5) -and (Near $q1w -16.0)) "entree enregistree a -16,0 avec quatre estimations : $q1 ns au chargement (plafond de 32 ns) ; temoin au plafond de 16 ns : $q1w"
+# Q2 : pas du recalage d une tete (arrondi au ns, au pair : celui de l application a la courbe ecrite) et decision
+function New-FkUp([int]$head, $oldNs, [double]$newNs, [bool]$reset = $false) {
+    $old = if ($null -ne $oldNs) { @{ Ns = [double]$oldNs; N = 1; Items = @(@{ WriteId = 'W0'; Est = [double]$oldNs; NR = 1 }) } } else { $null }
+    return @{ Key = "A>0|std_h$head"; Head = $head; Phys = $head; Old = $old; Reset = $reset; New = @{ Ns = $newNs } }
+}
+function Get-FkStep($u) { $s = Get-TargetRecalStep $u; return "$($s.Old)/$($s.New)/$($s.Step)/$($s.Cap)" }
+$s2 = @((Get-FkStep (New-FkUp 0 $null -1.4)), (Get-FkStep (New-FkUp 0 $null -1.5)), (Get-FkStep (New-FkUp 0 $null -2.5)), (Get-FkStep (New-FkUp 0 -17.6 -17.4)), (Get-FkStep (New-FkUp 0 -17.6 -19.6)),
+        (Get-FkStep (New-FkUp 0 -17.6 -1.0 $true)), (Get-FkStep (New-FkUp 0 5.0 -3.0 $true)), (Get-FkStep (New-FkUp 0 -30.0 -32.0)), (Get-FkStep (New-FkUp 0 30.0 32.0)), (Get-FkStep (New-FkUp 0 -30.0 -31.9)),
+        (Get-FkStep $null)) -join ' ; '
+# Attentes ecrites a la main : -1,4 -> -1 (pas 1) ; -1,5 -> -2 (au pair, pas 2) ; -2,5 -> -2 (pas 2) ; -17,6 -> -18 et
+# -17,4 -> -17 (pas 1) ; -19,6 -> -20 (pas 2) ; entree remise a zero : en vigueur 0 (pas 1, puis 3) ; plafond atteint a
+# -32,0 et +32,0, pas a -31,9 ; sans element : tout a zero
+$s2w = '0/-1/1/False ; 0/-2/2/False ; 0/-2/2/False ; -18/-17/1/False ; -18/-20/2/False ; 0/-1/1/False ; 0/-3/3/False ; -30/-32/2/True ; 30/32/2/True ; -30/-32/2/False ; 0/0/0/False'
+$w2 = @((Test-TargetRecalWorth @((New-FkUp 0 $null -1.4), (New-FkUp 1 $null 1.4))), (Test-TargetRecalWorth @((New-FkUp 0 $null -1.4), (New-FkUp 1 $null 1.5))), (Test-TargetRecalWorth @((New-FkUp 0 -17.6 -17.4), (New-FkUp 1 -15.4 -15.6))),
+        (Test-TargetRecalWorth @((New-FkUp 0 -17.6 -19.6))), (Test-TargetRecalWorth @((New-FkUp 0 -32.0 -32.0), (New-FkUp 1 32.0 32.0))), (Test-TargetRecalWorth @()), (Test-TargetRecalWorth $null), (Test-TargetRecalWorth (New-FkUp 0 $null 4.0)))
+$msQ = $script:TargetRecalMinStepNs; $script:TargetRecalMinStepNs = 1
+$w2b = Test-TargetRecalWorth @((New-FkUp 0 $null -1.4), (New-FkUp 1 $null 0.4))
+$script:TargetRecalMinStepNs = $msQ
+Chk 'Q2' ($script:TargetRecalMinStepNs -eq 2 -and $s2 -ceq $s2w -and ($w2 -join ',') -ceq 'False,True,False,True,False,False,False,True' -and $w2b -eq $true) "pas (en vigueur/calcule/pas/plafond) : $s2 ; decision : $($w2 -join ',') ; seuil mis a 1 ns : $w2b"
+# Q3 : relecture admise non proposee. a) premiere relecture, ecarts medians +1,6 et -1,2 ns : estimations -1,6 et +1,2,
+# recalages -1,2 et +0,9, arrondis -1 et +1 : moins de 2 ns de chaque cote. b) recalage en vigueur -4,5 ns (arrondi -4),
+# ecriture qui le porte (O = -4), ecarts medians +1,0 et -0,5 : estimations -5,0 et -3,5 ; (-6 - 5) x 0,75 / 1,75 =
+# -4,71 -> -4,7 (arrondi -5, pas 1) ; (-6 - 3,5) x 0,75 / 1,75 = -4,07 -> -4,1 (arrondi -4, pas 0)
+Reset-Fk
+$script:LastTargetWrites['A>0'] = New-FkMem
+$resQ = @{ Kind = 'measure'; Health = 0; At = $AT; Ctx = @{ Drive = '0'; Heads = '0+1'; Revs = 3 } }
+$script:ConfirmAns = $true
+$q3 = Invoke-TargetRecalOffer $resQ (New-FkRead @{ 0 = 1.6; 1 = -1.2 } $G)
+$q3l = [string]@($script:Log)[-1]
+$q3a = ($q3 -ceq 'small' -and $script:ConfirmN -eq 0 -and $script:TargetRecal.Count -eq 0 -and $script:Saves -eq 0 -and $script:Log.Count -eq 1 -and
+        $q3l -ceq "Recalage de la courbe croisée A → 0 sur cette relecture non proposé : variation inférieure à 2 ns une fois le recalage arrondi au ns (tête 0 : écart relu +1,6 ns, aucun recalage en vigueur, -1,2 ns avec cette relecture ; tête 1 : écart relu -1,2 ns, aucun recalage en vigueur, +0,9 ns avec cette relecture) ; rien n'est enregistré.")
+function New-FkOldEntry([int]$h, [double]$est) { return @{ Ns = (Get-TargetRecalNs @(@{ Est = $est })); N = 1; Items = @(@{ WriteId = 'W0'; Date = '21/11/2026 10:00'; Est = $est; Tracks = 80; NR = 1; Read = '2026-11-21 11:00:00'; K = 0.74 }); XDate = $XD; XKey = "std_h$h"; Calc = $script:CalibCalc; At = '2026-11-21 11:00:00' } }
+Reset-Fk
+$script:TargetRecal['A>0|std_h0'] = New-FkOldEntry 0 -6.0; $script:TargetRecal['A>0|std_h1'] = New-FkOldEntry 1 -6.0
+$script:LastTargetWrites['A>0'] = New-FkMem -o0 -4 -o1 -4
+$q3 = Invoke-TargetRecalOffer $resQ (New-FkRead @{ 0 = 1.0; 1 = -0.5 } $G)
+$q3m = [string]@($script:Log)[-1]
+$script:Lang = 'en'; $script:Log.Clear(); $q3e = Invoke-TargetRecalOffer $resQ (New-FkRead @{ 0 = 1.0; 1 = -0.5 } $G); $q3en = [string]@($script:Log)[-1]; $script:Lang = 'fr'
+$q3b = ($q3 -ceq 'small' -and $q3e -ceq 'small' -and $script:ConfirmN -eq 0 -and $script:Saves -eq 0 -and (Near ([double]$script:TargetRecal['A>0|std_h0'].Ns) -4.5) -and @($script:TargetRecal['A>0|std_h0'].Items).Count -eq 1 -and @($script:TargetRecal['A>0|std_h1'].Items).Count -eq 1 -and
+        $q3m.Contains('(tête 0 : écart relu +1,0 ns, recalage en vigueur -4,5 ns, -4,7 ns avec cette relecture ; tête 1 : écart relu -0,5 ns, recalage en vigueur -4,5 ns, -4,1 ns avec cette relecture)') -and -not $q3m.Contains('plafond') -and
+        $q3en -ceq 'Cross curve adjustment A → 0 on this read-back not offered: change below 2 ns once the adjustment is rounded to the ns (head 0: gap read +1.0 ns, adjustment in force -4.5 ns, -4.7 ns with this read-back; head 1: gap read -0.5 ns, adjustment in force -4.5 ns, -4.1 ns with this read-back); nothing is saved.')
+Chk 'Q3' ($q3a -and $q3b) "relecture non proposee : premiere relecture ($q3a : « $q3l ») ; recalage en vigueur ($q3b : « $q3m ») ; anglais : « $q3en »"
+# Q4 : meme recalage en vigueur, ecart median +4,0 ns sur la tete 0 : estimation -8,0 ; (-6 - 8) x 0,75 / 1,75 = -6,0
+# (arrondi -6, pas 2) : proposee et enregistree, la tete 1 (pas 0) avec elle ; la fenetre annonce le plafond de 32 ns
+Reset-Fk
+$script:TargetRecal['A>0|std_h0'] = New-FkOldEntry 0 -6.0; $script:TargetRecal['A>0|std_h1'] = New-FkOldEntry 1 -6.0
+$script:LastTargetWrites['A>0'] = New-FkMem -o0 -4 -o1 -4
+$script:ConfirmAns = $true
+$q4 = Invoke-TargetRecalOffer $resQ (New-FkRead @{ 0 = 4.0; 1 = -0.5 } $G)
+$q4t = [string]$script:ConfirmArgs.Text
+Chk 'Q4' ($q4 -ceq 'stored' -and $script:ConfirmN -eq 1 -and $script:Saves -eq 1 -and (Near ([double]$script:TargetRecal['A>0|std_h0'].Ns) -6.0) -and (Near ([double]$script:TargetRecal['A>0|std_h1'].Ns) -4.1) -and @($script:TargetRecal['A>0|std_h1'].Items).Count -eq 2 -and
+          $q4t.Contains('au plus ± 32 ns') -and $q4t.Contains('recalage -6,0 ns, au lieu de -4,5 ns sur 1 relecture(s)') -and -not $q4t.Contains('plafond de') -and -not ([string]@($script:Log)[-1]).Contains('plafond')) "pas de 2 ns sur une tete : proposee et enregistree ($q4 ; tete 0 $($script:TargetRecal['A>0|std_h0'].Ns), tete 1 $($script:TargetRecal['A>0|std_h1'].Ns)) ; fenetre : au plus ± 32 ns"
+# Q5 : recalage au plafond. a) texte de la tete dans la fenetre (Get-TargetRecalHeadText), francais et anglais, et son
+# absence juste sous le plafond ; b) recalage enregistre au plafond (constante mise a 10 ns pour ce cas : ecart median
+# -16 ns, estimation +16, 16 x 0,75 = 12 -> plafond 10 ; tete 1 : -4 ns, +3,0) : fenetre et ligne de journal ; c) relecture
+# non proposee d une tete deja au plafond (quatre estimations de -45 ns : -41,5 -> -32 ; ecriture qui porte -32, ecart
+# median +12 ns : estimation -44, toujours -32, pas 0) : la ligne de journal le dit et conseille la calibration croisee
+$memQ = New-FkMem
+$uCap = @{ Head = 0; Phys = 0; Reset = $false; Old = $null; New = @{ Ns = -32.0 } }
+$q5h = Get-TargetRecalHeadText $memQ @{ Med = 18.0; N = 80; O = 0 } $uCap '0'
+$uNear = @{ Head = 0; Phys = 0; Reset = $false; Old = $null; New = @{ Ns = -31.9 } }
+$q5n = Get-TargetRecalHeadText $memQ @{ Med = 18.0; N = 80; O = 0 } $uNear '0'
+$script:Lang = 'en'; $q5he = Get-TargetRecalHeadText $memQ @{ Med = 18.0; N = 80; O = 0 } $uCap '0'; $script:Lang = 'fr'
+$q5a = ($q5h.EndsWith(" Recalage au plafond de ± 32 ns : l'écart entre la courbe croisée et le besoin du lecteur 0 dépasse ce qu'un recalage corrige ; refaites la calibration croisée (Standard 2 us).") -and $q5h.Contains('recalage -32,0 ns, au lieu de aucun') -and
+        -not $q5n.Contains('plafond') -and $q5he.EndsWith(' Adjustment at its limit of ± 32 ns: the gap between the cross curve and what drive 0 needs is beyond what an adjustment corrects; run the cross calibration again (Standard 2 us).'))
+Reset-Fk
+$script:LastTargetWrites['A>0'] = New-FkMem
+$script:TargetRecalCapNs = 10; $script:ConfirmAns = $true
+$q5 = Invoke-TargetRecalOffer $resQ (New-FkRead @{ 0 = -16.0; 1 = -4.0 } $G)
+$q5t = [string]$script:ConfirmArgs.Text; $q5l = [string]@($script:Log)[-1]; $q5s = "$($script:TargetRecal['A>0|std_h0'].Ns)/$($script:TargetRecal['A>0|std_h1'].Ns)"
+$script:TargetRecalCapNs = $capQ
+$q5b = ($q5 -ceq 'stored' -and $q5s -ceq '10/3' -and $q5t.Contains('Recalage au plafond de ± 10 ns') -and @([regex]::Matches($q5t, 'Recalage au plafond')).Count -eq 1 -and
+        $q5l.Contains('Courbe croisée A → 0 recalée') -and $q5l.EndsWith("(courbe croisée inchangée). Tête 0 : recalage au plafond de ± 10 ns, l'écart dépasse ce qu'un recalage corrige : refaites la calibration croisée A → 0 (Standard 2 us)."))
+Reset-Fk
+foreach ($h in 0, 1) {
+    $script:TargetRecal["A>0|std_h$h"] = @{ Ns = -32.0; N = 4; Items = @(1..4 | ForEach-Object { @{ WriteId = "W0$_"; Date = '21/11/2026 10:00'; Est = -45.0; Tracks = 80; NR = 1; Read = '2026-11-21 11:00:00'; K = 0.74 } }); XDate = $XD; XKey = "std_h$h"; Calc = $script:CalibCalc; At = '2026-11-21 11:00:00' }
+}
+$script:LastTargetWrites['A>0'] = New-FkMem -o0 -32 -o1 -32
+$q5 = Invoke-TargetRecalOffer $resQ (New-FkRead @{ 0 = 12.0; 1 = 12.0 } $G)
+$q5m = [string]@($script:Log)[-1]
+$q5c = ($q5 -ceq 'small' -and $script:ConfirmN -eq 0 -and $script:Saves -eq 0 -and @($script:TargetRecal['A>0|std_h0'].Items).Count -eq 4 -and
+        $q5m.Contains('tête 0 : écart relu +12,0 ns, recalage en vigueur -32,0 ns, -32,0 ns avec cette relecture') -and $q5m.EndsWith("rien n'est enregistré. Tête 0, 1 : recalage au plafond de ± 32 ns, l'écart dépasse ce qu'un recalage corrige : refaites la calibration croisée A → 0 (Standard 2 us)."))
+Chk 'Q5' ($q5a -and $q5b -and $q5c) "plafond atteint : fenetre ($q5a : « $q5h ») ; enregistre ($q5b : « $q5l ») ; non propose ($q5c : « $q5m »)"
+Reset-Fk
 
 "=== bilan logic-cible-recalage : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$(if ($script:Fail) { " ; NON CONFORMES : $($script:FailIds -join ', ')" }) ; $([int]$sw.Elapsed.TotalSeconds) s"
 if ($script:Fail -gt 0) { exit 1 }

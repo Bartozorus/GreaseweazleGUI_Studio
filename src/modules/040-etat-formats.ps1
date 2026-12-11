@@ -195,6 +195,18 @@ $script:PrecompStdDefault  = $script:PrecompStd     # profils d origine, retabli
 $script:PrecompLongDefault = $script:PrecompLong
 $script:PrecompHdDefault = '0=70:40=100:65=140'   # 12.7 : profil d origine haute densite (hd), celui de la 12.6 pour un ADF ou un IMG HD (H)
 $script:PrecompThresholdNs = 1950                   # cellule < seuil -> profil long track
+# 12.14 : precompensation selon la longueur de chaque piste d une image IPF (142). Une image est ecrite avec la courbe de
+# sa famille (standard ou long track, selon sa cellule mediane) ; une piste d une autre longueur recoit la part t de l ecart
+# entre les courbes des deux familles : t = (bits de la piste - bits de la famille) / (bits de l autre famille - bits de
+# la famille), borne a [0 ; 1] (Get-TrackLenShare). Longueurs des familles : champ Bits des courbes (motif de leur
+# calibration), a defaut TrackLenStdBits et TrackLenLongBits. Sous TrackLenMinShare, la piste garde la valeur de la
+# famille de l image (une piste AmigaDOS d un IPF, plus longue que le motif standard de 1,3 %, reste sous ce seuil).
+# TrackLenPairTol : ecriture rapide (un seul profil pour les deux tetes), un cylindre n est adapte que si ses deux pistes
+# ont la meme part a cet ecart pres (Get-TrackLenPlan)
+$script:TrackLenStdBits = 100000
+$script:TrackLenLongBits = 105500
+$script:TrackLenMinShare = 0.25
+$script:TrackLenPairTol = 0.1
 # 12.8 (point 7) : seuils du prereglage Standard, constante unique : reglage par defaut, jugement d un original et
 # garde-fou du controle apres ecriture (toujours Standard, quel que soit le reglage)
 $script:JitterStdOk = 120
@@ -332,7 +344,14 @@ $script:WriteHeadMaxMult = 4
 # ecrite (Get-TargetTransferSpec, 140), le recalage porte toute la part constante de l ecart entre la courbe croisee
 # et le besoin du lecteur cible : 9 a 16 ns releves selon la famille (double densite standard, long track) sur les
 # relectures du 22 au 28/11/2026, la ou la regle precedente en absorbait une partie sous k = 1
-$script:TargetRecalCapNs = 16
+# 12.14 : plafond porte de 16 a 32 ns. Une tete dont les relectures successives demandent plus de 16 ns restait au
+# plafond et gardait le reste de l ecart a chaque ecriture ; un recalage appris est recalcule sur ses estimations au
+# chargement (Import-TargetRecal, 172), donc avec ce plafond. Une tete au plafond : la fenetre et le journal le disent et
+# conseillent de refaire la calibration croisee (Get-TargetRecalHeadText, Invoke-TargetRecalOffer).
+# TargetRecalMinStepNs : une relecture n est proposee que si le recalage arrondi au ns d une tete retenue au moins
+# changerait d au moins cette valeur (Test-TargetRecalWorth, 172) ; sinon une ligne de journal, rien n est enregistre
+$script:TargetRecalCapNs = 32
+$script:TargetRecalMinStepNs = 2
 $script:TargetRecalFirstShare = 0.75
 $script:TargetRecalMaxItems = 5
 $script:TargetRecalWShare = 0.25
@@ -497,6 +516,9 @@ $script:SettingDefs = [ordered]@{
     # Get-WriteHeadZones, 170), active par defaut ; ligne de la page « Parametres » (540), sans case dans l onglet Ecriture.
     # Cle neuve write.headFix
     targetHeadFix      = @{ Sec = 'write';   Key = 'headFix';            Type = 'bool';   Def = $true }
+    # 12.14 : precompensation adaptee a la longueur de chaque piste d une image IPF (Get-TrackLenPlan, 142), active par
+    # defaut ; ligne de la page « Parametres » (540), sans case dans l onglet Ecriture. Cle neuve write.trackLenFix
+    trackLenFix        = @{ Sec = 'write';   Key = 'trackLenFix';        Type = 'bool';   Def = $true }
     jitterOk           = @{ Sec = 'quality'; Key = 'jitterOk';           Type = 'int';    Def = $script:JitterStdOk;    Min = 30; Max = 300; Var = 'JitterOk' }
     jitterWatch        = @{ Sec = 'quality'; Key = 'jitterWatch';        Type = 'int';    Def = $script:JitterStdWatch; Min = 40; Max = 600; Var = 'JitterWatch' }
     cleanPasses        = @{ Sec = 'tools';   Key = 'passes';             Type = 'int';    Def = 3;        Min = 1; Max = 20 }
