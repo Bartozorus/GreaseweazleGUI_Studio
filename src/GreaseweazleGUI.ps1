@@ -311,7 +311,7 @@ $script:I18n["ERREUR pendant la comparaison : {0}"] = "ERROR during comparison: 
 $script:I18n["Comparaison : erreur {0}"] = "Compare: error {0}"
 $script:I18n['Fichier SCP invalide'] = 'Invalid SCP file'
 $script:I18n['Indiquez au moins un cylindre valide (0-83).'] = 'Specify at least one valid cylinder (0-83).'
-$script:I18n["Position {0}  |  meilleure position : {1} (score {2})"] = "Position {0}  |  best position: {1} (score {2})"
+$script:I18n["Position {0}  |  meilleure : {1} (score {2})"] = "Position {0}  |  best: {1} (score {2})"
 $script:I18n["Position 0 mesurée (score {0}). Tournez le stepper d'UN PETIT cran dans un sens, puis cliquez sur le bouton correspondant."] = "Position 0 measured (score {0}). Turn the stepper ONE SMALL notch in one direction, then click the matching button."
 $script:I18n["Position {0} re-mesurée. Meilleure position connue : {1}."] = "Position {0} measured again. Best known position: {1}."
 $script:I18n[" Revenez de {0} cran(s) vers le sens {1} pour la retrouver."] = " Go back {0} notch(es) in direction {1} to return to it."
@@ -578,7 +578,7 @@ $script:I18n['Opération en cours : attendre la fin de la calibration ou de l''�
 $script:I18n['Aucune calibration enregistrée : les profils sont déjà ceux d''origine.'] = 'No calibration saved: the profiles are already the original ones.'
 $script:I18n["Effacer toutes les calibrations de précompensation ?`n`nCourbes : {0}.`nProfils de famille remis aux valeurs d'origine : standard {1}, long track {2}.`nLes niveaux de la calibration rapide et la mémoire par marque sont effacés aussi."] = "Clear every precompensation calibration?`n`nCurves: {0}.`nFamily profiles reset to their original values: standard {1}, long track {2}.`nQuick calibration levels and the per-brand memory are cleared too."
 # 12.11 (L7) : texte de la copie avant l effacement des calibrations remplace (019, section L7 : retour par « Revenir a une calibration precedente… »)
-$script:I18n["Ensuite, le mode Auto applique les profils d'origine :`n- « Test standard » ou « Test fin » : « Écriture rapide » et « Écriture lente » de la Bibliothèque calibrent d'abord le lecteur ; « ÉCRIRE LA DISQUETTE » écrit sans calibrer ;`n- « Test rapide » : l'écriture d'une image calibrable en double densité est refusée sans nouvelle calibration complète du lecteur, à faire sur une disquette sacrifiée depuis la carte « Calibrer le lecteur » de l'Accueil ;`n- restauration d'une copie secteur par secteur en double densité : chaque tête est d'abord calibrée en test fin."] = "Afterwards, Auto mode applies the original profiles:`n- `"Standard test`" or `"Fine test`": `"Fast write`" and `"Slow write`" in the Library calibrate the drive first; `"WRITE THE DISK`" writes without calibrating;`n- `"Quick test`": writing an image that can be calibrated in double density is refused without a new full calibration of the drive, to be done on a sacrificial disk from the `"Calibrate the drive`" card on the Home tab;`n- restoring a sector-by-sector copy in double density: each head is first calibrated with the fine test."
+$script:I18n["Ensuite, le mode Auto applique les profils d'origine :`n- « Test standard » ou « Test fin » : les écritures « Rapide » et « Soignée » de la page « Écrire » calibrent d'abord le lecteur ; « Sur mesure » et le bouton « ÉCRIRE LA DISQUETTE » de l'onglet Écriture écrivent sans calibrer ;`n- « Test rapide » : l'écriture d'une image calibrable en double densité est refusée sans nouvelle calibration complète du lecteur, à faire sur une disquette sacrifiée depuis la carte « Calibrer le lecteur » de l'Accueil ;`n- restauration d'une copie secteur par secteur en double densité : chaque tête est d'abord calibrée en test fin."] = "Afterwards, Auto mode applies the original profiles:`n- `"Standard test`" or `"Fine test`": `"Fast`" and `"Careful`" writes from the `"Write`" page calibrate the drive first; `"Custom`" and the `"WRITE THE DISK`" button of the Write tab write without calibrating;`n- `"Quick test`": writing an image that can be calibrated in double density is refused without a new full calibration of the drive, to be done on a sacrificial disk from the `"Calibrate the drive`" card on the Home tab;`n- restoring a sector-by-sector copy in double density: each head is first calibrated with the fine test."
 $script:I18n['Calibrations effacées.'] = 'Calibrations cleared.'
 $script:I18n["Calibrations effacées : {0} courbe(s) ({1}) ; profils standard et long track remis aux valeurs d'origine ({2} ; {3})."] = "Calibrations cleared: {0} curve(s) ({1}); standard and long-track profiles reset to their original values ({2}; {3})."
 $script:I18n["Image haute densité ({0}) : pas de calibration automatique, écriture avec le profil courant."] = "High-density image ({0}): no automatic calibration, writing with the current profile."
@@ -2232,7 +2232,7 @@ $script:I18n['Dossier et options'] = 'Folder and options'
 $script:I18n["Montre ou masque le bandeau du dossier de la Bibliothèque : dossier des images, actualisation, index, liste de référence et options de la recherche."] = 'Shows or hides the Library folder strip: image folder, refresh, index, reference list and search options.'
 $script:I18n['Actualiser la Bibliothèque'] = 'Refresh the Library'
 $script:I18n["Recherche sur le nom des fichiers : plusieurs mots = tous requis (ex. : monkey 2 fr). La casse est ignorée ; la ponctuation compte : king quest trouve KingsQuest et King's Quest, kings ne trouve pas King's.`nCase « Aussi dans les dossiers » : les mots peuvent aussi être dans le nom des dossiers.`nRésultats au fil de la frappe une fois l'index construit. Vide = tous les jeux du dossier."] = "Search on file names: several words = all required (e.g. monkey 2 fr). Case is ignored; punctuation counts: king quest finds KingsQuest and King's Quest, kings does not find King's.`n""Also in folders"" box: the words may also be in folder names.`nResults as you type once the index is built. Empty = all the games of the folder."
-$script:I18n["Pour commencer :`r`n1. Choisissez le dossier de vos images (bouton « Dossier et options », puis le bouton au bout du champ « Dossier : »).`r`n2. Cherchez un jeu, ou parcourez la liste.`r`n3. Choisissez une disquette du jeu puis « Écriture rapide » ou « Écriture lente »."] = "To get started:`r`n1. Choose the folder of your images (""Folder and options"" button, then the button at the end of the ""Folder:"" field).`r`n2. Search for a game, or browse the list.`r`n3. Choose a disk of the game, then ""Fast write"" or ""Slow write""."
+$script:I18n["Pour commencer :`r`n1. Choisissez le dossier de vos images (bouton « Dossier et options », puis le bouton au bout du champ « Dossier : »).`r`n2. Cherchez un jeu, ou parcourez la liste.`r`n3. Choisissez une disquette du jeu puis « Écrire sur disquette »."] = "To get started:`r`n1. Choose the folder of your images (""Folder and options"" button, then the button at the end of the ""Folder:"" field).`r`n2. Search for a game, or browse the list.`r`n3. Choose a disk of the game, then ""Write to disk""."
 $script:I18n['{0} jeu(x), {1} fichier(s)'] = '{0} game(s), {1} file(s)'
 $script:I18n['{0} jeu(x), {1} fichier(s) affiché(s), {2} masqué(s)'] = '{0} game(s), {1} file(s) shown, {2} hidden'
 $script:I18n['analyse des noms {0}/{1}'] = 'analysing names {0}/{1}'
@@ -2686,17 +2686,29 @@ $script:I18n["Recalage de la courbe croisée {0} → {1} sur cette relecture non
 $script:I18n['SANS SIGNAL'] = 'NO SIGNAL'
 $script:I18n[' ; {0} piste(s) sans signal, non jugée(s) : {1}'] = '; {0} track(s) with no signal, not judged: {1}'
 $script:I18n['AUCUNE PISTE FORMATÉE RECONNUE  -  {0} piste(s) lue(s), toutes sans signal : disquette vierge ou effacée, ou lecture en défaut'] = 'NO FORMATTED TRACK RECOGNISED  -  {0} track(s) read, all with no signal: blank or erased disk, or faulty read'
-$script:I18n["Mesure : {0} piste(s) sans signal (aucune structure MFM reconnue), non jugée(s) : ni état du support, ni pire piste, ni score moyen : {1}. Le plus souvent, une piste que le fabricant n'a jamais formatée et que le logiciel n'utilise pas ; une piste effacée ou abîmée se lit de la même façon : seul le logiciel lancé sur sa machine dit si elle lui manque."] = 'Measurement: {0} track(s) with no signal (no MFM structure recognised), not judged: neither media state, nor worst track, nor average score: {1}. Most often a track the manufacturer never formatted and the software does not use; an erased or damaged track reads the same way: only the software run on its machine tells whether it misses it.'
+$script:I18n["Mesure : {0} piste(s) sans signal (aucune structure MFM reconnue), non jugée(s) : ni état du support, ni pire piste, ni score moyen : {1}. Le plus souvent, une piste jamais formatée (laissée vide par le fabricant, ou absente de l'image écrite) et que le logiciel n'utilise pas ; une piste effacée ou abîmée se lit de la même façon : seul le logiciel lancé sur sa machine dit si elle lui manque."] = 'Measurement: {0} track(s) with no signal (no MFM structure recognised), not judged: neither media state, nor worst track, nor average score: {1}. Most often a track never formatted (left blank by the manufacturer, or absent from the written image) and that the software does not use; an erased or damaged track reads the same way: only the software run on its machine tells whether it misses it.'
 $script:I18n[', {0} piste(s) sans signal non jugée(s)'] = ', {0} track(s) with no signal not judged'
 $script:I18n['aucune piste formatée reconnue'] = 'no formatted track recognised'
 $script:I18n['AUCUNE PISTE FORMATÉE'] = 'NO FORMATTED TRACK'
 $script:I18n['SUPPORT À SURVEILLER  -  {0}/{1} pistes propres, mais trop de pistes sans signal pour dire le support sain : face ou zone jamais formatée, ou lecture en défaut (tête encrassée, lecteur en panne)   ->  nettoyer la tête et relire'] = 'MEDIA TO WATCH  -  {0}/{1} clean tracks, but too many tracks with no signal to call the media healthy: side or area never formatted, or faulty read (dirty head, failing drive)   ->  clean the head and read again'
 $script:I18n["Mesure : {0} piste(s) sans signal (aucune structure MFM reconnue), non jugée(s) une à une : ni pire piste, ni score moyen : {1}. Leur nombre, ou leur part des pistes lues, dépasse ce qu'explique une fin de disquette que le fabricant n'a pas formatée : face ou zone jamais formatée ou effacée, ou lecture en défaut (tête encrassée, lecteur en panne). Nettoyer la tête et relire, ou relire avec un autre lecteur, avant de conclure."] = 'Measurement: {0} track(s) with no signal (no MFM structure recognised), not judged one by one: neither worst track nor average score: {1}. Their number, or their share of the tracks read, is more than an unformatted end of disk accounts for: side or area never formatted or erased, or faulty read (dirty head, failing drive). Clean the head and read again, or read with another drive, before concluding.'
 $script:I18n[', {0} piste(s) sans signal : lecture à confirmer'] = ', {0} track(s) with no signal: read to be confirmed'
+# 12.14 (version finale) : aucune piste jugee hors des pistes protegees (190 : Invoke-AlignAnalysis ; 195 : carte)
+$script:I18n['SUPPORT À SURVEILLER  -  aucune piste jugée hors des pistes protégées, et trop de pistes sans signal pour dire le support sain : face ou zone jamais formatée, ou lecture en défaut (tête encrassée, lecteur en panne)   ->  nettoyer la tête et relire'] = 'MEDIA TO WATCH  -  no track judged apart from copy-protected tracks, and too many tracks with no signal to call the media healthy: side or area never formatted, or faulty read (dirty head, failing drive)   ->  clean the head and read again'
+$script:I18n['SUPPORT SAIN  -  aucune piste jugée hors des pistes protégées contre la copie'] = 'MEDIA HEALTHY  -  no track judged apart from copy-protected tracks'
+$script:I18n['aucune piste jugée'] = 'no track judged'
+# 12.14 (version finale) : refus du recalage, pistes relues sans signal nommees a part (172 : Get-TargetRecalReadback)
+$script:I18n["la relecture n'est pas « SUPPORT SAIN » (piste(s) relue(s) sans signal : {0})"] = 'the read-back is not "MEDIA HEALTHY" (track(s) read back with no signal: {0})'
+$script:I18n["la relecture n'est pas « SUPPORT SAIN » (piste(s) relue(s) sans signal : {0} ; piste(s) illisible(s), marginale(s), en erreur ou instable(s) : {1})"] = 'the read-back is not "MEDIA HEALTHY" (track(s) read back with no signal: {0}; unreadable, marginal, failing or unstable track(s): {1})'
+# 12.14 (version finale) : infobulle du tableau de la page « Qualite & alignement », « - » des cases (190 : Update-QualityTip)
+$script:I18n["« - » dans la case « Score » : piste illisible ou sans signal, sans score ; dans la case « Asym. » : de même, ou asymétrie non mesurée (trop peu d'intervalles de 3 ou de 4 cellules), qui ne compte pas dans le score."] = '"-" in the "Score" cell: unreadable track or track with no signal, without a score; in the "Asym." cell: the same, or asymmetry not measured (too few 3- or 4-cell intervals), which does not count in the score.'
 # 12.14 rc2 : asymetrie non mesuree d une piste presque sans intervalle de 3 ou de 4 cellules (190 : Invoke-AlignAnalysis ;
 # 170 : Show-WriteCheckTable)
 $script:I18n["Mesure : asymétrie non mesurée sur {0} piste(s), qui portent trop peu d'intervalles de 3 ou de 4 cellules (piste de remplissage ou presque vide) ; elle ne compte pas dans leur score : {1}."] = 'Measurement: asymmetry not measured on {0} track(s), which carry too few intervals of 3 or 4 cells (filler track or nearly empty track); it does not count in their score: {1}.'
 $script:I18n["Contrôle après écriture : asymétrie non mesurée sur {0} piste(s), qui portent trop peu d'intervalles de 3 ou de 4 cellules (piste de remplissage ou presque vide) ; elle ne compte pas dans leur score : {1}."] = 'Post-write check: asymmetry not measured on {0} track(s), which carry too few intervals of 3 or 4 cells (filler track or nearly empty track); it does not count in their score: {1}.'
+# 12.14 (version finale) : trou du raccord d ecriture d un duplicateur pres de l index, non compte (190 : Get-ScpIdxJoinText,
+# Invoke-AlignAnalysis ; mesure d une disquette seulement)
+$script:I18n["{0} trou(s) de signal au raccord d'écriture près de l'index, non compté(s), sur {1} piste(s) : {2}. Un seul par tour, jusqu'à {3} µs de long et à {4} µs de l'index au plus, retrouvé à la même position aux autres tours : raccord laissé par le duplicateur d'une disquette du commerce ; un petit défaut fixe du support à cet endroit y passerait aussi."] = '{0} signal gap(s) at the write splice near the index, not counted, on {1} track(s): {2}. One per revolution at most, up to {3} µs long and {4} µs from the index, found at the same position in the other revolutions: splice left by the duplicator of a commercial disk; a small fixed media defect at that spot would pass as well.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -3808,7 +3820,8 @@ $script:I18n['Connexion {0} ({1})'] = 'Connection {0} ({1})'
 $script:I18n['lecteur choisi'] = 'selected drive'
 $script:I18n['lecteur sans nom'] = 'unnamed drive'
 $script:I18n['lecteur nommé'] = 'named drive'
-$script:I18n['Lecteur cible de ses écritures : {0} (réglé dans l''onglet Écriture).'] = 'Target drive of its writes: {0} (set in the Write tab).'
+# 12.14 : lecteur cible regle dans la page « Lecteurs » (12.12) ; avant : « (réglé dans l'onglet Écriture) »
+$script:I18n['Lecteur cible de ses écritures : {0} (réglé dans la page « Lecteurs »).'] = 'Target drive of its writes: {0} (set in the "Drives" page).'
 $script:I18n['Lecteur cible de ses écritures : aucun.'] = 'Target drive of its writes: none.'
 $script:I18n["Renommer : tout ce qui est affiché ici suit le lecteur sous son nouveau nom.`nChanger de connexion : rien n'est modifié, le lecteur garde ses calibrations.`nSupprimer : le lecteur et tout ce qui est affiché ici sont retirés, après une copie de la configuration."] = "Rename: everything shown here follows the drive under its new name.`nChange connection: nothing is modified, the drive keeps its calibrations.`nDelete: the drive and everything shown here are removed, after a copy of the configuration."
 $script:I18n['Ces calibrations ont été faites en choisissant « {0} » dans la page « Lecteurs » : l''application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est le lecteur choisi. Si elles viennent d''un de vos lecteurs, « Donner un nom… » les range sous son nom.'] = 'These calibrations were made with "{0}" selected in the "Drives" page: the application does not know with which drive. They are only used when "{0}" is the selected drive. If they come from one of your drives, "Give a name…" files them under its name.'
@@ -4041,7 +4054,7 @@ $script:I18n['Pause entre deux mesures en continu (s).'] = 'Pause between two me
 $script:I18n["Calibration croisée : la courbe mesure le besoin du lecteur {1} à la relecture des écritures du lecteur {0} ; elle est enregistrée sous la clé « {0}>{1} », pour les écritures du lecteur {0} destinées au lecteur {1}. Pour ces écritures, la courbe que le lecteur {0} écrirait pour lui-même sur cette disquette est multipliée, cylindre par cylindre, par le facteur de cette calibration (courbe croisée rapportée à la courbe du lecteur {0} ; une hausse au-delà de la courbe du lecteur {0} est ajoutée en ns). Cette courbe est celle de la disquette (mesurée au motif par le lecteur {0} si cette mesure est demandée, sinon la courbe du lecteur {0}) multipliée par le facteur de la disquette (mesuré sur l'image par le lecteur {0} si cette mesure est demandée, sinon le facteur de marque du lecteur {0}) ; aucune mesure en restauration. Sans courbe du lecteur {0} pour la famille, la courbe croisée est écrite telle quelle, sans mesure. Jamais de calibration automatique ; le contrôle après écriture relit avec le lecteur {0} (pas avec le lecteur cible)."] = 'Cross calibration: the curve measures drive {1}''s need when reading drive {0}''s writes; it is saved under the key "{0}>{1}", for drive {0}''s writes meant for drive {1}. For these writes, the curve that drive {0} would write for itself on this disk is multiplied, cylinder by cylinder, by the factor of this calibration (cross curve relative to drive {0}''s curve; an increase beyond drive {0}''s curve is added in ns). That curve is the disk''s curve (measured on the test pattern by drive {0} if that measurement is requested, otherwise drive {0}''s curve) multiplied by the disk factor (measured on the image by drive {0} if that measurement is requested, otherwise drive {0}''s brand factor); no measurement in a restore. Without a drive {0} curve for the family, the cross curve is written as is, without measurement. Never an automatic calibration; the post-write check reads back with drive {0} (not with the target drive).'
 # 12.11 finale, finition : infobulle du bouton « Courbe » de l onglet Ecriture pour un lecteur cible (520), a la place de
 # celle de 018 : la fenetre montre la courbe croisee ; la courbe ecrite (facteur de la disquette, recalage) est au journal
-$script:I18n["Lecteur cible choisi (liste « Lecteur cible »), avec effet sur l'écriture : la courbe croisée mesurée par « Calibrer pour un lecteur cible… ». Sans courbe du lecteur du bandeau pour la famille, l'écriture l'applique telle quelle ; sinon, elle écrit cette courbe multipliée, cylindre par cylindre, par le facteur de la disquette (courbe de la disquette rapportée à celle du lecteur du bandeau ; une hausse est ajoutée en ns), avec le recalage du lecteur cible quand il s'applique : cette courbe écrite n'est pas montrée ici, le journal de l'écriture la résume. Inactif quand cette écriture est refusée (le libellé du profil dit pourquoi)."] = 'Target drive chosen ("Target drive" list), with an effect on the write: the cross curve measured by "Calibrate for a target drive…". Without a banner drive curve for the family, the write applies it as is; otherwise, it writes this curve multiplied, cylinder by cylinder, by the disk factor (the disk''s curve relative to the banner drive''s; an increase is added in ns), with the target drive adjustment when it applies: this written curve is not shown here, the write log summarizes it. Inactive when this write is refused (the profile label says why).'
+$script:I18n["Lecteur cible choisi (liste « Lecteur cible »), avec effet sur l'écriture : la courbe croisée mesurée par « Calibrer pour un lecteur cible… ». Sans courbe du lecteur qui écrit pour la famille, l'écriture l'applique telle quelle ; sinon, elle écrit cette courbe multipliée, cylindre par cylindre, par le facteur de la disquette (courbe de la disquette rapportée à celle du lecteur qui écrit ; une hausse est ajoutée en ns), avec le recalage du lecteur cible quand il s'applique : cette courbe écrite n'est pas montrée ici, le journal de l'écriture la résume. Inactif quand cette écriture est refusée (le libellé du profil dit pourquoi)."] = 'Target drive chosen ("Target drive" list), with an effect on the write: the cross curve measured by "Calibrate for a target drive…". Without a curve of the writing drive for the family, the write applies it as is; otherwise, it writes this curve multiplied, cylinder by cylinder, by the disk factor (the disk''s curve relative to the writing drive''s; an increase is added in ns), with the target drive adjustment when it applies: this written curve is not shown here, the write log summarizes it. Inactive when this write is refused (the profile label says why).'
 # 12.11 finale, relecture du banc : jugement d une zone de la correction par zones (Complete-WriteZonePass, 170) sur ses
 # pistes saines aux deux relectures ; ecart median d avant recalcule sur ces pistes : quand il differe de celui de la
 # ligne des zones, la ligne dit sur combien de pistes
@@ -5154,9 +5167,11 @@ $script:PrecompHdDefault = '0=70:40=100:65=140'   # 12.7 : profil d origine haut
 $script:PrecompThresholdNs = 1950                   # cellule < seuil -> profil long track
 # 12.14 : precompensation selon la longueur de chaque piste d une image IPF (142). Une image est ecrite avec la courbe de
 # sa famille (standard ou long track, selon sa cellule mediane) ; une piste a part des autres recoit la part t de l ecart
-# entre les courbes des deux familles : t = (bits de la piste - mediane des pistes de l image) / (bits de l autre famille
-# - bits de la famille), borne a [0 ; 1] (Get-TrackLenShareRel). La part est mesuree depuis la longueur mediane des pistes
-# de l image, pour laquelle la valeur de la tete est reglee, et non depuis la longueur du motif de la courbe (une piste
+# entre les courbes des deux familles : t = (bits de la piste - reference des pistes de l image) / (bits de l autre
+# famille - bits de la famille), borne a [0 ; 1] (Get-TrackLenShareRel). La part est mesuree depuis la longueur de
+# reference des pistes de l image (Get-TrackLenRefBits : leur mediane, la valeur centrale haute pour un nombre pair de
+# pistes, celle qui donne la famille de l image ; 12.14 version finale, Get-Median jusqu a la rc2), pour laquelle la
+# valeur de la tete est reglee, et non depuis la longueur du motif de la courbe (une piste
 # AmigaDOS d un IPF est plus longue que le motif standard de 1,3 %). Les longueurs des familles ne donnent que l echelle,
 # avec son signe : champ Bits des courbes (motif de leur calibration), a defaut TrackLenStdBits et TrackLenLongBits. Sous
 # TrackLenMinShare, la piste garde la valeur de la famille de l image.
@@ -5366,7 +5381,8 @@ $script:AlignRefLabel = ''
 # de cette hypothese (verification du 27/10/2026) : les formats gw a petit gap apres l index (coco.* et dragon.*, synchro
 # a 1,4 ms ; ensoniq.mirage, IAM a 1,0 ms ; tsc.flex, synchro a 0,9 ms), dont le premier en-tete peut entrer dans la
 # zone relue par un autre lecteur : garde par synchro ci-dessous.
-# Les trous de signal restent comptes partout, premier intervalle compris (jamais vus au raccord).
+# Les trous de signal restent comptes partout, premier intervalle compris, sauf le trou du raccord d ecriture d un
+# duplicateur ci-dessous (12.14 : l hypothese « jamais vus au raccord » d avant etait fausse pour les originaux).
 # Garde-fous (revue du 27/10/2026), piste par piste : zone ecartee seulement si celle du tour 0 ne contient pas de donnees
 # (Test-ScpZoneData : le raccord n est pas a l index pour une image IPF dont le raccord est ailleurs, un SCP avec bloc
 # WRSP, un original non cale sur l index ou ecrit par un Amiga, un index simule) ; par tour et par bout, hors classe
@@ -5381,6 +5397,28 @@ $script:AlignRefLabel = ''
 $script:ScpIdxZoneNs = 1000000
 $script:ScpIdxClusterNs = 60000
 $script:ScpIdxClusterMax = 12
+# 12.14 : trou au raccord d ecriture d un duplicateur (Get-ScpIdxJoinDrop, Set-ScpTrackPost, 190), pour la mesure d une
+# disquette seulement (Read-ScpFile -IdxJoin, Invoke-AlignAnalysis : ni controle apres ecriture, ni restauration, ni
+# calibration). Releve du 12/12/2026 sur les lectures SCP gardees (6 originaux du commerce en 3 tours, une
+# lecture par un autre lecteur, controles d ecritures de l application, calibration ; 1 472 pistes) : aucun intervalle
+# de 20 us ou plus hors de la zone de l index ; dans la zone, 68 trous sur 32 pistes (67 des originaux, 1 de l autre
+# lecture), de 20,0 a 29,05 us, de -71 a +162 us de l index, jamais plus d un par tour, retrouves aux autres tours a
+# 20,1 us pres sous la forme d un intervalle de 9,23 us au moins ; un seul suffisait a mettre la piste A SURVEILLER.
+# Ecritures de l application : 9,3 a 10,6 us au raccord, jamais 20 us. Un tel trou n est pas compte s il est le seul
+# trou de la zone dans son tour, d au plus ScpIdxJoinMaxNs (plus long mesure + 10 %), retrouve dans chaque autre tour a
+# ScpIdxJoinTolNs pres sous la forme d un intervalle d au moins ScpIdxJoinMinNs (au-dessus d un 4T et de sa tolerance,
+# 8,7 us), vu dans deux tours au moins, sur une piste dont la zone est sans donnees (S11). Il peut masquer un petit defaut
+# fixe du support, seul, a cet endroit : dit au journal (pistes, plus long trou, distance a l index). Effets d une piste
+# dont c etait le seul trou : sur la mesure, plus « A SURVEILLER » (ni sur la carte ni dans l etat du support) ; la meme
+# mesure sert de relecture par le lecteur cible au recalage de la courbe croisee (Get-TargetRecalReadback, 172, qui exige
+# « SUPPORT SAIN ») : sur une disquette ecrite par l application (9,3 a 10,6 us au raccord), un trou de 20 a 32 us pres
+# de l index ainsi ecarte ne bloque plus le recalage (risque faible, accepte). Pas en restauration (Complete-RestoreRead,
+# 300, comme la rc2) : l original et sa copie sont juges par la meme regle, et le controle de la copie (170) ne
+# l applique pas ; le jugement de l original decide des pistes ignorees au controle de la copie (CritKeys) et du refus de
+# la restauration. Un tel trou y compte donc comme avant (piste « a surveiller » au bilan de l original)
+$script:ScpIdxJoinMaxNs = 32000
+$script:ScpIdxJoinTolNs = 50000
+$script:ScpIdxJoinMinNs = 9000
 # 12.12 : verification du contenu par l application (170 : Start-ContentRef, Add-ContentCheck) : flux de
 # reference de l image ecrite, produit par gw convert, compare aux relectures du controle par blocs (ScpStats.Instability
 # a deux tours, 030), dans les deux sens, hors de la zone de l index (ContentCheckZoneNs a chaque bout du tour) ; gw
@@ -8739,7 +8777,8 @@ function Get-DriveDetailTexts($row) {
     $l = @()
     if ($row.Kind -eq 'rec') {
         $tg = [string]$dt['Target']
-        $l += $(if ($tg) { (T "Lecteur cible de ses écritures : {0} (réglé dans l'onglet Écriture).") -f (Get-DriveLabel $tg) } else { (T 'Lecteur cible de ses écritures : aucun.') })
+        # 12.14 : choix du lecteur qui lira dans la page « Lecteurs » (12.12), plus seulement dans l onglet Ecriture
+        $l += $(if ($tg) { (T 'Lecteur cible de ses écritures : {0} (réglé dans la page « Lecteurs »).') -f (Get-DriveLabel $tg) } else { (T 'Lecteur cible de ses écritures : aucun.') })
         $o.Help = (T "Renommer : tout ce qui est affiché ici suit le lecteur sous son nouveau nom.`nChanger de connexion : rien n'est modifié, le lecteur garde ses calibrations.`nSupprimer : le lecteur et tout ce qui est affiché ici sont retirés, après une copie de la configuration.")
     } else {
         if ((@($dt['Keys']).Count + @($dt['Cross']).Count) -gt 0) { $l += (T "Ces calibrations ont été faites en choisissant « {0} » dans la page « Lecteurs » : l'application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est le lecteur choisi. Si elles viennent d'un de vos lecteurs, « Donner un nom… » les range sous son nom.") -f $c }
@@ -9037,7 +9076,7 @@ function Get-DrivesDetailSamples {
     $nb = [string][char]0x00A0; $v8 = [string][char]0x2212 + '8,0'
     $rcl = ((T 'Recalage de la courbe croisée {0} → {1} ({2}) : {3} ; {4} relecture(s), dernière le {5}.') -f $w, $w, (T 'Long track 1,89 us'), (((T 'tête {0} {1} ns') -f '0', $v8).Replace(' ', $nb) + ', ' + ((T 'tête {0} {1} ns') -f '1', $v8).Replace(' ', $nb)), '99', '30/10/2026') + ' ' + (T 'Sans effet : courbe croisée recalibrée ou calcul changé depuis.')
     return @{
-        Info = @((((T "Lecteur cible de ses écritures : {0} (réglé dans l'onglet Écriture).") -f $w) + "`n" + ((T 'Aussi rangés sous ce lecteur : niveaux de la calibration rapide ({0}), mémoire par marque ({1}), facteurs mesurés ({2}).') -f '99', '99', '99') + "`n" + $rcl),
+        Info = @((((T 'Lecteur cible de ses écritures : {0} (réglé dans la page « Lecteurs »).') -f $w) + "`n" + ((T 'Aussi rangés sous ce lecteur : niveaux de la calibration rapide ({0}), mémoire par marque ({1}), facteurs mesurés ({2}).') -f '99', '99', '99') + "`n" + $rcl),
                  (((T "Ces calibrations ont été faites en choisissant « {0} » dans la page « Lecteurs » : l'application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est le lecteur choisi. Si elles viennent d'un de vos lecteurs, « Donner un nom… » les range sous son nom.") -f 'A') + "`n" + ((T 'Aussi rangés sous ce lecteur : niveaux de la calibration rapide ({0}), mémoire par marque ({1}), facteurs mesurés ({2}).') -f '99', '99', '99') + "`n" + $rcl))
         Help = @((T "Renommer : tout ce qui est affiché ici suit le lecteur sous son nouveau nom.`nChanger de connexion : rien n'est modifié, le lecteur garde ses calibrations.`nSupprimer : le lecteur et tout ce qui est affiché ici sont retirés, après une copie de la configuration."),
                  ((T "Donner un nom : ces calibrations passent sous le nom choisi ; la connexion {0} garde un lecteur sans nom, sans calibration.`nSupprimer ses calibrations : elles sont retirées, après une copie de la configuration.`nUn lecteur sans nom ne change pas de connexion : donnez-lui d'abord un nom.") -f 'A'))
@@ -10240,7 +10279,8 @@ function Save-Config {
         compare  = @{ reference = $txtCmpRef.Text; retries = [int]$numCmpRetries.Value }
         align    = @{ head = $cmbAlHead.Text; cyls = $txtAlCyls.Text; revs = [int]$numAlRevs.Value; loop = [bool]$chkAlLoop.Checked; pause = [int]$numAlPause.Value
                       guide = [bool]$chkAlGuide.Checked
-                      reference = $(if ($script:AlignRef) { $r = @{}; foreach ($k in $script:AlignRef.Keys) { $r[$k] = [double]$script:AlignRef[$k].Score }; $r } else { $null })
+                      # 12.14 : scores finis seulement (un NaN ou un infini relu fausserait « vs ref »)
+                      reference = $(if ($script:AlignRef) { $r = @{}; foreach ($k in $script:AlignRef.Keys) { $rv = [double]$script:AlignRef[$k].Score; if (-not [double]::IsNaN($rv) -and -not [double]::IsInfinity($rv)) { $r[$k] = $rv } }; $r } else { $null })
                       referenceLabel = $script:AlignRefLabel }
         tools    = @{
             seek = [int]$numSeek.Value; eraseTracks = $txtEraseTracks.Text
@@ -10933,7 +10973,7 @@ function Update-Library {
     Set-LibView $script:LibView
     if (-not $root -or -not (Test-Path -LiteralPath $root)) {
         if ($root) { $lblLibCount.Text = (T 'racine introuvable') }
-        $txtLibInfo.Text = (T "Pour commencer :`r`n1. Choisissez le dossier de vos images (bouton « Dossier et options », puis le bouton au bout du champ « Dossier : »).`r`n2. Cherchez un jeu, ou parcourez la liste.`r`n3. Choisissez une disquette du jeu puis « Écriture rapide » ou « Écriture lente ».")
+        $txtLibInfo.Text = (T "Pour commencer :`r`n1. Choisissez le dossier de vos images (bouton « Dossier et options », puis le bouton au bout du champ « Dossier : »).`r`n2. Cherchez un jeu, ou parcourez la liste.`r`n3. Choisissez une disquette du jeu puis « Écrire sur disquette ».")   # 12.14 : bouton de la 12.12
         # Sans dossier regle, le bandeau « Dossier et options » s ouvre de lui-meme
         Set-LibRootShown $true
         return
@@ -16405,24 +16445,27 @@ function Set-TargetDriveFromUi {
 # standard d une image a longues pistes (cylindre 0, piste d une protection), longue piste d une image standard. Ces
 # pistes etaient ecrites avec la precompensation de l autre longueur. Ici, chaque piste recoit la part t de l ecart entre
 # les courbes des deux familles qui correspond a sa longueur (constantes TrackLen*, 040) :
-#   t = (bits de la piste - mediane des pistes de l image) / (bits de l autre famille G - bits de la famille F), borne
-#   a [0 ; 1] ;
+#   t = (bits de la piste - longueur de reference des pistes de l image) / (bits de l autre famille G - bits de la
+#   famille F), borne a [0 ; 1] ;
 #   W'(c) = W(c) x (1 + t x (RG(c) / RF(c) - 1)), arrondi au ns ;
 # W : valeur de la tete apres toutes les autres regles (facteur de la disquette, courbe pour le lecteur cible, recalage) ;
 # RF, RG : courbes des deux familles de meme origine que la courbe ecrite et de la meme tete physique (courbes croisees
 # « source>cible » d une ecriture pour un lecteur cible, courbes du lecteur sinon).
-# La part est mesuree depuis la longueur mediane des pistes de l image, et non depuis la longueur de la courbe de sa
-# famille : W est reglee pour le gros des pistes de l image (facteur de la disquette mesure sur l image meme), une piste
-# « a part » l est par rapport a elles, et les images n ont pas exactement la longueur du motif des courbes (une piste
-# AmigaDOS d un IPF est plus longue que le motif standard de 1,3 %) : mesuree depuis le motif, la part de toutes les
-# pistes d une telle image approcherait le seuil, qui la couperait en pistes adaptees et pistes laissees sans que rien
-# les distingue. Les longueurs des deux familles ne donnent que l echelle, avec son signe : pour une image a longues
-# pistes, G - F est negatif et une piste plus COURTE que la mediane a une part positive. Une piste de l autre cote de la
-# mediane a la part 0 (rien n est extrapole) ; la mediane a la part 0 par construction : aucune garde sur la longueur
-# courante de l image.
-# Fonctions de calcul sans interface (Get-TrackLenShareRel, Get-TrackLenValue, Get-TrackLenPlan, Get-TrackLenAsymExcess,
-# Get-TrackLenLogText, Get-TrackLenMeasureSkip) ; Get-TrackLenWrite lit l onglet pour Start-ImageWrite (140). Reglage
-# trackLenFix (040, page « Parametres ») ; decoche : rien n est calcule, profils transmis identiques a ceux de la 12.13
+# La part est mesuree depuis la longueur de reference des pistes de l image (Get-TrackLenRefBits : leur mediane ; pour
+# un nombre pair de pistes, la valeur centrale HAUTE, celle qui donne la famille de l image), et non depuis la longueur
+# de la courbe de sa famille : W est reglee pour le gros des pistes de l image (facteur de la disquette mesure sur
+# l image meme), une piste « a part » l est par rapport a elles, et les images n ont pas exactement la longueur du
+# motif des courbes (une piste AmigaDOS d un IPF est plus longue que le motif standard de 1,3 %) : mesuree depuis le
+# motif, la part de toutes les pistes d une telle image approcherait le seuil, qui la couperait en pistes adaptees et
+# pistes laissees sans que rien les distingue. Les longueurs des deux familles ne donnent que l echelle, avec son
+# signe : pour une image a longues
+# pistes, G - F est negatif et une piste plus COURTE que la reference a une part positive. Une piste de l autre cote de
+# la reference a la part 0 (rien n est extrapole) ; la reference a la part 0 par construction : aucune garde sur la
+# longueur courante de l image.
+# Fonctions de calcul sans interface (Get-TrackLenRefBits, Get-TrackLenShareRel, Get-TrackLenValue, Get-TrackLenPlan,
+# Get-TrackLenAsymExcess, Get-TrackLenLogText, Get-TrackLenMeasureSkip) ; Get-TrackLenWrite lit l onglet pour
+# Start-ImageWrite (140). Reglage trackLenFix (040, page « Parametres ») ; decoche : rien n est calcule, profils
+# transmis identiques a ceux de la 12.13
 
 function Get-TrackLenOther([string]$fam) {
     # Autre famille double densite : 'long' pour 'std', 'std' pour 'long' ; '' pour toute autre famille (haute densite)
@@ -16464,8 +16507,24 @@ function Get-TrackLenFamilyBits([string]$fam, $curveF = $null, $curveG = $null) 
     return @{ F = $bf; G = $bg }
 }
 
+function Get-TrackLenRefBits($vals) {
+    # 12.14 (version finale) : longueur de reference des pistes d une image, depuis laquelle leur part est mesuree
+    # (Get-TrackLenShareRel) : valeur centrale des longueurs $vals triees, d indice Floor(n / 2) : la mediane pour un
+    # nombre impair, la valeur centrale HAUTE pour un nombre pair ; 0 sans longueur ($null ignores). Pour un nombre pair,
+    # c est la valeur qui donne la famille de l image (Get-IpfCellInfo, 220 : valeur centrale haute) : une image coupee
+    # en deux moities egales de longueurs differentes a sa reference dans la moitie de sa famille, et ses pistes de
+    # l autre longueur recoivent la part de leur longueur (pres de 1). Get-Median (230), utilisee jusqu a la rc2, prenait
+    # la moyenne des deux valeurs centrales, entre les deux moities : ces pistes n en recevaient que la moitie. Deux
+    # valeurs centrales egales : meme reference qu avec Get-Median ; a quelques bits l une de l autre : reference plus
+    # haute de ces quelques bits. Nombre impair : la vraie mediane, comme avec Get-Median (220 arrondit l indice n / 2 au
+    # pair : un rang plus haut quand (n - 1) / 2 est impair ; ecart de 220 laisse tel quel)
+    $s = @(@(foreach ($v in @($vals)) { if ($null -ne $v) { [double]$v } }) | Sort-Object)
+    if ($s.Count -eq 0) { return 0.0 }
+    return [double]$s[[int][math]::Floor($s.Count / 2)]
+}
+
 function Get-TrackLenShareRel([double]$bits, [double]$ref, [double]$bitsF, [double]$bitsG) {
-    # Part t d une piste de $bits bits, mesuree depuis la longueur de reference $ref (mediane des pistes de l image :
+    # Part t d une piste de $bits bits, mesuree depuis la longueur de reference $ref (Get-TrackLenRefBits de l image :
     # t = 0) a l echelle de l ecart entre les longueurs des deux familles ($bitsG - $bitsF, avec son signe : negatif pour
     # une image a longues pistes, dont une piste plus courte que la reference a une part positive), bornee a [0 ; 1] :
     # 0 pour une piste de l autre cote de la reference (rien n est extrapole), 1 au-dela d un ecart entier. 0 sans
@@ -16497,11 +16556,12 @@ function Get-TrackLenPlan($bits, [string]$fam, [bool]$slow, $specs, $physMap, $h
     # First (ecriture lente : tete logique -> @{ Cyl ; Old ; New } de son premier cylindre adapte ; rapide : cle 0) ;
     # Concerned (pistes ecrites de part t >= TrackLenMinShare, triees) ; Left (ecriture rapide : pistes concernees
     # laissees, les deux pistes du cylindre n ayant pas la meme part) ; BitsF ; BitsG ; MedBits }.
-    #  - Part de chaque piste (Get-TrackLenShareRel) : mesuree depuis MedBits, mediane des longueurs de TOUTES les pistes
-    #    de $bits (pistes de l image qui portent des donnees, quelles que soient les tetes et les pistes ecrites), a
-    #    l echelle de l ecart entre les longueurs des deux familles, celles des courbes de la tete 0
+    #  - Part de chaque piste (Get-TrackLenShareRel) : mesuree depuis MedBits, longueur de reference de TOUTES les pistes
+    #    de $bits (Get-TrackLenRefBits : mediane, valeur centrale haute pour un nombre pair ; pistes de l image qui
+    #    portent des donnees, quelles que soient les tetes et les pistes ecrites), a l echelle de l ecart entre les
+    #    longueurs des deux familles, celles des courbes de la tete 0
     #    (Get-TrackLenFamilyBits). Une image dont toutes les pistes s ecartent ensemble de la longueur du motif de sa
-    #    courbe n a donc aucune piste concernee, et une piste de l autre cote de la mediane non plus.
+    #    courbe n a donc aucune piste concernee, et une piste de l autre cote de la reference non plus.
     #  - 'curveF', 'curveG' : courbe de rapport de la famille absente ou sans profil lisible : rien.
     #  - Ecriture lente : chaque tete a son profil, chaque piste concernee recoit sa part. Ecriture rapide : un seul profil
     #    pour les deux tetes : un cylindre n est adapte que si ses deux pistes ecrites ont la meme part a TrackLenPairTol
@@ -16515,7 +16575,7 @@ function Get-TrackLenPlan($bits, [string]$fam, [bool]$slow, $specs, $physMap, $h
     if ($sel -and $null -ne $sel.Ok -and -not $sel.Ok) { return $r }
     $len = Get-TrackLenFamilyBits $fam (Get-TrackLenCurve $rf 0) (Get-TrackLenCurve $rg 0)
     $r.BitsF = [double]$len.F; $r.BitsG = [double]$len.G
-    $r.MedBits = [double](Get-Median @($bits.Values))
+    $r.MedBits = [double](Get-TrackLenRefBits @($bits.Values))
     $min = [double]$script:TrackLenMinShare
     $hs = @{}; foreach ($h in @($heads)) { if ($null -ne $h) { $hs[[int]$h] = $true } }
     $share = @{}
@@ -16640,10 +16700,13 @@ function Get-TrackLenLogText($plan, [bool]$slow, [string]$src, [string]$tgt) {
 
 function Get-TrackLenMeasureSkip([string]$img, [string]$fam, $curvesF, $curvesG) {
     # Mesure de la disquette sur l image (Test-ContentMeasurable, 276) : pistes de l image IPF dont la longueur donne une
-    # part t >= TrackLenMinShare depuis la longueur mediane des pistes de l image (meme regle que Get-TrackLenPlan :
-    # Get-TrackLenShareRel), qui ne repondent pas comme le gros des pistes mesurees : 'c.h' -> $true, a ecarter avant
-    # l ecriture des passes. Table vide : reglage trackLenFix decoche, autre image, famille sans autre famille, aucune
-    # piste a part
+    # part t >= TrackLenMinShare depuis la longueur de reference des pistes de l image (meme regle que Get-TrackLenPlan :
+    # Get-TrackLenRefBits, Get-TrackLenShareRel), qui ne repondent pas comme le gros des pistes mesurees : 'c.h' -> $true,
+    # a ecarter avant l ecriture des passes. Table vide : reglage trackLenFix decoche, autre image, famille sans autre
+    # famille, aucune piste a part. Echelle de la part : longueurs des courbes $curvesF, $curvesG recues, celles de la
+    # mesure (courbes du lecteur qui ecrit les passes, 276) ; une ecriture pour un lecteur cible prend celles des courbes
+    # croisees (Get-TrackLenWrite) : une piste a la limite du seuil peut etre ecartee ici sans etre adaptee a cette
+    # ecriture (ou l inverse), ce qui ne change que les pistes mesurees, rien de ce qui est ecrit
     $out = @{}
     if (-not [bool](Get-Setting 'trackLenFix')) { return $out }
     if (-not (Get-TrackLenOther $fam)) { return $out }
@@ -16651,7 +16714,7 @@ function Get-TrackLenMeasureSkip([string]$img, [string]$fam, $curvesF, $curvesG)
     if (-not $bits -or $bits.Count -eq 0) { return $out }
     $len = Get-TrackLenFamilyBits $fam (Get-TrackLenCurve $curvesF 0) (Get-TrackLenCurve $curvesG 0)
     $min = [double]$script:TrackLenMinShare
-    $med = [double](Get-Median @($bits.Values))
+    $med = [double](Get-TrackLenRefBits @($bits.Values))
     foreach ($k in @($bits.Keys)) { if ((Get-TrackLenShareRel ([double]$bits[$k]) $med ([double]$len.F) ([double]$len.G)) -ge $min) { $out[[string]$k] = $true } }
     return $out
 }
@@ -22199,7 +22262,8 @@ function Get-TargetWriteMix([string]$drive, $tracks) {
 function Get-TargetReadFamily($tracks) {
     # Famille d une relecture d apres la cellule mediane de ses pistes lisibles : sous 1 500 ns, haute densite ; sous
     # PrecompThresholdNs, long track ; sinon standard. Rend @{ Fam ; Cell }
-    $cs = @(foreach ($k in @($tracks.Keys)) { $m = $tracks[$k]; if ($m -and -not $m.Bad -and [double]$m.Cell -gt 0) { [double]$m.Cell } })
+    # 12.14 : sans les pistes sans signal (cle NoSignal, Get-TrackMetrics, 190) : leur cellule est celle du bruit
+    $cs = @(foreach ($k in @($tracks.Keys)) { $m = $tracks[$k]; if ($m -and -not $m.Bad -and -not $m.NoSignal -and [double]$m.Cell -gt 0) { [double]$m.Cell } })
     if ($cs.Count -eq 0) { return @{ Fam = ''; Cell = 0.0 } }
     $c = [double](Get-Median $cs)
     $f = if ($c -lt 1500) { 'hd' } elseif ($c -lt [double]$script:PrecompThresholdNs) { 'long' } else { 'std' }
@@ -22293,6 +22357,8 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
     # croisee employee par l ecriture (XKey, a defaut la courbe par tete puis la commune ; XDate) n est plus celle du magasin,
     # ou dont le calcul de calibration a change depuis l ecriture : le recalage appris ne vaudrait que pour l ancienne courbe
     # (Test-TargetRecalValid) et la fenetre annoncerait un effet qu il n aurait pas. $src vide : pas de ce controle
+    # 12.14 (version finale) : la mesure ne compte pas le trou du raccord d ecriture d un duplicateur pres de l index
+    # (Read-ScpFile -IdxJoin, 190 ; ScpIdxJoin*, 040) : un tel trou ne rend plus la relecture « pas SUPPORT SAIN »
     $r = @{ Ok = $false; Why = New-Object System.Collections.Generic.List[object]; Fam = ''; Cell = 0.0; Heads = @{} }
     if (-not $mem) { $r.Why.Add(@{ Code = 'nomem'; Text = ((T 'aucune écriture pour le lecteur cible {0} en mémoire') -f $drive) }); return $r }
     if ($tgt -cne $drive) { $r.Why.Add(@{ Code = 'notarget'; Text = ((T "lecteur {0} : ce n'est pas le lecteur cible de l'écriture ({1})") -f $drive, $tgt) }) }
@@ -22306,8 +22372,18 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
     $mxk = @{}; foreach ($pk in @($mem.Mix)) { if ($pk) { $mxk[[string]$pk] = $true } }
     $bad = @($keys | Where-Object { $m = $tracks[$_]; -not $pt.ContainsKey([string]$_) -and (-not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak) })
     if ($health -ne 0 -or $bad.Count -gt 0) {
-        $bl = if ($bad.Count -gt 0) { Format-TrackList (Sort-TrackKeys $bad) } else { '-' }
-        $r.Why.Add(@{ Code = 'health'; Text = ((T "la relecture n'est pas « SUPPORT SAIN » (piste(s) illisible(s), marginale(s), en erreur ou instable(s) : {0})") -f $bl) })
+        # 12.14 : pistes relues sans signal (cle NoSignal, Get-TrackMetrics, 190) nommees a part : ni illisibles ni en
+        # erreur au sens de l etat ; le refus ne change pas (sur une disquette ecrite pour ce lecteur, c est un defaut)
+        $nsb = @($bad | Where-Object { $m = $tracks[$_]; $m -and -not $m.Bad -and $m.NoSignal })
+        $oth = @($bad | Where-Object { $nsb -notcontains $_ })
+        $bl = if ($oth.Count -gt 0) { Format-TrackList (Sort-TrackKeys $oth) } else { '-' }
+        if ($nsb.Count -gt 0 -and $oth.Count -gt 0) {
+            $r.Why.Add(@{ Code = 'health'; Text = ((T "la relecture n'est pas « SUPPORT SAIN » (piste(s) relue(s) sans signal : {0} ; piste(s) illisible(s), marginale(s), en erreur ou instable(s) : {1})") -f (Format-TrackList (Sort-TrackKeys $nsb)), $bl) })
+        } elseif ($nsb.Count -gt 0) {
+            $r.Why.Add(@{ Code = 'health'; Text = ((T "la relecture n'est pas « SUPPORT SAIN » (piste(s) relue(s) sans signal : {0})") -f (Format-TrackList (Sort-TrackKeys $nsb))) })
+        } else {
+            $r.Why.Add(@{ Code = 'health'; Text = ((T "la relecture n'est pas « SUPPORT SAIN » (piste(s) illisible(s), marginale(s), en erreur ou instable(s) : {0})") -f $bl) })
+        }
     }
     if ($keys.Count -ne [int]$mem.Tracks) { $r.Why.Add(@{ Code = 'tracks'; Text = ((T "{0} piste(s) relue(s), l'écriture en a écrit {1} : mesurez les mêmes cylindres et les mêmes têtes") -f "$($keys.Count)", "$([int]$mem.Tracks)") }) }
     $rh = @($keys | ForEach-Object { [int](@($_ -split '\.')[1]) } | Sort-Object -Unique)
@@ -23643,7 +23719,7 @@ function Complete-DiskFormatDetect($res) {
 # ============================== FONCTIONS : QUALITE ET ALIGNEMENT ==============
 
 # ============================== ALIGNEMENT : LOGIQUE ===========================
-function Read-ScpFile([string]$path, [int]$cellsPerRev = 0, [switch]$Finger, [switch]$NoIndexZone) {
+function Read-ScpFile([string]$path, [int]$cellsPerRev = 0, [switch]$Finger, [switch]$NoIndexZone, [switch]$IdxJoin) {
     # cellsPerRev > 0 : motif de test connu (calibration) ; la cellule vaut alors duree du tour / nombre de cellules,
     # au lieu de la mediane des intervalles de deux cellules, qui derive quand le decalage residuel est grand.
     # 12.8.2 (S10 a S12) : hors calibration, post-traitement de chaque piste (Set-ScpTrackPost) : premier intervalle de
@@ -23653,6 +23729,11 @@ function Read-ScpFile([string]$path, [int]$cellsPerRev = 0, [switch]$Finger, [sw
     # drapeaux, comme gw : image/scp.py) et pour des tours plus courts qu une rotation (secteurs durs lus comme des
     # index : Set-ScpTrackPost, ScpIdxMinRevNs). Revue 12.8.2 : echec du post-traitement d une piste (comptage d avant
     # pour cette piste) : une ligne de journal par fichier, avec le premier message.
+    # 12.14 : -IdxJoin : trou du raccord d ecriture d un duplicateur pres de l index non compte (Set-ScpTrackPost,
+    # Get-ScpIdxJoinDrop) ; demande par la mesure d une disquette (Invoke-AlignAnalysis) seulement : ni le controle apres
+    # ecriture (170), ni la restauration (300 : meme regle pour l original et pour le controle de sa copie, 040), ni la
+    # detection du format (185), ni l image a ecrire (140), ni la calibration (cellsPerRev > 0 : aucun post-traitement).
+    # Sans -IdxJoin : comme avant.
     $d = [System.IO.File]::ReadAllBytes($path)
     if ([System.Text.Encoding]::ASCII.GetString($d, 0, 3) -ne 'SCP') { throw (T 'Fichier SCP invalide') }
     $revs = $d[5]
@@ -23666,7 +23747,7 @@ function Read-ScpFile([string]$path, [int]$cellsPerRev = 0, [switch]$Finger, [sw
     # 5 us est fausse et les classes aussi). Le post-traitement de chaque piste reste ici, piste apres piste
     foreach ($tk in [ScpStats]::AnalyzeFile($d, $cellsPerRev, [bool]$Finger)) {
         $list = @(foreach ($rv in $tk.Revs) { $rv })   # tableau d objets, comme la liste construite tour par tour jusqu a la 12.11
-        if ($cellsPerRev -le 0 -and $list.Count -gt 0) { Set-ScpTrackPost $tk.Flux $list $zone }
+        if ($cellsPerRev -le 0 -and $list.Count -gt 0) { Set-ScpTrackPost $tk.Flux $list $zone ([bool]$IdxJoin) }
         $tracks[[int]$tk.Tn] = $list
     }
     if ($script:ScpPostFail.N -gt 0) {
@@ -23771,6 +23852,82 @@ function Get-ScpZoneOoc($f, [string]$hs, [string]$ts, [int]$to, [int]$first) {
     if ($hok -and $hc -gt 0) { $z += $hc; $far = $hf }
     if ($ok -and $c -gt 0) { $z += $c; $far = [math]::Max($far, $u1) }
     return @($z, $far)
+}
+
+function Get-ScpIdxLongs($f, [string]$hs, [string]$ts, [int]$to, [int]$minNs) {
+    # 12.14 : intervalles d au moins $minNs ns qui commencent a moins de ScpIdxZoneNs de l index (debut du tour) ou qui
+    # finissent a moins de ScpIdxZoneNs de l index suivant (fin du tour). $hs, $ts, $to : classes des bouts du tour
+    # (Get-ScpEdgeClasses). Seuls les intervalles de classe '4', '5' ou 'x' sont visites : en double densite (cellule de
+    # 1,7 a 2,3 us), un intervalle de 9 us ou plus n a pas d autre classe ('4' des que la cellule depasse 2,07 us). Rend
+    # une liste de @(distance signee a l index en ns : + debut de l intervalle apres l index, - fin de l intervalle avant
+    # l index suivant ; longueur en ns ; indice dans le tour). Durees cumulees en code natif.
+    $zn = [double]$script:ScpIdxZoneNs; $n = $f.Length
+    $out = New-Object System.Collections.Generic.List[object]
+    $ch = [char[]]'45x'
+    # Debut du tour : $cum = debut de l intervalle $p
+    $p = $hs.IndexOfAny($ch); $last = 0; $cum = 0.0; $hiHead = -1
+    while ($p -ge 0) {
+        if ($p -gt $last) { $cum += [double][System.Linq.Enumerable]::Sum([System.ArraySegment[int]]::new($f, $last, $p - $last)) }
+        $last = $p
+        if ($cum -ge $zn) { break }
+        if ($f[$p] -ge $minNs) { $out.Add(@($cum, [double]$f[$p], $p)) }
+        $hiHead = $p
+        $p = if ($p + 1 -lt $hs.Length) { $hs.IndexOfAny($ch, $p + 1) } else { -1 }
+    }
+    # Fin du tour : $tail = duree de la fin de l intervalle $a a la fin du tour
+    $q = $ts.LastIndexOfAny($ch); $hi = $n; $tail = 0.0
+    while ($q -ge 0) {
+        $a = $to + $q
+        if ($a -le $hiHead) { break }   # tour entier ou tres court : intervalle deja vu au debut du tour
+        if ($hi - $a - 1 -gt 0) { $tail += [double][System.Linq.Enumerable]::Sum([System.ArraySegment[int]]::new($f, $a + 1, $hi - $a - 1)) }
+        $hi = $a + 1
+        if ($tail -ge $zn) { break }
+        if ($f[$a] -ge $minNs) { $out.Add(@((- $tail), [double]$f[$a], $a)) }
+        $tail += $f[$a]; $hi = $a
+        if ($q -eq 0) { break }
+        $q = $ts.LastIndexOfAny($ch, $q - 1)
+    }
+    return ,$out
+}
+
+function Get-ScpIdxJoinDrop($fl, $edges) {
+    # 12.14 : trous (intervalles de 20 us ou plus) du raccord d ecriture d un duplicateur dans la zone de l index (regle
+    # et releve : 040, ScpIdxJoin*). Pour chaque tour, le trou de la zone n est pas compte s il est le seul trou de la
+    # zone dans ce tour, d au plus ScpIdxJoinMaxNs, et si chacun des autres tours a un intervalle d au moins
+    # ScpIdxJoinMinNs a ScpIdxJoinTolNs pres de la meme distance a l index (tour 0 dispense quand le trou est le premier
+    # intervalle de son tour : gw tronque le premier intervalle du tour 0, S10) ; vu dans deux tours au moins (un seul
+    # tour lu : aucune preuve, trou compte). $edges : classes des bouts de chaque tour (Get-ScpEdgeClasses). Rend
+    # @(trous ecartes par tour (int[]) ; plus long trou ecarte, en ns ; distance a l index du plus lointain, en ns)
+    $nr = $fl.Count; $res = [int[]]::new($nr); $mx = 0; $far = 0
+    if ($nr -lt 2) { return @($res, 0, 0) }
+    $lg = New-Object object[] $nr
+    for ($r = 0; $r -lt $nr; $r++) { $e = $edges[$r]; $lg[$r] = Get-ScpIdxLongs $fl[$r] ([string]$e[0]) ([string]$e[1]) ([int]$e[2]) ([int]$script:ScpIdxJoinMinNs) }
+    $tol = [double]$script:ScpIdxJoinTolNs; $max = [double]$script:ScpIdxJoinMaxNs
+    for ($r = 0; $r -lt $nr; $r++) {
+        $nd = 0; $c = $null
+        foreach ($x in $lg[$r]) { if ([double]$x[1] -ge 20000) { $nd++; $c = $x } }
+        if ($nd -ne 1 -or [double]$c[1] -gt $max) { continue }
+        $seen = 1; $ok = $true
+        for ($o = 0; $o -lt $nr; $o++) {
+            if ($o -eq $r) { continue }
+            $hit = $false
+            foreach ($x in $lg[$o]) { if ([math]::Abs([double]$x[0] - [double]$c[0]) -le $tol) { $hit = $true; break } }
+            if ($hit) { $seen++ }
+            elseif (-not ($o -eq 0 -and [int]$c[2] -eq 0 -and [double]$c[0] -ge 0)) { $ok = $false; break }
+        }
+        if ($ok -and $seen -ge 2) {
+            $res[$r] = 1
+            if ([double]$c[1] -gt $mx) { $mx = [int]$c[1] }
+            if ([math]::Abs([double]$c[0]) -gt $far) { $far = [int][math]::Abs([double]$c[0]) }
+        }
+    }
+    return @($res, $mx, $far)
+}
+
+function Get-ScpIdxJoinText([int]$n, $keys, [int]$maxNs, [int]$farNs) {
+    # 12.14 : texte de la ligne de journal des trous du raccord ecartes (Get-ScpIdxJoinDrop), sans son prefixe (« Mesure : »,
+    # Invoke-AlignAnalysis) : nombre, pistes, plus long trou (us) et distance a l index du plus lointain (us)
+    return ((T "{0} trou(s) de signal au raccord d'écriture près de l'index, non compté(s), sur {1} piste(s) : {2}. Un seul par tour, jusqu'à {3} µs de long et à {4} µs de l'index au plus, retrouvé à la même position aux autres tours : raccord laissé par le duplicateur d'une disquette du commerce ; un petit défaut fixe du support à cet endroit y passerait aussi.") -f "$n", "$(@($keys).Count)", "$(Format-TrackList @($keys))", (Format-UiNum ($maxNs / 1000.0) '0.0'), (Format-UiNum ($farNs / 1000.0) '0'))
 }
 
 function Get-ScpZoneEnd($f, [bool]$head, [int]$lim) {
@@ -24017,7 +24174,7 @@ function Get-ScpStructOoc($fl, $list, [int]$skip, [int]$cap = -1, $edges = $null
     return $out
 }
 
-function Set-ScpTrackPost($fl, $list, [bool]$zone) {
+function Set-ScpTrackPost($fl, $list, [bool]$zone, [bool]$join = $false) {
     # Post-traitement d une piste lue par Read-ScpFile hors calibration. $fl : flux de chaque tour ; $list : ScpRev de
     # chaque tour (Analyze) ; $zone : index reel, cale par gw (S11 permise). Pistes illisibles (jitter non mesure) : rien.
     #  S10 : le premier intervalle du tour 0, tronque par gw (flux.py, cue_at_index), n est pas compte hors classe ; un
@@ -24028,7 +24185,10 @@ function Set-ScpTrackPost($fl, $list, [bool]$zone) {
     #        a 2,3 us, classes justes ; verification : et hors classe du tour 0 au plus 5 % des flux, sinon haute densite a
     #        cellule mal estimee ou piste critique de toute facon), tours d au moins ScpIdxMinRevNs (un index par
     #        rotation). Revue 12.8.2 : pas si la zone du tour 0 contient des donnees (Test-ScpZoneData, synchro MFM
-    #        comprise) ; par tour et par bout, une seule grappe ecartee.
+    #        comprise) ; par tour et par bout, une seule grappe ecartee. 12.14 : $join (Read-ScpFile -IdxJoin : mesure
+    #        d une disquette seulement) : de plus, trou du raccord d ecriture d un
+    #        duplicateur dans la zone (Get-ScpIdxJoinDrop, ScpIdxJoin* en 040) retire de Dropouts du tour ; sans $join,
+    #        les trous restent comptes partout, comme avant.
     #  S12 : stabilite sur tours alignes : ancres A (debut du corps de piste) et B (fin) du tour 0, retrouvees dans chaque
     #        tour (Find-ScpAnchor ; bouts du tour 0, puis tout le tour 0 si aucun couple n y est trouve). StabAl =
     #        max(ecart des comptes de flux de A a B des tours, ecart des comptes de B a A du tour suivant, a travers
@@ -24039,11 +24199,15 @@ function Set-ScpTrackPost($fl, $list, [bool]$zone) {
     # ZoneFarNs (distance a l index de la grappe ecartee la plus lointaine) ; First ('ooc' ou '') ;
     # StabAl ; Tried ; Zone (S11 appliquee) ; ZoneData (zone avec des donnees : S11 non appliquee) ; PA ; PB (positions
     # des ancres) ; 12.10 : StructOoc (S13, retires, tous tours) ; StructOver (S13 non appliquee, plafond depasse) }. Toute erreur : piste laissee au comptage d avant, comptee dans ScpPostFail (journal : Read-ScpFile).
+    # 12.14 : avec $join seulement, Post porte aussi JoinDrop (trous du raccord ecartes, tous tours), JoinMaxNs (plus long,
+    # en ns) et JoinFarNs (distance a l index du plus lointain, en ns) ; sans $join, Post est celui d avant.
     $nr = $list.Count
     if ($nr -eq 0 -or $fl.Count -ne $nr -or $fl[0].Length -eq 0) { return }
     foreach ($x in $list) { if ([double]::IsNaN([double]$x.Jitter)) { return } }
     $post = @{ ZoneOoc = 0; ZoneFarNs = 0; First = ''; StabAl = -1; Tried = $false; Zone = $false; ZoneData = $false; PA = $null; PB = $null; StructOoc = 0; StructOver = 0 }
+    if ($join) { $post.JoinDrop = 0; $post.JoinMaxNs = 0; $post.JoinFarNs = 0 }
     $dOoc = [int[]]::new($nr)
+    $dDr = [int[]]::new($nr)   # 12.14 : trous du raccord ecartes, par tour
     try {
         $c0 = [double]$list[0].Cell; $v = $fl[0][0]
         if ($v -lt 20000) {
@@ -24069,6 +24233,17 @@ function Set-ScpTrackPost($fl, $list, [bool]$zone) {
                         $z = Get-ScpZoneOoc $fl[$r] ([string]$e[0]) ([string]$e[1]) ([int]$e[2]) $(if ($r -eq 0) { 1 } else { 0 })
                         $dOoc[$r] += [int]$z[0]; $post.ZoneOoc += [int]$z[0]
                         if ([int]$z[1] -gt $post.ZoneFarNs) { $post.ZoneFarNs = [int]$z[1] }
+                    }
+                    # 12.14 : trou du raccord d ecriture d un duplicateur (Get-ScpIdxJoinDrop), sur demande de l appelant,
+                    # cherche seulement sur une piste lue en deux tours au moins qui compte un trou
+                    if ($join -and $nr -ge 2) {
+                        $anyDr = $false
+                        foreach ($x in $list) { if ([int]$x.Dropouts -gt 0) { $anyDr = $true; break } }
+                        if ($anyDr) {
+                            $jd = Get-ScpIdxJoinDrop $fl $edges
+                            for ($r = 0; $r -lt $nr; $r++) { $dDr[$r] = [int]$jd[0][$r]; $post.JoinDrop += $dDr[$r] }
+                            $post.JoinMaxNs = [int]$jd[1]; $post.JoinFarNs = [int]$jd[2]
+                        }
                     }
                 }
             }
@@ -24117,6 +24292,7 @@ function Set-ScpTrackPost($fl, $list, [bool]$zone) {
         return
     }
     for ($r = 0; $r -lt $nr; $r++) { if ($dOoc[$r] -ne 0) { $list[$r].OutOfClass = [math]::Max(0, [int]$list[$r].OutOfClass - $dOoc[$r]) } }   # 12.10 : jamais negatif
+    for ($r = 0; $r -lt $nr; $r++) { if ($dDr[$r] -ne 0) { $list[$r].Dropouts = [math]::Max(0, [int]$list[$r].Dropouts - $dDr[$r]) } }   # 12.14 : trous du raccord
 }
 
 function Get-AlignCyls {
@@ -24201,7 +24377,9 @@ function Update-AlignGuide([double]$avg) {
     if (-not $script:AlPosScores.ContainsKey($pos) -or $avg -lt $script:AlPosScores[$pos]) { $script:AlPosScores[$pos] = $avg }
     $bestPos = $pos; $bestScore = [double]::PositiveInfinity
     foreach ($k in $script:AlPosScores.Keys) { if ($script:AlPosScores[$k] -lt $bestScore) { $bestScore = $script:AlPosScores[$k]; $bestPos = [int]$k } }
-    $lblAlPos.Text = ((T "Position {0}  |  meilleure position : {1} (score {2})") -f "$pos", "$bestPos", "$([math]::Round($bestScore,0))")
+    # 12.14 (version finale, rendu hors ecran) : « meilleure : » au lieu de « meilleure position : » : texte entier au bout de
+    # la rangee du guide a la largeur minimale de la fenetre (530, cas Y10 de logic-qualite-asymetrie)
+    $lblAlPos.Text = ((T "Position {0}  |  meilleure : {1} (score {2})") -f "$pos", "$bestPos", "$([math]::Round($bestScore,0))")
 
     $sens = @{ 1 = "'+'"; -1 = "'-'" }
     $color = 'DimGray'; $txt = ''
@@ -24263,7 +24441,8 @@ function Update-QualityTip {
     # 12.8.2 : definition des erreurs (premier intervalle et zone de l index non comptes) et de la stabilite (tours alignes),
     # en avant-derniere ligne ; 12.11 : signe de la colonne « Asym. » (Format-AsymCell), cle a part ; 12.11 rc4 (R10) :
     # derniere ligne, controle d une ecriture pour un lecteur cible (couleur et score sur l ecart a l attendu), cle a part
-    $tip.SetToolTip($lvAl, (((T "État par piste : SAIN / À SURVEILLER / CRITIQUE, d'après les erreurs, les trous, la stabilité et le jitter.`nJitter : SAIN sous {0} ns, À SURVEILLER sous {1} ns (onglet Accueil, « Régler le jitter »).`nCouleurs de la colonne Jitter : <{2} / <{0} / <{3} ns. Asymétrie : <0,02 / <0,05 / <0,10 (couleur et score seulement, sans effet sur l'état).`nErreurs : intervalles hors classe par tour, sans le premier intervalle de la lecture ; en double densité, sans le raccord d'écriture de gw quand il tient dans la zone de ± 1 ms autour de l'index (sauf index simulé ou données dans cette zone) ; les trous sont comptés partout. Stabilité : écart du nombre de flux entre les tours ; en double densité et à partir de 3 tours, comparés alignés sur les mêmes données.") -f "$($script:JitterOk)", "$($script:JitterWatch)", "$([math]::Round($script:JitterOk * 0.5))", "$([math]::Round((Get-JitterRedBound)))") + "`n" + (T "Signe de l'asymétrie : + intervalles longs relus trop longs (comme après une écriture au-dessus de la précompensation qui les centre pour ce lecteur) ; - trop courts (comme après une écriture au-dessous) ; sans signe : écarts de sens opposés.") + "`n" + (T "Contrôle d'une écriture pour un lecteur cible avec le facteur par cylindre : la case « Asym. » garde la valeur mesurée ; sa couleur et le score jugent l'écart à l'asymétrie attendue pour le lecteur qui relit.")))
+    # 12.14 : ligne du « - » des cases « Score » et « Asym. », avant celle du controle pour un lecteur cible, cle a part
+    $tip.SetToolTip($lvAl, (((T "État par piste : SAIN / À SURVEILLER / CRITIQUE, d'après les erreurs, les trous, la stabilité et le jitter.`nJitter : SAIN sous {0} ns, À SURVEILLER sous {1} ns (onglet Accueil, « Régler le jitter »).`nCouleurs de la colonne Jitter : <{2} / <{0} / <{3} ns. Asymétrie : <0,02 / <0,05 / <0,10 (couleur et score seulement, sans effet sur l'état).`nErreurs : intervalles hors classe par tour, sans le premier intervalle de la lecture ; en double densité, sans le raccord d'écriture de gw quand il tient dans la zone de ± 1 ms autour de l'index (sauf index simulé ou données dans cette zone) ; les trous sont comptés partout. Stabilité : écart du nombre de flux entre les tours ; en double densité et à partir de 3 tours, comparés alignés sur les mêmes données.") -f "$($script:JitterOk)", "$($script:JitterWatch)", "$([math]::Round($script:JitterOk * 0.5))", "$([math]::Round((Get-JitterRedBound)))") + "`n" + (T "Signe de l'asymétrie : + intervalles longs relus trop longs (comme après une écriture au-dessus de la précompensation qui les centre pour ce lecteur) ; - trop courts (comme après une écriture au-dessous) ; sans signe : écarts de sens opposés.") + "`n" + (T "« - » dans la case « Score » : piste illisible ou sans signal, sans score ; dans la case « Asym. » : de même, ou asymétrie non mesurée (trop peu d'intervalles de 3 ou de 4 cellules), qui ne compte pas dans le score.") + "`n" + (T "Contrôle d'une écriture pour un lecteur cible avec le facteur par cylindre : la case « Asym. » garde la valeur mesurée ; sa couleur et le score jugent l'écart à l'asymétrie attendue pour le lecteur qui relit.")))
 }
 
 function Set-JitterThresholds([int]$ok, [int]$watch) {
@@ -24417,8 +24596,10 @@ function Get-TrackMetrics($st) {
     # (moins de 3 tours, haute densite, secteurs durs, piste sans post-traitement : calibration) ; StabFallback :
     # alignement tente mais sans ancres communes (repli sur l ecart du nombre de flux, signale au journal). 12.10 (S13) :
     # StructOoc : hors classe reproductibles retires (tous tours) ; StructOver : plafond ScpStructMax depasse, aucun retire
+    # 12.14 : JoinDrop, JoinMaxNs, JoinFarNs : trous du raccord d ecriture ecartes (Read-ScpFile -IdxJoin ; 0 sans lui)
     $m = @{ Bad = $false; Missing = $false; J = 0.0; R3 = 0.0; R4 = 0.0; Ooc = 0.0; Dr = 0.0; Cell = 0.0; Stab = 0.0; Asym = 0.0; AsymNA = $false; NoSignal = $false; Score = 9999; Level = 2
-            Weak = $false; ShortUnstable = $false; Blocks = 0; Unstable = 0; MaxRun = 0; RunPos = -1; ZoneOoc = 0; ZoneFarNs = 0; StabAligned = $false; StabFallback = $false; StructOoc = 0; StructOver = 0 }
+            Weak = $false; ShortUnstable = $false; Blocks = 0; Unstable = 0; MaxRun = 0; RunPos = -1; ZoneOoc = 0; ZoneFarNs = 0; StabAligned = $false; StabFallback = $false; StructOoc = 0; StructOver = 0
+            JoinDrop = 0; JoinMaxNs = 0; JoinFarNs = 0 }
     $list = @($st)
     if ($list.Count -eq 0) { $m.Bad = $true; return $m }
     foreach ($x in $list) { if ([double]::IsNaN($x.Jitter)) { $m.Bad = $true } }
@@ -24452,6 +24633,7 @@ function Get-TrackMetrics($st) {
         $m.ZoneOoc = [int]$pp.Value.ZoneOoc; $m.ZoneFarNs = [int]$pp.Value.ZoneFarNs
         if ($pp.Value.ContainsKey('StructOoc')) { $m.StructOoc = [int]$pp.Value.StructOoc }   # 12.10 (S13)
         if ($pp.Value.ContainsKey('StructOver')) { $m.StructOver = [int]$pp.Value.StructOver }
+        if ($pp.Value.ContainsKey('JoinDrop')) { $m.JoinDrop = [int]$pp.Value.JoinDrop; $m.JoinMaxNs = [int]$pp.Value.JoinMaxNs; $m.JoinFarNs = [int]$pp.Value.JoinFarNs }   # 12.14
         if ([int]$pp.Value.StabAl -ge 0) { $m.Stab = [int]$pp.Value.StabAl; $m.StabAligned = $true }
         elseif ($pp.Value.Tried) { $m.StabFallback = $true }
     }
@@ -25077,7 +25259,8 @@ function Invoke-AlignAnalysis {
         Append-Log (T 'Mesure : fichier SCP absent, analyse impossible.'); $script:AlignLoop = $false; Set-QualityStale 'noscp'; return
     }
     $swAl = [System.Diagnostics.Stopwatch]::StartNew()   # 12.12 (vitesse) : duree au journal, case « Chrono » (Add-UiTiming, 110)
-    try { $tracks = Read-ScpFile $script:AlignTmp } catch { Append-Log ((T "Mesure : {0}") -f "$($_.Exception.Message)"); $script:AlignLoop = $false; Set-QualityStale 'noscp'; return }
+    # 12.14 : trou du raccord d ecriture d un duplicateur pres de l index non compte (-IdxJoin, Get-ScpIdxJoinDrop)
+    try { $tracks = Read-ScpFile $script:AlignTmp -IdxJoin } catch { Append-Log ((T "Mesure : {0}") -f "$($_.Exception.Message)"); $script:AlignLoop = $false; Set-QualityStale 'noscp'; return }
     if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T 'analyse du flux de la mesure') $swAl.Elapsed.TotalMilliseconds }
 
     $last = @{}; $watch = @(); $crit = @(); $weakL = @(); $critK = @(); $nBad = 0
@@ -25101,9 +25284,9 @@ function Invoke-AlignAnalysis {
     if ($chkAlTarget -and $chkAlTarget.Checked -and -not ($chkAlGuide -and $chkAlGuide.Checked)) { $tj = Get-TargetMeasurePlan $drvM $amk }
     # 12.14 rc2 : piste sans signal (cle NoSignal de Get-TrackMetrics : jamais formatee, effacee ou abimee), hors piste
     # protegee d un IPF qui garde son traitement : non jugee (plus bas) ; elle ne recoit pas d asymetrie attendue et ne
-    # pese pas sur la tendance de sa tete ($amkJ : les pistes sans elles). La famille de la disquette (cellule mediane,
-    # Get-TargetReadFamily, 172, par Get-TargetMeasurePlan et Get-TargetWriteProt) se lit encore sur $amk, pistes sans
-    # signal comprises : sans effet avec quelques-unes, elle ne bascule que si plus de la moitie des pistes en sont
+    # pese pas sur la tendance de sa tete ($amkJ : les pistes sans elles). 12.14 : la famille de la disquette (cellule
+    # mediane, Get-TargetReadFamily, 172, par Get-TargetMeasurePlan et Get-TargetWriteProt) se lit sur $amk sans les
+    # pistes sans signal (Get-TargetReadFamily les ecarte : leur cellule est celle du bruit)
     $amkJ = @{}
     foreach ($k in @($amk.Keys)) { $mj = $amk[$k]; if (-not ($mj -and -not $mj.Bad -and $mj.NoSignal -and -not ($ipfM -and $ipfM.Prot.ContainsKey([string]$k)))) { $amkJ[$k] = $mj } }
     $nExp = if ($tj -and $tj.On) { [int](Set-TargetMeasureExpected $tj $amkJ) } else { 0 }
@@ -25115,6 +25298,7 @@ function Invoke-AlignAnalysis {
     try {
         $lvAl.Items.Clear()
         $total = 0.0; $count = 0; $zo = 0; $zt = 0; $zf = 0; $fb = @(); $so = 0; $sot = 0; $sov = @()   # 12.10 (S13) : so / sot / sov
+        $jn = 0; $jt = @(); $jm = 0; $jf = 0                 # 12.14 : trous du raccord ecartes, pistes, plus long, plus lointain
         $scItems = @()                                # 12.12 : scores des pistes lisibles, verdict sur la pire (Get-ScoreVerdict)
         $ams = New-Object System.Collections.Generic.List[object]     # 12.11 : metriques des pistes, pour le resume de l asymetrie
         foreach ($tn in ($tracks.Keys | Sort-Object)) {
@@ -25132,6 +25316,7 @@ function Invoke-AlignAnalysis {
             }
             $ams.Add($m)
             if ($m.ZoneOoc -gt 0) { $zo += $m.ZoneOoc; $zt++; if ($m.ZoneFarNs -gt $zf) { $zf = $m.ZoneFarNs } }
+            if ($m.JoinDrop -gt 0) { $jn += [int]$m.JoinDrop; $jt += $lab; if ($m.JoinMaxNs -gt $jm) { $jm = [int]$m.JoinMaxNs }; if ($m.JoinFarNs -gt $jf) { $jf = [int]$m.JoinFarNs } }
             if ($m.StructOoc -gt 0) { $so += $m.StructOoc; $sot++ }
             if ($m.StructOver -gt 0) { $sov += $lab }
             if ($m.StabFallback) { $fb += $lab }
@@ -25157,7 +25342,9 @@ function Invoke-AlignAnalysis {
             }
 
             $delta = '-'; $deltaLvl = -1
-            if ($script:AlignRef -and $script:AlignRef.ContainsKey($key) -and $script:AlignRef[$key].Score -gt 0) {
+            # 12.14 : reference a 9999 (piste illisible ou sans signal quand elle a ete fixee) : pas d ecart (« - »), comme
+            # la reference moyenne, qui l ecarte deja
+            if ($script:AlignRef -and $script:AlignRef.ContainsKey($key) -and $script:AlignRef[$key].Score -gt 0 -and $script:AlignRef[$key].Score -lt 9999) {
                 $pct = ($sc - $script:AlignRef[$key].Score) / $script:AlignRef[$key].Score * 100
                 $delta = ('{0:+0;-0;0} %' -f $pct); $deltaLvl = Get-AlLevel 'delta' $pct
             }
@@ -25187,6 +25374,7 @@ function Invoke-AlignAnalysis {
         # 12.14 rc2 : pistes sans signal trop nombreuses pour une fin de disquette non formatee (seuils NoSignalMax*, 040)
         $nsMany = [bool]($nsL.Count -gt 0 -and ($nsL.Count -gt [int]$script:NoSignalMaxTracks -or [double]$nsL.Count -gt [double]$script:NoSignalMaxShare * $tracks.Count))
         $res.NTracks = $nTracks; $res.WatchKeys = @($watch); $res.CritKeys = @($critK); $res.Bad = $nBad
+        $res.NoSigTooMany = $nsMany   # 12.14 : trop de pistes sans signal, quel que soit l etat (suffixe de la carte, 195)
         if ($crit.Count -gt 0) {
             $res.Health = 2; $res.HealthText = ((T "SUPPORT CRITIQUE  -  {0} piste(s) en erreur : {1}   ->  dump flux immédiat conseillé") -f "$($crit.Count)", "$($crit -join ', ')")
         } elseif ($watch.Count -gt 0) {
@@ -25201,10 +25389,17 @@ function Invoke-AlignAnalysis {
             # 12.14 rc2 : trop de pistes sans signal pour dire le support sain : les pistes jugees sont propres, mais
             # une tete encrassee ou en panne se lit comme une face ou une zone jamais formatee ; Res.NoSigMany pour la
             # carte (195). Avec une piste en erreur ou marginale : etat des branches precedentes, inchange
+            # 12.14 : aucune piste jugee (toutes protegees d un IPF ou sans signal) : texte sans « 0/0 pistes propres »,
+            # etat inchange
             $res.Health = 1; $res.NoSigMany = $true
-            $res.HealthText = ((T "SUPPORT À SURVEILLER  -  {0}/{1} pistes propres, mais trop de pistes sans signal pour dire le support sain : face ou zone jamais formatée, ou lecture en défaut (tête encrassée, lecteur en panne)   ->  nettoyer la tête et relire") -f "$nTracks", "$nTracks")
+            if ($nTracks -le 0) { $res.HealthText = (T "SUPPORT À SURVEILLER  -  aucune piste jugée hors des pistes protégées, et trop de pistes sans signal pour dire le support sain : face ou zone jamais formatée, ou lecture en défaut (tête encrassée, lecteur en panne)   ->  nettoyer la tête et relire") }
+            else { $res.HealthText = ((T "SUPPORT À SURVEILLER  -  {0}/{1} pistes propres, mais trop de pistes sans signal pour dire le support sain : face ou zone jamais formatée, ou lecture en défaut (tête encrassée, lecteur en panne)   ->  nettoyer la tête et relire") -f "$nTracks", "$nTracks") }
         } else {
-            $res.Health = 0; $res.HealthText = ((T "SUPPORT SAIN  -  {0}/{1} pistes propres (erreurs, trous, stabilité, jitter dans les normes)") -f "$nTracks", "$nTracks")
+            # 12.14 : aucune piste jugee (toutes protegees d un IPF, quelques pistes sans signal au plus) : texte sans
+            # « 0/0 pistes propres », etat inchange (« SUPPORT SAIN », reste F3 de la 12.13)
+            $res.Health = 0
+            if ($nTracks -le 0) { $res.HealthText = (T "SUPPORT SAIN  -  aucune piste jugée hors des pistes protégées contre la copie") }
+            else { $res.HealthText = ((T "SUPPORT SAIN  -  {0}/{1} pistes propres (erreurs, trous, stabilité, jitter dans les normes)") -f "$nTracks", "$nTracks") }
         }
         if ($protL.Count -gt 0) {
             $res.ProtKeys = @($protL)
@@ -25235,6 +25430,8 @@ function Invoke-AlignAnalysis {
         # mesure continue : a la premiere passe seulement (revue : le compte change a chaque relecture)
         if (-not $script:AlignLoop -or [int]$script:QualView.Pass -le 1) {
             if ($zo -gt 0) { Append-Log ((T "Mesure : {0} intervalle(s) hors classe du raccord d'écriture, dans la zone de ± 1 ms autour de l'index (jusqu'à {2} ms), non compté(s), sur {1} piste(s).") -f "$zo", "$zt", (Format-UiNum ($zf / 1e6) '0.00')) }
+            # 12.14 : trous du raccord d ecriture d un duplicateur, non comptes (texte courant au journal)
+            if ($jn -gt 0) { Append-Log ((T "Mesure : {0}") -f (Get-ScpIdxJoinText $jn $jt $jm $jf)) }
             if ($fb.Count -gt 0) { Append-Log ((T "Mesure : stabilité de {0} piste(s) jugée sur l'écart du nombre de flux entre les tours, faute de repère commun pour les aligner : {1}.") -f "$($fb.Count)", "$($fb -join ', ')") }
             # 12.10 (S13) : raccord d ecriture d une longue piste, protection a intervalles fixes, petit defaut fixe du
             # support ; pistes au-dela du plafond ScpStructMax par tour : tout compte, liste a part
@@ -25245,7 +25442,8 @@ function Invoke-AlignAnalysis {
             # formatee sur NoSignalMaxTracks pistes lues au plus (mesure de quelques pistes, toutes sans signal) : ligne
             # d origine, l etat « AUCUNE PISTE FORMATÉE RECONNUE » dit deja la lecture en defaut possible
             if ($nsL.Count -gt 0 -and $nsMany -and -not ($res.NoFormat -and $nsL.Count -le [int]$script:NoSignalMaxTracks)) { Append-Log ((T "Mesure : {0} piste(s) sans signal (aucune structure MFM reconnue), non jugée(s) une à une : ni pire piste, ni score moyen : {1}. Leur nombre, ou leur part des pistes lues, dépasse ce qu'explique une fin de disquette que le fabricant n'a pas formatée : face ou zone jamais formatée ou effacée, ou lecture en défaut (tête encrassée, lecteur en panne). Nettoyer la tête et relire, ou relire avec un autre lecteur, avant de conclure.") -f "$($nsL.Count)", "$(Format-TrackList $nsL)") }
-            elseif ($nsL.Count -gt 0) { Append-Log ((T "Mesure : {0} piste(s) sans signal (aucune structure MFM reconnue), non jugée(s) : ni état du support, ni pire piste, ni score moyen : {1}. Le plus souvent, une piste que le fabricant n'a jamais formatée et que le logiciel n'utilise pas ; une piste effacée ou abîmée se lit de la même façon : seul le logiciel lancé sur sa machine dit si elle lui manque.") -f "$($nsL.Count)", "$(Format-TrackList $nsL)") }
+            # 12.14 : formulation qui vaut aussi pour une disquette ecrite par l application (piste absente de l image ecrite)
+            elseif ($nsL.Count -gt 0) { Append-Log ((T "Mesure : {0} piste(s) sans signal (aucune structure MFM reconnue), non jugée(s) : ni état du support, ni pire piste, ni score moyen : {1}. Le plus souvent, une piste jamais formatée (laissée vide par le fabricant, ou absente de l'image écrite) et que le logiciel n'utilise pas ; une piste effacée ou abîmée se lit de la même façon : seul le logiciel lancé sur sa machine dit si elle lui manque.") -f "$($nsL.Count)", "$(Format-TrackList $nsL)") }
             # 12.14 rc2 : pistes a asymetrie non mesuree (Test-AsymNA) : case « Asym. » « - », rien dans leur score
             if ($naL.Count -gt 0) { Append-Log ((T "Mesure : asymétrie non mesurée sur {0} piste(s), qui portent trop peu d'intervalles de 3 ou de 4 cellules (piste de remplissage ou presque vide) ; elle ne compte pas dans leur score : {1}.") -f "$($naL.Count)", "$(Format-TrackList $naL)") }
         }
@@ -25774,11 +25972,15 @@ function Update-AlTargetUi {
     # reglage du lecteur (le guide compare les scores d un alignement des tetes, pas un lecteur cible) ; infobulle au nom
     # des deux lecteurs ; place (Set-AlTargetLayout). Changement du lecteur du bandeau ou du lecteur cible
     # (Update-TargetDriveUi, Set-TargetDriveFromUi, 140), case du guide (530)
+    # 12.14 (version finale, decision de l auteur du 12/12/2026) : masquee tant que le guide est affiche (elle y etait
+    # inactive et son texte coupe par le libelle « Pause (s) : ») ; etat coche inchange, retrouve en quittant le guide ;
+    # mesure en mode guide jamais jugee pour le lecteur cible, comme avant (Invoke-AlignAnalysis, 190)
     if (-not $chkAlTarget) { return }
     $src = [string]$cmbDrive.Text
     $tgt = Get-TargetDrive $src
-    $chkAlTarget.Visible = [bool]$tgt
-    $en = -not ($chkAlGuide -and $chkAlGuide.Checked)
+    $guide = [bool]($chkAlGuide -and $chkAlGuide.Checked)
+    $chkAlTarget.Visible = ([bool]$tgt -and -not $guide)
+    $en = -not $guide
     if ($chkAlTarget.Enabled -ne $en) { $chkAlTarget.Enabled = $en }
     if ($tgt -and $tip) { $tip.SetToolTip($chkAlTarget, ((T "Juge la mesure pour une lecture par le lecteur {0}, lecteur cible des écritures du lecteur {1} (« La disquette sera lue par », page « Écrire ») : l'asymétrie relue est comparée à celle qu'une écriture lente de l'application pour le lecteur {0} montrerait au lecteur {1}, sans mesure de la disquette (facteur de la marque choisie dans la page « Écrire », sinon 1), et les pistes saines où le lecteur {1} compte des erreurs sont signalées. Le facteur de la disquette mesurée n'étant pas connu, la lecture par le lecteur {0} n'est pas prédite.") -f "$tgt", "$src") + "`n" + ((T 'Décochée : mesure jugée pour le lecteur {0} lui-même. Inactive en mode réglage du lecteur. Prise en compte à la prochaine mesure.') -f "$src")) }
     Set-AlTargetLayout
@@ -25788,9 +25990,19 @@ function Set-AlTargetLayout {
     # 12.12 rc12 : place de la case du lecteur cible sur la ligne de la reference : 16 px apres son texte, au moins a x =
     # 440 ; largeur jusqu a 8 px avant « Exporter le tableau » (ancre a droite), texte coupe par des points de suspension
     # au-dela (texte entier dans l infobulle du lecteur cible). Texte de la reference ou taille de l onglet changes (530)
+    # 12.14 (version finale) : champ de la pause du mode continu ($numAlPause) et son libelle ($lblAlPause, 530), affiches
+    # avec le guide, sur la meme ligne : 6 px avant « Exporter le tableau » (gauche reelle : Fit-ControlText l elargit a
+    # son texte et a son icone), libelle 2 px avant le champ. La case, masquee avec le guide (Update-AlTargetUi), n est
+    # jamais affichee avec eux : sa largeur ne depend que d « Exporter le tableau ». Case de taille fixe (Fit-ControlText
+    # la passait en AutoSize : la largeur posee ici etait sans effet, la case pouvait recouvrir « Exporter le tableau »).
+    # Appels : aussi case du guide (Update-AlTargetUi)
     if (-not $chkAlTarget -or -not $lblAlRef -or -not $btnAlExport) { return }
+    if ($numAlPause -and $lblAlPause) {
+        $numAlPause.Left = $btnAlExport.Left - 6 - $numAlPause.Width; $lblAlPause.Left = $numAlPause.Left - 2 - $lblAlPause.Width
+    }
     $x = [math]::Max(440, $lblAlRef.Left + $lblAlRef.Width + 16)
     $w = [math]::Max(40, [math]::Min([int]$chkAlTarget.GetPreferredSize([System.Drawing.Size]::Empty).Width, $btnAlExport.Left - 8 - $x))
+    if ($chkAlTarget.AutoSize) { $chkAlTarget.AutoSize = $false }
     $chkAlTarget.SetBounds($x, 78, $w, 20)
 }
 
@@ -25845,9 +26057,12 @@ function Get-QualityCardModel($v) {
         if ($r.Kind -eq 'check') { $m.Sub = [string]$r.HealthSub; $m.SubShort = $m.Sub }
         else {
             $keys = if ($hl -eq 2) { @($r.CritKeys) } elseif ($hl -eq 1) { @($r.WatchKeys) } else { @() }
+            # 12.14 : aucune piste jugee (toutes protegees d un IPF ou sans signal, Res.NTracks 0) : « aucune piste jugée »
+            # au lieu de « 0/0 pistes propres »
+            $cln = if ($null -ne $r.NTracks -and [int]$r.NTracks -le 0) { (T 'aucune piste jugée') } else { (T '{0}/{1} pistes propres') -f "$($r.NTracks)", "$($r.NTracks)" }
             $part = switch ($hl) {
-                0 { (T '{0}/{1} pistes propres') -f "$($r.NTracks)", "$($r.NTracks)" }
-                1 { if ($r.NoSigMany) { (T '{0}/{1} pistes propres') -f "$($r.NTracks)", "$($r.NTracks)" } else { (T '{0}/{1} piste(s) marginale(s) : {2}') -f "$($keys.Count)", "$($r.NTracks)", "$($keys -join ', ')" } }   # 12.14 rc2 : Res.NoSigMany (190) : pistes jugees propres, trop de pistes sans signal
+                0 { $cln }
+                1 { if ($r.NoSigMany) { $cln } else { (T '{0}/{1} piste(s) marginale(s) : {2}') -f "$($keys.Count)", "$($r.NTracks)", "$($keys -join ', ')" } }   # 12.14 rc2 : Res.NoSigMany (190) : pistes jugees propres, trop de pistes sans signal
                 default { (T '{0} piste(s) en erreur : {1}') -f "$($keys.Count)", "$($keys -join ', ')" }
             }
             if ($r.TargetWarn) { $part += (T ', disquette déconseillée pour le lecteur cible') }   # 12.12 rc12 : mesure jugee pour le lecteur cible (190)
@@ -25856,7 +26071,9 @@ function Get-QualityCardModel($v) {
             # 12.14 rc2 : pistes sans signal non jugees (Res.NoSigKeys, 190) ; aucune piste jugee et toutes sans signal
             # (Res.NoFormat) : la carte le dit a la place du compte des pistes
             if ($r.NoFormat) { $part = (T 'aucune piste formatée reconnue') }
-            elseif ($r.NoSigMany) { $part += ((T ', {0} piste(s) sans signal : lecture à confirmer') -f "$(@($r.NoSigKeys).Count)") }
+            # 12.14 : Res.NoSigTooMany (190) : trop de pistes sans signal sous tout etat (CRITIQUE ou marginal compris),
+            # comme la variante « leur nombre … » du journal
+            elseif ($r.NoSigMany -or $r.NoSigTooMany) { $part += ((T ', {0} piste(s) sans signal : lecture à confirmer') -f "$(@($r.NoSigKeys).Count)") }
             elseif ($r.NoSigKeys -and @($r.NoSigKeys).Count -gt 0) { $part += ((T ', {0} piste(s) sans signal non jugée(s)') -f "$(@($r.NoSigKeys).Count)") }
             $m.SubShort = $part + ' · ' + $at
             $m.Sub = if ($r.Ctx) { $part + ' · ' + ((T 'lecteur {0}, têtes {1}, {2} tours · {3}') -f "$($r.Ctx.Drive)", "$($r.Ctx.Heads)", "$($r.Ctx.Revs)", $at) } else { $m.SubShort }
@@ -30142,7 +30359,9 @@ function Get-CalibResetAfterText {
     # 12.10 (relecture de la RC, fix1) : suite de l effacement des calibrations (calibrations automatiques et refus qui
     # suivent : Start-PresetWrite, Start-WriteTabWrite, Start-LevelBeforeWrite, Start-RestoreWrite), texte commun au message
     # de Reset-CalibProfiles et a l infobulle du bouton (520) ; avant : infobulle a part, sans la restauration
-    return (T "Ensuite, le mode Auto applique les profils d'origine :`n- « Test standard » ou « Test fin » : « Écriture rapide » et « Écriture lente » de la Bibliothèque calibrent d'abord le lecteur ; « ÉCRIRE LA DISQUETTE » écrit sans calibrer ;`n- « Test rapide » : l'écriture d'une image calibrable en double densité est refusée sans nouvelle calibration complète du lecteur, à faire sur une disquette sacrifiée depuis la carte « Calibrer le lecteur » de l'Accueil ;`n- restauration d'une copie secteur par secteur en double densité : chaque tête est d'abord calibrée en test fin.")
+    # 12.14 : facons d ecrire de la page « Ecrire » (12.12 : Start-PresetWrite pour « Rapide » et « Soignee »,
+    # Start-WriteTabWrite pour « Sur mesure » et le bouton de l onglet Ecriture) au lieu des anciens boutons de la Bibliotheque
+    return (T "Ensuite, le mode Auto applique les profils d'origine :`n- « Test standard » ou « Test fin » : les écritures « Rapide » et « Soignée » de la page « Écrire » calibrent d'abord le lecteur ; « Sur mesure » et le bouton « ÉCRIRE LA DISQUETTE » de l'onglet Écriture écrivent sans calibrer ;`n- « Test rapide » : l'écriture d'une image calibrable en double densité est refusée sans nouvelle calibration complète du lecteur, à faire sur une disquette sacrifiée depuis la carte « Calibrer le lecteur » de l'Accueil ;`n- restauration d'une copie secteur par secteur en double densité : chaque tête est d'abord calibrée en test fin.")
 }
 
 function Reset-CalibProfiles {
@@ -39881,11 +40100,16 @@ function Test-ContentMeasurable([string]$img, [string]$fmt) {
     if ([bool]$script:CalHardAuto -and $fam -eq 'long') { $hard = [int]$script:CalHardMaxNs }
     $lv = Get-ContentLevels
     $pre = Get-ContentImageSkip $img ([int[]]$bl.Cyls)
-    # 12.14 : pistes d un IPF a part des autres pistes de l image (part t >= TrackLenMinShare depuis la longueur mediane
-    # des pistes de l image, Get-TrackLenMeasureSkip, 142 ; reglage trackLenFix) : ecartees avant l ecriture des passes,
-    # raison 'longueur' (celle des pistes ecartees apres la relecture pour leur longueur) ; elles ne repondent pas comme
-    # le gros des pistes mesurees et l ecriture qui suit leur donne la precompensation de leur longueur. Une erreur ici
-    # ne prive pas de la mesure
+    # 12.14 : pistes d un IPF a part des autres pistes de l image (part t >= TrackLenMinShare depuis la longueur de
+    # reference des pistes de l image, Get-TrackLenRefBits et Get-TrackLenMeasureSkip, 142 ; reglage trackLenFix) :
+    # ecartees avant l ecriture des passes, raison 'longueur' (celle des pistes ecartees apres la relecture pour leur
+    # longueur) ; elles ne repondent pas comme le gros des pistes mesurees et l ecriture qui suit leur donne la
+    # precompensation de leur longueur. Une erreur ici ne prive pas de la mesure.
+    # 12.14 (version finale, relecture) : l echelle de la part est celle des courbes de la mesure ($cvs et la courbe de
+    # l autre famille du meme lecteur), avec lesquelles les passes sont ecrites ; une ecriture pour un lecteur cible
+    # prend celle des courbes croisees (Get-TrackLenWrite). Quelques pistes proches du seuil peuvent donc etre ecartees
+    # ici sans etre adaptees a cette ecriture : seules les pistes mesurees en changent, rien de ce qui est ecrit sur la
+    # disquette cible. Laisse ainsi a dessein (prendre l echelle croisee ferait dependre la mesure du lecteur cible)
     try {
         $tls = Get-TrackLenMeasureSkip $img $fam $cvs (Get-FamilyCurves (Get-TrackLenOther $fam) $true)
         foreach ($k in @($tls.Keys)) { $kc = [int](([string]$k -split '\.')[0]); if (-not $pre.ContainsKey([string]$k) -and @($bl.Cyls) -contains $kc) { $pre[[string]$k] = 'longueur' } }
@@ -42998,7 +43222,7 @@ $tip.SetToolTip($btnWCurve, (T 'Affiche la courbe de précompensation calibrée 
 # propre du lecteur du bandeau (Xfer), l ecriture les multiplie par le facteur de la disquette par cylindre, hausse en ns,
 # recalage compris (Get-TargetTransferPlan, 140) : courbe ecrite absente de la fenetre, resumee au journal. Avant : « la
 # courbe croisee que l ecriture applique » (regle de la 12.10, courbe croisee telle quelle)
-$tip.SetToolTip($btnWCurve, $tip.GetToolTip($btnWCurve) + "`n" + (T "Lecteur cible choisi (liste « Lecteur cible »), avec effet sur l'écriture : la courbe croisée mesurée par « Calibrer pour un lecteur cible… ». Sans courbe du lecteur du bandeau pour la famille, l'écriture l'applique telle quelle ; sinon, elle écrit cette courbe multipliée, cylindre par cylindre, par le facteur de la disquette (courbe de la disquette rapportée à celle du lecteur du bandeau ; une hausse est ajoutée en ns), avec le recalage du lecteur cible quand il s'applique : cette courbe écrite n'est pas montrée ici, le journal de l'écriture la résume. Inactif quand cette écriture est refusée (le libellé du profil dit pourquoi)."))   # 12.10 (relecture de la RC, fix1) : inactif sur un refus (Get-WCurveSet, 230)
+$tip.SetToolTip($btnWCurve, $tip.GetToolTip($btnWCurve) + "`n" + (T "Lecteur cible choisi (liste « Lecteur cible »), avec effet sur l'écriture : la courbe croisée mesurée par « Calibrer pour un lecteur cible… ». Sans courbe du lecteur qui écrit pour la famille, l'écriture l'applique telle quelle ; sinon, elle écrit cette courbe multipliée, cylindre par cylindre, par le facteur de la disquette (courbe de la disquette rapportée à celle du lecteur qui écrit ; une hausse est ajoutée en ns), avec le recalage du lecteur cible quand il s'applique : cette courbe écrite n'est pas montrée ici, le journal de l'écriture la résume. Inactif quand cette écriture est refusée (le libellé du profil dit pourquoi)."))   # 12.10 (relecture de la RC, fix1) : inactif sur un refus (Get-WCurveSet, 230)
 # 12.10 (relecture de la RC) : profil Manuel : courbe calibree du lecteur montree, champ --precomp transmis tel quel ; image
 # FM, GCR, a codage propre ou haute densite non calibrable : courbe MFM de la famille de Get-WriteImageFamily (double
 # densite, ou hd pour un HFE de cellule 900 a 1 100 ns ; Update-CurveButton, 230) ; Start-ImageWrite (140) n avertit que
@@ -43955,10 +44179,19 @@ $chkAlLoop = New-Object System.Windows.Forms.CheckBox
 $chkAlLoop.Text = (T 'Continu'); $chkAlLoop.Location = '703,12'; $chkAlLoop.Width = 75
 $tip.SetToolTip($chkAlLoop, (T 'Répète la mesure en boucle (réglage mécanique). STOP pour arrêter.'))
 $numAlPause = New-Object System.Windows.Forms.NumericUpDown
-$numAlPause.Location = '703,36'; $numAlPause.Width = 45; $numAlPause.Visible = $false
+# 12.14 (version finale, rendu hors ecran) : sur la ligne de la reference, 6 px avant « Exporter le tableau », de y = 76
+# a 101 comme lui, precede de son libelle « Pause (s) : » ; sous « Continu » (703,36), il recouvrait le texte de la case
+# du guide, et au bout de la rangee du guide il coupait le texte de la position ($lblAlPos). Positions ci-dessous :
+# valeurs de depart ; la place reelle est posee par Set-AlTargetLayout (195) d apres la gauche du bouton, que
+# Fit-ControlText elargit. La case du lecteur cible, sur la meme ligne, est masquee avec le guide (Update-AlTargetUi, 195)
+$numAlPause.Location = '597,76'; $numAlPause.Width = 45; $numAlPause.Visible = $false; $numAlPause.Anchor = 'Top,Right'
 $numAlPause.Minimum = 0; $numAlPause.Maximum = 60
-# 12.11 (version finale, relecture du rendu) : champ sans libelle, affiche avec le guide : infobulle qui dit ce qu il regle
+# 12.11 (version finale, relecture du rendu) : affiche avec le guide : infobulle qui dit ce qu il regle
 $tip.SetToolTip($numAlPause, (T 'Pause entre deux mesures en continu (s).'))
+$lblAlPause = New-Object System.Windows.Forms.Label
+$lblAlPause.Name = 'lblAlPause'; $lblAlPause.Text = (T 'Pause (s) :'); $lblAlPause.Location = '519,78'; $lblAlPause.Size = '76,21'
+$lblAlPause.TextAlign = 'MiddleRight'; $lblAlPause.Anchor = 'Top,Right'; $lblAlPause.Visible = $false
+$tip.SetToolTip($lblAlPause, (T 'Pause entre deux mesures en continu (s).'))
 
 $btnAlStart = New-Object System.Windows.Forms.Button
 $btnAlStart.Text = (T 'MESURER LA DISQUETTE'); $btnAlStart.Location = '10,40'; $btnAlStart.Size = '220,40'; $btnAlStart.Font = $bold
@@ -44000,12 +44233,14 @@ $btnAlReset.Add_Click({
 })
 
 $chkAlGuide = New-Object System.Windows.Forms.CheckBox
-$chkAlGuide.Text = (T 'Mode réglage du lecteur (guide)'); $chkAlGuide.Location = '566,48'; $chkAlGuide.Width = 220
+# 12.14 (version finale, rendu hors ecran) : 20 px de haut, de y = 52 a 72 (« Exporter le tableau » commence a 72), sous
+# le lien « Assistant d'alignement… » (532, y = 36 a 52)
+$chkAlGuide.Text = (T 'Mode réglage du lecteur (guide)'); $chkAlGuide.Location = '566,52'; $chkAlGuide.Size = '220,20'
 $tip.SetToolTip($chkAlGuide, (T 'Affiche les boutons du guide d''alignement (positions du stepper, recommandations avancer/reculer).'))
 $chkAlGuide.Add_CheckedChanged({
     $v = $chkAlGuide.Checked
     $btnAlPos0.Visible = $v; $btnAlPlus.Visible = $v; $btnAlMinus.Visible = $v; $lblAlPos.Visible = $v; $lblAlReco.Visible = $v
-    $numAlPause.Visible = $v
+    $numAlPause.Visible = $v; $lblAlPause.Visible = $v
     Set-QualityRowsRoom                                  # 12.11 finale (affichage) : rangee du guide et ligne du guide
 })
 
@@ -44015,7 +44250,8 @@ $lblAlRef.Location = '10,80'; $lblAlRef.AutoSize = $true; $lblAlRef.Text = (T 'A
 # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : mesure jugee pour le lecteur cible du lecteur du bandeau (« La
 # disquette sera lue par », page « Ecrire ») : case visible seulement quand ce lecteur a un lecteur cible, inactive en
 # mode reglage du lecteur (Update-AlTargetUi, 195), sur la ligne de la reference, apres elle (Set-AlTargetLayout) ;
-# reglage alTargetJudge (040), cochee par defaut
+# reglage alTargetJudge (040), cochee par defaut. 12.14 (version finale) : masquee en mode reglage du lecteur (le champ
+# de la pause et son libelle prennent sa place), etat coche garde
 $chkAlTarget = New-Object System.Windows.Forms.CheckBox
 $chkAlTarget.Name = 'chkAlTarget'; $chkAlTarget.Text = (T 'Juger pour le lecteur cible'); $chkAlTarget.Location = '440,78'; $chkAlTarget.Size = '200,20'
 $chkAlTarget.AutoEllipsis = $true; $chkAlTarget.UseMnemonic = $false; $chkAlTarget.Visible = $false
@@ -44059,6 +44295,9 @@ $btnAlMinus.Text = (T "J'ai tourné -1 cran"); $btnAlMinus.Location = '347,104';
 $tip.SetToolTip($btnAlMinus, (T "À cliquer APRÈS avoir tourné le stepper d'un petit cran dans le sens '-'. Lance la mesure."))
 $btnAlMinus.Add_Click({ if ($null -eq $script:AlPos) { $script:AlPos = 0 }; $script:AlPos -= 1; $script:AlLastMove = -1; $script:AlignLoop = $false; Start-AlignCycle })
 $lblAlPos = New-Object System.Windows.Forms.Label
+# 12.14 (version finale) : taille du texte (AutoSize, comme avant), seul au bout de la rangee : le texte le plus long
+# (« Position -10  |  meilleure : -10 (score 9999) », francais et anglais) tient avant x = 778, bord droit de la page a
+# la largeur minimale de la fenetre (cas Y10 de logic-qualite-asymetrie)
 $lblAlPos.Location = '512,109'; $lblAlPos.AutoSize = $true; $lblAlPos.Text = ''; $lblAlPos.ForeColor = 'Gray'; $lblAlPos.Visible = $false
 
 # --- Carte de resultat (12.8, lot 3b, variante A : D14) : score de lecture (barres de signal, niveau, tendance) a gauche,
@@ -44135,7 +44374,7 @@ $lvAl.Add_KeyDown({
 })
 
 $tabAl.Controls.AddRange(@((New-Label (T 'Mesure :') '10,14'), $cmbAlPreset, (New-Label (T 'Cylindres :') '248,14'), $txtAlCyls,
-    (New-Label (T 'Têtes :') '488,14'), $cmbAlHead, (New-Label (T 'Tours :') '600,14'), $numAlRevs, $chkAlLoop, $numAlPause,
+    (New-Label (T 'Têtes :') '488,14'), $cmbAlHead, (New-Label (T 'Tours :') '600,14'), $numAlRevs, $chkAlLoop, $numAlPause, $lblAlPause,
     $btnAlStart, $btnAlRef, $btnAlReset, $chkAlGuide, $lblAlRef, $btnAlExport, $chkAlTarget,
     $btnAlPos0, $btnAlPlus, $btnAlMinus, $lblAlPos, $pnlQualCard, $lblAlReco, $lvAl))
 # 12.11 (version finale, relecture du rendu) : marge sous le tableau retablie a chaque changement de taille de l onglet
@@ -44446,10 +44685,13 @@ Set-AlignAssistStepView 1
 Show-AlignAssistResult $null
 
 # --- Acces depuis la page « Qualite & alignement » (530) : lien au-dessus de la case « Mode reglage du lecteur (guide) »,
-# dans la bande libre entre la rangee des champs (y = 11 a 36) et la case (y = 48) ; ajoute ici, apres les controles de la
+# dans la bande libre entre la rangee des champs (y = 11 a 36) et la case (y = 52 depuis la 12.14) ; ajoute ici, apres les controles de la
 # page (dessous dans l ordre d empilement), sans en deplacer aucun
 $lnkAlAssist = New-Object System.Windows.Forms.LinkLabel
-$lnkAlAssist.Name = 'lnkAlAssist'; $lnkAlAssist.Text = (T "Assistant d'alignement…"); $lnkAlAssist.Location = '568,35'; $lnkAlAssist.Size = '134,13'
+# 12.14 (version finale, rendu hors ecran) : 16 px de haut (13 px coupaient le bas du texte), de y = 36 a 52, case du guide
+# en dessous (y = 52, 530) ; le champ de la pause n est plus a cote (ligne de la reference, avant « Exporter le
+# tableau », 530)
+$lnkAlAssist.Name = 'lnkAlAssist'; $lnkAlAssist.Text = (T "Assistant d'alignement…"); $lnkAlAssist.Location = '568,36'; $lnkAlAssist.Size = '150,16'
 $lnkAlAssist.Font = New-Object System.Drawing.Font('Segoe UI', 8.25); $lnkAlAssist.UseMnemonic = $false
 $lnkAlAssist.LinkColor = $script:Theme.Accent; $lnkAlAssist.ActiveLinkColor = $script:Theme.Accent2
 $tip.SetToolTip($lnkAlAssist, (T "Capteur de piste 0, alignement des têtes et contrôle final, pas à pas, après un démontage du lecteur."))

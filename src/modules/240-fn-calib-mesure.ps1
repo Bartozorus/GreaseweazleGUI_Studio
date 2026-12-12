@@ -295,7 +295,9 @@ function Get-CalibResetAfterText {
     # 12.10 (relecture de la RC, fix1) : suite de l effacement des calibrations (calibrations automatiques et refus qui
     # suivent : Start-PresetWrite, Start-WriteTabWrite, Start-LevelBeforeWrite, Start-RestoreWrite), texte commun au message
     # de Reset-CalibProfiles et a l infobulle du bouton (520) ; avant : infobulle a part, sans la restauration
-    return (T "Ensuite, le mode Auto applique les profils d'origine :`n- « Test standard » ou « Test fin » : « Écriture rapide » et « Écriture lente » de la Bibliothèque calibrent d'abord le lecteur ; « ÉCRIRE LA DISQUETTE » écrit sans calibrer ;`n- « Test rapide » : l'écriture d'une image calibrable en double densité est refusée sans nouvelle calibration complète du lecteur, à faire sur une disquette sacrifiée depuis la carte « Calibrer le lecteur » de l'Accueil ;`n- restauration d'une copie secteur par secteur en double densité : chaque tête est d'abord calibrée en test fin.")
+    # 12.14 : facons d ecrire de la page « Ecrire » (12.12 : Start-PresetWrite pour « Rapide » et « Soignee »,
+    # Start-WriteTabWrite pour « Sur mesure » et le bouton de l onglet Ecriture) au lieu des anciens boutons de la Bibliotheque
+    return (T "Ensuite, le mode Auto applique les profils d'origine :`n- « Test standard » ou « Test fin » : les écritures « Rapide » et « Soignée » de la page « Écrire » calibrent d'abord le lecteur ; « Sur mesure » et le bouton « ÉCRIRE LA DISQUETTE » de l'onglet Écriture écrivent sans calibrer ;`n- « Test rapide » : l'écriture d'une image calibrable en double densité est refusée sans nouvelle calibration complète du lecteur, à faire sur une disquette sacrifiée depuis la carte « Calibrer le lecteur » de l'Accueil ;`n- restauration d'une copie secteur par secteur en double densité : chaque tête est d'abord calibrée en test fin.")
 }
 
 function Reset-CalibProfiles {

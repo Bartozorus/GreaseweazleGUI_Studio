@@ -1159,7 +1159,7 @@ $p5.inRows = ((@($crA | ForEach-Object { "$($_.Group)/$($_.Other)/$($_.KindText)
 $rr5 = Get-DriveRows
 $p5.connRows = ((@($rr5 | Where-Object { $_.Conn -ceq 'A' } | ForEach-Object { $_.Text }) -join ',') -ceq 'Atelier PC,Atelier PC n°2,A (sans nom)' -and (Get-DriveConnGroupText 'A') -ceq 'Connexion A  ·  nappe PC avec twist  ·  2 lecteurs nommés' -and (Get-DriveConnGroupText '0') -ceq 'Connexion 0  ·  nappe droite  ·  1 lecteur nommé' -and (Get-DriveConnGroupText 'B') -ceq 'Connexion B  ·  nappe PC avec twist  ·  aucun lecteur nommé')
 $tx5 = Get-DriveDetailTexts (Get-LbRow 'Atelier PC')
-$p5.texts = ($tx5.Sub -ceq 'Connexion A (nappe PC avec twist)  ·  lecteur choisi' -and $tx5.Info.StartsWith("Lecteur cible de ses écritures : Amiga 500 (0) (réglé dans l'onglet Écriture).") -and $tx5.Help.StartsWith('Renommer : '))
+$p5.texts = ($tx5.Sub -ceq 'Connexion A (nappe PC avec twist)  ·  lecteur choisi' -and $tx5.Info.StartsWith('Lecteur cible de ses écritures : Amiga 500 (0) (réglé dans la page « Lecteurs »).') -and $tx5.Help.StartsWith('Renommer : '))
 $s = New-DrivesDialog
 $p5.dlg = ([string](Get-DrivesDialogRow $s).Drive -ceq 'Atelier PC' -and $s.Curves.Items.Count -eq 4 -and $s.Curves.Groups.Count -eq 2 -and "$($s.A.Text)|$($s.B.Text)|$($s.C.Text)" -ceq 'Renommer…|Changer de connexion…|Supprimer…' -and $s.Lv.Items.Count -eq 9)
 # Rendu de la rc8 : en-tetes des courbes croisees sans double parenthese (le lecteur se lit deja « nom (connexion) »)

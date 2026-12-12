@@ -326,11 +326,15 @@ function Update-AlTargetUi {
     # reglage du lecteur (le guide compare les scores d un alignement des tetes, pas un lecteur cible) ; infobulle au nom
     # des deux lecteurs ; place (Set-AlTargetLayout). Changement du lecteur du bandeau ou du lecteur cible
     # (Update-TargetDriveUi, Set-TargetDriveFromUi, 140), case du guide (530)
+    # 12.14 (version finale, decision de l auteur du 12/12/2026) : masquee tant que le guide est affiche (elle y etait
+    # inactive et son texte coupe par le libelle « Pause (s) : ») ; etat coche inchange, retrouve en quittant le guide ;
+    # mesure en mode guide jamais jugee pour le lecteur cible, comme avant (Invoke-AlignAnalysis, 190)
     if (-not $chkAlTarget) { return }
     $src = [string]$cmbDrive.Text
     $tgt = Get-TargetDrive $src
-    $chkAlTarget.Visible = [bool]$tgt
-    $en = -not ($chkAlGuide -and $chkAlGuide.Checked)
+    $guide = [bool]($chkAlGuide -and $chkAlGuide.Checked)
+    $chkAlTarget.Visible = ([bool]$tgt -and -not $guide)
+    $en = -not $guide
     if ($chkAlTarget.Enabled -ne $en) { $chkAlTarget.Enabled = $en }
     if ($tgt -and $tip) { $tip.SetToolTip($chkAlTarget, ((T "Juge la mesure pour une lecture par le lecteur {0}, lecteur cible des écritures du lecteur {1} (« La disquette sera lue par », page « Écrire ») : l'asymétrie relue est comparée à celle qu'une écriture lente de l'application pour le lecteur {0} montrerait au lecteur {1}, sans mesure de la disquette (facteur de la marque choisie dans la page « Écrire », sinon 1), et les pistes saines où le lecteur {1} compte des erreurs sont signalées. Le facteur de la disquette mesurée n'étant pas connu, la lecture par le lecteur {0} n'est pas prédite.") -f "$tgt", "$src") + "`n" + ((T 'Décochée : mesure jugée pour le lecteur {0} lui-même. Inactive en mode réglage du lecteur. Prise en compte à la prochaine mesure.') -f "$src")) }
     Set-AlTargetLayout
@@ -340,9 +344,19 @@ function Set-AlTargetLayout {
     # 12.12 rc12 : place de la case du lecteur cible sur la ligne de la reference : 16 px apres son texte, au moins a x =
     # 440 ; largeur jusqu a 8 px avant « Exporter le tableau » (ancre a droite), texte coupe par des points de suspension
     # au-dela (texte entier dans l infobulle du lecteur cible). Texte de la reference ou taille de l onglet changes (530)
+    # 12.14 (version finale) : champ de la pause du mode continu ($numAlPause) et son libelle ($lblAlPause, 530), affiches
+    # avec le guide, sur la meme ligne : 6 px avant « Exporter le tableau » (gauche reelle : Fit-ControlText l elargit a
+    # son texte et a son icone), libelle 2 px avant le champ. La case, masquee avec le guide (Update-AlTargetUi), n est
+    # jamais affichee avec eux : sa largeur ne depend que d « Exporter le tableau ». Case de taille fixe (Fit-ControlText
+    # la passait en AutoSize : la largeur posee ici etait sans effet, la case pouvait recouvrir « Exporter le tableau »).
+    # Appels : aussi case du guide (Update-AlTargetUi)
     if (-not $chkAlTarget -or -not $lblAlRef -or -not $btnAlExport) { return }
+    if ($numAlPause -and $lblAlPause) {
+        $numAlPause.Left = $btnAlExport.Left - 6 - $numAlPause.Width; $lblAlPause.Left = $numAlPause.Left - 2 - $lblAlPause.Width
+    }
     $x = [math]::Max(440, $lblAlRef.Left + $lblAlRef.Width + 16)
     $w = [math]::Max(40, [math]::Min([int]$chkAlTarget.GetPreferredSize([System.Drawing.Size]::Empty).Width, $btnAlExport.Left - 8 - $x))
+    if ($chkAlTarget.AutoSize) { $chkAlTarget.AutoSize = $false }
     $chkAlTarget.SetBounds($x, 78, $w, 20)
 }
 
@@ -397,9 +411,12 @@ function Get-QualityCardModel($v) {
         if ($r.Kind -eq 'check') { $m.Sub = [string]$r.HealthSub; $m.SubShort = $m.Sub }
         else {
             $keys = if ($hl -eq 2) { @($r.CritKeys) } elseif ($hl -eq 1) { @($r.WatchKeys) } else { @() }
+            # 12.14 : aucune piste jugee (toutes protegees d un IPF ou sans signal, Res.NTracks 0) : « aucune piste jugée »
+            # au lieu de « 0/0 pistes propres »
+            $cln = if ($null -ne $r.NTracks -and [int]$r.NTracks -le 0) { (T 'aucune piste jugée') } else { (T '{0}/{1} pistes propres') -f "$($r.NTracks)", "$($r.NTracks)" }
             $part = switch ($hl) {
-                0 { (T '{0}/{1} pistes propres') -f "$($r.NTracks)", "$($r.NTracks)" }
-                1 { if ($r.NoSigMany) { (T '{0}/{1} pistes propres') -f "$($r.NTracks)", "$($r.NTracks)" } else { (T '{0}/{1} piste(s) marginale(s) : {2}') -f "$($keys.Count)", "$($r.NTracks)", "$($keys -join ', ')" } }   # 12.14 rc2 : Res.NoSigMany (190) : pistes jugees propres, trop de pistes sans signal
+                0 { $cln }
+                1 { if ($r.NoSigMany) { $cln } else { (T '{0}/{1} piste(s) marginale(s) : {2}') -f "$($keys.Count)", "$($r.NTracks)", "$($keys -join ', ')" } }   # 12.14 rc2 : Res.NoSigMany (190) : pistes jugees propres, trop de pistes sans signal
                 default { (T '{0} piste(s) en erreur : {1}') -f "$($keys.Count)", "$($keys -join ', ')" }
             }
             if ($r.TargetWarn) { $part += (T ', disquette déconseillée pour le lecteur cible') }   # 12.12 rc12 : mesure jugee pour le lecteur cible (190)
@@ -408,7 +425,9 @@ function Get-QualityCardModel($v) {
             # 12.14 rc2 : pistes sans signal non jugees (Res.NoSigKeys, 190) ; aucune piste jugee et toutes sans signal
             # (Res.NoFormat) : la carte le dit a la place du compte des pistes
             if ($r.NoFormat) { $part = (T 'aucune piste formatée reconnue') }
-            elseif ($r.NoSigMany) { $part += ((T ', {0} piste(s) sans signal : lecture à confirmer') -f "$(@($r.NoSigKeys).Count)") }
+            # 12.14 : Res.NoSigTooMany (190) : trop de pistes sans signal sous tout etat (CRITIQUE ou marginal compris),
+            # comme la variante « leur nombre … » du journal
+            elseif ($r.NoSigMany -or $r.NoSigTooMany) { $part += ((T ', {0} piste(s) sans signal : lecture à confirmer') -f "$(@($r.NoSigKeys).Count)") }
             elseif ($r.NoSigKeys -and @($r.NoSigKeys).Count -gt 0) { $part += ((T ', {0} piste(s) sans signal non jugée(s)') -f "$(@($r.NoSigKeys).Count)") }
             $m.SubShort = $part + ' · ' + $at
             $m.Sub = if ($r.Ctx) { $part + ' · ' + ((T 'lecteur {0}, têtes {1}, {2} tours · {3}') -f "$($r.Ctx.Drive)", "$($r.Ctx.Heads)", "$($r.Ctx.Revs)", $at) } else { $m.SubShort }

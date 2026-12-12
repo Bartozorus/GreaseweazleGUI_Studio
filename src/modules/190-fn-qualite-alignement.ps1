@@ -1,7 +1,7 @@
 ﻿# ============================== FONCTIONS : QUALITE ET ALIGNEMENT ==============
 
 # ============================== ALIGNEMENT : LOGIQUE ===========================
-function Read-ScpFile([string]$path, [int]$cellsPerRev = 0, [switch]$Finger, [switch]$NoIndexZone) {
+function Read-ScpFile([string]$path, [int]$cellsPerRev = 0, [switch]$Finger, [switch]$NoIndexZone, [switch]$IdxJoin) {
     # cellsPerRev > 0 : motif de test connu (calibration) ; la cellule vaut alors duree du tour / nombre de cellules,
     # au lieu de la mediane des intervalles de deux cellules, qui derive quand le decalage residuel est grand.
     # 12.8.2 (S10 a S12) : hors calibration, post-traitement de chaque piste (Set-ScpTrackPost) : premier intervalle de
@@ -11,6 +11,11 @@ function Read-ScpFile([string]$path, [int]$cellsPerRev = 0, [switch]$Finger, [sw
     # drapeaux, comme gw : image/scp.py) et pour des tours plus courts qu une rotation (secteurs durs lus comme des
     # index : Set-ScpTrackPost, ScpIdxMinRevNs). Revue 12.8.2 : echec du post-traitement d une piste (comptage d avant
     # pour cette piste) : une ligne de journal par fichier, avec le premier message.
+    # 12.14 : -IdxJoin : trou du raccord d ecriture d un duplicateur pres de l index non compte (Set-ScpTrackPost,
+    # Get-ScpIdxJoinDrop) ; demande par la mesure d une disquette (Invoke-AlignAnalysis) seulement : ni le controle apres
+    # ecriture (170), ni la restauration (300 : meme regle pour l original et pour le controle de sa copie, 040), ni la
+    # detection du format (185), ni l image a ecrire (140), ni la calibration (cellsPerRev > 0 : aucun post-traitement).
+    # Sans -IdxJoin : comme avant.
     $d = [System.IO.File]::ReadAllBytes($path)
     if ([System.Text.Encoding]::ASCII.GetString($d, 0, 3) -ne 'SCP') { throw (T 'Fichier SCP invalide') }
     $revs = $d[5]
@@ -24,7 +29,7 @@ function Read-ScpFile([string]$path, [int]$cellsPerRev = 0, [switch]$Finger, [sw
     # 5 us est fausse et les classes aussi). Le post-traitement de chaque piste reste ici, piste apres piste
     foreach ($tk in [ScpStats]::AnalyzeFile($d, $cellsPerRev, [bool]$Finger)) {
         $list = @(foreach ($rv in $tk.Revs) { $rv })   # tableau d objets, comme la liste construite tour par tour jusqu a la 12.11
-        if ($cellsPerRev -le 0 -and $list.Count -gt 0) { Set-ScpTrackPost $tk.Flux $list $zone }
+        if ($cellsPerRev -le 0 -and $list.Count -gt 0) { Set-ScpTrackPost $tk.Flux $list $zone ([bool]$IdxJoin) }
         $tracks[[int]$tk.Tn] = $list
     }
     if ($script:ScpPostFail.N -gt 0) {
@@ -129,6 +134,82 @@ function Get-ScpZoneOoc($f, [string]$hs, [string]$ts, [int]$to, [int]$first) {
     if ($hok -and $hc -gt 0) { $z += $hc; $far = $hf }
     if ($ok -and $c -gt 0) { $z += $c; $far = [math]::Max($far, $u1) }
     return @($z, $far)
+}
+
+function Get-ScpIdxLongs($f, [string]$hs, [string]$ts, [int]$to, [int]$minNs) {
+    # 12.14 : intervalles d au moins $minNs ns qui commencent a moins de ScpIdxZoneNs de l index (debut du tour) ou qui
+    # finissent a moins de ScpIdxZoneNs de l index suivant (fin du tour). $hs, $ts, $to : classes des bouts du tour
+    # (Get-ScpEdgeClasses). Seuls les intervalles de classe '4', '5' ou 'x' sont visites : en double densite (cellule de
+    # 1,7 a 2,3 us), un intervalle de 9 us ou plus n a pas d autre classe ('4' des que la cellule depasse 2,07 us). Rend
+    # une liste de @(distance signee a l index en ns : + debut de l intervalle apres l index, - fin de l intervalle avant
+    # l index suivant ; longueur en ns ; indice dans le tour). Durees cumulees en code natif.
+    $zn = [double]$script:ScpIdxZoneNs; $n = $f.Length
+    $out = New-Object System.Collections.Generic.List[object]
+    $ch = [char[]]'45x'
+    # Debut du tour : $cum = debut de l intervalle $p
+    $p = $hs.IndexOfAny($ch); $last = 0; $cum = 0.0; $hiHead = -1
+    while ($p -ge 0) {
+        if ($p -gt $last) { $cum += [double][System.Linq.Enumerable]::Sum([System.ArraySegment[int]]::new($f, $last, $p - $last)) }
+        $last = $p
+        if ($cum -ge $zn) { break }
+        if ($f[$p] -ge $minNs) { $out.Add(@($cum, [double]$f[$p], $p)) }
+        $hiHead = $p
+        $p = if ($p + 1 -lt $hs.Length) { $hs.IndexOfAny($ch, $p + 1) } else { -1 }
+    }
+    # Fin du tour : $tail = duree de la fin de l intervalle $a a la fin du tour
+    $q = $ts.LastIndexOfAny($ch); $hi = $n; $tail = 0.0
+    while ($q -ge 0) {
+        $a = $to + $q
+        if ($a -le $hiHead) { break }   # tour entier ou tres court : intervalle deja vu au debut du tour
+        if ($hi - $a - 1 -gt 0) { $tail += [double][System.Linq.Enumerable]::Sum([System.ArraySegment[int]]::new($f, $a + 1, $hi - $a - 1)) }
+        $hi = $a + 1
+        if ($tail -ge $zn) { break }
+        if ($f[$a] -ge $minNs) { $out.Add(@((- $tail), [double]$f[$a], $a)) }
+        $tail += $f[$a]; $hi = $a
+        if ($q -eq 0) { break }
+        $q = $ts.LastIndexOfAny($ch, $q - 1)
+    }
+    return ,$out
+}
+
+function Get-ScpIdxJoinDrop($fl, $edges) {
+    # 12.14 : trous (intervalles de 20 us ou plus) du raccord d ecriture d un duplicateur dans la zone de l index (regle
+    # et releve : 040, ScpIdxJoin*). Pour chaque tour, le trou de la zone n est pas compte s il est le seul trou de la
+    # zone dans ce tour, d au plus ScpIdxJoinMaxNs, et si chacun des autres tours a un intervalle d au moins
+    # ScpIdxJoinMinNs a ScpIdxJoinTolNs pres de la meme distance a l index (tour 0 dispense quand le trou est le premier
+    # intervalle de son tour : gw tronque le premier intervalle du tour 0, S10) ; vu dans deux tours au moins (un seul
+    # tour lu : aucune preuve, trou compte). $edges : classes des bouts de chaque tour (Get-ScpEdgeClasses). Rend
+    # @(trous ecartes par tour (int[]) ; plus long trou ecarte, en ns ; distance a l index du plus lointain, en ns)
+    $nr = $fl.Count; $res = [int[]]::new($nr); $mx = 0; $far = 0
+    if ($nr -lt 2) { return @($res, 0, 0) }
+    $lg = New-Object object[] $nr
+    for ($r = 0; $r -lt $nr; $r++) { $e = $edges[$r]; $lg[$r] = Get-ScpIdxLongs $fl[$r] ([string]$e[0]) ([string]$e[1]) ([int]$e[2]) ([int]$script:ScpIdxJoinMinNs) }
+    $tol = [double]$script:ScpIdxJoinTolNs; $max = [double]$script:ScpIdxJoinMaxNs
+    for ($r = 0; $r -lt $nr; $r++) {
+        $nd = 0; $c = $null
+        foreach ($x in $lg[$r]) { if ([double]$x[1] -ge 20000) { $nd++; $c = $x } }
+        if ($nd -ne 1 -or [double]$c[1] -gt $max) { continue }
+        $seen = 1; $ok = $true
+        for ($o = 0; $o -lt $nr; $o++) {
+            if ($o -eq $r) { continue }
+            $hit = $false
+            foreach ($x in $lg[$o]) { if ([math]::Abs([double]$x[0] - [double]$c[0]) -le $tol) { $hit = $true; break } }
+            if ($hit) { $seen++ }
+            elseif (-not ($o -eq 0 -and [int]$c[2] -eq 0 -and [double]$c[0] -ge 0)) { $ok = $false; break }
+        }
+        if ($ok -and $seen -ge 2) {
+            $res[$r] = 1
+            if ([double]$c[1] -gt $mx) { $mx = [int]$c[1] }
+            if ([math]::Abs([double]$c[0]) -gt $far) { $far = [int][math]::Abs([double]$c[0]) }
+        }
+    }
+    return @($res, $mx, $far)
+}
+
+function Get-ScpIdxJoinText([int]$n, $keys, [int]$maxNs, [int]$farNs) {
+    # 12.14 : texte de la ligne de journal des trous du raccord ecartes (Get-ScpIdxJoinDrop), sans son prefixe (« Mesure : »,
+    # Invoke-AlignAnalysis) : nombre, pistes, plus long trou (us) et distance a l index du plus lointain (us)
+    return ((T "{0} trou(s) de signal au raccord d'écriture près de l'index, non compté(s), sur {1} piste(s) : {2}. Un seul par tour, jusqu'à {3} µs de long et à {4} µs de l'index au plus, retrouvé à la même position aux autres tours : raccord laissé par le duplicateur d'une disquette du commerce ; un petit défaut fixe du support à cet endroit y passerait aussi.") -f "$n", "$(@($keys).Count)", "$(Format-TrackList @($keys))", (Format-UiNum ($maxNs / 1000.0) '0.0'), (Format-UiNum ($farNs / 1000.0) '0'))
 }
 
 function Get-ScpZoneEnd($f, [bool]$head, [int]$lim) {
@@ -375,7 +456,7 @@ function Get-ScpStructOoc($fl, $list, [int]$skip, [int]$cap = -1, $edges = $null
     return $out
 }
 
-function Set-ScpTrackPost($fl, $list, [bool]$zone) {
+function Set-ScpTrackPost($fl, $list, [bool]$zone, [bool]$join = $false) {
     # Post-traitement d une piste lue par Read-ScpFile hors calibration. $fl : flux de chaque tour ; $list : ScpRev de
     # chaque tour (Analyze) ; $zone : index reel, cale par gw (S11 permise). Pistes illisibles (jitter non mesure) : rien.
     #  S10 : le premier intervalle du tour 0, tronque par gw (flux.py, cue_at_index), n est pas compte hors classe ; un
@@ -386,7 +467,10 @@ function Set-ScpTrackPost($fl, $list, [bool]$zone) {
     #        a 2,3 us, classes justes ; verification : et hors classe du tour 0 au plus 5 % des flux, sinon haute densite a
     #        cellule mal estimee ou piste critique de toute facon), tours d au moins ScpIdxMinRevNs (un index par
     #        rotation). Revue 12.8.2 : pas si la zone du tour 0 contient des donnees (Test-ScpZoneData, synchro MFM
-    #        comprise) ; par tour et par bout, une seule grappe ecartee.
+    #        comprise) ; par tour et par bout, une seule grappe ecartee. 12.14 : $join (Read-ScpFile -IdxJoin : mesure
+    #        d une disquette seulement) : de plus, trou du raccord d ecriture d un
+    #        duplicateur dans la zone (Get-ScpIdxJoinDrop, ScpIdxJoin* en 040) retire de Dropouts du tour ; sans $join,
+    #        les trous restent comptes partout, comme avant.
     #  S12 : stabilite sur tours alignes : ancres A (debut du corps de piste) et B (fin) du tour 0, retrouvees dans chaque
     #        tour (Find-ScpAnchor ; bouts du tour 0, puis tout le tour 0 si aucun couple n y est trouve). StabAl =
     #        max(ecart des comptes de flux de A a B des tours, ecart des comptes de B a A du tour suivant, a travers
@@ -397,11 +481,15 @@ function Set-ScpTrackPost($fl, $list, [bool]$zone) {
     # ZoneFarNs (distance a l index de la grappe ecartee la plus lointaine) ; First ('ooc' ou '') ;
     # StabAl ; Tried ; Zone (S11 appliquee) ; ZoneData (zone avec des donnees : S11 non appliquee) ; PA ; PB (positions
     # des ancres) ; 12.10 : StructOoc (S13, retires, tous tours) ; StructOver (S13 non appliquee, plafond depasse) }. Toute erreur : piste laissee au comptage d avant, comptee dans ScpPostFail (journal : Read-ScpFile).
+    # 12.14 : avec $join seulement, Post porte aussi JoinDrop (trous du raccord ecartes, tous tours), JoinMaxNs (plus long,
+    # en ns) et JoinFarNs (distance a l index du plus lointain, en ns) ; sans $join, Post est celui d avant.
     $nr = $list.Count
     if ($nr -eq 0 -or $fl.Count -ne $nr -or $fl[0].Length -eq 0) { return }
     foreach ($x in $list) { if ([double]::IsNaN([double]$x.Jitter)) { return } }
     $post = @{ ZoneOoc = 0; ZoneFarNs = 0; First = ''; StabAl = -1; Tried = $false; Zone = $false; ZoneData = $false; PA = $null; PB = $null; StructOoc = 0; StructOver = 0 }
+    if ($join) { $post.JoinDrop = 0; $post.JoinMaxNs = 0; $post.JoinFarNs = 0 }
     $dOoc = [int[]]::new($nr)
+    $dDr = [int[]]::new($nr)   # 12.14 : trous du raccord ecartes, par tour
     try {
         $c0 = [double]$list[0].Cell; $v = $fl[0][0]
         if ($v -lt 20000) {
@@ -427,6 +515,17 @@ function Set-ScpTrackPost($fl, $list, [bool]$zone) {
                         $z = Get-ScpZoneOoc $fl[$r] ([string]$e[0]) ([string]$e[1]) ([int]$e[2]) $(if ($r -eq 0) { 1 } else { 0 })
                         $dOoc[$r] += [int]$z[0]; $post.ZoneOoc += [int]$z[0]
                         if ([int]$z[1] -gt $post.ZoneFarNs) { $post.ZoneFarNs = [int]$z[1] }
+                    }
+                    # 12.14 : trou du raccord d ecriture d un duplicateur (Get-ScpIdxJoinDrop), sur demande de l appelant,
+                    # cherche seulement sur une piste lue en deux tours au moins qui compte un trou
+                    if ($join -and $nr -ge 2) {
+                        $anyDr = $false
+                        foreach ($x in $list) { if ([int]$x.Dropouts -gt 0) { $anyDr = $true; break } }
+                        if ($anyDr) {
+                            $jd = Get-ScpIdxJoinDrop $fl $edges
+                            for ($r = 0; $r -lt $nr; $r++) { $dDr[$r] = [int]$jd[0][$r]; $post.JoinDrop += $dDr[$r] }
+                            $post.JoinMaxNs = [int]$jd[1]; $post.JoinFarNs = [int]$jd[2]
+                        }
                     }
                 }
             }
@@ -475,6 +574,7 @@ function Set-ScpTrackPost($fl, $list, [bool]$zone) {
         return
     }
     for ($r = 0; $r -lt $nr; $r++) { if ($dOoc[$r] -ne 0) { $list[$r].OutOfClass = [math]::Max(0, [int]$list[$r].OutOfClass - $dOoc[$r]) } }   # 12.10 : jamais negatif
+    for ($r = 0; $r -lt $nr; $r++) { if ($dDr[$r] -ne 0) { $list[$r].Dropouts = [math]::Max(0, [int]$list[$r].Dropouts - $dDr[$r]) } }   # 12.14 : trous du raccord
 }
 
 function Get-AlignCyls {
@@ -559,7 +659,9 @@ function Update-AlignGuide([double]$avg) {
     if (-not $script:AlPosScores.ContainsKey($pos) -or $avg -lt $script:AlPosScores[$pos]) { $script:AlPosScores[$pos] = $avg }
     $bestPos = $pos; $bestScore = [double]::PositiveInfinity
     foreach ($k in $script:AlPosScores.Keys) { if ($script:AlPosScores[$k] -lt $bestScore) { $bestScore = $script:AlPosScores[$k]; $bestPos = [int]$k } }
-    $lblAlPos.Text = ((T "Position {0}  |  meilleure position : {1} (score {2})") -f "$pos", "$bestPos", "$([math]::Round($bestScore,0))")
+    # 12.14 (version finale, rendu hors ecran) : « meilleure : » au lieu de « meilleure position : » : texte entier au bout de
+    # la rangee du guide a la largeur minimale de la fenetre (530, cas Y10 de logic-qualite-asymetrie)
+    $lblAlPos.Text = ((T "Position {0}  |  meilleure : {1} (score {2})") -f "$pos", "$bestPos", "$([math]::Round($bestScore,0))")
 
     $sens = @{ 1 = "'+'"; -1 = "'-'" }
     $color = 'DimGray'; $txt = ''
@@ -621,7 +723,8 @@ function Update-QualityTip {
     # 12.8.2 : definition des erreurs (premier intervalle et zone de l index non comptes) et de la stabilite (tours alignes),
     # en avant-derniere ligne ; 12.11 : signe de la colonne « Asym. » (Format-AsymCell), cle a part ; 12.11 rc4 (R10) :
     # derniere ligne, controle d une ecriture pour un lecteur cible (couleur et score sur l ecart a l attendu), cle a part
-    $tip.SetToolTip($lvAl, (((T "État par piste : SAIN / À SURVEILLER / CRITIQUE, d'après les erreurs, les trous, la stabilité et le jitter.`nJitter : SAIN sous {0} ns, À SURVEILLER sous {1} ns (onglet Accueil, « Régler le jitter »).`nCouleurs de la colonne Jitter : <{2} / <{0} / <{3} ns. Asymétrie : <0,02 / <0,05 / <0,10 (couleur et score seulement, sans effet sur l'état).`nErreurs : intervalles hors classe par tour, sans le premier intervalle de la lecture ; en double densité, sans le raccord d'écriture de gw quand il tient dans la zone de ± 1 ms autour de l'index (sauf index simulé ou données dans cette zone) ; les trous sont comptés partout. Stabilité : écart du nombre de flux entre les tours ; en double densité et à partir de 3 tours, comparés alignés sur les mêmes données.") -f "$($script:JitterOk)", "$($script:JitterWatch)", "$([math]::Round($script:JitterOk * 0.5))", "$([math]::Round((Get-JitterRedBound)))") + "`n" + (T "Signe de l'asymétrie : + intervalles longs relus trop longs (comme après une écriture au-dessus de la précompensation qui les centre pour ce lecteur) ; - trop courts (comme après une écriture au-dessous) ; sans signe : écarts de sens opposés.") + "`n" + (T "Contrôle d'une écriture pour un lecteur cible avec le facteur par cylindre : la case « Asym. » garde la valeur mesurée ; sa couleur et le score jugent l'écart à l'asymétrie attendue pour le lecteur qui relit.")))
+    # 12.14 : ligne du « - » des cases « Score » et « Asym. », avant celle du controle pour un lecteur cible, cle a part
+    $tip.SetToolTip($lvAl, (((T "État par piste : SAIN / À SURVEILLER / CRITIQUE, d'après les erreurs, les trous, la stabilité et le jitter.`nJitter : SAIN sous {0} ns, À SURVEILLER sous {1} ns (onglet Accueil, « Régler le jitter »).`nCouleurs de la colonne Jitter : <{2} / <{0} / <{3} ns. Asymétrie : <0,02 / <0,05 / <0,10 (couleur et score seulement, sans effet sur l'état).`nErreurs : intervalles hors classe par tour, sans le premier intervalle de la lecture ; en double densité, sans le raccord d'écriture de gw quand il tient dans la zone de ± 1 ms autour de l'index (sauf index simulé ou données dans cette zone) ; les trous sont comptés partout. Stabilité : écart du nombre de flux entre les tours ; en double densité et à partir de 3 tours, comparés alignés sur les mêmes données.") -f "$($script:JitterOk)", "$($script:JitterWatch)", "$([math]::Round($script:JitterOk * 0.5))", "$([math]::Round((Get-JitterRedBound)))") + "`n" + (T "Signe de l'asymétrie : + intervalles longs relus trop longs (comme après une écriture au-dessus de la précompensation qui les centre pour ce lecteur) ; - trop courts (comme après une écriture au-dessous) ; sans signe : écarts de sens opposés.") + "`n" + (T "« - » dans la case « Score » : piste illisible ou sans signal, sans score ; dans la case « Asym. » : de même, ou asymétrie non mesurée (trop peu d'intervalles de 3 ou de 4 cellules), qui ne compte pas dans le score.") + "`n" + (T "Contrôle d'une écriture pour un lecteur cible avec le facteur par cylindre : la case « Asym. » garde la valeur mesurée ; sa couleur et le score jugent l'écart à l'asymétrie attendue pour le lecteur qui relit.")))
 }
 
 function Set-JitterThresholds([int]$ok, [int]$watch) {
@@ -775,8 +878,10 @@ function Get-TrackMetrics($st) {
     # (moins de 3 tours, haute densite, secteurs durs, piste sans post-traitement : calibration) ; StabFallback :
     # alignement tente mais sans ancres communes (repli sur l ecart du nombre de flux, signale au journal). 12.10 (S13) :
     # StructOoc : hors classe reproductibles retires (tous tours) ; StructOver : plafond ScpStructMax depasse, aucun retire
+    # 12.14 : JoinDrop, JoinMaxNs, JoinFarNs : trous du raccord d ecriture ecartes (Read-ScpFile -IdxJoin ; 0 sans lui)
     $m = @{ Bad = $false; Missing = $false; J = 0.0; R3 = 0.0; R4 = 0.0; Ooc = 0.0; Dr = 0.0; Cell = 0.0; Stab = 0.0; Asym = 0.0; AsymNA = $false; NoSignal = $false; Score = 9999; Level = 2
-            Weak = $false; ShortUnstable = $false; Blocks = 0; Unstable = 0; MaxRun = 0; RunPos = -1; ZoneOoc = 0; ZoneFarNs = 0; StabAligned = $false; StabFallback = $false; StructOoc = 0; StructOver = 0 }
+            Weak = $false; ShortUnstable = $false; Blocks = 0; Unstable = 0; MaxRun = 0; RunPos = -1; ZoneOoc = 0; ZoneFarNs = 0; StabAligned = $false; StabFallback = $false; StructOoc = 0; StructOver = 0
+            JoinDrop = 0; JoinMaxNs = 0; JoinFarNs = 0 }
     $list = @($st)
     if ($list.Count -eq 0) { $m.Bad = $true; return $m }
     foreach ($x in $list) { if ([double]::IsNaN($x.Jitter)) { $m.Bad = $true } }
@@ -810,6 +915,7 @@ function Get-TrackMetrics($st) {
         $m.ZoneOoc = [int]$pp.Value.ZoneOoc; $m.ZoneFarNs = [int]$pp.Value.ZoneFarNs
         if ($pp.Value.ContainsKey('StructOoc')) { $m.StructOoc = [int]$pp.Value.StructOoc }   # 12.10 (S13)
         if ($pp.Value.ContainsKey('StructOver')) { $m.StructOver = [int]$pp.Value.StructOver }
+        if ($pp.Value.ContainsKey('JoinDrop')) { $m.JoinDrop = [int]$pp.Value.JoinDrop; $m.JoinMaxNs = [int]$pp.Value.JoinMaxNs; $m.JoinFarNs = [int]$pp.Value.JoinFarNs }   # 12.14
         if ([int]$pp.Value.StabAl -ge 0) { $m.Stab = [int]$pp.Value.StabAl; $m.StabAligned = $true }
         elseif ($pp.Value.Tried) { $m.StabFallback = $true }
     }
@@ -1435,7 +1541,8 @@ function Invoke-AlignAnalysis {
         Append-Log (T 'Mesure : fichier SCP absent, analyse impossible.'); $script:AlignLoop = $false; Set-QualityStale 'noscp'; return
     }
     $swAl = [System.Diagnostics.Stopwatch]::StartNew()   # 12.12 (vitesse) : duree au journal, case « Chrono » (Add-UiTiming, 110)
-    try { $tracks = Read-ScpFile $script:AlignTmp } catch { Append-Log ((T "Mesure : {0}") -f "$($_.Exception.Message)"); $script:AlignLoop = $false; Set-QualityStale 'noscp'; return }
+    # 12.14 : trou du raccord d ecriture d un duplicateur pres de l index non compte (-IdxJoin, Get-ScpIdxJoinDrop)
+    try { $tracks = Read-ScpFile $script:AlignTmp -IdxJoin } catch { Append-Log ((T "Mesure : {0}") -f "$($_.Exception.Message)"); $script:AlignLoop = $false; Set-QualityStale 'noscp'; return }
     if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T 'analyse du flux de la mesure') $swAl.Elapsed.TotalMilliseconds }
 
     $last = @{}; $watch = @(); $crit = @(); $weakL = @(); $critK = @(); $nBad = 0
@@ -1459,9 +1566,9 @@ function Invoke-AlignAnalysis {
     if ($chkAlTarget -and $chkAlTarget.Checked -and -not ($chkAlGuide -and $chkAlGuide.Checked)) { $tj = Get-TargetMeasurePlan $drvM $amk }
     # 12.14 rc2 : piste sans signal (cle NoSignal de Get-TrackMetrics : jamais formatee, effacee ou abimee), hors piste
     # protegee d un IPF qui garde son traitement : non jugee (plus bas) ; elle ne recoit pas d asymetrie attendue et ne
-    # pese pas sur la tendance de sa tete ($amkJ : les pistes sans elles). La famille de la disquette (cellule mediane,
-    # Get-TargetReadFamily, 172, par Get-TargetMeasurePlan et Get-TargetWriteProt) se lit encore sur $amk, pistes sans
-    # signal comprises : sans effet avec quelques-unes, elle ne bascule que si plus de la moitie des pistes en sont
+    # pese pas sur la tendance de sa tete ($amkJ : les pistes sans elles). 12.14 : la famille de la disquette (cellule
+    # mediane, Get-TargetReadFamily, 172, par Get-TargetMeasurePlan et Get-TargetWriteProt) se lit sur $amk sans les
+    # pistes sans signal (Get-TargetReadFamily les ecarte : leur cellule est celle du bruit)
     $amkJ = @{}
     foreach ($k in @($amk.Keys)) { $mj = $amk[$k]; if (-not ($mj -and -not $mj.Bad -and $mj.NoSignal -and -not ($ipfM -and $ipfM.Prot.ContainsKey([string]$k)))) { $amkJ[$k] = $mj } }
     $nExp = if ($tj -and $tj.On) { [int](Set-TargetMeasureExpected $tj $amkJ) } else { 0 }
@@ -1473,6 +1580,7 @@ function Invoke-AlignAnalysis {
     try {
         $lvAl.Items.Clear()
         $total = 0.0; $count = 0; $zo = 0; $zt = 0; $zf = 0; $fb = @(); $so = 0; $sot = 0; $sov = @()   # 12.10 (S13) : so / sot / sov
+        $jn = 0; $jt = @(); $jm = 0; $jf = 0                 # 12.14 : trous du raccord ecartes, pistes, plus long, plus lointain
         $scItems = @()                                # 12.12 : scores des pistes lisibles, verdict sur la pire (Get-ScoreVerdict)
         $ams = New-Object System.Collections.Generic.List[object]     # 12.11 : metriques des pistes, pour le resume de l asymetrie
         foreach ($tn in ($tracks.Keys | Sort-Object)) {
@@ -1490,6 +1598,7 @@ function Invoke-AlignAnalysis {
             }
             $ams.Add($m)
             if ($m.ZoneOoc -gt 0) { $zo += $m.ZoneOoc; $zt++; if ($m.ZoneFarNs -gt $zf) { $zf = $m.ZoneFarNs } }
+            if ($m.JoinDrop -gt 0) { $jn += [int]$m.JoinDrop; $jt += $lab; if ($m.JoinMaxNs -gt $jm) { $jm = [int]$m.JoinMaxNs }; if ($m.JoinFarNs -gt $jf) { $jf = [int]$m.JoinFarNs } }
             if ($m.StructOoc -gt 0) { $so += $m.StructOoc; $sot++ }
             if ($m.StructOver -gt 0) { $sov += $lab }
             if ($m.StabFallback) { $fb += $lab }
@@ -1515,7 +1624,9 @@ function Invoke-AlignAnalysis {
             }
 
             $delta = '-'; $deltaLvl = -1
-            if ($script:AlignRef -and $script:AlignRef.ContainsKey($key) -and $script:AlignRef[$key].Score -gt 0) {
+            # 12.14 : reference a 9999 (piste illisible ou sans signal quand elle a ete fixee) : pas d ecart (« - »), comme
+            # la reference moyenne, qui l ecarte deja
+            if ($script:AlignRef -and $script:AlignRef.ContainsKey($key) -and $script:AlignRef[$key].Score -gt 0 -and $script:AlignRef[$key].Score -lt 9999) {
                 $pct = ($sc - $script:AlignRef[$key].Score) / $script:AlignRef[$key].Score * 100
                 $delta = ('{0:+0;-0;0} %' -f $pct); $deltaLvl = Get-AlLevel 'delta' $pct
             }
@@ -1545,6 +1656,7 @@ function Invoke-AlignAnalysis {
         # 12.14 rc2 : pistes sans signal trop nombreuses pour une fin de disquette non formatee (seuils NoSignalMax*, 040)
         $nsMany = [bool]($nsL.Count -gt 0 -and ($nsL.Count -gt [int]$script:NoSignalMaxTracks -or [double]$nsL.Count -gt [double]$script:NoSignalMaxShare * $tracks.Count))
         $res.NTracks = $nTracks; $res.WatchKeys = @($watch); $res.CritKeys = @($critK); $res.Bad = $nBad
+        $res.NoSigTooMany = $nsMany   # 12.14 : trop de pistes sans signal, quel que soit l etat (suffixe de la carte, 195)
         if ($crit.Count -gt 0) {
             $res.Health = 2; $res.HealthText = ((T "SUPPORT CRITIQUE  -  {0} piste(s) en erreur : {1}   ->  dump flux immédiat conseillé") -f "$($crit.Count)", "$($crit -join ', ')")
         } elseif ($watch.Count -gt 0) {
@@ -1559,10 +1671,17 @@ function Invoke-AlignAnalysis {
             # 12.14 rc2 : trop de pistes sans signal pour dire le support sain : les pistes jugees sont propres, mais
             # une tete encrassee ou en panne se lit comme une face ou une zone jamais formatee ; Res.NoSigMany pour la
             # carte (195). Avec une piste en erreur ou marginale : etat des branches precedentes, inchange
+            # 12.14 : aucune piste jugee (toutes protegees d un IPF ou sans signal) : texte sans « 0/0 pistes propres »,
+            # etat inchange
             $res.Health = 1; $res.NoSigMany = $true
-            $res.HealthText = ((T "SUPPORT À SURVEILLER  -  {0}/{1} pistes propres, mais trop de pistes sans signal pour dire le support sain : face ou zone jamais formatée, ou lecture en défaut (tête encrassée, lecteur en panne)   ->  nettoyer la tête et relire") -f "$nTracks", "$nTracks")
+            if ($nTracks -le 0) { $res.HealthText = (T "SUPPORT À SURVEILLER  -  aucune piste jugée hors des pistes protégées, et trop de pistes sans signal pour dire le support sain : face ou zone jamais formatée, ou lecture en défaut (tête encrassée, lecteur en panne)   ->  nettoyer la tête et relire") }
+            else { $res.HealthText = ((T "SUPPORT À SURVEILLER  -  {0}/{1} pistes propres, mais trop de pistes sans signal pour dire le support sain : face ou zone jamais formatée, ou lecture en défaut (tête encrassée, lecteur en panne)   ->  nettoyer la tête et relire") -f "$nTracks", "$nTracks") }
         } else {
-            $res.Health = 0; $res.HealthText = ((T "SUPPORT SAIN  -  {0}/{1} pistes propres (erreurs, trous, stabilité, jitter dans les normes)") -f "$nTracks", "$nTracks")
+            # 12.14 : aucune piste jugee (toutes protegees d un IPF, quelques pistes sans signal au plus) : texte sans
+            # « 0/0 pistes propres », etat inchange (« SUPPORT SAIN », reste F3 de la 12.13)
+            $res.Health = 0
+            if ($nTracks -le 0) { $res.HealthText = (T "SUPPORT SAIN  -  aucune piste jugée hors des pistes protégées contre la copie") }
+            else { $res.HealthText = ((T "SUPPORT SAIN  -  {0}/{1} pistes propres (erreurs, trous, stabilité, jitter dans les normes)") -f "$nTracks", "$nTracks") }
         }
         if ($protL.Count -gt 0) {
             $res.ProtKeys = @($protL)
@@ -1593,6 +1712,8 @@ function Invoke-AlignAnalysis {
         # mesure continue : a la premiere passe seulement (revue : le compte change a chaque relecture)
         if (-not $script:AlignLoop -or [int]$script:QualView.Pass -le 1) {
             if ($zo -gt 0) { Append-Log ((T "Mesure : {0} intervalle(s) hors classe du raccord d'écriture, dans la zone de ± 1 ms autour de l'index (jusqu'à {2} ms), non compté(s), sur {1} piste(s).") -f "$zo", "$zt", (Format-UiNum ($zf / 1e6) '0.00')) }
+            # 12.14 : trous du raccord d ecriture d un duplicateur, non comptes (texte courant au journal)
+            if ($jn -gt 0) { Append-Log ((T "Mesure : {0}") -f (Get-ScpIdxJoinText $jn $jt $jm $jf)) }
             if ($fb.Count -gt 0) { Append-Log ((T "Mesure : stabilité de {0} piste(s) jugée sur l'écart du nombre de flux entre les tours, faute de repère commun pour les aligner : {1}.") -f "$($fb.Count)", "$($fb -join ', ')") }
             # 12.10 (S13) : raccord d ecriture d une longue piste, protection a intervalles fixes, petit defaut fixe du
             # support ; pistes au-dela du plafond ScpStructMax par tour : tout compte, liste a part
@@ -1603,7 +1724,8 @@ function Invoke-AlignAnalysis {
             # formatee sur NoSignalMaxTracks pistes lues au plus (mesure de quelques pistes, toutes sans signal) : ligne
             # d origine, l etat « AUCUNE PISTE FORMATÉE RECONNUE » dit deja la lecture en defaut possible
             if ($nsL.Count -gt 0 -and $nsMany -and -not ($res.NoFormat -and $nsL.Count -le [int]$script:NoSignalMaxTracks)) { Append-Log ((T "Mesure : {0} piste(s) sans signal (aucune structure MFM reconnue), non jugée(s) une à une : ni pire piste, ni score moyen : {1}. Leur nombre, ou leur part des pistes lues, dépasse ce qu'explique une fin de disquette que le fabricant n'a pas formatée : face ou zone jamais formatée ou effacée, ou lecture en défaut (tête encrassée, lecteur en panne). Nettoyer la tête et relire, ou relire avec un autre lecteur, avant de conclure.") -f "$($nsL.Count)", "$(Format-TrackList $nsL)") }
-            elseif ($nsL.Count -gt 0) { Append-Log ((T "Mesure : {0} piste(s) sans signal (aucune structure MFM reconnue), non jugée(s) : ni état du support, ni pire piste, ni score moyen : {1}. Le plus souvent, une piste que le fabricant n'a jamais formatée et que le logiciel n'utilise pas ; une piste effacée ou abîmée se lit de la même façon : seul le logiciel lancé sur sa machine dit si elle lui manque.") -f "$($nsL.Count)", "$(Format-TrackList $nsL)") }
+            # 12.14 : formulation qui vaut aussi pour une disquette ecrite par l application (piste absente de l image ecrite)
+            elseif ($nsL.Count -gt 0) { Append-Log ((T "Mesure : {0} piste(s) sans signal (aucune structure MFM reconnue), non jugée(s) : ni état du support, ni pire piste, ni score moyen : {1}. Le plus souvent, une piste jamais formatée (laissée vide par le fabricant, ou absente de l'image écrite) et que le logiciel n'utilise pas ; une piste effacée ou abîmée se lit de la même façon : seul le logiciel lancé sur sa machine dit si elle lui manque.") -f "$($nsL.Count)", "$(Format-TrackList $nsL)") }
             # 12.14 rc2 : pistes a asymetrie non mesuree (Test-AsymNA) : case « Asym. » « - », rien dans leur score
             if ($naL.Count -gt 0) { Append-Log ((T "Mesure : asymétrie non mesurée sur {0} piste(s), qui portent trop peu d'intervalles de 3 ou de 4 cellules (piste de remplissage ou presque vide) ; elle ne compte pas dans leur score : {1}.") -f "$($naL.Count)", "$(Format-TrackList $naL)") }
         }

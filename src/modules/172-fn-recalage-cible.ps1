@@ -572,7 +572,8 @@ function Get-TargetWriteMix([string]$drive, $tracks) {
 function Get-TargetReadFamily($tracks) {
     # Famille d une relecture d apres la cellule mediane de ses pistes lisibles : sous 1 500 ns, haute densite ; sous
     # PrecompThresholdNs, long track ; sinon standard. Rend @{ Fam ; Cell }
-    $cs = @(foreach ($k in @($tracks.Keys)) { $m = $tracks[$k]; if ($m -and -not $m.Bad -and [double]$m.Cell -gt 0) { [double]$m.Cell } })
+    # 12.14 : sans les pistes sans signal (cle NoSignal, Get-TrackMetrics, 190) : leur cellule est celle du bruit
+    $cs = @(foreach ($k in @($tracks.Keys)) { $m = $tracks[$k]; if ($m -and -not $m.Bad -and -not $m.NoSignal -and [double]$m.Cell -gt 0) { [double]$m.Cell } })
     if ($cs.Count -eq 0) { return @{ Fam = ''; Cell = 0.0 } }
     $c = [double](Get-Median $cs)
     $f = if ($c -lt 1500) { 'hd' } elseif ($c -lt [double]$script:PrecompThresholdNs) { 'long' } else { 'std' }
@@ -666,6 +667,8 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
     # croisee employee par l ecriture (XKey, a defaut la courbe par tete puis la commune ; XDate) n est plus celle du magasin,
     # ou dont le calcul de calibration a change depuis l ecriture : le recalage appris ne vaudrait que pour l ancienne courbe
     # (Test-TargetRecalValid) et la fenetre annoncerait un effet qu il n aurait pas. $src vide : pas de ce controle
+    # 12.14 (version finale) : la mesure ne compte pas le trou du raccord d ecriture d un duplicateur pres de l index
+    # (Read-ScpFile -IdxJoin, 190 ; ScpIdxJoin*, 040) : un tel trou ne rend plus la relecture « pas SUPPORT SAIN »
     $r = @{ Ok = $false; Why = New-Object System.Collections.Generic.List[object]; Fam = ''; Cell = 0.0; Heads = @{} }
     if (-not $mem) { $r.Why.Add(@{ Code = 'nomem'; Text = ((T 'aucune écriture pour le lecteur cible {0} en mémoire') -f $drive) }); return $r }
     if ($tgt -cne $drive) { $r.Why.Add(@{ Code = 'notarget'; Text = ((T "lecteur {0} : ce n'est pas le lecteur cible de l'écriture ({1})") -f $drive, $tgt) }) }
@@ -679,8 +682,18 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
     $mxk = @{}; foreach ($pk in @($mem.Mix)) { if ($pk) { $mxk[[string]$pk] = $true } }
     $bad = @($keys | Where-Object { $m = $tracks[$_]; -not $pt.ContainsKey([string]$_) -and (-not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak) })
     if ($health -ne 0 -or $bad.Count -gt 0) {
-        $bl = if ($bad.Count -gt 0) { Format-TrackList (Sort-TrackKeys $bad) } else { '-' }
-        $r.Why.Add(@{ Code = 'health'; Text = ((T "la relecture n'est pas « SUPPORT SAIN » (piste(s) illisible(s), marginale(s), en erreur ou instable(s) : {0})") -f $bl) })
+        # 12.14 : pistes relues sans signal (cle NoSignal, Get-TrackMetrics, 190) nommees a part : ni illisibles ni en
+        # erreur au sens de l etat ; le refus ne change pas (sur une disquette ecrite pour ce lecteur, c est un defaut)
+        $nsb = @($bad | Where-Object { $m = $tracks[$_]; $m -and -not $m.Bad -and $m.NoSignal })
+        $oth = @($bad | Where-Object { $nsb -notcontains $_ })
+        $bl = if ($oth.Count -gt 0) { Format-TrackList (Sort-TrackKeys $oth) } else { '-' }
+        if ($nsb.Count -gt 0 -and $oth.Count -gt 0) {
+            $r.Why.Add(@{ Code = 'health'; Text = ((T "la relecture n'est pas « SUPPORT SAIN » (piste(s) relue(s) sans signal : {0} ; piste(s) illisible(s), marginale(s), en erreur ou instable(s) : {1})") -f (Format-TrackList (Sort-TrackKeys $nsb)), $bl) })
+        } elseif ($nsb.Count -gt 0) {
+            $r.Why.Add(@{ Code = 'health'; Text = ((T "la relecture n'est pas « SUPPORT SAIN » (piste(s) relue(s) sans signal : {0})") -f (Format-TrackList (Sort-TrackKeys $nsb))) })
+        } else {
+            $r.Why.Add(@{ Code = 'health'; Text = ((T "la relecture n'est pas « SUPPORT SAIN » (piste(s) illisible(s), marginale(s), en erreur ou instable(s) : {0})") -f $bl) })
+        }
     }
     if ($keys.Count -ne [int]$mem.Tracks) { $r.Why.Add(@{ Code = 'tracks'; Text = ((T "{0} piste(s) relue(s), l'écriture en a écrit {1} : mesurez les mêmes cylindres et les mêmes têtes") -f "$($keys.Count)", "$([int]$mem.Tracks)") }) }
     $rh = @($keys | ForEach-Object { [int](@($_ -split '\.')[1]) } | Sort-Object -Unique)

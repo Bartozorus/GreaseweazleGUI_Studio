@@ -63,6 +63,10 @@ $Wt = Get-TestRoot $Wt
 #     lecteur cible dont toutes les autres pistes sont saines (etat du support « SUPPORT SAIN … ; 1 piste(s) sans signal » :
 #     Health 0) : relecture refusee par la piste, CRITIQUE pour le recalage (172 inchange), texte du refus qui la cite ;
 #     proposition apres la mesure (Invoke-TargetRecalOffer) : aucune fenetre, rien d enregistre, raison au journal.
+#  12.14 (version finale) : R18 adapte et R18b : refus inchange, pistes relues sans signal nommees a part dans le texte
+#     (seules : « piste(s) relue(s) sans signal : 40.1 » ; avec une piste marginale : les deux listes) ; R19
+#     Get-TargetReadFamily sans les pistes sans signal (cellule mediane des seules pistes formatees ; toutes sans signal :
+#     famille vide ; metriques sans la cle : comme avant).
 # Non couvert ici : l interface affichee (fenetre de confirmation, fenetre « Lecteurs »), une ecriture et une mesure reelles ;
 # les ecritures « meme lecteur » et sans recalage sont couvertes par les empreintes de logic-cible-facteur.
 Import-TestWinForms
@@ -357,7 +361,8 @@ Chk 'R17' ($r17a -and $r17b -and $r17c) "21 pistes a asymetrie non mesuree (rapp
 # refuse, par l etat de la piste, avec ce texte : « la relecture n'est pas « SUPPORT SAIN » (piste(s) illisible(s),
 # marginale(s), en erreur ou instable(s) : 40.1) », seule raison
 $nsRv = [pscustomobject]@{ Jitter = 401.0; R3 = 1.56; R4 = 2.07; OutOfClass = 12000; Dropouts = 0; Cell = 2000.0; NFlux = 40000; Blocks = 0; Unstable = 0; MaxRun = 0; RunPos = -1 }
-$nsWhy = "la relecture n'est pas « SUPPORT SAIN » (piste(s) illisible(s), marginale(s), en erreur ou instable(s) : 40.1)"
+# 12.14 (version finale, adapte a dessein) : la piste sans signal est nommee a part (texte de la consigne)
+$nsWhy = "la relecture n'est pas « SUPPORT SAIN » (piste(s) relue(s) sans signal : 40.1)"
 $rbS = New-FkRead @{ 0 = 6.0; 1 = 4.0 } $G
 $evS0 = Get-TargetRecalReadback (New-FkMem) $rbS 0 $AT '0' '0'
 $rbS['40.1'] = Get-TrackMetrics @($nsRv, $nsRv, $nsRv)
@@ -370,6 +375,37 @@ $r18a = ($evS0.Ok -and $rbS['40.1'].NoSignal -eq $true -and [int]$rbS['40.1'].Le
 $r18b = ($oS -eq 'refused' -and $script:ConfirmN -eq 0 -and $script:TargetRecal.Count -eq 0 -and $script:Saves -eq 0 -and $lS.Contains($nsWhy) -and $lS.Contains('non proposé'))
 Reset-Fk
 Chk 'R18' ($r18a -and $r18b) "piste sans signal 40.1 dans une relecture saine (admise sans elle : $($evS0.Ok)) : refusee, raison « $(if (@($evS.Why).Count) { [string]@($evS.Why)[0].Text }) » ($r18a) ; proposition apres la mesure : $oS, $($script:ConfirmN) fenetre ($r18b)"
+# R18b (12.14, version finale) : 40.1 sans signal et 41.0 marginale (Level 1) : une seule raison « health », les deux
+# listes, dans l ordre de la consigne ; 41.0 seule marginale : texte d origine (temoin) ; 40.1 illisible (Bad) ET cle
+# NoSignal : rangee avec les illisibles (texte d origine)
+$rbS2 = New-FkRead @{ 0 = 6.0; 1 = 4.0 } $G
+$rbS2['40.1'] = Get-TrackMetrics @($nsRv, $nsRv, $nsRv); $rbS2['41.0'].Level = 1
+$evS2 = Get-TargetRecalReadback (New-FkMem) $rbS2 0 $AT '0' '0'
+$rbS3 = New-FkRead @{ 0 = 6.0; 1 = 4.0 } $G
+$rbS3['41.0'].Level = 1
+$evS3 = Get-TargetRecalReadback (New-FkMem) $rbS3 0 $AT '0' '0'
+$rbS4 = New-FkRead @{ 0 = 6.0; 1 = 4.0 } $G
+$rbS4['40.1'] = @{ Bad = $true; NoSignal = $true; Weak = $false; Level = 2; Ooc = 0.0; R3 = 1.5; R4 = 2.0; Cell = 0 }
+$evS4 = Get-TargetRecalReadback (New-FkMem) $rbS4 0 $AT '0' '0'
+$w18b = @(@($evS2.Why) | Where-Object { $_.Code -ceq 'health' })
+$r18c = (-not $evS2.Ok -and $w18b.Count -eq 1 -and [string]$w18b[0].Text -ceq "la relecture n'est pas « SUPPORT SAIN » (piste(s) relue(s) sans signal : 40.1 ; piste(s) illisible(s), marginale(s), en erreur ou instable(s) : 41.0)" -and
+         -not $evS3.Ok -and [string]@(@($evS3.Why) | Where-Object { $_.Code -ceq 'health' })[0].Text -ceq "la relecture n'est pas « SUPPORT SAIN » (piste(s) illisible(s), marginale(s), en erreur ou instable(s) : 41.0)" -and
+         -not $evS4.Ok -and [string]@(@($evS4.Why) | Where-Object { $_.Code -ceq 'health' })[0].Text -ceq "la relecture n'est pas « SUPPORT SAIN » (piste(s) illisible(s), marginale(s), en erreur ou instable(s) : 40.1)")
+$script:Lang = 'en'; $evS2e = Get-TargetRecalReadback (New-FkMem) $rbS2 0 $AT '0' '0'; $evSe = Get-TargetRecalReadback (New-FkMem) $rbS 0 $AT '0' '0'; $script:Lang = 'fr'
+$r18d = ([string]@(@($evS2e.Why) | Where-Object { $_.Code -ceq 'health' })[0].Text -ceq 'the read-back is not "MEDIA HEALTHY" (track(s) read back with no signal: 40.1; unreadable, marginal, failing or unstable track(s): 41.0)' -and
+         [string]@(@($evSe.Why) | Where-Object { $_.Code -ceq 'health' })[0].Text -ceq 'the read-back is not "MEDIA HEALTHY" (track(s) read back with no signal: 40.1)')
+Chk 'R18b' ($r18c -and $r18d) "sans signal et marginale : « $(if ($w18b.Count) { $w18b[0].Text }) » ($r18c) ; anglais ($r18d)"
+# R19 (12.14, version finale) : Get-TargetReadFamily. Seuils : sous 1 500 ns haute densite, sous PrecompThresholdNs
+# (1 950) long track, sinon standard. Trois pistes long track (1 880 ns) et quatre sans signal (2 040 ns, cellule du
+# bruit) : mediane des 3 pistes formatees 1 880 -> long (avec elles : mediane des 7 = 2 040 -> std) ; toutes sans signal :
+# famille vide, cellule 0 ; memes pistes sans la cle NoSignal : std a 2 040 (comportement d avant) ; illisible (Bad)
+# toujours ecartee
+function New-R19([double]$c, [bool]$ns, [bool]$bad = $false) { return @{ Bad = $bad; NoSignal = $ns; Cell = $c } }
+$f19a = @{ '0.0' = (New-R19 1880 $false); '0.1' = (New-R19 1880 $false); '1.0' = (New-R19 1880 $false); '1.1' = (New-R19 2040 $true); '2.0' = (New-R19 2040 $true); '2.1' = (New-R19 2040 $true); '3.0' = (New-R19 2040 $true); '3.1' = (New-R19 1400 $false $true) }
+$f19b = @{ '0.0' = (New-R19 2040 $true); '0.1' = (New-R19 2040 $true) }
+$f19c = @{}; foreach ($k in @($f19a.Keys)) { $f19c[$k] = @{ Bad = $f19a[$k].Bad; Cell = $f19a[$k].Cell } }
+$g19a = Get-TargetReadFamily $f19a; $g19b = Get-TargetReadFamily $f19b; $g19c = Get-TargetReadFamily $f19c
+Chk 'R19' ([string]$g19a.Fam -ceq 'long' -and [double]$g19a.Cell -eq 1880 -and [string]$g19b.Fam -ceq '' -and [double]$g19b.Cell -eq 0 -and [string]$g19c.Fam -ceq 'std' -and [double]$g19c.Cell -eq 2040) "famille sans les pistes sans signal : $($g19a.Fam) a $($g19a.Cell) ns (long, 1 880) ; toutes sans signal : « $($g19b.Fam) » ($($g19b.Cell)) ; sans la cle : $($g19c.Fam) a $($g19c.Cell) ns (std, 2 040)"
 
 # =====================================================================================================================
 # C : cumul dans le magasin

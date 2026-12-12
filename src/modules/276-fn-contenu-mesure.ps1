@@ -88,11 +88,16 @@ function Test-ContentMeasurable([string]$img, [string]$fmt) {
     if ([bool]$script:CalHardAuto -and $fam -eq 'long') { $hard = [int]$script:CalHardMaxNs }
     $lv = Get-ContentLevels
     $pre = Get-ContentImageSkip $img ([int[]]$bl.Cyls)
-    # 12.14 : pistes d un IPF a part des autres pistes de l image (part t >= TrackLenMinShare depuis la longueur mediane
-    # des pistes de l image, Get-TrackLenMeasureSkip, 142 ; reglage trackLenFix) : ecartees avant l ecriture des passes,
-    # raison 'longueur' (celle des pistes ecartees apres la relecture pour leur longueur) ; elles ne repondent pas comme
-    # le gros des pistes mesurees et l ecriture qui suit leur donne la precompensation de leur longueur. Une erreur ici
-    # ne prive pas de la mesure
+    # 12.14 : pistes d un IPF a part des autres pistes de l image (part t >= TrackLenMinShare depuis la longueur de
+    # reference des pistes de l image, Get-TrackLenRefBits et Get-TrackLenMeasureSkip, 142 ; reglage trackLenFix) :
+    # ecartees avant l ecriture des passes, raison 'longueur' (celle des pistes ecartees apres la relecture pour leur
+    # longueur) ; elles ne repondent pas comme le gros des pistes mesurees et l ecriture qui suit leur donne la
+    # precompensation de leur longueur. Une erreur ici ne prive pas de la mesure.
+    # 12.14 (version finale, relecture) : l echelle de la part est celle des courbes de la mesure ($cvs et la courbe de
+    # l autre famille du meme lecteur), avec lesquelles les passes sont ecrites ; une ecriture pour un lecteur cible
+    # prend celle des courbes croisees (Get-TrackLenWrite). Quelques pistes proches du seuil peuvent donc etre ecartees
+    # ici sans etre adaptees a cette ecriture : seules les pistes mesurees en changent, rien de ce qui est ecrit sur la
+    # disquette cible. Laisse ainsi a dessein (prendre l echelle croisee ferait dependre la mesure du lecteur cible)
     try {
         $tls = Get-TrackLenMeasureSkip $img $fam $cvs (Get-FamilyCurves (Get-TrackLenOther $fam) $true)
         foreach ($k in @($tls.Keys)) { $kc = [int](([string]$k -split '\.')[0]); if (-not $pre.ContainsKey([string]$k) -and @($bl.Cyls) -contains $kc) { $pre[[string]$k] = 'longueur' } }

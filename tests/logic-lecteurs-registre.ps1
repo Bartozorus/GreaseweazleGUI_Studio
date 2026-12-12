@@ -1541,6 +1541,27 @@ $lg5 = ($null -eq $script:TargetRecalLegacy)
 $script:TargetRecalLegacy = $lgKeep
 Chk 'M7' ($lgC.Ok -and $lg1 -ceq $lg0 -and $lgR.Ok -and $lg2 -ceq 'YY8>0|std_h0=1 ; YY8>0|std_h0+=2 ; 0>YY8|std_h1=3 ; A>0|std_h0=4' -and $lgSame -and -not $lgX.Ok -and $lg3 -ceq 'YY8>0|std_h0=1 ; XX7>0|std_h0=2' -and $lgT.Ok -and $lg4 -ceq 'texte' -and $lgN.Ok -and $lg5) "bloc anterieur : -Check sans effet ($($lg1 -ceq $lg0)) ; renomme : « $lg2 », meme objet ($lgSame) ; conflit refuse ($(-not $lgX.Ok)), bloc intact « $lg3 » ; bloc qui n est pas un objet « $lg4 » et bloc absent ($lg5) laisses"
 
+# M8 (12.14, version finale) : reference de la mesure de qualite dans la configuration (vraie Save-Config, bloc
+# align.reference) : scores finis seulement. Reference de quatre pistes : 0.0 a 129, 0.1 NaN, 1.0 +infini, 1.1 9999
+# (piste illisible ou sans signal, gardee : « vs ref » l ecarte) -> bloc { 0.0 : 129 ; 1.1 : 9999 } ; relue par la vraie
+# Load-Config : deux pistes, memes scores ; sans reference : bloc absent ou nul
+Reset-LnWorld 'm8-reference'
+$script:AlignRef = @{ '0.0' = @{ Score = 129 }; '0.1' = @{ Score = [double]::NaN }; '1.0' = @{ Score = [double]::PositiveInfinity }; '1.1' = @{ Score = 9999 } }
+$script:AlignRefLabel = 'lecteur ALPHA, tête 0+1, 11/12 10:00'
+$m8s = [bool](Save-Config)
+$m8j = [System.IO.File]::ReadAllText($script:ConfigFile) | ConvertFrom-Json
+$m8r = $m8j.align.reference
+$m8p = @(if ($m8r) { $m8r.PSObject.Properties | Sort-Object Name | ForEach-Object { "$($_.Name)=$([double]$_.Value)" } })
+$script:AlignRef = $null
+[void](Load-Config)
+$m8l = @(if ($script:AlignRef) { $script:AlignRef.Keys | Sort-Object | ForEach-Object { "$_=$([double]$script:AlignRef[$_].Score)" } })
+Reset-LnWorld 'm8-sans-reference'
+$script:AlignRef = $null
+$m8s0 = [bool](Save-Config)
+$m8j0 = [System.IO.File]::ReadAllText($script:ConfigFile) | ConvertFrom-Json
+Chk 'M8' ($m8s -and ($m8p -join ' ') -ceq '0.0=129 1.1=9999' -and ($m8l -join ' ') -ceq '0.0=129 1.1=9999' -and $m8s0 -and $null -eq $m8j0.align.reference) "reference avec NaN et infini : bloc ecrit « $($m8p -join ' ') » (0.0=129 1.1=9999), relu « $($m8l -join ' ') » ; sans reference : bloc $(if ($null -eq $m8j0.align.reference) { 'nul' } else { 'present' })"
+$script:AlignRef = $null; $script:AlignRefLabel = ''
+
 $nk = if ($script:Fail) { ' ; non conformes : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-lecteurs-registre : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"
 if ($script:Fail) { exit 1 }

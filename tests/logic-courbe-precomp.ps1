@@ -76,7 +76,7 @@ $code += "`r`n`r`n" + (@(@('Get-TargetRecalPlan', 'Get-TargetRecalEntry', 'Get-T
 $code += "`r`n`r`n" + [regex]::Match([System.IO.File]::ReadAllText((Join-Path $m '040-etat-formats.ps1'), [System.Text.Encoding]::UTF8), '(?m)^\$script:XferMinNs = \d+').Value
 # 12.14 : precompensation selon la longueur de chaque piste d un IPF, appelee par Start-ImageWrite (142, 274, 150),
 # chargee quand la source l a ; reglage trackLenFix absent de la table d ici : sans effet hors des cas L
-$code += "`r`n`r`n" + (@(@('Get-TrackLenOther', 'Test-TrackLenSpec', 'Get-TrackLenCurve', 'Get-TrackLenFamilyBits', 'Get-TrackLenShareRel', 'Get-TrackLenValue', 'Get-TrackLenPlan', 'Get-TrackLenAsymExcess', 'Get-TrackLenLogText', 'Get-TrackLenWrite', 'Get-IpfTrackBits', 'Get-IpfTrackInfo', 'Get-TSpecSelection', 'Test-TSpecKey', 'Get-TrackKeyOrder', 'Sort-TrackKeys', 'Format-TrackList') | Where-Object { $all.ContainsKey($_) } | ForEach-Object { $all[$_] }) -join "`r`n`r`n")
+$code += "`r`n`r`n" + (@(@('Get-TrackLenOther', 'Test-TrackLenSpec', 'Get-TrackLenCurve', 'Get-TrackLenFamilyBits', 'Get-TrackLenRefBits', 'Get-TrackLenShareRel', 'Get-TrackLenValue', 'Get-TrackLenPlan', 'Get-TrackLenAsymExcess', 'Get-TrackLenLogText', 'Get-TrackLenWrite', 'Get-IpfTrackBits', 'Get-IpfTrackInfo', 'Get-TSpecSelection', 'Test-TSpecKey', 'Get-TrackKeyOrder', 'Sort-TrackKeys', 'Format-TrackList') | Where-Object { $all.ContainsKey($_) } | ForEach-Object { $all[$_] }) -join "`r`n`r`n")
 $gen = Join-Path $here 'gen-1210-rc6fix1-d.ps1'
 [System.IO.File]::WriteAllText($gen, $code, (New-Object System.Text.UTF8Encoding($true)))
 . $gen

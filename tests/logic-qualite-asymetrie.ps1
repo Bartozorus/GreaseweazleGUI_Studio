@@ -41,7 +41,12 @@ $Wt = Get-TestRoot $Wt
 #           rangee du guide et ligne du guide ou des zones instables reservees seulement quand elles servent
 #           (Set-QualityRowsRoom reelle composee avec Set-QualityCardRoom, positions lues dans 530) ; relecture : tableau
 #           dans un onglet fictif, marge du bas retrouvee apres une hauteur ramenee a 0 (Set-QualityTableHeight) ;
-#           Y9 (relecture) colonnes des nombres a leur plus longue case (Set-AlNumColumnWidths) ;
+#           Y9 (relecture) colonnes des nombres a leur plus longue case (Set-AlNumColumnWidths) ; Y10 (12.14, version
+#           finale) rangee du guide et ligne de la reference : texte de la position entier, champ de la pause et son
+#           libelle hors de la rangee du guide, places de la vraie Set-AlTargetLayout, sans le guide case du lecteur
+#           cible entiere en francais et en anglais a 964 et 1000 px ; Y11 case du lecteur cible masquee avec le guide,
+#           etat coche garde (vraie Update-AlTargetUi) ; Y12 case du guide qui montre le champ de la pause et son
+#           libelle, controles ajoutes a la page (lecture de 530) ;
 #  Z1 a Z8  12.11 rc7 (R16) : correction par zones, jeu fictif de 160 pistes passe par la vraie Invoke-WriteCheckAnalysis.
 #           Z1 piste isolee, deux voisines, 9 cylindres : aucune zone ; 10 cylindres : une zone ; trou de pistes faibles
 #           (plus de 2 cylindres : suite coupee) ; Z2 zones, plafond, commandes de la passe 1 ; Z3 acceptation, repli,
@@ -150,6 +155,16 @@ $Wt = Get-TestRoot $Wt
 #           jugee pour le lecteur cible (Res.TargetWarn) : ligne de la carte, infobulle (Res.HealthText repris tel
 #           quel) ; NS26 part entre 0,25 et 0,3 (2 sur 7 : garde ; tue le mutant 0,25 -> 0,3 sans l egalite de NS22) ;
 #           NS27 aucune piste formatee : ligne d origine du journal jusqu a 4 pistes lues, variante au-dela ;
+#  12.14 (version finale) : NS7g « vs ref » face a une reference a 9999 (piste sans signal quand elle a ete fixee,
+#           formatee ensuite) : « - » ; NS15 adapte et NS28 aucune piste jugee hors des pistes protegees : « aucune
+#           piste jugée » au lieu de « 0/0 pistes propres », etat inchange (garde ; « SUPPORT SAIN ») ; NS20 adapte :
+#           suffixe « lecture à confirmer » de la carte sous un etat CRITIQUE ou marginal (Res.NoSigTooMany) ; ligne du
+#           journal des pistes sans signal (« jamais formatée … ou absente de l'image écrite ») : $nsKLine adaptee ; T1
+#           adapte : ligne du « - » des cases « Score » et « Asym. » dans l infobulle du tableau ;
+#  RJ1 a RJ3  12.14 (version finale) : trous du raccord d ecriture d un duplicateur ecartes a la lecture (cles Post
+#           JoinDrop, JoinMaxNs, JoinFarNs ; la regle elle-meme : logic-qualite-raccord) : vraie Invoke-AlignAnalysis, qui
+#           demande -IdxJoin a la lecture ; une ligne au journal (pistes, plus long trou, distance a l index), texte
+#           courant ; mesure continue : premiere passe seulement ; aucune ligne sans trou ecarte ;
 #  Q0 a Q7  equivalence avec la 12.10, avec -Before <racine d une copie de la source de la 12.10> (aucune dans le depot ;
 #           sans elle, une ligne « saute ») : les memes pistes factices passent par les fonctions des deux versions,
 #           chacune chargee dans sa portee. Q1 mesure, deux passes (lignes du tableau au signe pres, derniere mesure,
@@ -207,6 +222,9 @@ $kTail = "L'écart à l'attendu compte pour {0} point(s) du score moyen, au lieu
 $eTail = 'The deviation from the expected value accounts for {0} point(s) of the mean score, instead of {1} for the measured asymmetry, and does not change the track status. Expected and measured are values of drive {3}: for drive {2}, what matters is their gap, and its reading is not measured.'
 $kTgt = "Contrôle d'une écriture pour un lecteur cible avec le facteur par cylindre : la case « Asym. » garde la valeur mesurée ; sa couleur et le score jugent l'écart à l'asymétrie attendue pour le lecteur qui relit."
 $eTgt = 'Check of a write for a target drive with the per-cylinder factor: the "Asym." cell keeps the measured value; its colour and the score judge the deviation from the asymmetry expected for the drive that reads back.'
+# 12.14 (version finale) : ligne du « - » des cases « Score » et « Asym. » (Update-QualityTip), texte de la consigne
+$kDash = "« - » dans la case « Score » : piste illisible ou sans signal, sans score ; dans la case « Asym. » : de même, ou asymétrie non mesurée (trop peu d'intervalles de 3 ou de 4 cellules), qui ne compte pas dans le score."
+$eDash = '"-" in the "Score" cell: unreadable track or track with no signal, without a score; in the "Asym." cell: the same, or asymmetry not measured (too few 3- or 4-cell intervals), which does not count in the score.'
 # Cles de la correction retiree (018 jusqu a la 12.10)
 $kOld1 ="Mesure : asymétrie et score corrigés du biais de lecture du lecteur {0} sur {1} piste(s), d'après le motif de sa calibration (famille d'après la cellule mesurée)."
 $kOld2 = "corrigée du biais de lecture du lecteur sur {0} piste(s), d'après le motif de sa calibration"
@@ -229,7 +247,8 @@ $fnNew = @('Get-AsymSign', 'Format-AsymCell', 'Get-AsymSummary', 'Get-AsymSummar
            'Get-TrackAsymGain',                                        # 12.13 rc2 : gain de la piste selon son contenu
            'Set-TargetMeasureExpected', 'Get-TargetMeasureWarn',       # 12.12 rc12 : mesure jugee pour le lecteur cible
            'Get-ScoreVerdict', 'Get-ScoreWorstLabel', 'Get-ScoreCountText',   # 12.12 finale : verdict sur la pire piste
-           'Test-AsymNA')                                              # 12.14 rc2 : asymetrie non mesuree (serie NA)
+           'Test-AsymNA',
+           'Get-ScpIdxJoinText')                                       # 12.14 (version finale) : trous du raccord (serie RJ)                                              # 12.14 rc2 : asymetrie non mesuree (serie NA)
 $fnOld = @('Get-AsymRefTable', 'Get-AsymRefs', 'Set-TrackAsymRef')
 $asgCommon = @('$script:HealthErrOk', '$script:JitterStdOk', '$script:JitterStdWatch', '$script:ScpStructMax')
 # 12.11 rc7 (R16) : AsymExpGain (2) remplace par AsymExpGainFallback (1,7) ; constantes de la correction par zones
@@ -335,8 +354,9 @@ function Set-UnstableBanner([string[]]$parts) { $script:Calls.Add('Set-UnstableB
 function Start-RepPending { $script:Calls.Add('Start-RepPending') }
 function Complete-WriteCheck([switch]$GwError) { $script:Calls.Add('Complete-WriteCheck') }
 function Stop-WriteCheck([switch]$GwError) { $script:Calls.Add('Stop-WriteCheck') }
-function Read-ScpFile([string]$path, [switch]$NoIndexZone) {
-    # Lecture factice : pistes posees par le test pour ce chemin (numero gw -> tours)
+function Read-ScpFile([string]$path, [switch]$NoIndexZone, [switch]$IdxJoin) {
+    # Lecture factice : pistes posees par le test pour ce chemin (numero gw -> tours) ; 12.14 : -IdxJoin note (serie RJ)
+    $script:LastIdxJoin = [bool]$IdxJoin
     if (-not $script:FakeScp.ContainsKey($path)) { throw "lecture factice absente : $path" }
     return $script:FakeScp[$path]
 }
@@ -587,7 +607,9 @@ $tt = [string]$tip.GetToolTip($lvAl); $ttL = @($tt -split "`n")
 $script:Lang = 'en'; Update-QualityTip; $ttE = @(([string]$tip.GetToolTip($lvAl)) -split "`n"); $script:Lang = 'fr'
 # 12.11 rc4 (R10, adapte a dessein) : six lignes au lieu de cinq ; la derniere dit ce que jugent la couleur de la case et
 # le score au controle d une ecriture pour un lecteur cible ; la ligne du signe reste la cinquieme
-Chk 'T1' ($ttL.Count -eq 6 -and $ttL[4] -ceq $kSign -and $ttL[5] -ceq $kTgt -and $tt.Contains('Asymétrie : <0,02 / <0,05 / <0,10') -and $ttL[3].StartsWith('Erreurs : ') -and $ttE.Count -eq 6 -and $ttE[4] -ceq $eSign -and $ttE[5] -ceq $eTgt) "infobulle du tableau : $($ttL.Count) lignes, la cinquieme sur le signe, la derniere sur le controle d une ecriture pour un lecteur cible, en francais et en anglais"
+# 12.14 (version finale, adapte a dessein) : sept lignes ; la sixieme dit ce que veut dire « - » dans les cases « Score »
+# et « Asym. » ; la derniere reste celle du controle pour un lecteur cible
+Chk 'T1' ($ttL.Count -eq 7 -and $ttL[4] -ceq $kSign -and $ttL[5] -ceq $kDash -and $ttL[6] -ceq $kTgt -and $tt.Contains('Asymétrie : <0,02 / <0,05 / <0,10') -and $ttL[3].StartsWith('Erreurs : ') -and $ttE.Count -eq 7 -and $ttE[4] -ceq $eSign -and $ttE[5] -ceq $eDash -and $ttE[6] -ceq $eTgt) "infobulle du tableau : $($ttL.Count) lignes, la cinquieme sur le signe, la sixieme sur le « - » des cases, la derniere sur le controle d une ecriture pour un lecteur cible, en francais et en anglais"
 # Infobulle de la carte : vraie Get-QualityCardModel sur le resultat d une mesure reelle de 12 pistes positives
 Reset-State
 $script:FakeScp[$script:AlignTmp] = Get-TrackSet 12 1.511 2.025
@@ -1052,6 +1074,117 @@ if ($mF.Success -and $defsX['Set-AlNumColumnWidths'] -and $s530.Contains('$scrip
     $lvAl.Dispose(); $lvAl = $lvK9; $script:AlColMin = $null
 }
 Chk 'Y9' $y9 "colonnes des nombres a leur plus longue case, au moins les largeurs de 530 : $y9d"
+# Y10 : 12.14 (version finale, rendu hors ecran) : rangee du guide et ligne de la reference (positions lues dans 530,
+# police de la fenetre lue dans 500, cle du texte de la position lue dans 190, vraie Set-AlTargetLayout de 195 sur de vrais
+# controles jamais affiches). Texte de la position le plus long (position et meilleure position -10, score 9999), en
+# francais et en anglais : entier entre le dernier bouton du guide et x = 778, bord droit d « Exporter le tableau » dans 530
+# (page a la largeur minimale de la fenetre) ; champ de la pause hors de la rangee du guide, avec son libelle entier ;
+# places posees par Set-AlTargetLayout (attendus a la main) : bouton a x = 653 et 143 px de large (elargi par
+# Fit-ControlText) -> champ a 653 - 6 - 45 = 602, libelle a 602 - 2 - 76 = 524. Decision de l auteur du 12/12/2026 : la
+# case du lecteur cible est masquee avec le guide (Y11) ; sans le guide, son texte est entier (largeur preferee, police
+# de 500), en francais et en anglais, fenetre de 964 px (bouton a x = 653 : case de 440 a 645 au plus) et de 1000 px
+# (bouton a 653 + 36 = 689 : case jusqu a 681 au plus), taille fixe, y = 78
+# Y11 : vraie Update-AlTargetUi (195) avec la vraie Set-AlTargetLayout, Get-TargetDrive bouchon (lecteur cible « BETA »
+# ou aucun) : etats Visible/Enabled/Checked (1 = vrai) attendus a la main : lecteur cible sans guide 111 ; guide 001
+# (masquee, coche garde) ; guide quitte 111 (coche retrouve) ; sans lecteur cible, guide 001 puis sans guide 011 ;
+# decochee : guide 000, sans guide 110. La mesure en mode guide n est jamais jugee pour le lecteur cible (190, lu dans
+# la source). Y12 : lecture de 530 (AST) : la case du guide montre et masque le champ de la pause ET son libelle ; tous
+# deux, la case du lecteur cible et la case du guide sont ajoutes a la page (AddRange de $tabAl)
+$y10 = $false; $y10d = 'positions de 530, police de 500, cle de 190 ou Set-AlTargetLayout de 195 introuvables'
+$y11 = $false; $y11d = 'non joue (Y10 sans ses entrees)'
+$s190y = [System.IO.File]::ReadAllText((Join-Path $mods '190-fn-qualite-alignement.ps1'))
+$mPosY = [regex]::Match($s530, "\`$lblAlPos\.Location = '(\d+),(\d+)'; \`$lblAlPos\.AutoSize = \`$true")
+$mMinY = [regex]::Match($s530, "\`$btnAlMinus\.Location = '(\d+),(\d+)'; \`$btnAlMinus\.Size = '(\d+),(\d+)'")
+$mExpY = [regex]::Match($s530, "\`$btnAlExport\.Location = '(\d+),(\d+)'; \`$btnAlExport\.Size = '(\d+),(\d+)'")
+$mNumY = [regex]::Match($s530, "\`$numAlPause\.Location = '(\d+),(\d+)'; \`$numAlPause\.Width = (\d+)")
+$mLblY = [regex]::Match($s530, "\`$lblAlPause\.Text = \(T '([^']+)'\); \`$lblAlPause\.Location = '(\d+),(\d+)'; \`$lblAlPause\.Size = '(\d+),(\d+)'")
+$mFntY = [regex]::Match($s500, "\`$form\.Font = New-Object System\.Drawing\.Font\('([^']+)',\s*([0-9.]+)\)")
+$mKeyY = [regex]::Match($s190y, '\$lblAlPos\.Text = \(\(T "([^"]+)"\)')
+$fdT = @((Get-Ast (Join-Path $mods '195-fn-qualite-affichage.ps1')).FindAll({ param($x) $x -is $tFn -and $x.Name -eq 'Set-AlTargetLayout' }, $false))
+if ($mPosY.Success -and $mMinY.Success -and $mExpY.Success -and $mNumY.Success -and $mLblY.Success -and $mFntY.Success -and $mKeyY.Success -and $fdT.Count -eq 1) {
+    $fY = New-Object System.Drawing.Font($mFntY.Groups[1].Value, [single][double]::Parse($mFntY.Groups[2].Value, $inv))
+    $posX = [int]$mPosY.Groups[1].Value; $posY = [int]$mPosY.Groups[2].Value
+    $minR = [int]$mMinY.Groups[1].Value + [int]$mMinY.Groups[3].Value; $rowY = [int]$mMinY.Groups[2].Value
+    $expR = [int]$mExpY.Groups[1].Value + [int]$mExpY.Groups[3].Value
+    $wTxt = @(); $wLbl = @()
+    foreach ($lang in 'fr', 'en') {
+        $script:Lang = $lang
+        $wTxt += [System.Windows.Forms.TextRenderer]::MeasureText(((T $mKeyY.Groups[1].Value) -f '-10', '-10', '9999'), $fY).Width
+        $wLbl += [System.Windows.Forms.TextRenderer]::MeasureText((T $mLblY.Groups[1].Value), $fY).Width
+    }
+    $script:Lang = 'fr'
+    $a10 = ($posX -ge $minR + 4 -and $posY -ge $rowY -and @($wTxt | Where-Object { $posX + $_ -gt $expR }).Count -eq 0)
+    $b10 = ([int]$mNumY.Groups[2].Value + 25 -le $rowY -and [int]$mLblY.Groups[5].Value + [int]$mLblY.Groups[3].Value -le $rowY -and @($wLbl | Where-Object { $_ -gt [int]$mLblY.Groups[4].Value }).Count -eq 0)
+    $genT = Join-Path $here 'gen-y10.ps1'
+    $fdU = @((Get-Ast (Join-Path $mods '195-fn-qualite-affichage.ps1')).FindAll({ param($x) $x -is $tFn -and $x.Name -eq 'Update-AlTargetUi' }, $false))
+    [System.IO.File]::WriteAllText($genT, $fdT[0].Extent.Text + "`r`n" + $fdU[0].Extent.Text + "`r`n", $utf8Bom)
+    . $genT
+    $keep10 = @($chkAlTarget, $lblAlRef, $btnAlExport, $numAlPause, $lblAlPause, $chkAlGuide)
+    $btnAlExport = New-Object System.Windows.Forms.Button; $btnAlExport.SetBounds(653, 72, 143, 29)
+    $lblAlRef = New-Object System.Windows.Forms.Label; $lblAlRef.AutoSize = $false; $lblAlRef.SetBounds(10, 80, 108, 17)
+    $chkAlTarget = New-Object System.Windows.Forms.CheckBox; $chkAlTarget.Font = $fY; $chkAlTarget.AutoSize = $true
+    $numAlPause = New-Object System.Windows.Forms.NumericUpDown; $numAlPause.Width = 45
+    $lblAlPause = New-Object System.Windows.Forms.Label; $lblAlPause.AutoSize = $false; $lblAlPause.Size = New-Object System.Drawing.Size(76, 21)
+    $chkAlGuide = New-Object System.Windows.Forms.CheckBox; $chkAlGuide.Checked = $true
+    Set-AlTargetLayout
+    $g10 = "$($numAlPause.Left) $($lblAlPause.Left)"
+    # Sans le guide : texte entier de la case, francais et anglais, fenetre de 964 px puis de 1000 px
+    $chkAlGuide.Checked = $false; $full10 = @(); $c10 = ($g10 -ceq '602 524')
+    foreach ($lang in 'fr', 'en') {
+        $script:Lang = $lang; $chkAlTarget.Text = (T 'Juger pour le lecteur cible')
+        foreach ($ex in 653, 689) {
+            $btnAlExport.Left = $ex; $chkAlTarget.AutoSize = $true
+            $pref = [int]$chkAlTarget.GetPreferredSize([System.Drawing.Size]::Empty).Width
+            Set-AlTargetLayout
+            $full10 += "$lang/$(if ($ex -eq 653) { 964 } else { 1000 }) px : $($chkAlTarget.Left),$($chkAlTarget.Top),$($chkAlTarget.Width) (preferee $pref),$($chkAlTarget.Height) $($chkAlTarget.AutoSize), bord $($chkAlTarget.Right) (au plus $($ex - 8))"
+            if (-not ($chkAlTarget.Left -eq 440 -and $chkAlTarget.Top -eq 78 -and $chkAlTarget.Height -eq 20 -and $chkAlTarget.Width -eq $pref -and $pref -gt 100 -and $chkAlTarget.Right -le $ex - 8 -and -not $chkAlTarget.AutoSize)) { $c10 = $false }
+        }
+    }
+    $script:Lang = 'fr'; $btnAlExport.Left = 653
+    # Y11 : visibilite par la vraie Update-AlTargetUi (Get-TargetDrive bouchon, retire ensuite)
+    $hadTD = [bool](Get-Command Get-TargetDrive -CommandType Function -ErrorAction SilentlyContinue)
+    function Get-TargetDrive([string]$drive) { return $script:Y11Tgt }
+    function Get-Y11State { return "$([int]$chkAlTarget.Visible)$([int]$chkAlTarget.Enabled)$([int]$chkAlTarget.Checked)" }
+    $st11 = @()
+    $chkAlTarget.Checked = $true; $script:Y11Tgt = 'BETA'
+    $chkAlGuide.Checked = $false; Update-AlTargetUi; $st11 += Get-Y11State
+    $chkAlGuide.Checked = $true; Update-AlTargetUi; $st11 += Get-Y11State
+    $chkAlGuide.Checked = $false; Update-AlTargetUi; $st11 += Get-Y11State
+    $script:Y11Tgt = ''
+    $chkAlGuide.Checked = $true; Update-AlTargetUi; $st11 += Get-Y11State
+    $chkAlGuide.Checked = $false; Update-AlTargetUi; $st11 += Get-Y11State
+    $chkAlTarget.Checked = $false; $script:Y11Tgt = 'BETA'
+    $chkAlGuide.Checked = $true; Update-AlTargetUi; $st11 += Get-Y11State
+    $chkAlGuide.Checked = $false; Update-AlTargetUi; $st11 += Get-Y11State
+    if (-not $hadTD) { Remove-Item -LiteralPath function:Get-TargetDrive -Force }
+    Remove-Item -LiteralPath function:Get-Y11State -Force
+    $gj11 = $s190y.Contains('if ($chkAlTarget -and $chkAlTarget.Checked -and -not ($chkAlGuide -and $chkAlGuide.Checked)) { $tj = Get-TargetMeasurePlan $drvM $amk }')
+    $y11 = (($st11 -join ' ') -ceq '111 001 111 001 011 000 110' -and $gj11)
+    $y11d = "Visible/Enabled/Checked : $($st11 -join ' ') (111 001 111 001 011 000 110) ; mesure en mode guide non jugee pour le lecteur cible (190) : $gj11"
+    foreach ($c in @($btnAlExport, $lblAlRef, $chkAlTarget, $numAlPause, $lblAlPause, $chkAlGuide)) { $c.Dispose() }
+    $chkAlTarget, $lblAlRef, $btnAlExport, $numAlPause, $lblAlPause, $chkAlGuide = $keep10
+    Remove-Item -LiteralPath $genT -Force
+    $y10 = ($a10 -and $b10 -and $c10)
+    $y10d = "texte de la position le plus long a x = $posX (apres le bouton finissant a $minR) : $($wTxt -join ' / ') px (fr / en), bord a $expR ($a10) ; champ de la pause a y = $($mNumY.Groups[2].Value), libelle a y = $($mLblY.Groups[3].Value) (rangee du guide a y = $rowY), libelle $($wLbl -join ' / ') px dans $($mLblY.Groups[4].Value) ($b10) ; Set-AlTargetLayout, guide : champ et libelle $g10 (602 524) ; sans guide, case du lecteur cible : $($full10 -join ' ; ') ($c10)"
+}
+Chk 'Y10' $y10 "rangee du guide et ligne de la reference : $y10d"
+Chk 'Y11' $y11 "case « Juger pour le lecteur cible » masquee avec le guide : $y11d"
+# Y12 : lecture de 530 (AST) : visibilite du champ de la pause et de son libelle suivant la case du guide, controles de la page
+$a530 = Get-Ast (Join-Path $mods '530-ui-onglets-techniques.ps1')
+$tInv = [System.Management.Automation.Language.InvokeMemberExpressionAst]
+$hG12 = @($a530.FindAll({ param($x) $x -is $tInv -and $x.Expression.Extent.Text -eq '$chkAlGuide' -and $x.Member.Extent.Text -eq 'Add_CheckedChanged' }, $true))
+$vis12 = @()
+foreach ($h in $hG12) {
+    $sbx = $h.Arguments[0]
+    if (-not $sbx.Extent.Text.Contains('$v = $chkAlGuide.Checked')) { continue }
+    foreach ($as in $sbx.FindAll({ param($x) $x -is $tAsg }, $true)) { if ($as.Right.Extent.Text -eq '$v') { $vis12 += $as.Left.Extent.Text } }
+}
+$upd12 = @($hG12 | Where-Object { $_.Arguments[0].Extent.Text -match '^\{\s*Update-AlTargetUi\s*\}$' }).Count
+$add12 = @($a530.FindAll({ param($x) $x -is $tInv -and $x.Expression.Extent.Text -eq '$tabAl.Controls' -and $x.Member.Extent.Text -eq 'AddRange' }, $true))
+$var12 = @(); foreach ($ad in $add12) { foreach ($va in $ad.FindAll({ param($x) $x -is [System.Management.Automation.Language.VariableExpressionAst] }, $true)) { $var12 += $va.VariablePath.UserPath } }
+$miss12 = @('numAlPause', 'lblAlPause', 'chkAlTarget', 'chkAlGuide', 'btnAlExport', 'lblAlRef' | Where-Object { $var12 -notcontains $_ })
+$y12 = ($vis12 -contains '$numAlPause.Visible' -and $vis12 -contains '$lblAlPause.Visible' -and $upd12 -eq 1 -and $add12.Count -eq 1 -and $miss12.Count -eq 0)
+Chk 'Y12' $y12 "case du guide (530) : affichages suivant la case : $($vis12 -join ', ') (dont `$numAlPause.Visible et `$lblAlPause.Visible) ; gestionnaire Update-AlTargetUi : $upd12 (1) ; AddRange de la page : $($add12.Count) (1), controles absents : $(if ($miss12.Count) { $miss12 -join ', ' } else { 'aucun' })"
 
 # ---------------------------------------------------------------- Z : correction par zones (R16)
 "--- Z : correction par zones d une ecriture pour un lecteur cible (12.11 rc7, R16)"
@@ -2928,7 +3061,8 @@ Chk 'NA11' ($na11a -and $na11b -and $na11c) "ligne « asymetrie non mesuree » d
 $nsKSain = "SUPPORT SAIN  -  {0}/{1} pistes propres (erreurs, trous, stabilité, jitter dans les normes)"
 $nsKSuf = " ; {0} piste(s) sans signal, non jugée(s) : {1}"
 $nsKNone = "AUCUNE PISTE FORMATÉE RECONNUE  -  {0} piste(s) lue(s), toutes sans signal : disquette vierge ou effacée, ou lecture en défaut"
-$nsKLine = "Mesure : {0} piste(s) sans signal (aucune structure MFM reconnue), non jugée(s) : ni état du support, ni pire piste, ni score moyen : {1}. Le plus souvent, une piste que le fabricant n'a jamais formatée et que le logiciel n'utilise pas ; une piste effacée ou abîmée se lit de la même façon : seul le logiciel lancé sur sa machine dit si elle lui manque."
+# 12.14 (version finale) : formulation qui vaut aussi pour une disquette ecrite par l application (texte de la consigne)
+$nsKLine = "Mesure : {0} piste(s) sans signal (aucune structure MFM reconnue), non jugée(s) : ni état du support, ni pire piste, ni score moyen : {1}. Le plus souvent, une piste jamais formatée (laissée vide par le fabricant, ou absente de l'image écrite) et que le logiciel n'utilise pas ; une piste effacée ou abîmée se lit de la même façon : seul le logiciel lancé sur sa machine dit si elle lui manque."
 $nsKCard = ', {0} piste(s) sans signal non jugée(s)'
 $nsKCardNone = 'aucune piste formatée reconnue'
 $nsKTitle = 'AUCUNE PISTE FORMATÉE'
@@ -3032,6 +3166,17 @@ $script:RLog.Clear(); $script:QualView.Pass = 2
 $null = Invoke-AlignAnalysis; $nsP2 = Get-NsLineCount; $nsH2 = @($script:RLog | Where-Object { $_ -ceq "Mesure : $nsH7" }).Count; $nsR7p = $script:LastRes
 $script:AlignLoop = $false
 $ns7f = ($nsP1 -eq 1 -and $nsH1 -eq 1 -and $nsP2 -eq 0 -and $nsH2 -eq 1 -and [string]$nsR7p.HealthText -ceq $nsH7 -and $nsR7p.Avg -eq 129)
+# NS7g (12.14, version finale) : reference ou 79.1 est a 9999 (fixee quand elle etait sans signal, $nsRef de NS7e) ;
+# nouvelle mesure ou 79.1 est formatee et saine (0,036, score 129) : pas d ecart face a 9999 (« - », et non
+# (129 - 9999) / 9999 x 100 = -98,7 -> « -99 % » en vert) ; autres pistes « 0 % » ; reference moyenne 129 (9999 ecarte)
+$ns7gT = Get-TrackSet 10 1.511 2.025; $ns7gT[159] = New-Track 1.511 2.025
+Reset-State; $script:AlignRef = $nsRef; $script:FakeScp[$script:AlignTmp] = $ns7gT
+$null = Invoke-AlignAnalysis
+$nsR7g = $script:LastRes; $nsRw7g = @(Get-NsRow '79.1'); $nsOt7g = @(@($lvAl.Items) | Where-Object { [string]$_.Text -cne '79.1' } | ForEach-Object { [string]$_.SubItems[7].Text } | Sort-Object -Unique)
+$ns7g = ([int]$nsRef['79.1'].Score -eq 9999 -and $nsRw7g.Count -eq 1 -and [string]$nsRw7g[0].SubItems[1].Text -ceq 'SAIN' -and [string]$nsRw7g[0].SubItems[6].Text -ceq '129' -and
+         [string]$nsRw7g[0].SubItems[7].Text -ceq '-' -and ($nsOt7g -join ' ') -ceq '0 %' -and $nsR7g.RefAvg -eq 129 -and $nsR7g.Count -eq 11)
+$script:AlignRef = $null
+Chk 'NS7g' $ns7g "« vs ref » de 79.1, formatee, face a une reference a 9999 : « $(if ($nsRw7g.Count) { $nsRw7g[0].SubItems[7].Text }) » (« - ») ; autres « $($nsOt7g -join ' ') » ; reference moyenne $($nsR7g.RefAvg) (129)"
 Chk 'NS7' ($ns7a -and $ns7b -and $ns7c -and $ns7d -and $ns7e -and $ns7f) "vraie mesure, 10 pistes saines et 79.1 sans signal : « $(Get-Short ([string]$nsR7.HealthText) 150) », jugees $($nsR7.NTracks), score moyen $($nsR7.Avg) et pire $($nsR7.Score) (129)$(if ($nsE7) { ' ; erreur : ' + $nsE7 }) ($ns7a) ; derniere mesure 9999, ligne « SANS SIGNAL », cases « - » ($ns7b) ; journal : ligne apres l etat du support, avant le score, une fois ($ns7c) ; carte « $($nsC7.SubShort) » ($ns7d) ; vs ref : reference moyenne $($nsR7r.RefAvg) (129) et $($nsR7s.RefAvg) (126), autres « $($nsOt7r -join ' ') » ($ns7e) ; mesure continue : ligne $nsP1 puis $nsP2 fois, suffixe $nsH1 puis $nsH2 fois ($ns7f)"
 
 # NS8 : avec une piste critique (1.0 : 40 erreurs par tour, score 57 + 72 + 200 = 329) : « SUPPORT CRITIQUE » et le
@@ -3099,21 +3244,25 @@ Chk 'NS14' $ns14 "piste protegee sans signal, mesure jugee pour le lecteur cible
 # FORMATÉE » ; 0/0 piste jugee, suffixe des pistes protegees puis celui des 9 pistes sans signal ; carte : compte des
 # pistes protegees garde. 12.14 rc2 (garde) : 9 > 4 sur 10 pistes lues : etat « SUPPORT À SURVEILLER  -  0/0 pistes
 # propres, mais trop… » (Health 1, NoSigMany) au lieu de la branche « SAIN » ; carte : titre « SUPPORT À SURVEILLER »,
-# suffixe « 9 piste(s) sans signal : lecture à confirmer »
+# suffixe « 9 piste(s) sans signal : lecture à confirmer ». 12.14 (version finale, adapte a dessein) : aucune piste
+# jugee : texte « aucune piste jugée hors des pistes protégées, et trop… » au lieu de « 0/0 pistes propres, mais trop… »,
+# carte « aucune piste jugée, … » ; etat inchange
 Reset-State
 $nsT15 = @{}; foreach ($i in 0..9) { $nsT15[$i] = New-NsTrack }; $nsT15[1] = $trP[1]
 $nsE15 = ''; $nsR15 = $null
 try { $nsR15 = Invoke-PtMeasure (New-PtMem) 'A>0' 0 $nsT15 } catch { $nsE15 = "$($_.Exception.Message)" }
 $script:LastTargetWrites = $null
 $nsL15 = '0.0, 1.0, 1.1, 2.0, 2.1, 3.0, 3.1, 4.0, 4.1'
-$nsH15 = ($nsKMany -f '0', '0') + " ; 1 piste(s) protégée(s) contre la copie de l'image IPF, non jugée(s) : 0.1" + ($nsKSuf -f '9', $nsL15)
+$nsKMany0 = "SUPPORT À SURVEILLER  -  aucune piste jugée hors des pistes protégées, et trop de pistes sans signal pour dire le support sain : face ou zone jamais formatée, ou lecture en défaut (tête encrassée, lecteur en panne)   ->  nettoyer la tête et relire"
+$nsKSain0 = "SUPPORT SAIN  -  aucune piste jugée hors des pistes protégées contre la copie"
+$nsH15 = $nsKMany0 + " ; 1 piste(s) protégée(s) contre la copie de l'image IPF, non jugée(s) : 0.1" + ($nsKSuf -f '9', $nsL15)
 $ns15 = $false; $nsC15 = $null
 if ($nsR15) {
     $nsR15.At = [datetime]::new(2026, 12, 11, 11, 0, 0)
     $nsC15 = Get-QualityCardModel @{ State = 'result'; Kind = 'measure'; Reason = ''; At = $nsR15.At; Has = $true; Pass = 0; Drive = '0'; Heads = '0+1'; Revs = 3; NCyl = 5; RunText = ''; Res = $nsR15 }
     $ns15 = (-not $nsE15 -and $nsR15.Health -eq 1 -and $nsR15.NoSigMany -eq $true -and -not $nsR15.NoFormat -and [string]$nsR15.HealthText -ceq $nsH15 -and [int]$nsR15.NTracks -eq 0 -and (@($nsR15.ProtKeys) -join ',') -ceq '0.1' -and
              @($nsR15.NoSigKeys).Count -eq 9 -and (Get-QualStateTitle $nsR15) -ceq 'SUPPORT À SURVEILLER' -and [string]$nsC15.State -ceq 'SUPPORT À SURVEILLER' -and
-             [string]$nsC15.SubShort -ceq ('0/0 pistes propres, 1 piste(s) protégée(s) (IPF) non jugée(s)' + ($nsKCardMany -f '9') + ' · 11:00'))
+             [string]$nsC15.SubShort -ceq ('aucune piste jugée, 1 piste(s) protégée(s) (IPF) non jugée(s)' + ($nsKCardMany -f '9') + ' · 11:00'))
 }
 Chk 'NS15' $ns15 "toutes sans signal sauf une piste protegee : Health $(if ($nsR15) { $nsR15.Health }), « $(if ($nsR15) { Get-Short ([string]$nsR15.HealthText) 160 }) » ; carte « $(if ($nsC15) { $nsC15.SubShort }) »$(if ($nsE15) { ' ; erreur : ' + $nsE15 })"
 # NS16 : une piste illisible (0.0, jitter NaN) et deux pistes sans signal (0.1, 1.0) : la piste illisible reste en
@@ -3269,20 +3418,23 @@ Chk 'NS19' ($ok19a -and $ok19b -and $ok19c -and $ok19d -and $ok19e) "tete 1 sans
 # NS20 : garde et piste en erreur : dix pistes dont 1.0 a 40 erreurs par tour, gw 10 a 14 sans signal (5.0 a 7.0) : 5 > 4
 # sur 15 lues, mais l etat reste « SUPPORT CRITIQUE  -  1 piste(s) en erreur : 1.0 (40 err/tour) … » et le suffixe, pas
 # de NoSigMany ; journal : variante « leur nombre » seule. Garde et piste marginale (1.0 a 10 erreurs par tour,
-# niveau 1) : texte marginal d origine « 1/10 piste(s) marginale(s) : 1.0 », carte marginale d origine avec le suffixe
-# d origine « , 5 piste(s) sans signal non jugée(s) »
+# niveau 1) : texte marginal d origine « 1/10 piste(s) marginale(s) : 1.0 ». 12.14 (version finale, adapte a dessein) :
+# carte avec le suffixe « , 5 piste(s) sans signal : lecture à confirmer » (Res.NoSigTooMany), comme le journal, sous
+# l etat CRITIQUE comme sous l etat marginal (avant : suffixe neutre « non jugée(s) »)
 $l20 = '5.0, 5.1, 6.0, 6.1, 7.0'
 $t20 = Get-TrackSet 10 1.511 2.025; $t20[2] = @((New-Rev 57.0 1.511 2.025 40), (New-Rev 57.0 1.511 2.025 40), (New-Rev 57.0 1.511 2.025 40)); foreach ($i in 10..14) { $t20[$i] = New-NsTrack }
 $x20 = Invoke-NsMeasure $t20; $r20 = $x20.R
 $ok20a = (-not $x20.E -and $r20 -and [string]$r20.HealthText -ceq ("SUPPORT CRITIQUE  -  1 piste(s) en erreur : 1.0 (40 err/tour)   ->  dump flux immédiat conseillé" + ($nsKSuf -f '5', $l20)) -and $r20.Health -eq 2 -and -not $r20.NoSigMany -and
-          (Get-NsExact ($nsKLineMany -f '5', $l20)) -eq 1 -and (Get-NsLineCount) -eq 1 -and (Get-QualStateTitle $r20) -ceq 'SUPPORT CRITIQUE')
+          (Get-NsExact ($nsKLineMany -f '5', $l20)) -eq 1 -and (Get-NsLineCount) -eq 1 -and (Get-QualStateTitle $r20) -ceq 'SUPPORT CRITIQUE' -and $r20.NoSigTooMany -eq $true)
+$c20 = if ($r20) { Get-NsCard $r20 } else { $null }
+$ok20a = ($ok20a -and $c20 -and [string]$c20.State -ceq 'SUPPORT CRITIQUE' -and [string]$c20.SubShort -ceq ('1 piste(s) en erreur : 1.0' + ($nsKCardMany -f '5') + ' · 11:00'))
 $t20b = Get-TrackSet 10 1.511 2.025; $t20b[2] = @((New-Rev 57.0 1.511 2.025 10), (New-Rev 57.0 1.511 2.025 10), (New-Rev 57.0 1.511 2.025 10)); foreach ($i in 10..14) { $t20b[$i] = New-NsTrack }
 $x20b = Invoke-NsMeasure $t20b; $r20b = $x20b.R
 $c20b = if ($r20b) { Get-NsCard $r20b } else { $null }
 $ok20b = (-not $x20b.E -and $r20b -and [string]$r20b.HealthText -ceq ("SUPPORT À SURVEILLER  -  1/10 piste(s) marginale(s) : 1.0   ->  dump flux recommandé" + ($nsKSuf -f '5', $l20)) -and $r20b.Health -eq 1 -and -not $r20b.NoSigMany -and
           (@($r20b.WatchKeys) -join ',') -ceq '1.0' -and (Get-NsExact ($nsKLineMany -f '5', $l20)) -eq 1 -and (Get-NsLineCount) -eq 1 -and
-          $c20b -and [string]$c20b.State -ceq 'SUPPORT À SURVEILLER' -and [string]$c20b.SubShort -ceq ('1/10 piste(s) marginale(s) : 1.0' + ($nsKCard -f '5') + ' · 11:00'))
-Chk 'NS20' ($ok20a -and $ok20b) "garde et piste en erreur : « $(if ($r20) { Get-Short ([string]$r20.HealthText) 90 }) » ($ok20a)$(if ($x20.E) { ' ; erreur : ' + $x20.E }) ; garde et piste marginale : « $(if ($r20b) { Get-Short ([string]$r20b.HealthText) 90 }) », carte « $(if ($c20b) { $c20b.SubShort }) » ($ok20b)"
+          $c20b -and [string]$c20b.State -ceq 'SUPPORT À SURVEILLER' -and [string]$c20b.SubShort -ceq ('1/10 piste(s) marginale(s) : 1.0' + ($nsKCardMany -f '5') + ' · 11:00') -and $r20b.NoSigTooMany -eq $true)
+Chk 'NS20' ($ok20a -and $ok20b) "garde et piste en erreur : « $(if ($r20) { Get-Short ([string]$r20.HealthText) 90 }) », carte « $(if ($c20) { $c20.SubShort }) » ($ok20a)$(if ($x20.E) { ' ; erreur : ' + $x20.E }) ; garde et piste marginale : « $(if ($r20b) { Get-Short ([string]$r20b.HealthText) 90 }) », carte « $(if ($c20b) { $c20b.SubShort }) » ($ok20b)"
 
 # NS21 : une seule piste jugee (0.0, saine) et deux sans signal (0.1, 1.0) : 3 pistes lues, 2 > 0,75 : NoFormat faux
 # (une piste jugee), garde : « 1/1 pistes propres, mais … » ; carte « 1/1 pistes propres, 2 piste(s) sans signal :
@@ -3366,8 +3518,62 @@ try {
     $x27c = Invoke-NsMeasure @{ 0 = (New-NsTrack) }; $r27c = $x27c.R
     $ok27c = (-not $x27c.E -and $r27c -and $r27c.NoFormat -eq $true -and (Get-NsExact ($nsKLineMany -f '1', '0.0')) -eq 1 -and (Get-NsLineCount) -eq 1)
 } finally { $script:NoSignalMaxTracks = $sv27 }
+# NS28 (12.14, version finale) : aucune piste jugee hors des pistes protegees, sous les seuils de la garde. Dix pistes
+# (numeros gw 0 a 9 : 0.0 a 4.1), neuf protegees par l ecriture en memoire (0.0 a 4.0, pistes de $trP), 4.1 sans
+# signal : 1 > 4 faux, 1 > 0,25 x 10 = 2,5 faux : pas de garde ; 10 - 9 - 1 = 0 piste jugee : etat « SUPPORT SAIN »
+# inchange (Health 0), texte « SUPPORT SAIN  -  aucune piste jugée hors des pistes protégées contre la copie » et les
+# deux suffixes ; carte « aucune piste jugée, 9 piste(s) protégée(s) (IPF) non jugée(s), 1 piste(s) sans signal non
+# jugée(s) » ; couleur au journal : verte (« SUPPORT SAIN »), en francais puis en anglais ; cles de la table I18n
+$nsP28 = @('0.0', '0.1', '1.0', '1.1', '2.0', '2.1', '3.0', '3.1', '4.0')
+$nsT28 = @{}; foreach ($i in 0..8) { $nsT28[$i] = $trP[$i] }; $nsT28[9] = New-NsTrack
+$nsE28 = ''; $nsR28 = $null
+try { $nsR28 = Invoke-PtMeasure (New-PtMem 10 $nsP28) 'A>0' 0 $nsT28 } catch { $nsE28 = "$($_.Exception.Message)" }
+$script:LastTargetWrites = $null
+$nsH28 = $nsKSain0 + " ; 9 piste(s) protégée(s) contre la copie de l'image IPF, non jugée(s) : 0.0, 0.1, 1.0, 1.1, 2.0, 2.1, 3.0, 3.1, 4.0" + ($nsKSuf -f '1', '4.1')
+$nsC28 = if ($nsR28) { Get-NsCard $nsR28 } else { $null }
+$script:LogColors = @{ cmd = 'cmd'; dim = 'dim'; std = 'std'; ok = 'ok'; warn = 'warn'; err = 'err' }
+$nsCol28 = @()
+foreach ($nsLang in 'fr', 'en') { $script:Lang = $nsLang; $nsCol28 += [string](Get-LogColor ((T "Mesure : {0}") -f (T $nsKSain0))); $nsCol28 += [string](Get-LogColor ((T "Mesure : {0}") -f (T $nsKMany0))) }
+$script:Lang = 'fr'
+$nsE28k = @($nsKSain0, $nsKMany0, 'aucune piste jugée' | ForEach-Object { if ($script:I18n.ContainsKey($_)) { [string]$script:I18n[$_] } else { '' } })
+$ok28 = (-not $nsE28 -and $nsR28 -and $nsR28.Health -eq 0 -and -not $nsR28.NoSigMany -and -not $nsR28.NoSigTooMany -and -not $nsR28.NoFormat -and [int]$nsR28.NTracks -eq 0 -and [string]$nsR28.HealthText -ceq $nsH28 -and
+         @($nsR28.ProtKeys).Count -eq 9 -and (@($nsR28.NoSigKeys) -join ',') -ceq '4.1' -and $nsC28 -and [string]$nsC28.State -ceq 'SUPPORT SAIN' -and
+         [string]$nsC28.SubShort -ceq ('aucune piste jugée, 9 piste(s) protégée(s) (IPF) non jugée(s)' + ($nsKCard -f '1') + ' · 11:00') -and ($nsCol28 -join ' ') -ceq 'ok warn ok warn' -and
+         @($nsE28k | Where-Object { -not $_ -or $_ -match '[éèêëàâçùûôîïÉÈÊÀÇ]' }).Count -eq 0 -and $nsE28k[0].StartsWith('MEDIA HEALTHY  -  ') -and $nsE28k[1].StartsWith('MEDIA TO WATCH  -  ') -and -not ($nsE28k -join '').Contains('{'))
+Chk 'NS28' $ok28 "aucune piste jugee, neuf protegees et une sans signal : Health $(if ($nsR28) { $nsR28.Health }) (0), « $(if ($nsR28) { Get-Short ([string]$nsR28.HealthText) 120 }) » ; carte « $(if ($nsC28) { $nsC28.SubShort }) » ; couleurs $($nsCol28 -join ' ') (ok warn ok warn)$(if ($nsE28) { ' ; erreur : ' + $nsE28 })"
 Chk 'NS27' ($ok27a -and $ok27b -and $ok27c) "aucune piste formatee : 4 pistes lues, ligne d origine ($ok27a)$(if ($x27a.E) { ' ; erreur : ' + $x27a.E }) ; 5 pistes lues, variante ($ok27b)$(if ($x27b.E) { ' ; erreur : ' + $x27b.E }) ; seuil absent et 1 piste lue, variante ($ok27c)$(if ($x27c -and $x27c.E) { ' ; erreur : ' + $x27c.E })"
 $script:LastTargetWrites = $null; $script:AlignLoop = $false; $chkAlTarget.Checked = $false; $script:Lang = 'fr'
+
+# RJ1 a RJ3 (12.14, version finale) : trous du raccord d ecriture d un duplicateur ecartes a la lecture. Quatre pistes
+# factices ; Post pose a la main sur le premier tour de 0.0 (3 trous ecartes, 25,0 us, 162,4 us de l index) et de 1.1
+# (1 trou, 29,1 us, 71,2 us) : 4 trous sur 2 pistes, plus long 29,1 us, plus lointain 162 us (arrondi a l us)
+"--- RJ : trous du raccord d ecriture ecartes (12.14, version finale)"
+function New-RjTracks {
+    $t = Get-TrackSet 4 1.511 2.025
+    $t[0][0] | Add-Member -NotePropertyName Post -NotePropertyValue @{ ZoneOoc = 0; ZoneFarNs = 0; StabAl = -1; Tried = $false; JoinDrop = 3; JoinMaxNs = 25000; JoinFarNs = 162400 }
+    $t[3][0] | Add-Member -NotePropertyName Post -NotePropertyValue @{ ZoneOoc = 0; ZoneFarNs = 0; StabAl = -1; Tried = $false; JoinDrop = 1; JoinMaxNs = 29100; JoinFarNs = 71200 }
+    return $t
+}
+function Get-RjLines { return @($script:RLog | Where-Object { $_ -like '*trou(s) de signal au raccord*' -or $_ -like '*signal gap(s) at the write splice*' }) }
+$rjExp = "Mesure : 4 trou(s) de signal au raccord d'écriture près de l'index, non compté(s), sur 2 piste(s) : 0.0, 1.1. Un seul par tour, jusqu'à 29,1 µs de long et à 162 µs de l'index au plus, retrouvé à la même position aux autres tours : raccord laissé par le duplicateur d'une disquette du commerce ; un petit défaut fixe du support à cet endroit y passerait aussi."
+Reset-State; $script:LastIdxJoin = $false
+$script:FakeScp[$script:AlignTmp] = New-RjTracks
+$rjE = ''; try { $null = Invoke-AlignAnalysis } catch { $rjE = "$($_.Exception.Message)" }
+$rjIdx = [bool]$script:LastIdxJoin; $rjL = @(Get-RjLines)
+$script:LogColors = @{ cmd = 'cmd'; dim = 'dim'; std = 'std'; ok = 'ok'; warn = 'warn'; err = 'err' }
+$rjCol = if ($rjL.Count) { [string](Get-LogColor $rjL[0]) } else { '' }
+Chk 'RJ1' (-not $rjE -and $rjIdx -and $rjL.Count -eq 1 -and $rjL[0] -ceq $rjExp -and $rjCol -ceq 'std') "mesure : Read-ScpFile appele avec -IdxJoin ($rjIdx) ; $($rjL.Count) ligne (1) : « $(if ($rjL.Count) { $rjL[0] }) » ; couleur $rjCol (std)$(if ($rjE) { ' ; erreur : ' + $rjE })"
+Reset-State; $script:AlignLoop = $true; $script:QualView.Pass = 1
+$script:FakeScp[$script:AlignTmp] = New-RjTracks
+$null = Invoke-AlignAnalysis; $rjP1 = @(Get-RjLines).Count
+$script:RLog.Clear(); $script:QualView.Pass = 2
+$null = Invoke-AlignAnalysis; $rjP2 = @(Get-RjLines).Count
+$script:AlignLoop = $false
+Chk 'RJ2' ($rjP1 -eq 1 -and $rjP2 -eq 0) "mesure continue : $rjP1 ligne a la passe 1 (1), $rjP2 a la passe 2 (0)"
+Reset-State
+$script:FakeScp[$script:AlignTmp] = Get-TrackSet 4 1.511 2.025
+$null = Invoke-AlignAnalysis; $rjN = @(Get-RjLines).Count
+Chk 'RJ3' ($rjN -eq 0) "pistes sans trou ecarte (Post absent) : $rjN ligne (0)"
 
 $lvAl.Dispose(); $tip.Dispose(); $bold.Dispose()
 $nk = ''; if ($script:Fail) { $nk = ' ; non conformes : ' + (@($script:FailIds) -join ', ') }

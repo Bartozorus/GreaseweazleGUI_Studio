@@ -692,7 +692,8 @@ function Save-Config {
         compare  = @{ reference = $txtCmpRef.Text; retries = [int]$numCmpRetries.Value }
         align    = @{ head = $cmbAlHead.Text; cyls = $txtAlCyls.Text; revs = [int]$numAlRevs.Value; loop = [bool]$chkAlLoop.Checked; pause = [int]$numAlPause.Value
                       guide = [bool]$chkAlGuide.Checked
-                      reference = $(if ($script:AlignRef) { $r = @{}; foreach ($k in $script:AlignRef.Keys) { $r[$k] = [double]$script:AlignRef[$k].Score }; $r } else { $null })
+                      # 12.14 : scores finis seulement (un NaN ou un infini relu fausserait « vs ref »)
+                      reference = $(if ($script:AlignRef) { $r = @{}; foreach ($k in $script:AlignRef.Keys) { $rv = [double]$script:AlignRef[$k].Score; if (-not [double]::IsNaN($rv) -and -not [double]::IsInfinity($rv)) { $r[$k] = $rv } }; $r } else { $null })
                       referenceLabel = $script:AlignRefLabel }
         tools    = @{
             seek = [int]$numSeek.Value; eraseTracks = $txtEraseTracks.Text

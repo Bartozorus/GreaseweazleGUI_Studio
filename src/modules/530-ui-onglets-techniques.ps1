@@ -273,10 +273,19 @@ $chkAlLoop = New-Object System.Windows.Forms.CheckBox
 $chkAlLoop.Text = (T 'Continu'); $chkAlLoop.Location = '703,12'; $chkAlLoop.Width = 75
 $tip.SetToolTip($chkAlLoop, (T 'Répète la mesure en boucle (réglage mécanique). STOP pour arrêter.'))
 $numAlPause = New-Object System.Windows.Forms.NumericUpDown
-$numAlPause.Location = '703,36'; $numAlPause.Width = 45; $numAlPause.Visible = $false
+# 12.14 (version finale, rendu hors ecran) : sur la ligne de la reference, 6 px avant « Exporter le tableau », de y = 76
+# a 101 comme lui, precede de son libelle « Pause (s) : » ; sous « Continu » (703,36), il recouvrait le texte de la case
+# du guide, et au bout de la rangee du guide il coupait le texte de la position ($lblAlPos). Positions ci-dessous :
+# valeurs de depart ; la place reelle est posee par Set-AlTargetLayout (195) d apres la gauche du bouton, que
+# Fit-ControlText elargit. La case du lecteur cible, sur la meme ligne, est masquee avec le guide (Update-AlTargetUi, 195)
+$numAlPause.Location = '597,76'; $numAlPause.Width = 45; $numAlPause.Visible = $false; $numAlPause.Anchor = 'Top,Right'
 $numAlPause.Minimum = 0; $numAlPause.Maximum = 60
-# 12.11 (version finale, relecture du rendu) : champ sans libelle, affiche avec le guide : infobulle qui dit ce qu il regle
+# 12.11 (version finale, relecture du rendu) : affiche avec le guide : infobulle qui dit ce qu il regle
 $tip.SetToolTip($numAlPause, (T 'Pause entre deux mesures en continu (s).'))
+$lblAlPause = New-Object System.Windows.Forms.Label
+$lblAlPause.Name = 'lblAlPause'; $lblAlPause.Text = (T 'Pause (s) :'); $lblAlPause.Location = '519,78'; $lblAlPause.Size = '76,21'
+$lblAlPause.TextAlign = 'MiddleRight'; $lblAlPause.Anchor = 'Top,Right'; $lblAlPause.Visible = $false
+$tip.SetToolTip($lblAlPause, (T 'Pause entre deux mesures en continu (s).'))
 
 $btnAlStart = New-Object System.Windows.Forms.Button
 $btnAlStart.Text = (T 'MESURER LA DISQUETTE'); $btnAlStart.Location = '10,40'; $btnAlStart.Size = '220,40'; $btnAlStart.Font = $bold
@@ -318,12 +327,14 @@ $btnAlReset.Add_Click({
 })
 
 $chkAlGuide = New-Object System.Windows.Forms.CheckBox
-$chkAlGuide.Text = (T 'Mode réglage du lecteur (guide)'); $chkAlGuide.Location = '566,48'; $chkAlGuide.Width = 220
+# 12.14 (version finale, rendu hors ecran) : 20 px de haut, de y = 52 a 72 (« Exporter le tableau » commence a 72), sous
+# le lien « Assistant d'alignement… » (532, y = 36 a 52)
+$chkAlGuide.Text = (T 'Mode réglage du lecteur (guide)'); $chkAlGuide.Location = '566,52'; $chkAlGuide.Size = '220,20'
 $tip.SetToolTip($chkAlGuide, (T 'Affiche les boutons du guide d''alignement (positions du stepper, recommandations avancer/reculer).'))
 $chkAlGuide.Add_CheckedChanged({
     $v = $chkAlGuide.Checked
     $btnAlPos0.Visible = $v; $btnAlPlus.Visible = $v; $btnAlMinus.Visible = $v; $lblAlPos.Visible = $v; $lblAlReco.Visible = $v
-    $numAlPause.Visible = $v
+    $numAlPause.Visible = $v; $lblAlPause.Visible = $v
     Set-QualityRowsRoom                                  # 12.11 finale (affichage) : rangee du guide et ligne du guide
 })
 
@@ -333,7 +344,8 @@ $lblAlRef.Location = '10,80'; $lblAlRef.AutoSize = $true; $lblAlRef.Text = (T 'A
 # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : mesure jugee pour le lecteur cible du lecteur du bandeau (« La
 # disquette sera lue par », page « Ecrire ») : case visible seulement quand ce lecteur a un lecteur cible, inactive en
 # mode reglage du lecteur (Update-AlTargetUi, 195), sur la ligne de la reference, apres elle (Set-AlTargetLayout) ;
-# reglage alTargetJudge (040), cochee par defaut
+# reglage alTargetJudge (040), cochee par defaut. 12.14 (version finale) : masquee en mode reglage du lecteur (le champ
+# de la pause et son libelle prennent sa place), etat coche garde
 $chkAlTarget = New-Object System.Windows.Forms.CheckBox
 $chkAlTarget.Name = 'chkAlTarget'; $chkAlTarget.Text = (T 'Juger pour le lecteur cible'); $chkAlTarget.Location = '440,78'; $chkAlTarget.Size = '200,20'
 $chkAlTarget.AutoEllipsis = $true; $chkAlTarget.UseMnemonic = $false; $chkAlTarget.Visible = $false
@@ -377,6 +389,9 @@ $btnAlMinus.Text = (T "J'ai tourné -1 cran"); $btnAlMinus.Location = '347,104';
 $tip.SetToolTip($btnAlMinus, (T "À cliquer APRÈS avoir tourné le stepper d'un petit cran dans le sens '-'. Lance la mesure."))
 $btnAlMinus.Add_Click({ if ($null -eq $script:AlPos) { $script:AlPos = 0 }; $script:AlPos -= 1; $script:AlLastMove = -1; $script:AlignLoop = $false; Start-AlignCycle })
 $lblAlPos = New-Object System.Windows.Forms.Label
+# 12.14 (version finale) : taille du texte (AutoSize, comme avant), seul au bout de la rangee : le texte le plus long
+# (« Position -10  |  meilleure : -10 (score 9999) », francais et anglais) tient avant x = 778, bord droit de la page a
+# la largeur minimale de la fenetre (cas Y10 de logic-qualite-asymetrie)
 $lblAlPos.Location = '512,109'; $lblAlPos.AutoSize = $true; $lblAlPos.Text = ''; $lblAlPos.ForeColor = 'Gray'; $lblAlPos.Visible = $false
 
 # --- Carte de resultat (12.8, lot 3b, variante A : D14) : score de lecture (barres de signal, niveau, tendance) a gauche,
@@ -453,7 +468,7 @@ $lvAl.Add_KeyDown({
 })
 
 $tabAl.Controls.AddRange(@((New-Label (T 'Mesure :') '10,14'), $cmbAlPreset, (New-Label (T 'Cylindres :') '248,14'), $txtAlCyls,
-    (New-Label (T 'Têtes :') '488,14'), $cmbAlHead, (New-Label (T 'Tours :') '600,14'), $numAlRevs, $chkAlLoop, $numAlPause,
+    (New-Label (T 'Têtes :') '488,14'), $cmbAlHead, (New-Label (T 'Tours :') '600,14'), $numAlRevs, $chkAlLoop, $numAlPause, $lblAlPause,
     $btnAlStart, $btnAlRef, $btnAlReset, $chkAlGuide, $lblAlRef, $btnAlExport, $chkAlTarget,
     $btnAlPos0, $btnAlPlus, $btnAlMinus, $lblAlPos, $pnlQualCard, $lblAlReco, $lvAl))
 # 12.11 (version finale, relecture du rendu) : marge sous le tableau retablie a chaque changement de taille de l onglet

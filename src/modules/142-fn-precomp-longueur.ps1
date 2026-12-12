@@ -4,24 +4,27 @@
 # standard d une image a longues pistes (cylindre 0, piste d une protection), longue piste d une image standard. Ces
 # pistes etaient ecrites avec la precompensation de l autre longueur. Ici, chaque piste recoit la part t de l ecart entre
 # les courbes des deux familles qui correspond a sa longueur (constantes TrackLen*, 040) :
-#   t = (bits de la piste - mediane des pistes de l image) / (bits de l autre famille G - bits de la famille F), borne
-#   a [0 ; 1] ;
+#   t = (bits de la piste - longueur de reference des pistes de l image) / (bits de l autre famille G - bits de la
+#   famille F), borne a [0 ; 1] ;
 #   W'(c) = W(c) x (1 + t x (RG(c) / RF(c) - 1)), arrondi au ns ;
 # W : valeur de la tete apres toutes les autres regles (facteur de la disquette, courbe pour le lecteur cible, recalage) ;
 # RF, RG : courbes des deux familles de meme origine que la courbe ecrite et de la meme tete physique (courbes croisees
 # « source>cible » d une ecriture pour un lecteur cible, courbes du lecteur sinon).
-# La part est mesuree depuis la longueur mediane des pistes de l image, et non depuis la longueur de la courbe de sa
-# famille : W est reglee pour le gros des pistes de l image (facteur de la disquette mesure sur l image meme), une piste
-# « a part » l est par rapport a elles, et les images n ont pas exactement la longueur du motif des courbes (une piste
-# AmigaDOS d un IPF est plus longue que le motif standard de 1,3 %) : mesuree depuis le motif, la part de toutes les
-# pistes d une telle image approcherait le seuil, qui la couperait en pistes adaptees et pistes laissees sans que rien
-# les distingue. Les longueurs des deux familles ne donnent que l echelle, avec son signe : pour une image a longues
-# pistes, G - F est negatif et une piste plus COURTE que la mediane a une part positive. Une piste de l autre cote de la
-# mediane a la part 0 (rien n est extrapole) ; la mediane a la part 0 par construction : aucune garde sur la longueur
-# courante de l image.
-# Fonctions de calcul sans interface (Get-TrackLenShareRel, Get-TrackLenValue, Get-TrackLenPlan, Get-TrackLenAsymExcess,
-# Get-TrackLenLogText, Get-TrackLenMeasureSkip) ; Get-TrackLenWrite lit l onglet pour Start-ImageWrite (140). Reglage
-# trackLenFix (040, page « Parametres ») ; decoche : rien n est calcule, profils transmis identiques a ceux de la 12.13
+# La part est mesuree depuis la longueur de reference des pistes de l image (Get-TrackLenRefBits : leur mediane ; pour
+# un nombre pair de pistes, la valeur centrale HAUTE, celle qui donne la famille de l image), et non depuis la longueur
+# de la courbe de sa famille : W est reglee pour le gros des pistes de l image (facteur de la disquette mesure sur
+# l image meme), une piste « a part » l est par rapport a elles, et les images n ont pas exactement la longueur du
+# motif des courbes (une piste AmigaDOS d un IPF est plus longue que le motif standard de 1,3 %) : mesuree depuis le
+# motif, la part de toutes les pistes d une telle image approcherait le seuil, qui la couperait en pistes adaptees et
+# pistes laissees sans que rien les distingue. Les longueurs des deux familles ne donnent que l echelle, avec son
+# signe : pour une image a longues
+# pistes, G - F est negatif et une piste plus COURTE que la reference a une part positive. Une piste de l autre cote de
+# la reference a la part 0 (rien n est extrapole) ; la reference a la part 0 par construction : aucune garde sur la
+# longueur courante de l image.
+# Fonctions de calcul sans interface (Get-TrackLenRefBits, Get-TrackLenShareRel, Get-TrackLenValue, Get-TrackLenPlan,
+# Get-TrackLenAsymExcess, Get-TrackLenLogText, Get-TrackLenMeasureSkip) ; Get-TrackLenWrite lit l onglet pour
+# Start-ImageWrite (140). Reglage trackLenFix (040, page « Parametres ») ; decoche : rien n est calcule, profils
+# transmis identiques a ceux de la 12.13
 
 function Get-TrackLenOther([string]$fam) {
     # Autre famille double densite : 'long' pour 'std', 'std' pour 'long' ; '' pour toute autre famille (haute densite)
@@ -63,8 +66,24 @@ function Get-TrackLenFamilyBits([string]$fam, $curveF = $null, $curveG = $null) 
     return @{ F = $bf; G = $bg }
 }
 
+function Get-TrackLenRefBits($vals) {
+    # 12.14 (version finale) : longueur de reference des pistes d une image, depuis laquelle leur part est mesuree
+    # (Get-TrackLenShareRel) : valeur centrale des longueurs $vals triees, d indice Floor(n / 2) : la mediane pour un
+    # nombre impair, la valeur centrale HAUTE pour un nombre pair ; 0 sans longueur ($null ignores). Pour un nombre pair,
+    # c est la valeur qui donne la famille de l image (Get-IpfCellInfo, 220 : valeur centrale haute) : une image coupee
+    # en deux moities egales de longueurs differentes a sa reference dans la moitie de sa famille, et ses pistes de
+    # l autre longueur recoivent la part de leur longueur (pres de 1). Get-Median (230), utilisee jusqu a la rc2, prenait
+    # la moyenne des deux valeurs centrales, entre les deux moities : ces pistes n en recevaient que la moitie. Deux
+    # valeurs centrales egales : meme reference qu avec Get-Median ; a quelques bits l une de l autre : reference plus
+    # haute de ces quelques bits. Nombre impair : la vraie mediane, comme avec Get-Median (220 arrondit l indice n / 2 au
+    # pair : un rang plus haut quand (n - 1) / 2 est impair ; ecart de 220 laisse tel quel)
+    $s = @(@(foreach ($v in @($vals)) { if ($null -ne $v) { [double]$v } }) | Sort-Object)
+    if ($s.Count -eq 0) { return 0.0 }
+    return [double]$s[[int][math]::Floor($s.Count / 2)]
+}
+
 function Get-TrackLenShareRel([double]$bits, [double]$ref, [double]$bitsF, [double]$bitsG) {
-    # Part t d une piste de $bits bits, mesuree depuis la longueur de reference $ref (mediane des pistes de l image :
+    # Part t d une piste de $bits bits, mesuree depuis la longueur de reference $ref (Get-TrackLenRefBits de l image :
     # t = 0) a l echelle de l ecart entre les longueurs des deux familles ($bitsG - $bitsF, avec son signe : negatif pour
     # une image a longues pistes, dont une piste plus courte que la reference a une part positive), bornee a [0 ; 1] :
     # 0 pour une piste de l autre cote de la reference (rien n est extrapole), 1 au-dela d un ecart entier. 0 sans
@@ -96,11 +115,12 @@ function Get-TrackLenPlan($bits, [string]$fam, [bool]$slow, $specs, $physMap, $h
     # First (ecriture lente : tete logique -> @{ Cyl ; Old ; New } de son premier cylindre adapte ; rapide : cle 0) ;
     # Concerned (pistes ecrites de part t >= TrackLenMinShare, triees) ; Left (ecriture rapide : pistes concernees
     # laissees, les deux pistes du cylindre n ayant pas la meme part) ; BitsF ; BitsG ; MedBits }.
-    #  - Part de chaque piste (Get-TrackLenShareRel) : mesuree depuis MedBits, mediane des longueurs de TOUTES les pistes
-    #    de $bits (pistes de l image qui portent des donnees, quelles que soient les tetes et les pistes ecrites), a
-    #    l echelle de l ecart entre les longueurs des deux familles, celles des courbes de la tete 0
+    #  - Part de chaque piste (Get-TrackLenShareRel) : mesuree depuis MedBits, longueur de reference de TOUTES les pistes
+    #    de $bits (Get-TrackLenRefBits : mediane, valeur centrale haute pour un nombre pair ; pistes de l image qui
+    #    portent des donnees, quelles que soient les tetes et les pistes ecrites), a l echelle de l ecart entre les
+    #    longueurs des deux familles, celles des courbes de la tete 0
     #    (Get-TrackLenFamilyBits). Une image dont toutes les pistes s ecartent ensemble de la longueur du motif de sa
-    #    courbe n a donc aucune piste concernee, et une piste de l autre cote de la mediane non plus.
+    #    courbe n a donc aucune piste concernee, et une piste de l autre cote de la reference non plus.
     #  - 'curveF', 'curveG' : courbe de rapport de la famille absente ou sans profil lisible : rien.
     #  - Ecriture lente : chaque tete a son profil, chaque piste concernee recoit sa part. Ecriture rapide : un seul profil
     #    pour les deux tetes : un cylindre n est adapte que si ses deux pistes ecrites ont la meme part a TrackLenPairTol
@@ -114,7 +134,7 @@ function Get-TrackLenPlan($bits, [string]$fam, [bool]$slow, $specs, $physMap, $h
     if ($sel -and $null -ne $sel.Ok -and -not $sel.Ok) { return $r }
     $len = Get-TrackLenFamilyBits $fam (Get-TrackLenCurve $rf 0) (Get-TrackLenCurve $rg 0)
     $r.BitsF = [double]$len.F; $r.BitsG = [double]$len.G
-    $r.MedBits = [double](Get-Median @($bits.Values))
+    $r.MedBits = [double](Get-TrackLenRefBits @($bits.Values))
     $min = [double]$script:TrackLenMinShare
     $hs = @{}; foreach ($h in @($heads)) { if ($null -ne $h) { $hs[[int]$h] = $true } }
     $share = @{}
@@ -239,10 +259,13 @@ function Get-TrackLenLogText($plan, [bool]$slow, [string]$src, [string]$tgt) {
 
 function Get-TrackLenMeasureSkip([string]$img, [string]$fam, $curvesF, $curvesG) {
     # Mesure de la disquette sur l image (Test-ContentMeasurable, 276) : pistes de l image IPF dont la longueur donne une
-    # part t >= TrackLenMinShare depuis la longueur mediane des pistes de l image (meme regle que Get-TrackLenPlan :
-    # Get-TrackLenShareRel), qui ne repondent pas comme le gros des pistes mesurees : 'c.h' -> $true, a ecarter avant
-    # l ecriture des passes. Table vide : reglage trackLenFix decoche, autre image, famille sans autre famille, aucune
-    # piste a part
+    # part t >= TrackLenMinShare depuis la longueur de reference des pistes de l image (meme regle que Get-TrackLenPlan :
+    # Get-TrackLenRefBits, Get-TrackLenShareRel), qui ne repondent pas comme le gros des pistes mesurees : 'c.h' -> $true,
+    # a ecarter avant l ecriture des passes. Table vide : reglage trackLenFix decoche, autre image, famille sans autre
+    # famille, aucune piste a part. Echelle de la part : longueurs des courbes $curvesF, $curvesG recues, celles de la
+    # mesure (courbes du lecteur qui ecrit les passes, 276) ; une ecriture pour un lecteur cible prend celles des courbes
+    # croisees (Get-TrackLenWrite) : une piste a la limite du seuil peut etre ecartee ici sans etre adaptee a cette
+    # ecriture (ou l inverse), ce qui ne change que les pistes mesurees, rien de ce qui est ecrit
     $out = @{}
     if (-not [bool](Get-Setting 'trackLenFix')) { return $out }
     if (-not (Get-TrackLenOther $fam)) { return $out }
@@ -250,7 +273,7 @@ function Get-TrackLenMeasureSkip([string]$img, [string]$fam, $curvesF, $curvesG)
     if (-not $bits -or $bits.Count -eq 0) { return $out }
     $len = Get-TrackLenFamilyBits $fam (Get-TrackLenCurve $curvesF 0) (Get-TrackLenCurve $curvesG 0)
     $min = [double]$script:TrackLenMinShare
-    $med = [double](Get-Median @($bits.Values))
+    $med = [double](Get-TrackLenRefBits @($bits.Values))
     foreach ($k in @($bits.Keys)) { if ((Get-TrackLenShareRel ([double]$bits[$k]) $med ([double]$len.F) ([double]$len.G)) -ge $min) { $out[[string]$k] = $true } }
     return $out
 }

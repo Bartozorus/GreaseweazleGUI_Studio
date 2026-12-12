@@ -122,10 +122,13 @@ Set-AlignAssistStepView 1
 Show-AlignAssistResult $null
 
 # --- Acces depuis la page « Qualite & alignement » (530) : lien au-dessus de la case « Mode reglage du lecteur (guide) »,
-# dans la bande libre entre la rangee des champs (y = 11 a 36) et la case (y = 48) ; ajoute ici, apres les controles de la
+# dans la bande libre entre la rangee des champs (y = 11 a 36) et la case (y = 52 depuis la 12.14) ; ajoute ici, apres les controles de la
 # page (dessous dans l ordre d empilement), sans en deplacer aucun
 $lnkAlAssist = New-Object System.Windows.Forms.LinkLabel
-$lnkAlAssist.Name = 'lnkAlAssist'; $lnkAlAssist.Text = (T "Assistant d'alignement…"); $lnkAlAssist.Location = '568,35'; $lnkAlAssist.Size = '134,13'
+# 12.14 (version finale, rendu hors ecran) : 16 px de haut (13 px coupaient le bas du texte), de y = 36 a 52, case du guide
+# en dessous (y = 52, 530) ; le champ de la pause n est plus a cote (ligne de la reference, avant « Exporter le
+# tableau », 530)
+$lnkAlAssist.Name = 'lnkAlAssist'; $lnkAlAssist.Text = (T "Assistant d'alignement…"); $lnkAlAssist.Location = '568,36'; $lnkAlAssist.Size = '150,16'
 $lnkAlAssist.Font = New-Object System.Drawing.Font('Segoe UI', 8.25); $lnkAlAssist.UseMnemonic = $false
 $lnkAlAssist.LinkColor = $script:Theme.Accent; $lnkAlAssist.ActiveLinkColor = $script:Theme.Accent2
 $tip.SetToolTip($lnkAlAssist, (T "Capteur de piste 0, alignement des têtes et contrôle final, pas à pas, après un démontage du lecteur."))

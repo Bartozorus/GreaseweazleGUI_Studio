@@ -1309,7 +1309,8 @@ function Get-DriveDetailTexts($row) {
     $l = @()
     if ($row.Kind -eq 'rec') {
         $tg = [string]$dt['Target']
-        $l += $(if ($tg) { (T "Lecteur cible de ses écritures : {0} (réglé dans l'onglet Écriture).") -f (Get-DriveLabel $tg) } else { (T 'Lecteur cible de ses écritures : aucun.') })
+        # 12.14 : choix du lecteur qui lira dans la page « Lecteurs » (12.12), plus seulement dans l onglet Ecriture
+        $l += $(if ($tg) { (T 'Lecteur cible de ses écritures : {0} (réglé dans la page « Lecteurs »).') -f (Get-DriveLabel $tg) } else { (T 'Lecteur cible de ses écritures : aucun.') })
         $o.Help = (T "Renommer : tout ce qui est affiché ici suit le lecteur sous son nouveau nom.`nChanger de connexion : rien n'est modifié, le lecteur garde ses calibrations.`nSupprimer : le lecteur et tout ce qui est affiché ici sont retirés, après une copie de la configuration.")
     } else {
         if ((@($dt['Keys']).Count + @($dt['Cross']).Count) -gt 0) { $l += (T "Ces calibrations ont été faites en choisissant « {0} » dans la page « Lecteurs » : l'application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est le lecteur choisi. Si elles viennent d'un de vos lecteurs, « Donner un nom… » les range sous son nom.") -f $c }
@@ -1607,7 +1608,7 @@ function Get-DrivesDetailSamples {
     $nb = [string][char]0x00A0; $v8 = [string][char]0x2212 + '8,0'
     $rcl = ((T 'Recalage de la courbe croisée {0} → {1} ({2}) : {3} ; {4} relecture(s), dernière le {5}.') -f $w, $w, (T 'Long track 1,89 us'), (((T 'tête {0} {1} ns') -f '0', $v8).Replace(' ', $nb) + ', ' + ((T 'tête {0} {1} ns') -f '1', $v8).Replace(' ', $nb)), '99', '30/10/2026') + ' ' + (T 'Sans effet : courbe croisée recalibrée ou calcul changé depuis.')
     return @{
-        Info = @((((T "Lecteur cible de ses écritures : {0} (réglé dans l'onglet Écriture).") -f $w) + "`n" + ((T 'Aussi rangés sous ce lecteur : niveaux de la calibration rapide ({0}), mémoire par marque ({1}), facteurs mesurés ({2}).') -f '99', '99', '99') + "`n" + $rcl),
+        Info = @((((T 'Lecteur cible de ses écritures : {0} (réglé dans la page « Lecteurs »).') -f $w) + "`n" + ((T 'Aussi rangés sous ce lecteur : niveaux de la calibration rapide ({0}), mémoire par marque ({1}), facteurs mesurés ({2}).') -f '99', '99', '99') + "`n" + $rcl),
                  (((T "Ces calibrations ont été faites en choisissant « {0} » dans la page « Lecteurs » : l'application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est le lecteur choisi. Si elles viennent d'un de vos lecteurs, « Donner un nom… » les range sous son nom.") -f 'A') + "`n" + ((T 'Aussi rangés sous ce lecteur : niveaux de la calibration rapide ({0}), mémoire par marque ({1}), facteurs mesurés ({2}).') -f '99', '99', '99') + "`n" + $rcl))
         Help = @((T "Renommer : tout ce qui est affiché ici suit le lecteur sous son nouveau nom.`nChanger de connexion : rien n'est modifié, le lecteur garde ses calibrations.`nSupprimer : le lecteur et tout ce qui est affiché ici sont retirés, après une copie de la configuration."),
                  ((T "Donner un nom : ces calibrations passent sous le nom choisi ; la connexion {0} garde un lecteur sans nom, sans calibration.`nSupprimer ses calibrations : elles sont retirées, après une copie de la configuration.`nUn lecteur sans nom ne change pas de connexion : donnez-lui d'abord un nom.") -f 'A'))

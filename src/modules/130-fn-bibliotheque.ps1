@@ -310,7 +310,7 @@ function Update-Library {
     Set-LibView $script:LibView
     if (-not $root -or -not (Test-Path -LiteralPath $root)) {
         if ($root) { $lblLibCount.Text = (T 'racine introuvable') }
-        $txtLibInfo.Text = (T "Pour commencer :`r`n1. Choisissez le dossier de vos images (bouton « Dossier et options », puis le bouton au bout du champ « Dossier : »).`r`n2. Cherchez un jeu, ou parcourez la liste.`r`n3. Choisissez une disquette du jeu puis « Écriture rapide » ou « Écriture lente ».")
+        $txtLibInfo.Text = (T "Pour commencer :`r`n1. Choisissez le dossier de vos images (bouton « Dossier et options », puis le bouton au bout du champ « Dossier : »).`r`n2. Cherchez un jeu, ou parcourez la liste.`r`n3. Choisissez une disquette du jeu puis « Écrire sur disquette ».")   # 12.14 : bouton de la 12.12
         # Sans dossier regle, le bandeau « Dossier et options » s ouvre de lui-meme
         Set-LibRootShown $true
         return

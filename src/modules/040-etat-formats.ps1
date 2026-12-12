@@ -216,9 +216,11 @@ $script:PrecompHdDefault = '0=70:40=100:65=140'   # 12.7 : profil d origine haut
 $script:PrecompThresholdNs = 1950                   # cellule < seuil -> profil long track
 # 12.14 : precompensation selon la longueur de chaque piste d une image IPF (142). Une image est ecrite avec la courbe de
 # sa famille (standard ou long track, selon sa cellule mediane) ; une piste a part des autres recoit la part t de l ecart
-# entre les courbes des deux familles : t = (bits de la piste - mediane des pistes de l image) / (bits de l autre famille
-# - bits de la famille), borne a [0 ; 1] (Get-TrackLenShareRel). La part est mesuree depuis la longueur mediane des pistes
-# de l image, pour laquelle la valeur de la tete est reglee, et non depuis la longueur du motif de la courbe (une piste
+# entre les courbes des deux familles : t = (bits de la piste - reference des pistes de l image) / (bits de l autre
+# famille - bits de la famille), borne a [0 ; 1] (Get-TrackLenShareRel). La part est mesuree depuis la longueur de
+# reference des pistes de l image (Get-TrackLenRefBits : leur mediane, la valeur centrale haute pour un nombre pair de
+# pistes, celle qui donne la famille de l image ; 12.14 version finale, Get-Median jusqu a la rc2), pour laquelle la
+# valeur de la tete est reglee, et non depuis la longueur du motif de la courbe (une piste
 # AmigaDOS d un IPF est plus longue que le motif standard de 1,3 %). Les longueurs des familles ne donnent que l echelle,
 # avec son signe : champ Bits des courbes (motif de leur calibration), a defaut TrackLenStdBits et TrackLenLongBits. Sous
 # TrackLenMinShare, la piste garde la valeur de la famille de l image.
@@ -428,7 +430,8 @@ $script:AlignRefLabel = ''
 # de cette hypothese (verification du 27/10/2026) : les formats gw a petit gap apres l index (coco.* et dragon.*, synchro
 # a 1,4 ms ; ensoniq.mirage, IAM a 1,0 ms ; tsc.flex, synchro a 0,9 ms), dont le premier en-tete peut entrer dans la
 # zone relue par un autre lecteur : garde par synchro ci-dessous.
-# Les trous de signal restent comptes partout, premier intervalle compris (jamais vus au raccord).
+# Les trous de signal restent comptes partout, premier intervalle compris, sauf le trou du raccord d ecriture d un
+# duplicateur ci-dessous (12.14 : l hypothese « jamais vus au raccord » d avant etait fausse pour les originaux).
 # Garde-fous (revue du 27/10/2026), piste par piste : zone ecartee seulement si celle du tour 0 ne contient pas de donnees
 # (Test-ScpZoneData : le raccord n est pas a l index pour une image IPF dont le raccord est ailleurs, un SCP avec bloc
 # WRSP, un original non cale sur l index ou ecrit par un Amiga, un index simule) ; par tour et par bout, hors classe
@@ -443,6 +446,28 @@ $script:AlignRefLabel = ''
 $script:ScpIdxZoneNs = 1000000
 $script:ScpIdxClusterNs = 60000
 $script:ScpIdxClusterMax = 12
+# 12.14 : trou au raccord d ecriture d un duplicateur (Get-ScpIdxJoinDrop, Set-ScpTrackPost, 190), pour la mesure d une
+# disquette seulement (Read-ScpFile -IdxJoin, Invoke-AlignAnalysis : ni controle apres ecriture, ni restauration, ni
+# calibration). Releve du 12/12/2026 sur les lectures SCP gardees (6 originaux du commerce en 3 tours, une
+# lecture par un autre lecteur, controles d ecritures de l application, calibration ; 1 472 pistes) : aucun intervalle
+# de 20 us ou plus hors de la zone de l index ; dans la zone, 68 trous sur 32 pistes (67 des originaux, 1 de l autre
+# lecture), de 20,0 a 29,05 us, de -71 a +162 us de l index, jamais plus d un par tour, retrouves aux autres tours a
+# 20,1 us pres sous la forme d un intervalle de 9,23 us au moins ; un seul suffisait a mettre la piste A SURVEILLER.
+# Ecritures de l application : 9,3 a 10,6 us au raccord, jamais 20 us. Un tel trou n est pas compte s il est le seul
+# trou de la zone dans son tour, d au plus ScpIdxJoinMaxNs (plus long mesure + 10 %), retrouve dans chaque autre tour a
+# ScpIdxJoinTolNs pres sous la forme d un intervalle d au moins ScpIdxJoinMinNs (au-dessus d un 4T et de sa tolerance,
+# 8,7 us), vu dans deux tours au moins, sur une piste dont la zone est sans donnees (S11). Il peut masquer un petit defaut
+# fixe du support, seul, a cet endroit : dit au journal (pistes, plus long trou, distance a l index). Effets d une piste
+# dont c etait le seul trou : sur la mesure, plus « A SURVEILLER » (ni sur la carte ni dans l etat du support) ; la meme
+# mesure sert de relecture par le lecteur cible au recalage de la courbe croisee (Get-TargetRecalReadback, 172, qui exige
+# « SUPPORT SAIN ») : sur une disquette ecrite par l application (9,3 a 10,6 us au raccord), un trou de 20 a 32 us pres
+# de l index ainsi ecarte ne bloque plus le recalage (risque faible, accepte). Pas en restauration (Complete-RestoreRead,
+# 300, comme la rc2) : l original et sa copie sont juges par la meme regle, et le controle de la copie (170) ne
+# l applique pas ; le jugement de l original decide des pistes ignorees au controle de la copie (CritKeys) et du refus de
+# la restauration. Un tel trou y compte donc comme avant (piste « a surveiller » au bilan de l original)
+$script:ScpIdxJoinMaxNs = 32000
+$script:ScpIdxJoinTolNs = 50000
+$script:ScpIdxJoinMinNs = 9000
 # 12.12 : verification du contenu par l application (170 : Start-ContentRef, Add-ContentCheck) : flux de
 # reference de l image ecrite, produit par gw convert, compare aux relectures du controle par blocs (ScpStats.Instability
 # a deux tours, 030), dans les deux sens, hors de la zone de l index (ContentCheckZoneNs a chaque bout du tour) ; gw
