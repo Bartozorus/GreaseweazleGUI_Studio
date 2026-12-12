@@ -525,13 +525,15 @@ Chk 'D1' ($dMiss.Count -eq 0 -and $dLeft.Count -eq 0) "B1, m1, m3 : CHANGELOG : 
 if ($Wiki -and (Test-Path -LiteralPath $Wiki)) {
 function Get-WikiText([string]$n) { $p = Join-Path $Wiki $n; if (-not (Test-Path -LiteralPath $p)) { return '' }; return [System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8) }
 $wk = @{ E = (Get-WikiText 'Écriture.md'); P = (Get-WikiText 'Précompensation-et-calibration.md') }
-$wNew = @(@('E', "affiche la courbe de précompensation calibrée que l'écriture applique, pour le lecteur choisi dans « Lecteur : » : en profil « Auto », celle de la famille de l'image choisie, standard, long track ou haute densité ; avec « Standard 2 us » ou « Long track 1,89 us », celle de la famille du profil."),
+# 12.14 (version finale) : passage du wiki au vocabulaire de la 12.12 (« lecteur qui écrit » : la liste « Lecteur : » du
+# bandeau est masquee depuis la 12.12, 149) ; l ancien passage (« choisi dans « Lecteur : » ») devient un passage interdit
+$wNew = @(@('E', "affiche la courbe de précompensation calibrée que l'écriture applique, pour le lecteur qui écrit : en profil « Auto », celle de la famille de l'image choisie, standard, long track ou haute densité ; avec « Standard 2 us » ou « Long track 1,89 us », celle de la famille du profil."),
           @('E', "En profil « Manuel », il montre la courbe calibrée du lecteur pour la famille de l'image ; le champ --precomp est transmis tel quel ; pour une image FM"),
           @('E', "Il reste grisé quand l'écriture n'applique aucune courbe calibrée : case « Précompensation (--precomp) : » (« Précomp. tête 0 (--precomp) : » en écriture lente) décochée ; flux écrit tel quel, sans format : SCP, RAW… ; image FM, GCR ou à codage propre, hors profil « Manuel » ; en profil « Auto », image haute densité non calibrable (voir [Formats et limites](Formats-et-limites#détection-de-la-haute-densité)), écrite avec le profil d'origine."),
           @('P', "la courbe que l'écriture applique, de la famille de l'image choisie dans « Image : » en profil « Auto », de celle du profil avec « Standard 2 us » ou « Long track 1,89 us »."),
           @('P', "En profil « Manuel », il montre la courbe calibrée du lecteur pour la famille de l'image, le champ --precomp étant transmis tel quel ; pour une image FM, GCR, à codage propre ou haute densité non calibrable, c'est une courbe MFM du lecteur, sans objet pour cette image."),
           @('P', "Il est grisé quand l'écriture n'applique aucune courbe calibrée (case « Précompensation (--precomp) : », « Précomp. tête 0 (--precomp) : » en écriture lente, décochée ; flux écrit tel quel, sans format : SCP, RAW… ; image FM, GCR ou à codage propre, hors profil « Manuel » ; image haute densité non calibrable en profil « Auto », écrite avec le profil d'origine)"))
-$wOld = @(@('E', 'sans format (SCP, RAW...)'), @('E', "pour la famille de l'image choisie, standard, long track ou haute densité, et pour le lecteur"), @('P', 'sans format, SCP, RAW…'),
+$wOld = @(@('E', 'sans format (SCP, RAW...)'), @('E', "pour le lecteur choisi dans « Lecteur : »"), @('E', "pour la famille de l'image choisie, standard, long track ou haute densité, et pour le lecteur"), @('P', 'sans format, SCP, RAW…'),
           @('P', "« Profil précomp. : » : la courbe de la famille de l'image choisie dans « Image : »."))
 $wMiss = @($wNew | Where-Object { -not $wk[$_[0]].Contains($_[1]) } | ForEach-Object { "$($_[0]) : $(Cut $_[1] 70)" })
 $wLeft = @($wOld | Where-Object { $wk[$_[0]].Contains($_[1]) } | ForEach-Object { "$($_[0]) : $($_[1])" })
