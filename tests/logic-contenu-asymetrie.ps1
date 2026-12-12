@@ -32,6 +32,13 @@ $Wt = Get-TestRoot $Wt
 #           cellules aux deux voisins classes ; NM4 tours mixtes (un seul au gain mesure : piste mesuree), mesure sur
 #           l image (Get-ContentTrackAsym, Get-ContentAsymOfRevs : A NaN, piste ecartee de l ajustement). G4 adapte : la
 #           piste au gain structurel non mesure rendait son asymetrie brute, elle n en rend plus (regle de la rc2).
+#  NS1 a NS4  (12.14 rc2) piste « sans signal » (cle NoSignal de Get-TrackMetrics, seuils NoSignal* de 040), sur le vrai
+#           ScpStats.Analyze et la vraie analyse de stabilite (ScpStats.Instability) : NS1 bruit uniforme de 3 000 a
+#           11 000 ns (suite congruente sur entiers longs, graine differente par tour) : sans signal, avec et sans analyse
+#           de stabilite, criteres verifies sur les champs des tours ; NS2 le meme bruit relu a l identique : blocs
+#           reproductibles, piste jugee ; NS3 piste structuree haute densite (2 000, 3 000 et 4 000 ns) : beaucoup de hors
+#           classe, jitter nul, jugee ; NS4 piste MFM propre et piste MFM abimee (5 % hors classe, jitter 0,10 cellule) :
+#           jugees. Etat et score de la piste inchanges (sans signal ou non).
 # Fonctions reelles extraites par l arbre syntaxique (bloc C# ScpStats de 030 charge comme logic-qualite-hors-classe),
 # bouchons : T, Append-Log. Aucune relecture reelle, aucun gw, aucune fenetre.
 # Non couvert ici : Complete-ContentMeasure elle-meme (enchainement de la mesure, journal complet, ecriture qui suit),
@@ -85,7 +92,7 @@ $miss = @(foreach ($f in @($want.Keys)) { foreach ($n in $want[$f]) { if (-not $
 if ($miss.Count) { throw "fonctions introuvables : $($miss -join ', ')" }
 foreach ($m in '000-entete.ps1', '040-etat-formats.ps1') {
     foreach ($st in (Get-AsAst (Join-Path $mods $m)).EndBlock.Statements) {
-        if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and $st.Left.Extent.Text -match '^\$script:(ContentAsym\w+|ContentHeadRatio\w+|ContentZoneSeMax|ContentFMax|ScoreAsymK|ContentCalc|CalibCalc|AsymExpGainFallback|AsymGainRef|AsymGainRelMin)$') { [void]$sb.AppendLine($st.Extent.Text) }   # 12.13 rc2 : les trois dernieres
+        if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and $st.Left.Extent.Text -match '^\$script:(ContentAsym\w+|ContentHeadRatio\w+|ContentZoneSeMax|ContentFMax|ScoreAsymK|ContentCalc|CalibCalc|AsymExpGainFallback|AsymGainRef|AsymGainRelMin|NoSignal\w+)$') { [void]$sb.AppendLine($st.Extent.Text) }   # 12.13 rc2 : les trois dernieres ; 12.14 rc2 : seuils NoSignal* (cas NS)
     }
 }
 $gen = Join-Path $here 'gen-as-fonctions.ps1'
@@ -517,6 +524,82 @@ $nmC4o = Get-ContentAsymOfRevs @($nmR2, $nmR2); $nmC4m = Get-ContentTrackAsym @(
 $nmC4one = Get-ContentTrackAsym @(@{ Flux = (New-NmFlux 50000 ([int[]]@(6550))); DurNs = 200000000.0 })
 $nm4b = ([double]::IsNaN([double]$nmC4.A) -and (Test-NmNear $nmC4.Cell 1990) -and [double]::IsNaN([double]$nmC4o.A) -and [double]::IsNaN([double]$nmC4one.A) -and (Test-NmNear $nmC4m.A 0.07503 0.0001))
 Chk 'NM4' ($nm4a -and $nm4b) "tour au gain mesure et tour sans (rapports $($nmR4.R3) et $($nmR4.R4)) : mesuree, asymetrie $([math]::Round([double]$nmM4.Asym, 4)), score $($nmM4.Score) (175) ; deux tours sans : AsymNA $($nmM4b.AsymNA), score $($nmM4b.Score) (35) ($nm4a) ; mesure sur l image : A $($nmC4.A), $($nmC4o.A) et $($nmC4one.A) pour les pistes non mesurees (NaN), $([math]::Round([double]$nmC4m.A, 5)) pour la piste mesuree (0,07503) ($nm4b)"
+
+'--- NS : piste sans signal sur le vrai ScpStats.Analyze (12.14 rc2)'
+# Flux fictifs, vrai ScpStats.Analyze, vraie ScpStats.Instability (premier tour : blocs de 32 intervalles absents d au
+# moins deux autres tours, poses sur le premier tour comme le fait AnalyzeFile, 030). Attendus calcules a la main.
+# Bruit uniforme de 3 000 a 11 000 ns, cellule ~2 000 ns (mediane des intervalles de 3 000 a 5 000 ns) : de 1,5 a 5,5
+# cellules ; fenetre de classe de ± 0,35 cellule autour de 2, 3, 4 et 5 (5 : marqueur tolere) : 4 x 0,7 = 2,8 cellules
+# classees sur 4, part hors classe 1,2 / 4 = 0,30 ; intervalles de 2 cellules uniformes sur 3 300 a 4 700 ns : jitter
+# 1 400 / racine(12) = 404,1 ns, 0,202 cellule. Tirage : x <- (48 271 x + 11) mod 2 147 483 647 sur entiers longs
+# (multiplication, addition, modulo), intervalle 3 000 + (x mod 8 001). 20 000 intervalles par tour : 625 blocs, dont
+# 623 jugeables (premier et dernier ignores). Cellule : mediane d environ 5 000 intervalles tires, a 2,5 % pres (50 ns).
+# Variables prefixees ns
+function New-NsNoise([long]$seed, [int]$n) {
+    $f = New-Object int[] $n; $x = [long]$seed
+    for ($i = 0; $i -lt $n; $i++) { $x = ($x * 48271 + 11) % 2147483647; $f[$i] = [int](3000 + ($x % 8001)) }
+    return ,$f
+}
+function Get-NsRevs([object[]]$fluxes, [switch]$Stab) {
+    # Tours analyses ; -Stab : analyse de stabilite posee sur le premier tour (AnalyzeFile, 030)
+    $revs = @(foreach ($f in $fluxes) { [ScpStats]::Analyze([int[]]$f, 200000000.0) })
+    if ($Stab) {
+        $l = New-Object 'System.Collections.Generic.List[int[]]'
+        foreach ($f in $fluxes) { $l.Add([int[]]$f) }
+        $ins = [ScpStats]::Instability($l, [double]$revs[0].Cell)
+        $revs[0].Blocks = $ins[0]; $revs[0].Unstable = $ins[1]; $revs[0].MaxRun = $ins[2]; $revs[0].RunPos = $ins[3]
+    }
+    return ,$revs
+}
+function Test-NsCrit($revs) {
+    # Calcul independant des trois criteres sur les champs des tours : @{ Ooc ; Jit ; Stab } (vrai ou faux)
+    $o = $true; $j = $true
+    foreach ($r in $revs) { if (-not ([double]$r.OutOfClass / [double]$r.NFlux -ge 0.20)) { $o = $false }; if (-not ([double]$r.Jitter / [double]$r.Cell -ge 0.15)) { $j = $false } }
+    $s = ([int]$revs[0].Blocks -eq 0 -or [double]$revs[0].Unstable / [double]$revs[0].Blocks -ge 0.5)
+    return @{ Ooc = $o; Jit = $j; Stab = $s }
+}
+$nsC = ([double]$script:NoSignalOocShare -eq 0.20 -and [double]$script:NoSignalJitterCell -eq 0.15 -and [double]$script:NoSignalUnstableShare -eq 0.5)
+# NS1 : trois tours de bruit, graines 101, 202 et 303
+$nsF1 = @((New-NsNoise 101 20000), (New-NsNoise 202 20000), (New-NsNoise 303 20000))
+$nsR1 = Get-NsRevs $nsF1 -Stab; $nsR1b = Get-NsRevs $nsF1
+$nsM1 = Get-TrackMetrics $nsR1; $nsM1b = Get-TrackMetrics $nsR1b
+$nsK1 = Test-NsCrit $nsR1
+$nsSh1 = @($nsR1 | ForEach-Object { [double]$_.OutOfClass / [double]$_.NFlux }); $nsJc1 = @($nsR1 | ForEach-Object { [double]$_.Jitter / [double]$_.Cell })
+$ns1a = ($nsC -and @($nsR1 | Where-Object { [int]$_.NFlux -ne 20000 -or [math]::Abs([double]$_.Cell - 2000) -gt 50 }).Count -eq 0 -and @($nsSh1 | Where-Object { $_ -lt 0.27 -or $_ -gt 0.33 }).Count -eq 0 -and
+         @($nsJc1 | Where-Object { $_ -lt 0.19 -or $_ -gt 0.215 }).Count -eq 0 -and [int]$nsR1[0].Blocks -eq 625 -and [int]$nsR1[0].Unstable -eq 623 -and $nsK1.Ooc -and $nsK1.Jit -and $nsK1.Stab)
+$ns1b = (-not $nsM1.Bad -and $nsM1.NoSignal -eq $true -and $nsM1.AsymNA -eq $false -and [int]$nsM1.Level -eq 2 -and [int]$nsM1.Blocks -eq 625 -and $nsM1b.NoSignal -eq $true -and [int]$nsM1b.Blocks -eq 0 -and [int]$nsM1b.Score -eq [int]$nsM1.Score)
+Chk 'NS1' ($ns1a -and $ns1b) "bruit de 3 000 a 11 000 ns, trois graines : part hors classe $(($nsSh1 | ForEach-Object { $_.ToString('0.000') }) -join ' / ') (0,30), jitter / cellule $(($nsJc1 | ForEach-Object { $_.ToString('0.000') }) -join ' / ') (0,202), blocs $($nsR1[0].Unstable) instables sur $($nsR1[0].Blocks) (623 sur 625), cellules $(($nsR1 | ForEach-Object { ([double]$_.Cell).ToString('0.0') }) -join ' / ') ns, $(($nsR1 | ForEach-Object { $_.NFlux }) -join ' / ') intervalles ; seuils de 040 $nsC ($ns1a) ; sans signal $($nsM1.NoSignal), asymetrie non mesuree $($nsM1.AsymNA), etat $($nsM1.Level) (CRITIQUE, inchange) ; sans analyse de stabilite : $($nsM1b.NoSignal) ($ns1b)"
+# NS2 : le meme bruit (graine 101) relu a l identique sur trois tours : blocs retrouves a leur place, aucun instable ;
+# part hors classe et jitter au-dessus des seuils, mais la piste se relit pareil : jugee (et CRITIQUE). Sans analyse de
+# stabilite (moins de 3 tours, ou piste hors double densite) : les deux premiers criteres seuls, sans signal
+$nsF2 = @($nsF1[0], $nsF1[0], $nsF1[0])
+$nsR2 = Get-NsRevs $nsF2 -Stab; $nsM2 = Get-TrackMetrics $nsR2; $nsK2 = Test-NsCrit $nsR2
+$nsM2b = Get-TrackMetrics (Get-NsRevs $nsF2)
+$ns2 = ([int]$nsR2[0].Blocks -eq 625 -and [int]$nsR2[0].Unstable -eq 0 -and $nsK2.Ooc -and $nsK2.Jit -and -not $nsK2.Stab -and $nsM2.NoSignal -eq $false -and [int]$nsM2.Level -eq 2 -and $nsM2b.NoSignal -eq $true)
+Chk 'NS2' $ns2 "bruit relu a l identique : $($nsR2[0].Unstable) bloc instable sur $($nsR2[0].Blocks) (0), hors classe et jitter au-dessus des seuils : sans signal $($nsM2.NoSignal) (faux), etat $($nsM2.Level) (CRITIQUE) ; sans analyse de stabilite : $($nsM2b.NoSignal) (vrai)"
+# NS3 : piste structuree haute densite, 2 000, 3 000 et 4 000 ns en alternance (21 000 intervalles, 7 000 de chaque) :
+# cellule 2 000 ns (seuls les 4 000 ns sont entre 3 000 et 5 000 ns), 2 000 ns (1 cellule) et 3 000 ns (1,5 cellule) hors
+# classe : part 14 000 / 21 000 = 2/3 ; intervalles de 2 cellules tous de 4 000 ns : jitter 0. Jugee (CRITIQUE)
+$nsF3 = New-Object int[] 21000; for ($i = 0; $i -lt 21000; $i++) { $nsF3[$i] = @(2000, 3000, 4000)[$i % 3] }
+$nsR3 = Get-NsRevs @($nsF3, $nsF3, $nsF3) -Stab; $nsM3 = Get-TrackMetrics $nsR3; $nsK3 = Test-NsCrit $nsR3
+$ns3 = ([int]$nsR3[0].OutOfClass -eq 14000 -and [double]$nsR3[0].Jitter -eq 0 -and [double]$nsR3[0].Cell -eq 2000 -and $nsK3.Ooc -and -not $nsK3.Jit -and $nsM3.NoSignal -eq $false -and [int]$nsM3.Level -eq 2)
+Chk 'NS3' $ns3 "haute densite structuree : $($nsR3[0].OutOfClass) hors classe sur $($nsR3[0].NFlux) (14 000, 2/3), jitter $($nsR3[0].Jitter) ns (0) : sans signal $($nsM3.NoSignal) (faux), etat $($nsM3.Level)"
+# NS4 : piste MFM propre (4 000, 6 000, 4 000, 8 000 ns en boucle : aucun hors classe, jitter 0) ; piste MFM abimee de
+# 20 000 intervalles : un sur vingt de 5 000 ns (2,5 cellules, hors classe : 1 000, part 0,05), six de 6 000 ou 8 000
+# ns, treize de 2 cellules a 3 755, 4 000 et 4 245 ns en boucle (4 334, 4 333 et 4 333 : mediane 4 000 ns, cellule
+# 2 000 ns ; jitter 245 x racine(2/3) = 200,0 ns, 0,100 cellule). Jugees ; l abimee est CRITIQUE (1 000 erreurs par tour)
+$nsF4 = New-Object int[] 20000; for ($i = 0; $i -lt 20000; $i++) { $nsF4[$i] = @(4000, 6000, 4000, 8000)[$i % 4] }
+$nsF5 = New-Object int[] 20000; $nsK = 0
+for ($i = 0; $i -lt 20000; $i++) {
+    $j = $i % 20
+    if ($j -eq 19) { $nsF5[$i] = 5000 } elseif ($j % 3 -eq 2) { $nsF5[$i] = @(6000, 8000)[[int][math]::Floor($i / 20) % 2] } else { $nsF5[$i] = @(3755, 4000, 4245)[$nsK % 3]; $nsK++ }
+}
+$nsR4 = Get-NsRevs @($nsF4, $nsF4, $nsF4) -Stab; $nsM4 = Get-TrackMetrics $nsR4
+$nsR5 = Get-NsRevs @($nsF5, $nsF5, $nsF5) -Stab; $nsM5 = Get-TrackMetrics $nsR5; $nsK5 = Test-NsCrit $nsR5
+$nsJ5 = 245.0 * [math]::Sqrt(2.0 / 3.0)
+$ns4 = ([int]$nsR4[0].OutOfClass -eq 0 -and [double]$nsR4[0].Jitter -eq 0 -and $nsM4.NoSignal -eq $false -and [int]$nsM4.Level -eq 0 -and
+        $nsK -eq 13000 -and [int]$nsR5[0].OutOfClass -eq 1000 -and [double]$nsR5[0].Cell -eq 2000 -and [math]::Abs([double]$nsR5[0].Jitter - $nsJ5) -lt 0.1 -and -not $nsK5.Ooc -and -not $nsK5.Jit -and $nsM5.NoSignal -eq $false -and [int]$nsM5.Level -eq 2)
+Chk 'NS4' $ns4 "MFM propre : $($nsR4[0].OutOfClass) hors classe, jitter $($nsR4[0].Jitter), sans signal $($nsM4.NoSignal), etat $($nsM4.Level) (SAIN) ; MFM abimee : $($nsR5[0].OutOfClass) hors classe sur 20 000 (0,05), jitter $([math]::Round([double]$nsR5[0].Jitter, 2)) ns ($([math]::Round($nsJ5, 2)), $([math]::Round([double]$nsR5[0].Jitter / [double]$nsR5[0].Cell, 3)) cellule), sans signal $($nsM5.NoSignal) (faux), etat $($nsM5.Level) (CRITIQUE)"
 
 '--- Z : optimums par zone du journal (12.13)'
 $nanZ = [double]::NaN

@@ -250,6 +250,27 @@ $script:HealthErrOk = 2
 # cellules) ne recoit rien de ScoreAsymK, et AsymSignPct se compte sur les seules pistes dont l asymetrie est mesuree
 $script:ScoreAsymK = 2000
 $script:AsymSignPct = 80
+# 12.14 rc2 : piste « sans signal » (Get-TrackMetrics, cle NoSignal, 190) : aucune structure MFM reconnue. A la mesure
+# d une disquette, la piste n est pas jugee (Invoke-AlignAnalysis) ; le controle d une ecriture ne lit pas cette cle. A
+# chaque tour : part des intervalles hors classe d au moins NoSignalOocShare, et jitter des intervalles de 2 cellules
+# d au moins NoSignalJitterCell x cellule ; avec l analyse de stabilite (blocs du premier tour) : au moins
+# NoSignalUnstableShare des blocs absents des autres tours. Releve qui fonde ces seuils : 2 105 pistes formatees
+# (originaux du commerce, copies, calibrations) : part hors classe au plus 0,003, jitter au plus 0,068 cellule, blocs
+# non reproductibles au plus 2,3 % ; deux pistes sans signal : 0,58 et 0,38 de hors classe, 0,187 et 0,197 cellule,
+# 98 % des blocs. Bruit uniforme, en theorie : au moins 0,30 de hors classe (fenetre de classe de 0,35 cellule de part
+# et d autre) et 0,7 / racine de 12 = 0,202 cellule. Une piste structuree d une autre densite compte beaucoup de hors
+# classe mais son jitter reste faible et elle se relit pareil d un tour a l autre : elle reste jugee
+$script:NoSignalOocShare = 0.20
+$script:NoSignalJitterCell = 0.15
+$script:NoSignalUnstableShare = 0.5
+# 12.14 rc2 : garde de l etat du support (Invoke-AlignAnalysis, 190) : quelques pistes sans signal (fin de disquette que
+# le fabricant n a pas formatee) ne changent pas l etat ; au-dela de NoSignalMaxTracks pistes, ou de la part
+# NoSignalMaxShare des pistes lues (mesure de quelques pistes), l etat n est plus « SAIN » mais « A SURVEILLER » : une
+# tete encrassee ou en panne lit aussi du bruit, sur toute une face ou a partir d un cylindre. Valeurs de prudence,
+# sans releve : aucune capture d une lecture en defaut. Seuils absents (fonction chargee sans 040) : toute piste sans
+# signal compte comme « trop »
+$script:NoSignalMaxTracks = 4
+$script:NoSignalMaxShare = 0.25
 # 12.11 rc4 (R10) : asymetrie attendue d une disquette ecrite pour un lecteur cible avec le facteur par cylindre et relue
 # par le lecteur qui l a ecrite (controle apres ecriture). La piste porte e ns de precompensation de plus (ou de moins)
 # que ce lecteur n en aurait ecrit pour lui-meme sur cette disquette (courbe ecrite - D, Get-TargetTransferSpec, 140) :

@@ -316,6 +316,7 @@ function Get-QualStateTitle($r) {
         if ([int]$r.Count -gt 0) { if ([int]$r.Health -ge 2) { return (T 'COPIE À REFAIRE') } else { return (T 'COPIE À VÉRIFIER') } }
         return (T 'Aucune piste analysable')
     }
+    if ($r.NoFormat) { return (T 'AUCUNE PISTE FORMATÉE') }   # 12.14 rc2 : mesure dont toutes les pistes sont sans signal (190)
     switch ([int]$r.Health) { 0 { return (T 'SUPPORT SAIN') } 1 { return (T 'SUPPORT À SURVEILLER') } default { return (T 'SUPPORT CRITIQUE') } }
 }
 
@@ -398,12 +399,17 @@ function Get-QualityCardModel($v) {
             $keys = if ($hl -eq 2) { @($r.CritKeys) } elseif ($hl -eq 1) { @($r.WatchKeys) } else { @() }
             $part = switch ($hl) {
                 0 { (T '{0}/{1} pistes propres') -f "$($r.NTracks)", "$($r.NTracks)" }
-                1 { (T '{0}/{1} piste(s) marginale(s) : {2}') -f "$($keys.Count)", "$($r.NTracks)", "$($keys -join ', ')" }
+                1 { if ($r.NoSigMany) { (T '{0}/{1} pistes propres') -f "$($r.NTracks)", "$($r.NTracks)" } else { (T '{0}/{1} piste(s) marginale(s) : {2}') -f "$($keys.Count)", "$($r.NTracks)", "$($keys -join ', ')" } }   # 12.14 rc2 : Res.NoSigMany (190) : pistes jugees propres, trop de pistes sans signal
                 default { (T '{0} piste(s) en erreur : {1}') -f "$($keys.Count)", "$($keys -join ', ')" }
             }
             if ($r.TargetWarn) { $part += (T ', disquette déconseillée pour le lecteur cible') }   # 12.12 rc12 : mesure jugee pour le lecteur cible (190)
             # 12.13 (version finale) : pistes protegees d un IPF non jugees (Res.ProtKeys, 190) : la carte le dit aussi
             if ($r.ProtKeys -and @($r.ProtKeys).Count -gt 0) { $part += ((T ', {0} piste(s) protégée(s) (IPF) non jugée(s)') -f "$(@($r.ProtKeys).Count)") }
+            # 12.14 rc2 : pistes sans signal non jugees (Res.NoSigKeys, 190) ; aucune piste jugee et toutes sans signal
+            # (Res.NoFormat) : la carte le dit a la place du compte des pistes
+            if ($r.NoFormat) { $part = (T 'aucune piste formatée reconnue') }
+            elseif ($r.NoSigMany) { $part += ((T ', {0} piste(s) sans signal : lecture à confirmer') -f "$(@($r.NoSigKeys).Count)") }
+            elseif ($r.NoSigKeys -and @($r.NoSigKeys).Count -gt 0) { $part += ((T ', {0} piste(s) sans signal non jugée(s)') -f "$(@($r.NoSigKeys).Count)") }
             $m.SubShort = $part + ' · ' + $at
             $m.Sub = if ($r.Ctx) { $part + ' · ' + ((T 'lecteur {0}, têtes {1}, {2} tours · {3}') -f "$($r.Ctx.Drive)", "$($r.Ctx.Heads)", "$($r.Ctx.Revs)", $at) } else { $m.SubShort }
         }

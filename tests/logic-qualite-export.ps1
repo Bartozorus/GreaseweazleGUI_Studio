@@ -19,6 +19,9 @@ $Wt = Get-TestRoot $Wt
 # 12.14 rc2 : piste lisible a asymetrie non mesuree (cle AsymNA des metriques, Get-TrackMetrics ; Test-AsymNA, 190, charge
 # en plus) : « - » dans « Asym. », « Ecart 3T » et « Ecart 4T ». Ajoutes : J1 (ligne de l export, case de l ecran), J2
 # (ligne « Asymetrie » de l en-tete, asymetrie non finie sans la cle, tableau sans piste mesuree).
+# 12.14 rc2 : piste sans signal d une mesure (ligne « SANS SIGNAL », New-AlignRow -NoSig, Tag.NoSig). Ajoute : J3 (« - »
+# dans Score, vs ref, Asym., Ecart 3T et Ecart 4T, autres colonnes a leur valeur, ligne « Asymetrie » de l en-tete sans
+# elle, cases de l ecran).
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 Set-TestCulture 'fr-FR'
@@ -282,6 +285,28 @@ $vj2 = @{}; foreach ($h in $xj2.Head) { $vj2[[string]$h[0]] = [string]$h[1] }
 $j2 = ($vj['Asymétrie'] -eq 'médiane 0,038, sans signe commun ; 51 point(s) du score moyen' -and $vj['Pistes'] -eq '4' -and (@($xj2.Rows[0]) -join ';') -eq '0.1;SAIN;1,0;0,0;2;40;47;-;-;-;-;2000' -and (@($xj2.Rows[1]) -join ';') -eq '2.0;SAIN;0,0;0,0;0;30;30;-;-;-;-;2000' -and
        $vj2['Asymétrie'] -eq '-' -and $vj2['Pistes'] -eq '2')
 Chk 'J2' $j2 "ligne « Asymétrie » sur les pistes mesurees : $($vj['Asymétrie']) ; asymetrie NaN sans la cle : $(@($xj2.Rows[0]) -join ';') ; tableau sans piste mesuree : « $($vj2['Asymétrie']) »"
+$lvAl.Items.Clear()
+# J3 : piste sans signal (bruit relu) : metriques fictives, 12 000 erreurs par tour, stabilite 3, jitter 401 ns, rapports
+# 1,56 et 2,07 (asymetrie 0,13, score 60 664) ; la meme a l asymetrie non mesuree (rapport 4T/2T NaN). Export : « - »
+# dans Score, vs ref, Asym., Ecart 3T et Ecart 4T ; erreurs « 12000,0 », trous « 0,0 », stabilite « 3 », jitter « 401 »,
+# cellule « 2000 ». Ligne « Asymetrie » de l en-tete sur la seule piste 0.0 (0,025 de sens opposes) : part
+# 2 000 x 0,025 / 1 = 50 ; avec elles : mediane (0,025 + 0,13) / 2 = 0,078, part 2 000 x 0,155 / 3 = 103
+"--- J3 : piste sans signal (12.14 rc2)"
+Set-MeasureView
+$mjS = New-M 12000 0 3 401 1.56 2.07 2000 2; $mjS.NoSignal = $true
+$mjSn = New-MNa 12000 3 401 2000; $mjSn.NoSignal = $true; $mjSn.Level = 2
+[void]$lvAl.Items.Add((New-AlignRow '0.0' (New-M 0 0 1 23.4 1.512 1.987 2000 0) '' '-' -1))
+[void]$lvAl.Items.Add((New-AlignRow '79.0' $mjS '' '-' -1 -NoSig))
+[void]$lvAl.Items.Add((New-AlignRow '79.1' $mjSn '' '-' -1 -NoSig))
+$xj3 = Get-AlignTableExport
+$LJ3 = Get-Lines (ConvertTo-AlignTableText $xj3 ';')
+$vj3 = @{}; foreach ($h in $xj3.Head) { $vj3[[string]$h[0]] = [string]$h[1] }
+$cj3 = $lvAl.Items[1].SubItems
+$j3 = ($LJ3[13] -eq '0.0;SAIN;0,0;0,0;1;23;74;-;0,025;+0,012;-0,013;2000' -and $LJ3[14] -eq '79.0;SANS SIGNAL;12000,0;0,0;3;401;-;-;-;-;-;2000' -and $LJ3[15] -eq '79.1;SANS SIGNAL;12000,0;0,0;3;401;-;-;-;-;-;2000' -and
+       $mjS.Score -eq 60664 -and $vj3['Asymétrie'] -eq 'médiane 0,025, sans signe commun ; 50 point(s) du score moyen' -and $vj3['Pistes'] -eq '3' -and
+       [string]$cj3[1].Text -eq 'SANS SIGNAL' -and [string]$cj3[6].Text -eq '-' -and [string]$cj3[8].Text -eq '-' -and $cj3[6].BackColor.ToArgb() -eq $cj3[9].BackColor.ToArgb() -and $cj3[8].BackColor.ToArgb() -eq $cj3[9].BackColor.ToArgb() -and
+       $cj3[1].BackColor.ToArgb() -eq $script:AlColors[1].ToArgb())
+Chk 'J3' $j3 "piste sans signal : $($LJ3[14]) ; a l asymetrie non mesuree : $($LJ3[15]) ; ligne « Asymétrie » : $($vj3['Asymétrie'])"
 $lvAl.Items.Clear()
 
 $lvAl.Dispose(); $bold.Dispose()

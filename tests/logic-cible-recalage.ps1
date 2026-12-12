@@ -59,6 +59,10 @@ $Wt = Get-TestRoot $Wt
 #     egaux a ceux de la meme relecture ou ces pistes sont ecartees par une erreur) ; M2c memoire d une ecriture dont le
 #     controle n a aucune piste a asymetrie mesuree (verdict vide, aucune exception), ou en porte parmi des pistes
 #     eloignees de l attendu (verdict « off »).
+#  12.14 rc2 : R18 piste sans signal (cle NoSignal de la vraie Get-TrackMetrics, seuils de 040) dans une relecture par le
+#     lecteur cible dont toutes les autres pistes sont saines (etat du support « SUPPORT SAIN … ; 1 piste(s) sans signal » :
+#     Health 0) : relecture refusee par la piste, CRITIQUE pour le recalage (172 inchange), texte du refus qui la cite ;
+#     proposition apres la mesure (Invoke-TargetRecalOffer) : aucune fenetre, rien d enregistre, raison au journal.
 # Non couvert ici : l interface affichee (fenetre de confirmation, fenetre « Lecteurs »), une ecriture et une mesure reelles ;
 # les ecritures « meme lecteur » et sans recalage sont couvertes par les empreintes de logic-cible-facteur.
 Import-TestWinForms
@@ -347,6 +351,25 @@ $r17b = ([int]$evN.Heads['0'].N -eq 75 -and [int]$evN.Heads['1'].N -eq 64 -and [
          (Near ([double]$evN.Heads['0'].Med) 6.0) -and (Near ([double]$evN.Heads['1'].Med) 3.75) -and (Near ([double]$evN.Heads['0'].Est) -6.0) -and (Near ([double]$evN.Heads['1'].Est) -3.75) -and $naKeys.Count -eq 21)
 $r17c = ($evW.Ok -and @('0', '1' | Where-Object { [int]$evN.Heads[$_].N -ne [int]$evW.Heads[$_].N -or [int]$evN.Heads[$_].Blocks -ne [int]$evW.Heads[$_].Blocks -or -not (Near ([double]$evN.Heads[$_].Med) ([double]$evW.Heads[$_].Med) 1e-12) -or -not (Near ([double]$evN.Heads[$_].Est) ([double]$evW.Heads[$_].Est) 1e-12) }).Count -eq 0)
 Chk 'R17' ($r17a -and $r17b -and $r17c) "21 pistes a asymetrie non mesuree (rapports NaN, SAINES : $naPre) : relecture admise ($r17a) ; pistes retenues $($evN.Heads['0'].N) et $($evN.Heads['1'].N) (75 et 64), blocs $($evN.Heads['0'].Blocks) et $($evN.Heads['1'].Blocks) (8), medianes $($evN.Heads['0'].Med) et $($evN.Heads['1'].Med) (6 et 3,75), estimations $($evN.Heads['0'].Est) et $($evN.Heads['1'].Est) (-6 et -3,75) ($r17b) ; memes valeurs que la relecture ou ces pistes sont ecartees par une erreur ($r17c)"
+# 12.14 rc2 (R18) : piste sans signal 40.1 (tours factices : jitter 401 ns pour une cellule de 2 000 ns, 12 000 intervalles
+# hors classe sur 40 000 : cle NoSignal, etat CRITIQUE) dans la relecture de R1 (toutes les autres pistes saines, admise
+# seule). La mesure ne la juge pas et rend « SUPPORT SAIN » (Health 0, Invoke-AlignAnalysis) ; le recalage doit rester
+# refuse, par l etat de la piste, avec ce texte : « la relecture n'est pas « SUPPORT SAIN » (piste(s) illisible(s),
+# marginale(s), en erreur ou instable(s) : 40.1) », seule raison
+$nsRv = [pscustomobject]@{ Jitter = 401.0; R3 = 1.56; R4 = 2.07; OutOfClass = 12000; Dropouts = 0; Cell = 2000.0; NFlux = 40000; Blocks = 0; Unstable = 0; MaxRun = 0; RunPos = -1 }
+$nsWhy = "la relecture n'est pas « SUPPORT SAIN » (piste(s) illisible(s), marginale(s), en erreur ou instable(s) : 40.1)"
+$rbS = New-FkRead @{ 0 = 6.0; 1 = 4.0 } $G
+$evS0 = Get-TargetRecalReadback (New-FkMem) $rbS 0 $AT '0' '0'
+$rbS['40.1'] = Get-TrackMetrics @($nsRv, $nsRv, $nsRv)
+$evS = Get-TargetRecalReadback (New-FkMem) $rbS 0 $AT '0' '0'
+Reset-Fk
+$script:LastTargetWrites['A>0'] = New-FkMem
+$oS = Invoke-TargetRecalOffer @{ Kind = 'measure'; Health = 0; At = $AT; Ctx = @{ Drive = '0'; Heads = '0+1'; Revs = 3 }; NoSigKeys = @('40.1') } $rbS
+$lS = (@($script:Log) -join ' ')
+$r18a = ($evS0.Ok -and $rbS['40.1'].NoSignal -eq $true -and [int]$rbS['40.1'].Level -eq 2 -and -not $evS.Ok -and @($evS.Why).Count -eq 1 -and [string]@($evS.Why)[0].Code -ceq 'health' -and [string]@($evS.Why)[0].Text -ceq $nsWhy)
+$r18b = ($oS -eq 'refused' -and $script:ConfirmN -eq 0 -and $script:TargetRecal.Count -eq 0 -and $script:Saves -eq 0 -and $lS.Contains($nsWhy) -and $lS.Contains('non proposé'))
+Reset-Fk
+Chk 'R18' ($r18a -and $r18b) "piste sans signal 40.1 dans une relecture saine (admise sans elle : $($evS0.Ok)) : refusee, raison « $(if (@($evS.Why).Count) { [string]@($evS.Why)[0].Text }) » ($r18a) ; proposition apres la mesure : $oS, $($script:ConfirmN) fenetre ($r18b)"
 
 # =====================================================================================================================
 # C : cumul dans le magasin

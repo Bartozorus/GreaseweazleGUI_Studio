@@ -2681,6 +2681,18 @@ $script:I18n["Tête {0} : recalage au plafond de ± {1} ns, l'écart dépasse ce
 $script:I18n['tête {0} : écart relu {1} ns, recalage en vigueur {2} ns, {3} ns avec cette relecture'] = 'head {0}: gap read {1} ns, adjustment in force {2} ns, {3} ns with this read-back'
 $script:I18n['tête {0} : écart relu {1} ns, aucun recalage en vigueur, {2} ns avec cette relecture'] = 'head {0}: gap read {1} ns, no adjustment in force, {2} ns with this read-back'
 $script:I18n["Recalage de la courbe croisée {0} → {1} sur cette relecture non proposé : variation inférieure à {2} ns une fois le recalage arrondi au ns ({3}) ; rien n'est enregistré."] = 'Cross curve adjustment {0} → {1} on this read-back not offered: change below {2} ns once the adjustment is rounded to the ns ({3}); nothing is saved.'
+# 12.14 rc2 : piste sans signal a la mesure d une disquette (190 : Get-TrackMetrics, New-AlignRow, Invoke-AlignAnalysis ;
+# 195 : carte de resultat)
+$script:I18n['SANS SIGNAL'] = 'NO SIGNAL'
+$script:I18n[' ; {0} piste(s) sans signal, non jugée(s) : {1}'] = '; {0} track(s) with no signal, not judged: {1}'
+$script:I18n['AUCUNE PISTE FORMATÉE RECONNUE  -  {0} piste(s) lue(s), toutes sans signal : disquette vierge ou effacée, ou lecture en défaut'] = 'NO FORMATTED TRACK RECOGNISED  -  {0} track(s) read, all with no signal: blank or erased disk, or faulty read'
+$script:I18n["Mesure : {0} piste(s) sans signal (aucune structure MFM reconnue), non jugée(s) : ni état du support, ni pire piste, ni score moyen : {1}. Le plus souvent, une piste que le fabricant n'a jamais formatée et que le logiciel n'utilise pas ; une piste effacée ou abîmée se lit de la même façon : seul le logiciel lancé sur sa machine dit si elle lui manque."] = 'Measurement: {0} track(s) with no signal (no MFM structure recognised), not judged: neither media state, nor worst track, nor average score: {1}. Most often a track the manufacturer never formatted and the software does not use; an erased or damaged track reads the same way: only the software run on its machine tells whether it misses it.'
+$script:I18n[', {0} piste(s) sans signal non jugée(s)'] = ', {0} track(s) with no signal not judged'
+$script:I18n['aucune piste formatée reconnue'] = 'no formatted track recognised'
+$script:I18n['AUCUNE PISTE FORMATÉE'] = 'NO FORMATTED TRACK'
+$script:I18n['SUPPORT À SURVEILLER  -  {0}/{1} pistes propres, mais trop de pistes sans signal pour dire le support sain : face ou zone jamais formatée, ou lecture en défaut (tête encrassée, lecteur en panne)   ->  nettoyer la tête et relire'] = 'MEDIA TO WATCH  -  {0}/{1} clean tracks, but too many tracks with no signal to call the media healthy: side or area never formatted, or faulty read (dirty head, failing drive)   ->  clean the head and read again'
+$script:I18n["Mesure : {0} piste(s) sans signal (aucune structure MFM reconnue), non jugée(s) une à une : ni pire piste, ni score moyen : {1}. Leur nombre, ou leur part des pistes lues, dépasse ce qu'explique une fin de disquette que le fabricant n'a pas formatée : face ou zone jamais formatée ou effacée, ou lecture en défaut (tête encrassée, lecteur en panne). Nettoyer la tête et relire, ou relire avec un autre lecteur, avant de conclure."] = 'Measurement: {0} track(s) with no signal (no MFM structure recognised), not judged one by one: neither worst track nor average score: {1}. Their number, or their share of the tracks read, is more than an unformatted end of disk accounts for: side or area never formatted or erased, or faulty read (dirty head, failing drive). Clean the head and read again, or read with another drive, before concluding.'
+$script:I18n[', {0} piste(s) sans signal : lecture à confirmer'] = ', {0} track(s) with no signal: read to be confirmed'
 # 12.14 rc2 : asymetrie non mesuree d une piste presque sans intervalle de 3 ou de 4 cellules (190 : Invoke-AlignAnalysis ;
 # 170 : Show-WriteCheckTable)
 $script:I18n["Mesure : asymétrie non mesurée sur {0} piste(s), qui portent trop peu d'intervalles de 3 ou de 4 cellules (piste de remplissage ou presque vide) ; elle ne compte pas dans leur score : {1}."] = 'Measurement: asymmetry not measured on {0} track(s), which carry too few intervals of 3 or 4 cells (filler track or nearly empty track); it does not count in their score: {1}.'
@@ -5176,6 +5188,27 @@ $script:HealthErrOk = 2
 # cellules) ne recoit rien de ScoreAsymK, et AsymSignPct se compte sur les seules pistes dont l asymetrie est mesuree
 $script:ScoreAsymK = 2000
 $script:AsymSignPct = 80
+# 12.14 rc2 : piste « sans signal » (Get-TrackMetrics, cle NoSignal, 190) : aucune structure MFM reconnue. A la mesure
+# d une disquette, la piste n est pas jugee (Invoke-AlignAnalysis) ; le controle d une ecriture ne lit pas cette cle. A
+# chaque tour : part des intervalles hors classe d au moins NoSignalOocShare, et jitter des intervalles de 2 cellules
+# d au moins NoSignalJitterCell x cellule ; avec l analyse de stabilite (blocs du premier tour) : au moins
+# NoSignalUnstableShare des blocs absents des autres tours. Releve qui fonde ces seuils : 2 105 pistes formatees
+# (originaux du commerce, copies, calibrations) : part hors classe au plus 0,003, jitter au plus 0,068 cellule, blocs
+# non reproductibles au plus 2,3 % ; deux pistes sans signal : 0,58 et 0,38 de hors classe, 0,187 et 0,197 cellule,
+# 98 % des blocs. Bruit uniforme, en theorie : au moins 0,30 de hors classe (fenetre de classe de 0,35 cellule de part
+# et d autre) et 0,7 / racine de 12 = 0,202 cellule. Une piste structuree d une autre densite compte beaucoup de hors
+# classe mais son jitter reste faible et elle se relit pareil d un tour a l autre : elle reste jugee
+$script:NoSignalOocShare = 0.20
+$script:NoSignalJitterCell = 0.15
+$script:NoSignalUnstableShare = 0.5
+# 12.14 rc2 : garde de l etat du support (Invoke-AlignAnalysis, 190) : quelques pistes sans signal (fin de disquette que
+# le fabricant n a pas formatee) ne changent pas l etat ; au-dela de NoSignalMaxTracks pistes, ou de la part
+# NoSignalMaxShare des pistes lues (mesure de quelques pistes), l etat n est plus « SAIN » mais « A SURVEILLER » : une
+# tete encrassee ou en panne lit aussi du bruit, sur toute une face ou a partir d un cylindre. Valeurs de prudence,
+# sans releve : aucune capture d une lecture en defaut. Seuils absents (fonction chargee sans 040) : toute piste sans
+# signal compte comme « trop »
+$script:NoSignalMaxTracks = 4
+$script:NoSignalMaxShare = 0.25
 # 12.11 rc4 (R10) : asymetrie attendue d une disquette ecrite pour un lecteur cible avec le facteur par cylindre et relue
 # par le lecteur qui l a ecrite (controle apres ecriture). La piste porte e ns de precompensation de plus (ou de moins)
 # que ce lecteur n en aurait ecrit pour lui-meme sur cette disquette (courbe ecrite - D, Get-TargetTransferSpec, 140) :
@@ -6587,7 +6620,7 @@ function Get-LogColor([string]$line) {
     }
     if ($line -match '^(Écriture pour le lecteur cible .+ : aucune erreur comptée sur les pistes|Write for the target drive .+: no error counted on the tracks)') { return $script:LogColors.std }
     if ($line -match '^(Mesure : SUPPORT SAIN|Measurement: MEDIA HEALTHY)\b|^(Mesure : score(?: moyen)?|Measurement: (?:average )?score) \d+ \((EXCELLENT|BON|GOOD)\)|^(CONTRÔLE APRÈS ÉCRITURE : \d+/\d+ pistes saines|POST-WRITE CHECK: \d+/\d+ healthy tracks)') { return $script:LogColors.ok }
-    if ($line -match '^(Mesure : SUPPORT À SURVEILLER|Measurement: MEDIA TO WATCH)\b|^(Mesure : score(?: moyen)?|Measurement: (?:average )?score) \d+ \((MOYEN|AVERAGE)\)') { return $script:LogColors.warn }
+    if ($line -match '^(Mesure : SUPPORT À SURVEILLER|Measurement: MEDIA TO WATCH|Mesure : AUCUNE PISTE FORMATÉE RECONNUE|Measurement: NO FORMATTED TRACK RECOGNISED)\b|^(Mesure : score(?: moyen)?|Measurement: (?:average )?score) \d+ \((MOYEN|AVERAGE)\)') { return $script:LogColors.warn }
     if ($line -match '^(Mesure : SUPPORT CRITIQUE|Measurement: MEDIA CRITICAL)\b|^(Mesure : score(?: moyen)?|Measurement: (?:average )?score) \d+ \((MAUVAIS|POOR)\)') { return $script:LogColors.err }
     if ($line -match 'FATAL|ERREUR|ERROR|ECHEC|ÉCHEC|FAILED|Command Failed|Write ?Protect|CRITIQUE|CRITICAL|ILLISIBLE|UNREADABLE|introuvable|not found|code retour : [1-9]|exit code: [1-9]|support fatigué|worn media|encore faible\(s\) après|still weak after|réécriture automatique non lancée|automatic rewrite not started|RESTAURATION ÉCHOUÉE|RESTORE FAILED') { return $script:LogColors.err }
     if ($line -match 'Verify Failure|Retry #|nécessité de nouveaux essais|needed retries|À SURVEILLER|TO WATCH|marginal|DIFF[EÉ]RENT|Interrompu|Interrupted|aborted|non applicable|not applicable|réécriture automatique désactivée|automatic rewrite disabled|Aucune réécriture automatique|No automatic rewrite|non convergée|not converged|NON CONVERGÉE|NOT CONVERGED|Valeurs peu fiables|Unreliable values|Écart à la courbe|Deviation from the curve|Giving up|zone instable|unstable zone|non jugée|not judged|probablement fatigué|probably worn|non distingués|not distinguished') { return $script:LogColors.warn }
@@ -24384,7 +24417,7 @@ function Get-TrackMetrics($st) {
     # (moins de 3 tours, haute densite, secteurs durs, piste sans post-traitement : calibration) ; StabFallback :
     # alignement tente mais sans ancres communes (repli sur l ecart du nombre de flux, signale au journal). 12.10 (S13) :
     # StructOoc : hors classe reproductibles retires (tous tours) ; StructOver : plafond ScpStructMax depasse, aucun retire
-    $m = @{ Bad = $false; Missing = $false; J = 0.0; R3 = 0.0; R4 = 0.0; Ooc = 0.0; Dr = 0.0; Cell = 0.0; Stab = 0.0; Asym = 0.0; AsymNA = $false; Score = 9999; Level = 2
+    $m = @{ Bad = $false; Missing = $false; J = 0.0; R3 = 0.0; R4 = 0.0; Ooc = 0.0; Dr = 0.0; Cell = 0.0; Stab = 0.0; Asym = 0.0; AsymNA = $false; NoSignal = $false; Score = 9999; Level = 2
             Weak = $false; ShortUnstable = $false; Blocks = 0; Unstable = 0; MaxRun = 0; RunPos = -1; ZoneOoc = 0; ZoneFarNs = 0; StabAligned = $false; StabFallback = $false; StructOoc = 0; StructOver = 0 }
     $list = @($st)
     if ($list.Count -eq 0) { $m.Bad = $true; return $m }
@@ -24436,6 +24469,23 @@ function Get-TrackMetrics($st) {
         $m.Weak = ($r0.MaxRun -ge 3 -and $r0.Unstable * 4 -le $r0.Blocks)
         $m.ShortUnstable = ($r0.MaxRun -ge 2 -and -not $m.Weak)
     }
+    # 12.14 rc2 : piste « sans signal » (jamais formatee, effacee ou abimee : aucune structure MFM reconnue), seuils
+    # NoSignal* (040, avec le releve qui les fonde) : a CHAQUE tour, part des intervalles hors classe et jitter rapporte
+    # a la cellule au moins aux seuils ; avec l analyse de stabilite (blocs du premier tour), part des blocs absents des
+    # autres tours au moins au seuil (une piste structuree d une autre densite se relit pareil d un tour a l autre : elle
+    # reste jugee). Seuils absents (fonction chargee sans 040) : jamais sans signal. Etat, score et asymetrie de la piste
+    # inchanges : seule la mesure d une disquette lit cette cle (Invoke-AlignAnalysis : piste non jugee) ; au controle
+    # d une ecriture, une piste ecrite qui se relit ainsi reste « CRITIQUE »
+    $nsO = [double]$script:NoSignalOocShare; $nsJ = [double]$script:NoSignalJitterCell
+    $ns = ($nsO -gt 0 -and $nsJ -gt 0 -and [double]$script:NoSignalUnstableShare -gt 0)
+    if ($ns) {
+        foreach ($x in $list) {
+            $nfx = [double]$x.NFlux; $clx = [double]$x.Cell
+            if (-not ($nfx -gt 0 -and $clx -gt 0 -and [double]$x.OutOfClass -ge $nsO * $nfx -and [double]$x.Jitter -ge $nsJ * $clx)) { $ns = $false; break }
+        }
+    }
+    if ($ns -and $r0.Blocks -gt 0 -and [double]$r0.Unstable -lt [double]$script:NoSignalUnstableShare * [double]$r0.Blocks) { $ns = $false }
+    $m.NoSignal = [bool]$ns
     return $m
 }
 
@@ -24814,7 +24864,10 @@ function Add-AlExpCells($it, $m) {
 }
 
 # Ligne du tableau de l onglet Qualite pour une piste ; $mark complete l etat (ex. « (reecrite x2) »)
-function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$deltaLvl, [switch]$Prot) {
+function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$deltaLvl, [switch]$Prot, [switch]$NoSig) {
+    # 12.14 rc2 : -NoSig, piste sans signal d une mesure (Get-TrackMetrics, cle NoSignal ; Invoke-AlignAnalysis) : etat
+    # « SANS SIGNAL » sur le fond des pistes non jugees, icone « ? » ; cases « Score » et « Asym. » « - », sans couleur
+    # ni icone de niveau ; erreurs, trous, stabilite, jitter et cellule gardent leurs valeurs ; Tag.NoSig pour l export
     # 12.13 (version finale) : -Prot, piste protegee contre la copie d une image IPF (controle d une ecriture, Rep.IpfProt,
     # 170 ; mesure par le lecteur cible, Get-TargetWriteProt, 172) : « NON JUGÉE » sur le fond des pistes non jugees (AlColors[1]), icone « ? » (hq), illisible comprise
     # 12.14 rc2 : piste lisible a asymetrie non mesuree (Test-AsymNA) : case « Asym. » « - » (Format-AsymCell), sans
@@ -24835,9 +24888,9 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
     $hl = [int]$m.Level
     $wk = if ($m.Weak) { (T ' (zone instable)') } else { '' }
     # Zone instable non jugee (controle d une copie dont la source peut porter des zones faibles) : ni SAINE ni faible
-    $nj = [bool]($Prot -or ($m.Unjudged -and $hl -eq 0))
-    $stTxt = if ($nj) { (T 'NON JUGÉE') } else { $healthNames[$hl] }
-    foreach ($v in @(($stTxt + $wk + $mark), ('{0:N1}' -f $m.Ooc), ('{0:N1}' -f $m.Dr), [string]$m.Stab, ('{0:N0}' -f $m.J), ('{0:N0}' -f $m.Score), $delta, (Format-AsymCell $m), ('{0:N0}' -f $m.Cell))) { [void]$it.SubItems.Add($v) }   # 12.11 : case « Asym. » signee
+    $nj = [bool]($Prot -or $NoSig -or ($m.Unjudged -and $hl -eq 0))
+    $stTxt = if ($NoSig) { (T 'SANS SIGNAL') } elseif ($nj) { (T 'NON JUGÉE') } else { $healthNames[$hl] }
+    foreach ($v in @(($stTxt + $wk + $mark), ('{0:N1}' -f $m.Ooc), ('{0:N1}' -f $m.Dr), [string]$m.Stab, ('{0:N0}' -f $m.J), $(if ($NoSig) { '-' } else { '{0:N0}' -f $m.Score }), $delta, $(if ($NoSig) { '-' } else { Format-AsymCell $m }), ('{0:N0}' -f $m.Cell))) { [void]$it.SubItems.Add($v) }   # 12.11 : case « Asym. » signee
     $it.SubItems[1].BackColor = $healthColor[$hl]; $it.SubItems[1].ForeColor = $script:AlFg[$(@{0=0;1=2;2=3}[$hl])]
     if ($nj) { $it.SubItems[1].BackColor = $script:AlColors[1]; $it.SubItems[1].ForeColor = $script:AlFg[1] }
     $it.SubItems[1].Font = $bold
@@ -24845,15 +24898,16 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
     $lvDr  = $(if ($m.Dr -le 0) { 0 } elseif ($m.Dr -le 1) { 2 } else { 3 }); $it.SubItems[3].BackColor = $script:AlColors[$lvDr]; $it.SubItems[3].ForeColor = $script:AlFg[$lvDr]
     $lvStb = Get-AlLevel 'stab' $m.Stab;  $it.SubItems[4].BackColor = $script:AlColors[$lvStb];  $it.SubItems[4].ForeColor = $script:AlFg[$lvStb]
     $lvJit = Get-AlLevel 'jitter' $m.J;   $it.SubItems[5].BackColor = $script:AlColors[$lvJit];  $it.SubItems[5].ForeColor = $script:AlFg[$lvJit]
-    $lvSc  = Get-AlLevel 'score' $m.Score; $it.SubItems[6].BackColor = $script:AlColors[$lvSc];  $it.SubItems[6].ForeColor = $script:AlFg[$lvSc]
+    $lvSc  = Get-AlLevel 'score' $m.Score; if (-not $NoSig) { $it.SubItems[6].BackColor = $script:AlColors[$lvSc]; $it.SubItems[6].ForeColor = $script:AlFg[$lvSc] }
     if ($deltaLvl -ge 0) { $it.SubItems[7].BackColor = $script:AlColors[$deltaLvl]; $it.SubItems[7].ForeColor = $script:AlFg[$deltaLvl] }
     # 12.11 rc4 (R10) : piste a asymetrie attendue (Set-TrackAsymExpected) : la couleur juge l ecart a l attendu (AsymDev),
     # la case garde la valeur mesuree
     # 12.14 : piste protegee d un IPF (-Prot), non jugee : la case « Asym. » garde le fond et la couleur de texte par
     # defaut de la liste (ses intervalles voulus ne disent rien de l ecriture) ; les autres cases gardent leur niveau
-    if (-not $Prot -and -not (Test-AsymNA $m)) { $lvAs  = Get-AlLevel 'asym' $(if ($null -ne $m.AsymDev) { $m.AsymDev } else { $m.Asym });  $it.SubItems[8].BackColor = $script:AlColors[$lvAs];   $it.SubItems[8].ForeColor = $script:AlFg[$lvAs] }
+    if (-not $Prot -and -not $NoSig -and -not (Test-AsymNA $m)) { $lvAs  = Get-AlLevel 'asym' $(if ($null -ne $m.AsymDev) { $m.AsymDev } else { $m.Asym });  $it.SubItems[8].BackColor = $script:AlColors[$lvAs];   $it.SubItems[8].ForeColor = $script:AlFg[$lvAs] }
     # 12.8 (lot 3b, D15) : icone d etat (colonne Etat) et icone de score (colonne Score), 16 px, dessinees par DrawSubItem
-    $it.Tag = @{ State = $(if ($nj) { 'hq' } else { "h$hl" }); Score = "q$lvSc"; M = $m }   # 12.10 : M, metriques de la piste (export du tableau)
+    $it.Tag = @{ State = $(if ($nj) { 'hq' } else { "h$hl" }); Score = $(if ($NoSig) { '' } else { "q$lvSc" }); M = $m }   # 12.10 : M, metriques de la piste (export du tableau)
+    if ($NoSig) { $it.Tag.NoSig = $true }
     return $it
 }
 
@@ -24865,6 +24919,8 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
 # decimal de la langue du poste ; sans Tag.M, texte affiche tel quel
 # 12.14 rc2 : piste lisible a asymetrie non mesuree (Test-AsymNA) : « - » dans « Asym. », « Ecart 3T » et « Ecart 4T »
 # (et dans les colonnes de l asymetrie attendue, qu elle ne porte pas) ; les autres colonnes gardent leurs valeurs
+# 12.14 rc2 : piste sans signal d une mesure (Tag.NoSig, New-AlignRow -NoSig) : « - » aussi dans « Score » ; ses
+# metriques ne comptent pas dans la ligne « Asymetrie » de l en-tete, comme a l ecran
 function Get-AlignTableExport {
     $v = $script:QualView
     $r = $v.Res
@@ -24899,7 +24955,10 @@ function Get-AlignTableExport {
     foreach ($it in @($lvAl.Items)) {
         $m = if ($it.Tag -is [hashtable] -and $it.Tag.ContainsKey('M')) { $it.Tag.M } else { $null }
         $sub = @(0..9 | ForEach-Object { if ($_ -lt $it.SubItems.Count) { [string]$it.SubItems[$_].Text } else { '' } })
-        if ($m -and -not $m.Bad -and (Test-AsymNA $m)) {
+        if ($m -and -not $m.Bad -and $it.Tag.ContainsKey('NoSig')) {
+            $row = @($sub[0], $sub[1], ('{0:0.0}' -f [double]$m.Ooc), ('{0:0.0}' -f [double]$m.Dr), ('{0:0}' -f [double]$m.Stab), ('{0:0}' -f [double]$m.J),
+                     '-', $sub[7], '-', '-', '-', ('{0:0}' -f [double]$m.Cell))
+        } elseif ($m -and -not $m.Bad -and (Test-AsymNA $m)) {
             $row = @($sub[0], $sub[1], ('{0:0.0}' -f [double]$m.Ooc), ('{0:0.0}' -f [double]$m.Dr), ('{0:0}' -f [double]$m.Stab), ('{0:0}' -f [double]$m.J),
                      ('{0:0}' -f [double]$m.Score), $sub[7], '-', '-', '-', ('{0:0}' -f [double]$m.Cell))
         } elseif ($m -and -not $m.Bad) {
@@ -24919,7 +24978,7 @@ function Get-AlignTableExport {
     # courte sans signe commun, « - » sans piste lisible (la correction retiree n ecrivait cette ligne que si elle agissait)
     # 12.11 rc4 (R10) : lecteur cible et lecteur qui a relu, memorises avec le resultat du controle (Res.AsymFor) : phrase
     # du jugement de l ecart a l attendu, celle du journal et de l infobulle de la carte
-    $asym = Get-AsymSummaryText (Get-AsymSummary @(@($lvAl.Items) | ForEach-Object { if ($_.Tag -is [hashtable] -and $_.Tag.ContainsKey('M')) { $_.Tag.M } })) -Always -For $(if ($r -and $r.AsymFor) { $r.AsymFor } else { $null })
+    $asym = Get-AsymSummaryText (Get-AsymSummary @(@($lvAl.Items) | ForEach-Object { if ($_.Tag -is [hashtable] -and $_.Tag.ContainsKey('M') -and -not $_.Tag.ContainsKey('NoSig')) { $_.Tag.M } })) -Always -For $(if ($r -and $r.AsymFor) { $r.AsymFor } else { $null })
     $head.Add(@((T 'Asymétrie'), $(if ($asym) { $asym } else { '-' })))
     $head.Add(@((T 'Pistes'), [string]$rows.Count))
     # .ToArray() et non @() : sous PowerShell 7, @() sur une List[object] d elements tableaux echoue (liaison dynamique)
@@ -25023,6 +25082,7 @@ function Invoke-AlignAnalysis {
 
     $last = @{}; $watch = @(); $crit = @(); $weakL = @(); $critK = @(); $nBad = 0
     $naL = @()                                            # 12.14 rc2 : pistes lisibles a asymetrie non mesuree (journal)
+    $nsL = @()                                            # 12.14 rc2 : pistes sans signal (cle NoSignal), non jugees
     $res = @{ Kind = 'measure'; Score = $null; Lvl = 3; Count = 0; Bad = 0; Health = 0; NTracks = 0; WatchKeys = @(); CritKeys = @(); Avg = $null; Worst = ''; WorstWeak = $false; NAt = $null
               HealthText = ''; ScoreText = ''; Prev = $null; Best = $null; RefAvg = $null; AsymText = '' }
     # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : metriques de toutes les pistes d abord ($amk, cle
@@ -25039,7 +25099,14 @@ function Invoke-AlignAnalysis {
     $protL = @()
     $tj = $null
     if ($chkAlTarget -and $chkAlTarget.Checked -and -not ($chkAlGuide -and $chkAlGuide.Checked)) { $tj = Get-TargetMeasurePlan $drvM $amk }
-    $nExp = if ($tj -and $tj.On) { [int](Set-TargetMeasureExpected $tj $amk) } else { 0 }
+    # 12.14 rc2 : piste sans signal (cle NoSignal de Get-TrackMetrics : jamais formatee, effacee ou abimee), hors piste
+    # protegee d un IPF qui garde son traitement : non jugee (plus bas) ; elle ne recoit pas d asymetrie attendue et ne
+    # pese pas sur la tendance de sa tete ($amkJ : les pistes sans elles). La famille de la disquette (cellule mediane,
+    # Get-TargetReadFamily, 172, par Get-TargetMeasurePlan et Get-TargetWriteProt) se lit encore sur $amk, pistes sans
+    # signal comprises : sans effet avec quelques-unes, elle ne bascule que si plus de la moitie des pistes en sont
+    $amkJ = @{}
+    foreach ($k in @($amk.Keys)) { $mj = $amk[$k]; if (-not ($mj -and -not $mj.Bad -and $mj.NoSignal -and -not ($ipfM -and $ipfM.Prot.ContainsKey([string]$k)))) { $amkJ[$k] = $mj } }
+    $nExp = if ($tj -and $tj.On) { [int](Set-TargetMeasureExpected $tj $amkJ) } else { 0 }
     # 12.8 (lot 3b) : icone d etat de 16 px devant le texte ; 12.13 (version finale) : plus large avec une piste protegee
     # d un IPF (« NON JUGÉE (zone instable), protégée (IPF) »), comme Show-WriteCheckTable (170)
     $lvAl.Columns[1].Width = $(if ($ipfM) { 302 } else { 222 })
@@ -25054,12 +25121,21 @@ function Invoke-AlignAnalysis {
             $st = $tracks[$tn]; $cyl = [math]::Floor($tn / 2); $hd = $tn % 2; $key = "$cyl.$hd"
             $lab = "$cyl.$hd"
             $m = $amk[$key]                               # 12.12 rc12 : metriques de la premiere passe sur les pistes
+            $pr = [bool]($ipfM -and $ipfM.Prot.ContainsKey($key))
+            # 12.14 rc2 : piste sans signal : ligne « SANS SIGNAL » (New-AlignRow -NoSig), hors de tout verdict : ni
+            # etat du support, ni zone instable, ni pire piste, ni score moyen, ni resume de l asymetrie, ni comptes du
+            # raccord ; reference et « vs ref » : comme une piste illisible (score 9999, ecarte)
+            if ($m.NoSignal -and -not $m.Bad -and -not $pr) {
+                $row = New-AlignRow $lab $m '' '-' -1 -NoSig; if ($nExp -gt 0) { $row = Add-AlExpCells $row $m }; [void]$lvAl.Items.Add($row)
+                $last[$key] = @{ Score = 9999; Jitter = 0; Asym = 0; Err = 0; Stab = 0; Cell = 0 }
+                $nsL += $lab; continue
+            }
             $ams.Add($m)
             if ($m.ZoneOoc -gt 0) { $zo += $m.ZoneOoc; $zt++; if ($m.ZoneFarNs -gt $zf) { $zf = $m.ZoneFarNs } }
             if ($m.StructOoc -gt 0) { $so += $m.StructOoc; $sot++ }
             if ($m.StructOver -gt 0) { $sov += $lab }
             if ($m.StabFallback) { $fb += $lab }
-            $pr = [bool]($ipfM -and $ipfM.Prot.ContainsKey($key)); $mk = ''
+            $mk = ''
             if ($pr) { $protL += $lab; $mk = (T ', protégée (IPF)') }
             if ($m.Bad) {
                 $row = New-AlignRow $lab $m $mk '-' -1 -Prot:$pr; if ($nExp -gt 0) { $row = Add-AlExpCells $row $m }; [void]$lvAl.Items.Add($row)
@@ -25105,14 +25181,28 @@ function Invoke-AlignAnalysis {
             $res.AsymLine = Get-AsymExpLine $asum $asymFor; $res.AsymLineShort = Get-AsymExpLine $asum $asymFor -Short
             $res.AsymJudge = $(if ($res.AsymLine) { [string]$asum.Judge } else { '' })
         }
-        $nTracks = $tracks.Count - $protL.Count       # 12.13 (version finale) : pistes jugees, les protegees d un IPF a part
+        $nTracks = $tracks.Count - $protL.Count - $nsL.Count   # 12.13 (version finale) : pistes jugees, les protegees d un IPF a part ; 12.14 rc2 : les pistes sans signal aussi
 
         # --- Verdict 1 : etat du support (12.8, lot 3b : carte de resultat ; texte complet dans l infobulle et le journal)
+        # 12.14 rc2 : pistes sans signal trop nombreuses pour une fin de disquette non formatee (seuils NoSignalMax*, 040)
+        $nsMany = [bool]($nsL.Count -gt 0 -and ($nsL.Count -gt [int]$script:NoSignalMaxTracks -or [double]$nsL.Count -gt [double]$script:NoSignalMaxShare * $tracks.Count))
         $res.NTracks = $nTracks; $res.WatchKeys = @($watch); $res.CritKeys = @($critK); $res.Bad = $nBad
         if ($crit.Count -gt 0) {
             $res.Health = 2; $res.HealthText = ((T "SUPPORT CRITIQUE  -  {0} piste(s) en erreur : {1}   ->  dump flux immédiat conseillé") -f "$($crit.Count)", "$($crit -join ', ')")
         } elseif ($watch.Count -gt 0) {
             $res.Health = 1; $res.HealthText = ((T "SUPPORT À SURVEILLER  -  {0}/{1} piste(s) marginale(s) : {2}   ->  dump flux recommandé") -f "$($watch.Count)", "$nTracks", "$($watch -join ', ')")
+        } elseif ($nsL.Count -gt 0 -and $nTracks -le 0 -and $protL.Count -eq 0) {
+            # 12.14 rc2 : aucune piste jugee et des pistes sans signal (disquette vierge ou effacee) : ni « SAIN » ni
+            # « CRITIQUE » ; Res.NoFormat pour la carte (195). Avec des pistes protegees d un IPF (formatees) : etat de
+            # la branche suivante, comme quand toutes les pistes sont protegees, et les deux suffixes
+            $res.Health = 1; $res.NoFormat = $true
+            $res.HealthText = ((T "AUCUNE PISTE FORMATÉE RECONNUE  -  {0} piste(s) lue(s), toutes sans signal : disquette vierge ou effacée, ou lecture en défaut") -f "$($nsL.Count)")
+        } elseif ($nsMany) {
+            # 12.14 rc2 : trop de pistes sans signal pour dire le support sain : les pistes jugees sont propres, mais
+            # une tete encrassee ou en panne se lit comme une face ou une zone jamais formatee ; Res.NoSigMany pour la
+            # carte (195). Avec une piste en erreur ou marginale : etat des branches precedentes, inchange
+            $res.Health = 1; $res.NoSigMany = $true
+            $res.HealthText = ((T "SUPPORT À SURVEILLER  -  {0}/{1} pistes propres, mais trop de pistes sans signal pour dire le support sain : face ou zone jamais formatée, ou lecture en défaut (tête encrassée, lecteur en panne)   ->  nettoyer la tête et relire") -f "$nTracks", "$nTracks")
         } else {
             $res.Health = 0; $res.HealthText = ((T "SUPPORT SAIN  -  {0}/{1} pistes propres (erreurs, trous, stabilité, jitter dans les normes)") -f "$nTracks", "$nTracks")
         }
@@ -25122,6 +25212,11 @@ function Invoke-AlignAnalysis {
             if (-not $script:AlignLoop -or [int]$script:QualView.Pass -le 1) {
                 Append-Log ((T "Mesure : {0} piste(s) protégée(s) contre la copie dans l'image IPF {1} écrite le {2} pour ce lecteur (densité non standard), non jugée(s) : ni état du support, ni zone instable, ni pire piste : {3}. Seul le logiciel lancé sur sa machine dit si la protection fonctionne.") -f "$($protL.Count)", "$($ipfM.Image)", "$($ipfM.Date)", "$($protL -join ', ')")
             }
+        }
+        # 12.14 rc2 : pistes sans signal, non jugees : dites a la suite de l etat du support (carte : Res.NoSigKeys, 195)
+        if ($nsL.Count -gt 0) {
+            $res.NoSigKeys = @($nsL)
+            if (-not $res.NoFormat) { $res.HealthText += ((T " ; {0} piste(s) sans signal, non jugée(s) : {1}") -f "$($nsL.Count)", "$(Format-TrackList $nsL)") }
         }
         # 12.12 rc12 : jugement pour le lecteur cible : ce sur quoi il repose (premiere passe d une mesure continue), puis
         # son avis a la suite de l etat du support (journal, infobulle, export) ; l etat du support ne change pas
@@ -25145,6 +25240,12 @@ function Invoke-AlignAnalysis {
             # support ; pistes au-dela du plafond ScpStructMax par tour : tout compte, liste a part
             if ($so -gt 0) { Append-Log ((T "Mesure : {0} intervalle(s) hors classe reproductibles d'un tour à l'autre à la même position, sur {1} piste(s), non compté(s) : raccord d'écriture d'une longue piste ou protection ; un petit défaut fixe du support (jusqu'à {2} intervalles par tour) y passerait aussi.") -f "$so", "$sot", "$($script:ScpStructMax)") }
             if ($sov.Count -gt 0) { Append-Log ((T "Mesure : {0} piste(s) avec plus de {1} intervalles hors classe reproductibles par tour, tous comptés comme erreurs (au-delà d'un raccord d'écriture ou d'une protection : défaut du support ou écriture à revoir) : {2}.") -f "$($sov.Count)", "$($script:ScpStructMax)", "$(Format-TrackList $sov)") }
+            # 12.14 rc2 : pistes sans signal : ce que leur etat « SANS SIGNAL » ne dit pas
+            # avec la garde ($nsMany), quel que soit l etat : variante qui dit la lecture a confirmer ; sauf aucune piste
+            # formatee sur NoSignalMaxTracks pistes lues au plus (mesure de quelques pistes, toutes sans signal) : ligne
+            # d origine, l etat « AUCUNE PISTE FORMATÉE RECONNUE » dit deja la lecture en defaut possible
+            if ($nsL.Count -gt 0 -and $nsMany -and -not ($res.NoFormat -and $nsL.Count -le [int]$script:NoSignalMaxTracks)) { Append-Log ((T "Mesure : {0} piste(s) sans signal (aucune structure MFM reconnue), non jugée(s) une à une : ni pire piste, ni score moyen : {1}. Leur nombre, ou leur part des pistes lues, dépasse ce qu'explique une fin de disquette que le fabricant n'a pas formatée : face ou zone jamais formatée ou effacée, ou lecture en défaut (tête encrassée, lecteur en panne). Nettoyer la tête et relire, ou relire avec un autre lecteur, avant de conclure.") -f "$($nsL.Count)", "$(Format-TrackList $nsL)") }
+            elseif ($nsL.Count -gt 0) { Append-Log ((T "Mesure : {0} piste(s) sans signal (aucune structure MFM reconnue), non jugée(s) : ni état du support, ni pire piste, ni score moyen : {1}. Le plus souvent, une piste que le fabricant n'a jamais formatée et que le logiciel n'utilise pas ; une piste effacée ou abîmée se lit de la même façon : seul le logiciel lancé sur sa machine dit si elle lui manque.") -f "$($nsL.Count)", "$(Format-TrackList $nsL)") }
             # 12.14 rc2 : pistes a asymetrie non mesuree (Test-AsymNA) : case « Asym. » « - », rien dans leur score
             if ($naL.Count -gt 0) { Append-Log ((T "Mesure : asymétrie non mesurée sur {0} piste(s), qui portent trop peu d'intervalles de 3 ou de 4 cellules (piste de remplissage ou presque vide) ; elle ne compte pas dans leur score : {1}.") -f "$($naL.Count)", "$(Format-TrackList $naL)") }
         }
@@ -25663,6 +25764,7 @@ function Get-QualStateTitle($r) {
         if ([int]$r.Count -gt 0) { if ([int]$r.Health -ge 2) { return (T 'COPIE À REFAIRE') } else { return (T 'COPIE À VÉRIFIER') } }
         return (T 'Aucune piste analysable')
     }
+    if ($r.NoFormat) { return (T 'AUCUNE PISTE FORMATÉE') }   # 12.14 rc2 : mesure dont toutes les pistes sont sans signal (190)
     switch ([int]$r.Health) { 0 { return (T 'SUPPORT SAIN') } 1 { return (T 'SUPPORT À SURVEILLER') } default { return (T 'SUPPORT CRITIQUE') } }
 }
 
@@ -25745,12 +25847,17 @@ function Get-QualityCardModel($v) {
             $keys = if ($hl -eq 2) { @($r.CritKeys) } elseif ($hl -eq 1) { @($r.WatchKeys) } else { @() }
             $part = switch ($hl) {
                 0 { (T '{0}/{1} pistes propres') -f "$($r.NTracks)", "$($r.NTracks)" }
-                1 { (T '{0}/{1} piste(s) marginale(s) : {2}') -f "$($keys.Count)", "$($r.NTracks)", "$($keys -join ', ')" }
+                1 { if ($r.NoSigMany) { (T '{0}/{1} pistes propres') -f "$($r.NTracks)", "$($r.NTracks)" } else { (T '{0}/{1} piste(s) marginale(s) : {2}') -f "$($keys.Count)", "$($r.NTracks)", "$($keys -join ', ')" } }   # 12.14 rc2 : Res.NoSigMany (190) : pistes jugees propres, trop de pistes sans signal
                 default { (T '{0} piste(s) en erreur : {1}') -f "$($keys.Count)", "$($keys -join ', ')" }
             }
             if ($r.TargetWarn) { $part += (T ', disquette déconseillée pour le lecteur cible') }   # 12.12 rc12 : mesure jugee pour le lecteur cible (190)
             # 12.13 (version finale) : pistes protegees d un IPF non jugees (Res.ProtKeys, 190) : la carte le dit aussi
             if ($r.ProtKeys -and @($r.ProtKeys).Count -gt 0) { $part += ((T ', {0} piste(s) protégée(s) (IPF) non jugée(s)') -f "$(@($r.ProtKeys).Count)") }
+            # 12.14 rc2 : pistes sans signal non jugees (Res.NoSigKeys, 190) ; aucune piste jugee et toutes sans signal
+            # (Res.NoFormat) : la carte le dit a la place du compte des pistes
+            if ($r.NoFormat) { $part = (T 'aucune piste formatée reconnue') }
+            elseif ($r.NoSigMany) { $part += ((T ', {0} piste(s) sans signal : lecture à confirmer') -f "$(@($r.NoSigKeys).Count)") }
+            elseif ($r.NoSigKeys -and @($r.NoSigKeys).Count -gt 0) { $part += ((T ', {0} piste(s) sans signal non jugée(s)') -f "$(@($r.NoSigKeys).Count)") }
             $m.SubShort = $part + ' · ' + $at
             $m.Sub = if ($r.Ctx) { $part + ' · ' + ((T 'lecteur {0}, têtes {1}, {2} tours · {3}') -f "$($r.Ctx.Drive)", "$($r.Ctx.Heads)", "$($r.Ctx.Revs)", $at) } else { $m.SubShort }
         }

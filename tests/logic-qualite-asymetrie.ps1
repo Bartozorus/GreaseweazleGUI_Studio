@@ -122,6 +122,34 @@ $Wt = Get-TestRoot $Wt
 #           a asymetrie mesuree, dans son enchainement reel (vraies Invoke-WriteCheckAnalysis, Complete-WriteCheck,
 #           Show-WriteCheckTable, Get-TargetAsymWarn et Complete-TargetWriteMemory, memoire de l ecriture en attente) :
 #           verdict, resultat, tableau, journal, memoire gardee au verdict vide ;
+#  NA11     12.14 rc2 (restes du lot) : ligne « asymetrie non mesuree » de la mesure tronquee par Format-TrackList (26
+#           pistes), piste protegee d un IPF a l asymetrie non mesuree citee, piste sans signal a l asymetrie non mesuree
+#           non citee (elle a sa propre ligne) ;
+#  NS5 a NS16  12.14 rc2 : piste « sans signal » (cle NoSignal de Get-TrackMetrics, seuils NoSignal* de 040 ; sur le vrai
+#           ScpStats.Analyze : logic-contenu-asymetrie, NS1 a NS4). NS5 seuils sur des tours factices (au seuil, juste
+#           dessous pour chaque critere, un seul tour dessous, sans analyse de stabilite, piste illisible, champs absents,
+#           seuils absents ou nuls ; aucune autre cle changee) ; NS6 ligne « SANS SIGNAL » (New-AlignRow -NoSig) ; NS7
+#           vraie Invoke-AlignAnalysis : etat du support, pistes jugees, score moyen et pire piste sans elle, resume de
+#           l asymetrie sans elle, derniere mesure a 9999, « vs ref » et reference moyenne, ligne du journal a la
+#           premiere passe, suffixe a chaque passe, carte ; NS8 avec une piste critique ; liste tronquee ; NS9 toutes sans
+#           signal (« AUCUNE PISTE FORMATÉE RECONNUE », Health 1, titre et ligne de la carte) ; NS10 piste protegee d un
+#           IPF sans signal : traitement d avant ; NS11 mesure jugee pour le lecteur cible (ni attendue ni effet sur la
+#           tendance de sa tete) ; NS12 vraie Show-WriteCheckTable : la piste ecrite qui se relit sans signal reste
+#           « CRITIQUE », comptee, sans mention ; NS13 cles de la table I18n et couleur des trois lignes au journal ;
+#           NS14 piste protegee d un IPF sans signal, mesure jugee pour le lecteur cible : asymetrie attendue gardee ;
+#           NS15 toutes sans signal sauf une piste protegee d un IPF : garde (« SUPPORT À SURVEILLER »), les deux
+#           suffixes, pas « AUCUNE PISTE FORMATÉE » ; NS16 une piste illisible et les autres sans signal : « SUPPORT
+#           CRITIQUE », le suffixe et la ligne « leur nombre » du journal ;
+#  NS17 a NS24  12.14 rc2 : garde de l etat du support (pistes sans signal au-dela de NoSignalMaxTracks, 4, ou de la part
+#           NoSignalMaxShare, 0,25, des pistes lues ; NS8 et NS9 adaptes). NS17 bornes du nombre (4 sur 16 : sain ; 5 sur
+#           20 : garde) ; NS18 bornes de la part (1 sur 4 : sain ; 1 sur 3 : garde) ; NS19 une tete entiere sans signal :
+#           resultat, carte, journal et ses couleurs en francais et en anglais, en-tete de l export ; NS20 garde avec une
+#           piste en erreur, puis avec une piste marginale : etats d avant, ligne « leur nombre » ; NS21 une seule
+#           piste jugee et deux sans signal : garde, pas « AUCUNE PISTE FORMATÉE » ; NS22 seuils absents : garde des la
+#           premiere piste sans signal ; NS23 mesure continue ; NS24 cles de la table I18n ; NS25 garde et mesure
+#           jugee pour le lecteur cible (Res.TargetWarn) : ligne de la carte, infobulle (Res.HealthText repris tel
+#           quel) ; NS26 part entre 0,25 et 0,3 (2 sur 7 : garde ; tue le mutant 0,25 -> 0,3 sans l egalite de NS22) ;
+#           NS27 aucune piste formatee : ligne d origine du journal jusqu a 4 pistes lues, variante au-dela ;
 #  Q0 a Q7  equivalence avec la 12.10, avec -Before <racine d une copie de la source de la 12.10> (aucune dans le depot ;
 #           sans elle, une ligne « saute ») : les memes pistes factices passent par les fonctions des deux versions,
 #           chacune chargee dans sa portee. Q1 mesure, deux passes (lignes du tableau au signe pres, derniere mesure,
@@ -209,7 +237,9 @@ $asgNew = @('$script:ScoreAsymK', '$script:AsymSignPct', '$script:AsymExpGainFal
             '$script:WriteZoneHalfWin', '$script:WriteZoneMinNs', '$script:WriteZoneGap', '$script:WriteZoneMinCyl', '$script:WriteZoneMinTracks', '$script:WriteZoneF', '$script:WriteZoneCapNs', '$script:WriteZoneAccept',
             '$script:WriteZoneHeadPct',   # 12.11 (version finale) : conseil des zones qui couvrent presque toute une tete
             '$script:WriteHeadMinNs', '$script:WriteHeadF', '$script:WriteHeadBlock', '$script:WriteHeadCapNs', '$script:WriteHeadRespMin', '$script:WriteHeadMoreNs', '$script:WriteHeadMaxMult',   # 12.13 : correction d une tete entiere (serie TE)
-            '$script:AsymGainRef', '$script:AsymGainRelMin', '$script:WriteZoneGainRelMin')   # 12.13 rc2 : gain propre a chaque piste (serie TG)
+            '$script:AsymGainRef', '$script:AsymGainRelMin', '$script:WriteZoneGainRelMin',   # 12.13 rc2 : gain propre a chaque piste (serie TG)
+            '$script:NoSignalOocShare', '$script:NoSignalJitterCell', '$script:NoSignalUnstableShare',   # 12.14 rc2 : piste sans signal (serie NS)
+            '$script:NoSignalMaxTracks', '$script:NoSignalMaxShare')   # 12.14 rc2 : garde de l etat du support (NS8, NS9, NS15 a NS24)
 $asgOld = @('$script:QualAsymRefOn')
 function New-Gen([string]$root, [string]$outFile, [string[]]$fn190, [string[]]$asg040, [string[]]$asg560) {
     # Fichier de travail : texte des fonctions et des affectations demandees, tel quel ; rend le texte de chaque fonction
@@ -736,7 +766,9 @@ $callX = @($callX | Sort-Object -Unique); $useX = @($useX | Sort-Object -Unique)
 # 12.12 rc12 : la mesure de l onglet jugee pour le lecteur cible pose aussi l asymetrie attendue (Set-TargetMeasureExpected),
 # seulement par le plan de Get-TargetMeasurePlan (cas M3) ; les metriques d une piste n en lisent toujours rien
 $measX = @(@('Get-TrackMetrics') | Where-Object { $defsNew[$_] -match 'AsymExp|AsymFor|AsymExcess|AsymDev|AsymGap' })
-$measPlan = ([string]$defsNew['Invoke-AlignAnalysis']).Contains('$nExp = if ($tj -and $tj.On) { [int](Set-TargetMeasureExpected $tj $amk) } else { 0 }') -and -not ([string]$defsNew['Invoke-AlignAnalysis']).Contains('AsymExcess')
+# 12.14 rc2 : sur $amkJ, les pistes de la mesure moins les pistes sans signal, non jugees (cle NoSignal) : toujours par
+# le plan seulement
+$measPlan = ([string]$defsNew['Invoke-AlignAnalysis']).Contains('$nExp = if ($tj -and $tj.On) { [int](Set-TargetMeasureExpected $tj $amkJ) } else { 0 }') -and -not ([string]$defsNew['Invoke-AlignAnalysis']).Contains('AsymExcess')
 # 12.11 rc7 (R16) : Find-WriteZones lit aussi la presence de l exces (correction par zones d une ecriture pour un lecteur cible)
 # 12.12 : Add-WriteZoneNote aussi (zones citees sans correction) ; rc10 : Get-TargetAsymWarn (presence de l exces :
 # ecriture pour un lecteur cible avec le facteur par cylindre)
@@ -2861,6 +2893,481 @@ $na10d = ($null -eq $naPendP -and $naMem10 -and $naMem10.ContainsKey('Verdict') 
           -not $naMem10.ContainsKey('Written') -and [int]$script:NaSaves -eq 1 -and @($naLog10 | Where-Object { $_ -clike 'Écriture pour le lecteur cible BETA gardée en mémoire (*, 160 piste(s)) : *La tête 1 ne servira pas à ce recalage*' }).Count -eq 1)
 Chk 'NA10' ($na10a -and $na10b -and $na10c -and $na10d) "controle reel de 160 pistes sans asymetrie mesuree, ecrites pour le lecteur cible BETA : ni zone ni reecriture, verdict « $(Get-Short $naT10 110) »$(if ($naE10) { ' ; erreur : ' + $naE10 }) ($na10a) ; resultat : score $(if ($naR10) { $naR10.Score }) et moyenne $(if ($naR10) { $naR10.Avg }) (57), ni phrase ni ligne de carte, $($lvAl.Columns.Count) colonnes, 160 cases « - » ($na10b) ; journal : une ligne pour les 160 pistes, aucune phrase du resume ($na10c) ; memoire gardee : verdict « $(if ($naMem10) { $naMem10.Verdict }) » (vide), $(if ($naMem10) { $naMem10.Tracks }) pistes, $($script:NaSaves) enregistrement ($na10d)"
 $script:LastTargetWrites = $null; $script:AlignLoop = $false
+
+# NA11 : restes du lot C1, ligne « Mesure : asymetrie non mesuree sur {0} piste(s)… » de la vraie Invoke-AlignAnalysis.
+# a) 26 pistes non mesurees (regle a, numeros gw 0 a 25) : Format-TrackList cite les 24 premieres (0.0 a 11.1) puis
+# « ... (+2) », comme au controle (NA10) ; b) piste protegee d un IPF (scenario de TE18, 0.1 protegee) a l asymetrie non
+# mesuree : citee (decision du lot, comme au controle, NA7) ; c) piste sans signal dont l asymetrie n est pas mesuree non
+# plus (rapport 4T/2T NaN) : elle a sa propre ligne et n est pas citee dans celle-ci (seule 1.1, non mesuree, l est)
+Reset-State; $script:LastTargetWrites = $null; $chkAlTarget.Checked = $false
+$na11T = @{}; foreach ($i in 0..25) { $na11T[$i] = New-NaTrackA }
+$script:FakeScp[$script:AlignTmp] = $na11T
+$null = Invoke-AlignAnalysis
+$na11a = (@($script:RLog) -ccontains ($naKM -f '26', ((@(0..11 | ForEach-Object { "$_.0"; "$_.1" }) -join ', ') + ' ... (+2)')) -and (Get-NaLogCount '*asymétrie non mesurée*') -eq 1)
+$na11P = @{}; foreach ($k in @($trP.Keys)) { $na11P[$k] = $trP[$k] }; $na11P[1] = New-NaTrackA
+$null = Invoke-PtMeasure (New-PtMem) 'A>0' 0 $na11P
+$na11Rp = @(Get-NaRows @('0.1'))
+$na11b = (@($script:RLog) -ccontains ($naKM -f '1', '0.1') -and @($script:RLog) -ccontains $ptLine -and $na11Rp.Count -eq 1 -and [string]$na11Rp[0].SubItems[1].Text -ceq 'NON JUGÉE, protégée (IPF)' -and [string]$na11Rp[0].SubItems[8].Text -ceq '-')
+$script:LastTargetWrites = $null
+Reset-State
+$na11C = Get-TrackSet 10 1.511 2.025; $na11C[3] = New-NaTrackA
+$na11C[159] = @((New-Rev 401.0 1.56 ([double]::NaN) 12000 0 2000.0), (New-Rev 401.0 1.56 ([double]::NaN) 12000 0 2000.0), (New-Rev 401.0 1.56 ([double]::NaN) 12000 0 2000.0))
+$na11Mc = Get-TrackMetrics $na11C[159]
+$script:FakeScp[$script:AlignTmp] = $na11C
+$null = Invoke-AlignAnalysis
+$na11c = ($na11Mc.NoSignal -eq $true -and (Test-AsymNA $na11Mc) -and @($script:RLog) -ccontains ($naKM -f '1', '1.1') -and (Get-NaLogCount '*asymétrie non mesurée*') -eq 1 -and @($script:RLog | Where-Object { $_ -like '*sans signal (aucune structure MFM reconnue)*: 79.1. *' }).Count -eq 1)
+Chk 'NA11' ($na11a -and $na11b -and $na11c) "ligne « asymetrie non mesuree » de la mesure : 26 pistes, les 24 premieres puis « ... (+2) » ($na11a) ; piste protegee d un IPF non mesuree citee, ligne « NON JUGÉE, protégée (IPF) », case « - » ($na11b) ; piste sans signal non mesuree (79.1) absente de cette ligne, citee dans la sienne ($na11c)"
+
+# ---------------------------------------------------------------- NS : piste sans signal (12.14 rc2)
+"--- NS : piste sans signal (non formatee ou effacee) a la mesure d une disquette (12.14 rc2)"
+# Piste lisible sans structure MFM (jamais formatee par le duplicateur, effacee ou abimee) : la mesure la jugeait
+# « CRITIQUE » (milliers d erreurs par tour) et en faisait la pire piste d un original sain. Seuils de 040 : part hors
+# classe 0,20, jitter 0,15 cellule, blocs non reproductibles 0,5. Tour factice sans signal : jitter 401 ns, cellule
+# 2 000 ns (0,2005), 12 000 hors classe sur 40 000 (0,30), rapports 1,56 et 2,07 (asymetrie 0,13) : score 401 + 2 000 x
+# 0,13 + 5 x 12 000 = 60 661, etat CRITIQUE. Lecteurs fictifs ; variables prefixees ns
+$nsKSain = "SUPPORT SAIN  -  {0}/{1} pistes propres (erreurs, trous, stabilité, jitter dans les normes)"
+$nsKSuf = " ; {0} piste(s) sans signal, non jugée(s) : {1}"
+$nsKNone = "AUCUNE PISTE FORMATÉE RECONNUE  -  {0} piste(s) lue(s), toutes sans signal : disquette vierge ou effacée, ou lecture en défaut"
+$nsKLine = "Mesure : {0} piste(s) sans signal (aucune structure MFM reconnue), non jugée(s) : ni état du support, ni pire piste, ni score moyen : {1}. Le plus souvent, une piste que le fabricant n'a jamais formatée et que le logiciel n'utilise pas ; une piste effacée ou abîmée se lit de la même façon : seul le logiciel lancé sur sa machine dit si elle lui manque."
+$nsKCard = ', {0} piste(s) sans signal non jugée(s)'
+$nsKCardNone = 'aucune piste formatée reconnue'
+$nsKTitle = 'AUCUNE PISTE FORMATÉE'
+# Garde de l etat du support (NoSignalMaxTracks 4, NoSignalMaxShare 0,25, 040) : textes de la consigne
+$nsKMany = "SUPPORT À SURVEILLER  -  {0}/{1} pistes propres, mais trop de pistes sans signal pour dire le support sain : face ou zone jamais formatée, ou lecture en défaut (tête encrassée, lecteur en panne)   ->  nettoyer la tête et relire"
+$nsKLineMany = "Mesure : {0} piste(s) sans signal (aucune structure MFM reconnue), non jugée(s) une à une : ni pire piste, ni score moyen : {1}. Leur nombre, ou leur part des pistes lues, dépasse ce qu'explique une fin de disquette que le fabricant n'a pas formatée : face ou zone jamais formatée ou effacée, ou lecture en défaut (tête encrassée, lecteur en panne). Nettoyer la tête et relire, ou relire avec un autre lecteur, avant de conclure."
+$nsKCardMany = ', {0} piste(s) sans signal : lecture à confirmer'
+function New-NsRev([double]$j = 401.0, [double]$ooc = 12000, [int]$blocks = 0, [int]$unst = 0, [double]$r4 = 2.07) { return (New-Rev $j 1.56 $r4 $ooc 0 2000.0 40000 $blocks $unst 0) }
+function New-NsTrack([double]$r4 = 2.07) { return ,@((New-NsRev -r4 $r4), (New-NsRev -r4 $r4), (New-NsRev -r4 $r4)) }
+function Get-NsRow([string]$lab) { return @(@($lvAl.Items) | Where-Object { [string]$_.Text -ceq $lab }) }
+function Get-NsLineCount { return @($script:RLog | Where-Object { $_ -like 'Mesure : * piste(s) sans signal (aucune structure MFM reconnue)*' }).Count }
+
+# NS5 : seuils sur des tours factices. Au seuil : 8 000 hors classe sur 40 000 (0,20 x 40 000), jitter 300 ns (0,15 x
+# 2 000), 50 blocs instables sur 100 (0,5 x 100) : sans signal. Juste dessous pour chaque critere (7 999 ; 299,9 ns ; 49)
+# et un seul tour sous un seuil : non. Sans analyse de stabilite (Blocks 0) : deux criteres. Illisible (jitter NaN) :
+# non. Champs absents (tour sans NFlux, cellule 0) : non. Seuils absents ou nuls : jamais. La cle ne change ni l etat,
+# ni le score, ni l asymetrie
+function New-NsAt([double]$j = 300.0, [double]$ooc = 8000, [int]$unst = 50) { return (New-Rev $j 1.511 2.025 $ooc 0 2000.0 40000 100 $unst 0) }
+function Get-NsSig($revs) { return [bool](Get-TrackMetrics $revs).NoSignal }
+$ns5 = [ordered]@{}
+$ns5['au seuil : sans signal'] = (Get-NsSig @((New-NsAt), (New-NsAt), (New-NsAt)))
+$ns5['hors classe 7 999 : non'] = -not (Get-NsSig @((New-NsAt -ooc 7999), (New-NsAt -ooc 7999), (New-NsAt -ooc 7999)))
+$ns5['jitter 299,9 ns : non'] = -not (Get-NsSig @((New-NsAt 299.9), (New-NsAt 299.9), (New-NsAt 299.9)))
+$ns5['49 blocs instables sur 100 : non'] = -not (Get-NsSig @((New-NsAt -unst 49), (New-NsAt -unst 49), (New-NsAt -unst 49)))
+$ns5['un tour sous le seuil hors classe : non'] = -not (Get-NsSig @((New-NsAt), (New-NsAt), (New-NsAt -ooc 7999)))
+$ns5['un tour sous le seuil de jitter : non'] = -not (Get-NsSig @((New-NsAt), (New-NsAt 299.0), (New-NsAt)))
+$ns5['sans analyse de stabilite : deux criteres'] = ((Get-NsSig (New-NsTrack)) -and (Get-NsSig @((New-NsRev -unst 0), (New-NsRev))))
+$ns5['illisible : non'] = (-not (Get-NsSig @((New-NsAt), (New-NsAt ([double]::NaN)), (New-NsAt))) -and (Get-TrackMetrics @((New-NsAt), (New-NsAt ([double]::NaN)))).Bad)
+$nsNoF = [pscustomobject]@{ Jitter = 401.0; R3 = 1.56; R4 = 2.07; OutOfClass = 12000; Dropouts = 0; Cell = 2000.0; Blocks = 0; Unstable = 0; MaxRun = 0; RunPos = -1 }
+$ns5['tours sans nombre de flux, cellule nulle : non'] = (-not (Get-NsSig @($nsNoF, $nsNoF, $nsNoF)) -and -not (Get-NsSig @((New-Rev 401.0 1.56 2.07 12000 0 0.0), (New-Rev 401.0 1.56 2.07 12000 0 0.0))))
+$nsMs = Get-TrackMetrics (New-NsTrack)
+$nsKeepO = $script:NoSignalOocShare; $nsKeepJ = $script:NoSignalJitterCell
+$script:NoSignalOocShare = $null; $nsMo = Get-TrackMetrics (New-NsTrack); $script:NoSignalOocShare = 0; $nsMo0 = Get-TrackMetrics (New-NsTrack); $script:NoSignalOocShare = $nsKeepO
+$script:NoSignalJitterCell = $null; $nsMj = Get-TrackMetrics (New-NsTrack); $script:NoSignalJitterCell = 0; $nsMj0 = Get-TrackMetrics (New-NsTrack); $script:NoSignalJitterCell = $nsKeepJ
+# Seuil des blocs absent ou nul, seul : jamais non plus (avec et sans analyse de stabilite ; au seuil avec lui : oui)
+$nsKeepU = $script:NoSignalUnstableShare
+$script:NoSignalUnstableShare = $null; $nsMu = @((Get-NsSig (New-NsTrack)), (Get-NsSig @((New-NsAt), (New-NsAt), (New-NsAt))))
+$script:NoSignalUnstableShare = 0; $nsMu0 = @((Get-NsSig (New-NsTrack)), (Get-NsSig @((New-NsAt), (New-NsAt), (New-NsAt))))
+$script:NoSignalUnstableShare = $nsKeepU
+$ns5['seuils absents ou nuls : jamais'] = ($nsMs.NoSignal -and -not $nsMo.NoSignal -and -not $nsMo0.NoSignal -and -not $nsMj.NoSignal -and -not $nsMj0.NoSignal -and
+    @($nsMu + $nsMu0 | Where-Object { $_ }).Count -eq 0 -and (Get-NsSig @((New-NsAt), (New-NsAt), (New-NsAt))))
+$ns5['autres cles inchangees (CRITIQUE, score 60 661, asymetrie 0,13)'] = (@('Bad', 'Level', 'Score', 'AsymNA', 'Ooc', 'J', 'Stab', 'Cell', 'Weak') | Where-Object { "$($nsMs[$_])" -cne "$($nsMo[$_])" }).Count -eq 0 -and [int]$nsMs.Level -eq 2 -and [int]$nsMs.Score -eq 60661 -and
+    (Test-NearX $nsMs.Asym 0.13) -and (Test-NearX $nsMs.R3 1.56) -and (Test-NearX $nsMs.R4 2.07) -and -not $nsMs.AsymNA -and $nsMo.ContainsKey('NoSignal') -and $nsMo.NoSignal -is [bool] -and (Get-TrackMetrics @()).ContainsKey('NoSignal')
+$ns5Bad = @($ns5.Keys | Where-Object { -not $ns5[$_] })
+Chk 'NS5' ($ns5Bad.Count -eq 0) "seuils de la cle NoSignal : $(@($ns5.Keys) -join ' ; ') ; ecarts : $(if ($ns5Bad.Count) { $ns5Bad -join ', ' } else { 'aucun' })"
+
+# NS6 : ligne « SANS SIGNAL » (New-AlignRow -NoSig) : fond et texte des pistes non jugees (AlColors[1], AlFg[1]), icone
+# « ? » (hq), cases « Score » et « Asym. » « - » sans couleur (celles de la case « Cellule »), « vs ref » « - », Tag.Score
+# vide, Tag.NoSig ; erreurs, trous, stabilite, jitter et cellule : texte et couleur de la ligne de la meme piste jugee
+$nsRowJ = New-AlignRow '79.1' $nsMs '' '-' -1
+$nsRowS = New-AlignRow '79.1' $nsMs '' '-' -1 -NoSig
+$script:Lang = 'en'; $nsRowE = New-AlignRow '79.1' $nsMs '' '-' -1 -NoSig; $script:Lang = 'fr'
+$nsRowX = Add-AlExpCells (New-AlignRow '79.1' $nsMs '' '-' -1 -NoSig) $nsMs
+$ns6 = ([string]$nsRowS.SubItems[1].Text -ceq 'SANS SIGNAL' -and $nsRowS.SubItems[1].BackColor.ToArgb() -eq $script:AlColors[1].ToArgb() -and $nsRowS.SubItems[1].ForeColor.ToArgb() -eq $script:AlFg[1].ToArgb() -and
+        [string]$nsRowS.SubItems[6].Text -ceq '-' -and [string]$nsRowS.SubItems[7].Text -ceq '-' -and [string]$nsRowS.SubItems[8].Text -ceq '-' -and (Test-SameCell $nsRowS.SubItems[6] $nsRowS.SubItems[9]) -and (Test-SameCell $nsRowS.SubItems[8] $nsRowS.SubItems[9]) -and
+        @(2, 3, 4, 5, 9 | Where-Object { [string]$nsRowS.SubItems[$_].Text -cne [string]$nsRowJ.SubItems[$_].Text -or -not (Test-SameCell $nsRowS.SubItems[$_] $nsRowJ.SubItems[$_]) }).Count -eq 0 -and (Test-CellLevel $nsRowS.SubItems[2] 3) -and
+        [string]$nsRowS.Tag.State -ceq 'hq' -and [string]$nsRowS.Tag.Score -ceq '' -and $nsRowS.Tag.NoSig -eq $true -and [object]::ReferenceEquals($nsRowS.Tag.M, $nsMs) -and
+        [string]$nsRowJ.SubItems[1].Text -ceq 'CRITIQUE' -and [string]$nsRowJ.Tag.State -ceq 'h2' -and [string]$nsRowJ.SubItems[6].Text -ceq ('{0:N0}' -f 60661) -and [string]$nsRowJ.SubItems[8].Text -ceq '+0,130' -and (Test-CellLevel $nsRowJ.SubItems[8] 3) -and -not $nsRowJ.Tag.ContainsKey('NoSig') -and
+        [string]$nsRowE.SubItems[1].Text -ceq 'NO SIGNAL' -and $nsRowX.SubItems.Count -eq 12 -and [string]$nsRowX.SubItems[10].Text -ceq '-' -and [string]$nsRowX.SubItems[11].Text -ceq '-')
+Chk 'NS6' $ns6 "ligne -NoSig : « $($nsRowS.SubItems[1].Text) » (anglais « $($nsRowE.SubItems[1].Text) »), score « $($nsRowS.SubItems[6].Text) », vs ref « $($nsRowS.SubItems[7].Text) », asym « $($nsRowS.SubItems[8].Text) », etat $($nsRowS.Tag.State) ; meme piste jugee : « $($nsRowJ.SubItems[1].Text) », score « $($nsRowJ.SubItems[6].Text) », asym « $($nsRowJ.SubItems[8].Text) »"
+
+# NS7 : vraie Invoke-AlignAnalysis, dix pistes saines (0,036 : score 129) et la piste sans signal 79.1 (numero gw 159).
+# Attendus : « SUPPORT SAIN  -  10/10 … ; 1 piste(s) sans signal, non jugée(s) : 79.1 », 10 pistes jugees, aucune critique
+# ni a surveiller, pire piste 129 et score moyen 129 (avec elle : (10 x 129 + 60 661) / 11 = 5 632, pire 79.1) ; resume
+# de l asymetrie sur les dix (part 72 ; avec elle : 2 000 x (10 x 0,036 + 0,13) / 11 = 89) ; derniere mesure : 9999 ;
+# ligne « SANS SIGNAL » ; une ligne au journal apres l etat du support et avant le score ; carte
+function New-NsTracks { $t = Get-TrackSet 10 1.511 2.025; $t[159] = New-NsTrack; return $t }
+Reset-State; $script:LastTargetWrites = $null; $chkAlTarget.Checked = $false
+$script:FakeScp[$script:AlignTmp] = New-NsTracks
+$nsE7 = ''
+try { $null = Invoke-AlignAnalysis } catch { $nsE7 = "$($_.Exception.Message)" }
+$nsR7 = $script:LastRes; $nsLog7 = @($script:RLog); $nsRw7 = @(Get-NsRow '79.1')
+$nsH7 = ($nsKSain -f '10', '10') + ($nsKSuf -f '1', '79.1'); $nsL7 = $nsKLine -f '1', '79.1'
+$nsIH = [array]::IndexOf($nsLog7, "Mesure : $nsH7"); $nsIL = [array]::IndexOf($nsLog7, $nsL7); $nsIS = -1
+for ($i = 0; $i -lt $nsLog7.Count; $i++) { if ($nsLog7[$i].StartsWith('Mesure : score ')) { $nsIS = $i } }
+$ns7a = (-not $nsE7 -and $nsR7 -and [string]$nsR7.HealthText -ceq $nsH7 -and $nsR7.Health -eq 0 -and [int]$nsR7.NTracks -eq 10 -and @($nsR7.CritKeys).Count -eq 0 -and @($nsR7.WatchKeys).Count -eq 0 -and $nsR7.Bad -eq 0 -and
+         (@($nsR7.NoSigKeys) -join ',') -ceq '79.1' -and -not $nsR7.NoFormat -and $nsR7.Count -eq 10 -and $nsR7.Avg -eq 129 -and $nsR7.Score -eq 129 -and [string]$nsR7.Worst -cne '79.1' -and [string]$nsR7.AsymText -ceq ($kPos -f '10', '10', '0,036', '72'))
+$ns7b = ([int]$script:AlignLast['79.1'].Score -eq 9999 -and [int]$script:AlignLast['0.0'].Score -eq 129 -and $nsRw7.Count -eq 1 -and [string]$nsRw7[0].SubItems[1].Text -ceq 'SANS SIGNAL' -and
+         (@(6, 7, 8 | ForEach-Object { [string]$nsRw7[0].SubItems[$_].Text }) -join ' ') -ceq '- - -' -and $nsRw7[0].Tag.NoSig -eq $true -and @(@($lvAl.Items) | Where-Object { [string]$_.Tag.State -ceq 'hq' }).Count -eq 1 -and $lvAl.Items.Count -eq 11)
+$ns7c = ($nsIH -ge 0 -and $nsIL -gt $nsIH -and $nsIS -gt $nsIL -and (Get-NsLineCount) -eq 1 -and (Get-NaLogCount '*asymétrie non mesurée*') -eq 0)
+# Carte (vraie Get-QualityCardModel) : la piste sans signal y est dite, titre d etat SAIN
+$nsR7.At = [datetime]::new(2026, 12, 11, 11, 0, 0)
+$nsC7 = Get-QualityCardModel @{ State = 'result'; Kind = 'measure'; Reason = ''; At = $nsR7.At; Has = $true; Pass = 0; Drive = '0'; Heads = '0+1'; Revs = 3; NCyl = 80; RunText = ''; Res = $nsR7 }
+$ns7d = ([string]$nsC7.SubShort -ceq ('10/10 pistes propres' + ($nsKCard -f '1') + ' · 11:00') -and [string]$nsC7.State -ceq 'SUPPORT SAIN' -and (Get-QualStateTitle $nsR7) -ceq 'SUPPORT SAIN')
+# « vs ref » : la mesure prise pour reference (AlignLast, 79.1 a 9999) ; deuxieme mesure : 79.1 sans ecart, les autres
+# « 0 % », reference moyenne 129 (9999 ecarte). Reference ou 79.1 avait un score (100, mesure ancienne) : toujours « - »,
+# reference moyenne (10 x 129 + 100) / 11 = 126,4 -> 126
+$nsRef = $script:AlignLast
+Reset-State; $script:AlignRef = $nsRef; $script:FakeScp[$script:AlignTmp] = New-NsTracks
+$null = Invoke-AlignAnalysis
+$nsR7r = $script:LastRes; $nsRw7r = @(Get-NsRow '79.1'); $nsOt7r = @(@($lvAl.Items) | Where-Object { [string]$_.Text -cne '79.1' } | ForEach-Object { [string]$_.SubItems[7].Text } | Sort-Object -Unique)
+$nsRef2 = @{}; foreach ($k in @($nsRef.Keys)) { $nsRef2[$k] = $nsRef[$k] }; $nsRef2['79.1'] = @{ Score = 100; Jitter = 50; Asym = 0; Err = 0; Stab = 0; Cell = 2000 }
+Reset-State; $script:AlignRef = $nsRef2; $script:FakeScp[$script:AlignTmp] = New-NsTracks
+$null = Invoke-AlignAnalysis
+$nsR7s = $script:LastRes; $nsRw7s = @(Get-NsRow '79.1')
+$ns7e = ([int]$nsRef['79.1'].Score -eq 9999 -and $nsR7r.RefAvg -eq 129 -and [string]$nsRw7r[0].SubItems[7].Text -ceq '-' -and ($nsOt7r -join ' ') -ceq '0 %' -and $nsR7s.RefAvg -eq 126 -and [string]$nsRw7s[0].SubItems[7].Text -ceq '-' -and $nsR7s.Avg -eq 129)
+# Mesure continue : ligne d explication a la premiere passe seulement ; suffixe de l etat du support a chaque passe
+Reset-State; $script:AlignLoop = $true; $script:QualView.Pass = 1; $script:FakeScp[$script:AlignTmp] = New-NsTracks
+$null = Invoke-AlignAnalysis; $nsP1 = Get-NsLineCount; $nsH1 = @($script:RLog | Where-Object { $_ -ceq "Mesure : $nsH7" }).Count
+$script:RLog.Clear(); $script:QualView.Pass = 2
+$null = Invoke-AlignAnalysis; $nsP2 = Get-NsLineCount; $nsH2 = @($script:RLog | Where-Object { $_ -ceq "Mesure : $nsH7" }).Count; $nsR7p = $script:LastRes
+$script:AlignLoop = $false
+$ns7f = ($nsP1 -eq 1 -and $nsH1 -eq 1 -and $nsP2 -eq 0 -and $nsH2 -eq 1 -and [string]$nsR7p.HealthText -ceq $nsH7 -and $nsR7p.Avg -eq 129)
+Chk 'NS7' ($ns7a -and $ns7b -and $ns7c -and $ns7d -and $ns7e -and $ns7f) "vraie mesure, 10 pistes saines et 79.1 sans signal : « $(Get-Short ([string]$nsR7.HealthText) 150) », jugees $($nsR7.NTracks), score moyen $($nsR7.Avg) et pire $($nsR7.Score) (129)$(if ($nsE7) { ' ; erreur : ' + $nsE7 }) ($ns7a) ; derniere mesure 9999, ligne « SANS SIGNAL », cases « - » ($ns7b) ; journal : ligne apres l etat du support, avant le score, une fois ($ns7c) ; carte « $($nsC7.SubShort) » ($ns7d) ; vs ref : reference moyenne $($nsR7r.RefAvg) (129) et $($nsR7s.RefAvg) (126), autres « $($nsOt7r -join ' ') » ($ns7e) ; mesure continue : ligne $nsP1 puis $nsP2 fois, suffixe $nsH1 puis $nsH2 fois ($ns7f)"
+
+# NS8 : avec une piste critique (1.0 : 40 erreurs par tour, score 57 + 72 + 200 = 329) : « SUPPORT CRITIQUE » et le
+# suffixe (11 pistes lues, 1 sans signal : ni 1 > 4 ni 1 > 0,25 x 11 = 2,75, pas de garde) ; 26 pistes sans signal
+# (numeros gw 134 a 159 : 67.0 a 79.1) parmi dix saines : suffixe et ligne du journal tronques par Format-TrackList (24
+# citees puis « ... (+2) »). 12.14 rc2 (garde) : 26 > 4 sur 36 pistes lues : « SUPPORT À SURVEILLER  -  10/10 pistes
+# propres, mais trop… » au lieu de « SUPPORT SAIN », ligne « leur nombre » du journal au lieu de l autre
+Reset-State; $nsT8 = New-NsTracks; $nsT8[2] = @((New-Rev 57.0 1.511 2.025 40), (New-Rev 57.0 1.511 2.025 40), (New-Rev 57.0 1.511 2.025 40))
+$script:FakeScp[$script:AlignTmp] = $nsT8
+$null = Invoke-AlignAnalysis; $nsR8 = $script:LastRes
+$nsH8 = "SUPPORT CRITIQUE  -  1 piste(s) en erreur : 1.0 (40 err/tour)   ->  dump flux immédiat conseillé" + ($nsKSuf -f '1', '79.1')
+$ns8a = ([string]$nsR8.HealthText -ceq $nsH8 -and $nsR8.Health -eq 2 -and (@($nsR8.CritKeys) -join ',') -ceq '1.0' -and [int]$nsR8.NTracks -eq 10 -and [string]$nsR8.Worst -ceq '1.0' -and $nsR8.Score -eq 329 -and (@($nsR8.NoSigKeys) -join ',') -ceq '79.1')
+Reset-State; $nsT8b = Get-TrackSet 10 1.511 2.025; foreach ($i in 134..159) { $nsT8b[$i] = New-NsTrack }
+$script:FakeScp[$script:AlignTmp] = $nsT8b
+$null = Invoke-AlignAnalysis; $nsR8b = $script:LastRes
+$nsList8 = (@(67..78 | ForEach-Object { "$_.0"; "$_.1" }) -join ', ') + ' ... (+2)'
+$ns8b = ([string]$nsR8b.HealthText -ceq (($nsKMany -f '10', '10') + ($nsKSuf -f '26', $nsList8)) -and $nsR8b.Health -eq 1 -and $nsR8b.NoSigMany -eq $true -and @($script:RLog) -ccontains ($nsKLineMany -f '26', $nsList8) -and (Get-NsLineCount) -eq 1 -and
+         @($nsR8b.NoSigKeys).Count -eq 26 -and $nsR8b.Avg -eq 129 -and -not $nsR8.NoSigMany -and @($nsR8.CritKeys).Count -eq 1)
+Chk 'NS8' ($ns8a -and $ns8b) "avec une piste critique : « $(Get-Short ([string]$nsR8.HealthText) 150) », pire piste $($nsR8.Worst) a $($nsR8.Score) (329) ($ns8a) ; 26 pistes sans signal : suffixe et ligne du journal tronques, $(@($nsR8b.NoSigKeys).Count) cles ($ns8b)"
+
+# NS9 : toutes les pistes sans signal (0.0, 0.1, 1.0) : ni « SAIN » ni « CRITIQUE » : Health 1, Res.NoFormat, texte
+# « AUCUNE PISTE FORMATÉE RECONNUE  -  3 piste(s) lue(s)… » sans suffixe, aucune piste jugee, branche « Aucune piste
+# analysable » du score ; carte : titre « AUCUNE PISTE FORMATÉE », ligne « aucune piste formatée reconnue ». 12.14 rc2
+# (garde) : 3 > 0,25 x 3 : l etat reste celui de NoFormat (pas de NoSigMany) ; 3 pistes lues, pas plus de
+# NoSignalMaxTracks : la ligne du journal reste celle d origine, seule (NS27 : au-dela, la variante)
+Reset-State; $script:FakeScp[$script:AlignTmp] = @{ 0 = (New-NsTrack); 1 = (New-NsTrack); 2 = (New-NsTrack) }
+$nsE9 = ''
+try { $null = Invoke-AlignAnalysis } catch { $nsE9 = "$($_.Exception.Message)" }
+$nsR9 = $script:LastRes; $nsH9 = $nsKNone -f '3'
+$nsR9.At = [datetime]::new(2026, 12, 11, 11, 0, 0)
+$nsC9 = Get-QualityCardModel @{ State = 'result'; Kind = 'measure'; Reason = ''; At = $nsR9.At; Has = $true; Pass = 0; Drive = '0'; Heads = '0+1'; Revs = 3; NCyl = 2; RunText = ''; Res = $nsR9 }
+$ns9 = (-not $nsE9 -and $nsR9 -and $nsR9.Health -eq 1 -and $nsR9.NoFormat -eq $true -and [string]$nsR9.HealthText -ceq $nsH9 -and [int]$nsR9.NTracks -eq 0 -and $nsR9.Count -eq 0 -and [string]$nsR9.ScoreText -ceq 'Aucune piste analysable' -and
+        (@($nsR9.NoSigKeys) -join ',') -ceq '0.0,0.1,1.0' -and @($nsR9.CritKeys).Count -eq 0 -and @($script:RLog) -ccontains "Mesure : $nsH9" -and @($script:RLog) -ccontains ($nsKLine -f '3', '0.0, 0.1, 1.0') -and (Get-NsLineCount) -eq 1 -and -not $nsR9.NoSigMany -and
+        (Get-QualStateTitle $nsR9) -ceq $nsKTitle -and [string]$nsC9.State -ceq $nsKTitle -and [string]$nsC9.SubShort -ceq ($nsKCardNone + ' · 11:00') -and [string]$nsC9.Level -ceq 'Aucune piste analysable' -and [string]$nsC9.StateIcon -ceq 'h1')
+Chk 'NS9' $ns9 "toutes sans signal : Health $($nsR9.Health), « $(Get-Short ([string]$nsR9.HealthText) 90) », score « $($nsR9.ScoreText) »$(if ($nsE9) { ' ; erreur : ' + $nsE9 }) ; carte : « $($nsC9.State) », « $($nsC9.SubShort) »"
+
+# NS10 : piste protegee d un IPF qui se lit sans signal (scenario de TE18, 0.1 remplacee) : traitement d avant. « NON
+# JUGÉE, protégée (IPF) », score affiche, etat du support de TE18 sans suffixe, pas de ligne « sans signal », score moyen
+# avec elle (5 x 125 + 4 x 145 + 60 661) / 10 = 6 186,6 -> 6 187, pire piste jugee 145
+$nsT10 = @{}; foreach ($k in @($trP.Keys)) { $nsT10[$k] = $trP[$k] }; $nsT10[1] = New-NsTrack
+$nsR10 = Invoke-PtMeasure (New-PtMem) 'A>0' 0 $nsT10; $nsRw10 = @(Get-NsRow '0.1')
+$ns10 = ([string]$nsR10.HealthText -ceq $ptSain -and $nsR10.Health -eq 0 -and (@($nsR10.ProtKeys) -join ',') -ceq '0.1' -and -not $nsR10.ContainsKey('NoSigKeys') -and -not $nsR10.NoFormat -and [int]$nsR10.NTracks -eq 9 -and
+         $nsR10.Avg -eq 6187 -and $nsR10.Score -eq 145 -and @($script:RLog) -ccontains $ptLine -and (Get-NsLineCount) -eq 0 -and $nsRw10.Count -eq 1 -and [string]$nsRw10[0].SubItems[1].Text -ceq 'NON JUGÉE, protégée (IPF)' -and
+         [string]$nsRw10[0].SubItems[6].Text -ceq ('{0:N0}' -f 60661) -and -not $nsRw10[0].Tag.ContainsKey('NoSig') -and [int]$script:AlignLast['0.1'].Score -eq 60661)
+$script:LastTargetWrites = $null
+Chk 'NS10' $ns10 "piste protegee d un IPF sans signal : « $(Get-Short ([string]$nsR10.HealthText) 100) », score moyen $($nsR10.Avg) (6187), pire $($nsR10.Score) (145), ligne « $(if ($nsRw10.Count) { $nsRw10[0].SubItems[1].Text }) »"
+
+# NS14 : scenario de NS10, mesure jugee pour le lecteur cible (plan du bouchon de M3 : exces 60 ns, gain 2) : la piste
+# protegee sans signal garde son asymetrie attendue, comme avant le lot. 0.1 : R3 1,56, R4 2,07, cellule 2 000 ns, sans
+# Gs : attendue 2 x 60 / 2 000 = 0,060 ; ecart mesure - attendue (0,06 + 0,07) - 0,060 = 0,070 ; tete 1 ; cases
+# « Attendue » et « Ecart » +0,060 et +0,070 ; les dix pistes portent l attendue ; ni cle ni ligne « sans signal »
+Reset-State; $chkAlTarget.Checked = $true
+$script:M3Plan = @{ On = $true; Why = ''; Tgt = 'BETA'; Src = '0'; Excess = @{ 0 = @(60); 1 = @(60) }; Gain = @{ 0 = 2.0; 1 = 2.0 }; Text = 'Mesure jugée pour une lecture par le lecteur cible BETA : (texte du plan).' }
+$nsE14 = ''; $nsR14 = $null
+try { $nsR14 = Invoke-PtMeasure (New-PtMem) 'A>0' 0 $nsT10 } catch { $nsE14 = "$($_.Exception.Message)" }
+$chkAlTarget.Checked = $false; $script:LastTargetWrites = $null
+$nsRw14 = @(Get-NsRow '0.1'); $nsM14 = if ($nsRw14.Count) { $nsRw14[0].Tag.M } else { $null }
+$nsX14 = @(('{0:+0.000;-0.000;0.000}' -f 0.06), ('{0:+0.000;-0.000;0.000}' -f 0.07))
+$ns14 = (-not $nsE14 -and $nsR14 -and $nsM14 -and $nsM14.NoSignal -and (Test-NearX $nsM14.AsymExp 0.06) -and (Test-NearX $nsM14.AsymGap 0.07) -and [string]$nsM14.AsymHead -ceq '1' -and
+         $nsRw14[0].SubItems.Count -eq 12 -and [string]$nsRw14[0].SubItems[10].Text -ceq $nsX14[0] -and [string]$nsRw14[0].SubItems[11].Text -ceq $nsX14[1] -and
+         [string]$nsRw14[0].SubItems[1].Text -ceq 'NON JUGÉE, protégée (IPF)' -and @(@($lvAl.Items) | Where-Object { $null -ne $_.Tag.M.AsymExp }).Count -eq 10 -and
+         (@($nsR14.ProtKeys) -join ',') -ceq '0.1' -and -not $nsR14.ContainsKey('NoSigKeys') -and (Get-NsLineCount) -eq 0)
+Chk 'NS14' $ns14 "piste protegee sans signal, mesure jugee pour le lecteur cible : attendue $(if ($nsM14) { $nsM14.AsymExp }) (0,060), ecart $(if ($nsM14) { $nsM14.AsymGap }) (0,070), tete $(if ($nsM14) { $nsM14.AsymHead }) (1), cases « $(if ($nsRw14.Count -and $nsRw14[0].SubItems.Count -ge 12) { $nsRw14[0].SubItems[10].Text + ' ' + $nsRw14[0].SubItems[11].Text }) »$(if ($nsE14) { ' ; erreur : ' + $nsE14 })"
+# NS15 : toutes les pistes sans signal sauf la piste protegee 0.1 (40 erreurs par tour, formatee) : pas « AUCUNE PISTE
+# FORMATÉE » ; 0/0 piste jugee, suffixe des pistes protegees puis celui des 9 pistes sans signal ; carte : compte des
+# pistes protegees garde. 12.14 rc2 (garde) : 9 > 4 sur 10 pistes lues : etat « SUPPORT À SURVEILLER  -  0/0 pistes
+# propres, mais trop… » (Health 1, NoSigMany) au lieu de la branche « SAIN » ; carte : titre « SUPPORT À SURVEILLER »,
+# suffixe « 9 piste(s) sans signal : lecture à confirmer »
+Reset-State
+$nsT15 = @{}; foreach ($i in 0..9) { $nsT15[$i] = New-NsTrack }; $nsT15[1] = $trP[1]
+$nsE15 = ''; $nsR15 = $null
+try { $nsR15 = Invoke-PtMeasure (New-PtMem) 'A>0' 0 $nsT15 } catch { $nsE15 = "$($_.Exception.Message)" }
+$script:LastTargetWrites = $null
+$nsL15 = '0.0, 1.0, 1.1, 2.0, 2.1, 3.0, 3.1, 4.0, 4.1'
+$nsH15 = ($nsKMany -f '0', '0') + " ; 1 piste(s) protégée(s) contre la copie de l'image IPF, non jugée(s) : 0.1" + ($nsKSuf -f '9', $nsL15)
+$ns15 = $false; $nsC15 = $null
+if ($nsR15) {
+    $nsR15.At = [datetime]::new(2026, 12, 11, 11, 0, 0)
+    $nsC15 = Get-QualityCardModel @{ State = 'result'; Kind = 'measure'; Reason = ''; At = $nsR15.At; Has = $true; Pass = 0; Drive = '0'; Heads = '0+1'; Revs = 3; NCyl = 5; RunText = ''; Res = $nsR15 }
+    $ns15 = (-not $nsE15 -and $nsR15.Health -eq 1 -and $nsR15.NoSigMany -eq $true -and -not $nsR15.NoFormat -and [string]$nsR15.HealthText -ceq $nsH15 -and [int]$nsR15.NTracks -eq 0 -and (@($nsR15.ProtKeys) -join ',') -ceq '0.1' -and
+             @($nsR15.NoSigKeys).Count -eq 9 -and (Get-QualStateTitle $nsR15) -ceq 'SUPPORT À SURVEILLER' -and [string]$nsC15.State -ceq 'SUPPORT À SURVEILLER' -and
+             [string]$nsC15.SubShort -ceq ('0/0 pistes propres, 1 piste(s) protégée(s) (IPF) non jugée(s)' + ($nsKCardMany -f '9') + ' · 11:00'))
+}
+Chk 'NS15' $ns15 "toutes sans signal sauf une piste protegee : Health $(if ($nsR15) { $nsR15.Health }), « $(if ($nsR15) { Get-Short ([string]$nsR15.HealthText) 160 }) » ; carte « $(if ($nsC15) { $nsC15.SubShort }) »$(if ($nsE15) { ' ; erreur : ' + $nsE15 })"
+# NS16 : une piste illisible (0.0, jitter NaN) et deux pistes sans signal (0.1, 1.0) : la piste illisible reste en
+# erreur : « SUPPORT CRITIQUE  -  1 piste(s) en erreur : 0.0 (illisible) … » et le suffixe des deux pistes sans signal,
+# pas « AUCUNE PISTE FORMATÉE », 1 piste jugee ; ligne du journal des pistes sans signal ; titre de la carte CRITIQUE.
+# 12.14 rc2 (garde) : 2 > 0,25 x 3 = 0,75 : etat inchange (pas de NoSigMany), ligne « leur nombre » du journal
+Reset-State
+$script:FakeScp[$script:AlignTmp] = @{ 0 = @((New-Rev ([double]::NaN) 1.5 2.0 0 0 2000.0), (New-Rev ([double]::NaN) 1.5 2.0 0 0 2000.0), (New-Rev ([double]::NaN) 1.5 2.0 0 0 2000.0)); 1 = (New-NsTrack); 2 = (New-NsTrack) }
+$nsE16 = ''
+try { $null = Invoke-AlignAnalysis } catch { $nsE16 = "$($_.Exception.Message)" }
+$nsR16 = $script:LastRes
+$nsH16 = "SUPPORT CRITIQUE  -  1 piste(s) en erreur : 0.0 (illisible)   ->  dump flux immédiat conseillé" + ($nsKSuf -f '2', '0.1, 1.0')
+$ns16 = (-not $nsE16 -and $nsR16 -and $nsR16.Health -eq 2 -and -not $nsR16.NoFormat -and [string]$nsR16.HealthText -ceq $nsH16 -and [int]$nsR16.NTracks -eq 1 -and [int]$nsR16.Bad -eq 1 -and
+         (@($nsR16.CritKeys) -join ',') -ceq '0.0' -and (@($nsR16.NoSigKeys) -join ',') -ceq '0.1,1.0' -and @($script:RLog) -ccontains ($nsKLineMany -f '2', '0.1, 1.0') -and (Get-NsLineCount) -eq 1 -and -not $nsR16.NoSigMany -and
+         (Get-QualStateTitle $nsR16) -ceq 'SUPPORT CRITIQUE')
+Chk 'NS16' $ns16 "une piste illisible et deux sans signal : Health $(if ($nsR16) { $nsR16.Health }), « $(if ($nsR16) { Get-Short ([string]$nsR16.HealthText) 150 }) »$(if ($nsE16) { ' ; erreur : ' + $nsE16 })"
+
+# NS11 : mesure jugee pour le lecteur cible (plan du bouchon de M3 : exces 60 ns, gain 2, attendue 0,060) : 0.0 et 1.0
+# (ecarts +0,016 et +0,018), 0.1 (+0,021 et +0,023), 1.1 sans signal. Ecart juge (AsymDev) : tete 0 0,014 + 0,012 = 0,026
+# (score 57 + 52 = 109), tete 1 0,009 + 0,007 = 0,016 (57 + 32 = 89) ; 1.1 : ni attendue ni tete, cases « - ». Tendance de
+# la tete 1 sans elle : 0,016 ; avec elle (0,03 + 0,04 = 0,07) : mediane (0,016 + 0,07) / 2 = 0,043, 0.1 a 57 + 86 = 143.
+# Score moyen (109 + 89 + 109) / 3 = 102,3 -> 102
+Reset-State; $chkAlTarget.Checked = $true
+$script:M3Plan = @{ On = $true; Why = ''; Tgt = 'BETA'; Src = '0'; Excess = @{ 0 = @(60); 1 = @(60) }; Gain = @{ 0 = 2.0; 1 = 2.0 }; Text = 'Mesure jugée pour une lecture par le lecteur cible BETA : (texte du plan).' }
+$nsT11 = @{ 0 = (New-TrackX 0.016 0.018); 1 = (New-TrackX 0.021 0.023); 2 = (New-TrackX 0.016 0.018); 3 = (New-NsTrack) }
+$script:FakeScp[$script:AlignTmp] = $nsT11
+$nsE11 = ''
+try { $null = Invoke-AlignAnalysis } catch { $nsE11 = "$($_.Exception.Message)" }
+$chkAlTarget.Checked = $false
+$nsR11 = $script:LastRes; $nsRw11 = @(Get-NsRow '1.1'); $nsM11 = if ($nsRw11.Count) { $nsRw11[0].Tag.M } else { $null }
+$ns11 = (-not $nsE11 -and $nsR11 -and $lvAl.Columns.Count -eq 12 -and $nsRw11.Count -eq 1 -and $nsRw11[0].SubItems.Count -eq 12 -and (@(6, 8, 10, 11 | ForEach-Object { [string]$nsRw11[0].SubItems[$_].Text }) -join ' ') -ceq '- - - -' -and
+         $nsM11 -and -not $nsM11.ContainsKey('AsymExp') -and -not $nsM11.ContainsKey('AsymHead') -and -not $nsM11.ContainsKey('AsymJudge') -and @(@($lvAl.Items) | Where-Object { $null -ne $_.Tag.M.AsymExp }).Count -eq 3 -and
+         [int]$script:AlignLast['0.0'].Score -eq 109 -and [int]$script:AlignLast['1.0'].Score -eq 109 -and [int]$script:AlignLast['0.1'].Score -eq 89 -and [int]$script:AlignLast['1.1'].Score -eq 9999 -and $nsR11.Avg -eq 102 -and $nsR11.Score -eq 109 -and
+         [string]$nsR11.AsymFor.Target -ceq 'BETA' -and (@($nsR11.NoSigKeys) -join ',') -ceq '1.1' -and $nsR11.Health -eq 0)
+Chk 'NS11' $ns11 "mesure jugee pour le lecteur cible avec 1.1 sans signal : attendue sur $(@(@($lvAl.Items) | Where-Object { $null -ne $_.Tag.M.AsymExp }).Count) pistes (3), scores $($script:AlignLast['0.0'].Score), $($script:AlignLast['0.1'].Score) et $($script:AlignLast['1.0'].Score) (109, 89, 109), moyenne $($nsR11.Avg) (102)$(if ($nsE11) { ' ; erreur : ' + $nsE11 })"
+
+# NS12 : vraie Show-WriteCheckTable (controle apres ecriture, 170, inchange) : une piste ECRITE qui se relit comme du
+# bruit est une ecriture ratee. Dix pistes a 0,036 (129) dont 1.1 remplacee par la piste sans signal : « CRITIQUE »,
+# score 60 661, pire piste ; score moyen (9 x 129 + 60 661) / 10 = 6 182,2 -> 6 182 ; resume de l asymetrie avec elle :
+# 10 pistes positives, mediane 0,036, part 2 000 x (9 x 0,036 + 0,13) / 10 = 90,8 -> 91 ; aucune mention « sans signal »
+Reset-State
+$nsSt = @{}; foreach ($i in 0..9) { $nsSt["$([math]::Floor($i / 2)).$($i % 2)"] = Get-TrackMetrics (New-Track 1.511 2.025) }
+$nsSt['1.1'] = Get-TrackMetrics (New-NsTrack)
+$nsE12 = ''
+try { $null = Show-WriteCheckTable @{ State = $nsSt; Rewrites = @{}; Retries = @{}; Ignore = $null; SrcWeak = $null } } catch { $nsE12 = "$($_.Exception.Message)" }
+$nsR12 = $script:LastRes; $nsRw12 = @(Get-NsRow '1.1')
+$ns170 = [System.IO.File]::ReadAllText((Join-Path $mods '170-fn-controle-ecriture.ps1'))
+$ns12 = (-not $nsE12 -and $nsSt['1.1'].NoSignal -eq $true -and $nsRw12.Count -eq 1 -and [string]$nsRw12[0].SubItems[1].Text -ceq 'CRITIQUE' -and [string]$nsRw12[0].Tag.State -ceq 'h2' -and [string]$nsRw12[0].SubItems[6].Text -ceq ('{0:N0}' -f 60661) -and
+         $nsR12.Count -eq 10 -and $nsR12.Avg -eq 6182 -and $nsR12.Score -eq 60661 -and [string]$nsR12.Worst -ceq '1.1' -and [string]$nsR12.AsymText -ceq ($kPos -f '10', '10', '0,036', '91') -and
+         @(@($lvAl.Items) | Where-Object { [string]$_.SubItems[1].Text -like '*SIGNAL*' -or $_.Tag.ContainsKey('NoSig') }).Count -eq 0 -and @($script:RLog | Where-Object { $_ -like '*sans signal*' }).Count -eq 0 -and
+         -not $ns170.Contains('NoSignal') -and -not $ns170.Contains('NoSig'))
+Chk 'NS12' $ns12 "controle apres ecriture : 1.1 relue sans signal « $(if ($nsRw12.Count) { $nsRw12[0].SubItems[1].Text }) », pire piste $($nsR12.Worst) a $($nsR12.Score), score moyen $($nsR12.Avg) (6182), resume « $(Get-Short ([string]$nsR12.AsymText) 60) » (91 points)$(if ($nsE12) { ' ; erreur : ' + $nsE12 }) ; 170 ne lit pas la cle"
+
+# NS13 : cles de la table I18n (011), textes anglais sans accent, place des valeurs gardee ; couleur au journal (vraie
+# Get-LogColor) : « AUCUNE PISTE FORMATÉE RECONNUE » en avertissement, « SUPPORT SAIN … ; 1 piste(s) sans signal … » en
+# vert, ligne d explication en avertissement (motif « non jugée »), en francais puis en anglais
+$nsKeys = @('SANS SIGNAL', $nsKSuf, $nsKNone, $nsKLine, $nsKCard, $nsKCardNone, $nsKTitle)
+$nsMiss = @($nsKeys | Where-Object { -not $script:I18n.ContainsKey($_) })
+$nsEn = @($nsKeys | ForEach-Object { [string]$script:I18n[$_] })
+$script:LogColors = @{ cmd = 'cmd'; dim = 'dim'; std = 'std'; ok = 'ok'; warn = 'warn'; err = 'err' }
+$nsCols = @()
+foreach ($nsLang in 'fr', 'en') {
+    $script:Lang = $nsLang
+    $nsCols += [string](Get-LogColor ((T "Mesure : {0}") -f ((T $nsKNone) -f '3')))
+    $nsCols += [string](Get-LogColor ((T "Mesure : {0}") -f (((T $nsKSain) -f '10', '10') + ((T $nsKSuf) -f '1', '79.1'))))
+    $nsCols += [string](Get-LogColor ((T $nsKLine) -f '1', '79.1'))
+}
+$script:Lang = 'fr'
+$ns13 = ($nsMiss.Count -eq 0 -and $nsKLine.StartsWith('Mesure : ') -and @($nsEn | Where-Object { $_ -match '[éèêàçùÉÈÊÀÇ]' -or -not $_ }).Count -eq 0 -and $nsEn[0] -ceq 'NO SIGNAL' -and $nsEn[2].StartsWith('NO FORMATTED TRACK RECOGNISED  -  {0} track(s)') -and
+         $nsEn[1].Contains('{0}') -and $nsEn[1].Contains('{1}') -and $nsEn[3].StartsWith('Measurement: {0} track(s) with no signal') -and $nsEn[3].Contains('{1}') -and ($nsCols -join ' ') -ceq 'warn ok warn warn ok warn')
+Chk 'NS13' $ns13 "cles absentes de la table I18n : $($nsMiss.Count) ; anglais : « $(Get-Short $nsEn[2] 60) » ; couleur au journal, francais puis anglais : $($nsCols -join ' ') (warn ok warn, deux fois)"
+$script:LastTargetWrites = $null; $script:AlignLoop = $false; $chkAlTarget.Checked = $false
+
+# ---------------------------------------------------------------- NS17 a NS24 : garde de l etat du support (12.14 rc2)
+"--- NS17 a NS24 : garde de l etat du support, pistes sans signal trop nombreuses (12.14 rc2)"
+# Regle (040, 190) : garde si pistes sans signal > 0 et (leur nombre > NoSignalMaxTracks = 4 ou leur nombre > 0,25 x
+# pistes lues) ; ordre : erreur, marginale, toutes sans signal (NoFormat), garde, sain. Pistes saines : 1,511 et 2,025,
+# jitter 57 (score 129) ; pistes sans signal : New-NsTrack (score 60 661, jamais compte). Attendus calcules a la main
+function Invoke-NsMeasure($t) {
+    Reset-State; $script:LastTargetWrites = $null; $chkAlTarget.Checked = $false
+    $script:FakeScp[$script:AlignTmp] = $t
+    $e = ''
+    try { $null = Invoke-AlignAnalysis } catch { $e = "$($_.Exception.Message)" }
+    return @{ R = $script:LastRes; E = $e }
+}
+function Get-NsCard($r) {
+    $r.At = [datetime]::new(2026, 12, 11, 11, 0, 0)
+    return Get-QualityCardModel @{ State = 'result'; Kind = 'measure'; Reason = ''; At = $r.At; Has = $true; Pass = 0; Drive = '0'; Heads = '0+1'; Revs = 3; NCyl = 80; RunText = ''; Res = $r }
+}
+function Get-NsExact([string]$line) { return @($script:RLog | Where-Object { $_ -ceq $line }).Count }
+$script:LogColors = @{ cmd = 'cmd'; dim = 'dim'; std = 'std'; ok = 'ok'; warn = 'warn'; err = 'err' }
+
+# NS17 : bornes du nombre. 16 pistes lues (12 saines, numeros gw 12 a 15 sans signal : 6.0 a 7.1) : 4 > 4 faux, 4 >
+# 0,25 x 16 = 4,0 faux : « SUPPORT SAIN  -  12/12 … » et le suffixe, ligne d origine du journal. 20 pistes lues (15
+# saines, gw 15 a 19 : 7.1 a 9.1) : 5 > 4 vrai (5 > 0,25 x 20 = 5,0 faux) : garde, « 15/15 pistes propres, mais … »
+$t17a = Get-TrackSet 12 1.511 2.025; foreach ($i in 12..15) { $t17a[$i] = New-NsTrack }
+$x17a = Invoke-NsMeasure $t17a; $r17a = $x17a.R
+$l17a = '6.0, 6.1, 7.0, 7.1'
+$ok17a = (-not $x17a.E -and $r17a -and [string]$r17a.HealthText -ceq (($nsKSain -f '12', '12') + ($nsKSuf -f '4', $l17a)) -and $r17a.Health -eq 0 -and -not $r17a.NoSigMany -and
+          (Get-NsExact ($nsKLine -f '4', $l17a)) -eq 1 -and (Get-NsLineCount) -eq 1 -and [int]$r17a.NTracks -eq 12)
+$t17b = Get-TrackSet 15 1.511 2.025; foreach ($i in 15..19) { $t17b[$i] = New-NsTrack }
+$x17b = Invoke-NsMeasure $t17b; $r17b = $x17b.R
+$l17b = '7.1, 8.0, 8.1, 9.0, 9.1'
+$ok17b = (-not $x17b.E -and $r17b -and [string]$r17b.HealthText -ceq (($nsKMany -f '15', '15') + ($nsKSuf -f '5', $l17b)) -and $r17b.Health -eq 1 -and $r17b.NoSigMany -eq $true -and -not $r17b.NoFormat -and
+          (Get-NsExact ($nsKLineMany -f '5', $l17b)) -eq 1 -and (Get-NsLineCount) -eq 1 -and [int]$r17b.NTracks -eq 15 -and $r17b.Avg -eq 129)
+Chk 'NS17' ($ok17a -and $ok17b) "4 sans signal sur 16 : « $(if ($r17a) { Get-Short ([string]$r17a.HealthText) 60 }) » ($ok17a)$(if ($x17a.E) { ' ; erreur : ' + $x17a.E }) ; 5 sur 20 : « $(if ($r17b) { Get-Short ([string]$r17b.HealthText) 90 }) » ($ok17b)$(if ($x17b.E) { ' ; erreur : ' + $x17b.E })"
+
+# NS18 : bornes de la part. 4 pistes lues (0.0, 0.1, 1.0 saines, 1.1 sans signal) : 1 > 4 faux, 1 > 0,25 x 4 = 1,0
+# faux : sain. 3 pistes lues (0.0, 0.1 saines, 1.0 sans signal) : 1 > 0,25 x 3 = 0,75 vrai : garde, « 2/2 … »
+$t18a = Get-TrackSet 3 1.511 2.025; $t18a[3] = New-NsTrack
+$x18a = Invoke-NsMeasure $t18a; $r18a = $x18a.R
+$ok18a = (-not $x18a.E -and $r18a -and [string]$r18a.HealthText -ceq (($nsKSain -f '3', '3') + ($nsKSuf -f '1', '1.1')) -and $r18a.Health -eq 0 -and -not $r18a.NoSigMany -and (Get-NsExact ($nsKLine -f '1', '1.1')) -eq 1)
+$t18b = Get-TrackSet 2 1.511 2.025; $t18b[2] = New-NsTrack
+$x18b = Invoke-NsMeasure $t18b; $r18b = $x18b.R
+$ok18b = (-not $x18b.E -and $r18b -and [string]$r18b.HealthText -ceq (($nsKMany -f '2', '2') + ($nsKSuf -f '1', '1.0')) -and $r18b.Health -eq 1 -and $r18b.NoSigMany -eq $true -and (Get-NsExact ($nsKLineMany -f '1', '1.0')) -eq 1 -and (Get-NsLineCount) -eq 1)
+Chk 'NS18' ($ok18a -and $ok18b) "1 sans signal sur 4 : « $(if ($r18a) { Get-Short ([string]$r18a.HealthText) 60 }) » ($ok18a) ; 1 sur 3 : « $(if ($r18b) { Get-Short ([string]$r18b.HealthText) 90 }) » ($ok18b)"
+
+# NS19 : une tete entiere sans signal (cylindres 0 a 9 ; tete 0 saine, tete 1 sans signal) : 20 pistes lues, 10 sans
+# signal (10 > 4) : Health 1, NoSigMany, pas NoFormat (10 pistes jugees), « 10/10 pistes propres, mais … » et le suffixe
+# des 10 pistes ; score moyen et pire piste sur la tete 0 : 129 ; resume de l asymetrie sur les 10 pistes jugees (part
+# 2 000 x 0,036 = 72) ; carte : titre « SUPPORT À SURVEILLER », icone h1, « 10/10 pistes propres, 10 piste(s) sans
+# signal : lecture à confirmer » ; journal : etat en « warn » (francais, anglais), variante « leur nombre » une fois
+# et en « warn », l autre absente ; en-tete de l export (vraie Get-AlignTableExport) : « État du support » = l etat
+$t19 = @{}; foreach ($c in 0..9) { $t19[2 * $c] = New-Track 1.511 2.025; $t19[2 * $c + 1] = New-NsTrack }
+$l19 = (@(0..9 | ForEach-Object { "$_.1" }) -join ', ')
+$H19 = ($nsKMany -f '10', '10') + ($nsKSuf -f '10', $l19)
+$x19 = Invoke-NsMeasure $t19; $r19 = $x19.R
+$ok19a = (-not $x19.E -and $r19 -and [string]$r19.HealthText -ceq $H19 -and $r19.Health -eq 1 -and $r19.NoSigMany -eq $true -and -not $r19.NoFormat -and [int]$r19.NTracks -eq 10 -and $r19.Count -eq 10 -and
+          $r19.Avg -eq 129 -and $r19.Score -eq 129 -and [string]$r19.Worst -match '^\d\.0$' -and @($r19.CritKeys).Count -eq 0 -and @($r19.WatchKeys).Count -eq 0 -and @($r19.NoSigKeys).Count -eq 10 -and
+          [string]$r19.AsymText -ceq ($kPos -f '10', '10', '0,036', '72'))
+$c19 = if ($r19) { Get-NsCard $r19 } else { $null }
+$ok19b = ($c19 -and (Get-QualStateTitle $r19) -ceq 'SUPPORT À SURVEILLER' -and [string]$c19.State -ceq 'SUPPORT À SURVEILLER' -and [string]$c19.StateIcon -ceq 'h1' -and
+          [string]$c19.SubShort -ceq ('10/10 pistes propres' + ($nsKCardMany -f '10') + ' · 11:00'))
+$ok19c = ((Get-NsExact "Mesure : $H19") -eq 1 -and (Get-NsExact ($nsKLineMany -f '10', $l19)) -eq 1 -and (Get-NsLineCount) -eq 1 -and (Get-NsExact ($nsKLine -f '10', $l19)) -eq 0)
+$cols19 = @(); $en19 = ''
+foreach ($nsLang in 'fr', 'en') {
+    $script:Lang = $nsLang
+    $hl19 = (T "Mesure : {0}") -f (((T $nsKMany) -f '10', '10') + ((T $nsKSuf) -f '10', $l19))
+    if ($nsLang -eq 'en') { $en19 = $hl19 }
+    $cols19 += [string](Get-LogColor $hl19)
+    $cols19 += [string](Get-LogColor ((T $nsKLineMany) -f '10', $l19))
+}
+$script:Lang = 'fr'
+$ok19d = (($cols19 -join ' ') -ceq 'warn warn warn warn' -and $en19.StartsWith('Measurement: MEDIA TO WATCH  -  10/10 clean tracks, but too many tracks with no signal'))
+$ok19e = $false
+if ($r19) {
+    $v19 = $script:QualView; $v19.State = 'result'; $v19.Kind = 'measure'; $v19.Reason = ''; $v19.At = $r19.At; $v19.Has = $true; $v19.Res = $r19
+    $hm19 = Get-HeadMap (Get-AlignTableExport)
+    $ok19e = ([string]$hm19['État du support'] -ceq $H19)
+}
+Chk 'NS19' ($ok19a -and $ok19b -and $ok19c -and $ok19d -and $ok19e) "tete 1 sans signal : « $(if ($r19) { Get-Short ([string]$r19.HealthText) 100 }) », jugees $(if ($r19) { $r19.NTracks }), moyenne $(if ($r19) { $r19.Avg }), pire $(if ($r19) { $r19.Worst })$(if ($x19.E) { ' ; erreur : ' + $x19.E }) ($ok19a) ; carte « $(if ($c19) { $c19.State }) », « $(if ($c19) { $c19.SubShort }) » ($ok19b) ; journal ($ok19c) ; couleurs $($cols19 -join ' ') (warn x4) ($ok19d) ; export ($ok19e)"
+
+# NS20 : garde et piste en erreur : dix pistes dont 1.0 a 40 erreurs par tour, gw 10 a 14 sans signal (5.0 a 7.0) : 5 > 4
+# sur 15 lues, mais l etat reste « SUPPORT CRITIQUE  -  1 piste(s) en erreur : 1.0 (40 err/tour) … » et le suffixe, pas
+# de NoSigMany ; journal : variante « leur nombre » seule. Garde et piste marginale (1.0 a 10 erreurs par tour,
+# niveau 1) : texte marginal d origine « 1/10 piste(s) marginale(s) : 1.0 », carte marginale d origine avec le suffixe
+# d origine « , 5 piste(s) sans signal non jugée(s) »
+$l20 = '5.0, 5.1, 6.0, 6.1, 7.0'
+$t20 = Get-TrackSet 10 1.511 2.025; $t20[2] = @((New-Rev 57.0 1.511 2.025 40), (New-Rev 57.0 1.511 2.025 40), (New-Rev 57.0 1.511 2.025 40)); foreach ($i in 10..14) { $t20[$i] = New-NsTrack }
+$x20 = Invoke-NsMeasure $t20; $r20 = $x20.R
+$ok20a = (-not $x20.E -and $r20 -and [string]$r20.HealthText -ceq ("SUPPORT CRITIQUE  -  1 piste(s) en erreur : 1.0 (40 err/tour)   ->  dump flux immédiat conseillé" + ($nsKSuf -f '5', $l20)) -and $r20.Health -eq 2 -and -not $r20.NoSigMany -and
+          (Get-NsExact ($nsKLineMany -f '5', $l20)) -eq 1 -and (Get-NsLineCount) -eq 1 -and (Get-QualStateTitle $r20) -ceq 'SUPPORT CRITIQUE')
+$t20b = Get-TrackSet 10 1.511 2.025; $t20b[2] = @((New-Rev 57.0 1.511 2.025 10), (New-Rev 57.0 1.511 2.025 10), (New-Rev 57.0 1.511 2.025 10)); foreach ($i in 10..14) { $t20b[$i] = New-NsTrack }
+$x20b = Invoke-NsMeasure $t20b; $r20b = $x20b.R
+$c20b = if ($r20b) { Get-NsCard $r20b } else { $null }
+$ok20b = (-not $x20b.E -and $r20b -and [string]$r20b.HealthText -ceq ("SUPPORT À SURVEILLER  -  1/10 piste(s) marginale(s) : 1.0   ->  dump flux recommandé" + ($nsKSuf -f '5', $l20)) -and $r20b.Health -eq 1 -and -not $r20b.NoSigMany -and
+          (@($r20b.WatchKeys) -join ',') -ceq '1.0' -and (Get-NsExact ($nsKLineMany -f '5', $l20)) -eq 1 -and (Get-NsLineCount) -eq 1 -and
+          $c20b -and [string]$c20b.State -ceq 'SUPPORT À SURVEILLER' -and [string]$c20b.SubShort -ceq ('1/10 piste(s) marginale(s) : 1.0' + ($nsKCard -f '5') + ' · 11:00'))
+Chk 'NS20' ($ok20a -and $ok20b) "garde et piste en erreur : « $(if ($r20) { Get-Short ([string]$r20.HealthText) 90 }) » ($ok20a)$(if ($x20.E) { ' ; erreur : ' + $x20.E }) ; garde et piste marginale : « $(if ($r20b) { Get-Short ([string]$r20b.HealthText) 90 }) », carte « $(if ($c20b) { $c20b.SubShort }) » ($ok20b)"
+
+# NS21 : une seule piste jugee (0.0, saine) et deux sans signal (0.1, 1.0) : 3 pistes lues, 2 > 0,75 : NoFormat faux
+# (une piste jugee), garde : « 1/1 pistes propres, mais … » ; carte « 1/1 pistes propres, 2 piste(s) sans signal :
+# lecture à confirmer », titre « SUPPORT À SURVEILLER ». Tue le mutant « $nTracks -le 1 » de la branche NoFormat
+$x21 = Invoke-NsMeasure @{ 0 = (New-Track 1.511 2.025); 1 = (New-NsTrack); 2 = (New-NsTrack) }; $r21 = $x21.R
+$c21 = if ($r21) { Get-NsCard $r21 } else { $null }
+$ok21 = (-not $x21.E -and $r21 -and -not $r21.NoFormat -and $r21.NoSigMany -eq $true -and $r21.Health -eq 1 -and [string]$r21.HealthText -ceq (($nsKMany -f '1', '1') + ($nsKSuf -f '2', '0.1, 1.0')) -and
+         [int]$r21.NTracks -eq 1 -and $r21.Avg -eq 129 -and $c21 -and [string]$c21.State -ceq 'SUPPORT À SURVEILLER' -and [string]$c21.SubShort -ceq ('1/1 pistes propres' + ($nsKCardMany -f '2') + ' · 11:00'))
+Chk 'NS21' $ok21 "une piste jugee et deux sans signal : « $(if ($r21) { Get-Short ([string]$r21.HealthText) 90 }) », NoFormat $(if ($r21) { [bool]$r21.NoFormat }) ; carte « $(if ($c21) { $c21.SubShort }) »$(if ($x21.E) { ' ; erreur : ' + $x21.E })"
+
+# NS22 : seuils absents ($null) : 11 pistes lues dont 79.1 sans signal (scenario de NS7) : 1 > 0 : garde (« 10/10 pistes
+# propres, mais … »), les deux seuils absents, puis chacun seul ; seuils remis : « SUPPORT SAIN » de NS7
+$nsKeepMT = $script:NoSignalMaxTracks; $nsKeepMS = $script:NoSignalMaxShare
+$g22 = ($nsKMany -f '10', '10') + ($nsKSuf -f '1', '79.1')
+$h22 = @()
+try {
+    $script:NoSignalMaxTracks = $null; $script:NoSignalMaxShare = $null; $h22 += [string](Invoke-NsMeasure (New-NsTracks)).R.HealthText
+    $script:NoSignalMaxShare = $nsKeepMS; $h22 += [string](Invoke-NsMeasure (New-NsTracks)).R.HealthText
+    $script:NoSignalMaxTracks = $nsKeepMT; $script:NoSignalMaxShare = $null; $h22 += [string](Invoke-NsMeasure (New-NsTracks)).R.HealthText
+} finally { $script:NoSignalMaxTracks = $nsKeepMT; $script:NoSignalMaxShare = $nsKeepMS }
+$h22 += [string](Invoke-NsMeasure (New-NsTracks)).R.HealthText
+$ok22 = ($h22.Count -eq 4 -and $h22[0] -ceq $g22 -and $h22[1] -ceq $g22 -and $h22[2] -ceq $g22 -and $h22[3] -ceq (($nsKSain -f '10', '10') + ($nsKSuf -f '1', '79.1')) -and $nsKeepMT -eq 4 -and $nsKeepMS -eq 0.25)
+Chk 'NS22' $ok22 "seuils absents (les deux, NoSignalMaxTracks seul, NoSignalMaxShare seul) puis remis : $(@($h22 | ForEach-Object { Get-Short $_ 24 }) -join ' | ')"
+
+# NS23 : mesure continue (scenario de NS19) : variante « leur nombre » du journal a la premiere passe seulement ;
+# etat de la garde et son suffixe a chaque passe
+Reset-State; $script:AlignLoop = $true; $script:QualView.Pass = 1; $script:FakeScp[$script:AlignTmp] = $t19
+$null = Invoke-AlignAnalysis; $p23a = Get-NsExact ($nsKLineMany -f '10', $l19); $q23a = Get-NsExact "Mesure : $H19"
+$script:RLog.Clear(); $script:QualView.Pass = 2
+$null = Invoke-AlignAnalysis; $p23b = Get-NsLineCount; $q23b = Get-NsExact "Mesure : $H19"; $r23 = $script:LastRes
+$script:AlignLoop = $false
+$ok23 = ($p23a -eq 1 -and $q23a -eq 1 -and $p23b -eq 0 -and $q23b -eq 1 -and [string]$r23.HealthText -ceq $H19 -and $r23.NoSigMany -eq $true)
+Chk 'NS23' $ok23 "mesure continue : variante du journal $p23a puis $p23b fois (1 puis 0) ; etat $q23a puis $q23b fois (1 et 1)"
+
+# NS24 : cles de la garde dans la table I18n (011) : presentes, anglais non vide sans accent, emplacements gardes
+$k24 = @($nsKMany, $nsKLineMany, $nsKCardMany)
+$e24 = @($k24 | ForEach-Object { if ($script:I18n.ContainsKey($_)) { [string]$script:I18n[$_] } else { '' } })
+$ok24 = (@($k24 | Where-Object { -not $script:I18n.ContainsKey($_) }).Count -eq 0 -and @($e24 | Where-Object { -not $_ -or $_ -match '[éèêëàâçùûôîïÉÈÊÀÇ]' }).Count -eq 0 -and
+         $e24[0].Contains('{0}') -and $e24[0].Contains('{1}') -and -not $e24[0].Contains('{2}') -and $e24[0].StartsWith('MEDIA TO WATCH  -  ') -and
+         $e24[1].Contains('{0}') -and $e24[1].Contains('{1}') -and -not $e24[1].Contains('{2}') -and $e24[1].StartsWith('Measurement: {0} track(s) with no signal') -and
+         $e24[2].Contains('{0}') -and -not $e24[2].Contains('{1}') -and $e24[2].StartsWith(', '))
+Chk 'NS24' $ok24 "cles de la garde : $(@($k24 | Where-Object { $script:I18n.ContainsKey($_) }).Count) sur 3 ; anglais : « $(Get-Short $e24[0] 50) », « $(Get-Short $e24[2] 50) »"
+
+# NS25 : garde (resultat de NS19) et disquette deconseillee pour le lecteur cible (Res.TargetWarn, pose par le jugement
+# pour le lecteur cible de 190) : carte « 10/10 pistes propres, disquette déconseillée pour le lecteur cible, 10 piste(s)
+# sans signal : lecture à confirmer », dans cet ordre ; infobulle de la carte : etat du support de la garde repris tel
+# quel (ligne entiere), titre et icone h1. Modele seul : le dessin de la carte (Render-QualityCard) n est pas teste
+$ok25 = $false; $c25 = $null
+if ($r19) {
+    $r19.TargetWarn = $true
+    try { $c25 = Get-NsCard $r19 } finally { $r19.Remove('TargetWarn') }
+    $ok25 = ($c25 -and [string]$c25.SubShort -ceq ('10/10 pistes propres, disquette déconseillée pour le lecteur cible' + ($nsKCardMany -f '10') + ' · 11:00') -and
+             [string]$c25.State -ceq 'SUPPORT À SURVEILLER' -and [string]$c25.StateIcon -ceq 'h1' -and @(([string]$c25.Tip) -split "`n" | Where-Object { $_ -ceq $H19 }).Count -eq 1 -and
+             $c19 -and @(([string]$c19.Tip) -split "`n" | Where-Object { $_ -ceq $H19 }).Count -eq 1)
+}
+Chk 'NS25' $ok25 "garde et disquette deconseillee pour le lecteur cible : carte « $(if ($c25) { $c25.SubShort }) » ; infobulle avec l etat de la garde : $(if ($c25) { [string]$c25.Tip -split "`n" -ccontains $H19 })"
+
+# NS26 : part entre 0,25 et 0,3 : 7 pistes lues (0.0 a 2.0 saines, 2.1 et 3.0 sans signal) : 2 > 4 faux, 2 > 0,25 x 7 =
+# 1,75 vrai : garde (« 5/5 pistes propres, mais … ») ; avec 0,3 : 2 > 2,1 faux, « SUPPORT SAIN »
+$t26 = Get-TrackSet 5 1.511 2.025; $t26[5] = New-NsTrack; $t26[6] = New-NsTrack
+$x26 = Invoke-NsMeasure $t26; $r26 = $x26.R
+$ok26 = (-not $x26.E -and $r26 -and [string]$r26.HealthText -ceq (($nsKMany -f '5', '5') + ($nsKSuf -f '2', '2.1, 3.0')) -and $r26.Health -eq 1 -and $r26.NoSigMany -eq $true -and
+         (Get-NsExact ($nsKLineMany -f '2', '2.1, 3.0')) -eq 1 -and (Get-NsLineCount) -eq 1)
+Chk 'NS26' $ok26 "2 sans signal sur 7 : « $(if ($r26) { Get-Short ([string]$r26.HealthText) 90 }) »$(if ($x26.E) { ' ; erreur : ' + $x26.E })"
+
+# NS27 : aucune piste formatee et ligne du journal. 4 pistes lues, toutes sans signal (4 n est pas > NoSignalMaxTracks) :
+# « AUCUNE PISTE FORMATÉE RECONNUE  -  4 piste(s) lue(s)… », ligne d origine du journal, seule ; 5 pistes lues, toutes
+# sans signal (5 > 4) : meme etat (« 5 piste(s) lue(s)… »), pas de NoSigMany, variante du journal, seule ; seuil du
+# nombre absent ($null) et 1 piste lue, sans signal : variante (prudence)
+$t27a = @{}; foreach ($i in 0..3) { $t27a[$i] = New-NsTrack }
+$x27a = Invoke-NsMeasure $t27a; $r27a = $x27a.R; $l27a = '0.0, 0.1, 1.0, 1.1'
+$ok27a = (-not $x27a.E -and $r27a -and $r27a.NoFormat -eq $true -and $r27a.Health -eq 1 -and -not $r27a.NoSigMany -and [string]$r27a.HealthText -ceq ($nsKNone -f '4') -and
+          (Get-NsExact ($nsKLine -f '4', $l27a)) -eq 1 -and (Get-NsLineCount) -eq 1)
+$t27b = @{}; foreach ($i in 0..4) { $t27b[$i] = New-NsTrack }
+$x27b = Invoke-NsMeasure $t27b; $r27b = $x27b.R; $l27b = '0.0, 0.1, 1.0, 1.1, 2.0'
+$ok27b = (-not $x27b.E -and $r27b -and $r27b.NoFormat -eq $true -and $r27b.Health -eq 1 -and -not $r27b.NoSigMany -and [string]$r27b.HealthText -ceq ($nsKNone -f '5') -and
+          (Get-NsExact ($nsKLineMany -f '5', $l27b)) -eq 1 -and (Get-NsLineCount) -eq 1)
+$sv27 = $script:NoSignalMaxTracks; $ok27c = $false; $x27c = $null
+try {
+    $script:NoSignalMaxTracks = $null
+    $x27c = Invoke-NsMeasure @{ 0 = (New-NsTrack) }; $r27c = $x27c.R
+    $ok27c = (-not $x27c.E -and $r27c -and $r27c.NoFormat -eq $true -and (Get-NsExact ($nsKLineMany -f '1', '0.0')) -eq 1 -and (Get-NsLineCount) -eq 1)
+} finally { $script:NoSignalMaxTracks = $sv27 }
+Chk 'NS27' ($ok27a -and $ok27b -and $ok27c) "aucune piste formatee : 4 pistes lues, ligne d origine ($ok27a)$(if ($x27a.E) { ' ; erreur : ' + $x27a.E }) ; 5 pistes lues, variante ($ok27b)$(if ($x27b.E) { ' ; erreur : ' + $x27b.E }) ; seuil absent et 1 piste lue, variante ($ok27c)$(if ($x27c -and $x27c.E) { ' ; erreur : ' + $x27c.E })"
+$script:LastTargetWrites = $null; $script:AlignLoop = $false; $chkAlTarget.Checked = $false; $script:Lang = 'fr'
 
 $lvAl.Dispose(); $tip.Dispose(); $bold.Dispose()
 $nk = ''; if ($script:Fail) { $nk = ' ; non conformes : ' + (@($script:FailIds) -join ', ') }
