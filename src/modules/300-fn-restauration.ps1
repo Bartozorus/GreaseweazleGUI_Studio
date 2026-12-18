@@ -597,14 +597,22 @@ function Complete-RestoreRead {
             # 12.15 : trou du raccord d ecriture d un duplicateur pres de l index non compte sur l ORIGINAL (-IdxJoin, regle
             # de la mesure, 040 ; sans effet avec un index simule, la zone de l index n etant pas posee). Essai materiel du
             # 18/12/2026 : la copie ecrite par gw ne porte pas ce trou ; le controle de la copie (170) le compte toujours.
-            # Une piste au seul raccord devient saine ; au raccord et a un autre trou, a surveiller (hors CritKeys, donc
-            # controlee et reecrite sur la copie) ; un original aux seuls raccords n est plus refuse
+            # Decision de l auteur (lot 2b) : la regle ne reduit jamais la garde d un original. Le raccord n est ecarte que
+            # si la piste n a alors plus aucun trou, dans aucun tour lu : une piste au seul raccord devient saine (a
+            # surveiller en 12.14), un original aux seuls raccords n est plus refuse. Une piste qui garde un autre trou, meme
+            # dans un seul tour, est remise telle que lue sans la regle (Undo-ScpIdxJoinDrop, 190) : memes comptes, meme
+            # niveau, memes listes (CritKeys, WeakKeys, UnstKeys, NoMeas, OverKeys, empreinte) qu en 12.14, ses trous hors de
+            # la ligne « Restauration : » des trous ecartes. Le niveau d une piste au seul raccord ne peut passer que de « a
+            # surveiller » a « saine » : un trou par tour au plus (Get-ScpIdxJoinDrop), donc Dr <= 1 en 12.14, et les autres
+            # criteres de Get-HealthLevel ne changent pas
             try { $t = Read-ScpFile $r.Orig -Finger -NoIndexZone:([bool]$r.FakeIndex) -IdxJoin } catch { Fail-Restore 1 ((T "flux illisible : {0}") -f "$($_.Exception.Message)"); return }
             $n = 0; $sane = 0; $watch = 0; $crit = 0; $critKeys = @{}; $weakKeys = @{}; $unstKeys = @{}; $noMeas = @{}; $overKeys = @{}; $fp = $null; $maxTn = 0
             $jn = 0; $jt = @(); $jm = 0; $jf = 0   # 12.15 : trous du raccord ecartes, pistes, plus long, plus lointain
             foreach ($tn in @($t.Keys | Sort-Object)) {
                 # Original juge aux seuils Standard (120 / 250 ns), independants du reglage du jitter
                 $m = Get-TrackMetrics $t[$tn]; $n++
+                # 12.15 (lot 2b) : raccord ecarte et autre trou restant (Dr > 0 : un tour au moins garde un trou) : 12.14
+                if ([int]$m.JoinDrop -gt 0 -and [double]$m.Dr -gt 0) { if (Undo-ScpIdxJoinDrop $t[$tn]) { $m = Get-TrackMetrics $t[$tn] } }
                 $lv = if ($m.Bad) { 2 } else { Get-HealthLevel $m.Ooc $m.Dr $m.Stab $m.J $script:JitterStdOk $script:JitterStdWatch }
                 $key = "$([math]::Floor([int]$tn / 2)).$([int]$tn % 2)"
                 if ([int]$tn -gt $maxTn) { $maxTn = [int]$tn }

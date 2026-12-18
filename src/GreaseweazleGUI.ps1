@@ -5427,9 +5427,11 @@ $script:ScpIdxClusterMax = 12
 # restauration (Complete-RestoreRead, 300), retire de la 12.14 faute de savoir si une copie porte ce trou : essai
 # materiel du 18/12/2026 (un original, 22 pistes ecrites par gw depuis son flux, dont 11 avec un intervalle de 24 a
 # 29 us au raccord, relues par le meme lecteur) : aucun intervalle de 20 us ou plus au raccord de la copie. Le controle
-# de la copie (170) ne l applique toujours pas : un trou au raccord d une copie reste un defaut. Effets sur l original :
-# piste au seul raccord saine ; piste au raccord et a un autre trou a surveiller au lieu de critique (hors CritKeys :
-# controlee et reecrite sur la copie) ; original aux seuls raccords plus refuse ; ligne « Restauration : » au journal
+# de la copie (170) ne l applique toujours pas : un trou au raccord d une copie reste un defaut. Effets sur l original,
+# sans jamais reduire sa garde : raccord ecarte seulement si la piste n a alors plus aucun trou (piste au seul raccord
+# saine au lieu de « a surveiller » ; original aux seuls raccords plus refuse) ; piste au raccord et a un autre trou,
+# meme dans un seul tour, jugee comme en 12.14 (Undo-ScpIdxJoinDrop, 190 : CritKeys, pistes ignorees au controle de la
+# copie et cylindres gardes inchanges) ; ligne « Restauration : » au journal
 $script:ScpIdxJoinMaxNs = 32000
 $script:ScpIdxJoinTolNs = 50000
 $script:ScpIdxJoinMinNs = 9000
@@ -23796,7 +23798,8 @@ function Read-ScpFile([string]$path, [int]$cellsPerRev = 0, [switch]$Finger, [sw
     # pour cette piste) : une ligne de journal par fichier, avec le premier message.
     # 12.14 : -IdxJoin : trou du raccord d ecriture d un duplicateur pres de l index non compte (Set-ScpTrackPost,
     # Get-ScpIdxJoinDrop) ; demande par la mesure d une disquette (Invoke-AlignAnalysis) et, 12.15, par la lecture de
-    # l original d une restauration (Complete-RestoreRead, 300, 040) : ni le controle apres ecriture (170, copie d une
+    # l original d une restauration (Complete-RestoreRead, 300, 040 ; piste qui garde un autre trou remise par
+    # Undo-ScpIdxJoinDrop, jugee comme en 12.14) : ni le controle apres ecriture (170, copie d une
     # restauration comprise), ni la detection du format (185), ni l image a ecrire (140), ni la calibration
     # (cellsPerRev > 0 : aucun post-traitement).
     # Sans -IdxJoin : comme avant.
@@ -23994,6 +23997,23 @@ function Get-ScpIdxJoinText([int]$n, $keys, [int]$maxNs, [int]$farNs) {
     # 12.14 : texte de la ligne de journal des trous du raccord ecartes (Get-ScpIdxJoinDrop), sans son prefixe (« Mesure : »,
     # Invoke-AlignAnalysis ; 12.15 : « Restauration : », Complete-RestoreRead) : nombre, pistes, plus long trou (us) et distance a l index du plus lointain (us)
     return ((T "{0} trou(s) de signal au raccord d'écriture près de l'index, non compté(s), sur {1} piste(s) : {2}. Un seul par tour, jusqu'à {3} µs de long et à {4} µs de l'index au plus, retrouvé à la même position aux autres tours : raccord laissé par le duplicateur d'une disquette du commerce ; un petit défaut fixe du support à cet endroit y passerait aussi.") -f "$n", "$(@($keys).Count)", "$(Format-TrackList @($keys))", (Format-UiNum ($maxNs / 1000.0) '0.0'), (Format-UiNum ($farNs / 1000.0) '0'))
+}
+
+function Undo-ScpIdxJoinDrop($st) {
+    # 12.15 : annule sur une piste lue par Read-ScpFile -IdxJoin l effet de la regle du raccord (Set-ScpTrackPost) : trous
+    # bruts de chaque tour remis (Post.JoinDrRaw, releves avant le retrait) et JoinDrop, JoinMaxNs, JoinFarNs a 0. La piste
+    # redevient exactement celle lue sans -IdxJoin (seul Dropouts change avec le switch) ; Get-TrackMetrics la juge alors
+    # comme en 12.14. Appelant : Complete-RestoreRead (300), pour une piste de l original qui garde un autre trou que le
+    # raccord. Rend vrai si la piste a ete remise ; faux sans trou ecarte (rien a remettre)
+    $list = @($st)
+    if ($list.Count -eq 0) { return $false }
+    $pp = $list[0].PSObject.Properties['Post']
+    if (-not $pp -or -not $pp.Value -or -not $pp.Value.ContainsKey('JoinDrRaw')) { return $false }
+    $raw = [int[]]$pp.Value.JoinDrRaw
+    if ($raw.Length -ne $list.Count) { return $false }
+    for ($r = 0; $r -lt $list.Count; $r++) { $list[$r].Dropouts = $raw[$r] }
+    $pp.Value.JoinDrop = 0; $pp.Value.JoinMaxNs = 0; $pp.Value.JoinFarNs = 0; $pp.Value.Remove('JoinDrRaw')
+    return $true
 }
 
 function Get-ScpZoneEnd($f, [bool]$head, [int]$lim) {
@@ -24266,7 +24286,8 @@ function Set-ScpTrackPost($fl, $list, [bool]$zone, [bool]$join = $false) {
     # StabAl ; Tried ; Zone (S11 appliquee) ; ZoneData (zone avec des donnees : S11 non appliquee) ; PA ; PB (positions
     # des ancres) ; 12.10 : StructOoc (S13, retires, tous tours) ; StructOver (S13 non appliquee, plafond depasse) }. Toute erreur : piste laissee au comptage d avant, comptee dans ScpPostFail (journal : Read-ScpFile).
     # 12.14 : avec $join seulement, Post porte aussi JoinDrop (trous du raccord ecartes, tous tours), JoinMaxNs (plus long,
-    # en ns) et JoinFarNs (distance a l index du plus lointain, en ns) ; sans $join, Post est celui d avant.
+    # en ns) et JoinFarNs (distance a l index du plus lointain, en ns) ; sans $join, Post est celui d avant. 12.15 : des
+    # qu un trou est ecarte, aussi JoinDrRaw (trous bruts de chaque tour, avant le retrait : Undo-ScpIdxJoinDrop).
     $nr = $list.Count
     if ($nr -eq 0 -or $fl.Count -ne $nr -or $fl[0].Length -eq 0) { return }
     foreach ($x in $list) { if ([double]::IsNaN([double]$x.Jitter)) { return } }
@@ -24358,6 +24379,7 @@ function Set-ScpTrackPost($fl, $list, [bool]$zone, [bool]$join = $false) {
         return
     }
     for ($r = 0; $r -lt $nr; $r++) { if ($dOoc[$r] -ne 0) { $list[$r].OutOfClass = [math]::Max(0, [int]$list[$r].OutOfClass - $dOoc[$r]) } }   # 12.10 : jamais negatif
+    if ($join -and [int]$post.JoinDrop -gt 0) { $post.JoinDrRaw = [int[]]@(foreach ($x in $list) { [int]$x.Dropouts }) }   # 12.15 : Undo-ScpIdxJoinDrop
     for ($r = 0; $r -lt $nr; $r++) { if ($dDr[$r] -ne 0) { $list[$r].Dropouts = [math]::Max(0, [int]$list[$r].Dropouts - $dDr[$r]) } }   # 12.14 : trous du raccord
 }
 
@@ -42088,14 +42110,22 @@ function Complete-RestoreRead {
             # 12.15 : trou du raccord d ecriture d un duplicateur pres de l index non compte sur l ORIGINAL (-IdxJoin, regle
             # de la mesure, 040 ; sans effet avec un index simule, la zone de l index n etant pas posee). Essai materiel du
             # 18/12/2026 : la copie ecrite par gw ne porte pas ce trou ; le controle de la copie (170) le compte toujours.
-            # Une piste au seul raccord devient saine ; au raccord et a un autre trou, a surveiller (hors CritKeys, donc
-            # controlee et reecrite sur la copie) ; un original aux seuls raccords n est plus refuse
+            # Decision de l auteur (lot 2b) : la regle ne reduit jamais la garde d un original. Le raccord n est ecarte que
+            # si la piste n a alors plus aucun trou, dans aucun tour lu : une piste au seul raccord devient saine (a
+            # surveiller en 12.14), un original aux seuls raccords n est plus refuse. Une piste qui garde un autre trou, meme
+            # dans un seul tour, est remise telle que lue sans la regle (Undo-ScpIdxJoinDrop, 190) : memes comptes, meme
+            # niveau, memes listes (CritKeys, WeakKeys, UnstKeys, NoMeas, OverKeys, empreinte) qu en 12.14, ses trous hors de
+            # la ligne « Restauration : » des trous ecartes. Le niveau d une piste au seul raccord ne peut passer que de « a
+            # surveiller » a « saine » : un trou par tour au plus (Get-ScpIdxJoinDrop), donc Dr <= 1 en 12.14, et les autres
+            # criteres de Get-HealthLevel ne changent pas
             try { $t = Read-ScpFile $r.Orig -Finger -NoIndexZone:([bool]$r.FakeIndex) -IdxJoin } catch { Fail-Restore 1 ((T "flux illisible : {0}") -f "$($_.Exception.Message)"); return }
             $n = 0; $sane = 0; $watch = 0; $crit = 0; $critKeys = @{}; $weakKeys = @{}; $unstKeys = @{}; $noMeas = @{}; $overKeys = @{}; $fp = $null; $maxTn = 0
             $jn = 0; $jt = @(); $jm = 0; $jf = 0   # 12.15 : trous du raccord ecartes, pistes, plus long, plus lointain
             foreach ($tn in @($t.Keys | Sort-Object)) {
                 # Original juge aux seuils Standard (120 / 250 ns), independants du reglage du jitter
                 $m = Get-TrackMetrics $t[$tn]; $n++
+                # 12.15 (lot 2b) : raccord ecarte et autre trou restant (Dr > 0 : un tour au moins garde un trou) : 12.14
+                if ([int]$m.JoinDrop -gt 0 -and [double]$m.Dr -gt 0) { if (Undo-ScpIdxJoinDrop $t[$tn]) { $m = Get-TrackMetrics $t[$tn] } }
                 $lv = if ($m.Bad) { 2 } else { Get-HealthLevel $m.Ooc $m.Dr $m.Stab $m.J $script:JitterStdOk $script:JitterStdWatch }
                 $key = "$([math]::Floor([int]$tn / 2)).$([int]$tn % 2)"
                 if ([int]$tn -gt $maxTn) { $maxTn = [int]$tn }

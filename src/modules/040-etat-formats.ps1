@@ -466,9 +466,11 @@ $script:ScpIdxClusterMax = 12
 # restauration (Complete-RestoreRead, 300), retire de la 12.14 faute de savoir si une copie porte ce trou : essai
 # materiel du 18/12/2026 (un original, 22 pistes ecrites par gw depuis son flux, dont 11 avec un intervalle de 24 a
 # 29 us au raccord, relues par le meme lecteur) : aucun intervalle de 20 us ou plus au raccord de la copie. Le controle
-# de la copie (170) ne l applique toujours pas : un trou au raccord d une copie reste un defaut. Effets sur l original :
-# piste au seul raccord saine ; piste au raccord et a un autre trou a surveiller au lieu de critique (hors CritKeys :
-# controlee et reecrite sur la copie) ; original aux seuls raccords plus refuse ; ligne « Restauration : » au journal
+# de la copie (170) ne l applique toujours pas : un trou au raccord d une copie reste un defaut. Effets sur l original,
+# sans jamais reduire sa garde : raccord ecarte seulement si la piste n a alors plus aucun trou (piste au seul raccord
+# saine au lieu de « a surveiller » ; original aux seuls raccords plus refuse) ; piste au raccord et a un autre trou,
+# meme dans un seul tour, jugee comme en 12.14 (Undo-ScpIdxJoinDrop, 190 : CritKeys, pistes ignorees au controle de la
+# copie et cylindres gardes inchanges) ; ligne « Restauration : » au journal
 $script:ScpIdxJoinMaxNs = 32000
 $script:ScpIdxJoinTolNs = 50000
 $script:ScpIdxJoinMinNs = 9000
