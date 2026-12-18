@@ -233,7 +233,8 @@ $script:TrackLenLongBits = 105500
 $script:TrackLenMinShare = 0.25
 $script:TrackLenPairTol = 0.1
 # 12.15 : TrackLenMaxShare : borne haute de la part t d une piste d une image standard (Get-TrackLenShareRel, 142). Au-dela
-# de la famille long track (t > 1), la loi W x (1 + t x (RG / RF - 1)) est prolongee en ligne droite (12.14 : plafond a
+# de la famille long track (t > 1 : ecart a la reference plus grand que l ecart entre les longueurs des familles des
+# courbes utilisees, Get-TrackLenFamilyBits), la loi W x (1 + t x (RG / RF - 1)) est prolongee en ligne droite (12.14 : plafond a
 # 1) jusqu a la longueur de piste essayee sur le materiel (18/12/2026 : part t de 2,1 depuis la longueur de reference
 # des pistes de son image) ; une piste plus longue encore recoit la valeur de ce plafond. Essai : une image, une piste,
 # une disquette, une ecriture par valeur ; loi volontairement prudente (l optimum mesure etait plus haut). Image a
