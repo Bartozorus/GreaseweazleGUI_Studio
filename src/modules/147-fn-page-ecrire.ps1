@@ -175,7 +175,8 @@ function Get-WrModeMinutes([string]$mode) {
     $u = { param($a, [int]$k) [double](Get-GwCmdUnits ([string[]]$a) $k).Units }
     $pre = if ($hd) { @('--pre-erase') } else { @() }
     $sec = 0.0
-    if (-not $hd) { $sec += & $u @('erase') $n }
+    # 12.15 : effacement en N passes en ecriture lente (Get-WriteErasePasses, 150) ; rapide : un seul
+    if (-not $hd) { $sec += [int](Get-WriteErasePasses ($mode -eq 'slow')) * (& $u @('erase') $n) }
     if ($mode -eq 'fast') { $sec += & $u (@('write') + $pre) $n }
     else {
         $by = $false
@@ -402,6 +403,8 @@ function Update-WrSteps($r) {
             $s.State = $(if ($n -lt $reach) { 'done' } elseif ($n -eq $reach) { 'run' } else { 'todo' })
             if ($s.State -ceq 'done' -and @('calib', 'measure') -contains $sk -and -not ($r.Seen -and $r.Seen[$sk])) { $s.State = 'miss' }
             if ($sk -ceq 'measure') { $s.DoneT = $(if ($md) { [string]$md.T } else { (T 'Disquette mesurée.') }); $s.DoneInk = $(if ($md) { [string]$md.Ink } else { '' }) }
+            # 12.15 : effacement en N passes (ErasePass, Start-ImageWrite, 140) : passe en cours dans l etape
+            if ($sk -ceq 'erase' -and $s.State -ceq 'run') { $s.RunT = Get-WrEraseRunText $script:ErasePass }
             # 12.13 : passe qui reecrit autre chose que des pistes faibles (Get-RepPassWhat, 170) : dit dans l etape
             if ($sk -ceq 'rewrite' -and $s.State -ceq 'run' -and $rep) {
                 $pw = [string](Get-RepPassWhat $rep)
@@ -416,6 +419,16 @@ function Update-WrSteps($r) {
             } else { $s.State = $(if ($reach -gt 5) { 'done' } elseif ($reach -eq 5) { 'run' } else { 'todo' }) }
         }
     }
+}
+
+function Get-WrEraseRunText($ep) {
+    # 12.15 : texte de l etape de l effacement en cours (Update-WrSteps) : passe k sur N d un effacement en N passes
+    # (ErasePass, Start-ImageWrite, 140 ; Done : commandes d effacement lancees), sinon le texte de la 12.14
+    if ($ep -and [int]$ep.N -gt 1 -and [int]$ep.Per -gt 0 -and [int]$ep.Done -gt 0) {
+        $k = [int][math]::Min([int]$ep.N, [math]::Ceiling([int]$ep.Done / [double]$ep.Per))
+        return ((T 'Effacement des pistes, passe {0} sur {1}…') -f "$k", "$($ep.N)")
+    }
+    return (T 'Effacement des pistes…')
 }
 
 function Get-WrMeasureDone($r) {

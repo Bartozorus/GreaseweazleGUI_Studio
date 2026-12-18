@@ -156,6 +156,7 @@ $script:GwIsWrite   = $false    # le gw en cours est un 'write' : on capture les
 $script:GwIsErase   = $false    # 12.8.2 : le gw en cours est un 'erase' (pistes effacees, « Command Failed » avec le code 0)
 $script:GwCmdFailed = $false    # 12.8.2 : « Command Failed » d un gw erase en cours (Get-GwEndRule)
 $script:EraseLog    = $null     # 12.8.2 : pistes effacees et ecrites de l operation en cours (Start-ImageWrite, 170)
+$script:ErasePass   = $null     # 12.15 : passes de l effacement haute frequence avant l ecriture (Start-ImageWrite, 140 ; Invoke-WriteQueueNext, 160)
 $script:GwSoft      = $false    # le gw en cours est une lecture de prechauffage : code retour et piste manquante sans effet
 $script:GwLastCode  = 0         # code retour du dernier gw termine (prechauffage)
 # 12.11 rc3 (R5) : gw sans port (« could not open port » : rien lu ni ecrit) : une nouvelle tentative de la meme commande
@@ -588,6 +589,10 @@ $script:SettingDefs = [ordered]@{
     # 12.14 : precompensation adaptee a la longueur de chaque piste d une image IPF (Get-TrackLenPlan, 142), active par
     # defaut ; ligne de la page « Parametres » (540), sans case dans l onglet Ecriture. Cle neuve write.trackLenFix
     trackLenFix        = @{ Sec = 'write';   Key = 'trackLenFix';        Type = 'bool';   Def = $true }
+    # 12.15 : effacements haute frequence complets et successifs avant l ecriture de l image en ecriture lente (« Soignee »)
+    # (Get-WriteErasePasses, 150) ; 1 : un seul, comme en 12.14. Ligne de la page « Parametres » (540). Cle neuve
+    # write.eraseHfreqPasses, ignoree par une version precedente
+    eraseHfreqPasses   = @{ Sec = 'write';   Key = 'eraseHfreqPasses';   Type = 'int';    Def = 8;        Min = 1; Max = 16 }
     jitterOk           = @{ Sec = 'quality'; Key = 'jitterOk';           Type = 'int';    Def = $script:JitterStdOk;    Min = 30; Max = 300; Var = 'JitterOk' }
     jitterWatch        = @{ Sec = 'quality'; Key = 'jitterWatch';        Type = 'int';    Def = $script:JitterStdWatch; Min = 40; Max = 600; Var = 'JitterWatch' }
     cleanPasses        = @{ Sec = 'tools';   Key = 'passes';             Type = 'int';    Def = 3;        Min = 1; Max = 20 }

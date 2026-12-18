@@ -31,7 +31,16 @@ function Invoke-WriteQueueNext {
     # ecriture rapide comprise)
     if ($script:WriteQueue.Count -eq 0) { return }
     Merge-RepRetries
-    Start-Gw ([string[]]$script:WriteQueue.Dequeue())
+    $cmd = [string[]]$script:WriteQueue.Dequeue()
+    # 12.15 : effacement en N passes (ErasePass, Start-ImageWrite, 140) : ligne de journal au lancement de la premiere
+    # commande de chaque passe
+    $ep = $script:ErasePass
+    if ($ep -and @($cmd).Count -gt 0 -and [string]$cmd[0] -ceq 'erase' -and [int]$ep.Per -gt 0) {
+        $k = [int][math]::Floor([int]$ep.Done / [int]$ep.Per) + 1
+        if ([int]$ep.Done % [int]$ep.Per -eq 0 -and $k -le [int]$ep.N) { Append-Log ((T 'Effacement haute fréquence : passe {0} sur {1}.') -f "$k", "$($ep.N)") }
+        $ep.Done = [int]$ep.Done + 1
+    }
+    Start-Gw $cmd
 }
 
 function Start-WriteWarmup([string]$tspec, [bool]$noWarm) {

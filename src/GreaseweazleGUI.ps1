@@ -2709,6 +2709,14 @@ $script:I18n["Contrôle après écriture : asymétrie non mesurée sur {0} piste
 # 12.14 (version finale) : trou du raccord d ecriture d un duplicateur pres de l index, non compte (190 : Get-ScpIdxJoinText,
 # Invoke-AlignAnalysis ; mesure d une disquette seulement)
 $script:I18n["{0} trou(s) de signal au raccord d'écriture près de l'index, non compté(s), sur {1} piste(s) : {2}. Un seul par tour, jusqu'à {3} µs de long et à {4} µs de l'index au plus, retrouvé à la même position aux autres tours : raccord laissé par le duplicateur d'une disquette du commerce ; un petit défaut fixe du support à cet endroit y passerait aussi."] = '{0} signal gap(s) at the write splice near the index, not counted, on {1} track(s): {2}. One per revolution at most, up to {3} µs long and {4} µs from the index, found at the same position in the other revolutions: splice left by the duplicator of a commercial disk; a small fixed media defect at that spot would pass as well.'
+# 12.15 rc1 (lot 1) : effacement haute frequence en N passes avant une ecriture soignee (140 : Start-ImageWrite ; 160 :
+# Invoke-WriteQueueNext ; 145 : Get-WritePlan ; 147 : Get-WrEraseRunText ; 540 : page « Parametres »)
+$script:I18n["Effacement haute fréquence avant l'écriture (disquette double densité, lecteur {0}) : pistes {1}, en {2} passes, puis écriture sans pré-effacement."] = 'High-frequency erase before writing (double-density disk, drive {0}): tracks {1}, in {2} passes, then write without pre-erase.'
+$script:I18n['Effacement haute fréquence : passe {0} sur {1}.'] = 'High-frequency erase: pass {0} of {1}.'
+$script:I18n['effacement haute fréquence des pistes, {0} passes'] = 'high-frequency erase of the tracks, {0} passes'
+$script:I18n['Effacement des pistes, passe {0} sur {1}…'] = 'Erasing the tracks, pass {0} of {1}…'
+$script:I18n["Passes d'effacement avant une écriture soignée"] = 'Erase passes before a careful write'
+$script:I18n["Écriture soignée d'une disquette double densité : effacements haute fréquence complets de ses pistes avant l'écriture de l'image, environ 40 s chacun. 1 : un seul, comme avant. Sans effet sur l'écriture rapide, la restauration, la mesure de la disquette, les calibrations et les réécritures du contrôle."] = 'Careful write of a double-density disk: full high-frequency erases of its tracks before the image is written, about 40 s each. 1: a single one, as before. No effect on the fast write, the restore, the disk measurement, calibrations and the check rewrites.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -5107,6 +5115,7 @@ $script:GwIsWrite   = $false    # le gw en cours est un 'write' : on capture les
 $script:GwIsErase   = $false    # 12.8.2 : le gw en cours est un 'erase' (pistes effacees, « Command Failed » avec le code 0)
 $script:GwCmdFailed = $false    # 12.8.2 : « Command Failed » d un gw erase en cours (Get-GwEndRule)
 $script:EraseLog    = $null     # 12.8.2 : pistes effacees et ecrites de l operation en cours (Start-ImageWrite, 170)
+$script:ErasePass   = $null     # 12.15 : passes de l effacement haute frequence avant l ecriture (Start-ImageWrite, 140 ; Invoke-WriteQueueNext, 160)
 $script:GwSoft      = $false    # le gw en cours est une lecture de prechauffage : code retour et piste manquante sans effet
 $script:GwLastCode  = 0         # code retour du dernier gw termine (prechauffage)
 # 12.11 rc3 (R5) : gw sans port (« could not open port » : rien lu ni ecrit) : une nouvelle tentative de la meme commande
@@ -5539,6 +5548,10 @@ $script:SettingDefs = [ordered]@{
     # 12.14 : precompensation adaptee a la longueur de chaque piste d une image IPF (Get-TrackLenPlan, 142), active par
     # defaut ; ligne de la page « Parametres » (540), sans case dans l onglet Ecriture. Cle neuve write.trackLenFix
     trackLenFix        = @{ Sec = 'write';   Key = 'trackLenFix';        Type = 'bool';   Def = $true }
+    # 12.15 : effacements haute frequence complets et successifs avant l ecriture de l image en ecriture lente (« Soignee »)
+    # (Get-WriteErasePasses, 150) ; 1 : un seul, comme en 12.14. Ligne de la page « Parametres » (540). Cle neuve
+    # write.eraseHfreqPasses, ignoree par une version precedente
+    eraseHfreqPasses   = @{ Sec = 'write';   Key = 'eraseHfreqPasses';   Type = 'int';    Def = 8;        Min = 1; Max = 16 }
     jitterOk           = @{ Sec = 'quality'; Key = 'jitterOk';           Type = 'int';    Def = $script:JitterStdOk;    Min = 30; Max = 300; Var = 'JitterOk' }
     jitterWatch        = @{ Sec = 'quality'; Key = 'jitterWatch';        Type = 'int';    Def = $script:JitterStdWatch; Min = 40; Max = 600; Var = 'JitterWatch' }
     cleanPasses        = @{ Sec = 'tools';   Key = 'passes';             Type = 'int';    Def = 3;        Min = 1; Max = 20 }
@@ -14792,7 +14805,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
     $ep = Get-WriteErasePlan $txtWFile.Text $cmbWFmt.Text $userTs ([int[]]$heads) ([bool]$chkWPreErase.Checked)
     $emCheck = $ep.Check
     $em = $ep.Mode
-    $eraseKeys = $ep.EraseKeys; $eraseCmds = @(); $script:EraseLog = $null
+    $eraseKeys = $ep.EraseKeys; $eraseCmds = @(); $script:EraseLog = $null; $script:ErasePass = $null
     if ($em -eq 'hfreq') {
         $eraseCmds = New-HfreqEraseCmds $eraseKeys (Get-TSpecExtras $userTs)
         if (@($eraseCmds).Count -gt 0) { $script:EraseLog = @{ Owner = 'write'; Round = 0; Erased = @{}; Written = @{} } }
@@ -14895,9 +14908,19 @@ function Start-ImageWrite([switch]$NoWarmup) {
     # effacee juste avant son ecriture (un arret de gw n expose que la tete en cours ; Fail-Restore cite les pistes restees
     # effacees)
     $perHead = ($slow -and $script:Restore -and $script:Restore.OnOriginal -and @($eraseCmds).Count -gt 0)
-    if (-not $perHead) { foreach ($ec in $eraseCmds) { $script:WriteQueue.Enqueue([string[]]$ec) } }
+    # 12.15 : ecriture lente (« Soignee ») : N effacements complets et successifs, les memes commandes mises N fois dans la
+    # file (Get-WriteErasePasses, 150 : reglage eraseHfreqPasses ; 1 en ecriture rapide et en restauration, file et
+    # journal de la 12.14). ErasePass : ligne « passe k sur N » au lancement de chaque passe (Invoke-WriteQueueNext, 160) ;
+    # arret et echec d une passe : ceux d un effacement (file videe, 600). EraseLog, pistes de la ligne de journal et
+    # memoire du lecteur cible : celles d une passe
+    $np = if ($perHead) { 1 } else { [int](Get-WriteErasePasses ([bool]$slow)) }
+    if (-not $perHead) { for ($p = 1; $p -le $np; $p++) { foreach ($ec in $eraseCmds) { $script:WriteQueue.Enqueue([string[]]$ec) } } }
     if (@($eraseCmds).Count -gt 0) {
-        Append-Log ((T "Effacement haute fréquence avant l'écriture (disquette double densité, lecteur {0}) : pistes {1}, puis écriture sans pré-effacement.") -f "$($cmbDrive.Text)", (Format-EraseTracks $eraseCmds))
+        if ($np -gt 1) {
+            $script:ErasePass = @{ N = $np; Per = @($eraseCmds).Count; Done = 0 }
+            Append-Log ((T "Effacement haute fréquence avant l'écriture (disquette double densité, lecteur {0}) : pistes {1}, en {2} passes, puis écriture sans pré-effacement.") -f "$($cmbDrive.Text)", (Format-EraseTracks $eraseCmds), "$np")
+        }
+        else { Append-Log ((T "Effacement haute fréquence avant l'écriture (disquette double densité, lecteur {0}) : pistes {1}, puis écriture sans pré-effacement.") -f "$($cmbDrive.Text)", (Format-EraseTracks $eraseCmds)) }
         if ($perHead) { Append-Log (T "Écriture sur une disquette identique à l'original : chaque tête est effacée juste avant son écriture.") }
     }
     if ($slow) {
@@ -16915,7 +16938,9 @@ function Get-WritePlan {
     # Effacement. 12.11 (L10, revue J) : effacement haute frequence sans piste a effacer (champ Pistes hors des pistes de
     # l image) : aucune commande gw erase ni --pre-erase (Start-ImageWrite, New-HfreqEraseCmds), « sans effacement »
     $ep = Get-WriteErasePlan $img $fmt $userTs ([int[]]@($wh.Heads)) ([bool]$chkWPreErase.Checked)
-    $et = if ($ep.Mode -eq 'hfreq' -and @($ep.EraseKeys).Count -gt 0) { (T 'effacement haute fréquence des pistes') } elseif ($ep.Mode -eq 'pre') { (T 'pré-effacement de chaque piste') } else { (T 'sans effacement') }
+    # 12.15 : ecriture lente : effacement en N passes (Get-WriteErasePasses, 150), nombre dit quand il depasse 1
+    $np = [int](Get-WriteErasePasses $slow)
+    $et = if ($ep.Mode -eq 'hfreq' -and @($ep.EraseKeys).Count -gt 0) { $(if ($np -gt 1) { (T 'effacement haute fréquence des pistes, {0} passes') -f "$np" } else { (T 'effacement haute fréquence des pistes') }) } elseif ($ep.Mode -eq 'pre') { (T 'pré-effacement de chaque piste') } else { (T 'sans effacement') }
     [void]$sg.Add(@{ T = $et; Crit = $false; K = 'erase'; Skip = (-not ($ep.Mode -eq 'hfreq' -and @($ep.EraseKeys).Count -gt 0) -and $ep.Mode -ne 'pre') })
     # Mesure de la disquette : omise quand aucune n est demandee. Forme courte d un segment critique (S, sans sa raison) :
     # employee par la coupe quand les segments critiques ne tiennent pas entiers (Show-WritePlan)
@@ -17029,6 +17054,7 @@ function Get-WritePlanSig {
     # calibrations rapides (cle, modele, profil)
     # 12.14 (relecture du lot A) : reglage trackLenFix : la consigne de mesure de la ligne le lit (Test-ContentMeasurable,
     # 276 : pistes d une autre longueur ecartees de la mesure sur l image)
+    # 12.15 : reglage eraseHfreqPasses (passes de l effacement d une ecriture lente, segment de l effacement)
     $img = [string]$txtWFile.Text
     $fi = 'absent'
     try { $it = Get-Item -LiteralPath $img -ErrorAction Stop; $fi = "$($it.GetType().Name)|$($it.Length)|$($it.LastWriteTimeUtc.Ticks)" } catch { }
@@ -17048,7 +17074,7 @@ function Get-WritePlanSig {
     $parts = @([string]$script:Lang, $img, $fi, [string]$cmbWFmt.Text, [string]$cmbDrive.Text, (Get-DriveLabel ([string]$cmbDrive.Text)), (Get-TargetDrive),
                "$($chkWSlow.Checked)|$($chkWPreErase.Checked)|$($chkWEraseEmpty.Checked)|$($chkWPostCheck.Checked)|$($numWRepair.Value)|$($chkWLevel.Checked)|$($cmbWCalMode.SelectedIndex)",
                "$($cmbWProfile.SelectedIndex)|$($chkWPrecomp.Checked)|$($chkWHard.Checked)|$($chkWTG43.Checked)", [string]$txtWPrecomp.Text, [string]$txtWPrecomp1.Text, [string]$txtWTracks.Text, [string]$cmbWDensel.Text,
-               [string](Get-Setting 'calMode'), [string](Get-Setting 'levelBeforeWriteMode'), [string](Get-Setting 'measureAsk'), [string](Get-Setting 'targetHeadFix'), [string](Get-Setting 'trackLenFix'), (@(Get-WriteAdvChanges) -join '|'),
+               [string](Get-Setting 'calMode'), [string](Get-Setting 'levelBeforeWriteMode'), [string](Get-Setting 'measureAsk'), [string](Get-Setting 'targetHeadFix'), [string](Get-Setting 'trackLenFix'), [string](Get-Setting 'eraseHfreqPasses'), (@(Get-WriteAdvChanges) -join '|'),
                $rs, "$($script:ScpStatsOk)|$($script:CalHardNsUser)", $cv.ToString(), $ls, [string]$script:LevelBrand, $km.ToString())
     return ($parts -join "`n")
 }
@@ -17474,7 +17500,8 @@ function Get-WrModeMinutes([string]$mode) {
     $u = { param($a, [int]$k) [double](Get-GwCmdUnits ([string[]]$a) $k).Units }
     $pre = if ($hd) { @('--pre-erase') } else { @() }
     $sec = 0.0
-    if (-not $hd) { $sec += & $u @('erase') $n }
+    # 12.15 : effacement en N passes en ecriture lente (Get-WriteErasePasses, 150) ; rapide : un seul
+    if (-not $hd) { $sec += [int](Get-WriteErasePasses ($mode -eq 'slow')) * (& $u @('erase') $n) }
     if ($mode -eq 'fast') { $sec += & $u (@('write') + $pre) $n }
     else {
         $by = $false
@@ -17701,6 +17728,8 @@ function Update-WrSteps($r) {
             $s.State = $(if ($n -lt $reach) { 'done' } elseif ($n -eq $reach) { 'run' } else { 'todo' })
             if ($s.State -ceq 'done' -and @('calib', 'measure') -contains $sk -and -not ($r.Seen -and $r.Seen[$sk])) { $s.State = 'miss' }
             if ($sk -ceq 'measure') { $s.DoneT = $(if ($md) { [string]$md.T } else { (T 'Disquette mesurée.') }); $s.DoneInk = $(if ($md) { [string]$md.Ink } else { '' }) }
+            # 12.15 : effacement en N passes (ErasePass, Start-ImageWrite, 140) : passe en cours dans l etape
+            if ($sk -ceq 'erase' -and $s.State -ceq 'run') { $s.RunT = Get-WrEraseRunText $script:ErasePass }
             # 12.13 : passe qui reecrit autre chose que des pistes faibles (Get-RepPassWhat, 170) : dit dans l etape
             if ($sk -ceq 'rewrite' -and $s.State -ceq 'run' -and $rep) {
                 $pw = [string](Get-RepPassWhat $rep)
@@ -17715,6 +17744,16 @@ function Update-WrSteps($r) {
             } else { $s.State = $(if ($reach -gt 5) { 'done' } elseif ($reach -eq 5) { 'run' } else { 'todo' }) }
         }
     }
+}
+
+function Get-WrEraseRunText($ep) {
+    # 12.15 : texte de l etape de l effacement en cours (Update-WrSteps) : passe k sur N d un effacement en N passes
+    # (ErasePass, Start-ImageWrite, 140 ; Done : commandes d effacement lancees), sinon le texte de la 12.14
+    if ($ep -and [int]$ep.N -gt 1 -and [int]$ep.Per -gt 0 -and [int]$ep.Done -gt 0) {
+        $k = [int][math]::Min([int]$ep.N, [math]::Ceiling([int]$ep.Done / [double]$ep.Per))
+        return ((T 'Effacement des pistes, passe {0} sur {1}…') -f "$k", "$($ep.N)")
+    }
+    return (T 'Effacement des pistes…')
 }
 
 function Get-WrMeasureDone($r) {
@@ -19395,6 +19434,18 @@ function Format-EraseTracks($cmds) {
     return ((@(foreach ($c in @($cmds)) { foreach ($a in @($c)) { if ("$a" -like '--tracks=*') { "$a".Substring(9) } } })) -join (T ' ; '))
 }
 
+function Get-WriteErasePasses([bool]$slow) {
+    # 12.15 : nombre d effacements haute frequence complets et successifs (memes commandes gw erase --hfreq, appel apres
+    # appel, jamais --revs) avant l ecriture de l image (Start-ImageWrite, 140 ; ligne « Ce qui va se passer », 145 ;
+    # duree de la page « Ecrire », 147) : reglage eraseHfreqPasses (040, page « Parametres »), borne de 1 a 16, en
+    # ecriture lente (« Soignee ») ; 1, comme en 12.14, en ecriture rapide et en restauration. Les effacements de la
+    # mesure sur l image, des calibrations, des reecritures du controle et de l outil « Effacer » n en dependent pas
+    if (-not $slow -or $script:Restore) { return 1 }
+    $n = ConvertTo-SettingValue 'eraseHfreqPasses' (Get-Setting 'eraseHfreqPasses')
+    if ($null -eq $n) { return 1 }
+    return [int]$n
+}
+
 function Get-TSpecKeys([string]$tspec) {
     # Pistes 'cyl.tete' d un TSPEC a c= lisible (« c=0-4,10:h=0-1 » ; sans h= : tetes 0 et 1, comme Get-TSpecSelection) ;
     # tableau vide sans c= ou c= illisible. Protege par la virgule : pas de @() autour de l appel
@@ -19542,7 +19593,16 @@ function Invoke-WriteQueueNext {
     # ecriture rapide comprise)
     if ($script:WriteQueue.Count -eq 0) { return }
     Merge-RepRetries
-    Start-Gw ([string[]]$script:WriteQueue.Dequeue())
+    $cmd = [string[]]$script:WriteQueue.Dequeue()
+    # 12.15 : effacement en N passes (ErasePass, Start-ImageWrite, 140) : ligne de journal au lancement de la premiere
+    # commande de chaque passe
+    $ep = $script:ErasePass
+    if ($ep -and @($cmd).Count -gt 0 -and [string]$cmd[0] -ceq 'erase' -and [int]$ep.Per -gt 0) {
+        $k = [int][math]::Floor([int]$ep.Done / [int]$ep.Per) + 1
+        if ([int]$ep.Done % [int]$ep.Per -eq 0 -and $k -le [int]$ep.N) { Append-Log ((T 'Effacement haute fréquence : passe {0} sur {1}.') -f "$k", "$($ep.N)") }
+        $ep.Done = [int]$ep.Done + 1
+    }
+    Start-Gw $cmd
 }
 
 function Start-WriteWarmup([string]$tspec, [bool]$noWarm) {
@@ -45009,6 +45069,8 @@ $rowsSet += New-SetRow 'write' (T "Contrôler toutes les pistes après l'écritu
 $rowsSet += New-SetRow 'write' (T 'Passes de réécriture des pistes faibles') (T 'Au plus, après le contrôle ; 0 : contrôle seul, sans réécriture.') 'num' $numWRepair 3
 $rowsSet += New-SetRow 'write' (T 'Préchauffer le lecteur avant une écriture lente') (T 'Le lecteur lit quelques minutes sans écrire avant la première écriture, pour écrire dans son état habituel.') 'chk' 'warmSlowWrite'
 $rowsSet += New-SetRow 'write' (T 'Durée du préchauffage, en minutes') (T 'Au plus ; 0 : aucun préchauffage. Réduit ou sauté quand le lecteur vient de servir. Vaut aussi avant une calibration complète.') 'num' 'warmMinutes'
+# 12.15 : passes de l effacement haute frequence avant une ecriture soignee (reglage eraseHfreqPasses, 040 ; Get-WriteErasePasses, 150)
+$rowsSet += New-SetRow 'write' (T "Passes d'effacement avant une écriture soignée") (T "Écriture soignée d'une disquette double densité : effacements haute fréquence complets de ses pistes avant l'écriture de l'image, environ 40 s chacun. 1 : un seul, comme avant. Sans effet sur l'écriture rapide, la restauration, la mesure de la disquette, les calibrations et les réécritures du contrôle.") 'num' 'eraseHfreqPasses'
 $rowsSet += New-SetRow 'write' (T "Corriger les zones écartées de l'attendu (lecteur cible)") (T "Écriture pour un lecteur cible : des cylindres voisins dont l'asymétrie relue s'écarte dans le même sens de l'attendu sont réécrits avec une précompensation corrigée.") 'chk' $chkWZones $true
 # 12.13 : correction d une tete entiere d une ecriture pour un lecteur cible (reglage targetHeadFix, 040 ; Get-WriteHeadZones, 170)
 $rowsSet += New-SetRow 'write' (T "Corriger une tête écartée de l'attendu (lecteur cible)") (T "Écriture pour un lecteur cible : quand le facteur de la disquette d'une tête n'a pas pu être mesuré, ou seulement par la marge, et que toute cette tête est relue écartée de l'attendu, ses pistes sont réécrites avec une précompensation corrigée, gardée seulement si la relecture se rapproche de l'attendu.") 'chk' 'targetHeadFix'

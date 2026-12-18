@@ -546,6 +546,18 @@ function Format-EraseTracks($cmds) {
     return ((@(foreach ($c in @($cmds)) { foreach ($a in @($c)) { if ("$a" -like '--tracks=*') { "$a".Substring(9) } } })) -join (T ' ; '))
 }
 
+function Get-WriteErasePasses([bool]$slow) {
+    # 12.15 : nombre d effacements haute frequence complets et successifs (memes commandes gw erase --hfreq, appel apres
+    # appel, jamais --revs) avant l ecriture de l image (Start-ImageWrite, 140 ; ligne « Ce qui va se passer », 145 ;
+    # duree de la page « Ecrire », 147) : reglage eraseHfreqPasses (040, page « Parametres »), borne de 1 a 16, en
+    # ecriture lente (« Soignee ») ; 1, comme en 12.14, en ecriture rapide et en restauration. Les effacements de la
+    # mesure sur l image, des calibrations, des reecritures du controle et de l outil « Effacer » n en dependent pas
+    if (-not $slow -or $script:Restore) { return 1 }
+    $n = ConvertTo-SettingValue 'eraseHfreqPasses' (Get-Setting 'eraseHfreqPasses')
+    if ($null -eq $n) { return 1 }
+    return [int]$n
+}
+
 function Get-TSpecKeys([string]$tspec) {
     # Pistes 'cyl.tete' d un TSPEC a c= lisible (« c=0-4,10:h=0-1 » ; sans h= : tetes 0 et 1, comme Get-TSpecSelection) ;
     # tableau vide sans c= ou c= illisible. Protege par la virgule : pas de @() autour de l appel

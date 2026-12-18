@@ -398,7 +398,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
     $ep = Get-WriteErasePlan $txtWFile.Text $cmbWFmt.Text $userTs ([int[]]$heads) ([bool]$chkWPreErase.Checked)
     $emCheck = $ep.Check
     $em = $ep.Mode
-    $eraseKeys = $ep.EraseKeys; $eraseCmds = @(); $script:EraseLog = $null
+    $eraseKeys = $ep.EraseKeys; $eraseCmds = @(); $script:EraseLog = $null; $script:ErasePass = $null
     if ($em -eq 'hfreq') {
         $eraseCmds = New-HfreqEraseCmds $eraseKeys (Get-TSpecExtras $userTs)
         if (@($eraseCmds).Count -gt 0) { $script:EraseLog = @{ Owner = 'write'; Round = 0; Erased = @{}; Written = @{} } }
@@ -501,9 +501,19 @@ function Start-ImageWrite([switch]$NoWarmup) {
     # effacee juste avant son ecriture (un arret de gw n expose que la tete en cours ; Fail-Restore cite les pistes restees
     # effacees)
     $perHead = ($slow -and $script:Restore -and $script:Restore.OnOriginal -and @($eraseCmds).Count -gt 0)
-    if (-not $perHead) { foreach ($ec in $eraseCmds) { $script:WriteQueue.Enqueue([string[]]$ec) } }
+    # 12.15 : ecriture lente (« Soignee ») : N effacements complets et successifs, les memes commandes mises N fois dans la
+    # file (Get-WriteErasePasses, 150 : reglage eraseHfreqPasses ; 1 en ecriture rapide et en restauration, file et
+    # journal de la 12.14). ErasePass : ligne « passe k sur N » au lancement de chaque passe (Invoke-WriteQueueNext, 160) ;
+    # arret et echec d une passe : ceux d un effacement (file videe, 600). EraseLog, pistes de la ligne de journal et
+    # memoire du lecteur cible : celles d une passe
+    $np = if ($perHead) { 1 } else { [int](Get-WriteErasePasses ([bool]$slow)) }
+    if (-not $perHead) { for ($p = 1; $p -le $np; $p++) { foreach ($ec in $eraseCmds) { $script:WriteQueue.Enqueue([string[]]$ec) } } }
     if (@($eraseCmds).Count -gt 0) {
-        Append-Log ((T "Effacement haute fréquence avant l'écriture (disquette double densité, lecteur {0}) : pistes {1}, puis écriture sans pré-effacement.") -f "$($cmbDrive.Text)", (Format-EraseTracks $eraseCmds))
+        if ($np -gt 1) {
+            $script:ErasePass = @{ N = $np; Per = @($eraseCmds).Count; Done = 0 }
+            Append-Log ((T "Effacement haute fréquence avant l'écriture (disquette double densité, lecteur {0}) : pistes {1}, en {2} passes, puis écriture sans pré-effacement.") -f "$($cmbDrive.Text)", (Format-EraseTracks $eraseCmds), "$np")
+        }
+        else { Append-Log ((T "Effacement haute fréquence avant l'écriture (disquette double densité, lecteur {0}) : pistes {1}, puis écriture sans pré-effacement.") -f "$($cmbDrive.Text)", (Format-EraseTracks $eraseCmds)) }
         if ($perHead) { Append-Log (T "Écriture sur une disquette identique à l'original : chaque tête est effacée juste avant son écriture.") }
     }
     if ($slow) {

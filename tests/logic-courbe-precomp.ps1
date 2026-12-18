@@ -91,6 +91,9 @@ $script:RestoreRules = @{ ReadRevs = [int]$Matches[1]; ReadRetries = [int]$Match
 $script:Restore = $null; $script:GwProc = $null; $script:GwExe = $PSCommandPath; $script:OpOverride = $null
 $script:CurveKeys = @('std', 'std_h0', 'std_h1', 'long', 'long_h0', 'long_h1', 'hd', 'hd_h0', 'hd_h1')
 $script:SettingDefs['drive'] = @{ Codes = @('A', 'B', '0', '1', '2', '3') }
+# 12.15 : effacement d une ecriture lente en une seule passe, comme en 12.14 (Get-WriteErasePasses, 150 ; N passes :
+# logic-effacement-passes)
+function Get-WriteErasePasses([bool]$slow) { return 1 }
 $script:Version = '12.10'; $script:RsStepNames = @('Lire', 'Verifier', 'Changer', 'Sonder', 'Calibrer', 'Ecrire', 'Controler', 'Comparer')
 $script:PrecompThresholdNs = 1950
 $form = New-Object System.Windows.Forms.Form; $form.Font = New-Object System.Drawing.Font('Segoe UI', 9.75)

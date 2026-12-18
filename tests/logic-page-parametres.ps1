@@ -17,6 +17,8 @@ $Wt = Get-TestRoot $Wt
 #      empilees sans chevauchement dans la colonne, controle, lien et titre sans chevauchement dans leur ligne ;
 #  E7  « Reinitialiser » de la barre et « Retablir les reglages par defaut » : un seul geste (Invoke-SettingsReset), corps
 #      du gestionnaire de la barre d avant (question, Set-Defaults, Update-Library, Save-Config, journal).
+#  E9  12.15 : « Passes d'effacement avant une ecriture soignee » (reglage eraseHfreqPasses) : theme Ecriture, compteur
+#      de 1 a 16 a 8 par defaut, trouve par la recherche, « modifie » hors de 8, valeurs bornees, retour au defaut.
 # Instructions reelles de 540 (de la creation de la page a son choix de categorie), fonctions reelles de 148 et 120 ;
 # controles des onglets remplaces par de vrais controles jamais affiches. Non couvert : rendu a l ecran.
 function Chk([string]$id, [bool]$ok, [string]$d) {
@@ -233,6 +235,25 @@ $one = 'Show-AppMessage Réinitialiser les paramètres|Set-Defaults|Update-Libra
 # bouton de la page puis appel direct : deux fois le meme geste
 $r7b = (@($script:Calls) -join '|') -ceq ($one + '|' + $one)
 Chk 'E7' ($bar.Count -eq 1 -and $bar[0].Contains('Invoke-SettingsReset') -and -not $bar[0].Contains('Set-Defaults') -and $fnR.Contains("Vos lecteurs et leurs calibrations ne sont pas touchés") -and $r7a -and $r7b) "« Reinitialiser » de la barre appelle Invoke-SettingsReset, qui porte la question et les gestes d avant ; Non : rien ($r7a) ; Oui : Set-Defaults, Update-Library, Save-Config, journal ($r7b)"
+
+'--- E9 : passes d effacement avant une ecriture soignee (12.15)'
+$r9 = @($rows | Where-Object { $_.Src -is [string] -and $_.Src -ceq 'eraseHfreqPasses' })
+$t9 = "Passes d'effacement avant une écriture soignée"
+$lstSetCat.SelectedIndex = 1; Show-SetRows
+$g1 = ($r9.Count -eq 1 -and $r9[0].Cat -ceq 'write' -and $r9[0].Kind -ceq 'num' -and [string]$r9[0].Title -ceq $t9 -and [int]$r9[0].Ctl.Minimum -eq 1 -and [int]$r9[0].Ctl.Maximum -eq 16 -and [int]$r9[0].Ctl.Value -eq 8 -and -not $r9[0].IsMod)
+$txtSetSearch.Text = 'passes effacement'; $f1 = @($script:SetShown | ForEach-Object { [string]$_.Title })
+$txtSetSearch.Text = 'SOIGNEE'; $f2 = @($script:SetShown | ForEach-Object { [string]$_.Title })
+$txtSetSearch.Text = 'effacement'; $f3 = @($script:SetShown | ForEach-Object { [string]$_.Title })
+$txtSetSearch.Text = ''
+$g2 = $false; $g3 = $false; $g4 = $false; $g5 = $false; $g6 = $false
+if ($r9.Count -eq 1) {
+    Set-Setting 'eraseHfreqPasses' 1; Update-SetMods; $g2 = ([int]$r9[0].Ctl.Value -eq 1 -and $r9[0].IsMod)
+    $r9[0].Ctl.Value = 16; $g3 = ([int](Get-Setting 'eraseHfreqPasses') -eq 16)
+    Set-Setting 'eraseHfreqPasses' 40; $g4 = ([int](Get-Setting 'eraseHfreqPasses') -eq 16 -and [int]$r9[0].Ctl.Value -eq 16)
+    Set-Setting 'eraseHfreqPasses' 0; $g5 = ([int](Get-Setting 'eraseHfreqPasses') -eq 1 -and [int]$r9[0].Ctl.Value -eq 1)
+    Reset-SetRow $r9[0]; Update-SetMods; $g6 = ([int](Get-Setting 'eraseHfreqPasses') -eq 8 -and [int]$r9[0].Ctl.Value -eq 8 -and -not $r9[0].IsMod)
+}
+Chk 'E9' ($g1 -and $f1.Count -eq 1 -and $f1[0] -ceq $t9 -and $f2 -contains $t9 -and $f3 -contains $t9 -and $g2 -and $g3 -and $g4 -and $g5 -and $g6) "ligne « $t9 » : theme Ecriture, compteur 1 a 16, 8 par defaut ($g1) ; recherche « passes effacement » : $($f1 -join ' / ') ; « SOIGNEE » et « effacement » la trouvent ($($f2 -contains $t9), $($f3 -contains $t9)) ; 1 : « modifie » ($g2) ; saisie 16 ($g3) ; 40 ramene a 16 ($g4), 0 a 1 ($g5) ; retour au defaut 8 ($g6)"
 
 $nk = if ($script:Fail) { ' ; non conformes : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-page-parametres : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

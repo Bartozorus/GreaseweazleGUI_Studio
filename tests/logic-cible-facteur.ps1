@@ -204,7 +204,9 @@ function New-FkGen([string]$root, [string]$tag) {
     $sd = @((Get-Ast (Get-FkMod $root '120')).FindAll({ param($x) $x -is $tFnA -and $x.Name -eq 'Set-Defaults' }, $false))
     $ds = @($sd[0].Body.EndBlock.Statements | Where-Object { $_.Extent.Text -match '\$(txtW|cmbW|chkW|numW|lblW)' -or $_.Extent.Text -match '^(Reset-Settings|Update-SlowUi|Update-TargetDriveUi)$' } | ForEach-Object { $_.Extent.Text })
     $g.Def = Join-Path $here "gen-$tag-defauts.ps1"
-    Write-FkGen $g.Def @("function Invoke-FkDefaults {`r`n" + ($ds -join "`r`n") + "`r`n}")
+    # 12.15 : effacement d une ecriture lente en une seule passe, comme en 12.14 (reglage eraseHfreqPasses, defaut 8) :
+    # empreintes inchangees ; N passes : logic-effacement-passes
+    Write-FkGen $g.Def @("function Invoke-FkDefaults {`r`n" + ($ds -join "`r`n") + "`r`nSet-Setting 'eraseHfreqPasses' 1`r`n}")
     return $g
 }
 function Set-FkStubs {

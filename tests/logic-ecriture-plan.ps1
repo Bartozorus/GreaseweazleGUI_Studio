@@ -260,6 +260,9 @@ function Reset-PlState {
     $cmbDrive.SelectedItem = 'A'
     foreach ($x in @($cmbDrive.Items)) { if ($plCodes -notcontains [string]$x) { $cmbDrive.Items.Remove($x) } }
     Invoke-PlDefaults
+    # 12.15 : effacement d une ecriture lente en une seule passe, comme en 12.14 (reglage eraseHfreqPasses, defaut 8) :
+    # les empreintes de d8d80d6 et les textes exacts restent ceux d une passe ; N passes : logic-effacement-passes
+    Set-Setting 'eraseHfreqPasses' 1
     Sync-PrecompCurves
 }
 $plNorm = { param($x) ([string]$x).Replace($plImg, '<img>') }

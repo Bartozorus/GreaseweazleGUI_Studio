@@ -13,6 +13,7 @@ $Wt = Get-TestRoot $Wt
 #  L1  Get-WrPlanLines : refus seul, segments (majuscule, point, encre), calibration automatique en tete, remplacement du
 #      contenu en dernier.
 #  D1  Get-WrModeMinutes : durees estimees d apres les couts de la barre (040), verification du contenu ou non.
+#  D2  12.15 : soignee avec 8 passes d effacement (7 effacements de plus) ; rapide inchangee.
 #  U1  Update-WrRun : attente, retour aux choix quand rien n est ecrit, ecran de fin.
 #  W1  Start-LibWrite (130) depuis la page : image donnee, prereglage ou reglages de l onglet, onglet Ecriture non affiche.
 #  Q1  Set-WritePreset -Quiet (140) : memes reglages, aucune ligne de journal ; Exit-OpOverride : issue notee.
@@ -244,6 +245,9 @@ function Get-WriteFormatArgs { return @() }
 function Get-WriteCheckBlocker([string]$i, [string]$f) { return $null }
 function Get-EraseMode([bool]$hd) { return 'hfreq' }
 function Get-WriteContentPlan { return @{ On = $script:PeBy } }
+# 12.15 : passes de l effacement d une ecriture lente (Get-WriteErasePasses, 150) : une seule pour D1, comme en 12.14
+function Get-WriteErasePasses([bool]$slow) { if ($slow) { return [int]$script:PePasses }; return 1 }
+$script:PePasses = 1
 $script:PeBy = $true; $d1s = Get-WrModeMinutes 'slow'
 $script:PeBy = $false; $d1v = Get-WrModeMinutes 'slow'
 $chkWWarm.Checked = $true; $d1w = Get-WrModeMinutes 'slow'; $chkWWarm.Checked = $false
@@ -251,6 +255,10 @@ $d1f = Get-WrModeMinutes 'fast'
 $d1c = Get-WrModeMinutes 'custom'
 # couts (040) : fixe 5 s ; par piste effacement 0,23, ecriture 0,40, verification 0,58, relecture 0,2 + 3 x 0,2
 Chk 'D1' ($d1f -eq 4 -and $d1s -eq 5 -and $d1v -eq 6 -and $d1w -eq 8 -and $null -eq $d1c) "durees estimees, 160 pistes : rapide $d1f min ; soignee $d1s min avec la verification du contenu, $d1v min avec celle de gw, $d1w min avec 2 min de prechauffage ; sur mesure : aucune ($($null -eq $d1c))"
+# 12.15 : soignee avec 8 passes d effacement : 7 effacements de plus (5 + 0,23 x 160 = 41,8 s chacun) : 253,8 + 292,6 s
+# = 546,4 s, 10 min ; rapide inchangee (une passe)
+$script:PePasses = 8; $script:PeBy = $true; $d2s = Get-WrModeMinutes 'slow'; $d2f = Get-WrModeMinutes 'fast'; $script:PePasses = 1
+Chk 'D2' ($d2s -eq 10 -and $d2f -eq $d1f) "durees estimees avec 8 passes d effacement, 160 pistes : soignee $d2s min (10 attendues : 7 effacements de 41,8 s de plus) ; rapide $d2f min, inchangee ($d1f)"
 
 # =====================================================================================================================
 '--- U : suivi de l ecriture'
