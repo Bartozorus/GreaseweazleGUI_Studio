@@ -318,8 +318,10 @@ $eoAdvBox = @($eoAdv + @('txtWPrecomp', 'txtWPrecomp1', 'lblWPrecomp1', 'lblWRep
 # PreferredHeight du libelle vide, 2 px de moins) : 775cc1c6b96df781 devient 995478db0f4ec26b
 # 12.14 (version finale, adapte a dessein) : infobulle du bouton « Courbe » pour un lecteur cible, « lecteur qui écrit » au
 # lieu de « lecteur du bandeau » (vocabulaire de la 12.12) : 105e01b02f04f76e devient b0d0b78759e0b1d5
+# 12.15 rc1 (adapte a dessein, verification du lot 1) : infobulle de la case « Effacer avant d ecrire », phrase des passes
+# d effacement de l ecriture soignee ajoutee : 060245da3155cf99 devient 8d83ddaeb35beb99
 $eoS2Ref = @(
-    '01c072a1c29125c7', '02195b377e0acfb8', '05747bbd10720c85', '060245da3155cf99', '06a1300a283e3dc2', '06dfdcfd1de104ee', '09634c241a54bb89', '0aac5a9968a07ab7',
+    '01c072a1c29125c7', '02195b377e0acfb8', '05747bbd10720c85', '8d83ddaeb35beb99', '06a1300a283e3dc2', '06dfdcfd1de104ee', '09634c241a54bb89', '0aac5a9968a07ab7',
     '0bc5254e1262d859', '0c529a33f4fc7961', '0ddba44c89049bfb', '1313cf5ef60342be', '1459bd09170b53e6', '1a10b06a97740961', '1c09ca9f19d03288', '1c818c45c7beab6a',
     '1cdf33f12e20cedd', '20155d0491d09cba', '21f74b31c1e9e140', '2477718203645d84', '2812637fc71bd142', '86dbdd9c7b1c2605', '2b86eca4042223df', '2b98bf0d7432a3df',
     '2c93cf7708371bb6', '2cbffe4478eeb7af', '2e45957441cc9a96', '2ea8fa5ff9a86f8d', '2f39350e3e3685a4', '3055aa222e7601b2', '3276c0a7137fc461', '3428463f7863bfed',

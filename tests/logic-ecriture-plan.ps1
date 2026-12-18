@@ -857,6 +857,21 @@ foreach ($v in 'nomeasure', 'ask', 'measure') {
 Set-Setting 'measureAsk' 'ask'
 $p9Bad = @($p9.Keys | Where-Object { -not $p9[$_] })
 Chk 'P9' ($p9Bad.Count -eq 0) "segment de la mesure selon le choix retenu de sa fenetre (nomeasure : « $p9Want », sans objet ; ask, measure : « $p9Mes… ») ; ecarts : $(if ($p9Bad.Count) { $p9Bad -join ', ' } else { 'aucun' })"
+# P10 (12.15, verification du lot 1, mutant M14) : la ligne gardee en memoire (vraie Get-WritePlanCached) suit le reglage
+# des passes d effacement de la page « Parametres » : ecriture lente d un ADF, 1 passe puis 8 puis 3, memes controles
+function Get-PlEraseSeg {
+    $sg = @(@((Get-WritePlanCached).Segs) | Where-Object { [string]$_.K -ceq 'erase' })
+    if ($sg.Count -ne 1 -or $sg[0].Skip) { return '?' }
+    return [string]$sg[0].T
+}
+Reset-PlState
+$txtWFile.Text = $imAdf; $cmbWFmt.SelectedItem = 'amiga.amigados'; Set-PlCurves 'motif'; $chkWSlow.Checked = $true
+$script:WPlanMemo = $null
+$p10 = @(); $p10s = @()
+foreach ($np in 1, 8, 3) { Set-Setting 'eraseHfreqPasses' $np; $p10 += (Get-PlEraseSeg); $p10s += (Get-WritePlanSig) }
+Set-Setting 'eraseHfreqPasses' 1
+$p10Want = @((T 'effacement haute fréquence des pistes'), ((T 'effacement haute fréquence des pistes, {0} passes') -f '8'), ((T 'effacement haute fréquence des pistes, {0} passes') -f '3'))
+Chk 'P10' (($p10 -join ' | ') -ceq ($p10Want -join ' | ') -and $p10s[0] -cne $p10s[1] -and $p10s[1] -cne $p10s[2]) "ligne en memoire apres un changement du reglage des passes (1, 8, 3) : « $($p10 -join ' | ') » ; signatures differentes a chaque changement : $($p10s[0] -cne $p10s[1] -and $p10s[1] -cne $p10s[2])"
 if ($Before) {
     $ra = $res['avant-fr']
     $eb = @()
