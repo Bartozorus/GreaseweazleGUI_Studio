@@ -218,7 +218,8 @@ $script:PrecompThresholdNs = 1950                   # cellule < seuil -> profil 
 # 12.14 : precompensation selon la longueur de chaque piste d une image IPF (142). Une image est ecrite avec la courbe de
 # sa famille (standard ou long track, selon sa cellule mediane) ; une piste a part des autres recoit la part t de l ecart
 # entre les courbes des deux familles : t = (bits de la piste - reference des pistes de l image) / (bits de l autre
-# famille - bits de la famille), borne a [0 ; 1] (Get-TrackLenShareRel). La part est mesuree depuis la longueur de
+# famille - bits de la famille), borne a [0 ; 1] (Get-TrackLenShareRel ; 12.15 : a [0 ; TrackLenMaxShare] pour une image
+# standard, voir plus bas). La part est mesuree depuis la longueur de
 # reference des pistes de l image (Get-TrackLenRefBits : leur mediane, la valeur centrale haute pour un nombre pair de
 # pistes, celle qui donne la famille de l image ; 12.14 version finale, Get-Median jusqu a la rc2), pour laquelle la
 # valeur de la tete est reglee, et non depuis la longueur du motif de la courbe (une piste
@@ -231,6 +232,13 @@ $script:TrackLenStdBits = 100000
 $script:TrackLenLongBits = 105500
 $script:TrackLenMinShare = 0.25
 $script:TrackLenPairTol = 0.1
+# 12.15 : TrackLenMaxShare : borne haute de la part t d une piste d une image standard (Get-TrackLenShareRel, 142). Au-dela
+# de la famille long track (t > 1), la loi W x (1 + t x (RG / RF - 1)) est prolongee en ligne droite (12.14 : plafond a
+# 1) jusqu a la longueur de piste essayee sur le materiel (18/12/2026 : part t de 2,1 depuis la longueur de reference
+# des pistes de son image) ; une piste plus longue encore recoit la valeur de ce plafond. Essai : une image, une piste,
+# une disquette, une ecriture par valeur ; loi volontairement prudente (l optimum mesure etait plus haut). Image a
+# longues pistes : borne 1, inchangee
+$script:TrackLenMaxShare = 2.1
 # 12.8 (point 7) : seuils du prereglage Standard, constante unique : reglage par defaut, jugement d un original et
 # garde-fou du controle apres ecriture (toujours Standard, quel que soit le reglage)
 $script:JitterStdOk = 120

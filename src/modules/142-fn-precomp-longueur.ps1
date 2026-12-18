@@ -5,7 +5,9 @@
 # pistes etaient ecrites avec la precompensation de l autre longueur. Ici, chaque piste recoit la part t de l ecart entre
 # les courbes des deux familles qui correspond a sa longueur (constantes TrackLen*, 040) :
 #   t = (bits de la piste - longueur de reference des pistes de l image) / (bits de l autre famille G - bits de la
-#   famille F), borne a [0 ; 1] ;
+#   famille F), borne a [0 ; 1] ; 12.15 : borne a [0 ; TrackLenMaxShare] pour une image standard (G plus longue que F) :
+#   une piste plus longue que la famille long track recoit la meme loi prolongee en ligne droite, jusqu a la longueur
+#   essayee sur le materiel (TrackLenMaxShare, 040) et la valeur de ce plafond au-dela ;
 #   W'(c) = W(c) x (1 + t x (RG(c) / RF(c) - 1)), arrondi au ns ;
 # W : valeur de la tete apres toutes les autres regles (facteur de la disquette, courbe pour le lecteur cible, recalage) ;
 # RF, RG : courbes des deux familles de meme origine que la courbe ecrite et de la meme tete physique (courbes croisees
@@ -87,18 +89,26 @@ function Get-TrackLenShareRel([double]$bits, [double]$ref, [double]$bitsF, [doub
     # t = 0) a l echelle de l ecart entre les longueurs des deux familles ($bitsG - $bitsF, avec son signe : negatif pour
     # une image a longues pistes, dont une piste plus courte que la reference a une part positive), bornee a [0 ; 1] :
     # 0 pour une piste de l autre cote de la reference (rien n est extrapole), 1 au-dela d un ecart entier. 0 sans
-    # longueur exploitable : piste, reference ou famille nulle ou negative, familles de meme longueur
+    # longueur exploitable : piste, reference ou famille nulle ou negative, familles de meme longueur.
+    # 12.15 : image standard ($bitsG plus longue que $bitsF) : bornee a TrackLenMaxShare (040) au lieu de 1, une piste
+    # plus longue que la famille long track a une part au-dela de 1 (Get-TrackLenValue prolonge la loi) ; image a
+    # longues pistes : bornee a 1 comme en 12.14 (une piste plus courte que la famille standard n a pas ete essayee)
     if (-not ($bits -gt 0) -or -not ($ref -gt 0) -or -not ($bitsF -gt 0) -or -not ($bitsG -gt 0) -or $bitsF -eq $bitsG) { return 0.0 }
-    return [double][math]::Max(0.0, [math]::Min(1.0, ($bits - $ref) / ($bitsG - $bitsF)))
+    $max = if ($bitsG -gt $bitsF) { [double]$script:TrackLenMaxShare } else { 1.0 }
+    return [double][math]::Max(0.0, [math]::Min($max, ($bits - $ref) / ($bitsG - $bitsF)))
 }
 
 function Get-TrackLenValue([int]$w, [double]$t, [double]$rf, [double]$rg, [int]$hard) {
     # Valeur ecrite d une piste de part $t : W' = W x (1 + t x (RG / RF - 1)), arrondie au ns (au pair, comme
     # ConvertTo-ScaledSpec, 274), au moins 0 et au plus max($hard, W) : la borne de precompensation en vigueur, sans
-    # jamais abaisser par elle une valeur qui la depasse deja. Inchangee : part nulle, valeur nulle, RF nul ou negatif
+    # jamais abaisser par elle une valeur qui la depasse deja. Inchangee : part nulle, valeur nulle, RF nul ou negatif.
+    # 12.15 : part bornee a TrackLenMaxShare (12.14 : 1) ; au-dela de 1, la loi n est prolongee que vers le haut : RG pas
+    # plus grand que RF au cylindre (ou RG negatif, ramene a 0), la part revient a 1, valeur de la 12.14. Part entre 0
+    # et 1 : calcul de la 12.14, inchange
     if (-not ($t -gt 0) -or $w -le 0 -or -not ($rf -gt 0)) { return $w }
-    if ($t -gt 1) { $t = 1.0 }
+    if ($t -gt [double]$script:TrackLenMaxShare) { $t = [double]$script:TrackLenMaxShare }
     if ($rg -lt 0) { $rg = 0.0 }
+    if ($t -gt 1 -and -not ($rg -gt $rf)) { $t = 1.0 }
     $v = [math]::Round($w * (1.0 + $t * ($rg / $rf - 1.0)))
     return [int][math]::Max(0.0, [math]::Min($v, [double][math]::Max($hard, $w)))
 }
@@ -111,7 +121,7 @@ function Get-TrackLenPlan($bits, [string]$fam, [bool]$slow, $specs, $physMap, $h
     # (Get-TSpecSelection, $null : toutes) ; $rf, $rg : courbes de rapport des familles F et G ; $hard : borne en vigueur.
     # Rend @{ On (une piste adaptee au moins) ; Why ('' ; 'curveF', 'curveG' : rien n est adapte, voir plus bas) ;
     # Fam ; Other ; Specs = @{ 0 ; 1 } (profils des tetes physiques : la chaine recue, telle quelle, quand aucune de ses
-    # valeurs ne change) ; Mix (cles 'c.h' adaptees, triees) ; Tracks ('c.h' -> @{ T ; Cyl ; Phys ; Old ; New }) ;
+    # valeurs ne change) ; Mix (cles 'c.h' adaptees, triees) ; Tracks ('c.h' -> @{ T ; Cyl ; Phys ; Old ; New ; Ext }) ;
     # First (ecriture lente : tete logique -> @{ Cyl ; Old ; New } de son premier cylindre adapte ; rapide : cle 0) ;
     # Concerned (pistes ecrites de part t >= TrackLenMinShare, triees) ; Left (ecriture rapide : pistes concernees
     # laissees, les deux pistes du cylindre n ayant pas la meme part) ; BitsF ; BitsG ; MedBits }.
@@ -125,6 +135,10 @@ function Get-TrackLenPlan($bits, [string]$fam, [bool]$slow, $specs, $physMap, $h
     #  - Ecriture lente : chaque tete a son profil, chaque piste concernee recoit sa part. Ecriture rapide : un seul profil
     #    pour les deux tetes : un cylindre n est adapte que si ses deux pistes ecrites ont la meme part a TrackLenPairTol
     #    pres (moyenne des deux, au moins TrackLenMinShare) ; une seule piste ecrite de longueur connue : la sienne.
+    #    12.15 : deux parts d un cylindre trop differentes quand l une au moins depasse 1 : regle appliquee aux parts
+    #    bornees a 1, comme en 12.14 (un cylindre adapte en 12.14 l est encore, a la meme valeur).
+    #  - 12.15 : Ext d une piste : loi prolongee au-dela de la famille long track (part au-dela de 1 et RG plus grand que
+    #    RF au cylindre, Get-TrackLenValue), pour la ligne de journal.
     #  - Piste inchangee, donc hors de Mix : valeur ecrite nulle, RF nul au cylindre, profil de la tete d une autre forme.
     $g = Get-TrackLenOther $fam
     $r = @{ On = $false; Why = ''; Fam = $fam; Other = $g; Specs = @{ 0 = $null; 1 = $null }; Mix = [string[]]@(); Tracks = @{}; First = @{}
@@ -168,6 +182,8 @@ function Get-TrackLenPlan($bits, [string]$fam, [bool]$slow, $specs, $physMap, $h
             $t = [double]$share[$ks[0]]
             if ($ks.Count -ge 2) {
                 $tb = [double]$share[$ks[1]]
+                # 12.15 : parts prolongees trop differentes : regle de la 12.14, sur les parts bornees a 1
+                if ([math]::Abs($t - $tb) -gt $tol) { $t = [math]::Min($t, 1.0); $tb = [math]::Min($tb, 1.0) }
                 if ([math]::Abs($t - $tb) -gt $tol -or (($t + $tb) / 2) -lt $min) { foreach ($k in $ks) { if ([double]$share[$k] -ge $min) { $left[$k] = $true } }; continue }
                 $t = ($t + $tb) / 2
             }
@@ -177,7 +193,8 @@ function Get-TrackLenPlan($bits, [string]$fam, [bool]$slow, $specs, $physMap, $h
             $v = [int](Get-TrackLenValue $w $t $f $gv $hard)
             $new[$c] = $v
             if ($v -ne $w) { $chg = $true }
-            foreach ($k in $ks) { $r.Tracks[$k] = @{ T = $t; Cyl = [int]$c; Phys = $ph; Old = $w; New = $v } }
+            $ext = [bool]($t -gt 1 -and $gv -gt $f)
+            foreach ($k in $ks) { $r.Tracks[$k] = @{ T = $t; Cyl = [int]$c; Phys = $ph; Old = $w; New = $v; Ext = $ext } }
         }
         if ($new.Count -eq 0) { continue }
         $c0 = [int](@($new.Keys | Sort-Object)[0])
@@ -205,7 +222,9 @@ function Get-TrackLenAsymExcess($plan, $xt, $spF, $spG) {
     # disquette pour le lecteur qui ecrit, valeur ecrite avant l adaptation moins son exces ($xt : tete physique ->
     # Get-TargetTransferSpec, champs Values et Excess) ; SpF, SpG : courbes PROPRES du lecteur qui ecrit pour les deux
     # familles. Rend 'c.h' -> exces' en ns, ou $null (aucune asymetrie attendue pour cette piste) : pas de courbe propre
-    # de l autre famille, SpF nul au cylindre, valeurs de la tete absentes. Table vide sans piste adaptee
+    # de l autre famille, SpF nul au cylindre, valeurs de la tete absentes. Table vide sans piste adaptee.
+    # 12.15 : part au-dela de 1 (Get-TrackLenShareRel) : meme regle que Get-TrackLenValue, ramenee a 1 quand SpG n est
+    # pas plus grand que SpF au cylindre
     $out = @{}
     if (-not $plan -or -not $plan.On -or -not $xt) { return $out }
     foreach ($k in @($plan.Mix)) {
@@ -222,7 +241,9 @@ function Get-TrackLenAsymExcess($plan, $xt, $spF, $spG) {
         if (-not $cF -or -not $cG) { continue }
         $f = [double](Get-SpecValue ([string]$cF.Spec) $c); $gv = [double](Get-SpecValue ([string]$cG.Spec) $c)
         if (-not ($f -gt 0)) { continue }
-        $need = [math]::Max(0.0, $d * (1.0 + [double]$a.T * ($gv / $f - 1.0)))
+        $ta = [double]$a.T
+        if ($ta -gt 1 -and -not ($gv -gt $f)) { $ta = 1.0 }
+        $need = [math]::Max(0.0, $d * (1.0 + $ta * ($gv / $f - 1.0)))
         $out[[string]$k] = [double]$a.New - $need
     }
     return $out
@@ -233,7 +254,8 @@ function Get-TrackLenLogText($plan, [bool]$slow, [string]$src, [string]$tgt) {
     # a dire (aucune piste d une autre longueur). $src : lecteur qui ecrit ; $tgt : lecteur cible ('' : meme lecteur).
     # Pistes adaptees : leur nombre, leurs cles, la valeur avant et apres au premier cylindre concerne de chaque tete.
     # Rien d adapte : la raison (courbe de rapport de l une des deux familles absente). Ecriture rapide : pistes laissees
-    # quand les deux tetes d un cylindre n ont pas la meme longueur
+    # quand les deux tetes d un cylindre n ont pas la meme longueur. 12.15 : pistes dont la loi est prolongee au-dela de
+    # la famille long track (Ext, Get-TrackLenPlan) : variante de la phrase qui les nomme ; sans elles, phrase de la 12.14
     if (-not $plan -or @($plan.Concerned).Count -eq 0) { return '' }
     $fF = Get-CalibFamilyName ([string]$plan.Fam); $fG = Get-CalibFamilyName ([string]$plan.Other)
     $nC = @($plan.Concerned).Count
@@ -252,7 +274,12 @@ function Get-TrackLenLogText($plan, [bool]$slow, [string]$src, [string]$tgt) {
         if ($slow) { (T 'tête {0} : cylindre {1}, {2} → {3} ns') -f "$h", "$($o.Cyl)", "$($o.Old)", "$($o.New)" }
         else { (T 'cylindre {0} : {1} → {2} ns') -f "$($o.Cyl)", "$($o.Old)", "$($o.New)" }
     })
-    $line = (T "Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3} ; {4}.") -f "$(@($plan.Mix).Count)", (Format-TrackList @($plan.Mix)), $fF, $fG, ($fs -join (T ' ; '))
+    $ext = @(foreach ($k in @($plan.Mix)) { $a = $plan.Tracks[[string]$k]; if ($a -and $a.Ext) { [string]$k } })
+    if ($ext.Count -gt 0) {
+        $line = (T "Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3}, ou au-delà pour {5} piste(s) plus longue(s) que la famille {3} ({6}) : même progression, arrêtée à la plus grande longueur essayée sur le matériel ; {4}.") -f "$(@($plan.Mix).Count)", (Format-TrackList @($plan.Mix)), $fF, $fG, ($fs -join (T ' ; ')), "$($ext.Count)", (Format-TrackList $ext)
+    } else {
+        $line = (T "Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3} ; {4}.") -f "$(@($plan.Mix).Count)", (Format-TrackList @($plan.Mix)), $fF, $fG, ($fs -join (T ' ; '))
+    }
     if ($lf) { $line += ' ' + $lf }
     return $line
 }
