@@ -448,8 +448,8 @@ $script:ScpIdxZoneNs = 1000000
 $script:ScpIdxClusterNs = 60000
 $script:ScpIdxClusterMax = 12
 # 12.14 : trou au raccord d ecriture d un duplicateur (Get-ScpIdxJoinDrop, Set-ScpTrackPost, 190), pour la mesure d une
-# disquette seulement (Read-ScpFile -IdxJoin, Invoke-AlignAnalysis : ni controle apres ecriture, ni restauration, ni
-# calibration). Releve du 12/12/2026 sur les lectures SCP gardees (6 originaux du commerce en 3 tours, une
+# disquette (Read-ScpFile -IdxJoin, Invoke-AlignAnalysis) et, depuis la 12.15, pour l original d une restauration
+# (Complete-RestoreRead, 300) ; ni controle apres ecriture, ni calibration. Releve du 12/12/2026 sur les lectures SCP gardees (6 originaux du commerce en 3 tours, une
 # lecture par un autre lecteur, controles d ecritures de l application, calibration ; 1 472 pistes) : aucun intervalle
 # de 20 us ou plus hors de la zone de l index ; dans la zone, 68 trous sur 32 pistes (67 des originaux, 1 de l autre
 # lecture), de 20,0 a 29,05 us, de -71 a +162 us de l index, jamais plus d un par tour, retrouves aux autres tours a
@@ -462,10 +462,13 @@ $script:ScpIdxClusterMax = 12
 # dont c etait le seul trou : sur la mesure, plus « A SURVEILLER » (ni sur la carte ni dans l etat du support) ; la meme
 # mesure sert de relecture par le lecteur cible au recalage de la courbe croisee (Get-TargetRecalReadback, 172, qui exige
 # « SUPPORT SAIN ») : sur une disquette ecrite par l application (9,3 a 10,6 us au raccord), un trou de 20 a 32 us pres
-# de l index ainsi ecarte ne bloque plus le recalage (risque faible, accepte). Pas en restauration (Complete-RestoreRead,
-# 300, comme la rc2) : l original et sa copie sont juges par la meme regle, et le controle de la copie (170) ne
-# l applique pas ; le jugement de l original decide des pistes ignorees au controle de la copie (CritKeys) et du refus de
-# la restauration. Un tel trou y compte donc comme avant (piste « a surveiller » au bilan de l original)
+# de l index ainsi ecarte ne bloque plus le recalage (risque faible, accepte). 12.15 : aussi pour l original d une
+# restauration (Complete-RestoreRead, 300), retire de la 12.14 faute de savoir si une copie porte ce trou : essai
+# materiel du 18/12/2026 (un original, 22 pistes ecrites par gw depuis son flux, dont 11 avec un intervalle de 24 a
+# 29 us au raccord, relues par le meme lecteur) : aucun intervalle de 20 us ou plus au raccord de la copie. Le controle
+# de la copie (170) ne l applique toujours pas : un trou au raccord d une copie reste un defaut. Effets sur l original :
+# piste au seul raccord saine ; piste au raccord et a un autre trou a surveiller au lieu de critique (hors CritKeys :
+# controlee et reecrite sur la copie) ; original aux seuls raccords plus refuse ; ligne « Restauration : » au journal
 $script:ScpIdxJoinMaxNs = 32000
 $script:ScpIdxJoinTolNs = 50000
 $script:ScpIdxJoinMinNs = 9000

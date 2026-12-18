@@ -12,9 +12,10 @@ function Read-ScpFile([string]$path, [int]$cellsPerRev = 0, [switch]$Finger, [sw
     # index : Set-ScpTrackPost, ScpIdxMinRevNs). Revue 12.8.2 : echec du post-traitement d une piste (comptage d avant
     # pour cette piste) : une ligne de journal par fichier, avec le premier message.
     # 12.14 : -IdxJoin : trou du raccord d ecriture d un duplicateur pres de l index non compte (Set-ScpTrackPost,
-    # Get-ScpIdxJoinDrop) ; demande par la mesure d une disquette (Invoke-AlignAnalysis) seulement : ni le controle apres
-    # ecriture (170), ni la restauration (300 : meme regle pour l original et pour le controle de sa copie, 040), ni la
-    # detection du format (185), ni l image a ecrire (140), ni la calibration (cellsPerRev > 0 : aucun post-traitement).
+    # Get-ScpIdxJoinDrop) ; demande par la mesure d une disquette (Invoke-AlignAnalysis) et, 12.15, par la lecture de
+    # l original d une restauration (Complete-RestoreRead, 300, 040) : ni le controle apres ecriture (170, copie d une
+    # restauration comprise), ni la detection du format (185), ni l image a ecrire (140), ni la calibration
+    # (cellsPerRev > 0 : aucun post-traitement).
     # Sans -IdxJoin : comme avant.
     $d = [System.IO.File]::ReadAllBytes($path)
     if ([System.Text.Encoding]::ASCII.GetString($d, 0, 3) -ne 'SCP') { throw (T 'Fichier SCP invalide') }
@@ -208,7 +209,7 @@ function Get-ScpIdxJoinDrop($fl, $edges) {
 
 function Get-ScpIdxJoinText([int]$n, $keys, [int]$maxNs, [int]$farNs) {
     # 12.14 : texte de la ligne de journal des trous du raccord ecartes (Get-ScpIdxJoinDrop), sans son prefixe (« Mesure : »,
-    # Invoke-AlignAnalysis) : nombre, pistes, plus long trou (us) et distance a l index du plus lointain (us)
+    # Invoke-AlignAnalysis ; 12.15 : « Restauration : », Complete-RestoreRead) : nombre, pistes, plus long trou (us) et distance a l index du plus lointain (us)
     return ((T "{0} trou(s) de signal au raccord d'écriture près de l'index, non compté(s), sur {1} piste(s) : {2}. Un seul par tour, jusqu'à {3} µs de long et à {4} µs de l'index au plus, retrouvé à la même position aux autres tours : raccord laissé par le duplicateur d'une disquette du commerce ; un petit défaut fixe du support à cet endroit y passerait aussi.") -f "$n", "$(@($keys).Count)", "$(Format-TrackList @($keys))", (Format-UiNum ($maxNs / 1000.0) '0.0'), (Format-UiNum ($farNs / 1000.0) '0'))
 }
 
@@ -468,7 +469,7 @@ function Set-ScpTrackPost($fl, $list, [bool]$zone, [bool]$join = $false) {
     #        cellule mal estimee ou piste critique de toute facon), tours d au moins ScpIdxMinRevNs (un index par
     #        rotation). Revue 12.8.2 : pas si la zone du tour 0 contient des donnees (Test-ScpZoneData, synchro MFM
     #        comprise) ; par tour et par bout, une seule grappe ecartee. 12.14 : $join (Read-ScpFile -IdxJoin : mesure
-    #        d une disquette seulement) : de plus, trou du raccord d ecriture d un
+    #        d une disquette ; 12.15 : original d une restauration) : de plus, trou du raccord d ecriture d un
     #        duplicateur dans la zone (Get-ScpIdxJoinDrop, ScpIdxJoin* en 040) retire de Dropouts du tour ; sans $join,
     #        les trous restent comptes partout, comme avant.
     #  S12 : stabilite sur tours alignes : ancres A (debut du corps de piste) et B (fin) du tour 0, retrouvees dans chaque

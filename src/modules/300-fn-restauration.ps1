@@ -594,14 +594,21 @@ function Complete-RestoreRead {
             # Copie de flux HD : ni precompensation, ni verification gw, ni controle des pistes -> rien ne serait verifie
             Fail-Restore 1 (T 'flux haute densité : une copie de flux ne pourrait pas être contrôlée. Choisissez un format haute densité (amiga.amigados_hd, ibm.1440) pour une copie vérifiée secteur par secteur.'); return
         } else {
-            try { $t = Read-ScpFile $r.Orig -Finger -NoIndexZone:([bool]$r.FakeIndex) } catch { Fail-Restore 1 ((T "flux illisible : {0}") -f "$($_.Exception.Message)"); return }
+            # 12.15 : trou du raccord d ecriture d un duplicateur pres de l index non compte sur l ORIGINAL (-IdxJoin, regle
+            # de la mesure, 040 ; sans effet avec un index simule, la zone de l index n etant pas posee). Essai materiel du
+            # 18/12/2026 : la copie ecrite par gw ne porte pas ce trou ; le controle de la copie (170) le compte toujours.
+            # Une piste au seul raccord devient saine ; au raccord et a un autre trou, a surveiller (hors CritKeys, donc
+            # controlee et reecrite sur la copie) ; un original aux seuls raccords n est plus refuse
+            try { $t = Read-ScpFile $r.Orig -Finger -NoIndexZone:([bool]$r.FakeIndex) -IdxJoin } catch { Fail-Restore 1 ((T "flux illisible : {0}") -f "$($_.Exception.Message)"); return }
             $n = 0; $sane = 0; $watch = 0; $crit = 0; $critKeys = @{}; $weakKeys = @{}; $unstKeys = @{}; $noMeas = @{}; $overKeys = @{}; $fp = $null; $maxTn = 0
+            $jn = 0; $jt = @(); $jm = 0; $jf = 0   # 12.15 : trous du raccord ecartes, pistes, plus long, plus lointain
             foreach ($tn in @($t.Keys | Sort-Object)) {
                 # Original juge aux seuils Standard (120 / 250 ns), independants du reglage du jitter
                 $m = Get-TrackMetrics $t[$tn]; $n++
                 $lv = if ($m.Bad) { 2 } else { Get-HealthLevel $m.Ooc $m.Dr $m.Stab $m.J $script:JitterStdOk $script:JitterStdWatch }
                 $key = "$([math]::Floor([int]$tn / 2)).$([int]$tn % 2)"
                 if ([int]$tn -gt $maxTn) { $maxTn = [int]$tn }
+                if ([int]$m.JoinDrop -gt 0) { $jn += [int]$m.JoinDrop; $jt += $key; if ([int]$m.JoinMaxNs -gt $jm) { $jm = [int]$m.JoinMaxNs }; if ([int]$m.JoinFarNs -gt $jf) { $jf = [int]$m.JoinFarNs } }
                 if ($lv -ge 2) { $crit++; $critKeys[$key] = $true } elseif ($lv -ge 1) { $watch++ } else { $sane++ }
                 # Zone instable d un tour a l autre : bits faibles d une protection probable, non reproductibles
                 if ($m.Weak) { $weakKeys[$key] = $true } elseif ($m.ShortUnstable -and $lv -lt 2) { $unstKeys[$key] = $true }
@@ -632,6 +639,7 @@ function Complete-RestoreRead {
             if ($r.Choice -eq 'auto' -and $r.FluxWhy) { $st2 = 'warn'; $d2 = ((T "copie exacte du flux, {0}") -f "$($r.FluxWhy)") + (T ' ; ') + $txt }
             Set-RsStep 1 $st2 $d2
             Append-Log ((T "Restauration : flux de l'original, {0}.") -f "$txt")
+            if ($jn -gt 0) { Append-Log ((T "Restauration : {0}") -f (Get-ScpIdxJoinText $jn $jt $jm $jf)) }   # 12.15 : comme la mesure
             if ($weakKeys.Count -gt 0) {
                 Append-Log ((T "Restauration : {0} piste(s) non reproductible(s) sur l'original, zone instable d'un tour à l'autre ({1}) : bits faibles d'une protection contre la copie probable, ou défaut localisé. La copie n'en recevra qu'un tour figé : la protection risque de ne pas fonctionner. Ces pistes ne sont jamais réécrites sur une disquette identique à l'original.") -f "$($weakKeys.Count)", "$(Format-TrackList (Sort-TrackKeys @($weakKeys.Keys)))")
             }

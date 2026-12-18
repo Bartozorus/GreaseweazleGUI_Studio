@@ -5407,8 +5407,8 @@ $script:ScpIdxZoneNs = 1000000
 $script:ScpIdxClusterNs = 60000
 $script:ScpIdxClusterMax = 12
 # 12.14 : trou au raccord d ecriture d un duplicateur (Get-ScpIdxJoinDrop, Set-ScpTrackPost, 190), pour la mesure d une
-# disquette seulement (Read-ScpFile -IdxJoin, Invoke-AlignAnalysis : ni controle apres ecriture, ni restauration, ni
-# calibration). Releve du 12/12/2026 sur les lectures SCP gardees (6 originaux du commerce en 3 tours, une
+# disquette (Read-ScpFile -IdxJoin, Invoke-AlignAnalysis) et, depuis la 12.15, pour l original d une restauration
+# (Complete-RestoreRead, 300) ; ni controle apres ecriture, ni calibration. Releve du 12/12/2026 sur les lectures SCP gardees (6 originaux du commerce en 3 tours, une
 # lecture par un autre lecteur, controles d ecritures de l application, calibration ; 1 472 pistes) : aucun intervalle
 # de 20 us ou plus hors de la zone de l index ; dans la zone, 68 trous sur 32 pistes (67 des originaux, 1 de l autre
 # lecture), de 20,0 a 29,05 us, de -71 a +162 us de l index, jamais plus d un par tour, retrouves aux autres tours a
@@ -5421,10 +5421,13 @@ $script:ScpIdxClusterMax = 12
 # dont c etait le seul trou : sur la mesure, plus « A SURVEILLER » (ni sur la carte ni dans l etat du support) ; la meme
 # mesure sert de relecture par le lecteur cible au recalage de la courbe croisee (Get-TargetRecalReadback, 172, qui exige
 # « SUPPORT SAIN ») : sur une disquette ecrite par l application (9,3 a 10,6 us au raccord), un trou de 20 a 32 us pres
-# de l index ainsi ecarte ne bloque plus le recalage (risque faible, accepte). Pas en restauration (Complete-RestoreRead,
-# 300, comme la rc2) : l original et sa copie sont juges par la meme regle, et le controle de la copie (170) ne
-# l applique pas ; le jugement de l original decide des pistes ignorees au controle de la copie (CritKeys) et du refus de
-# la restauration. Un tel trou y compte donc comme avant (piste « a surveiller » au bilan de l original)
+# de l index ainsi ecarte ne bloque plus le recalage (risque faible, accepte). 12.15 : aussi pour l original d une
+# restauration (Complete-RestoreRead, 300), retire de la 12.14 faute de savoir si une copie porte ce trou : essai
+# materiel du 18/12/2026 (un original, 22 pistes ecrites par gw depuis son flux, dont 11 avec un intervalle de 24 a
+# 29 us au raccord, relues par le meme lecteur) : aucun intervalle de 20 us ou plus au raccord de la copie. Le controle
+# de la copie (170) ne l applique toujours pas : un trou au raccord d une copie reste un defaut. Effets sur l original :
+# piste au seul raccord saine ; piste au raccord et a un autre trou a surveiller au lieu de critique (hors CritKeys :
+# controlee et reecrite sur la copie) ; original aux seuls raccords plus refuse ; ligne « Restauration : » au journal
 $script:ScpIdxJoinMaxNs = 32000
 $script:ScpIdxJoinTolNs = 50000
 $script:ScpIdxJoinMinNs = 9000
@@ -23790,9 +23793,10 @@ function Read-ScpFile([string]$path, [int]$cellsPerRev = 0, [switch]$Finger, [sw
     # index : Set-ScpTrackPost, ScpIdxMinRevNs). Revue 12.8.2 : echec du post-traitement d une piste (comptage d avant
     # pour cette piste) : une ligne de journal par fichier, avec le premier message.
     # 12.14 : -IdxJoin : trou du raccord d ecriture d un duplicateur pres de l index non compte (Set-ScpTrackPost,
-    # Get-ScpIdxJoinDrop) ; demande par la mesure d une disquette (Invoke-AlignAnalysis) seulement : ni le controle apres
-    # ecriture (170), ni la restauration (300 : meme regle pour l original et pour le controle de sa copie, 040), ni la
-    # detection du format (185), ni l image a ecrire (140), ni la calibration (cellsPerRev > 0 : aucun post-traitement).
+    # Get-ScpIdxJoinDrop) ; demande par la mesure d une disquette (Invoke-AlignAnalysis) et, 12.15, par la lecture de
+    # l original d une restauration (Complete-RestoreRead, 300, 040) : ni le controle apres ecriture (170, copie d une
+    # restauration comprise), ni la detection du format (185), ni l image a ecrire (140), ni la calibration
+    # (cellsPerRev > 0 : aucun post-traitement).
     # Sans -IdxJoin : comme avant.
     $d = [System.IO.File]::ReadAllBytes($path)
     if ([System.Text.Encoding]::ASCII.GetString($d, 0, 3) -ne 'SCP') { throw (T 'Fichier SCP invalide') }
@@ -23986,7 +23990,7 @@ function Get-ScpIdxJoinDrop($fl, $edges) {
 
 function Get-ScpIdxJoinText([int]$n, $keys, [int]$maxNs, [int]$farNs) {
     # 12.14 : texte de la ligne de journal des trous du raccord ecartes (Get-ScpIdxJoinDrop), sans son prefixe (« Mesure : »,
-    # Invoke-AlignAnalysis) : nombre, pistes, plus long trou (us) et distance a l index du plus lointain (us)
+    # Invoke-AlignAnalysis ; 12.15 : « Restauration : », Complete-RestoreRead) : nombre, pistes, plus long trou (us) et distance a l index du plus lointain (us)
     return ((T "{0} trou(s) de signal au raccord d'écriture près de l'index, non compté(s), sur {1} piste(s) : {2}. Un seul par tour, jusqu'à {3} µs de long et à {4} µs de l'index au plus, retrouvé à la même position aux autres tours : raccord laissé par le duplicateur d'une disquette du commerce ; un petit défaut fixe du support à cet endroit y passerait aussi.") -f "$n", "$(@($keys).Count)", "$(Format-TrackList @($keys))", (Format-UiNum ($maxNs / 1000.0) '0.0'), (Format-UiNum ($farNs / 1000.0) '0'))
 }
 
@@ -24246,7 +24250,7 @@ function Set-ScpTrackPost($fl, $list, [bool]$zone, [bool]$join = $false) {
     #        cellule mal estimee ou piste critique de toute facon), tours d au moins ScpIdxMinRevNs (un index par
     #        rotation). Revue 12.8.2 : pas si la zone du tour 0 contient des donnees (Test-ScpZoneData, synchro MFM
     #        comprise) ; par tour et par bout, une seule grappe ecartee. 12.14 : $join (Read-ScpFile -IdxJoin : mesure
-    #        d une disquette seulement) : de plus, trou du raccord d ecriture d un
+    #        d une disquette ; 12.15 : original d une restauration) : de plus, trou du raccord d ecriture d un
     #        duplicateur dans la zone (Get-ScpIdxJoinDrop, ScpIdxJoin* en 040) retire de Dropouts du tour ; sans $join,
     #        les trous restent comptes partout, comme avant.
     #  S12 : stabilite sur tours alignes : ancres A (debut du corps de piste) et B (fin) du tour 0, retrouvees dans chaque
@@ -42079,14 +42083,21 @@ function Complete-RestoreRead {
             # Copie de flux HD : ni precompensation, ni verification gw, ni controle des pistes -> rien ne serait verifie
             Fail-Restore 1 (T 'flux haute densité : une copie de flux ne pourrait pas être contrôlée. Choisissez un format haute densité (amiga.amigados_hd, ibm.1440) pour une copie vérifiée secteur par secteur.'); return
         } else {
-            try { $t = Read-ScpFile $r.Orig -Finger -NoIndexZone:([bool]$r.FakeIndex) } catch { Fail-Restore 1 ((T "flux illisible : {0}") -f "$($_.Exception.Message)"); return }
+            # 12.15 : trou du raccord d ecriture d un duplicateur pres de l index non compte sur l ORIGINAL (-IdxJoin, regle
+            # de la mesure, 040 ; sans effet avec un index simule, la zone de l index n etant pas posee). Essai materiel du
+            # 18/12/2026 : la copie ecrite par gw ne porte pas ce trou ; le controle de la copie (170) le compte toujours.
+            # Une piste au seul raccord devient saine ; au raccord et a un autre trou, a surveiller (hors CritKeys, donc
+            # controlee et reecrite sur la copie) ; un original aux seuls raccords n est plus refuse
+            try { $t = Read-ScpFile $r.Orig -Finger -NoIndexZone:([bool]$r.FakeIndex) -IdxJoin } catch { Fail-Restore 1 ((T "flux illisible : {0}") -f "$($_.Exception.Message)"); return }
             $n = 0; $sane = 0; $watch = 0; $crit = 0; $critKeys = @{}; $weakKeys = @{}; $unstKeys = @{}; $noMeas = @{}; $overKeys = @{}; $fp = $null; $maxTn = 0
+            $jn = 0; $jt = @(); $jm = 0; $jf = 0   # 12.15 : trous du raccord ecartes, pistes, plus long, plus lointain
             foreach ($tn in @($t.Keys | Sort-Object)) {
                 # Original juge aux seuils Standard (120 / 250 ns), independants du reglage du jitter
                 $m = Get-TrackMetrics $t[$tn]; $n++
                 $lv = if ($m.Bad) { 2 } else { Get-HealthLevel $m.Ooc $m.Dr $m.Stab $m.J $script:JitterStdOk $script:JitterStdWatch }
                 $key = "$([math]::Floor([int]$tn / 2)).$([int]$tn % 2)"
                 if ([int]$tn -gt $maxTn) { $maxTn = [int]$tn }
+                if ([int]$m.JoinDrop -gt 0) { $jn += [int]$m.JoinDrop; $jt += $key; if ([int]$m.JoinMaxNs -gt $jm) { $jm = [int]$m.JoinMaxNs }; if ([int]$m.JoinFarNs -gt $jf) { $jf = [int]$m.JoinFarNs } }
                 if ($lv -ge 2) { $crit++; $critKeys[$key] = $true } elseif ($lv -ge 1) { $watch++ } else { $sane++ }
                 # Zone instable d un tour a l autre : bits faibles d une protection probable, non reproductibles
                 if ($m.Weak) { $weakKeys[$key] = $true } elseif ($m.ShortUnstable -and $lv -lt 2) { $unstKeys[$key] = $true }
@@ -42117,6 +42128,7 @@ function Complete-RestoreRead {
             if ($r.Choice -eq 'auto' -and $r.FluxWhy) { $st2 = 'warn'; $d2 = ((T "copie exacte du flux, {0}") -f "$($r.FluxWhy)") + (T ' ; ') + $txt }
             Set-RsStep 1 $st2 $d2
             Append-Log ((T "Restauration : flux de l'original, {0}.") -f "$txt")
+            if ($jn -gt 0) { Append-Log ((T "Restauration : {0}") -f (Get-ScpIdxJoinText $jn $jt $jm $jf)) }   # 12.15 : comme la mesure
             if ($weakKeys.Count -gt 0) {
                 Append-Log ((T "Restauration : {0} piste(s) non reproductible(s) sur l'original, zone instable d'un tour à l'autre ({1}) : bits faibles d'une protection contre la copie probable, ou défaut localisé. La copie n'en recevra qu'un tour figé : la protection risque de ne pas fonctionner. Ces pistes ne sont jamais réécrites sur une disquette identique à l'original.") -f "$($weakKeys.Count)", "$(Format-TrackList (Sort-TrackKeys @($weakKeys.Keys)))")
             }

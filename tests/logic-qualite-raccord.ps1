@@ -3,8 +3,8 @@
 $Wt = Get-TestRoot $Wt
 # 12.14 (version finale) : trou au raccord d ecriture d un duplicateur, pres de l index (Get-ScpIdxLongs,
 # Get-ScpIdxJoinDrop, Get-ScpIdxJoinText, Set-ScpTrackPost, Read-ScpFile -IdxJoin, Get-TrackMetrics : 190 ; constantes
-# ScpIdxJoin* : 040 ; branchement : mesure d une disquette, Invoke-AlignAnalysis, 190, seulement ; pas la restauration,
-# Complete-RestoreRead, 300, revenue a la rc2). Un trou (intervalle de 20 us ou plus) de la zone de l index d une piste dont cette zone est
+# ScpIdxJoin* : 040 ; branchement : mesure d une disquette, Invoke-AlignAnalysis, 190 ; 12.15 : aussi l original d une
+# restauration, Complete-RestoreRead, 300). Un trou (intervalle de 20 us ou plus) de la zone de l index d une piste dont cette zone est
 # sans donnees n est pas compte s il est le seul trou de la zone dans son tour, d au plus 32 us, et retrouve dans chaque
 # autre tour a 50 us pres sous la forme d un intervalle d au moins 9 us, vu dans deux tours au moins.
 #  A   constantes.
@@ -19,14 +19,17 @@ $Wt = Get-TestRoot $Wt
 #  F   fichier SCP ecrit par le test : Read-ScpFile -IdxJoin, sans lui, -NoIndexZone, calibration (cellsPerRev > 0).
 #  L   ligne du journal (Get-ScpIdxJoinText) en francais et en anglais, prefixe « Mesure : », couleur (vraie
 #      Get-LogColor : texte courant), cle i18n.
-#  W   branchement (lecture de la source) : -IdxJoin au seul appel de la mesure (190) ; aucune mention d IdxJoin, de
-#      JoinDrop ni de Get-ScpIdxJoinText dans la restauration (300), le controle apres ecriture (170), la detection du
-#      format (185), l image a ecrire (140), la calibration (260 a 299).
-#  R   restauration sans la regle (decision de l auteur, 12/12/2026 : l original et sa copie juges par la meme regle,
-#      300 identique a la rc2) : vraie Complete-RestoreRead sur des fichiers SCP ecrits par le test, zone de l index
-#      posee : piste au seul raccord « a surveiller » comme en rc2, piste au raccord et a un autre trou critique (dans
-#      CritKeys), etape 1 « warn », aucune ligne « raccord » au journal ; memes resultats avec un index simule ; original
-#      dont toutes les pistes n ont que le raccord : refuse, comme en rc2.
+#  W   branchement (lecture de la source) : -IdxJoin a l appel de la mesure (190) et, 12.15, a celui de l original d une
+#      restauration (300) ; aucune mention d IdxJoin, de JoinDrop ni de Get-ScpIdxJoinText dans le controle apres
+#      ecriture (170), la detection du format (185), l image a ecrire (140), la calibration (260 a 299).
+#  R   12.15 : original d une restauration juge avec la regle (essai materiel du 18/12/2026 : la copie ecrite par gw ne
+#      porte pas ce trou ; le controle de la copie, 170, le compte toujours) : vraie Complete-RestoreRead sur des fichiers
+#      SCP ecrits par le test. Index reel : piste au seul raccord saine, piste au raccord et a un autre trou « a
+#      surveiller » (hors CritKeys), etape 1 « ok », une ligne « Restauration : » juste apres le bilan (texte exact,
+#      anglais, texte courant) ; index simule : comme en 12.14 (regle sans effet) ; original aux seuls raccords accepte
+#      (index reel), refuse (index simule) ; un seul trou ecarte ; trous hors regle comptes, sans ligne (33 us, deux dans
+#      la zone, a 1,5 ms, vu dans un seul tour, un seul tour lu) ; vraies Set-RestoreRepRules et Get-RestoreKeepCyls ;
+#      lecture du controle de la copie (Read-ScpFile sans switch, comme 170) sur le meme flux : raccord compte.
 #  J26, J27 (verification du lot) : trou vu dans un seul tour (tour 0 dispense, deux tours lus) : compte ; trou de 20,0 us
 #      pile : ecarte.
 # Attendus calcules a la main d apres la construction des tours (intervalles de 4 000 ns dans la zone : l intervalle
@@ -284,32 +287,42 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Sort-O
 }
 $withJ = @($calls | Where-Object { $_.EndsWith('+IdxJoin') } | Sort-Object)
 $noJ = @($calls | Where-Object { -not $_.EndsWith('+IdxJoin') } | Sort-Object)
-Chk 'W1' (($withJ -join ', ') -ceq '190:Invoke-AlignAnalysis+IdxJoin') "Read-ScpFile -IdxJoin : $($withJ -join ', ') (mesure 190 seulement)"
-Chk 'W2' (@($noJ | Where-Object { $_ -like '170:*' }).Count -eq 2 -and @($noJ | Where-Object { $_ -like '185:*' }).Count -eq 2 -and @($noJ | Where-Object { $_ -like '140:*' }).Count -eq 1 -and @($noJ | Where-Object { $_ -like '270:*' }).Count -eq 1 -and @($noJ | Where-Object { $_ -like '300:*' }).Count -eq 1) "sans -IdxJoin : $($noJ -join ', ') (controle apres ecriture 170 x 2, detection du format 185 x 2, image a ecrire 140, calibration 270, original d une restauration 300)"
+Chk 'W1' (($withJ -join ', ') -ceq '190:Invoke-AlignAnalysis+IdxJoin, 300:Complete-RestoreRead+IdxJoin') "Read-ScpFile -IdxJoin : $($withJ -join ', ') (mesure 190 et original d une restauration 300)"
+Chk 'W2' (@($noJ | Where-Object { $_ -like '170:*' }).Count -eq 2 -and @($noJ | Where-Object { $_ -like '185:*' }).Count -eq 2 -and @($noJ | Where-Object { $_ -like '140:*' }).Count -eq 1 -and @($noJ | Where-Object { $_ -like '270:*' }).Count -eq 1 -and @($noJ | Where-Object { $_ -like '300:*' }).Count -eq 0) "sans -IdxJoin : $($noJ -join ', ') (controle apres ecriture 170 x 2, copie d une restauration comprise, detection du format 185 x 2, image a ecrire 140, calibration 270 ; aucun dans 300)"
 # Aucune mention de la regle dans les modules qui ne l appliquent pas (texte brut, commentaires compris)
 $noRule = @()
-foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-Object { $_.Name -match '^(140|170|185|2[6-9]\d|300)-' } | Sort-Object Name)) {
+foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-Object { $_.Name -match '^(140|170|185|2[6-9]\d)-' } | Sort-Object Name)) {
     $tx = [System.IO.File]::ReadAllText($f.FullName)
     foreach ($w in 'IdxJoin', 'JoinDrop', 'Get-ScpIdxJoinText') { if ($tx.Contains($w)) { $noRule += "$($f.Name.Substring(0, 3)):$w" } }
 }
-$nW3 = @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-Object { $_.Name -match '^(140|170|185|300)-' }).Count
-Chk 'W3' ($nW3 -eq 4 -and $noRule.Count -eq 0 -and ($posts -join ', ') -ceq '190:Read-ScpFile/4') "restauration (300), controle apres ecriture (170), detection du format (185), image a ecrire (140), calibration (260 a 299) : $nW3 modules nommes trouves (4), mentions d IdxJoin, JoinDrop ou Get-ScpIdxJoinText : $(if ($noRule.Count) { $noRule -join ', ' } else { 'aucune' }) ; appels de Set-ScpTrackPost : $($posts -join ', ') (Read-ScpFile seul, 4 arguments)"
+$nW3 = @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-Object { $_.Name -match '^(140|170|185)-' }).Count
+Chk 'W3' ($nW3 -eq 3 -and $noRule.Count -eq 0 -and ($posts -join ', ') -ceq '190:Read-ScpFile/4') "controle apres ecriture (170), detection du format (185), image a ecrire (140), calibration (260 a 299) : $nW3 modules nommes trouves (3), mentions d IdxJoin, JoinDrop ou Get-ScpIdxJoinText : $(if ($noRule.Count) { $noRule -join ', ' } else { 'aucune' }) ; appels de Set-ScpTrackPost : $($posts -join ', ') (Read-ScpFile seul, 4 arguments)"
 $ia = $f190['Invoke-AlignAnalysis'].Extent.Text
 $okW4 = ($ia.Contains('if ($m.JoinDrop -gt 0) { $jn += [int]$m.JoinDrop; $jt += $lab;') -and $ia.Contains('if ($jn -gt 0) { Append-Log ((T "Mesure : {0}") -f (Get-ScpIdxJoinText $jn $jt $jm $jf)) }') -and
          $ia.IndexOf('if ($jn -gt 0) {') -gt $ia.IndexOf('if (-not $script:AlignLoop -or [int]$script:QualView.Pass -le 1) {') -and
          $ia.IndexOf('if ($m.JoinDrop -gt 0)') -gt $ia.IndexOf('$nsL += $lab; continue'))
 Chk 'W4' $okW4 'mesure : trous recueillis apres les pistes sans signal, ligne a la premiere passe seulement'
+# 12.15 : restauration (lecture de la source, en complement de R) : cumul dans la boucle des pistes, ligne apres celle
+# du bilan de l original (donc apres le test de refus)
+$crr = @((Get-RcAst (Join-Path $mods '300-fn-restauration.ps1')).FindAll({ param($x) $x -is $tFn -and $x.Name -eq 'Complete-RestoreRead' }, $false))
+$cr = if ($crr.Count -eq 1) { $crr[0].Extent.Text } else { '' }
+$iCum = $cr.IndexOf('if ([int]$m.JoinDrop -gt 0) { $jn += [int]$m.JoinDrop; $jt += $key;')
+$iLine = $cr.IndexOf('if ($jn -gt 0) { Append-Log ((T "Restauration : {0}") -f (Get-ScpIdxJoinText $jn $jt $jm $jf)) }')
+$iSum = $cr.IndexOf('Append-Log ((T "Restauration : flux de l''original, {0}.") -f "$txt")')
+$iRef = $cr.IndexOf('if ($sane -eq 0 -or $crit * 2 -gt $n) {')
+Chk 'W5' ($iCum -gt $cr.IndexOf('$m = Get-TrackMetrics $t[$tn]; $n++') -and $iCum -lt $iRef -and $iLine -gt $iSum -and $iSum -gt $iRef -and $iRef -gt 0) "restauration (300) : cumul des trous ecartes dans la boucle des pistes (position $iCum), ligne « Restauration : » apres le bilan ($iLine > $iSum) et apres le test de refus ($iRef)"
 
-'--- R : jugement de l original d une restauration, sans la regle (vraie Complete-RestoreRead, copie de flux)'
-# Vraie Complete-RestoreRead (300) sur des fichiers SCP ecrits par le test ; Test-SrcOverErr (170) et Sort-TrackKeys (150)
-# reels ; bouchons : Set-RsStep, Fail-Restore, Enter-RestoreWait (appels releves), Test-ScpHighDensity (faux : flux double
-# densite). Attendus a la main (Get-HealthLevel, seuils Standard : SAIN sans trou, A SURVEILLER a 1 trou par tour,
-# CRITIQUE au-dela) : piste 0.0 raccord seul (1 trou par tour), 0.1 raccord et trou au milieu du tour (2), 1.0 sans trou.
-# Zone de l index posee (index reel) : la regle n est pas appliquee (decision de l auteur, 12/12/2026 ; comme la rc2) :
-# 0.0 a surveiller, 0.1 critique (dans CritKeys), 1.0 saine, soit 3/1/1/1 ; etape 1 « warn » ; aucune ligne « raccord ».
-# Index simule (-NoIndexZone) : memes resultats. Original dont toutes les pistes n ont que le raccord : 2 pistes a
-# surveiller, aucune saine : refuse (« lecture sans donnees exploitables »), avec ou sans index simule, comme en rc2
-foreach ($pair in @(@('300-fn-restauration.ps1', 'Complete-RestoreRead'), @('170-fn-controle-ecriture.ps1', 'Test-SrcOverErr'), @('150-fn-pistes-densite.ps1', 'Sort-TrackKeys'))) {
+'--- R : jugement de l original d une restauration, avec la regle (12.15 ; vraie Complete-RestoreRead, copie de flux)'
+# Vraie Complete-RestoreRead (300) sur des fichiers SCP ecrits par le test ; Test-SrcOverErr (170), Sort-TrackKeys (150),
+# Set-RestoreRepRules et Get-RestoreKeepCyls (300) reels ; bouchons : Set-RsStep, Fail-Restore, Enter-RestoreWait (appels
+# releves), Test-ScpHighDensity (faux : flux double densite). Attendus a la main (Get-HealthLevel, seuils Standard : SAIN
+# sans trou, A SURVEILLER a 1 trou par tour au plus, CRITIQUE au-dela) : piste 0.0 raccord seul (1 trou par tour), 0.1
+# raccord et trou au milieu du tour (2), 1.0 sans trou. Index reel (zone posee), regle appliquee (12.15) : raccord ecarte
+# a chaque tour (3 + 3 trous, 25,0 us, 300 us de l index) : 0.0 saine, 0.1 a surveiller (son trou du milieu reste),
+# 1.0 saine, soit 3/2/1/0, CritKeys vide, etape 1 « ok ». Index simule (-NoIndexZone) : zone non posee, regle sans
+# effet : 3/1/1/1 comme en 12.14. Original aux seuls raccords (0.0 a 300 us, 0.1 a 80 us avant l index) : 2/2/0/0
+# avec un index reel ; refuse avec un index simule (aucune piste saine)
+foreach ($pair in @(@('300-fn-restauration.ps1', 'Complete-RestoreRead'), @('300-fn-restauration.ps1', 'Set-RestoreRepRules'), @('300-fn-restauration.ps1', 'Get-RestoreKeepCyls'), @('170-fn-controle-ecriture.ps1', 'Test-SrcOverErr'), @('150-fn-pistes-densite.ps1', 'Sort-TrackKeys'))) {
     $fd = @((Get-RcAst (Join-Path $mods $pair[0])).FindAll({ param($x) $x -is $tFn -and $x.Name -eq $pair[1] }, $false))
     if ($fd.Count -ne 1) { throw "fonction $($pair[1]) introuvable dans $($pair[0])" }
     $genR = Join-Path $here "gen-raccord-$($pair[1]).ps1"
@@ -333,20 +346,77 @@ function Invoke-RcRestore([string]$path, [bool]$fake) {
     $script:Restore = @{ Orig = $path; Mode = 'flux'; FakeIndex = $fake; Choice = 'flux'; Drive = 'ALPHA'; FluxWhy = '' }
     Complete-RestoreRead
     $rd = $script:Restore.Read
+    $lg = @($script:RLog)
     return @{ Calls = (@($script:RsCalls) -join ' | '); Read = $rd; Crit = $(if ($rd) { (@($rd.CritKeys.Keys | Sort-Object)) -join ',' } else { '' })
-              Join = @($script:RLog | Where-Object { $_.StartsWith('Restauration : ') -and $_.Contains("trou(s) de signal au raccord d'écriture") }) }
+              Cnt = $(if ($rd) { "$($rd.Tracks)/$($rd.Sane)/$($rd.Watch)/$($rd.Crit)" } else { 'aucun' }); Log = $lg
+              Raccord = @($lg | Where-Object { $_.Contains('raccord') })
+              Join = @($lg | Where-Object { ($_.StartsWith('Restauration : ') -and $_.Contains("trou(s) de signal au raccord d'écriture")) -or ($_.StartsWith('Restore: ') -and $_.Contains('signal gap(s) at the write splice')) }) }
 }
-$rA = Invoke-RcRestore $fR1 $false; $jA = @($script:RLog | Where-Object { $_.Contains('raccord') }); $rB = Invoke-RcRestore $fR1 $true
-$cA = if ($rA.Read) { "$($rA.Read.Tracks)/$($rA.Read.Sane)/$($rA.Read.Watch)/$($rA.Read.Crit)" } else { 'aucun' }
-$cB = if ($rB.Read) { "$($rB.Read.Tracks)/$($rB.Read.Sane)/$($rB.Read.Watch)/$($rB.Read.Crit)" } else { 'aucun' }
-Chk 'R1' ($cA -ceq '3/1/1/1' -and $rA.Crit -ceq '0.1' -and $rA.Calls -ceq 'step 0 ok | step 1 run | step 1 warn | wait' -and $rA.Join.Count -eq 0 -and $jA.Count -eq 0) "index reel, zone posee : pistes/saines/a surveiller/critiques $cA (3/1/1/1 : 0.0 au seul raccord a surveiller, comme en rc2), CritKeys « $($rA.Crit) » (0.1), appels « $($rA.Calls) » (etape 1 warn), ligne du raccord $($rA.Join.Count) (0), lignes du journal contenant « raccord » $($jA.Count) (0)"
-Chk 'R2' ($cB -ceq '3/1/1/1' -and $rB.Crit -ceq '0.1' -and $rB.Calls -ceq 'step 0 ok | step 1 run | step 1 warn | wait' -and $rB.Join.Count -eq 0) "index simule : $cB (3/1/1/1), CritKeys « $($rB.Crit) » (0.1), appels « $($rB.Calls) » (etape 1 warn), ligne du raccord $($rB.Join.Count) (0)"
-$rC = Invoke-RcRestore $fR2 $false; $jC = @($script:RLog | Where-Object { $_.Contains('raccord') }); $rD = Invoke-RcRestore $fR2 $true
-$cC = if ($rC.Read) { "$($rC.Read.Tracks)/$($rC.Read.Sane)/$($rC.Read.Watch)/$($rC.Read.Crit)" } else { 'aucun' }
-Chk 'R3' ($cC -ceq 'aucun' -and $rC.Calls.StartsWith('step 0 ok | step 1 run | fail 1 lecture sans données exploitables : 0 piste(s) critique(s) sur 2.') -and -not $rC.Calls.Contains('wait') -and $rC.Join.Count -eq 0 -and $jC.Count -eq 0) "original au seul raccord sur toutes ses pistes, index reel : comptes $cC (aucun), appels « $(Get-RcShort $rC.Calls 120) » (refus, aucune piste saine, comme en rc2), ligne du raccord $($rC.Join.Count) (0)"
-Chk 'R4' ($rD.Calls -ceq $rC.Calls) "meme original, index simule : appels « $(Get-RcShort $rD.Calls 120) » (identiques a R3)"
+function Get-RcJoinLine([string]$n, [string]$nt, [string]$tl, [string]$max, [string]$far) {
+    # Texte attendu, ecrit en entier (cle de Get-ScpIdxJoinText, 190)
+    return "Restauration : $n trou(s) de signal au raccord d'écriture près de l'index, non compté(s), sur $nt piste(s) : $tl. Un seul par tour, jusqu'à $max µs de long et à $far µs de l'index au plus, retrouvé à la même position aux autres tours : raccord laissé par le duplicateur d'une disquette du commerce ; un petit défaut fixe du support à cet endroit y passerait aussi."
+}
+function Test-RcAfterSum($res, [string]$sum) {
+    # La ligne du raccord suit immediatement la ligne du bilan de l original
+    $i = [array]::IndexOf([string[]]$res.Log, $sum)
+    return ($i -ge 0 -and $i + 1 -lt $res.Log.Count -and $res.Log[$i + 1] -ceq [string]$res.Join[0])
+}
+$rA = Invoke-RcRestore $fR1 $false; $rB = Invoke-RcRestore $fR1 $true
+$sumA = "Restauration : flux de l'original, 3 pistes : 2 saines, 1 à surveiller, 0 critiques."
+# 0.0 (J1) : 3 trous ecartes ; 0.1 : 3 (raccord a 300 us) ; plus long 25 000 ns, plus lointain 300 000 ns
+$expA = Get-RcJoinLine '6' '2' '0.0, 0.1' '25,0' '300'
+Chk 'R1' ($rA.Cnt -ceq '3/2/1/0' -and $rA.Crit -ceq '' -and $rA.Calls -ceq 'step 0 ok | step 1 run | step 1 ok | wait' -and $rA.Join.Count -eq 1 -and [string]$rA.Join[0] -ceq $expA -and $rA.Raccord.Count -eq 1 -and (Test-RcAfterSum $rA $sumA)) "index reel, zone posee : pistes/saines/a surveiller/critiques $($rA.Cnt) (3/2/1/0 : 0.0 au seul raccord saine, 0.1 raccord et trou au milieu a surveiller), CritKeys « $($rA.Crit) » (vide), appels « $($rA.Calls) » (etape 1 ok), ligne du raccord $($rA.Join.Count) (1), juste apres le bilan : « $(Get-RcShort ([string]$rA.Join[0]) 110) »"
+Chk 'R2' ($rB.Cnt -ceq '3/1/1/1' -and $rB.Crit -ceq '0.1' -and $rB.Calls -ceq 'step 0 ok | step 1 run | step 1 warn | wait' -and $rB.Join.Count -eq 0 -and $rB.Raccord.Count -eq 0) "index simule (regle sans effet, comme en 12.14) : $($rB.Cnt) (3/1/1/1), CritKeys « $($rB.Crit) » (0.1), appels « $($rB.Calls) » (etape 1 warn), ligne du raccord $($rB.Join.Count) (0)"
+$rC = Invoke-RcRestore $fR2 $false; $rD = Invoke-RcRestore $fR2 $true
+# 0.0 (J1) : 3 trous ecartes a 300 us ; 0.1 (J7) : 3 a 80 us avant l index ; plus lointain : 300 us
+$expC = Get-RcJoinLine '6' '2' '0.0, 0.1' '25,0' '300'
+Chk 'R3' ($rC.Cnt -ceq '2/2/0/0' -and $rC.Calls -ceq 'step 0 ok | step 1 run | step 1 ok | wait' -and $rC.Join.Count -eq 1 -and [string]$rC.Join[0] -ceq $expC -and (Test-RcAfterSum $rC "Restauration : flux de l'original, 2 pistes : 2 saines, 0 à surveiller, 0 critiques.")) "original aux seuls raccords, index reel : $($rC.Cnt) (2/2/0/0, accepte ; refuse en 12.14), appels « $($rC.Calls) », ligne du raccord $($rC.Join.Count) (1, 6 trous sur 0.0 et 0.1)"
+Chk 'R4' ($rD.Cnt -ceq 'aucun' -and $rD.Calls.StartsWith('step 0 ok | step 1 run | fail 1 lecture sans données exploitables : 0 piste(s) critique(s) sur 2.') -and -not $rD.Calls.Contains('wait') -and $rD.Join.Count -eq 0 -and $rD.Raccord.Count -eq 0) "meme original, index simule : comptes $($rD.Cnt) (aucun), appels « $(Get-RcShort $rD.Calls 120) » (refus, comme en 12.14), ligne du raccord $($rD.Join.Count) (0)"
+# R5 : un seul trou ecarte (cas J15 : trou au tour 0, partenaires de 9,0 us aux tours 1 et 2), piste 1.0 sans trou
+$fR5 = Join-Path $here 'raccord-restauration-5.scp'
+Write-RcScp $fR5 @{ 0 = $cases['J15'][0]; 1 = (Get-Rev3) } 3 0x01
+$rE = Invoke-RcRestore $fR5 $false
+$expE = Get-RcJoinLine '1' '1' '0.0' '25,0' '300'
+Chk 'R5' ($rE.Cnt -ceq '2/2/0/0' -and $rE.Calls -ceq 'step 0 ok | step 1 run | step 1 ok | wait' -and $rE.Join.Count -eq 1 -and [string]$rE.Join[0] -ceq $expE) "un seul trou ecarte (tour 0 seulement) : $($rE.Cnt) (2/2/0/0), ligne du raccord $($rE.Join.Count) (1) : « $(Get-RcShort ([string]$rE.Join[0]) 60) »"
+# R6 : trous hors de la regle sur l original, comptes, aucune ligne : 0.0 trou de 33 us a 300 us (plus de 32 us, 1 par
+# tour : a surveiller) ; 0.1 deux trous dans la zone (J5, 2 par tour : critique) ; 1.0 trou a 1,5 ms de l index (J6 : a
+# surveiller) ; 1.1 trou dans un seul tour (J3, 1/3 par tour : a surveiller) ; 2.0 trou au premier intervalle du seul
+# tour 1, tour 0 dispense, tour 2 sans trou (vu dans un seul tour : 1/3, a surveiller) ; 2.1 sans trou
+$fR6 = Join-Path $here 'raccord-restauration-6.scp'
+$r33 = Get-Rev3 @{ 75 = 33000 }
+$one = @($plain, (New-JoinRev @{ 0 = 25000 }), $plain)
+Write-RcScp $fR6 @{ 0 = $r33; 1 = $cases['J5'][0]; 2 = $cases['J6'][0]; 3 = $cases['J3'][0]; 4 = $one; 5 = (Get-Rev3) } 3 0x01
+$rF = Invoke-RcRestore $fR6 $false
+Chk 'R6' ($rF.Cnt -ceq '6/1/4/1' -and $rF.Crit -ceq '0.1' -and $rF.Calls -ceq 'step 0 ok | step 1 run | step 1 warn | wait' -and $rF.Join.Count -eq 0 -and $rF.Raccord.Count -eq 0) "trous hors regle, index reel (33 us ; deux dans la zone ; a 1,5 ms ; dans un seul tour ; premier intervalle d un seul tour) : $($rF.Cnt) (6/1/4/1), CritKeys « $($rF.Crit) » (0.1), appels « $($rF.Calls) », ligne du raccord $($rF.Join.Count) (0)"
+# R7 : un seul tour lu (SCP a 1 tour) : aucun autre tour pour retrouver le raccord : compte (0.0 a surveiller)
+$fR7 = Join-Path $here 'raccord-restauration-7.scp'
+Write-RcScp $fR7 @{ 0 = $cases['J11'][0]; 1 = @(, $plain) } 1 0x01
+$rG = Invoke-RcRestore $fR7 $false
+Chk 'R7' ($rG.Cnt -ceq '2/1/1/0' -and $rG.Join.Count -eq 0 -and $rG.Raccord.Count -eq 0 -and $rG.Calls.EndsWith('| wait')) "un seul tour lu, trou de 25 us a 300 us : $($rG.Cnt) (2/1/1/0 : compte, piste a surveiller), appels « $($rG.Calls) », ligne du raccord $($rG.Join.Count) (0)"
+# R8 : vraies Set-RestoreRepRules et Get-RestoreKeepCyls apres R1 (index reel) et R2 (index simule) : 0.1 (raccord et
+# trou au milieu) n est plus ignoree au controle de la copie ni gardee sur une disquette identique a l original avec la
+# regle ; elle l est toujours avec un index simule (changement voulu de la 12.15, limite a l index reel)
+function Get-RcRules([string]$path, [bool]$fake) {
+    [void](Invoke-RcRestore $path $fake)
+    $script:Rep = @{}
+    Set-RestoreRepRules
+    $ig = if ($script:Rep.ContainsKey('Ignore') -and $script:Rep.Ignore) { (@($script:Rep.Ignore.Keys | Sort-Object)) -join ',' } else { '' }
+    return "Ignore [$ig] ; gardes [$((@(Get-RestoreKeepCyls)) -join ',')]"
+}
+$kA = Get-RcRules $fR1 $false; $kB = Get-RcRules $fR1 $true
+Chk 'R8' ($kA -ceq 'Ignore [] ; gardes []' -and $kB -ceq 'Ignore [0.1] ; gardes [0]') "regles du controle de la copie : index reel « $kA » (aucune piste ignoree, aucun cylindre garde) ; index simule « $kB » (0.1 ignoree, cylindre 0 garde, comme en 12.14)"
+# R9 : lecture du controle de la copie (170 : Read-ScpFile sans -IdxJoin, zone posee) sur le meme flux : le raccord y
+# compte toujours (0.0 : 1 trou par tour, a surveiller ; 0.1 : 2, critique)
+$tK = Read-ScpFile $fR1 -NoIndexZone:$false
+$mK0 = Get-TrackMetrics $tK[0]; $mK1 = Get-TrackMetrics $tK[1]
+Chk 'R9' ((Get-FileDr $tK 0) -ceq '1/1/1' -and $mK0.Level -eq 1 -and [int]$mK0.JoinDrop -eq 0 -and (Get-FileDr $tK 1) -ceq '2/2/2' -and $mK1.Level -eq 2 -and $tK[0][0].Post.Zone) "controle de la copie (sans la regle) sur le meme flux : 0.0 trous $(Get-FileDr $tK 0) (1/1/1), Level $($mK0.Level) (1) ; 0.1 trous $(Get-FileDr $tK 1) (2/2/2), Level $($mK1.Level) (2) ; zone posee"
+# R10 : ligne en anglais et couleur au journal (vraie Get-LogColor : texte courant), francais et anglais
+$colR = @([string](Get-LogColor ([string]$rA.Join[0])))
+$script:Lang = 'en'; $rH = Invoke-RcRestore $fR1 $false; $script:Lang = 'fr'
+$colR += @([string](Get-LogColor ([string]$rH.Join[0])))
+Chk 'R10' ($rH.Join.Count -eq 1 -and ([string]$rH.Join[0]).StartsWith('Restore: 6 signal gap(s) at the write splice near the index, not counted, on 2 track(s): 0.0, 0.1. One per revolution at most, up to 25.0 µs long and 300 µs from the index') -and ($colR -join ' ') -ceq 'std std') "anglais : « $(Get-RcShort ([string]$rH.Join[0]) 90) » ; couleurs francais puis anglais : $($colR -join ' ') (std std)"
 
-foreach ($p in @($gen, $fS, $fR1, $fR2)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
+foreach ($p in @($gen, $fS, $fR1, $fR2, $fR5, $fR6, $fR7)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
 $nk = ''; if ($script:Fail) { $nk = ' ; non conformes : ' + (@($script:FailIds) -join ', ') }
 "=== bilan logic-qualite-raccord : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"
 if ($script:Fail) { exit 1 }
