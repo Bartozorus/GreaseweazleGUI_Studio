@@ -5,6 +5,28 @@ Le numéro de version est celui de `$script:Version` dans `src/GreaseweazleGUI.p
 
 Chaque version s'ouvre sur un résumé de ce qu'elle apporte, puis classe ses changements en Nouveautés, Améliorations et Corrections. La rubrique « À savoir pour la mise à jour » indique ce qu'il faut faire en installant la version, par exemple recalibrer un lecteur. « Pour les développeurs » regroupe la compilation, la publication et le format de configuration. Le fonctionnement détaillé est décrit dans le [wiki](https://github.com/Bartozorus/GreaseweazleGUI_Studio/wiki).
 
+## [12.15] - 2026-??-??
+
+Cette préversion porte sur l'effacement qui précède l'écriture d'une image. En écriture « Soignée », la disquette est maintenant effacée huit fois de suite avant l'écriture, au lieu d'une : sur une disquette dont l'ancien contenu venait d'un autre lecteur, un essai a montré une relecture plus propre par le lecteur cible à chaque effacement ajouté. Le nombre d'effacements se règle dans la page « Paramètres » ; l'écriture « Rapide » ne change pas.
+
+Ce déroulé n'a pas encore été essayé sur le matériel dans Studio : il repose sur un essai fait en pilotant gw directement, et sur les tests.
+
+### Améliorations
+
+- **Écriture « Soignée » : effacement en plusieurs passes.** Avant d'écrire l'image sur une disquette double densité, l'écriture « Soignée » efface ses pistes par un effacement haute fréquence complet, répété maintenant huit fois de suite. Chaque passe est un effacement entier de la disquette, d'environ 40 secondes. Le journal annonce le nombre de passes, puis donne la passe en cours (« Effacement haute fréquence : passe 3 sur 8. ») ; la page « Écrire » la montre dans l'étape de l'effacement. La ligne « Ce qui va se passer », la durée annoncée sur la carte « Soignée » et la barre d'avancement tiennent compte de toutes les passes. « Arrêter » entre deux passes arrête l'écriture comme avant : la passe suivante et l'écriture ne sont pas lancées. Une passe en échec arrête l'écriture comme l'effacement le faisait. Le même effacement vaut pour une écriture lente lancée depuis l'onglet « Écriture » ou la Bibliothèque, et pour l'écriture qui suit une calibration.
+- **Nouveau réglage « Passes d'effacement avant une écriture soignée ».** Dans la page « Paramètres », thème Écriture : de 1 à 16, 8 par défaut. À 1, l'écriture « Soignée » efface une seule fois, exactement comme la 12.14.
+
+### À savoir pour la mise à jour
+
+- Aucune calibration n'est à refaire. Les calibrations, les mesures et les recalages enregistrés restent valables.
+- Avec 8 passes, une écriture « Soignée » dure environ 5 minutes de plus. Chaque passe fait aussi parcourir à la tête toute la surface de la disquette : pour retrouver l'écriture de la 12.14, réglez « Passes d'effacement avant une écriture soignée » à 1 dans la page « Paramètres ».
+- Le gain n'a été mesuré qu'une fois, sur une seule disquette, en pilotant gw directement, avec une mesure pour chaque nombre de passes. Le déroulé dans Studio n'a pas été essayé sur le matériel. Sur une disquette dont l'ancien contenu venait du même lecteur, l'effet n'a pas été mesuré.
+- Ne changent pas : l'écriture « Rapide » (un seul effacement), la restauration, la mesure de la disquette avant l'écriture, les calibrations, les réécritures du contrôle après écriture et l'outil « Effacer ». Effacer plusieurs tours sur place, sans repasser sur toute la disquette, n'apportait rien à l'essai : chaque passe est un effacement complet.
+
+### Pour les développeurs
+
+- Réglage `write.eraseHfreqPasses` de la configuration (entier de 1 à 16, 8 par défaut), ignoré par une version précédente. `Get-WriteErasePasses` (150) donne le nombre de passes d'une écriture ; `Start-ImageWrite` (140) met les mêmes commandes `gw erase --hfreq` autant de fois dans la file ; `Invoke-WriteQueueNext` (160) écrit la ligne de chaque passe. Suite de tests `logic-effacement-passes`.
+
 ## [12.14] - 2026-12-12
 
 Cette version porte sur la qualité des disquettes écrites pour un lecteur cible et sur le réglage d'un lecteur démonté. Chaque piste d'une image IPF reçoit maintenant la précompensation de sa propre longueur : les pistes de longueur standard d'une image à longues pistes, souvent le cylindre 0 ou la piste d'une protection, étaient écrites avec la précompensation des longues pistes et relues trop compensées. Le recalage de la courbe par la relecture du lecteur cible n'est plus arrêté à 16 ns. Un assistant d'alignement aide à régler le capteur de piste 0 d'un lecteur, puis à contrôler ses têtes. La mesure d'une disquette ne s'arrête plus sur une piste presque vide, une piste sans signal d'un original ne fait plus juger toute la disquette « SUPPORT CRITIQUE », et le raccord qu'un duplicateur laisse près de l'index d'une disquette du commerce n'est plus compté comme un trou de signal.
