@@ -523,9 +523,9 @@ $script:ScpIdxMinRevNs = 100000000
 # Plafond ScpStructMax (decision du 09/11/2026, mesure sur 1 920 pistes reelles, v1210\struct-cap) : une piste dont un tour
 # compte plus de ScpStructMax intervalles reproductibles n en voit aucun retire (tout compte, comme en 12.9) et est
 # signalee (Post.StructOver). Par tour : disquette long track ecrite au TEAC et passe p1 de la mesure sur l image, 1 a 4
-# (raccord d ecriture, marqueurs de protection) ; originaux proteges : Manchester United 1 a 4, Lemmings 0.1 (Copylock)
-# 17, Sensible Soccer 4,67 a 8,33 sur 4 pistes et 35 a 121 sur ses pistes abimees ; disquette abimee lue au TEAC (goldstar,
-# lecture-teac4) 7,33 a 237,67 sur 75.0 a 79.1 ; ecriture ratee d une passe extreme de la mesure (p4, 65.1 a 69.1) 129 a
+# (raccord d ecriture, marqueurs de protection) ; originaux proteges : 1 a 4 sur l un, 17 sur une piste Copylock d un
+# autre, 4,67 a 8,33 sur 4 pistes et 35 a 121 sur les pistes abimees d un troisieme ; disquette abimee :
+# 7,33 a 237,67 sur 75.0 a 79.1 ; ecriture ratee d une passe extreme de la mesure (p4, 65.1 a 69.1) 129 a
 # 259, soit 70 % de leurs erreurs : une erreur d ecriture systematique se reproduit a la meme position. Tout ou rien par
 # piste : jamais de retrait partiel jusqu au plafond.
 $script:ScpStructOn  = $true

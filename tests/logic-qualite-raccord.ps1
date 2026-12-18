@@ -353,8 +353,8 @@ Chk 'W6' ($iMet -gt 0 -and $iUndo -gt $iMet -and $iUndo -lt $iLv -and $iLv -lt $
 # releves), Test-ScpHighDensity (faux : flux double densite). Attendus a la main (Get-HealthLevel, seuils Standard : SAIN
 # sans trou, A SURVEILLER a 1 trou par tour au plus, CRITIQUE au-dela) : piste 0.0 raccord seul (1 trou par tour), 0.1
 # raccord et trou au milieu du tour (2), 1.0 sans trou. Index reel (zone posee), regle appliquee (12.15) : raccord ecarte
-# a chaque tour (3 + 3 trous, 25,0 us, 300 us de l index) : 0.0 saine, 0.1 a surveiller (son trou du milieu reste),
-# 1.0 saine, soit 3/2/1/0, CritKeys vide, etape 1 « ok ». Index simule (-NoIndexZone) : zone non posee, regle sans
+# a chaque tour sur 0.0 seule (3 trous, 25,0 us, 300 us de l index) : 0.0 saine ; 0.1 garde un autre trou, donc jugee
+# comme en 12.14 (critique, garde inchangee) ; 1.0 saine, soit 3/2/0/1, etape 1 « warn ». Index simule (-NoIndexZone) : zone non posee, regle sans
 # effet : 3/1/1/1 comme en 12.14. Original aux seuls raccords (0.0 a 300 us, 0.1 a 80 us avant l index) : 2/2/0/0
 # avec un index reel ; refuse avec un index simule (aucune piste saine)
 foreach ($pair in @(@('300-fn-restauration.ps1', 'Complete-RestoreRead'), @('300-fn-restauration.ps1', 'Set-RestoreRepRules'), @('300-fn-restauration.ps1', 'Get-RestoreKeepCyls'), @('170-fn-controle-ecriture.ps1', 'Test-SrcOverErr'), @('150-fn-pistes-densite.ps1', 'Sort-TrackKeys'))) {
@@ -461,8 +461,8 @@ Write-RcScp $fR7 @{ 0 = $cases['J11'][0]; 1 = @(, $plain) } 1 0x01
 $rG = Invoke-RcRestore $fR7 $false
 Chk 'R7' ($rG.Cnt -ceq '2/1/1/0' -and $rG.Join.Count -eq 0 -and $rG.Raccord.Count -eq 0 -and $rG.Calls.EndsWith('| wait')) "un seul tour lu, trou de 25 us a 300 us : $($rG.Cnt) (2/1/1/0 : compte, piste a surveiller), appels « $($rG.Calls) », ligne du raccord $($rG.Join.Count) (0)"
 # R8 : vraies Set-RestoreRepRules et Get-RestoreKeepCyls apres R1 (index reel) et R2 (index simule) : 0.1 (raccord et
-# trou au milieu) n est plus ignoree au controle de la copie ni gardee sur une disquette identique a l original avec la
-# regle ; elle l est toujours avec un index simule (changement voulu de la 12.15, limite a l index reel)
+# trou au milieu) reste ignoree au controle de la copie et gardee sur une disquette identique a l original, avec l index
+# reel comme avec l index simule (lot 2b de la 12.15 : la regle ne reduit jamais la garde d un original)
 function Get-RcRules([string]$path, [bool]$fake) {
     [void](Invoke-RcRestore $path $fake)
     $script:Rep = @{}
