@@ -238,7 +238,9 @@ $script:TrackLenPairTol = 0.1
 # 1) jusqu a la longueur de piste essayee sur le materiel (18/12/2026 : part t de 2,1 depuis la longueur de reference
 # des pistes de son image) ; une piste plus longue encore recoit la valeur de ce plafond. Essai : une image, une piste,
 # une disquette, une ecriture par valeur ; loi volontairement prudente (l optimum mesure etait plus haut). Image a
-# longues pistes : borne 1, inchangee
+# longues pistes : borne 1, inchangee. Lot 3b : essai fait dans une ecriture pour un lecteur cible (facteur par cylindre
+# de la calibration croisee) ; dans toute autre ecriture, dont celle du lecteur qui ecrit pour lui-meme, part bornee a 1
+# comme en 12.14 (Get-TrackLenWrite, Get-TrackLenPlan)
 $script:TrackLenMaxShare = 2.1
 # 12.8 (point 7) : seuils du prereglage Standard, constante unique : reglage par defaut, jugement d un original et
 # garde-fou du controle apres ecriture (toujours Standard, quel que soit le reglage)
