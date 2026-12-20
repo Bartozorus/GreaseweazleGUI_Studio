@@ -4256,6 +4256,32 @@ public class ContentTrack {
     public int NRev; public double Mfix; public long N; public long Z; public double ZFrac;
     public long[] Cells; public int[] Flux; public double T; public int It; public string[] T0Src; public ScpRev[] Revs;
 }
+// 12.15 rc2 (restauration en copie de flux) : point de fin d ecriture d une piste, rendu par ScpSplice.Plan. Positions en
+// cellules MFM dans la suite des tours 0 a 2 mis bout a bout (Point, Sync), longueurs en cellules ; -1 : sans objet
+public class SplicePlan {
+    public int Tn;                      // numero de piste (cylindre x 2 + tete)
+    public string State = "";           // VIDE, VIDE_NON_PROUVE, DONNEES, DONNEES_SYNCHRO, SANS_SYNCHRO, SANS_SYNCHRO_RICHE,
+                                        // UN_TOUR, NON_INDEXE, HORS_DD_OU_VIDE, ILLISIBLE
+    public string Choice = "";          // EXCES_PAS, LONGUEUR_BLOC, AUCUNE_ZONE_PROUVEE ; vide : aucune recherche de point
+    public double Cell = double.NaN; public int NSync = -1; public double RuptIdx = double.NaN; public int IdxAfterSync = -1;
+    public double Point = -1, Sync = -1, BeforeSync = -1, ZoneLen = -1, AdmLen = -1, Margin = -1;
+    public double Excess = double.NaN, PtMs = double.NaN;
+    public int Stable = -1;             // 1 : meme zone au tour suivant, 0 : zone differente (point refuse), -1 : non verifiable
+    public int Trans = -1;              // rang, dans le tour 1, de l intervalle qui finit sur le point ; -1 : aucun
+    public long PointNs;                // duree depuis l index du debut du tour 1 jusqu a cette transition (ns)
+    public long Splice;                 // valeur du bloc WRSP (tics de la resolution du fichier) ; 0 : ecriture jusqu a l index
+    public string Why = "";             // point choisi mais valeur 0 : HORS_TOUR (en-tete du tour 1 plus court que le
+                                        // point), SANS_TRANSITION (garde : une synchro du tour 1 a toujours des transitions)
+}
+// 12.15 rc2 : comparaison d une copie a l original a travers l index (ScpStats.SpliceDiff). DataMiss : blocs differents
+// hors zone vide, au mieux des paires de tours de la copie (> 0 : contenu decale ou different pres de l index)
+public class SpliceCmp {
+    public int DataMiss; public int DataX, DataY, TolX, TolY;   // paire retenue : blocs differents dans chaque sens, toleres
+    public int Shift;                   // calage de la paire retenue (intervalles, copie moins original)
+    public int Shifts, Anchors;         // calages distincts et blocs uniques retrouves (paire retenue)
+    public int RefRev, Pairs;           // tour de l original (0 ou 1) et nombre de paires comparees
+    public string Detail = "";          // toutes les paires : « dx/dy(vtx/ty,uN) »
+}
 public static class ScpStats {
     public static ScpRev Analyze(int[] flux, double indexNs) { return Analyze(flux, indexNs, 0); }
     // cellsPerRev > 0 : motif connu (calibration) -> cellule = duree du tour / nombre de cellules. La mediane des
@@ -4694,6 +4720,488 @@ public static class ScpStats {
         }
         if (fracBest < 0.5) return double.NaN;
         return cellBest;
+    }
+    // --- 12.15 rc2 (restauration en copie de flux) : copie comparee a l original a travers l index ----------------------
+    // Fenetre qui enjambe l index : fin du tour r et debut du tour r+1 en flux continu, winNs de chaque cote pour
+    // l original, winNs + 3 ms pour la copie. Calage sur le contenu : blocs de 32 intervalles riches et uniques de
+    // l original, retrouves une seule fois dans la copie, decalage le plus frequent. Puis blocs de 32 dans les deux sens
+    // (recherche a +/- 600 intervalles, decalage suivi, comme InstabilityRef). Bloc tolere : dans une zone vide de
+    // l original (meme regle que ScpSplice.Plan), ou different seulement la ou l original a un intervalle hors classe ou
+    // de 5 cellules, a +/- 80 intervalles (raccord recopie). Reference : tours 0 et 1 de l original, le meilleur ; piste
+    // differente si chaque paire de tours de la copie garde un bloc different. cell, cellOrig <= 0 : mediane des
+    // intervalles de 3 000 a 5 000 ns du tour 0 de la copie (de l original ; a defaut, cell). null : non comparable
+    // (moins de 2 tours, hors double densite, aucune paire calee sur minAnchors blocs uniques au moins).
+    // Limite connue : un glissement dans une zone vide (zeros, remplissage) ne se voit pas.
+    public static SpliceCmp SpliceDiff(List<int[]> orig, List<int[]> copy, double cell, double cellOrig, double winNs, int minAnchors) {
+        if (orig == null || copy == null || orig.Count < 2 || copy.Count < 2 || !(winNs > 0)) return null;
+        foreach (int[] a in orig) if (a == null) return null;
+        foreach (int[] a in copy) if (a == null) return null;
+        if (!(cell > 0)) cell = ScpSplice.MedianCell(copy[0], 100);
+        if (double.IsNaN(cell) || cell < 1700 || cell > 2300) return null;
+        if (!(cellOrig > 0)) { cellOrig = ScpSplice.MedianCell(orig[0], 100); if (double.IsNaN(cellOrig)) cellOrig = cell; }
+        if (minAnchors < 1) minAnchors = 1;
+        SpliceCmp best = null;
+        for (int rr = 0; rr < Math.Min(2, orig.Count - 1); rr++) {
+            SpliceCmp v = SplicePart(orig, copy, rr, cell, cellOrig, winNs, minAnchors);
+            if (v != null && (best == null || v.DataMiss < best.DataMiss)) best = v;
+        }
+        return best;
+    }
+    class InstPair { public int Nb; public List<int> Miss = new List<int>(); public List<int[]> Offs = new List<int[]>(); }
+    static SpliceCmp SplicePart(List<int[]> orv, List<int[]> crv, int rr, double cell, double cellO, double xns, int minAnchors) {
+        const int L = 32, M = 700;
+        int[] so = Straddle(orv, rr, xns);
+        string co = Classes(so, cell);
+        var pos = new List<int>();
+        string bo = ScpSplice.Bits(new List<int[]> { so }, 1, cellO, new List<int>(), pos);
+        var sy = ScpSplice.Syncs(bo);
+        var rm = ScpSplice.Merge(ScpSplice.Periodic(bo, 64), 128, 160, sy);
+        var ub = new List<int>();
+        for (int k = 1; k < co.Length / L - 1; k++) {
+            if (Rich(co, k * L, L, 0.8) && CountNo(co, co.Substring(k * L, L)) == 1) ub.Add(k * L);
+        }
+        SpliceCmp res = null; var det = new System.Text.StringBuilder(); int pairs = 0;
+        for (int r = 0; r < crv.Count - 1; r++) {
+            int[] sc = Straddle(crv, r, xns + 3e6);
+            string cc = Classes(sc, cell);
+            var keys = new List<int>(); var cnt = new Dictionary<int, int>(); int anchors = 0;
+            foreach (int p0 in ub) {
+                string blk = co.Substring(p0, L);
+                int q = cc.IndexOf(blk, StringComparison.Ordinal);
+                if (q < 0 || CountNo(cc, blk) != 1) continue;
+                int s = q - p0;
+                if (!cnt.ContainsKey(s)) { cnt[s] = 0; keys.Add(s); }
+                cnt[s]++; anchors++;
+            }
+            if (keys.Count == 0 || anchors < minAnchors) continue;
+            int shift = keys[0];
+            foreach (int s in keys) if (cnt[s] > cnt[shift]) shift = s;
+            // copie gardee M intervalles avant le point de calage (glissement en amont)
+            string cc2;
+            if (shift - M >= 0) cc2 = Slice(cc, shift - M, shift + co.Length + M);
+            else cc2 = new string('?', M - shift) + Slice(cc, 0, co.Length + M + shift);
+            InstPair x = InstRefPair(co, cc2, M);
+            InstPair y = InstRefPair(Slice(cc2, M, M + co.Length), co, 0);
+            if (x == null || y == null) continue;
+            int dx = 0, tx = 0, dy = 0, ty = 0;
+            foreach (int k in x.Miss) { if (SpliceTol(co, cc2, pos, rm, k, NearOff(x, k, M), M)) tx++; else dx++; }
+            foreach (int k in y.Miss) { if (SpliceTol(co, cc2, pos, rm, k, NearOff(x, k, M), M)) ty++; else dy++; }
+            pairs++;
+            if (det.Length > 0) det.Append(' ');
+            det.Append(dx).Append('/').Append(dy).Append("(v").Append(tx).Append('/').Append(ty).Append(",u").Append(keys.Count).Append(')');
+            int miss = Math.Max(dx, dy);
+            if (res == null || miss < res.DataMiss) {
+                res = new SpliceCmp(); res.DataMiss = miss; res.DataX = dx; res.DataY = dy; res.TolX = tx; res.TolY = ty;
+                res.Shift = shift; res.Shifts = keys.Count; res.Anchors = anchors; res.RefRev = rr;
+            }
+        }
+        if (res != null) { res.Pairs = pairs; res.Detail = det.ToString(); }
+        return res;
+    }
+    // Fin du tour r (xns au moins) puis debut du tour r+1 (xns au moins) : flux continu a travers l index
+    static int[] Straddle(List<int[]> revs, int r, double xns) {
+        int[] a = revs[r], b = revs[r + 1];
+        double t = 0; int i = a.Length;
+        while (i > 0 && t < xns) { i--; t += a[i]; }
+        t = 0; int j = 0;
+        while (j < b.Length && t < xns) { t += b[j]; j++; }
+        var o = new int[a.Length - i + j];
+        Array.Copy(a, i, o, 0, a.Length - i); Array.Copy(b, 0, o, a.Length - i, j);
+        return o;
+    }
+    // Sous-chaine bornee comme une tranche [a:b] (bornes ramenees a la chaine, vide si a >= b)
+    static string Slice(string s, int a, int b) {
+        if (a < 0) a = 0; if (b > s.Length) b = s.Length;
+        return a >= b ? "" : s.Substring(a, b - a);
+    }
+    // Occurrences sans chevauchement de sub dans s, comptees jusqu a 2
+    static int CountNo(string s, string sub) {
+        int n = 0, p = s.IndexOf(sub, StringComparison.Ordinal);
+        while (p >= 0 && n < 2) { n++; p = (p + sub.Length <= s.Length) ? s.IndexOf(sub, p + sub.Length, StringComparison.Ordinal) : -1; }
+        return n;
+    }
+    // Blocs de 32 de a introuvables dans b pres de leur place (+/- 600 intervalles, decalage suivi depuis off0), premier et
+    // dernier ignores ; null : moins de 8 blocs
+    static InstPair InstRefPair(string a, string b, int off0) {
+        const int L = 32, W = 600;
+        int nb = a.Length / L; if (nb < 8) return null;
+        var r = new InstPair(); r.Nb = nb; int off = off0;
+        for (int i = 1; i < nb - 1; i++) {
+            int exp = i * L + off;
+            if (exp >= 0 && exp + L <= b.Length && string.CompareOrdinal(a, i * L, b, exp, L) == 0) { r.Offs.Add(new int[] { i, off }); continue; }
+            string blk = a.Substring(i * L, L);
+            int s = Math.Max(0, exp - W), e = Math.Min(b.Length, exp + L + W);
+            if (e - s < L) { r.Miss.Add(i); continue; }
+            if (!Rich(a, i * L, L, 0.8)) {
+                if (b.IndexOf(blk, s, e - s, StringComparison.Ordinal) < 0) r.Miss.Add(i);
+                continue;
+            }
+            int best = -1, bestD = int.MaxValue, p = s;
+            while (p <= e - L) {
+                int q = b.IndexOf(blk, p, e - p, StringComparison.Ordinal);
+                if (q < 0) break;
+                int dd = Math.Abs(q - exp); if (dd < bestD) { bestD = dd; best = q; }
+                p = q + 1;
+            }
+            if (best >= 0) { off = best - i * L; r.Offs.Add(new int[] { i, off }); } else r.Miss.Add(i);
+        }
+        return r;
+    }
+    // Decalage suivi juste avant le bloc k (dernier bloc retrouve de rang inferieur), relatif a la copie gardee
+    static int NearOff(InstPair x, int k, int m) {
+        int o = 0; bool found = false;
+        foreach (int[] e in x.Offs) { if (e[0] < k) { o = e[1]; found = true; } }
+        return found ? o - m : 0;
+    }
+    // Bloc k tolere : dans une zone vide de l original, ou egal a un bloc de la copie a +/- 80 intervalles du decalage
+    // suivi, aux intervalles hors classe ('x') ou de 5 cellules de l original pres
+    static bool SpliceTol(string co, string cc2, List<int> pos, List<int[]> rm, int k, int ia, int m) {
+        const int L = 32;
+        if (k * L < pos.Count) {
+            int a = pos[k * L], z = pos[Math.Min(pos.Count - 1, k * L + L - 1)];
+            foreach (int[] r in rm) if (r[0] <= a && z <= r[1]) return true;
+        }
+        string ab = Slice(co, k * L, k * L + L);
+        for (int d = ia - 80; d <= ia + 80; d++) {
+            int st = m + k * L + d;
+            if (st < 0 || st + L > cc2.Length) continue;
+            bool same = true;
+            for (int i = 0; i < ab.Length; i++) {
+                char ca = ab[i];
+                if (ca != cc2[st + i] && ca != 'x' && ca != '5') { same = false; break; }
+            }
+            if (same) return true;
+        }
+        return false;
+    }
+    // --- 12.15 rc2 (restauration en copie de flux) : intervalles d un tour ramenes a leur classe ---------------------------
+    // Chaque intervalle classe k (2 a 5 cellules, regle de Classes) devient k x cellule locale (somme des intervalles
+    // classes / somme de leurs cellules, sur +/- 32 intervalles). Restent bruts : les intervalles hors classe ou trous, et
+    // ceux qui commencent dans les keepNs du debut du tour ou finissent dans les keepNs de sa fin. La somme des intervalles
+    // regularises est remise a celle des intervalles d origine. Precompensation precNs (bornee a 0 .. 0,15 x cell), regle
+    // de gw : chaque transition entre un intervalle de 2 cellules et un intervalle de 3 ou 4 cellules est avancee dans
+    // l intervalle de 2 cellules (2T raccourci de precNs par voisin long, 3T et 4T allonges de precNs par voisin de 2
+    // cellules), jamais pres d un intervalle brut. Arrondi a resNs avec report de l erreur, intervalles bruts inchanges :
+    // duree du tour conservee a resNs / 2 pres, sauf quand la garde de classe ramene des intervalles bruts (l ecart peut
+    // alors depasser resNs / 2). Classe de chaque intervalle gardee (avec cell) : un intervalle que la cellule locale
+    // ferait changer de classe reste brut (piste bruitee, ou cell qui n est pas celle du tour), une paire que la
+    // precompensation ferait changer de classe n en recoit pas. cell : cellule du tour (Analyze ou MedianCell), pas celle
+    // d un autre profil. flux null : tableau vide ; cell non positive : copie inchangee.
+    public const int RegularHalf = 32;
+    public static int[] Regularize(int[] flux, double cell, int keepNs, int precNs) { return Regularize(flux, cell, keepNs, precNs, 25); }
+    public static int[] Regularize(int[] flux, double cell, int keepNs, int precNs, int resNs) {
+        if (flux == null) return new int[0];
+        int n = flux.Length; int[] outp = (int[])flux.Clone();
+        if (n == 0 || double.IsNaN(cell) || double.IsInfinity(cell) || cell <= 0 || resNs <= 0) return outp;
+        int[] ks = new int[n]; bool[] raw = new bool[n];
+        long tot = 0; foreach (int f in flux) tot += f;
+        long t = 0;
+        for (int i = 0; i < n; i++) {
+            int f = flux[i]; long st = t; t += f;
+            int k = 0;
+            if (f < 20000) {
+                double q = f / cell; int kr = (int)Math.Round(q);
+                if (Math.Abs(q - kr) <= 0.35 && kr >= 2 && kr <= 5) k = kr;
+            }
+            ks[i] = k;
+            raw[i] = k == 0 || st < keepNs || t > tot - keepNs;
+        }
+        double[] pf = new double[n + 1]; long[] pk = new long[n + 1];
+        for (int i = 0; i < n; i++) { pf[i + 1] = pf[i] + (ks[i] > 0 ? flux[i] : 0); pk[i + 1] = pk[i] + ks[i]; }
+        double[] v = new double[n];
+        for (int i = 0; i < n; i++) {
+            v[i] = flux[i];
+            if (raw[i]) continue;
+            int a = Math.Max(0, i - RegularHalf), b = Math.Min(n, i + RegularHalf + 1);
+            v[i] = ks[i] * (pf[b] - pf[a]) / (pk[b] - pk[a]);
+        }
+        // somme remise a celle d origine ; un intervalle qui changerait de classe redevient brut, puis nouvelle mise a la
+        // somme (le facteur reste proche de 1 : trois tours de boucle suffisent)
+        for (int it = 0; it < 3; it++) {
+            double s0 = 0, s1 = 0;
+            for (int i = 0; i < n; i++) if (!raw[i]) { s0 += flux[i]; s1 += v[i]; }
+            double sc = s1 > 0 ? s0 / s1 : 1;
+            bool moved = false;
+            for (int i = 0; i < n; i++) {
+                if (raw[i]) continue;
+                double w = v[i] * sc;
+                if (RegClass(w, cell) != ks[i]) { raw[i] = true; v[i] = flux[i]; moved = true; } else v[i] = w;
+            }
+            if (!moved) break;
+        }
+        double p = precNs; if (p < 0) p = 0; if (p > 0.15 * cell) p = 0.15 * cell;
+        if (p > 0) {
+            for (int i = 0; i + 1 < n; i++) {
+                if (raw[i] || raw[i + 1]) continue;
+                int a = ks[i], b = ks[i + 1]; double d = 0;
+                if (a == 2 && (b == 3 || b == 4)) d = -p;
+                else if (b == 2 && (a == 3 || a == 4)) d = p;
+                if (d == 0 || RegClass(v[i] + d, cell) != a || RegClass(v[i + 1] - d, cell) != b) continue;
+                v[i] += d; v[i + 1] -= d;
+            }
+        }
+        double err = 0;
+        for (int i = 0; i < n; i++) {
+            if (raw[i]) continue;
+            double w = Math.Round((v[i] + err) / resNs) * resNs;
+            if (w < resNs) w = resNs;
+            if (RegClass(w, cell) != ks[i]) w = flux[i];
+            err += v[i] - w; outp[i] = (int)w;
+        }
+        return outp;
+    }
+    // Classe d un intervalle comme Classes : 2 a 5 cellules a 0,35 cellule pres, sinon 0 (hors classe ou trou)
+    static int RegClass(double f, double cell) {
+        if (f >= 20000) return 0;
+        double q = f / cell; int k = (int)Math.Round(q);
+        return (Math.Abs(q - k) > 0.35 || k < 2 || k > 5) ? 0 : k;
+    }
+}
+// --- 12.15 rc2 (restauration en copie de flux) : point de fin d ecriture dans un espace prouve vide -----------------------
+// gw 1.23 ecrit un flux brut de l index a l index : si l index tombe dans des donnees, la jonction de fin d ecriture y
+// decale les donnees de l ecart de vitesse. Le bloc WRSP d un SCP lui donne, par piste, un autre point de fin. Plan
+// cherche ce point sans connaitre le format, sur les tours 0 a nrev-1 (3 par defaut) mis bout a bout en cellules MFM
+// (cellule = mediane des intervalles de 3 000 a 5 000 ns du tour 0, divisee par 2, 1 000 intervalles au moins ; double
+// densite seulement, 1 700 a 2 300 ns). Intervalles de 2 a 4 cellules, sinon rupture. Synchro : 0x4489 0x4489.
+// Zone vide : au moins 64 cellules de periode 16 (octet repete), zones de 128 cellules au moins reunies si 160 cellules
+// au plus les separent, jamais par-dessus une synchro. Etat a l index du tour 1 : VIDE si une zone vide le couvre a
+// +/- 200 cellules ET si la structure le prouve (sinon VIDE_NON_PROUVE, traite comme des donnees) ; SANS_SYNCHRO(_RICHE)
+// sans synchro au tour 1 ; DONNEES(_SYNCHRO) sinon. Point (DONNEES et VIDE_NON_PROUVE seulement) : zone vide qui finit
+// 128 cellules au plus avant une synchro S du tour 1 (ou du tour 2), 664 cellules au moins, meme zone au tour suivant si
+// on peut le verifier ; debut admis prouve par la structure : 3 synchros par tour ou plus, exces du pas entre synchros
+// (span - pas median, 600 cellules au moins) ; 1 ou 2 synchros, longueur de bloc de reference (90e centile, sur les
+// pistes du fichier au meme nombre de synchros, 8 au moins, de la distance d une synchro au debut de la zone qui la suit).
+// Point au milieu de [debut admis + 300 ; S - 300], marge la plus grande. Sinon, valeur 0 (ecriture jusqu a l index).
+// Fichier sans drapeau INDEXED (tours non cales sur l index) : etat NON_INDEXE, aucun point.
+// Valeur WRSP : somme des intervalles du tour 0 et du tour 1 jusqu a la transition du point, moins le temps d index du
+// tour 0 (gw : remain = index + splice), strictement entre 0 et le temps d index du tour 1.
+public static class ScpSplice {
+    public const int IdxCells = 200, EdgeCells = 300, MinRun = 2 * EdgeCells + 64, Period = 16;
+    const string SyncBits = "01000100100010010100010010001001";
+    class ZoneC { public int S; public int[] Z; public int Sp = -1; public int Lb = -1; public int Span = -1; }
+    class TrackA {
+        public SplicePlan P; public List<int> Sy; public List<int[]> Rm; public List<int> S1; public List<ZoneC> Zl;
+        public int I1, I2; public int[] Pos1; public int[] Rev1; public long Rev0Ns, Idx0, Idx1; public int Res;
+    }
+    public static SplicePlan[] Plan(byte[] d) { return Plan(d, 3); }
+    public static SplicePlan[] Plan(byte[] d, int nrev) {
+        if (d == null || d.Length < 16 + 4 * 168 || d[0] != (byte)'S' || d[1] != (byte)'C' || d[2] != (byte)'P') return new SplicePlan[0];
+        if (nrev < 2) nrev = 2;
+        int revs = d[5]; int res = (d[11] + 1) * 25;
+        var slots = new List<int>();
+        for (int t = 0; t < 168; t++) { if (BitConverter.ToUInt32(d, 16 + 4 * t) != 0) slots.Add(t); }
+        var ta = new TrackA[slots.Count];
+        System.Threading.Tasks.Parallel.For(0, slots.Count, i => {
+            long o = BitConverter.ToUInt32(d, 16 + 4 * slots[i]);
+            try { ta[i] = Analyse(d, o, revs, res, nrev); }
+            catch (Exception) {
+                var a = new TrackA(); a.P = new SplicePlan(); a.P.Tn = (o + 3 < d.Length) ? d[o + 3] : slots[i]; a.P.State = "ILLISIBLE"; ta[i] = a;
+            }
+        });
+        var lref = new Dictionary<int, int>();
+        for (int ns = 1; ns <= 2; ns++) {
+            var ls = new List<int>();
+            foreach (TrackA a in ta) { if (a.Zl == null || a.P.NSync != ns) continue; foreach (ZoneC z in a.Zl) if (z.Lb > 0) ls.Add(z.Lb); }
+            if (ls.Count >= 8) { ls.Sort(); lref[ns] = ls[(int)(0.9 * (ls.Count - 1))]; }
+        }
+        var outp = new SplicePlan[ta.Length];
+        for (int i = 0; i < ta.Length; i++) { Decide(ta[i], lref); outp[i] = ta[i].P; }
+        return outp;
+    }
+    static TrackA Analyse(byte[] d, long o, int revs, int res, int nrev) {
+        var t = new TrackA(); var p = new SplicePlan(); t.P = p; p.Tn = d[o + 3];
+        if (revs < 2) { p.State = "UN_TOUR"; return t; }
+        // drapeau INDEXED (bit 0 de l octet 8) absent : gw retirerait le premier tour et compterait le raccord depuis le
+        // tour suivant ; aucun point
+        if ((d[8] & 1) == 0) { p.State = "NON_INDEXE"; return t; }
+        int nr = Math.Min(nrev, revs);
+        var fl = new List<int[]>(nr);
+        for (int r = 0; r < nr; r++) {
+            uint ln = BitConverter.ToUInt32(d, checked((int)(o + 8 + 12 * r)));
+            uint doff = BitConverter.ToUInt32(d, checked((int)(o + 12 + 12 * r)));
+            fl.Add(ScpStats.Decode(d, checked((int)(o + doff)), checked((int)ln), res));
+        }
+        t.Idx0 = BitConverter.ToUInt32(d, checked((int)(o + 4)));
+        t.Idx1 = BitConverter.ToUInt32(d, checked((int)(o + 16)));
+        double cell = MedianCell(fl[0], 1000);
+        if (double.IsNaN(cell) || cell < 1700 || cell > 2300) { p.State = "HORS_DD_OU_VIDE"; return t; }
+        p.Cell = cell;
+        var bounds = new List<int>(); var pos = new List<int>();
+        string b = Bits(fl, nr, cell, bounds, pos);
+        var sy = Syncs(b); var rm = Merge(Periodic(b, 64), 128, 160, sy);
+        int I1 = bounds[1], I2 = nr >= 3 ? bounds[2] : b.Length;
+        var s1 = new List<int>(); foreach (int x in sy) if (x >= I1 && x < I2) s1.Add(x);
+        p.NSync = s1.Count;
+        int w0 = Math.Max(0, I1 - 2000), w1 = Math.Min(b.Length, I1 + 2000), nbr = 0;
+        for (int i = w0; i < w1; i++) if (b[i] == '2') nbr++;
+        p.RuptIdx = (double)nbr / Math.Max(1, w1 - w0);
+        if (RunAt(rm, I1 - IdxCells, I1 + IdxCells) != null) p.State = "VIDE";
+        else if (s1.Count == 0) p.State = p.RuptIdx < 0.002 ? "SANS_SYNCHRO_RICHE" : "SANS_SYNCHRO";
+        else {
+            bool near = false; foreach (int x in sy) if (x >= I1 - IdxCells - 32 && x <= I1 + IdxCells) near = true;
+            p.State = near ? "DONNEES_SYNCHRO" : "DONNEES";
+        }
+        int prev = -1; foreach (int x in sy) if (x <= I1) prev = x;
+        p.IdxAfterSync = prev >= 0 ? I1 - prev : -1;
+        var zl = new List<ZoneC>();
+        for (int j = 1; j < sy.Count; j++) {
+            int S = sy[j]; if (S < I1 || S >= I2 + (I2 - I1)) continue;
+            var z = new ZoneC(); z.S = S; z.Z = ZoneBefore(rm, S); z.Sp = sy[j - 1]; z.Span = S - z.Sp;
+            if (z.Z != null && z.Z[0] > z.Sp) z.Lb = z.Z[0] - z.Sp;
+            zl.Add(z);
+        }
+        t.Sy = sy; t.Rm = rm; t.S1 = s1; t.Zl = zl; t.I1 = I1; t.I2 = I2; t.Res = res;
+        int n0 = fl[0].Length; t.Rev1 = fl[1]; t.Pos1 = pos.GetRange(n0, fl[1].Length).ToArray();
+        long s0 = 0; foreach (int f in fl[0]) s0 += f; t.Rev0Ns = s0;
+        return t;
+    }
+    static void Decide(TrackA t, Dictionary<int, int> lref) {
+        SplicePlan p = t.P; if (t.Sy == null) return;
+        var s1 = t.S1; bool multi = s1.Count >= 3; double pitch = double.NaN;
+        if (multi) {
+            var spans = new List<int>(); for (int j = 1; j < s1.Count; j++) spans.Add(s1[j] - s1[j - 1]);
+            spans.Sort(); int c = spans.Count;
+            pitch = (c % 2 == 1) ? spans[c / 2] : (spans[c / 2 - 1] + (double)spans[c / 2]) / 2.0;
+        }
+        int lr; bool hasL = lref.TryGetValue(s1.Count, out lr) && lr != 0;
+        if (p.State == "VIDE" && s1.Count > 0) {
+            // index dans du vide (critere A) : le prouver aussi par la structure (critere B), sinon fin de secteur remplie de
+            // zeros possible
+            bool ok = false; int S = -1, j0 = -1;
+            for (int j = 0; j < t.Sy.Count; j++) if (t.Sy[j] > t.I1) { S = t.Sy[j]; j0 = j; break; }
+            if (S >= 0 && j0 > 0) {
+                int Sp = t.Sy[j0 - 1]; double adm = double.NaN;
+                if (multi) adm = S - ((S - Sp) - pitch);
+                else if (hasL) adm = Sp + lr;
+                ok = !double.IsNaN(adm) && adm <= t.I1 - IdxCells && t.I1 + IdxCells <= S;
+            }
+            if (!ok) p.State = "VIDE_NON_PROUVE";
+        }
+        if (!(p.State.StartsWith("DONNEES", StringComparison.Ordinal) || p.State == "VIDE_NON_PROUVE")) return;
+        bool found = false; double bPt = 0, bAdm = 0, bMarge = 0, bExc = double.NaN; int bS = 0, bA = 0, bStab = -1; string bCrit = "";
+        int rl = t.I2 - t.I1;
+        foreach (ZoneC z in t.Zl) {
+            if (z.Z == null) continue;
+            int a = z.Z[0], S = z.S;
+            if (S - a < MinRun) continue;
+            // meme zone un tour plus tard et un tour plus tot (meme synchro a 2 % du tour pres ; longueur a 2 % ou 64
+            // cellules pres) : refusee si elle differe ou manque, sauf zone coupee par le debut de la capture ; 1 : verifiee,
+            // -1 : aucun autre tour pour le verifier (les criteres A et B suffisent)
+            int stab = -1;
+            foreach (int S2 in t.Sy) {
+                int dS = S2 - S;
+                if (Math.Abs(dS - rl) >= 0.02 * rl && Math.Abs(-dS - rl) >= 0.02 * rl) continue;
+                if (S2 - (S - a) < 0) continue;
+                int[] z2 = ZoneBefore(t.Rm, S2);
+                bool same = z2 != null && Math.Abs((S2 - z2[0]) - (S - a)) <= Math.Max(64, 0.02 * (S - a));
+                if (!same && z2 != null && z2[0] == 0) continue;
+                if (!same) stab = 0; else if (stab < 0) stab = 1;
+            }
+            if (stab == 0) continue;
+            double adm, exc = double.NaN; string crit;
+            if (multi) {
+                if (z.Span <= 0 || double.IsNaN(pitch)) continue;
+                exc = z.Span - pitch;
+                if (exc < 2 * EdgeCells) continue;
+                adm = Math.Max(a, S - exc); crit = "EXCES_PAS";
+            } else {
+                if (!hasL || z.Sp < 0) continue;
+                adm = Math.Max(a, z.Sp + lr); crit = "LONGUEUR_BLOC";
+            }
+            double lo = adm + EdgeCells, hi = S - EdgeCells;
+            if (hi < lo) continue;
+            double pt = Math.Floor((lo + hi) / 2);
+            double marge = Math.Min(pt - adm, S - pt);
+            if (!found || marge > bMarge) {
+                found = true; bPt = pt; bAdm = adm; bMarge = marge; bExc = exc; bS = S; bA = a; bStab = stab; bCrit = crit;
+            }
+        }
+        if (!found) { p.Choice = "AUCUNE_ZONE_PROUVEE"; return; }
+        p.Choice = bCrit; p.Point = bPt; p.Sync = bS; p.BeforeSync = bS - bPt; p.ZoneLen = bS - bA; p.AdmLen = bS - bAdm;
+        p.Margin = bMarge; p.Stable = bStab; p.Excess = bExc;
+        double m = (bPt - t.I1) % rl; if (m < 0) m += rl;
+        p.PtMs = m * p.Cell / 1e6;
+        // point ramene au tour 1 (meme position par rapport a l index : synchro juste apres l index, point au tour 0 ;
+        // synchro du tour 2, point au tour 2), puis transition la plus proche (la premiere a egalite)
+        double q = bPt; if (q >= t.I2) q -= rl; else if (q < t.I1) q += rl;
+        if (q < t.I1 || q >= t.I2) { p.Why = "HORS_TOUR"; return; }
+        int jt = -1; double bd = double.MaxValue;
+        for (int i = 0; i < t.Rev1.Length; i++) {
+            int k = (int)(t.Rev1[i] / p.Cell + 0.5);
+            if (k < 2 || k > 4) continue;
+            double dd = Math.Abs(t.Pos1[i] + k - 1 - q);
+            if (dd < bd) { bd = dd; jt = i; }
+        }
+        if (jt < 0) { p.Why = "SANS_TRANSITION"; return; }
+        long ns1 = 0; for (int i = 0; i <= jt; i++) ns1 += t.Rev1[i];
+        long ticks = (t.Rev0Ns + ns1) / t.Res - t.Idx0;
+        if (ticks <= 0 || ticks >= t.Idx1) { p.Why = "HORS_TOUR"; return; }
+        p.Trans = jt; p.PointNs = ns1; p.Splice = ticks;
+    }
+    // Mediane des intervalles de 3 000 a 5 000 ns (bornes comprises) divisee par 2 ; NaN sous minCount intervalles
+    internal static double MedianCell(int[] fl, int minCount) {
+        if (fl == null) return double.NaN;
+        var two = new List<int>();
+        foreach (int f in fl) if (f >= 3000 && f <= 5000) two.Add(f);
+        if (two.Count == 0 || two.Count < minCount) return double.NaN;
+        two.Sort(); int n = two.Count;
+        double med = (n % 2 == 1) ? two[n / 2] : (two[n / 2 - 1] + (double)two[n / 2]) / 2.0;
+        return med / 2.0;
+    }
+    // Suite des cellules des nrev premiers tours : '0' et '1' (transition), '2' = rupture (intervalle hors de 2 a 4
+    // cellules, sur sa longueur arrondie, 1 a 40 cellules). bounds : debut de chaque tour puis fin ; pos : debut de
+    // chaque intervalle
+    internal static string Bits(List<int[]> revs, int nrev, double cell, List<int> bounds, List<int> pos) {
+        var sb = new System.Text.StringBuilder();
+        bounds.Add(0);
+        for (int r = 0; r < nrev && r < revs.Count; r++) {
+            int[] fl = revs[r];
+            for (int i = 0; i < fl.Length; i++) {
+                if (pos != null) pos.Add(sb.Length);
+                int k = (int)(fl[i] / cell + 0.5);
+                if (k >= 2 && k <= 4) { sb.Append('0', k - 1); sb.Append('1'); }
+                else { if (k < 1) k = 1; if (k > 40) k = 40; sb.Append('2', k); }
+            }
+            bounds.Add(sb.Length);
+        }
+        return sb.ToString();
+    }
+    internal static List<int> Syncs(string b) {
+        var o = new List<int>(); int p = b.IndexOf(SyncBits, StringComparison.Ordinal);
+        while (p >= 0) {
+            if (o.Count == 0 || p - o[o.Count - 1] > 64) o.Add(p);
+            p = (p + 1 < b.Length) ? b.IndexOf(SyncBits, p + 1, StringComparison.Ordinal) : -1;
+        }
+        return o;
+    }
+    // Zones ou chaque cellule egale celle d une periode plus tot, sans rupture : [debut, fin) en cellules
+    internal static List<int[]> Periodic(string b, int minlen) {
+        var runs = new List<int[]>(); int n = b.Length, start = -1;
+        for (int i = Period; i < n; i++) {
+            bool ok = b[i] == b[i - Period] && b[i] != '2';
+            if (ok) { if (start < 0) start = i - Period; }
+            else { if (start >= 0 && i - start >= minlen) runs.Add(new int[] { start, i }); start = -1; }
+        }
+        if (start >= 0 && n - start >= minlen) runs.Add(new int[] { start, n });
+        return runs;
+    }
+    internal static List<int[]> Merge(List<int[]> runs, int minlen, int maxsep, List<int> sy) {
+        var o = new List<int[]>();
+        foreach (int[] r in runs) {
+            int s = r[0], e = r[1];
+            if (e - s < minlen) continue;
+            if (o.Count > 0 && s - o[o.Count - 1][1] <= maxsep && !SyncIn(sy, o[o.Count - 1][1] - 32, s)) o[o.Count - 1] = new int[] { o[o.Count - 1][0], e };
+            else o.Add(new int[] { s, e });
+        }
+        return o;
+    }
+    static bool SyncIn(List<int> sy, int lo, int hi) { foreach (int x in sy) if (x >= lo && x < hi) return true; return false; }
+    static int[] RunAt(List<int[]> rm, int a, int z) { foreach (int[] r in rm) if (r[0] <= a && z <= r[1]) return r; return null; }
+    // Zone vide qui finit 128 cellules au plus avant la synchro S (la plus tardive)
+    static int[] ZoneBefore(List<int[]> rm, int S) {
+        int[] best = null;
+        foreach (int[] r in rm) if (r[1] <= S + 16 && S - r[1] <= 128 && (best == null || r[1] > best[1])) best = r;
+        return best;
     }
 }
 public static class CalibPattern {
