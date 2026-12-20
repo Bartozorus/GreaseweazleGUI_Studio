@@ -164,7 +164,11 @@ $btnCmpRef.Add_Click({
 
 # 12.8 (lot 2) : ligne du format detecte (Update-CmpFmtFound, Compare-Images), creee avant la liste liee
 $lblCmpFmtFound = New-Object System.Windows.Forms.Label
-$lblCmpFmtFound.Location = '350,84'; $lblCmpFmtFound.Size = '425,34'; $lblCmpFmtFound.Anchor = 'Top,Left,Right'
+# 12.15 rc2 (D8-o) : 48 px de haut depuis le haut du bouton « COMPARER LA DISQUETTE », police de 9 points : deux lignes
+# entieres pour le resultat de la detection (« ADF de 901 120 octets ; disquette 22/22 secteurs... » etait coupe a la
+# premiere ligne) ; points de suspension et infobulle gardes au-dela
+$lblCmpFmtFound.Location = '350,80'; $lblCmpFmtFound.Size = '425,48'; $lblCmpFmtFound.Anchor = 'Top,Left,Right'
+$lblCmpFmtFound.Font = New-Object System.Drawing.Font('Segoe UI', 9)
 $lblCmpFmtFound.AutoEllipsis = $true; $lblCmpFmtFound.ForeColor = $script:Theme.Muted
 $cmbCmpFmt = New-Object System.Windows.Forms.ComboBox
 $cmbCmpFmt.Location = '90,46'; $cmbCmpFmt.Width = 200
@@ -207,7 +211,9 @@ $txtCmpResult = New-Object System.Windows.Forms.TextBox
 $txtCmpResult.Location = '10,130'; $txtCmpResult.Size = '768,190'
 $txtCmpResult.Anchor = 'Top,Bottom,Left,Right'
 $txtCmpResult.Multiline = $true; $txtCmpResult.ReadOnly = $true; $txtCmpResult.Font = $monoBig; $txtCmpResult.ForeColor = [System.Drawing.Color]::FromArgb(40,44,52)
-$txtCmpResult.ScrollBars = 'Vertical'; $txtCmpResult.WordWrap = $false
+# 12.15 rc2 (D8-o) : barre de defilement horizontale : une ligne plus large que le cadre (chemin, format detecte) se lit
+# en entier au lieu d etre coupee au bord droit
+$txtCmpResult.ScrollBars = 'Both'; $txtCmpResult.WordWrap = $false
 $txtCmpResult.BackColor = [System.Drawing.SystemColors]::Control
 
 $tabCmp.Controls.AddRange(@((New-Label (T 'Référence :') '10,17'), $txtCmpRef, $btnCmpRef,
@@ -319,6 +325,7 @@ $btnAlReset.Text = (T 'Réinitialiser'); $btnAlReset.Location = '438,40'; $btnAl
 $tip.SetToolTip($btnAlReset, (T 'Efface le meilleur score, la tendance, la référence et le guide.'))
 $btnAlReset.Add_Click({
     $script:AlignBest = @{}; $script:AlignPrev = $null; $script:AlignRef = $null; $script:AlignLast = $null; $script:AlignLastInfo = $null
+    $script:AlignDisk = $null     # 12.15 rc2 (D2) : la mesure suivante commence une serie (Set-AlignSeries, 190)
     $script:AlPos = $null; $script:AlLastMove = 0; $script:AlPosScores = @{}; $script:AlignRefLabel = ''
     $lblAlRef.Text = (T 'Aucune référence')
     $lblAlPos.Text = ''; $lblAlReco.Text = ''

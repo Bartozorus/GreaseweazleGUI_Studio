@@ -248,7 +248,8 @@ $fnNew = @('Get-AsymSign', 'Format-AsymCell', 'Get-AsymSummary', 'Get-AsymSummar
            'Set-TargetMeasureExpected', 'Get-TargetMeasureWarn',       # 12.12 rc12 : mesure jugee pour le lecteur cible
            'Get-ScoreVerdict', 'Get-ScoreWorstLabel', 'Get-ScoreCountText',   # 12.12 finale : verdict sur la pire piste
            'Test-AsymNA',
-           'Get-ScpIdxJoinText')                                       # 12.14 (version finale) : trous du raccord (serie RJ)                                              # 12.14 rc2 : asymetrie non mesuree (serie NA)
+           'Get-ScpIdxJoinText',                                       # 12.14 (version finale) : trous du raccord (serie RJ)
+           'Get-AlignDiskId', 'Test-AlignSameDisk', 'Set-AlignSeries')  # 12.15 rc2 (D2) : serie comparable (cas V5)                                              # 12.14 rc2 : asymetrie non mesuree (serie NA)
 $fnOld = @('Get-AsymRefTable', 'Get-AsymRefs', 'Set-TrackAsymRef')
 $asgCommon = @('$script:HealthErrOk', '$script:JitterStdOk', '$script:JitterStdWatch', '$script:ScpStructMax')
 # 12.11 rc7 (R16) : AsymExpGain (2) remplace par AsymExpGainFallback (1,7) ; constantes de la correction par zones
@@ -363,6 +364,7 @@ function Read-ScpFile([string]$path, [switch]$NoIndexZone, [switch]$IdxJoin) {
 function Reset-State {
     $script:RLog.Clear(); $script:Calls.Clear(); $script:LastRes = $null
     $script:AlignLoop = $false; $script:AlignNextAt = $null; $script:AlignBest = @{}; $script:AlignPrev = $null; $script:AlignRef = $null; $script:AlignLast = $null
+    $script:AlignDisk = $null      # 12.15 rc2 (D2) : comme « Reinitialiser » (530)
     $script:QualView = @{ State = 'run'; Kind = 'measure'; Reason = ''; At = $null; Has = $false; Pass = 0; Drive = ''; Heads = ''; Revs = 0; NCyl = 0; RunText = ''; Res = $null }
     $script:Rep = $null; $script:EraseLog = $null; $script:WriteTracks = @{}; $script:WriteRetries = @{}; $script:Lang = 'fr'
     # Courbes du lecteur 0 avec le releve du motif sur tous les cylindres : la source de la 12.10 les lit (Get-AsymRefs),
@@ -2490,6 +2492,28 @@ $v4['piste au contenu different hors du verdict'] = ([string]$script:LastRes.Wor
 $st['3.1'].Remove('Content')
 $v4Bad = @($v4.Keys | Where-Object { -not $v4[$_] })
 Chk 'V4' ($v4Bad.Count -eq 0) "controle (vraie Show-WriteCheckTable, pire 3.1 = $cw, moyenne $ca) : $(@($v4.Keys) -join ' ; ') ; ecarts : $(if ($v4Bad.Count) { $v4Bad -join ', ' } else { 'aucun' })"
+# V5 : 12.15 rc2 (D2) : vraie Invoke-AlignAnalysis, vraies Get-AlignDiskId, Test-AlignSameDisk et Set-AlignSeries (lecture
+# factice sans flux : aucune empreinte, la serie se juge sur le lecteur et les pistes). Meme lecteur et memes 12 pistes :
+# tendance ; 11 pistes : « sans comparaison », journal, meilleure moyenne repartie ; puis meme serie de nouveau ; autre
+# lecteur : « sans comparaison » ; carte (vraie Get-QualityCardModel)
+Reset-State
+$kNc = 'Mesure : disquette, pistes ou lecteur différents de la mesure précédente ; tendance et meilleure moyenne repartent de cette mesure.'
+$script:FakeScp[$script:AlignTmp] = $trV; $null = Invoke-AlignAnalysis; $r51 = $script:LastRes
+$script:FakeScp[$script:AlignTmp] = Get-TrackSet 12 1.511 2.025; $null = Invoke-AlignAnalysis; $r52 = $script:LastRes
+$n52 = @($script:RLog | Where-Object { $_ -ceq $kNc }).Count
+$script:FakeScp[$script:AlignTmp] = Get-TrackSet 11 1.511 2.025; $null = Invoke-AlignAnalysis; $r53 = $script:LastRes
+$n53 = @($script:RLog | Where-Object { $_ -ceq $kNc }).Count
+$script:FakeScp[$script:AlignTmp] = Get-TrackSet 11 1.511 2.025; $null = Invoke-AlignAnalysis; $r54 = $script:LastRes
+$script:QualView.Drive = '1'; $null = Invoke-AlignAnalysis; $r55 = $script:LastRes; $script:QualView.Drive = ''
+$r53.At = $rV.At; $vV.Res = $r53; $m53 = Get-QualityCardModel $vV
+$v5 = [ordered]@{}
+$v5['meme serie : tendance'] = (-not $r51.NoCmp -and -not $r52.NoCmp -and $r52.Prev -eq $r51.Avg -and $n52 -eq 0)
+$v5['11 pistes : sans comparaison'] = ($r53.NoCmp -and $null -eq $r53.Prev -and $n53 -eq 1 -and $r53.Best -eq $r53.Avg -and ([string]$r53.ScoreText).Contains('   sans comparaison (autre disquette, autres pistes ou autre lecteur)'))
+$v5['carte'] = (([string]$m53.Line2).Contains('Sans comparaison (disquette, pistes ou lecteur différents de la mesure précédente)') -and -not ([string]$m53.Line2).Contains('que la mesure précédente'))
+$v5['meme serie de nouveau'] = (-not $r54.NoCmp -and $r54.Prev -eq $r53.Avg)
+$v5['autre lecteur'] = ($r55.NoCmp -and $null -eq $r55.Prev)
+$v5Bad = @($v5.Keys | Where-Object { -not $v5[$_] })
+Chk 'V5' ($v5Bad.Count -eq 0) "serie comparable de la mesure (D2) : $(@($v5.Keys) -join ' ; ') ; ecarts : $(if ($v5Bad.Count) { $v5Bad -join ', ' } else { 'aucun' })"
 
 '--- N (suite) : etats et reecritures inchanges (valeurs de la 12.10, sans -Before)'
 $now = & $scenario

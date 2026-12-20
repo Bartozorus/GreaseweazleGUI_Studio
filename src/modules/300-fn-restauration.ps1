@@ -4,6 +4,25 @@ function Get-RestoreDefaultDir {
     return (Join-Path ([Environment]::GetFolderPath('MyDocuments')) ('Greaseweazle Studio\' + (T 'Restaurations')))
 }
 
+function Get-RestoreFolderLoaded([string]$v) {
+    # 12.15 rc2 (D4) : dossier des restaurations relu dans la configuration (Load-Config, 120). Jusqu a la 12.15 rc1, le
+    # dossier par defaut resolu etait reecrit dans le champ apres la confirmation, puis enregistre en chemin complet dans
+    # la configuration, partagee entre postes a cote de gw.exe (nom du compte Windows, dossier OneDrive). Une telle valeur
+    # (egale au dossier par defaut de ce poste, ou de la forme « <lettre>:\Users\<nom>\...\Greaseweazle Studio\Restaurations »
+    # ou « ...\Restorations », casse et barre finale indifferentes) est videe : champ vide = dossier par defaut de ce poste,
+    # resolu a chaque restauration ; $script:RsDirMigrated posee pour la ligne de journal de la restauration suivante. Un
+    # autre dossier, sous-dossier du dossier par defaut compris, est rendu tel quel
+    $t = ([string]$v).Trim()
+    if (-not $t) { return '' }
+    $n = $t.TrimEnd('\', '/')
+    $def = ''; try { $def = ([string](Get-RestoreDefaultDir)).TrimEnd('\', '/') } catch { $def = '' }
+    if (($def -and [string]::Equals($n, $def, [System.StringComparison]::OrdinalIgnoreCase)) -or $n -match '(?i)^[a-z]:\\Users\\[^\\]+\\(?:.*\\)?Greaseweazle Studio\\(?:Restaurations|Restorations)$') {
+        $script:RsDirMigrated = $true
+        return ''
+    }
+    return $t
+}
+
 function Get-RestoreFormat {
     # 12.8 (D13) : choix de la liste du cadre 1 (reglage restoreFormat, cle restore.formatChoice) : 'auto' (detection du
     # format a la lecture), '' (copie exacte du flux) ou le nom du format. Piege : l index 0 de cmbRsFmt designe la
@@ -382,7 +401,10 @@ function Start-Restore {
     $cq = @{ Title = (T 'Restauration'); Heading = (T 'Restaurer une disquette'); Text = $msg; Level = 'info'; Picto = 'data'
              Check = ((T "La disquette d'ORIGINE est dans le lecteur {0}") -f "$drv"); GoText = (T 'Commencer la lecture'); GoGlyph = 'Download' }
     if (-not (Show-AppConfirm @cq)) { return }
-    $txtRsDir.Text = $dir
+    # 12.15 rc2 (D4) : le champ garde ce que l utilisateur a tape ou choisi (avant : chemin resolu reecrit dans le champ,
+    # puis enregistre en chemin complet dans la configuration partagee) ; $dir ne sert qu a cette restauration
+    if ($script:RsDirMigrated -and -not $txtRsDir.Text.Trim()) { Append-Log ((T "Restauration : dossier des restaurations par défaut de ce poste ({0}) ; le chemin complet n'est plus enregistré dans la configuration partagée.") -f "$dir") }
+    $script:RsDirMigrated = $false
     # 12.8 (D4, L1 ecart 8) : reglages de l onglet Ecriture en surcharge d operation, ecrits a leur place dans la
     # configuration pendant la restauration, retablis par Close-Restore ; surcharge precedente terminee d abord
     if ($script:OpOverride) { Exit-OpOverride }
@@ -595,8 +617,9 @@ function Complete-RestoreRead {
             Fail-Restore 1 (T 'flux haute densité : une copie de flux ne pourrait pas être contrôlée. Choisissez un format haute densité (amiga.amigados_hd, ibm.1440) pour une copie vérifiée secteur par secteur.'); return
         } else {
             # 12.15 : trou du raccord d ecriture d un duplicateur pres de l index non compte sur l ORIGINAL (-IdxJoin, regle
-            # de la mesure, 040 ; sans effet avec un index simule, la zone de l index n etant pas posee). Essai materiel du
-            # 18/12/2026 : la copie ecrite par gw ne porte pas ce trou ; le controle de la copie (170) le compte toujours.
+            # de la mesure, 040 ; sans effet avec un index simule, la zone de l index n etant pas posee). Essais materiels de
+            # la 12.15 : la copie de flux ecrite par gw reproduit ce raccord (meme position, aucun bloc absent) ; le controle
+            # de la copie (170, Read-ScpFile sans -IdxJoin) le compte toujours.
             # Decision de l auteur (lot 2b) : la regle ne reduit jamais la garde d un original. Le raccord n est ecarte que
             # si la piste n a alors plus aucun trou, dans aucun tour lu : une piste au seul raccord devient saine (a
             # surveiller en 12.14), un original aux seuls raccords n est plus refuse. Une piste qui garde un autre trou, meme
@@ -876,7 +899,9 @@ function Start-RestoreWrite {
     $r.InCall = $true
     try {
         # Regles strictes dans l onglet Ecriture (etat d origine remis en fin de restauration)
-        Set-WritePreset 'slow' $r.Orig ("restore|" + $r.Orig)
+        # 12.15 rc2 (B3a) : sans la ligne de resume de l ecriture lente (« 3 passes de reecriture ... 10 essais ») : les valeurs
+        # de la restauration (RestoreRules, 580) sont dites par la ligne de son plan, plus bas
+        Set-WritePreset 'slow' $r.Orig ("restore|" + $r.Orig) -NoSummary
         # 12.10 (relecture de la RC) : format sous la garde des liaisons, profil recalcule plus bas (Update-PrecompForImage)
         if ($r.Mode -eq 'sector') { $sv = $script:SettingSync; $script:SettingSync = $true; try { Set-Combo $cmbWFmt $r.Fmt } finally { $script:SettingSync = $sv } }
         if ($r.Mode -eq 'flux' -and $r.OnOriginal -and $r.Read) {

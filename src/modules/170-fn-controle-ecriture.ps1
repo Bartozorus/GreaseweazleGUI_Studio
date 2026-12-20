@@ -375,16 +375,16 @@ function Invoke-WriteCheckAnalysis {
     # 12.10 (S13) : so / sot, hors classe reproductibles retires ; sov, pistes au-dela du plafond ScpStructMax par tour (tout
     # compte), sauf celles que le controle ne compte pas (Rep.Ignore : deja critiques, non reproductibles ou hors norme dans
     # la source, ligne a part)
-    $zo = 0; $zt = 0; $zf = 0; $fb = @(); $so = 0; $sot = 0; $sov = @()
+    $zo = 0; $zt = 0; $zf = 0; $fb = @(); $so = 0; $sot = 0; $sov = @(); $soL = @()   # 12.15 rc2 (D8-f) : soL, pistes nommees au journal
     foreach ($k in $expected) {
         $ms = $rep.State[$k]; $z = [int]$ms.ZoneOoc
-        if ([int]$ms.StructOoc -gt 0) { $so += [int]$ms.StructOoc; $sot++ }
+        if ([int]$ms.StructOoc -gt 0) { $so += [int]$ms.StructOoc; $sot++; $soL += $k }
         if ([int]$ms.StructOver -gt 0 -and -not ($rep.Ignore -and $rep.Ignore.ContainsKey($k))) { $sov += $k }
         if ($z -gt 0) { $zo += $z; $zt++; if ([int]$ms.ZoneFarNs -gt $zf) { $zf = [int]$ms.ZoneFarNs } }
         if ($ms.StabFallback) { $fb += $k }
     }
     if ($zo -gt 0) { Append-Log ((T "Contrôle après écriture : {0} intervalle(s) hors classe du raccord d'écriture de gw, dans la zone de ± 1 ms autour de l'index (jusqu'à {2} ms), non compté(s), sur {1} piste(s) relue(s) en 3 tours.") -f "$zo", "$zt", (Format-UiNum ($zf / 1e6) '0.00')) }
-    if ($so -gt 0) { Append-Log ((T "Contrôle après écriture : {0} intervalle(s) hors classe reproductibles d'un tour à l'autre à la même position, sur {1} piste(s), non compté(s) : raccord d'écriture d'une longue piste ou protection.") -f "$so", "$sot") }   # 12.10 (S13)
+    if ($so -gt 0) { Append-Log ((T "Contrôle après écriture : {0} intervalle(s) hors classe reproductibles d'un tour à l'autre à la même position, sur {1} piste(s) ({2}), non compté(s) : raccord d'écriture d'une longue piste ou protection.") -f "$so", "$sot", "$(Format-TrackList (Sort-TrackKeys @($soL)) 12)") }   # 12.10 (S13) ; 12.15 rc2 (D8-f) : pistes nommees
     if ($sov.Count -gt 0) { Append-Log ((T "Contrôle après écriture : {0} piste(s) avec plus de {1} intervalles hors classe reproductibles par tour, tous comptés comme erreurs (au-delà d'un raccord d'écriture ou d'une protection : défaut du support ou écriture à revoir) : {2}.") -f "$($sov.Count)", "$($script:ScpStructMax)", "$(Format-TrackList $sov)") }
     if ($fb.Count -gt 0) { Append-Log ((T "Contrôle après écriture : stabilité de {0} piste(s) jugée sur l'écart du nombre de flux entre les tours, faute de repère commun pour les aligner : {1}.") -f "$($fb.Count)", "$(Format-TrackList $fb)") }
     if ($fake -and $rep.Round -eq 0) { Append-Log (T "Contrôle après écriture : index simulé (--fake-index), la zone de l'index est comptée comme le reste de la piste.") }
@@ -959,12 +959,28 @@ function Get-RepAsymGain($rep, [string]$k) {
     return [double]$g
 }
 
+function Get-AsymGainSrc($wf, [int]$h) {
+    # 12.15 rc2 (C4a) : origine de la pente de la tete physique $h du plan du facteur $wf (Get-WriteFactorPlan, 140) :
+    # 'image', 'tete', 'lecteur' (SRelBy) ; '' sans pente ; pente d un plan sans SRelBy : 'image' (texte d avant)
+    if (-not $wf -or -not $wf.SRel -or $null -eq $wf.SRel[$h]) { return '' }
+    if ($wf.SRelBy -and [string]$wf.SRelBy[$h]) { return [string]$wf.SRelBy[$h] }
+    return 'image'
+}
+
 function Get-AsymGainText($gains, $measured) {
     # 12.11 rc7 (R16) : ligne de journal du gain de l asymetrie attendue d une ecriture pour un lecteur cible (Start-ImageWrite,
-    # 140), par tete relue : $gains (Rep.AsymGain), $measured (tete -> pente mesuree sur l image ou non)
+    # 140), par tete relue : $gains (Rep.AsymGain), $measured (tete -> origine de la pente)
+    # 12.15 rc2 (C4a) : $measured[h] : 'image' (mesure de cette disquette sur l image), 'tete' (pente de l autre tete de
+    # cette mesure), 'lecteur' (pente gardee pour ce lecteur et cette marque de disquette), '' ou faux (pas de pente) ;
+    # $true (appel d avant la 12.15) : 'image'. Avant, toute pente etait dite « mesuree sur l image »
     $it = @(foreach ($h in 0, 1) {
         $g = Format-UiNum ([double]$gains[$h]) '0.00'
-        if ($measured -and $measured[$h]) { (T "tête {0} : g = {1}, deux fois la pente mesurée sur l'image") -f "$h", $g }
+        $by = if ($measured) { $measured[$h] } else { $null }
+        if ($by -is [bool]) { $by = if ($by) { 'image' } else { '' } }
+        $by = [string]$by
+        if ($by -ceq 'tete') { (T "tête {0} : g = {1}, deux fois la pente mesurée sur l'image pour l'autre tête") -f "$h", $g }
+        elseif ($by -ceq 'lecteur') { (T 'tête {0} : g = {1}, deux fois la pente gardée pour ce lecteur et cette marque de disquette') -f "$h", $g }
+        elseif ($by) { (T "tête {0} : g = {1}, deux fois la pente mesurée sur l'image") -f "$h", $g }
         else { (T 'tête {0} : g = {1} par défaut, pente non mesurée') -f "$h", $g }
     })
     # 12.13 rc2 : la formule vaut pour une piste de donnees ; l attendue d une piste presque vide est reduite selon son
@@ -1857,9 +1873,28 @@ function Update-RepPartial {
     $rep.Weak = Sort-TrackKeys @(@($rep.Weak) | Where-Object { -not $remeasured.ContainsKey($_) -or $rep.State[$_].Bad -or $rep.State[$_].Level -ge 1 })
 }
 
-function Stop-WriteCheck([switch]$GwError) {
+function Get-WriteStopEraseText {
+    # 12.15 rc2 (D8-c) : arret (bouton « Arreter », 540) pendant l effacement haute frequence qui precede une ecriture
+    # (EraseLog 'write' de Start-ImageWrite, 140) : commande gw erase en cours ou derniere lancee, commandes d ecriture
+    # encore dans la file, aucune piste ecrite. Rend la ligne du journal (passe k sur N d un effacement en N passes,
+    # ErasePass), '' sinon. A appeler avant que la file soit videe
+    $el = $script:EraseLog
+    if (-not $el -or [string]$el.Owner -ne 'write' -or -not $script:GwIsErase) { return '' }
+    if ($el.Written -and $el.Written.Count -gt 0) { return '' }
+    if (-not $script:WriteQueue -or $script:WriteQueue.Count -eq 0) { return '' }
+    $ep = $script:ErasePass
+    if ($ep -and [int]$ep.N -gt 1 -and [int]$ep.Per -gt 0 -and [int]$ep.Done -gt 0) {
+        $k = [int][math]::Min([int]$ep.N, [math]::Ceiling([int]$ep.Done / [double]$ep.Per))
+        return ((T "Écriture arrêtée pendant l'effacement (passe {0} sur {1}) : rien n'a été écrit ; les pistes déjà effacées sont vierges.") -f "$k", "$($ep.N)")
+    }
+    return (T "Écriture arrêtée pendant l'effacement : rien n'a été écrit ; les pistes déjà effacées sont vierges.")
+}
+
+function Stop-WriteCheck([switch]$GwError, [switch]$Erasing) {
     # Abandon (bouton Arreter, erreur gw, operation incomplete, fichier manquant) : rien n est reecrit ensuite.
     # Erreur gw pendant une passe de reecriture : verdict et tableau avec les mesures deja acquises.
+    # 12.15 rc2 (D8-c) : -Erasing, arret pendant l effacement qui precede l ecriture (Get-WriteStopEraseText) : rien n est
+    # ecrit, ni « Controle apres ecriture interrompu. » ni la ligne du contenu non verifie (ligne de l appelant, 540)
     if (-not $script:Rep) { return }
     if ($GwError -and $script:Rep.Round -gt 0 -and $script:Rep.State.Count -gt 0) { Update-RepPartial; Complete-WriteCheck -GwError; return }
     # Relecture rc7 (R16) : arret pendant une passe de reecriture (Arreter) : pistes de la passe effacees en haute frequence
@@ -1871,13 +1906,16 @@ function Stop-WriteCheck([switch]$GwError) {
     }
     $script:Rep = $null
     Exit-CheckTab                                         # 12.10 (lot 1, E11) : sans effet si la relecture n a pas commence
-    Set-WCalVerdict (T 'Contrôle après écriture interrompu.') 'h1'     # 12.8 (lot 3) : icone d etat dans l onglet Ecriture
-    Append-Log (T 'Contrôle après écriture interrompu.')
+    if ($Erasing) { Set-WCalVerdict (T "Écriture arrêtée pendant l'effacement : rien n'a été écrit.") 'h1' }
+    else {
+        Set-WCalVerdict (T 'Contrôle après écriture interrompu.') 'h1'     # 12.8 (lot 3) : icone d etat dans l onglet Ecriture
+        Append-Log (T 'Contrôle après écriture interrompu.')
+    }
     # rc9 : ecriture sans la verification de gw (Rep.ByContent), arretee avant toute comparaison : rien n a verifie le contenu
     # pistes dont le contenu differe encore de l image (Set-ContentVerdicts), que l arret laisse sans reecriture
     $cdx = Sort-TrackKeys @(@($rep.State.Keys) | Where-Object { $rep.State[$_] -and [string]$rep.State[$_].Content -ceq 'diff' })
     if (@($cdx).Count -gt 0) { Append-Log ((T "Contrôle interrompu : le contenu de {0} piste(s) diffère encore de l'image : {1}. Réécrivez l'image.") -f "$(@($cdx).Count)", "$(Format-TrackList $cdx)") }
-    if ($rep.ByContent -and (-not $rep.Content -or $rep.Content.Done.Count -eq 0)) { Append-Log (T "La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image.") }
+    if (-not $Erasing -and $rep.ByContent -and (-not $rep.Content -or $rep.Content.Done.Count -eq 0)) { Append-Log (T "La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image.") }
     Complete-TargetWriteMemory $false                     # 12.11 rc8 (R17) : ecriture pour un lecteur cible non gardee (172)
     if (@($blank).Count -gt 0) { Append-Log ((T "Contrôle après écriture : piste(s) effacée(s) en haute fréquence et non réécrite(s) après l'arrêt de gw : {0}. Elles sont vierges sur la disquette : réécrivez l'image.") -f "$(Format-TrackList $blank)") }
     Set-QualityStale 'checkabort'                         # 12.8 (lot 3a) : resultat de l onglet Qualite perime

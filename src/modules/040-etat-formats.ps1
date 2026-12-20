@@ -149,6 +149,9 @@ $script:QualPauseBar = $false    # 12.8 (lot 5, D20) : barre de boutons dans l e
 $script:PagesBusy = $false       # 12.12 rc12 : commande gw en cours pour la zone des pages (Set-Busy, Update-PagesEnabled)
 $script:AlignBest   = @{}
 $script:AlignPrev   = $null
+$script:AlignDisk   = $null     # 12.15 rc2 (D2) : identite de la premiere mesure de la serie comparable (Set-AlignSeries, 190)
+$script:RsDirMigrated = $false  # 12.15 rc2 (D4) : dossier des restaurations par defaut vide au chargement (Get-RestoreFolderLoaded, 300)
+$script:LastCfgSave = $null     # 12.15 rc2 (D8-g) : fichier et contenu (sans _saved) du dernier enregistrement de la configuration (Save-Config, 120)
 $script:AlignTmp    = $null
 $script:AlignLast   = $null     # derniere mesure : cle 'cyl.tete' -> @{Score;Jitter;Asym;Err;Stab;Cell}
 $script:AlignLastInfo = $null   # 12.11 rc3 (R7) : lecteur, tetes et heure de la derniere mesure (New-AlignLastInfo, 190)
@@ -164,6 +167,11 @@ $script:GwLastCode  = 0         # code retour du dernier gw termine (prechauffag
 # tentative en attente (@{ Args ; Soft ; At }) et son delai en ms
 $script:GwLastArgs  = @(); $script:GwLastSoft = $false; $script:GwPortLost = $false; $script:GwPortRetried = $false
 $script:GwPortRetry = $null; $script:GwPortRetryMs = 3000
+# 12.15 rc2 (D8-k) : gw silencieux : aucune ligne de gw depuis GwSilentWarnSec secondes pendant une commande : une ligne de
+# journal (Test-GwSilence, 110), sans arret. GwLastOut : heure de la derniere ligne recue (ou du lancement), GwLastLine :
+# cette ligne, GwSilentWarned : ligne deja ecrite pour ce silence. 90 s : une passe d effacement haute frequence d une
+# disquette entiere dure environ 41 s et gw ecrit une ligne par piste
+$script:GwSilentWarnSec = 90; $script:GwLastOut = $null; $script:GwLastLine = ''; $script:GwSilentWarned = $false
 $script:GwLastIncomplete = $false   # dernier gw termine avec le code 0 mais incomplet (prechauffage)
 $script:GwDriveKey  = $null     # lecteur du gw en cours s il peut faire tourner le moteur (DriveActivity, mise a jour par le
                                 # minuteur a la fin de la commande, seulement si le moteur a tourne)
@@ -436,7 +444,7 @@ $script:AlignRefLabel = ''
 # secteur (sources gw 1.23 : AmigaDOS DD, 2 048 cellules de vide apres l index, 4,0 ms, et 3 552 avant, 7,0 ms ; ibm.360
 # et ibm.720, IAM a 2,94 ms et premier IDAM a 5,1 ms, dernier secteur fini 8,5 ms avant l index, 3,0 ms pour ibm.800 ;
 # atarist.720 a 880, sans IAM, premier sync a 2,8 ms au moins, dernier secteur fini 3,1 ms au moins avant l index ; IPF
-# Speedball 2 : premier sync a 4,7 ms). Relue par un autre lecteur, elle se decale de la position de son capteur d index
+# d un jeu du commerce : premier sync a 4,7 ms). Relue par un autre lecteur, elle se decale de la position de son capteur d index
 # (TEAC : 0,2 a 0,64 ms apres l index ; Sony qui a ecrit : jusqu a 28 us apres, 6 us avant ; essais du 27/10/2026). 1,0 ms
 # de part et d autre couvre ce decalage et reste a 1,8 ms au moins des secteurs (1,1 ms avec le decalage du TEAC). Hors
 # de cette hypothese (verification du 27/10/2026) : les formats gw a petit gap apres l index (coco.* et dragon.*, synchro

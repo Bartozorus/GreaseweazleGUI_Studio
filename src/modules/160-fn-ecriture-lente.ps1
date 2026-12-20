@@ -63,7 +63,9 @@ function Start-WriteWarmup([string]$tspec, [bool]$noWarm) {
         Append-Log ((T "Préchauffage du lecteur {0} sauté : lecteur déjà en activité pendant {1} (dernière commande terminée il y a {2}).") -f "$drv", "$actTxt", "$idleTxt")
         Invoke-NextChainStep; return
     }
-    $durTxt = Format-CalDuration ([math]::Round($plan.Sec))
+    # 12.15 rc2 (D8-j) : duree annoncee « environ » : le prechauffage s arrete avant une lecture qui depasserait la duree
+    # de plus d une demi-lecture (Invoke-WriteWarmup), ou plus tot sur demande ; il dure donc rarement la duree exacte
+    $durTxt = (T 'environ {0}') -f (Format-CalDuration ([math]::Round($plan.Sec)))
     if ($plan.Reduced) { Append-Log ((T "Préchauffage du lecteur {0} : {1} de lecture sans écriture avant l'écriture lente, pour stabiliser sa température (durée réduite : lecteur déjà en activité pendant {2}, dernière commande terminée il y a {3}).") -f "$drv", "$durTxt", "$actTxt", "$idleTxt") }
     else { Append-Log ((T "Préchauffage du lecteur {0} : {1} de lecture sans écriture avant l'écriture lente, pour stabiliser sa température.") -f "$drv", "$durTxt") }
     if (-not (Test-Path -LiteralPath $script:TempDir)) { [void](New-Item -ItemType Directory -Path $script:TempDir -Force) }

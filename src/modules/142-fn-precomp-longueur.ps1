@@ -269,6 +269,7 @@ function Get-TrackLenLogText($plan, [bool]$slow, [string]$src, [string]$tgt) {
     # quand les deux tetes d un cylindre n ont pas la meme longueur. 12.15 : pistes dont la loi est prolongee au-dela de
     # la famille long track (Ext, Get-TrackLenPlan : ecriture pour un lecteur cible seulement) : variante de la phrase qui
     # les nomme ; sans elles, phrase de la 12.14
+    # 12.15 rc2 (C4c) : valeur de chaque piste adaptee dans une ligne a part (Get-TrackLenValuesText)
     if (-not $plan -or @($plan.Concerned).Count -eq 0) { return '' }
     $fF = Get-CalibFamilyName ([string]$plan.Fam); $fG = Get-CalibFamilyName ([string]$plan.Other)
     $nC = @($plan.Concerned).Count
@@ -295,6 +296,24 @@ function Get-TrackLenLogText($plan, [bool]$slow, [string]$src, [string]$tgt) {
     }
     if ($lf) { $line += ' ' + $lf }
     return $line
+}
+
+function Get-TrackLenValuesText($plan) {
+    # 12.15 rc2 (C4c) : ligne de journal qui suit celle de l adaptation (Get-TrackLenLogText) : precompensation avant et
+    # apres l adaptation de chaque piste adaptee (Mix, dans l ordre ; Tracks : Old, New, au cylindre de la piste), 8
+    # pistes au plus, puis le nombre des autres. Avant, seule la valeur au premier cylindre de chaque tete etait dite :
+    # celle d une piste longue ne se lisait que dans la commande gw. '' sans adaptation (plan inactif, aucune piste)
+    if (-not $plan -or -not $plan.On -or -not $plan.Tracks) { return '' }
+    $vs = @(); $nv = 0
+    foreach ($k in @($plan.Mix)) {
+        $a = $plan.Tracks[[string]$k]
+        if (-not $a) { continue }
+        $nv++
+        if ($nv -le 8) { $vs += (T 'piste {0} : {1} → {2} ns') -f "$k", "$($a.Old)", "$($a.New)" }
+    }
+    if ($vs.Count -eq 0) { return '' }
+    if ($nv -gt 8) { $vs += (T 'et {0} autre(s) piste(s)') -f "$($nv - 8)" }
+    return ((T 'Précompensation écrite par piste adaptée : {0}.') -f ($vs -join (T ' ; ')))
 }
 
 function Get-TrackLenMeasureSkip([string]$img, [string]$fam, $curvesF, $curvesG) {
@@ -358,5 +377,5 @@ function Get-TrackLenWrite([string]$img, [string]$fmt, [bool]$slow, [string]$use
         $spG = Get-DriveFamilyCurves $src $g $slow
         $asym = Get-TrackLenAsymExcess $plan $xp.T @($tw.Own) $spG
     }
-    return @{ P0 = $plan.Specs[0]; P1 = $(if ($slow) { $plan.Specs[1] } else { $pc1 }); Line = (Get-TrackLenLogText $plan $slow $src $tgtDrive); Mix = $plan.Mix; Plan = $plan; Asym = $asym }
+    return @{ P0 = $plan.Specs[0]; P1 = $(if ($slow) { $plan.Specs[1] } else { $pc1 }); Line = (Get-TrackLenLogText $plan $slow $src $tgtDrive); Values = (Get-TrackLenValuesText $plan); Mix = $plan.Mix; Plan = $plan; Asym = $asym }
 }

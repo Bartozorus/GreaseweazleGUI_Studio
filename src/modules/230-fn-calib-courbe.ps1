@@ -624,6 +624,23 @@ function Format-CurveTable($cvs, [bool]$trend = $false) {
     return ($lines -join "`r`n")
 }
 
+function Get-CurveHeaderLayout($g, $font, [string]$title, [string[]]$notes, [double]$left, [double]$right, [bool]$canWrap = $true) {
+    # 12.15 rc2 (D8-o) : place du titre du graphique de Draw-PrecompCurve et de ses mentions rouges (non convergence,
+    # forme non conforme). Comme avant, mentions a la suite du titre, 12 px apres lui et entre elles ; quand la derniere
+    # depasserait $right (bord droit du graphique) et que $canWrap le permet, mentions sur une ligne a part sous le titre
+    # (y 28, a partir de $left) : en comparaison A / B, « B NON CONVERGEE » etait coupee au bord droit. Rend @{ Items =
+    # @(@{ T ; X ; Y ; Red }) dans l ordre du dessin ; Extra : hauteur ajoutee en haut (0 ou 20 px) }
+    $tw = [double]$g.MeasureString($title, $font).Width
+    $nw = @(foreach ($n in @($notes)) { [double]$g.MeasureString([string]$n, $font).Width })
+    $sum = 0.0; foreach ($w in $nw) { $sum += 12 + $w }
+    $wrap = ($nw.Count -gt 0 -and $canWrap -and ($left + $tw + $sum) -gt $right)
+    $items = @(@{ T = $title; X = $left; Y = 8; Red = $false })
+    $x = if ($wrap) { $left } else { $left + 12 + $tw }
+    $y = if ($wrap) { 28 } else { 8 }
+    for ($i = 0; $i -lt $nw.Count; $i++) { $items += @{ T = [string]@($notes)[$i]; X = $x; Y = $y; Red = $true }; $x += 12 + $nw[$i] }
+    return @{ Items = $items; Extra = $(if ($wrap) { 20 } else { 0 }) }
+}
+
 function Draw-PrecompCurve($g, $size, [bool]$trend = $false) {
     # Une courbe (profil commun) ou une par tete (ecriture lente). Mesures selon leur origine : point plein = encadree
     # par deux mesures, cercle creux = extrapolee, carre creux = plafonnee ; anneau rouge = ecart a la courbe > max(15 ns ; 3 incertitudes).
@@ -683,6 +700,29 @@ function Draw-PrecompCurve($g, $size, [bool]$trend = $false) {
     $fy = { param($v) $Tp + $ph * (1.0 - $v / $ymax) }
     $font = New-Object System.Drawing.Font('Segoe UI', 8.25)
     $fontB = New-Object System.Drawing.Font('Segoe UI Semibold', 9.75)
+    # Titre (non convergence en rouge). 12.15 rc2 (D8-o) : calcule avant le dessin ; mentions rouges sous le titre quand
+    # elles depasseraient le bord droit (Get-CurveHeaderLayout) : legende et graphique descendent alors de $hy px
+    $cv0 = $cvs[0]; $v0 = @($cv0.Values)
+    if ($cmp) {
+        $cA = @($cvs | Where-Object { [string]$_.Series -eq 'A' }); $cB = @($cvs | Where-Object { [string]$_.Series -eq 'B' })
+        $title = ((T "{0} : lecteur {1}, calibrations A ({2}) et B ({3})") -f "$($cv0.Family)", "$($cv0.Drive)", "$(if ($cA.Count) { $cA[0].Date })", "$(if ($cB.Count) { $cB[0].Date })")
+    }
+    elseif ($multi) { $title = ((T "{0} : lecteur {1}, {2}, une courbe par tête") -f "$($cv0.Family)", "$($cv0.Drive)", "$($cv0.Date)") }
+    else { $title = ((T "{0} : lecteur {1}, {2}, courbe {3}, de {4} à {5} ns") -f "$($cv0.Family)", "$($cv0.Drive)", "$($cv0.Date)", (Get-CurveModelName $cv0.Model), "$($v0[0])", "$($v0[-1])") }
+    $title += ', ' + ((T "calcul {0}") -f (Get-CurveCalcText $cv0))     # version du calcul de calibration de la courbe
+    $notes = @()
+    if ($cmp) {
+        # Non convergence de chaque calibration, nommee
+        foreach ($sr in @(@('A', $cA), @('B', $cB))) {
+            if (@($sr[1] | Where-Object { $_.Converged -eq $false }).Count -eq 0) { continue }
+            $notes += $(if ($sr[0] -eq 'A') { (T 'A NON CONVERGÉE') } else { (T 'B NON CONVERGÉE') })
+        }
+    }
+    elseif (@($cvs | Where-Object { $_.Converged -eq $false }).Count -gt 0) { $notes += (T 'NON CONVERGÉE') }
+    if (@(@($lvls.Values) | ForEach-Object { $_ } | Where-Object { $_.Verdict -eq 'mismatch' -or $_.Shape -eq 'mismatch' }).Count -gt 0) { $notes += (T 'FORME NON CONFORME') }
+    $hdr = Get-CurveHeaderLayout $g $fontB $title ([string[]]$notes) $L ($W - $R) ($ph -ge 60)
+    $hy = [int]$hdr.Extra
+    if ($hy -gt 0) { $Tp += $hy; $ph -= $hy }
     $grid = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(228, 232, 238), 1)
     $axis = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(150, 156, 166), 1)
     $err = New-Object System.Drawing.Pen($script:Theme.Muted, 1.2)
@@ -797,30 +837,9 @@ function Draw-PrecompCurve($g, $size, [bool]$trend = $false) {
                 } finally { $dp.Dispose(); $mp.Dispose() }
             }
         }
-        # Titre (non convergence en rouge) et legende sur deux lignes
-        $cv0 = $cvs[0]; $v0 = @($cv0.Values)
-        if ($cmp) {
-            $cA = @($cvs | Where-Object { [string]$_.Series -eq 'A' }); $cB = @($cvs | Where-Object { [string]$_.Series -eq 'B' })
-            $title = ((T "{0} : lecteur {1}, calibrations A ({2}) et B ({3})") -f "$($cv0.Family)", "$($cv0.Drive)", "$(if ($cA.Count) { $cA[0].Date })", "$(if ($cB.Count) { $cB[0].Date })")
-        }
-        elseif ($multi) { $title = ((T "{0} : lecteur {1}, {2}, une courbe par tête") -f "$($cv0.Family)", "$($cv0.Drive)", "$($cv0.Date)") }
-        else { $title = ((T "{0} : lecteur {1}, {2}, courbe {3}, de {4} à {5} ns") -f "$($cv0.Family)", "$($cv0.Drive)", "$($cv0.Date)", (Get-CurveModelName $cv0.Model), "$($v0[0])", "$($v0[-1])") }
-        $title += ', ' + ((T "calcul {0}") -f (Get-CurveCalcText $cv0))     # version du calcul de calibration de la courbe
-        $g.DrawString($title, $fontB, $txt, $L, 8)
-        $tx = $L + 12 + $g.MeasureString($title, $fontB).Width
-        if ($cmp) {
-            # Non convergence de chaque calibration, nommee
-            foreach ($sr in @(@('A', $cA), @('B', $cB))) {
-                if (@($sr[1] | Where-Object { $_.Converged -eq $false }).Count -eq 0) { continue }
-                $s = if ($sr[0] -eq 'A') { (T 'A NON CONVERGÉE') } else { (T 'B NON CONVERGÉE') }
-                $g.DrawString($s, $fontB, $red, $tx, 8); $tx += 12 + $g.MeasureString($s, $fontB).Width
-            }
-        }
-        elseif (@($cvs | Where-Object { $_.Converged -eq $false }).Count -gt 0) {
-            $g.DrawString((T 'NON CONVERGÉE'), $fontB, $red, $tx, 8); $tx += 12 + $g.MeasureString((T 'NON CONVERGÉE'), $fontB).Width
-        }
-        if (@(@($lvls.Values) | ForEach-Object { $_ } | Where-Object { $_.Verdict -eq 'mismatch' -or $_.Shape -eq 'mismatch' }).Count -gt 0) { $g.DrawString((T 'FORME NON CONFORME'), $fontB, $red, $tx, 8) }
-        $ly = 30; $x2 = $L
+        # Titre (non convergence en rouge, calcule plus haut : Get-CurveHeaderLayout) et legende sur deux lignes
+        foreach ($it in @($hdr.Items)) { $g.DrawString([string]$it.T, $fontB, $(if ($it.Red) { $red } else { $txt }), [float]$it.X, [float]$it.Y) }
+        $ly = 30 + $hy; $x2 = $L
         $g.FillEllipse($gray, $x2, $ly + 3, 7, 7); $s = (T 'mesure encadrée'); $g.DrawString($s, $font, $txt, $x2 + 11, $ly); $x2 += 24 + $g.MeasureString($s, $font).Width
         $g.DrawEllipse($grayPen, $x2, $ly + 3, 7, 7); $s = (T 'extrapolée'); $g.DrawString($s, $font, $txt, $x2 + 11, $ly); $x2 += 24 + $g.MeasureString($s, $font).Width
         $g.DrawRectangle($grayPen, $x2, $ly + 3, 7, 7); $s = (T 'plafonnée'); $g.DrawString($s, $font, $txt, $x2 + 11, $ly); $x2 += 24 + $g.MeasureString($s, $font).Width
@@ -842,7 +861,7 @@ function Draw-PrecompCurve($g, $size, [bool]$trend = $false) {
             }
         }
         $g.FillRectangle($hatch, $x2, $ly + 2, 16, 10); $g.DrawRectangle($grid, $x2, $ly + 2, 16, 10); $g.DrawString((T 'au-delà des mesures'), $font, $txt, $x2 + 20, $ly)
-        $ly = 50; $x2 = $L
+        $ly = 50 + $hy; $x2 = $L
         if ($cmp) {
             # Une ligne par tete (courbe commune : une seule), A puis B ; puis les zones de desaccord
             $hk = @(@($cvs | ForEach-Object { if ($null -ne $_.Head) { "$([int]$_.Head)" } else { 'c' } }) | Sort-Object -Unique)
@@ -885,7 +904,7 @@ function Draw-PrecompCurve($g, $size, [bool]$trend = $false) {
         }
         if ($hasLevel) {
             # Troisieme ligne : courbe decalee, mesure du niveau, niveau par enregistrement
-            $ly = $(if ($trRow) { 90 } else { 70 }); $x2 = $L
+            $ly = $(if ($trRow) { 90 } else { 70 }) + $hy; $x2 = $L
             $dl = New-Object System.Drawing.Pen($script:Theme.Muted, 1.6); $dl.DashStyle = [System.Drawing.Drawing2D.DashStyle]::Dash
             $g.DrawLine($dl, $x2, $ly + 7, $x2 + 22, $ly + 7); $dl.Dispose()
             # 12.8 (S3) : courbe d une mesure complete de cette disquette (enregistrements 'mesure' seulement)

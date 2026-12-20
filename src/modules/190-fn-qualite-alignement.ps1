@@ -1555,6 +1555,68 @@ function Get-AlignRefLabel($info) {
     return ((T "lecteur {0}, tête {1}, {2}") -f "$($info.Drive)", "$($info.Heads)", "$(Get-Date -Date $info.At -Format 'dd/MM HH:mm')")
 }
 
+function Get-AlignDiskId($tracks, [string]$path, [string]$drive, $metrics = $null, $skip = $null) {
+    # 12.15 rc2 (D2) : identite d une lecture : lecteur qui lit, liste triee des pistes lues (« c.h », jointes par « , ») et
+    # empreinte d une piste ([ScpStats]::Fingerprint, 030 : 8 blocs de 64 intervalles du premier tour). Piste d empreinte :
+    # la premiere dans l ordre des pistes de niveau 0, ni zone instable, ni illisible, ni sans signal, hors $skip (cles
+    # « c.h », pistes protegees d un IPF), cellule de 1 700 a 2 300 ns ; 4 essais au plus ; gardee avec 6 blocs au moins
+    # (meme seuil que l empreinte de la restauration, 300). $tracks : Read-ScpFile (numero gw -> tours) ; $metrics : cle
+    # « c.h » -> Get-TrackMetrics (calculees ici sans elles). Aucune piste ne convient, ou flux illisible : Fp $null.
+    # Rend @{ Drive ; Keys ; Tn ; Cell ; Fp }
+    $tns = @(@($tracks.Keys) | ForEach-Object { [int]$_ } | Sort-Object)
+    $id = @{ Drive = [string]$drive; Keys = (@($tns | ForEach-Object { "$([math]::Floor($_ / 2)).$($_ % 2)" }) -join ','); Tn = -1; Cell = 0.0; Fp = $null }
+    $tries = 0
+    foreach ($tn in $tns) {
+        if ($tries -ge 4) { break }
+        $key = "$([math]::Floor($tn / 2)).$($tn % 2)"
+        if ($skip -and $skip.ContainsKey($key)) { continue }
+        $m = $null
+        if ($metrics -and $metrics.ContainsKey($key)) { $m = $metrics[$key] } else { try { $m = Get-TrackMetrics $tracks[$tn] } catch { $m = $null } }
+        if (-not $m -or $m.Bad -or $m.NoSignal -or $m.Weak -or [int]$m.Level -ne 0) { continue }
+        $cell = 0.0; try { $cell = [double]@($tracks[$tn])[0].Cell } catch { $cell = 0.0 }
+        if (-not ($cell -ge 1700 -and $cell -le 2300)) { continue }
+        $tries++
+        try {
+            $fl = Read-ScpTrackFlux $path $tn
+            if (-not $fl -or $fl.Count -eq 0) { continue }
+            $fp = [string[]]@([ScpStats]::Fingerprint([int[]]$fl[0], $cell, 8))
+            if ($fp.Count -ge 6) { $id.Tn = [int]$tn; $id.Cell = $cell; $id.Fp = $fp; break }
+        } catch { continue }
+    }
+    return $id
+}
+
+function Test-AlignSameDisk($prev, $cur, [string]$path) {
+    # 12.15 rc2 (D2) : deux lectures de la meme disquette, par le meme lecteur, sur les memes pistes (Get-AlignDiskId) ?
+    # Meme lecteur et memes pistes ; puis, quand la premiere lecture a une empreinte : au moins les trois quarts de ses blocs
+    # retrouves dans les tours de la meme piste de la lecture $path ([ScpStats]::Match, 030 ; regle de la sonde de la
+    # restauration, 300). Sans empreinte de la premiere lecture, ou flux illisible : lecteur et pistes seulement (on ne
+    # peut pas distinguer deux disquettes : comparaison comme avant la 12.15)
+    if (-not $prev -or -not $cur) { return $false }
+    if ([string]$prev.Drive -cne [string]$cur.Drive -or [string]$prev.Keys -cne [string]$cur.Keys) { return $false }
+    $fp = [string[]]@($prev.Fp | Where-Object { $_ })
+    if ($fp.Count -eq 0) { return $true }
+    $hit = 0
+    try {
+        $fl = Read-ScpTrackFlux $path ([int]$prev.Tn)
+        if (-not $fl -or $fl.Count -eq 0) { return $true }
+        $hit = [int][ScpStats]::Match($fl, [double]$prev.Cell, $fp)
+    } catch { return $true }
+    return ($hit * 4 -ge $fp.Count * 3)
+}
+
+function Set-AlignSeries($cur, [string]$path) {
+    # 12.15 rc2 (D2) : serie de mesures comparables (tendance et meilleure moyenne de l onglet Qualite). Premiere mesure
+    # depuis l ouverture ou « Reinitialiser » : la serie commence ($script:AlignDisk) ; meme disquette, memes pistes et
+    # meme lecteur que la premiere mesure de la serie (Test-AlignSameDisk) : la serie continue ; sinon mesure precedente
+    # et meilleure moyenne oubliees, ligne de journal, nouvelle serie. Rend $true quand la mesure n est comparee a rien
+    if ($null -eq $script:AlignDisk) { $script:AlignDisk = $cur; return $false }
+    if (Test-AlignSameDisk $script:AlignDisk $cur $path) { return $false }
+    Append-Log (T 'Mesure : disquette, pistes ou lecteur différents de la mesure précédente ; tendance et meilleure moyenne repartent de cette mesure.')
+    $script:AlignPrev = $null; $script:AlignBest = @{}; $script:AlignDisk = $cur
+    return $true
+}
+
 function Invoke-AlignAnalysis {
     if ($null -ne $script:UiMarks) { Add-UiMark (T 'analyse de la mesure de qualité') }
     # 12.8 (lot 3a) : analyse impossible : resultat affiche declare perime (ou carte vide avec la raison)
@@ -1600,7 +1662,7 @@ function Invoke-AlignAnalysis {
     $lvAl.BeginUpdate()
     try {
         $lvAl.Items.Clear()
-        $total = 0.0; $count = 0; $zo = 0; $zt = 0; $zf = 0; $fb = @(); $so = 0; $sot = 0; $sov = @()   # 12.10 (S13) : so / sot / sov
+        $total = 0.0; $count = 0; $zo = 0; $zt = 0; $zf = 0; $fb = @(); $so = 0; $sot = 0; $sov = @(); $soL = @()   # 12.10 (S13) : so / sot / sov ; 12.15 rc2 : soL
         $jn = 0; $jt = @(); $jm = 0; $jf = 0                 # 12.14 : trous du raccord ecartes, pistes, plus long, plus lointain
         $scItems = @()                                # 12.12 : scores des pistes lisibles, verdict sur la pire (Get-ScoreVerdict)
         $ams = New-Object System.Collections.Generic.List[object]     # 12.11 : metriques des pistes, pour le resume de l asymetrie
@@ -1620,7 +1682,7 @@ function Invoke-AlignAnalysis {
             $ams.Add($m)
             if ($m.ZoneOoc -gt 0) { $zo += $m.ZoneOoc; $zt++; if ($m.ZoneFarNs -gt $zf) { $zf = $m.ZoneFarNs } }
             if ($m.JoinDrop -gt 0) { $jn += [int]$m.JoinDrop; $jt += $lab; if ($m.JoinMaxNs -gt $jm) { $jm = [int]$m.JoinMaxNs }; if ($m.JoinFarNs -gt $jf) { $jf = [int]$m.JoinFarNs } }
-            if ($m.StructOoc -gt 0) { $so += $m.StructOoc; $sot++ }
+            if ($m.StructOoc -gt 0) { $so += $m.StructOoc; $sot++; $soL += $lab }   # 12.15 rc2 (D8-f) : pistes nommees au journal
             if ($m.StructOver -gt 0) { $sov += $lab }
             if ($m.StabFallback) { $fb += $lab }
             $mk = ''
@@ -1738,7 +1800,7 @@ function Invoke-AlignAnalysis {
             if ($fb.Count -gt 0) { Append-Log ((T "Mesure : stabilité de {0} piste(s) jugée sur l'écart du nombre de flux entre les tours, faute de repère commun pour les aligner : {1}.") -f "$($fb.Count)", "$($fb -join ', ')") }
             # 12.10 (S13) : raccord d ecriture d une longue piste, protection a intervalles fixes, petit defaut fixe du
             # support ; pistes au-dela du plafond ScpStructMax par tour : tout compte, liste a part
-            if ($so -gt 0) { Append-Log ((T "Mesure : {0} intervalle(s) hors classe reproductibles d'un tour à l'autre à la même position, sur {1} piste(s), non compté(s) : raccord d'écriture d'une longue piste ou protection ; un petit défaut fixe du support (jusqu'à {2} intervalles par tour) y passerait aussi.") -f "$so", "$sot", "$($script:ScpStructMax)") }
+            if ($so -gt 0) { Append-Log ((T "Mesure : {0} intervalle(s) hors classe reproductibles d'un tour à l'autre à la même position, sur {1} piste(s) ({3}), non compté(s) : raccord d'écriture d'une longue piste ou protection ; un petit défaut fixe du support (jusqu'à {2} intervalles par tour) y passerait aussi.") -f "$so", "$sot", "$($script:ScpStructMax)", "$(Format-TrackList $soL 12)") }
             if ($sov.Count -gt 0) { Append-Log ((T "Mesure : {0} piste(s) avec plus de {1} intervalles hors classe reproductibles par tour, tous comptés comme erreurs (au-delà d'un raccord d'écriture ou d'une protection : défaut du support ou écriture à revoir) : {2}.") -f "$($sov.Count)", "$($script:ScpStructMax)", "$(Format-TrackList $sov)") }
             # 12.14 rc2 : pistes sans signal : ce que leur etat « SANS SIGNAL » ne dit pas
             # avec la garde ($nsMany), quel que soit l etat : variante qui dit la lecture a confirmer ; sauf aucune piste
@@ -1760,8 +1822,13 @@ function Invoke-AlignAnalysis {
         if ($count -gt 0 -and @($scItems).Count -gt 0) {
             $sv = Get-ScoreVerdict $scItems
             $avg = [math]::Round($total / $count, 0)
+            # 12.15 rc2 (D2) : tendance et meilleure moyenne comparees seulement a une mesure de la meme disquette, par le meme
+            # lecteur, sur les memes pistes (Set-AlignSeries) ; sinon « sans comparaison » (Res.NoCmp, carte : 195)
+            $noCmp = $false
+            try { $noCmp = [bool](Set-AlignSeries (Get-AlignDiskId $tracks $script:AlignTmp $drvM $amk $(if ($ipfM) { $ipfM.Prot } else { $null })) $script:AlignTmp) } catch { $noCmp = $false }
             if (-not $script:AlignBest.ContainsKey('_global') -or $avg -lt $script:AlignBest['_global']) { $script:AlignBest['_global'] = $avg }
             $trend = ''
+            if ($noCmp) { $trend = (T '   sans comparaison (autre disquette, autres pistes ou autre lecteur)'); $res.NoCmp = $true }
             if ($null -ne $script:AlignPrev) {
                 if ($avg -lt $script:AlignPrev - 2) { $trend = (T '   MIEUX (v)') } elseif ($avg -gt $script:AlignPrev + 2) { $trend = (T '   MOINS BIEN (^)') } else { $trend = (T '   stable') }
             }

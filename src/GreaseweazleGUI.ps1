@@ -1880,7 +1880,7 @@ $script:I18n['COPIE SAINE'] = 'HEALTHY COPY'
 $script:I18n['{0} PISTE(S) FAIBLE(S)'] = '{0} WEAK TRACK(S)'
 # 12.8 (lot 4a) : Bibliotheque, liste groupee des resultats, filtres, panneau de details (A3 § 4.2, D18)
 $script:I18n['Bibliothèque : {0}'] = 'Library: {0}'
-$script:I18n["Recherche sur le nom des fichiers : plusieurs mots = tous requis (ex. : monkey 2 fr). La casse est ignorée ; la ponctuation compte : king quest trouve KingsQuest et King's Quest, kings ne trouve pas King's.`nCase « Aussi dans les dossiers » : les mots peuvent aussi être dans le nom des dossiers.`nRésultats au fil de la frappe une fois l'index construit, groupés par jeu. Vide = arborescence."] = "Search on file names: several words = all required (e.g. monkey 2 fr). Case is ignored; punctuation counts: king quest finds KingsQuest and King's Quest, kings does not find King's.`n""Also in folders"" box: the words may also be in folder names.`nResults as you type once the index is built, grouped by game. Empty = tree view."
+$script:I18n["Recherche sur le nom des fichiers : plusieurs mots = tous requis (ex. : pirate 2 fr). La casse est ignorée ; la ponctuation compte : tom quest trouve TomsQuest et Tom's Quest, toms ne trouve pas Tom's.`nCase « Aussi dans les dossiers » : les mots peuvent aussi être dans le nom des dossiers.`nRésultats au fil de la frappe une fois l'index construit, groupés par jeu. Vide = arborescence."] = "Search on file names: several words = all required (e.g. pirate 2 fr). Case is ignored; punctuation counts: tom quest finds TomsQuest and Tom's Quest, toms does not find Tom's.`n""Also in folders"" box: the words may also be in folder names.`nResults as you type once the index is built, grouped by game. Empty = tree view."
 $script:I18n['Aussi dans les dossiers'] = 'Also in folders'
 $script:I18n['Cherche aussi les mots dans le nom des dossiers (chemin complet depuis la racine), comme avant la version 12.8.'] = 'Also looks for the words in folder names (full path from the root), as before version 12.8.'
 $script:I18n['Tous'] = 'All'
@@ -2231,7 +2231,7 @@ $script:I18n['Langues'] = 'Languages'
 $script:I18n['Dossier et options'] = 'Folder and options'
 $script:I18n["Montre ou masque le bandeau du dossier de la Bibliothèque : dossier des images, actualisation, index, liste de référence et options de la recherche."] = 'Shows or hides the Library folder strip: image folder, refresh, index, reference list and search options.'
 $script:I18n['Actualiser la Bibliothèque'] = 'Refresh the Library'
-$script:I18n["Recherche sur le nom des fichiers : plusieurs mots = tous requis (ex. : monkey 2 fr). La casse est ignorée ; la ponctuation compte : king quest trouve KingsQuest et King's Quest, kings ne trouve pas King's.`nCase « Aussi dans les dossiers » : les mots peuvent aussi être dans le nom des dossiers.`nRésultats au fil de la frappe une fois l'index construit. Vide = tous les jeux du dossier."] = "Search on file names: several words = all required (e.g. monkey 2 fr). Case is ignored; punctuation counts: king quest finds KingsQuest and King's Quest, kings does not find King's.`n""Also in folders"" box: the words may also be in folder names.`nResults as you type once the index is built. Empty = all the games of the folder."
+$script:I18n["Recherche sur le nom des fichiers : plusieurs mots = tous requis (ex. : pirate 2 fr). La casse est ignorée ; la ponctuation compte : tom quest trouve TomsQuest et Tom's Quest, toms ne trouve pas Tom's.`nCase « Aussi dans les dossiers » : les mots peuvent aussi être dans le nom des dossiers.`nRésultats au fil de la frappe une fois l'index construit. Vide = tous les jeux du dossier."] = "Search on file names: several words = all required (e.g. pirate 2 fr). Case is ignored; punctuation counts: tom quest finds TomsQuest and Tom's Quest, toms does not find Tom's.`n""Also in folders"" box: the words may also be in folder names.`nResults as you type once the index is built. Empty = all the games of the folder."
 $script:I18n["Pour commencer :`r`n1. Choisissez le dossier de vos images (bouton « Dossier et options », puis le bouton au bout du champ « Dossier : »).`r`n2. Cherchez un jeu, ou parcourez la liste.`r`n3. Choisissez une disquette du jeu puis « Écrire sur disquette »."] = "To get started:`r`n1. Choose the folder of your images (""Folder and options"" button, then the button at the end of the ""Folder:"" field).`r`n2. Search for a game, or browse the list.`r`n3. Choose a disk of the game, then ""Write to disk""."
 $script:I18n['{0} jeu(x), {1} fichier(s)'] = '{0} game(s), {1} file(s)'
 $script:I18n['{0} jeu(x), {1} fichier(s) affiché(s), {2} masqué(s)'] = '{0} game(s), {1} file(s) shown, {2} hidden'
@@ -2722,6 +2722,37 @@ $script:I18n["Écriture soignée d'une disquette double densité : effacements h
 # Get-TrackLenLogText ; 540 : page « Parametres » ; l ancienne infobulle du reglage trackLenFix, 12.14, est remplacee)
 $script:I18n["Image IPF : une piste qui n'a pas la longueur des autres pistes de l'image (piste de longueur standard d'une image à longues pistes, ou l'inverse) est écrite avec la précompensation de sa longueur, d'après les courbes de calibration des deux familles. Dans une écriture pour un lecteur cible avec le facteur par cylindre de la calibration croisée, une piste d'une image standard qui dépasse la longueur des autres pistes de plus que l'écart de longueur entre les deux familles reçoit la même progression, prolongée jusqu'à la plus grande longueur essayée sur le matériel ; dans toute autre écriture, dont celle du lecteur qui écrit pour lui-même, elle reçoit celle de la famille long track."] = 'IPF image: a track that does not have the length of the other tracks of the image (a standard-length track in a long-track image, or the reverse) is written with the precompensation of its length, from the calibration curves of both families. In a write for a target drive with the per-cylinder factor of the cross calibration, a track of a standard image exceeding the length of the other tracks by more than the length gap between both families receives the same progression, extended up to the greatest length tried on the hardware; in any other write, including a drive writing for itself, it receives that of the long track family.'
 $script:I18n["Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3}, ou au-delà pour {5} piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles ({6}) : même progression, arrêtée à la plus grande longueur essayée sur le matériel, dans une écriture pour un lecteur cible seulement ; {4}."] = 'Precompensation adapted to the length of {0} track(s): {1}. These tracks do not have the length of the other tracks of the image ({2}) and receive the precompensation of their length, between that of the {2} family and that of the {3} family, or beyond it for {5} track(s) exceeding the length of the other tracks by more than the length gap between both families ({6}): same progression, stopped at the greatest length tried on the hardware, in a write for a target drive only; {4}.'
+# 12.15 rc2 (etape 1, affichage) : tendance de l onglet Qualite comparee a la meme disquette seulement (190 : Set-AlignSeries,
+# Invoke-AlignAnalysis ; 195 : carte), journal exporte (110 : Export-LogFile), dossier des restaurations (300, 540), arret
+# pendant l effacement (170 : Get-WriteStopEraseText, Stop-WriteCheck), pistes nommees (190, 170), 4e passe de la mesure (276)
+$script:I18n['Mesure : disquette, pistes ou lecteur différents de la mesure précédente ; tendance et meilleure moyenne repartent de cette mesure.'] = 'Measurement: disk, tracks or drive differ from the previous measurement; trend and best average restart from this measurement.'
+$script:I18n['   sans comparaison (autre disquette, autres pistes ou autre lecteur)'] = '   no comparison (other disk, other tracks or other drive)'
+$script:I18n['Sans comparaison (disquette, pistes ou lecteur différents de la mesure précédente)'] = 'No comparison (disk, tracks or drive differ from the previous measurement)'
+$script:I18n["[Lignes retirées du journal affiché et gardées ici : {0} ligne(s) de l'application, commandes gw et erreurs de gw comprises ; la sortie ordinaire de gw (une ligne par piste) n'est pas gardée.]"] = '[Lines removed from the displayed log and kept here: {0} line(s) of the application, gw commands and gw errors included; ordinary gw output (one line per track) is not kept.]'
+$script:I18n['[{0} ligne(s) plus anciennes ne sont plus disponibles (au plus {1} lignes sont gardées).]'] = '[{0} older line(s) are no longer available (at most {1} lines are kept).]'
+$script:I18n["Restauration : dossier des restaurations par défaut de ce poste ({0}) ; le chemin complet n'est plus enregistré dans la configuration partagée."] = 'Restore: default restore folder of this computer ({0}); the full path is no longer saved in the shared configuration.'
+$script:I18n["Dossier où sont enregistrés la lecture de l'original, la relecture de la copie et le rapport de restauration. Vide : dossier « Restaurations » dans les Documents de ce poste. Un autre dossier choisi ici est enregistré tel quel dans la configuration ; le dossier par défaut n'y est pas gardé."] = 'Folder where the read of the original, the read-back of the copy and the restore report are saved. Empty: "Restorations" folder in the Documents of this computer. Another folder chosen here is saved as is in the configuration; the default folder is not kept there.'
+$script:I18n["Écriture arrêtée pendant l'effacement (passe {0} sur {1}) : rien n'a été écrit ; les pistes déjà effacées sont vierges."] = 'Write stopped during erasing (pass {0} of {1}): nothing was written; tracks already erased are blank.'
+$script:I18n["Écriture arrêtée pendant l'effacement : rien n'a été écrit ; les pistes déjà effacées sont vierges."] = 'Write stopped during erasing: nothing was written; tracks already erased are blank.'
+$script:I18n["Écriture arrêtée pendant l'effacement : rien n'a été écrit."] = 'Write stopped during erasing: nothing was written.'
+$script:I18n["Mesure : {0} intervalle(s) hors classe reproductibles d'un tour à l'autre à la même position, sur {1} piste(s) ({3}), non compté(s) : raccord d'écriture d'une longue piste ou protection ; un petit défaut fixe du support (jusqu'à {2} intervalles par tour) y passerait aussi."] = 'Measurement: {0} out-of-class interval(s) repeating at the same position from one revolution to the next, on {1} track(s) ({3}), not counted: write splice of a long track or protection; a small fixed media defect (up to {2} intervals per revolution) would pass too.'
+$script:I18n["Contrôle après écriture : {0} intervalle(s) hors classe reproductibles d'un tour à l'autre à la même position, sur {1} piste(s) ({2}), non compté(s) : raccord d'écriture d'une longue piste ou protection."] = 'Post-write check: {0} out-of-class interval(s) repeating at the same position from one revolution to the next, on {1} track(s) ({2}), not counted: write splice of a long track or protection.'
+$script:I18n["Mesure sur l'image : cette 4e passe est décidée d'après la marge seule ; à la fin de la mesure, le facteur retenu est celui de l'asymétrie quand elle le détermine, sinon celui de la marge, à défaut le facteur mémorisé pour la marque, ou 1."] = 'Measurement on the image: this 4th pass is decided from the margin alone; at the end of the measurement, the factor kept is the one from the asymmetry when it determines it, otherwise the one from the margin, failing that the factor stored for the brand, or 1.'
+# 12.15 rc2 (e1b-textes : D8-i, D8-j, D8-k, D8-n, D8-o, B3b, C4a, C4c)
+$script:I18n['Effacement haute fréquence (double densité) en {0} passes.'] = 'High-frequency erase (double density) in {0} passes.'
+$script:I18n['Effacement haute fréquence (double densité) en 1 passe.'] = 'High-frequency erase (double density) in 1 pass.'
+$script:I18n['environ {0}'] = 'about {0}'
+$script:I18n["gw n'a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération."] = 'gw has shown no output for {0} s (last line received: "{1}"). The command goes on; if nothing moves, click "Stop" then start the operation again.'
+$script:I18n["gw n'a rien affiché depuis {0} s (aucune ligne reçue de cette commande). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération."] = 'gw has shown no output for {0} s (no line received from this command). The command goes on; if nothing moves, click "Stop" then start the operation again.'
+$script:I18n['Lecteur cible de ses écritures : {0}.'] = 'Target drive of its writes: {0}.'
+$script:I18n['Décochée : mesure jugée pour le lecteur {0} lui-même. Prise en compte à la prochaine mesure.'] = 'Unchecked: measurement judged for drive {0} itself. Applies to the next measurement.'
+$script:I18n['Détection : {0} ; disquette {1}'] = 'Detection : {0}; disk {1}'
+$script:I18n["image flux écrite telle quelle, à laquelle gw n'applique pas la précompensation"] = 'flux image written as is, to which gw applies no precompensation'
+$script:I18n["tête {0} : g = {1}, deux fois la pente mesurée sur l'image pour l'autre tête"] = 'head {0}: g = {1}, twice the slope measured on the image for the other head'
+$script:I18n['tête {0} : g = {1}, deux fois la pente gardée pour ce lecteur et cette marque de disquette'] = 'head {0}: g = {1}, twice the slope kept for this drive and disk brand'
+$script:I18n['piste {0} : {1} → {2} ns'] = 'track {0}: {1} → {2} ns'
+$script:I18n['et {0} autre(s) piste(s)'] = 'and {0} other track(s)'
+$script:I18n['Précompensation écrite par piste adaptée : {0}.'] = 'Precompensation written per adapted track: {0}.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -5113,6 +5144,9 @@ $script:QualPauseBar = $false    # 12.8 (lot 5, D20) : barre de boutons dans l e
 $script:PagesBusy = $false       # 12.12 rc12 : commande gw en cours pour la zone des pages (Set-Busy, Update-PagesEnabled)
 $script:AlignBest   = @{}
 $script:AlignPrev   = $null
+$script:AlignDisk   = $null     # 12.15 rc2 (D2) : identite de la premiere mesure de la serie comparable (Set-AlignSeries, 190)
+$script:RsDirMigrated = $false  # 12.15 rc2 (D4) : dossier des restaurations par defaut vide au chargement (Get-RestoreFolderLoaded, 300)
+$script:LastCfgSave = $null     # 12.15 rc2 (D8-g) : fichier et contenu (sans _saved) du dernier enregistrement de la configuration (Save-Config, 120)
 $script:AlignTmp    = $null
 $script:AlignLast   = $null     # derniere mesure : cle 'cyl.tete' -> @{Score;Jitter;Asym;Err;Stab;Cell}
 $script:AlignLastInfo = $null   # 12.11 rc3 (R7) : lecteur, tetes et heure de la derniere mesure (New-AlignLastInfo, 190)
@@ -5128,6 +5162,11 @@ $script:GwLastCode  = 0         # code retour du dernier gw termine (prechauffag
 # tentative en attente (@{ Args ; Soft ; At }) et son delai en ms
 $script:GwLastArgs  = @(); $script:GwLastSoft = $false; $script:GwPortLost = $false; $script:GwPortRetried = $false
 $script:GwPortRetry = $null; $script:GwPortRetryMs = 3000
+# 12.15 rc2 (D8-k) : gw silencieux : aucune ligne de gw depuis GwSilentWarnSec secondes pendant une commande : une ligne de
+# journal (Test-GwSilence, 110), sans arret. GwLastOut : heure de la derniere ligne recue (ou du lancement), GwLastLine :
+# cette ligne, GwSilentWarned : ligne deja ecrite pour ce silence. 90 s : une passe d effacement haute frequence d une
+# disquette entiere dure environ 41 s et gw ecrit une ligne par piste
+$script:GwSilentWarnSec = 90; $script:GwLastOut = $null; $script:GwLastLine = ''; $script:GwSilentWarned = $false
 $script:GwLastIncomplete = $false   # dernier gw termine avec le code 0 mais incomplet (prechauffage)
 $script:GwDriveKey  = $null     # lecteur du gw en cours s il peut faire tourner le moteur (DriveActivity, mise a jour par le
                                 # minuteur a la fin de la commande, seulement si le moteur a tourne)
@@ -5400,7 +5439,7 @@ $script:AlignRefLabel = ''
 # secteur (sources gw 1.23 : AmigaDOS DD, 2 048 cellules de vide apres l index, 4,0 ms, et 3 552 avant, 7,0 ms ; ibm.360
 # et ibm.720, IAM a 2,94 ms et premier IDAM a 5,1 ms, dernier secteur fini 8,5 ms avant l index, 3,0 ms pour ibm.800 ;
 # atarist.720 a 880, sans IAM, premier sync a 2,8 ms au moins, dernier secteur fini 3,1 ms au moins avant l index ; IPF
-# Speedball 2 : premier sync a 4,7 ms). Relue par un autre lecteur, elle se decale de la position de son capteur d index
+# d un jeu du commerce : premier sync a 4,7 ms). Relue par un autre lecteur, elle se decale de la position de son capteur d index
 # (TEAC : 0,2 a 0,64 ms apres l index ; Sony qui a ecrit : jusqu a 28 us apres, 6 us avant ; essais du 27/10/2026). 1,0 ms
 # de part et d autre couvre ce decalage et reste a 1,8 ms au moins des secteurs (1,1 ms avec le decalage du TEAC). Hors
 # de cette hypothese (verification du 27/10/2026) : les formats gw a petit gap apres l index (coco.* et dragon.*, synchro
@@ -6701,22 +6740,37 @@ function Get-LogColor([string]$line) {
     return $script:LogColors.std
 }
 
+function Test-LogKeepRaw([string]$line) {
+    # 12.15 rc2 (D3) : ligne de gw ($raw d Append-Log) gardee pour l export d un journal tronque : commande (« >>> gw ») et
+    # erreurs de gw 1.23 vues dans ses journaux (liste tiree des journaux, pas d une liste officielle de gw) ; la sortie
+    # ordinaire (une ligne par piste) ne l est pas. Une ligne qui porte « Error » ailleurs (nom de fichier) est gardee aussi
+    if (-not $line) { return $false }
+    if ($line.StartsWith('>>> gw', [System.StringComparison]::Ordinal)) { return $true }
+    return ($line -cmatch 'Command Failed|FATAL|Failed to verify|Verify Failure|Retry #|Error')
+}
+
 function Append-Log([string]$text, [bool]$raw = $false) {
     # 12.12 : lignes de l application gardees a part pour l export ($script:LogKept, 540 : @{ P ; L }, les LogKeptMax
     # dernieres ; P : position du debut de la ligne dans le journal entier, $script:LogPos, comptee comme les caracteres
-    # retires de Limit-LogText). $raw : sortie de gw et lignes « >>> » et « <<< » de ses commandes (Start-Gw,
-    # Read-GwOutput, fin d une commande), de loin les plus nombreuses, non gardees. Une ligne gardee dont la position est
-    # sous $script:LogCut.N a ete retiree de l affichage : Export-LogFile la reecrit en tete du fichier. Journal vide
-    # (« Vider », demarrage) : tout repart de zero. Sans $script:LogKept (tests qui ne chargent pas 540) : rien n est garde
+    # retires de Limit-LogText). $raw : sortie de gw (Read-GwOutput) et ligne « >>> » de ses commandes (Start-Gw) ; 12.15 rc2
+    # (D3) : seules la ligne « >>> gw » et les erreurs de gw en sont gardees (Test-LogKeepRaw), les lignes « <<< » de fin de
+    # commande le sont toutes (ecrites sans $raw). Une ligne gardee dont la position est sous $script:LogCut.N a ete retiree
+    # de l affichage : Export-LogFile la reecrit en tete du fichier. Au-dela de LogKeptMax lignes gardees, les plus
+    # anciennes sont oubliees : leur position reste dans $script:LogKeptLost (540), pour que l export dise combien manquent.
+    # Journal vide (« Vider », demarrage) : tout repart de zero. Sans $script:LogKept (tests qui ne chargent pas 540) : rien
+    # n est garde
     $kp = $script:LogKept
-    if ($null -ne $kp -and $txtLog.TextLength -eq 0) { $kp.Clear(); $script:LogPos = [long]0; if ($script:LogCut) { $script:LogCut.N = 0; $script:LogCut.Mark = '' } }
+    if ($null -ne $kp -and $txtLog.TextLength -eq 0) { $kp.Clear(); if ($null -ne $script:LogKeptLost) { $script:LogKeptLost.Clear() }; $script:LogPos = [long]0; if ($script:LogCut) { $script:LogCut.N = 0; $script:LogCut.Mark = '' } }
     foreach ($line in ($text -split "`r?`n")) {
         $c = Get-LogColor $line
         if ($null -ne $kp) {
-            if (-not $raw -and $line) {
+            if ($line -and (-not $raw -or (Test-LogKeepRaw $line))) {
                 $kp.Add(@{ P = [long]$script:LogPos; L = $line })
                 $over = $kp.Count - [int]$script:LogKeptMax
-                if ($over -gt 0) { $kp.RemoveRange(0, $over) }
+                if ($over -gt 0) {
+                    if ($null -ne $script:LogKeptLost) { for ($i = 0; $i -lt $over; $i++) { $script:LogKeptLost.Add([long]$kp[$i].P) } }
+                    $kp.RemoveRange(0, $over)
+                }
             }
             $script:LogPos = [long]$script:LogPos + $line.Length + 1
         }
@@ -6913,7 +6967,7 @@ function Test-GwPortRetry([int]$code) {
         return $false
     }
     $el = if ($script:GwStart -is [datetime]) { [math]::Round(((Get-Date) - $script:GwStart).TotalSeconds, 1) } else { 0 }
-    Append-Log ((T "<<< Terminé (code retour : {0}, {1} s, {2} ligne(s) reçues)") -f "$code", "$el", "$($script:GwLines)") $true
+    Append-Log ((T "<<< Terminé (code retour : {0}, {1} s, {2} ligne(s) reçues)") -f "$code", "$el", "$($script:GwLines)")   # 12.15 rc2 (D3) : gardee, comme a la fin ordinaire (600)
     Append-Log ((T "gw n'a pas pu ouvrir le port du Greaseweazle (carte déconnectée ou réinitialisée ?) : rien n'a été lu ni écrit. Nouvelle tentative de la même commande dans {0} s.") -f "$([math]::Round([double]$script:GwPortRetryMs / 1000, 0))")
     # Suivi de la commande defait comme a une fin ordinaire, sans activite du lecteur (moteur arrete) ; commande decomptee
     # du plan de l etape, que Start-Progress recompte a la relance ; corrections de relecture : de meme du compte des
@@ -7071,6 +7125,7 @@ function Start-Gw([string[]]$gwArgs, [switch]$Soft) {
     $argLine = $gwArgs -join ' '
     if (-not $script:Detect) { Append-Log ">>> gw $argLine" $true }
     $script:GwStart = Get-Date; $script:GwLines = 0
+    $script:GwLastOut = $script:GwStart; $script:GwLastLine = ''; $script:GwSilentWarned = $false   # 12.15 rc2 (D8-k)
 
     # gw.exe est appele directement (aucun cmd.exe intermediaire) ; sa sortie est redirigee
     # dans le processus et lue par des gestionnaires d'evenements qui remplissent une file
@@ -7158,6 +7213,23 @@ function Drain-GwReader($reader, [ref]$task) {
     }
 }
 
+function Test-GwSilence([datetime]$now) {
+    # 12.15 rc2 (D8-k) : commande gw en cours sans aucune ligne depuis GwSilentWarnSec secondes (depuis son lancement ou sa
+    # derniere ligne, GwLastOut, Read-GwOutput) : une ligne de journal, une seule par silence (une nouvelle ligne de gw
+    # rearme) ; aucun arret, une commande peut rester longtemps sur une piste difficile. Appelee par le minuteur (600)
+    # tant que gw tourne. Rend vrai quand la ligne est ecrite
+    if (-not $script:GwProc -or $script:GwSilentWarned -or $script:GwLastOut -isnot [datetime] -or $script:Detect) { return $false }
+    $s = ($now - $script:GwLastOut).TotalSeconds
+    if ($s -lt [double]$script:GwSilentWarnSec) { return $false }
+    $script:GwSilentWarned = $true
+    $sec = "$([int][math]::Floor($s))"
+    $ll = [string]$script:GwLastLine
+    if ($ll.Length -gt 120) { $ll = $ll.Substring(0, 117) + '...' }
+    if ($ll) { Append-Log ((T "gw n'a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération.") -f $sec, $ll) }
+    else { Append-Log ((T "gw n'a rien affiché depuis {0} s (aucune ligne reçue de cette commande). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération.") -f $sec) }
+    return $true
+}
+
 function Read-GwOutput([bool]$flush) {
     if (-not $script:OutQueue) { return }
     if ($flush) {
@@ -7184,6 +7256,7 @@ function Read-GwOutput([bool]$flush) {
     }
     if ($lines.Count -eq 0) { return }
     $script:GwLines += $lines.Count
+    $script:GwLastOut = Get-Date; $script:GwLastLine = [string]$lines[-1]; $script:GwSilentWarned = $false   # 12.15 rc2 (D8-k)
     # 12.11 rc3 (R5) : port du Greaseweazle introuvable a l ouverture (carte deconnectee ou reinitialisee cote USB), lu par
     # Test-GwPortRetry a la fin de la commande
     if (@($lines | Where-Object { $_ -match 'could not open port' }).Count -gt 0) { $script:GwPortLost = $true }
@@ -7290,10 +7363,20 @@ function Export-LogFile([string]$path) {
     # l application retirees de l affichage ($script:LogKept, Append-Log : position sous $script:LogCut.N), entre deux
     # lignes entre crochets ; resultats et raisons d une longue seance y restent lisibles, sans le trafic de gw. Journal
     # non tronque, ou aucune ligne gardee retiree : fichier comme avant
-    $gone = @()
-    if ($null -ne $script:LogKept -and $script:LogCut -and [long]$script:LogCut.N -gt 0) { $gone = @($script:LogKept | Where-Object { [long]$_.P -lt [long]$script:LogCut.N } | ForEach-Object { [string]$_.L }) }
+    # 12.15 rc2 (D3) : commandes gw et erreurs de gw gardees aussi (Test-LogKeepRaw) ; lignes gardees puis oubliees (au-dela
+    # de LogKeptMax, $script:LogKeptLost) et retirees de l affichage : comptees dans une seconde ligne
+    $gone = @(); $lost = 0
+    if ($null -ne $script:LogKept -and $script:LogCut -and [long]$script:LogCut.N -gt 0) {
+        $gone = @($script:LogKept | Where-Object { [long]$_.P -lt [long]$script:LogCut.N } | ForEach-Object { [string]$_.L })
+        if ($null -ne $script:LogKeptLost) { $lost = @($script:LogKeptLost | Where-Object { [long]$_ -lt [long]$script:LogCut.N }).Count }
+    }
     $mid = ''
-    if ($gone.Count -gt 0) { $mid = ((T "[Lignes de l'application retirées du journal affiché, sans les commandes ni la sortie de gw : {0} ligne(s).]") -f "$($gone.Count)") + "`n" + ($gone -join "`n") + "`n" + (T '[Fin des lignes retirées. Suite : journal affiché.]') + "`n" }
+    if ($gone.Count -gt 0 -or $lost -gt 0) {
+        $mid = ((T "[Lignes retirées du journal affiché et gardées ici : {0} ligne(s) de l'application, commandes gw et erreurs de gw comprises ; la sortie ordinaire de gw (une ligne par piste) n'est pas gardée.]") -f (Format-UiNum ([double]$gone.Count) '#,0')) + "`n"
+        if ($lost -gt 0) { $mid += ((T "[{0} ligne(s) plus anciennes ne sont plus disponibles (au plus {1} lignes sont gardées).]") -f (Format-UiNum ([double]$lost) '#,0'), (Format-UiNum ([double]$script:LogKeptMax) '#,0')) + "`n" }
+        if ($gone.Count -gt 0) { $mid += ($gone -join "`n") + "`n" }
+        $mid += (T '[Fin des lignes retirées. Suite : journal affiché.]') + "`n"
+    }
     (((Get-LogExportHeader) -join "`n") + "`n" + $mid + $txtLog.Text) | Set-Content -LiteralPath $path -Encoding UTF8
 }
 
@@ -8752,12 +8835,17 @@ function Get-DriveRows {
     return ,@($rows)
 }
 
-function Get-DriveConnGroupText([string]$conn) {
+function Get-DriveConnGroupText([string]$conn, [int]$maxW = 0, $font = $null) {
     # 12.11 rc4 (R1) : en-tete d une connexion dans la liste : « Connexion A · nappe PC avec twist · 2 lecteurs nommes »
+    # 12.15 rc2 (D8-o) : $maxW > 0 (liste de la page « Lecteurs » plus etroite que sa largeur voulue) : en-tete plus large
+    # que $maxW dans $font rendu sans la nappe (« Connexion A · 2 lecteurs nommes ») au lieu d etre coupe au bord droit ;
+    # la nappe reste dite dans la fiche du lecteur (« Connexion A (nappe PC avec twist) », Get-DriveDetailTexts)
     if (-not $conn) { return (T 'Connexion à préciser') }
     $n = @(Get-ConnDrives $conn | Where-Object { -not (Test-DriveConnCode ([string]$_)) }).Count
     $nt = if ($n -eq 0) { (T 'aucun lecteur nommé') } elseif ($n -eq 1) { (T '1 lecteur nommé') } else { (T '{0} lecteurs nommés') -f "$n" }
-    return ((T 'Connexion {0}') -f $conn) + '  ·  ' + (Get-DriveCableText $conn) + '  ·  ' + $nt
+    $full = ((T 'Connexion {0}') -f $conn) + '  ·  ' + (Get-DriveCableText $conn) + '  ·  ' + $nt
+    if ($maxW -gt 0 -and $font -and [System.Windows.Forms.TextRenderer]::MeasureText($full, $font).Width -gt $maxW) { return (((T 'Connexion {0}') -f $conn) + '  ·  ' + $nt) }
+    return $full
 }
 
 function Get-DriveCurveRows([string]$drive) {
@@ -8799,9 +8887,11 @@ function Get-DriveCurveGroupText($row, [string]$drive, [bool]$named) {
     return ((T 'Écrites et relues sur la connexion {0}, sans nom de lecteur') -f $drive)
 }
 
-function Get-DriveDetailTexts($row) {
+function Get-DriveDetailTexts($row, [switch]$OnPage) {
     # 12.11 rc4 (R1) : textes du volet droit de la fenetre « Lecteurs » pour une ligne (Get-DriveRows) : @{ Title ; Sub ;
     # Info (sous la liste des courbes) ; Help (ce que deviennent les donnees a chaque geste) }
+    # 12.15 rc2 (D8-n) : OnPage, fiche de la page « Lecteurs » (149) : lecteur cible sans « (regle dans la page
+    # « Lecteurs ») », dit sur cette page meme ; la fenetre « Lecteurs » garde la parenthese
     $o = @{ Title = [string]$row.Text; Sub = ''; Info = ''; Help = '' }
     $dt = $row.Data
     $c = [string]$row.Conn
@@ -8812,7 +8902,7 @@ function Get-DriveDetailTexts($row) {
     if ($row.Kind -eq 'rec') {
         $tg = [string]$dt['Target']
         # 12.14 : choix du lecteur qui lira dans la page « Lecteurs » (12.12), plus seulement dans l onglet Ecriture
-        $l += $(if ($tg) { (T 'Lecteur cible de ses écritures : {0} (réglé dans la page « Lecteurs »).') -f (Get-DriveLabel $tg) } else { (T 'Lecteur cible de ses écritures : aucun.') })
+        $l += $(if (-not $tg) { (T 'Lecteur cible de ses écritures : aucun.') } elseif ($OnPage) { (T 'Lecteur cible de ses écritures : {0}.') -f (Get-DriveLabel $tg) } else { (T 'Lecteur cible de ses écritures : {0} (réglé dans la page « Lecteurs »).') -f (Get-DriveLabel $tg) })
         $o.Help = (T "Renommer : tout ce qui est affiché ici suit le lecteur sous son nouveau nom.`nChanger de connexion : rien n'est modifié, le lecteur garde ses calibrations.`nSupprimer : le lecteur et tout ce qui est affiché ici sont retirés, après une copie de la configuration.")
     } else {
         if ((@($dt['Keys']).Count + @($dt['Cross']).Count) -gt 0) { $l += (T "Ces calibrations ont été faites en choisissant « {0} » dans la page « Lecteurs » : l'application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est le lecteur choisi. Si elles viennent d'un de vos lecteurs, « Donner un nom… » les range sous son nom.") -f $c }
@@ -9269,7 +9359,7 @@ function Update-DrivesDialog($s, [string]$keep = '') {
         $groups = @{}
         foreach ($r in $rows) {
             $gk = [string]$r.Conn
-            if (-not $groups.ContainsKey($gk)) { $g = New-Object System.Windows.Forms.ListViewGroup(('g' + $gk), (Get-DriveConnGroupText $gk)); [void]$s.Lv.Groups.Add($g); $groups[$gk] = $g }
+            if (-not $groups.ContainsKey($gk)) { $g = New-Object System.Windows.Forms.ListViewGroup(('g' + $gk), (Get-DriveConnGroupText $gk ([int]$s.GroupMaxW) $s.Lv.Font)); [void]$s.Lv.Groups.Add($g); $groups[$gk] = $g }
             $it = New-Object System.Windows.Forms.ListViewItem([string]$r.Text)
             [void]$it.SubItems.Add([string]$r.Cal)
             $it.Group = $groups[$gk]
@@ -9296,7 +9386,7 @@ function Set-DrivesDialogDetail($s) {
     # calibrations... », actif s il a des donnees), courbes (Get-DriveCurveRows, groupees), autres donnees, aide
     $r = Get-DrivesDialogRow $s
     if (-not $r) { return }
-    $tx = Get-DriveDetailTexts $r
+    $tx = Get-DriveDetailTexts $r -OnPage:([object]::ReferenceEquals($s, $script:DrvPage))     # 12.15 rc2 (D8-n)
     $s.Title.Text = [string]$tx.Title; $s.Sub.Text = [string]$tx.Sub; $s.Info.Text = [string]$tx.Info; $s.Help.Text = [string]$tx.Help
     $s.InfoBase = [string]$tx.Info                        # 12.11 rc8 (R17) : texte de base, complete par Update-DrivesDialogRecal
     $named = ($r.Kind -eq 'rec')
@@ -10347,12 +10437,22 @@ function Save-Config {
     if ($lwCfg.Count -gt 0) { $cfg.write['lastTargetWrite2'] = $lwCfg }
     Export-Settings $cfg
     if ($script:OpOverride) { Set-OpOverrideConfig $cfg }
+    # 12.15 rc2 (D8-g) : enregistrement seulement quand le contenu change (environ 90 ecritures par seance sur le partage
+    # reseau, la plupart identiques) : contenu compare sans _saved (date de l enregistrement, differente a chaque appel) a
+    # celui du dernier enregistrement de ce fichier ($script:LastCfgSave) ; identique et fichier present : rien n est ecrit
+    $cfg.Remove('_saved')
+    $cmpJson = $cfg | ConvertTo-Json -Depth 8
+    $cfPath = [string]$script:ConfigFile
+    if ($script:LastCfgSave -and [string]$script:LastCfgSave.Path -ceq $cfPath -and [string]$script:LastCfgSave.Json -ceq $cmpJson -and (Test-Path -LiteralPath $cfPath)) { return $true }
+    $cfg.Insert(1, '_saved', (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
     try {
         $cfg | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $script:ConfigFile -Encoding UTF8
+        $script:LastCfgSave = @{ Path = $cfPath; Json = $cmpJson }
         if ($drCfg) { [void](Save-DriveRescue $drCfg) }   # 12.11 : copie de secours du registre, si son contenu a change
         if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T 'enregistrement de la configuration') $swCfg.ElapsedMilliseconds }
         return $true
     } catch {
+        $script:LastCfgSave = $null                       # 12.15 rc2 (D8-g) : l appel suivant reessaie
         Append-Log ((T "ERREUR sauvegarde configuration : {0}") -f "$($_.Exception.Message)")
         return $false
     }
@@ -10379,6 +10479,7 @@ function Set-Combo($ctrl, $value) {
 }
 
 function Load-Config {
+    $script:LastCfgSave = $null    # 12.15 rc2 (D8-g) : le prochain Save-Config ecrit
     if (-not (Test-Path -LiteralPath $script:ConfigFile)) { return $false }
     try {
         $cfg = Get-Content -LiteralPath $script:ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -10691,7 +10792,7 @@ function Load-Config {
     # 12.8 (D10, D13) : restore.source et restore.target ignores (un seul lecteur) ; restore.format (12.7) non relu, son
     # defaut amiga.amigados n etant pas un choix : restore.formatChoice, lu par Import-Settings, auto par defaut
     $rs = Get-Cfg $cfg 'restore' $null
-    $txtRsDir.Text = [string](Get-Cfg $rs 'folder' '')
+    $txtRsDir.Text = Get-RestoreFolderLoaded ([string](Get-Cfg $rs 'folder' ''))   # 12.15 rc2 (D4) : dossier par defaut enregistre en chemin complet par une version precedente : vide
 
     return $true
 }
@@ -12764,7 +12865,7 @@ function Get-LibSetMissing($r) {
                 if ($i2.SetKey -ne $r.Info.SetKey) { continue }
                 if ($i2.DiskNo -gt 0) { $list.Add(@{ DiskNo = $i2.DiskNo; DiskTot = $i2.DiskTot; Letter = $i2.DiskLetter }); continue }
                 # FIX4B (revue du lot 4, C2) : fichier du meme jeu sans numero de disquette dans le nom (publication SPS :
-                # « SuperCars.ipf », « BodyBlows_BootDisk.ipf ») : numero lu dans le bloc INFO d un IPF ; sinon, ou bloc
+                # « VolDeNuit.ipf », « JardinSecret_BootDisk.ipf ») : numero lu dans le bloc INFO d un IPF ; sinon, ou bloc
                 # illisible, aucun manque signale (la disquette « manquante » est peut-etre celle-la)
                 $dn = 0
                 if ($i2.Ext -eq '.ipf') {
@@ -13630,8 +13731,8 @@ function Read-LibNameParts([string]$s, $rx) {
 }
 
 function Find-LibDiskInLead([string]$lead, $rx) {
-    # Repli hors convention : numero de disquette en fin de nom (« Jeu - Disk1 », « jeu_d2 », « WizNLiz_Disk1 »,
-    # « Jinks_Disk1of2 », « ChampionshipManager93_AmigaDisk1 »). Renvoie le titre sans la disquette, le numero et le total
+    # Repli hors convention : numero de disquette en fin de nom (« Jeu - Disk1 », « jeu_d2 », « ZipNZap_Disk1 »,
+    # « Escadrille_Disk1of2 », « LigueManager93_AmigaDisk1 »). Renvoie le titre sans la disquette, le numero et le total
     foreach ($r in @($rx.DiskFb, $rx.DiskCamel, $rx.DiskD)) {
         $m = $r.Match($lead)
         if (-not $m.Success) { continue }
@@ -13664,7 +13765,7 @@ function Get-LibNameInfo([string]$name, [string]$dirName = '') {
     $fp = Read-LibNameParts $base $rx
     $parts = $fp; $src = 'file'; $fbDisk = $null
     if ($fp.Toks.Count -eq 0) { $fbDisk = Find-LibDiskInLead $fp.Lead $rx }
-    # IPF des publications SPS : « WizNLiz_Disk1.ipf » dans « Wiz 'n' Liz (1993)(Psygnosis)[0749] » ; le dossier n est pris
+    # IPF des publications SPS : « ZipNZap_Disk1.ipf » dans « Zip 'n' Zap (1993)(Editeur Fictif)[0749] » ; le dossier n est pris
     # que si son titre est celui du fichier (formes compactes egales, ou l une debut de l autre sur 4 caracteres au moins,
     # ou titre du fichier de 8 caracteres au moins contenu dans celui du dossier ; & lu « and ») ; numero final « _1 » admis
     if ($dirName -and $fp.Toks.Count -eq 0 -and $dirName.IndexOf('(') -ge 0) {
@@ -13828,10 +13929,10 @@ function Get-LibWordRx([string]$word, [bool]$inDirs) {
     # inverse apres le mot). Mot sans lettre ni chiffre : $null.
     # FIX4C (relecture finale du lot 4) : elle filtre le sur-ensemble de l index (FastIndex.Search, et Start-LibSearch en
     # repli : mot tel qu il est saisi, sous-chaine du chemin, casse ignoree). La ponctuation omise n est donc pas toleree
-    # dans les faits : « kings » ne trouve pas « King's », « king's » ne trouve pas « KingsQuest » ; « king quest » trouve
+    # dans les faits : « toms » ne trouve pas « Tom's », « tom's » ne trouve pas « TomsQuest » ; « tom quest » trouve
     # les deux. Recherche sans ponctuation : FastIndex a modifier (12.9, avec une validation de securite, D19)
     # FIX4B (revue du lot 4, C5) : la forme compacte n a plus d accents ; le mot tel qu il est saisi est donc aussi accepte
-    # (« Opération » trouve « Opération Stealth », comme en 12.7 : l index cherche le mot brut)
+    # (« Opération » trouve « Opération Corail », comme en 12.7 : l index cherche le mot brut)
     $c = Get-LibCompact $word
     if (-not $c) { return $null }
     $sep = if ($inDirs) { '[^\p{L}\p{N}]*' } else { '[^\p{L}\p{N}\\]*' }
@@ -14905,7 +15006,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
     $tl = $null
     try { $tl = Get-TrackLenWrite ([string]$txtWFile.Text) ([string]$cmbWFmt.Text) ([bool]$slow) $userTs $heads $pc0 $pc1 $tw $tgtDrive $wf $xp $ie }
     catch { $tl = $null; Append-Log ((T 'Précompensation selon la longueur des pistes non appliquée : {0}') -f "$($_.Exception.Message)") }
-    if ($tl) { $pc0 = $tl.P0; $pc1 = $tl.P1; if ($tl.Line) { Append-Log $tl.Line } }
+    if ($tl) { $pc0 = $tl.P0; $pc1 = $tl.P1; if ($tl.Line) { Append-Log $tl.Line }; if ($tl.Values) { Append-Log $tl.Values } }   # 12.15 rc2 (C4c) : Values, valeur par piste
     # 12.8 (FIX1C, constat 3, G1) : controle impose aussi quand un profil ecrit est la courbe adaptee d une calibration
     # rapide (bouton Calibrer au test rapide, puis ECRIRE sans nouvelle mesure), meme case decochee. 12.11 (L10) : controle
     # decide par Get-WriteCheckPlan (Post, ByCurve, Blocker), dont la ligne « Ce qui va se passer » tire aussi son segment.
@@ -15020,7 +15121,8 @@ function Start-ImageWrite([switch]$NoWarmup) {
             # lue par Find-WriteZones, 170)
             $gp = @{}; foreach ($ph in 0, 1) { $gp[$ph] = Get-AsymExpGain $(if ($null -ne $wf.SRel[$ph]) { 2 * [double]$wf.SRel[$ph] } else { [double]::NaN }) }
             $script:Rep.AsymGain = Get-WriteHeadSpecs $userTs $gp[0] $gp[1]
-            Append-Log (Get-AsymGainText $script:Rep.AsymGain $(Get-WriteHeadSpecs $userTs ($null -ne $wf.SRel[0]) ($null -ne $wf.SRel[1])))
+            # 12.15 rc2 (C4a) : origine de la pente de chaque tete (Get-AsymGainSrc, 170), et non plus « mesuree ou non »
+            Append-Log (Get-AsymGainText $script:Rep.AsymGain $(Get-WriteHeadSpecs $userTs (Get-AsymGainSrc $wf 0) (Get-AsymGainSrc $wf 1)))
             $script:Rep.ZoneFix = [bool](Get-WriteZonePlan $true $cp ([int]$numWRepair.Value)).On
             # Relecture rc7 : borne de la courbe decalee sur une zone (Get-WriteZoneSpec, 170) : celle de la courbe ecrite
             # ($wf.Hard, borne de precompensation en place, Get-TargetTransferPlan)
@@ -15103,7 +15205,7 @@ function Test-CalibCurrent([string]$fam, [bool]$heads) {
     return ((Get-CalibState $fam $heads) -eq 'ok')
 }
 
-function Set-WritePreset([string]$mode, [string]$path, [string]$source = '', [switch]$Quiet) {
+function Set-WritePreset([string]$mode, [string]$path, [string]$source = '', [switch]$Quiet, [switch]$NoSummary) {
     # Parametres d une ecriture rapide ou lente : image entiere, profil Auto, effacement avant l ecriture (case « Effacer
     # avant d ecrire » ; 12.8.2 : haute frequence en double densite, pre-effacement en haute densite), effacement des
     # pistes vides, verification gw, 10 essais, precomp transmise. Rapide : une commande pour les deux tetes, sans controle complet.
@@ -15118,6 +15220,10 @@ function Set-WritePreset([string]$mode, [string]$path, [string]$source = '', [sw
     # autres images : (auto), gw deduit le format.
     # 12.12 rc9 : Quiet, carte choisie dans la page « Ecrire » (Set-WrMode, 147) : memes reglages, sans ligne de journal
     # (le lancement les rejoue avec elles)
+    # 12.15 rc2 (B3a) : NoSummary, restauration (Start-RestoreWrite, 300) : sans la ligne de resume de l ecriture lente,
+    # dont les 3 passes de reecriture et les 10 essais ne sont pas ceux de la restauration (RestoreRules, 580 : ses valeurs
+    # sont dites par la ligne du plan de la restauration) ; les autres lignes restent. (D8-i) : resume de l ecriture lente
+    # suivi du nombre de passes de l effacement haute frequence (Get-WriteErasePasses, 150)
     if (-not $source) { $source = $path }
     $same = ($txtWFile.Text -eq $path -and $script:PresetSource -eq $source)
     $txtWFile.Text = $path; $script:PresetSource = $source
@@ -15144,7 +15250,11 @@ function Set-WritePreset([string]$mode, [string]$path, [string]$source = '', [sw
     $chkWSlow.Checked = ($mode -eq 'slow')
     if ($mode -eq 'slow') {
         $chkWPostCheck.Checked = $true; $numWRepair.Value = 3
-        if (-not $Quiet) { Append-Log (T "Écriture lente : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, tête 0 puis tête 1, contrôle de toutes les pistes, 3 passes de réécriture ; vérification du contenu par l'application quand elle s'applique, sinon vérification gw, 10 essais.") }
+        if (-not $Quiet -and -not $NoSummary) {
+            $np = [int](Get-WriteErasePasses $true)
+            $et = if ($np -gt 1) { (T 'Effacement haute fréquence (double densité) en {0} passes.') -f "$np" } else { (T 'Effacement haute fréquence (double densité) en 1 passe.') }
+            Append-Log ((T "Écriture lente : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, tête 0 puis tête 1, contrôle de toutes les pistes, 3 passes de réécriture ; vérification du contenu par l'application quand elle s'applique, sinon vérification gw, 10 essais.") + ' ' + $et)
+        }
     } else {
         $chkWPostCheck.Checked = $false
         if (-not $Quiet) { Append-Log (T "Écriture rapide : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, vérification gw, 10 essais, les deux têtes ensemble, sans contrôle complet des pistes.") }
@@ -15767,7 +15877,10 @@ function Get-WriteFactorPlan([string]$img, [string]$fmt, [bool]$slow, $next = $n
     $fMax = [double]$script:ContentFMax
     $r = @{ Apply = $false; Why = ''; F0 = 1.0; F1 = 1.0; FMean = 1.0; K = @{ 0 = 1.0; 1 = 1.0 }; Src = @{ 0 = 'defaut'; 1 = 'defaut' }
             Hard = $hard; Fam = ''; Line = ''; Lines = @(); Target = ''; Curves = @(); Own = @(); SrcText = @{}; Hint = ''; SRel = @{ 0 = $null; 1 = $null }; Next = ''
-            By = @{ 0 = ''; 1 = '' } }
+            By = @{ 0 = ''; 1 = '' }; SRelBy = @{ 0 = ''; 1 = '' } }
+    # 12.15 rc2 (C4a) : SRelBy, par tete, origine de SRel : 'image' (mesure de cette disquette sur l image), 'tete' (pente
+    # de l autre tete de cette mesure), 'lecteur' (pente gardee pour ce lecteur et cette marque, Get-DriveK) ; '' sans
+    # pente. Ligne de journal du gain de l asymetrie attendue (Get-AsymGainText, 170)
     # 12.13 rc6 : By, par tete, methode du facteur mesure sur cette disquette par la mesure qui precede ($next.By, 276) :
     # 'asym', 'marge' (facteur d origine 'mesure' seulement), '' sinon (autre tete, marque, defaut, mesure sans By).
     # Correction d une tete entiere au controle d une ecriture pour un lecteur cible (Get-TargetZoneAdvice, Rep.HeadBy)
@@ -15801,7 +15914,9 @@ function Get-WriteFactorPlan([string]$img, [string]$fmt, [bool]$slow, $next = $n
     else {
         $kind = Get-WriteLevelKind $img $fmt
         if ($kind -ne 'dd') {
-            $r.Why = if ($kind -eq 'hd' -or (Get-HighDensityReason $img $fmt)) { (T 'image haute densité') } else { (T 'image non calibrable en double densité') }
+            # 12.15 rc2 (B3b) : image flux ecrite sans --format (copie de flux de la restauration, SCP de l onglet Ecriture) :
+            # raison propre, au lieu de « image non calibrable en double densite »
+            $r.Why = if (Test-RawFluxWrite $img $fmt) { (T "image flux écrite telle quelle, à laquelle gw n'applique pas la précompensation") } elseif ($kind -eq 'hd' -or (Get-HighDensityReason $img $fmt)) { (T 'image haute densité') } else { (T 'image non calibrable en double densité') }
         } else {
             # Courbes que le mode Auto ecrit (Set-PrecompFields : par tete a jour en ecriture lente, sinon commune) ; tableau
             # protege par Get-FamilyCurves (pas de @() autour de l appel)
@@ -15853,10 +15968,11 @@ function Get-WriteFactorPlan([string]$img, [string]$fmt, [bool]$slow, $next = $n
         # peut etre gardee sans le determiner : disquette a faible reponse, Test-ContentAsymGainSlope, 274) ; sinon, facteur
         # repris de l autre tete de la meme disquette : pente de cette autre tete (meme disquette, meme reponse a peu
         # pres) ; facteur de la marque : pente memorisee de la marque, comme avant ; sinon gain de repli
-        if ($useNext -and $next.SRel) { $sr = $next.SRel[$h]; if ($null -eq $sr) { $sr = $next.SRel["$h"] } }
-        if ($null -eq $sr -and $src -eq 'tete' -and $useNext -and $next.SRel) { $sr = $next.SRel[1 - $h]; if ($null -eq $sr) { $sr = $next.SRel["$(1 - $h)"] } }
-        if ($null -eq $sr -and $src -eq 'lecteur') { $sr = (Get-DriveK $drive $fam $h $brand).SRel }
-        if ($null -ne $sr -and -not [double]::IsNaN([double]$sr) -and -not [double]::IsInfinity([double]$sr) -and [double]$sr -gt 0) { $r.SRel[$h] = [double]$sr }
+        $sb = ''
+        if ($useNext -and $next.SRel) { $sr = $next.SRel[$h]; if ($null -eq $sr) { $sr = $next.SRel["$h"] }; if ($null -ne $sr) { $sb = 'image' } }
+        if ($null -eq $sr -and $src -eq 'tete' -and $useNext -and $next.SRel) { $sr = $next.SRel[1 - $h]; if ($null -eq $sr) { $sr = $next.SRel["$(1 - $h)"] }; if ($null -ne $sr) { $sb = 'tete' } }
+        if ($null -eq $sr -and $src -eq 'lecteur') { $sr = (Get-DriveK $drive $fam $h $brand).SRel; if ($null -ne $sr) { $sb = 'lecteur' } }
+        if ($null -ne $sr -and -not [double]::IsNaN([double]$sr) -and -not [double]::IsInfinity([double]$sr) -and [double]$sr -gt 0) { $r.SRel[$h] = [double]$sr; $r.SRelBy[$h] = $sb }
         $lim = Limit-WriteFactor $k $fMax
         if ($lim.Clamped) { $lines += (T 'Facteur de la tête {0} ramené de {1} à {2} (il va de 0 à {3}).') -f "$h", (Format-UiNum $k '0.00'), (Format-UiNum ([double]$lim.F) '0.00'), (Format-UiNum $fMax '0.0#') }
         $r.K[$h] = $k; $r.Src[$h] = $src
@@ -16754,6 +16870,7 @@ function Get-TrackLenLogText($plan, [bool]$slow, [string]$src, [string]$tgt) {
     # quand les deux tetes d un cylindre n ont pas la meme longueur. 12.15 : pistes dont la loi est prolongee au-dela de
     # la famille long track (Ext, Get-TrackLenPlan : ecriture pour un lecteur cible seulement) : variante de la phrase qui
     # les nomme ; sans elles, phrase de la 12.14
+    # 12.15 rc2 (C4c) : valeur de chaque piste adaptee dans une ligne a part (Get-TrackLenValuesText)
     if (-not $plan -or @($plan.Concerned).Count -eq 0) { return '' }
     $fF = Get-CalibFamilyName ([string]$plan.Fam); $fG = Get-CalibFamilyName ([string]$plan.Other)
     $nC = @($plan.Concerned).Count
@@ -16780,6 +16897,24 @@ function Get-TrackLenLogText($plan, [bool]$slow, [string]$src, [string]$tgt) {
     }
     if ($lf) { $line += ' ' + $lf }
     return $line
+}
+
+function Get-TrackLenValuesText($plan) {
+    # 12.15 rc2 (C4c) : ligne de journal qui suit celle de l adaptation (Get-TrackLenLogText) : precompensation avant et
+    # apres l adaptation de chaque piste adaptee (Mix, dans l ordre ; Tracks : Old, New, au cylindre de la piste), 8
+    # pistes au plus, puis le nombre des autres. Avant, seule la valeur au premier cylindre de chaque tete etait dite :
+    # celle d une piste longue ne se lisait que dans la commande gw. '' sans adaptation (plan inactif, aucune piste)
+    if (-not $plan -or -not $plan.On -or -not $plan.Tracks) { return '' }
+    $vs = @(); $nv = 0
+    foreach ($k in @($plan.Mix)) {
+        $a = $plan.Tracks[[string]$k]
+        if (-not $a) { continue }
+        $nv++
+        if ($nv -le 8) { $vs += (T 'piste {0} : {1} → {2} ns') -f "$k", "$($a.Old)", "$($a.New)" }
+    }
+    if ($vs.Count -eq 0) { return '' }
+    if ($nv -gt 8) { $vs += (T 'et {0} autre(s) piste(s)') -f "$($nv - 8)" }
+    return ((T 'Précompensation écrite par piste adaptée : {0}.') -f ($vs -join (T ' ; ')))
 }
 
 function Get-TrackLenMeasureSkip([string]$img, [string]$fam, $curvesF, $curvesG) {
@@ -16843,7 +16978,7 @@ function Get-TrackLenWrite([string]$img, [string]$fmt, [bool]$slow, [string]$use
         $spG = Get-DriveFamilyCurves $src $g $slow
         $asym = Get-TrackLenAsymExcess $plan $xp.T @($tw.Own) $spG
     }
-    return @{ P0 = $plan.Specs[0]; P1 = $(if ($slow) { $plan.Specs[1] } else { $pc1 }); Line = (Get-TrackLenLogText $plan $slow $src $tgtDrive); Mix = $plan.Mix; Plan = $plan; Asym = $asym }
+    return @{ P0 = $plan.Specs[0]; P1 = $(if ($slow) { $plan.Specs[1] } else { $pc1 }); Line = (Get-TrackLenLogText $plan $slow $src $tgtDrive); Values = (Get-TrackLenValuesText $plan); Mix = $plan.Mix; Plan = $plan; Asym = $asym }
 }
 # ============================== FONCTIONS : ONGLET ECRITURE ====================
 # 12.11 (L9) : onglet Ecriture en trois etapes (cadre « 1. Image a ecrire », cadre « 2. Disquette et lecteur », bouton
@@ -18770,6 +18905,41 @@ function Show-DrvPage {
     Update-DrvPageLayout
 }
 
+function Get-DrvPageListWidth($font, $bold) {
+    # 12.15 rc2 (D8-o) : largeur de la liste des lecteurs de la page « Lecteurs » : en-tete de connexion le plus large
+    # (« Connexion A  ·  nappe PC avec twist  ·  99 lecteurs nommes », Get-DriveConnGroupText, mesure dans la police de la
+    # liste : la ListView dessine ses en-tetes de groupe dans sa police, sans gras, rendu de la 12.14), ou nom le
+    # plus large (190 px au plus) suivi du texte de calibration le plus long (« 99 courbe(s), dont 99 croisee(s) »,
+    # Get-DriveShortCalText) ; marges et barre de defilement comprises, de 300 (largeur d avant) a 400 px. Avant : 300 px
+    # fixes, en-tetes et colonne « Calibrations » coupes au bord droit. Mesures faites sur les six connexions et les trois
+    # formes du nombre de lecteurs nommes : la largeur ne depend pas des lecteurs enregistres (la page ne saute pas)
+    $tr = [System.Windows.Forms.TextRenderer]
+    $gm = 0
+    $nts = @((T 'aucun lecteur nommé'), (T '1 lecteur nommé'), ((T '{0} lecteurs nommés') -f '99'))
+    foreach ($c in @($script:SettingDefs['drive'].Codes)) {
+        $head = ((T 'Connexion {0}') -f $c) + '  ·  ' + (Get-DriveCableText $c) + '  ·  '
+        foreach ($nt in $nts) { $gm = [math]::Max($gm, $tr::MeasureText(($head + $nt), $font).Width) }
+    }
+    $gm = [math]::Max($gm, $tr::MeasureText((T 'Connexion à préciser'), $font).Width)
+    $cal = 0
+    foreach ($t in @((T 'aucune calibration'), ((T '{0} courbe(s)') -f '99'), ((T '{0} courbe(s), dont {1} croisée(s)') -f '99', '99'))) { $cal = [math]::Max($cal, $tr::MeasureText($t, $font).Width) }
+    $c0 = [math]::Min(190, $tr::MeasureText((Get-DriveWidestName $bold), $bold).Width + 8)
+    $need = [math]::Max(($gm + 16), ($c0 + $cal + 12)) + 4 + [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth
+    return [int][math]::Min(400, [math]::Max(300, [math]::Ceiling($need)))
+}
+
+function Get-DrvPageSheetMinWidth($s) {
+    # 12.15 rc2 (D8-o) : largeur minimale de la fiche du lecteur de la page « Lecteurs » : tableau des courbes avec sa
+    # colonne « Famille » au nom de famille le plus large (Get-CalibFamilyName, 230 : standard, long track, haute densite)
+    # et ses autres colonnes (largeurs posees par New-DrvPage), barre de defilement comprise. Update-DrvPageLayout ne
+    # donne a la liste des lecteurs que la place qui reste au-dela : sur une page etroite, la fiche garde son tableau
+    # entier et la liste peut rester sous sa largeur voulue (Get-DrvPageListWidth)
+    $fw = 0
+    foreach ($fm in 'std', 'long', 'hd') { $fw = [math]::Max($fw, [System.Windows.Forms.TextRenderer]::MeasureText((Get-CalibFamilyName $fm), $s.Curves.Font).Width + 8) }
+    $sum = 0; for ($k = 1; $k -lt $s.Curves.Columns.Count; $k++) { $sum += $s.Curves.Columns[$k].Width }
+    return [int]($fw + $sum + 4 + [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth)
+}
+
 function Update-DrvPageLayout {
     # Place des controles : cadre « Qui ecrit, qui lira » sur toute la largeur ; a gauche (320 px) la liste des lecteurs,
     # « Ajouter un lecteur… », l etat du dernier geste et la carte Greaseweazle ; a droite la fiche du lecteur choisi, ses
@@ -18788,11 +18958,21 @@ function Update-DrvPageLayout {
     $s.CrossTitle.SetBounds(500, 10, $xw, 20)
     $s.CrossSub.SetBounds(500, 32, $xw, 56)
     $y0 = 114 + $sy
-    $wL = 300
+    # 12.15 rc2 (D8-o) : 300 px fixes avant, textes coupes ; largeur voulue par les textes de la liste, dans la place que
+    # laisse la fiche a sa largeur minimale (Get-DrvPageSheetMinWidth), 300 px au moins
+    $wL = [int][math]::Max(300, [math]::Min((Get-DrvPageListWidth $f $s.Bold), ($W - 14 - 18 - 14 - (Get-DrvPageSheetMinWidth $s))))
     $s.ListTitle.SetBounds((14 + $sx), $y0, $wL, 20)
     $s.Lv.SetBounds((14 + $sx), ($y0 + 24), $wL, 214)
     $c0 = [math]::Min(190, [System.Windows.Forms.TextRenderer]::MeasureText((Get-DriveWidestName $s.Bold), $s.Bold).Width + 8)
     $s.Lv.Columns[0].Width = $c0; $s.Lv.Columns[1].Width = [math]::Max(60, $wL - 4 - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth - $c0)
+    # 12.15 rc2 (D8-o) : en-tetes de connexion trop larges pour la liste (page etroite, dont la taille par defaut de la
+    # fenetre) rendus sans la nappe (Get-DriveConnGroupText), plutot que coupes au bord droit ; largeur gardee pour
+    # Update-DrivesDialog, qui refait les en-tetes ; meme marge que Get-DrvPageListWidth (16 px + bord + barre)
+    $gmw = $wL - 20 - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth
+    if ([int]$s.GroupMaxW -ne $gmw) {
+        $s.GroupMaxW = $gmw
+        foreach ($g in @($s.Lv.Groups)) { $g.Header = Get-DriveConnGroupText (([string]$g.Name).Substring(1)) $gmw $s.Lv.Font }
+    }
     $s.Add.Location = New-Object System.Drawing.Point((14 + $sx), ($s.Lv.Bottom + 8))
     $yS = $s.Add.Bottom + 4
     if ($s.Align) { $s.Align.Location = New-Object System.Drawing.Point((14 + $sx), ($s.Add.Bottom + 6)); $yS = $s.Align.Bottom + 4 }
@@ -19691,7 +19871,9 @@ function Start-WriteWarmup([string]$tspec, [bool]$noWarm) {
         Append-Log ((T "Préchauffage du lecteur {0} sauté : lecteur déjà en activité pendant {1} (dernière commande terminée il y a {2}).") -f "$drv", "$actTxt", "$idleTxt")
         Invoke-NextChainStep; return
     }
-    $durTxt = Format-CalDuration ([math]::Round($plan.Sec))
+    # 12.15 rc2 (D8-j) : duree annoncee « environ » : le prechauffage s arrete avant une lecture qui depasserait la duree
+    # de plus d une demi-lecture (Invoke-WriteWarmup), ou plus tot sur demande ; il dure donc rarement la duree exacte
+    $durTxt = (T 'environ {0}') -f (Format-CalDuration ([math]::Round($plan.Sec)))
     if ($plan.Reduced) { Append-Log ((T "Préchauffage du lecteur {0} : {1} de lecture sans écriture avant l'écriture lente, pour stabiliser sa température (durée réduite : lecteur déjà en activité pendant {2}, dernière commande terminée il y a {3}).") -f "$drv", "$durTxt", "$actTxt", "$idleTxt") }
     else { Append-Log ((T "Préchauffage du lecteur {0} : {1} de lecture sans écriture avant l'écriture lente, pour stabiliser sa température.") -f "$drv", "$durTxt") }
     if (-not (Test-Path -LiteralPath $script:TempDir)) { [void](New-Item -ItemType Directory -Path $script:TempDir -Force) }
@@ -20306,16 +20488,16 @@ function Invoke-WriteCheckAnalysis {
     # 12.10 (S13) : so / sot, hors classe reproductibles retires ; sov, pistes au-dela du plafond ScpStructMax par tour (tout
     # compte), sauf celles que le controle ne compte pas (Rep.Ignore : deja critiques, non reproductibles ou hors norme dans
     # la source, ligne a part)
-    $zo = 0; $zt = 0; $zf = 0; $fb = @(); $so = 0; $sot = 0; $sov = @()
+    $zo = 0; $zt = 0; $zf = 0; $fb = @(); $so = 0; $sot = 0; $sov = @(); $soL = @()   # 12.15 rc2 (D8-f) : soL, pistes nommees au journal
     foreach ($k in $expected) {
         $ms = $rep.State[$k]; $z = [int]$ms.ZoneOoc
-        if ([int]$ms.StructOoc -gt 0) { $so += [int]$ms.StructOoc; $sot++ }
+        if ([int]$ms.StructOoc -gt 0) { $so += [int]$ms.StructOoc; $sot++; $soL += $k }
         if ([int]$ms.StructOver -gt 0 -and -not ($rep.Ignore -and $rep.Ignore.ContainsKey($k))) { $sov += $k }
         if ($z -gt 0) { $zo += $z; $zt++; if ([int]$ms.ZoneFarNs -gt $zf) { $zf = [int]$ms.ZoneFarNs } }
         if ($ms.StabFallback) { $fb += $k }
     }
     if ($zo -gt 0) { Append-Log ((T "Contrôle après écriture : {0} intervalle(s) hors classe du raccord d'écriture de gw, dans la zone de ± 1 ms autour de l'index (jusqu'à {2} ms), non compté(s), sur {1} piste(s) relue(s) en 3 tours.") -f "$zo", "$zt", (Format-UiNum ($zf / 1e6) '0.00')) }
-    if ($so -gt 0) { Append-Log ((T "Contrôle après écriture : {0} intervalle(s) hors classe reproductibles d'un tour à l'autre à la même position, sur {1} piste(s), non compté(s) : raccord d'écriture d'une longue piste ou protection.") -f "$so", "$sot") }   # 12.10 (S13)
+    if ($so -gt 0) { Append-Log ((T "Contrôle après écriture : {0} intervalle(s) hors classe reproductibles d'un tour à l'autre à la même position, sur {1} piste(s) ({2}), non compté(s) : raccord d'écriture d'une longue piste ou protection.") -f "$so", "$sot", "$(Format-TrackList (Sort-TrackKeys @($soL)) 12)") }   # 12.10 (S13) ; 12.15 rc2 (D8-f) : pistes nommees
     if ($sov.Count -gt 0) { Append-Log ((T "Contrôle après écriture : {0} piste(s) avec plus de {1} intervalles hors classe reproductibles par tour, tous comptés comme erreurs (au-delà d'un raccord d'écriture ou d'une protection : défaut du support ou écriture à revoir) : {2}.") -f "$($sov.Count)", "$($script:ScpStructMax)", "$(Format-TrackList $sov)") }
     if ($fb.Count -gt 0) { Append-Log ((T "Contrôle après écriture : stabilité de {0} piste(s) jugée sur l'écart du nombre de flux entre les tours, faute de repère commun pour les aligner : {1}.") -f "$($fb.Count)", "$(Format-TrackList $fb)") }
     if ($fake -and $rep.Round -eq 0) { Append-Log (T "Contrôle après écriture : index simulé (--fake-index), la zone de l'index est comptée comme le reste de la piste.") }
@@ -20890,12 +21072,28 @@ function Get-RepAsymGain($rep, [string]$k) {
     return [double]$g
 }
 
+function Get-AsymGainSrc($wf, [int]$h) {
+    # 12.15 rc2 (C4a) : origine de la pente de la tete physique $h du plan du facteur $wf (Get-WriteFactorPlan, 140) :
+    # 'image', 'tete', 'lecteur' (SRelBy) ; '' sans pente ; pente d un plan sans SRelBy : 'image' (texte d avant)
+    if (-not $wf -or -not $wf.SRel -or $null -eq $wf.SRel[$h]) { return '' }
+    if ($wf.SRelBy -and [string]$wf.SRelBy[$h]) { return [string]$wf.SRelBy[$h] }
+    return 'image'
+}
+
 function Get-AsymGainText($gains, $measured) {
     # 12.11 rc7 (R16) : ligne de journal du gain de l asymetrie attendue d une ecriture pour un lecteur cible (Start-ImageWrite,
-    # 140), par tete relue : $gains (Rep.AsymGain), $measured (tete -> pente mesuree sur l image ou non)
+    # 140), par tete relue : $gains (Rep.AsymGain), $measured (tete -> origine de la pente)
+    # 12.15 rc2 (C4a) : $measured[h] : 'image' (mesure de cette disquette sur l image), 'tete' (pente de l autre tete de
+    # cette mesure), 'lecteur' (pente gardee pour ce lecteur et cette marque de disquette), '' ou faux (pas de pente) ;
+    # $true (appel d avant la 12.15) : 'image'. Avant, toute pente etait dite « mesuree sur l image »
     $it = @(foreach ($h in 0, 1) {
         $g = Format-UiNum ([double]$gains[$h]) '0.00'
-        if ($measured -and $measured[$h]) { (T "tête {0} : g = {1}, deux fois la pente mesurée sur l'image") -f "$h", $g }
+        $by = if ($measured) { $measured[$h] } else { $null }
+        if ($by -is [bool]) { $by = if ($by) { 'image' } else { '' } }
+        $by = [string]$by
+        if ($by -ceq 'tete') { (T "tête {0} : g = {1}, deux fois la pente mesurée sur l'image pour l'autre tête") -f "$h", $g }
+        elseif ($by -ceq 'lecteur') { (T 'tête {0} : g = {1}, deux fois la pente gardée pour ce lecteur et cette marque de disquette') -f "$h", $g }
+        elseif ($by) { (T "tête {0} : g = {1}, deux fois la pente mesurée sur l'image") -f "$h", $g }
         else { (T 'tête {0} : g = {1} par défaut, pente non mesurée') -f "$h", $g }
     })
     # 12.13 rc2 : la formule vaut pour une piste de donnees ; l attendue d une piste presque vide est reduite selon son
@@ -21788,9 +21986,28 @@ function Update-RepPartial {
     $rep.Weak = Sort-TrackKeys @(@($rep.Weak) | Where-Object { -not $remeasured.ContainsKey($_) -or $rep.State[$_].Bad -or $rep.State[$_].Level -ge 1 })
 }
 
-function Stop-WriteCheck([switch]$GwError) {
+function Get-WriteStopEraseText {
+    # 12.15 rc2 (D8-c) : arret (bouton « Arreter », 540) pendant l effacement haute frequence qui precede une ecriture
+    # (EraseLog 'write' de Start-ImageWrite, 140) : commande gw erase en cours ou derniere lancee, commandes d ecriture
+    # encore dans la file, aucune piste ecrite. Rend la ligne du journal (passe k sur N d un effacement en N passes,
+    # ErasePass), '' sinon. A appeler avant que la file soit videe
+    $el = $script:EraseLog
+    if (-not $el -or [string]$el.Owner -ne 'write' -or -not $script:GwIsErase) { return '' }
+    if ($el.Written -and $el.Written.Count -gt 0) { return '' }
+    if (-not $script:WriteQueue -or $script:WriteQueue.Count -eq 0) { return '' }
+    $ep = $script:ErasePass
+    if ($ep -and [int]$ep.N -gt 1 -and [int]$ep.Per -gt 0 -and [int]$ep.Done -gt 0) {
+        $k = [int][math]::Min([int]$ep.N, [math]::Ceiling([int]$ep.Done / [double]$ep.Per))
+        return ((T "Écriture arrêtée pendant l'effacement (passe {0} sur {1}) : rien n'a été écrit ; les pistes déjà effacées sont vierges.") -f "$k", "$($ep.N)")
+    }
+    return (T "Écriture arrêtée pendant l'effacement : rien n'a été écrit ; les pistes déjà effacées sont vierges.")
+}
+
+function Stop-WriteCheck([switch]$GwError, [switch]$Erasing) {
     # Abandon (bouton Arreter, erreur gw, operation incomplete, fichier manquant) : rien n est reecrit ensuite.
     # Erreur gw pendant une passe de reecriture : verdict et tableau avec les mesures deja acquises.
+    # 12.15 rc2 (D8-c) : -Erasing, arret pendant l effacement qui precede l ecriture (Get-WriteStopEraseText) : rien n est
+    # ecrit, ni « Controle apres ecriture interrompu. » ni la ligne du contenu non verifie (ligne de l appelant, 540)
     if (-not $script:Rep) { return }
     if ($GwError -and $script:Rep.Round -gt 0 -and $script:Rep.State.Count -gt 0) { Update-RepPartial; Complete-WriteCheck -GwError; return }
     # Relecture rc7 (R16) : arret pendant une passe de reecriture (Arreter) : pistes de la passe effacees en haute frequence
@@ -21802,13 +22019,16 @@ function Stop-WriteCheck([switch]$GwError) {
     }
     $script:Rep = $null
     Exit-CheckTab                                         # 12.10 (lot 1, E11) : sans effet si la relecture n a pas commence
-    Set-WCalVerdict (T 'Contrôle après écriture interrompu.') 'h1'     # 12.8 (lot 3) : icone d etat dans l onglet Ecriture
-    Append-Log (T 'Contrôle après écriture interrompu.')
+    if ($Erasing) { Set-WCalVerdict (T "Écriture arrêtée pendant l'effacement : rien n'a été écrit.") 'h1' }
+    else {
+        Set-WCalVerdict (T 'Contrôle après écriture interrompu.') 'h1'     # 12.8 (lot 3) : icone d etat dans l onglet Ecriture
+        Append-Log (T 'Contrôle après écriture interrompu.')
+    }
     # rc9 : ecriture sans la verification de gw (Rep.ByContent), arretee avant toute comparaison : rien n a verifie le contenu
     # pistes dont le contenu differe encore de l image (Set-ContentVerdicts), que l arret laisse sans reecriture
     $cdx = Sort-TrackKeys @(@($rep.State.Keys) | Where-Object { $rep.State[$_] -and [string]$rep.State[$_].Content -ceq 'diff' })
     if (@($cdx).Count -gt 0) { Append-Log ((T "Contrôle interrompu : le contenu de {0} piste(s) diffère encore de l'image : {1}. Réécrivez l'image.") -f "$(@($cdx).Count)", "$(Format-TrackList $cdx)") }
-    if ($rep.ByContent -and (-not $rep.Content -or $rep.Content.Done.Count -eq 0)) { Append-Log (T "La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image.") }
+    if (-not $Erasing -and $rep.ByContent -and (-not $rep.Content -or $rep.Content.Done.Count -eq 0)) { Append-Log (T "La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image.") }
     Complete-TargetWriteMemory $false                     # 12.11 rc8 (R17) : ecriture pour un lecteur cible non gardee (172)
     if (@($blank).Count -gt 0) { Append-Log ((T "Contrôle après écriture : piste(s) effacée(s) en haute fréquence et non réécrite(s) après l'arrêt de gw : {0}. Elles sont vierges sur la disquette : réécrivez l'image.") -f "$(Format-TrackList $blank)") }
     Set-QualityStale 'checkabort'                         # 12.8 (lot 3a) : resultat de l onglet Qualite perime
@@ -23191,7 +23411,9 @@ function Complete-CompareDetect($res) {
     if ($res.Kind -eq 'protect' -and $res.Format) { $dn += (T ' ; ') + (T 'piste 0.0 ou 0.1 incomplète') }
     $lines = New-Object System.Collections.Generic.List[string]
     $lines.Add(((T "Référence : {0}") -f "$($script:CmpRefName)"))
-    $lines.Add(((T "Format    : {0} (détecté : {1} ; disquette {2})") -f $script:CmpFmt, $a.RefWhy, $a.Disk))
+    # 12.15 rc2 (D8-o) : format puis detection sur deux lignes (une seule ligne depassait le cadre)
+    $lines.Add(((T "Format    : {0}") -f "$($script:CmpFmt)"))
+    $lines.Add(((T "Détection : {0} ; disquette {1}") -f $a.RefWhy, $a.Disk))
     $lines.Add(((T "Disquette : {0} ; détection : {1}") -f $dn, "$($res.Score)"))
     $lines.Add('')
     $lines.Add(((T "RÉSULTAT : DIFFÉRENT - formats différents (référence {0}, disquette {1})") -f $script:CmpFmt, $disk))
@@ -23267,8 +23489,9 @@ function Compare-Images {
 
         $lines = New-Object System.Collections.Generic.List[string]
         $lines.Add(((T "Référence : {0}") -f "$($script:CmpRefName)"))
-        if ($script:CmpAuto) { $lines.Add(((T "Format    : {0} (détecté : {1} ; disquette {2})") -f $fmt, $script:CmpAuto.RefWhy, $script:CmpAuto.Disk)) }
-        else { $lines.Add(((T "Format    : {0}") -f "$fmt")) }
+        # 12.15 rc2 (D8-o) : detection automatique : format puis detection sur deux lignes (une seule depassait le cadre)
+        $lines.Add(((T "Format    : {0}") -f "$fmt"))
+        if ($script:CmpAuto) { $lines.Add(((T "Détection : {0} ; disquette {1}") -f $script:CmpAuto.RefWhy, $script:CmpAuto.Disk)) }
         $lines.Add(((T "Taille    : référence {0} o / disquette {1} o") -f "$($a.Length)", "$($b.Length)"))
         $lines.Add(((T "SHA1 ref  : {0}") -f "$ha"))
         $lines.Add(((T "SHA1 disq : {0}") -f "$hb"))
@@ -23577,7 +23800,7 @@ function Select-DiskFormat($m) {
     #  5. format inconnu : copie exacte du flux en double densite, arret en haute densite.
     # FIX2 (relecture adverse du lot 2) :
     #  - regle 1, restauration en double densite ($m.CanProbe) : avant de conclure a une disquette vierge, D5 lit trois
-    #    cylindres de plus (1, 40, 79 ; Lemmings disque 2 : piste 0 non formatee). Donnees sur l un d eux ($m.ProbeData) :
+    #    cylindres de plus (1, 40, 79 ; disque 2 d un jeu du commerce : piste 0 non formatee). Donnees sur l un d eux ($m.ProbeData) :
     #    piste 0 non formatee, protection probable, copie exacte du flux ; sinon arret ;
     #  - regle 4 : D4 pour tout format IBM retenu (9, 10, 11 secteurs en double densite, 18 en haute densite), avec ce
     #    format ($res.BootFmt). Un BPB plausible qui annonce plus de secteurs que le format n en lit (disquette de 81 a 83
@@ -23796,7 +24019,7 @@ function Step-FmtDetectAmiga {
 function Start-FmtDetectProbe {
     # FIX2 (D5) : piste 0 sans donnee lisible en double densite (restauration) : lecture du flux de trois cylindres de plus
     # (1, 40 et 79, 2 tours, options et geometrie du lecteur comme D0) avant de conclure a une disquette vierge : une piste
-    # 0 non formatee est une protection (Lemmings disque 2 d apres l IPF SPS)
+    # 0 non formatee est une protection (disque 2 d un jeu du commerce, d apres son IPF SPS)
     $d = $script:FmtDetect
     if (-not $d) { return }
     $script:FmtDetectArgs = @('read') + (Get-CommonArgs) + @(Get-DriveReadArgs) + @('--revs=2', "--tracks=c=1,40,79:h=0-1$($d.Extras)", "`"$($d.ProbeScp)`"")
@@ -25399,6 +25622,68 @@ function Get-AlignRefLabel($info) {
     return ((T "lecteur {0}, tête {1}, {2}") -f "$($info.Drive)", "$($info.Heads)", "$(Get-Date -Date $info.At -Format 'dd/MM HH:mm')")
 }
 
+function Get-AlignDiskId($tracks, [string]$path, [string]$drive, $metrics = $null, $skip = $null) {
+    # 12.15 rc2 (D2) : identite d une lecture : lecteur qui lit, liste triee des pistes lues (« c.h », jointes par « , ») et
+    # empreinte d une piste ([ScpStats]::Fingerprint, 030 : 8 blocs de 64 intervalles du premier tour). Piste d empreinte :
+    # la premiere dans l ordre des pistes de niveau 0, ni zone instable, ni illisible, ni sans signal, hors $skip (cles
+    # « c.h », pistes protegees d un IPF), cellule de 1 700 a 2 300 ns ; 4 essais au plus ; gardee avec 6 blocs au moins
+    # (meme seuil que l empreinte de la restauration, 300). $tracks : Read-ScpFile (numero gw -> tours) ; $metrics : cle
+    # « c.h » -> Get-TrackMetrics (calculees ici sans elles). Aucune piste ne convient, ou flux illisible : Fp $null.
+    # Rend @{ Drive ; Keys ; Tn ; Cell ; Fp }
+    $tns = @(@($tracks.Keys) | ForEach-Object { [int]$_ } | Sort-Object)
+    $id = @{ Drive = [string]$drive; Keys = (@($tns | ForEach-Object { "$([math]::Floor($_ / 2)).$($_ % 2)" }) -join ','); Tn = -1; Cell = 0.0; Fp = $null }
+    $tries = 0
+    foreach ($tn in $tns) {
+        if ($tries -ge 4) { break }
+        $key = "$([math]::Floor($tn / 2)).$($tn % 2)"
+        if ($skip -and $skip.ContainsKey($key)) { continue }
+        $m = $null
+        if ($metrics -and $metrics.ContainsKey($key)) { $m = $metrics[$key] } else { try { $m = Get-TrackMetrics $tracks[$tn] } catch { $m = $null } }
+        if (-not $m -or $m.Bad -or $m.NoSignal -or $m.Weak -or [int]$m.Level -ne 0) { continue }
+        $cell = 0.0; try { $cell = [double]@($tracks[$tn])[0].Cell } catch { $cell = 0.0 }
+        if (-not ($cell -ge 1700 -and $cell -le 2300)) { continue }
+        $tries++
+        try {
+            $fl = Read-ScpTrackFlux $path $tn
+            if (-not $fl -or $fl.Count -eq 0) { continue }
+            $fp = [string[]]@([ScpStats]::Fingerprint([int[]]$fl[0], $cell, 8))
+            if ($fp.Count -ge 6) { $id.Tn = [int]$tn; $id.Cell = $cell; $id.Fp = $fp; break }
+        } catch { continue }
+    }
+    return $id
+}
+
+function Test-AlignSameDisk($prev, $cur, [string]$path) {
+    # 12.15 rc2 (D2) : deux lectures de la meme disquette, par le meme lecteur, sur les memes pistes (Get-AlignDiskId) ?
+    # Meme lecteur et memes pistes ; puis, quand la premiere lecture a une empreinte : au moins les trois quarts de ses blocs
+    # retrouves dans les tours de la meme piste de la lecture $path ([ScpStats]::Match, 030 ; regle de la sonde de la
+    # restauration, 300). Sans empreinte de la premiere lecture, ou flux illisible : lecteur et pistes seulement (on ne
+    # peut pas distinguer deux disquettes : comparaison comme avant la 12.15)
+    if (-not $prev -or -not $cur) { return $false }
+    if ([string]$prev.Drive -cne [string]$cur.Drive -or [string]$prev.Keys -cne [string]$cur.Keys) { return $false }
+    $fp = [string[]]@($prev.Fp | Where-Object { $_ })
+    if ($fp.Count -eq 0) { return $true }
+    $hit = 0
+    try {
+        $fl = Read-ScpTrackFlux $path ([int]$prev.Tn)
+        if (-not $fl -or $fl.Count -eq 0) { return $true }
+        $hit = [int][ScpStats]::Match($fl, [double]$prev.Cell, $fp)
+    } catch { return $true }
+    return ($hit * 4 -ge $fp.Count * 3)
+}
+
+function Set-AlignSeries($cur, [string]$path) {
+    # 12.15 rc2 (D2) : serie de mesures comparables (tendance et meilleure moyenne de l onglet Qualite). Premiere mesure
+    # depuis l ouverture ou « Reinitialiser » : la serie commence ($script:AlignDisk) ; meme disquette, memes pistes et
+    # meme lecteur que la premiere mesure de la serie (Test-AlignSameDisk) : la serie continue ; sinon mesure precedente
+    # et meilleure moyenne oubliees, ligne de journal, nouvelle serie. Rend $true quand la mesure n est comparee a rien
+    if ($null -eq $script:AlignDisk) { $script:AlignDisk = $cur; return $false }
+    if (Test-AlignSameDisk $script:AlignDisk $cur $path) { return $false }
+    Append-Log (T 'Mesure : disquette, pistes ou lecteur différents de la mesure précédente ; tendance et meilleure moyenne repartent de cette mesure.')
+    $script:AlignPrev = $null; $script:AlignBest = @{}; $script:AlignDisk = $cur
+    return $true
+}
+
 function Invoke-AlignAnalysis {
     if ($null -ne $script:UiMarks) { Add-UiMark (T 'analyse de la mesure de qualité') }
     # 12.8 (lot 3a) : analyse impossible : resultat affiche declare perime (ou carte vide avec la raison)
@@ -25444,7 +25729,7 @@ function Invoke-AlignAnalysis {
     $lvAl.BeginUpdate()
     try {
         $lvAl.Items.Clear()
-        $total = 0.0; $count = 0; $zo = 0; $zt = 0; $zf = 0; $fb = @(); $so = 0; $sot = 0; $sov = @()   # 12.10 (S13) : so / sot / sov
+        $total = 0.0; $count = 0; $zo = 0; $zt = 0; $zf = 0; $fb = @(); $so = 0; $sot = 0; $sov = @(); $soL = @()   # 12.10 (S13) : so / sot / sov ; 12.15 rc2 : soL
         $jn = 0; $jt = @(); $jm = 0; $jf = 0                 # 12.14 : trous du raccord ecartes, pistes, plus long, plus lointain
         $scItems = @()                                # 12.12 : scores des pistes lisibles, verdict sur la pire (Get-ScoreVerdict)
         $ams = New-Object System.Collections.Generic.List[object]     # 12.11 : metriques des pistes, pour le resume de l asymetrie
@@ -25464,7 +25749,7 @@ function Invoke-AlignAnalysis {
             $ams.Add($m)
             if ($m.ZoneOoc -gt 0) { $zo += $m.ZoneOoc; $zt++; if ($m.ZoneFarNs -gt $zf) { $zf = $m.ZoneFarNs } }
             if ($m.JoinDrop -gt 0) { $jn += [int]$m.JoinDrop; $jt += $lab; if ($m.JoinMaxNs -gt $jm) { $jm = [int]$m.JoinMaxNs }; if ($m.JoinFarNs -gt $jf) { $jf = [int]$m.JoinFarNs } }
-            if ($m.StructOoc -gt 0) { $so += $m.StructOoc; $sot++ }
+            if ($m.StructOoc -gt 0) { $so += $m.StructOoc; $sot++; $soL += $lab }   # 12.15 rc2 (D8-f) : pistes nommees au journal
             if ($m.StructOver -gt 0) { $sov += $lab }
             if ($m.StabFallback) { $fb += $lab }
             $mk = ''
@@ -25582,7 +25867,7 @@ function Invoke-AlignAnalysis {
             if ($fb.Count -gt 0) { Append-Log ((T "Mesure : stabilité de {0} piste(s) jugée sur l'écart du nombre de flux entre les tours, faute de repère commun pour les aligner : {1}.") -f "$($fb.Count)", "$($fb -join ', ')") }
             # 12.10 (S13) : raccord d ecriture d une longue piste, protection a intervalles fixes, petit defaut fixe du
             # support ; pistes au-dela du plafond ScpStructMax par tour : tout compte, liste a part
-            if ($so -gt 0) { Append-Log ((T "Mesure : {0} intervalle(s) hors classe reproductibles d'un tour à l'autre à la même position, sur {1} piste(s), non compté(s) : raccord d'écriture d'une longue piste ou protection ; un petit défaut fixe du support (jusqu'à {2} intervalles par tour) y passerait aussi.") -f "$so", "$sot", "$($script:ScpStructMax)") }
+            if ($so -gt 0) { Append-Log ((T "Mesure : {0} intervalle(s) hors classe reproductibles d'un tour à l'autre à la même position, sur {1} piste(s) ({3}), non compté(s) : raccord d'écriture d'une longue piste ou protection ; un petit défaut fixe du support (jusqu'à {2} intervalles par tour) y passerait aussi.") -f "$so", "$sot", "$($script:ScpStructMax)", "$(Format-TrackList $soL 12)") }
             if ($sov.Count -gt 0) { Append-Log ((T "Mesure : {0} piste(s) avec plus de {1} intervalles hors classe reproductibles par tour, tous comptés comme erreurs (au-delà d'un raccord d'écriture ou d'une protection : défaut du support ou écriture à revoir) : {2}.") -f "$($sov.Count)", "$($script:ScpStructMax)", "$(Format-TrackList $sov)") }
             # 12.14 rc2 : pistes sans signal : ce que leur etat « SANS SIGNAL » ne dit pas
             # avec la garde ($nsMany), quel que soit l etat : variante qui dit la lecture a confirmer ; sauf aucune piste
@@ -25604,8 +25889,13 @@ function Invoke-AlignAnalysis {
         if ($count -gt 0 -and @($scItems).Count -gt 0) {
             $sv = Get-ScoreVerdict $scItems
             $avg = [math]::Round($total / $count, 0)
+            # 12.15 rc2 (D2) : tendance et meilleure moyenne comparees seulement a une mesure de la meme disquette, par le meme
+            # lecteur, sur les memes pistes (Set-AlignSeries) ; sinon « sans comparaison » (Res.NoCmp, carte : 195)
+            $noCmp = $false
+            try { $noCmp = [bool](Set-AlignSeries (Get-AlignDiskId $tracks $script:AlignTmp $drvM $amk $(if ($ipfM) { $ipfM.Prot } else { $null })) $script:AlignTmp) } catch { $noCmp = $false }
             if (-not $script:AlignBest.ContainsKey('_global') -or $avg -lt $script:AlignBest['_global']) { $script:AlignBest['_global'] = $avg }
             $trend = ''
+            if ($noCmp) { $trend = (T '   sans comparaison (autre disquette, autres pistes ou autre lecteur)'); $res.NoCmp = $true }
             if ($null -ne $script:AlignPrev) {
                 if ($avg -lt $script:AlignPrev - 2) { $trend = (T '   MIEUX (v)') } elseif ($avg -gt $script:AlignPrev + 2) { $trend = (T '   MOINS BIEN (^)') } else { $trend = (T '   stable') }
             }
@@ -26122,6 +26412,8 @@ function Update-AlTargetUi {
     # 12.14 (version finale, decision de l auteur du 12/12/2026) : masquee tant que le guide est affiche (elle y etait
     # inactive et son texte coupe par le libelle « Pause (s) : ») ; etat coche inchange, retrouve en quittant le guide ;
     # mesure en mode guide jamais jugee pour le lecteur cible, comme avant (Invoke-AlignAnalysis, 190)
+    # 12.15 rc2 (D8-n) : infobulle sans « Inactive en mode reglage du lecteur » : la case est masquee dans ce mode (12.14),
+    # la phrase ne se lisait jamais
     if (-not $chkAlTarget) { return }
     $src = [string]$cmbDrive.Text
     $tgt = Get-TargetDrive $src
@@ -26129,7 +26421,7 @@ function Update-AlTargetUi {
     $chkAlTarget.Visible = ([bool]$tgt -and -not $guide)
     $en = -not $guide
     if ($chkAlTarget.Enabled -ne $en) { $chkAlTarget.Enabled = $en }
-    if ($tgt -and $tip) { $tip.SetToolTip($chkAlTarget, ((T "Juge la mesure pour une lecture par le lecteur {0}, lecteur cible des écritures du lecteur {1} (« La disquette sera lue par », page « Écrire ») : l'asymétrie relue est comparée à celle qu'une écriture lente de l'application pour le lecteur {0} montrerait au lecteur {1}, sans mesure de la disquette (facteur de la marque choisie dans la page « Écrire », sinon 1), et les pistes saines où le lecteur {1} compte des erreurs sont signalées. Le facteur de la disquette mesurée n'étant pas connu, la lecture par le lecteur {0} n'est pas prédite.") -f "$tgt", "$src") + "`n" + ((T 'Décochée : mesure jugée pour le lecteur {0} lui-même. Inactive en mode réglage du lecteur. Prise en compte à la prochaine mesure.') -f "$src")) }
+    if ($tgt -and $tip) { $tip.SetToolTip($chkAlTarget, ((T "Juge la mesure pour une lecture par le lecteur {0}, lecteur cible des écritures du lecteur {1} (« La disquette sera lue par », page « Écrire ») : l'asymétrie relue est comparée à celle qu'une écriture lente de l'application pour le lecteur {0} montrerait au lecteur {1}, sans mesure de la disquette (facteur de la marque choisie dans la page « Écrire », sinon 1), et les pistes saines où le lecteur {1} compte des erreurs sont signalées. Le facteur de la disquette mesurée n'étant pas connu, la lecture par le lecteur {0} n'est pas prédite.") -f "$tgt", "$src") + "`n" + ((T 'Décochée : mesure jugée pour le lecteur {0} lui-même. Prise en compte à la prochaine mesure.') -f "$src")) }
     Set-AlTargetLayout
 }
 
@@ -26269,6 +26561,9 @@ function Get-QualityCardModel($v) {
                     if ([double]$avgR -lt [double]$r.Prev - 2) { $p1 += ((T 'Mieux que la mesure précédente ({0})') -f "$($r.Prev)") }
                     elseif ([double]$avgR -gt [double]$r.Prev + 2) { $p1 += ((T 'Moins bien que la mesure précédente ({0})') -f "$($r.Prev)") }
                     else { $p1 += (T 'Stable') }
+                } elseif ($r.NoCmp) {
+                    # 12.15 rc2 (D2) : mesure d une autre disquette, d autres pistes ou par un autre lecteur (Set-AlignSeries, 190)
+                    $p1 += (T 'Sans comparaison (disquette, pistes ou lecteur différents de la mesure précédente)')
                 }
                 if ($null -ne $r.Best) { $p2 += ((T 'meilleure moyenne {0}') -f "$($r.Best)") }
                 $p3 = @(); if ($bad -gt 0) { $p3 += ((T 'sur {0} piste(s) lisible(s), {1} illisible(s) non comptée(s)') -f "$count", "$bad") }
@@ -29593,6 +29888,23 @@ function Format-CurveTable($cvs, [bool]$trend = $false) {
     return ($lines -join "`r`n")
 }
 
+function Get-CurveHeaderLayout($g, $font, [string]$title, [string[]]$notes, [double]$left, [double]$right, [bool]$canWrap = $true) {
+    # 12.15 rc2 (D8-o) : place du titre du graphique de Draw-PrecompCurve et de ses mentions rouges (non convergence,
+    # forme non conforme). Comme avant, mentions a la suite du titre, 12 px apres lui et entre elles ; quand la derniere
+    # depasserait $right (bord droit du graphique) et que $canWrap le permet, mentions sur une ligne a part sous le titre
+    # (y 28, a partir de $left) : en comparaison A / B, « B NON CONVERGEE » etait coupee au bord droit. Rend @{ Items =
+    # @(@{ T ; X ; Y ; Red }) dans l ordre du dessin ; Extra : hauteur ajoutee en haut (0 ou 20 px) }
+    $tw = [double]$g.MeasureString($title, $font).Width
+    $nw = @(foreach ($n in @($notes)) { [double]$g.MeasureString([string]$n, $font).Width })
+    $sum = 0.0; foreach ($w in $nw) { $sum += 12 + $w }
+    $wrap = ($nw.Count -gt 0 -and $canWrap -and ($left + $tw + $sum) -gt $right)
+    $items = @(@{ T = $title; X = $left; Y = 8; Red = $false })
+    $x = if ($wrap) { $left } else { $left + 12 + $tw }
+    $y = if ($wrap) { 28 } else { 8 }
+    for ($i = 0; $i -lt $nw.Count; $i++) { $items += @{ T = [string]@($notes)[$i]; X = $x; Y = $y; Red = $true }; $x += 12 + $nw[$i] }
+    return @{ Items = $items; Extra = $(if ($wrap) { 20 } else { 0 }) }
+}
+
 function Draw-PrecompCurve($g, $size, [bool]$trend = $false) {
     # Une courbe (profil commun) ou une par tete (ecriture lente). Mesures selon leur origine : point plein = encadree
     # par deux mesures, cercle creux = extrapolee, carre creux = plafonnee ; anneau rouge = ecart a la courbe > max(15 ns ; 3 incertitudes).
@@ -29652,6 +29964,29 @@ function Draw-PrecompCurve($g, $size, [bool]$trend = $false) {
     $fy = { param($v) $Tp + $ph * (1.0 - $v / $ymax) }
     $font = New-Object System.Drawing.Font('Segoe UI', 8.25)
     $fontB = New-Object System.Drawing.Font('Segoe UI Semibold', 9.75)
+    # Titre (non convergence en rouge). 12.15 rc2 (D8-o) : calcule avant le dessin ; mentions rouges sous le titre quand
+    # elles depasseraient le bord droit (Get-CurveHeaderLayout) : legende et graphique descendent alors de $hy px
+    $cv0 = $cvs[0]; $v0 = @($cv0.Values)
+    if ($cmp) {
+        $cA = @($cvs | Where-Object { [string]$_.Series -eq 'A' }); $cB = @($cvs | Where-Object { [string]$_.Series -eq 'B' })
+        $title = ((T "{0} : lecteur {1}, calibrations A ({2}) et B ({3})") -f "$($cv0.Family)", "$($cv0.Drive)", "$(if ($cA.Count) { $cA[0].Date })", "$(if ($cB.Count) { $cB[0].Date })")
+    }
+    elseif ($multi) { $title = ((T "{0} : lecteur {1}, {2}, une courbe par tête") -f "$($cv0.Family)", "$($cv0.Drive)", "$($cv0.Date)") }
+    else { $title = ((T "{0} : lecteur {1}, {2}, courbe {3}, de {4} à {5} ns") -f "$($cv0.Family)", "$($cv0.Drive)", "$($cv0.Date)", (Get-CurveModelName $cv0.Model), "$($v0[0])", "$($v0[-1])") }
+    $title += ', ' + ((T "calcul {0}") -f (Get-CurveCalcText $cv0))     # version du calcul de calibration de la courbe
+    $notes = @()
+    if ($cmp) {
+        # Non convergence de chaque calibration, nommee
+        foreach ($sr in @(@('A', $cA), @('B', $cB))) {
+            if (@($sr[1] | Where-Object { $_.Converged -eq $false }).Count -eq 0) { continue }
+            $notes += $(if ($sr[0] -eq 'A') { (T 'A NON CONVERGÉE') } else { (T 'B NON CONVERGÉE') })
+        }
+    }
+    elseif (@($cvs | Where-Object { $_.Converged -eq $false }).Count -gt 0) { $notes += (T 'NON CONVERGÉE') }
+    if (@(@($lvls.Values) | ForEach-Object { $_ } | Where-Object { $_.Verdict -eq 'mismatch' -or $_.Shape -eq 'mismatch' }).Count -gt 0) { $notes += (T 'FORME NON CONFORME') }
+    $hdr = Get-CurveHeaderLayout $g $fontB $title ([string[]]$notes) $L ($W - $R) ($ph -ge 60)
+    $hy = [int]$hdr.Extra
+    if ($hy -gt 0) { $Tp += $hy; $ph -= $hy }
     $grid = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(228, 232, 238), 1)
     $axis = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(150, 156, 166), 1)
     $err = New-Object System.Drawing.Pen($script:Theme.Muted, 1.2)
@@ -29766,30 +30101,9 @@ function Draw-PrecompCurve($g, $size, [bool]$trend = $false) {
                 } finally { $dp.Dispose(); $mp.Dispose() }
             }
         }
-        # Titre (non convergence en rouge) et legende sur deux lignes
-        $cv0 = $cvs[0]; $v0 = @($cv0.Values)
-        if ($cmp) {
-            $cA = @($cvs | Where-Object { [string]$_.Series -eq 'A' }); $cB = @($cvs | Where-Object { [string]$_.Series -eq 'B' })
-            $title = ((T "{0} : lecteur {1}, calibrations A ({2}) et B ({3})") -f "$($cv0.Family)", "$($cv0.Drive)", "$(if ($cA.Count) { $cA[0].Date })", "$(if ($cB.Count) { $cB[0].Date })")
-        }
-        elseif ($multi) { $title = ((T "{0} : lecteur {1}, {2}, une courbe par tête") -f "$($cv0.Family)", "$($cv0.Drive)", "$($cv0.Date)") }
-        else { $title = ((T "{0} : lecteur {1}, {2}, courbe {3}, de {4} à {5} ns") -f "$($cv0.Family)", "$($cv0.Drive)", "$($cv0.Date)", (Get-CurveModelName $cv0.Model), "$($v0[0])", "$($v0[-1])") }
-        $title += ', ' + ((T "calcul {0}") -f (Get-CurveCalcText $cv0))     # version du calcul de calibration de la courbe
-        $g.DrawString($title, $fontB, $txt, $L, 8)
-        $tx = $L + 12 + $g.MeasureString($title, $fontB).Width
-        if ($cmp) {
-            # Non convergence de chaque calibration, nommee
-            foreach ($sr in @(@('A', $cA), @('B', $cB))) {
-                if (@($sr[1] | Where-Object { $_.Converged -eq $false }).Count -eq 0) { continue }
-                $s = if ($sr[0] -eq 'A') { (T 'A NON CONVERGÉE') } else { (T 'B NON CONVERGÉE') }
-                $g.DrawString($s, $fontB, $red, $tx, 8); $tx += 12 + $g.MeasureString($s, $fontB).Width
-            }
-        }
-        elseif (@($cvs | Where-Object { $_.Converged -eq $false }).Count -gt 0) {
-            $g.DrawString((T 'NON CONVERGÉE'), $fontB, $red, $tx, 8); $tx += 12 + $g.MeasureString((T 'NON CONVERGÉE'), $fontB).Width
-        }
-        if (@(@($lvls.Values) | ForEach-Object { $_ } | Where-Object { $_.Verdict -eq 'mismatch' -or $_.Shape -eq 'mismatch' }).Count -gt 0) { $g.DrawString((T 'FORME NON CONFORME'), $fontB, $red, $tx, 8) }
-        $ly = 30; $x2 = $L
+        # Titre (non convergence en rouge, calcule plus haut : Get-CurveHeaderLayout) et legende sur deux lignes
+        foreach ($it in @($hdr.Items)) { $g.DrawString([string]$it.T, $fontB, $(if ($it.Red) { $red } else { $txt }), [float]$it.X, [float]$it.Y) }
+        $ly = 30 + $hy; $x2 = $L
         $g.FillEllipse($gray, $x2, $ly + 3, 7, 7); $s = (T 'mesure encadrée'); $g.DrawString($s, $font, $txt, $x2 + 11, $ly); $x2 += 24 + $g.MeasureString($s, $font).Width
         $g.DrawEllipse($grayPen, $x2, $ly + 3, 7, 7); $s = (T 'extrapolée'); $g.DrawString($s, $font, $txt, $x2 + 11, $ly); $x2 += 24 + $g.MeasureString($s, $font).Width
         $g.DrawRectangle($grayPen, $x2, $ly + 3, 7, 7); $s = (T 'plafonnée'); $g.DrawString($s, $font, $txt, $x2 + 11, $ly); $x2 += 24 + $g.MeasureString($s, $font).Width
@@ -29811,7 +30125,7 @@ function Draw-PrecompCurve($g, $size, [bool]$trend = $false) {
             }
         }
         $g.FillRectangle($hatch, $x2, $ly + 2, 16, 10); $g.DrawRectangle($grid, $x2, $ly + 2, 16, 10); $g.DrawString((T 'au-delà des mesures'), $font, $txt, $x2 + 20, $ly)
-        $ly = 50; $x2 = $L
+        $ly = 50 + $hy; $x2 = $L
         if ($cmp) {
             # Une ligne par tete (courbe commune : une seule), A puis B ; puis les zones de desaccord
             $hk = @(@($cvs | ForEach-Object { if ($null -ne $_.Head) { "$([int]$_.Head)" } else { 'c' } }) | Sort-Object -Unique)
@@ -29854,7 +30168,7 @@ function Draw-PrecompCurve($g, $size, [bool]$trend = $false) {
         }
         if ($hasLevel) {
             # Troisieme ligne : courbe decalee, mesure du niveau, niveau par enregistrement
-            $ly = $(if ($trRow) { 90 } else { 70 }); $x2 = $L
+            $ly = $(if ($trRow) { 90 } else { 70 }) + $hy; $x2 = $L
             $dl = New-Object System.Drawing.Pen($script:Theme.Muted, 1.6); $dl.DashStyle = [System.Drawing.Drawing2D.DashStyle]::Dash
             $g.DrawLine($dl, $x2, $ly + 7, $x2 + 22, $ly + 7); $dl.Dispose()
             # 12.8 (S3) : courbe d une mesure complete de cette disquette (enregistrements 'mesure' seulement)
@@ -36913,8 +37227,11 @@ function Get-CalibRetestMinutes([int]$nCyls, [int]$maxCyl, [bool]$fine, [double]
 }
 
 function Format-CalDuration([double]$sec) {
-    if ($sec -lt 0) { $sec = 0 }
-    $m = [math]::Floor($sec / 60); $s = [math]::Round($sec - 60 * $m, 0)
+    # 12.15 rc2 : arrondi a la seconde sur le total, avant le decoupage en minutes et secondes (avant : reste arrondi apres
+    # coup, « 12 min 60 s » de 779,5 a 779,99 s) ; NaN, infini ou negatif : 0 s
+    if ([double]::IsNaN($sec) -or [double]::IsInfinity($sec) -or $sec -lt 0) { $sec = 0 }
+    $t = [long][math]::Round($sec, 0)
+    $m = [long][math]::Floor($t / 60); $s = $t - 60 * $m
     if ($m -gt 0) { return "$m min $('{0:00}' -f $s) s" }
     return "$s s"
 }
@@ -37363,7 +37680,9 @@ function Start-CalibWarmup {
         Append-Log ((T "Préchauffage du lecteur {0} sauté : lecteur déjà en activité pendant {1} (dernière commande terminée il y a {2}).") -f "$($cal.Drive)", "$actTxt", "$idleTxt")
         New-CalibPass; return
     }
-    $durTxt = Format-CalDuration ([math]::Round($plan.Sec))
+    # 12.15 rc2 (D8-j) : duree annoncee « environ », comme le prechauffage d une ecriture lente (160) : meme regle d arret
+    # (Invoke-CalibWarmup)
+    $durTxt = (T 'environ {0}') -f (Format-CalDuration ([math]::Round($plan.Sec)))
     if ($cal.Mode -eq 'level') {
         if ($plan.Reduced) { Append-Log ((T "Préchauffage du lecteur {0} : {1} de lecture sans écriture avant la calibration rapide et l'écriture lente, pour que le niveau soit mesuré dans l'état du lecteur au moment de l'écriture (durée réduite : lecteur déjà en activité pendant {2}, dernière commande terminée il y a {3}).") -f "$($cal.Drive)", "$durTxt", "$actTxt", "$idleTxt") }
         else { Append-Log ((T "Préchauffage du lecteur {0} : {1} de lecture sans écriture avant la calibration rapide et l'écriture lente, pour que le niveau soit mesuré dans l'état du lecteur au moment de l'écriture.") -f "$($cal.Drive)", "$durTxt") }
@@ -40768,6 +41087,10 @@ function Invoke-ContentAnalysis {
                     else { Append-Log ((T "Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : {1}) : 4e passe aux niveaux 1,6 et 1 (environ {2} min de plus).") -f "$h", (Format-ContentKGuess $kh), "$m4") }
                 }
             }
+            # 12.15 rc2 (D8-h) : la passe est decidee sur la marge seule (Test-ContentNeedFourth) ; le facteur retenu a la fin
+            # vient de l asymetrie quand elle le determine (Get-ContentAsymChoice, 274), sinon de la marge, a defaut du
+            # facteur memorise pour la marque, ou 1 (Get-ContentAppliedK)
+            Append-Log (T "Mesure sur l'image : cette 4e passe est décidée d'après la marge seule ; à la fin de la mesure, le facteur retenu est celui de l'asymétrie quand elle le détermine, sinon celui de la marge, à défaut le facteur mémorisé pour la marque, ou 1.")
             New-ContentPass
             return
         }
@@ -41576,6 +41899,25 @@ function Get-RestoreDefaultDir {
     return (Join-Path ([Environment]::GetFolderPath('MyDocuments')) ('Greaseweazle Studio\' + (T 'Restaurations')))
 }
 
+function Get-RestoreFolderLoaded([string]$v) {
+    # 12.15 rc2 (D4) : dossier des restaurations relu dans la configuration (Load-Config, 120). Jusqu a la 12.15 rc1, le
+    # dossier par defaut resolu etait reecrit dans le champ apres la confirmation, puis enregistre en chemin complet dans
+    # la configuration, partagee entre postes a cote de gw.exe (nom du compte Windows, dossier OneDrive). Une telle valeur
+    # (egale au dossier par defaut de ce poste, ou de la forme « <lettre>:\Users\<nom>\...\Greaseweazle Studio\Restaurations »
+    # ou « ...\Restorations », casse et barre finale indifferentes) est videe : champ vide = dossier par defaut de ce poste,
+    # resolu a chaque restauration ; $script:RsDirMigrated posee pour la ligne de journal de la restauration suivante. Un
+    # autre dossier, sous-dossier du dossier par defaut compris, est rendu tel quel
+    $t = ([string]$v).Trim()
+    if (-not $t) { return '' }
+    $n = $t.TrimEnd('\', '/')
+    $def = ''; try { $def = ([string](Get-RestoreDefaultDir)).TrimEnd('\', '/') } catch { $def = '' }
+    if (($def -and [string]::Equals($n, $def, [System.StringComparison]::OrdinalIgnoreCase)) -or $n -match '(?i)^[a-z]:\\Users\\[^\\]+\\(?:.*\\)?Greaseweazle Studio\\(?:Restaurations|Restorations)$') {
+        $script:RsDirMigrated = $true
+        return ''
+    }
+    return $t
+}
+
 function Get-RestoreFormat {
     # 12.8 (D13) : choix de la liste du cadre 1 (reglage restoreFormat, cle restore.formatChoice) : 'auto' (detection du
     # format a la lecture), '' (copie exacte du flux) ou le nom du format. Piege : l index 0 de cmbRsFmt designe la
@@ -41954,7 +42296,10 @@ function Start-Restore {
     $cq = @{ Title = (T 'Restauration'); Heading = (T 'Restaurer une disquette'); Text = $msg; Level = 'info'; Picto = 'data'
              Check = ((T "La disquette d'ORIGINE est dans le lecteur {0}") -f "$drv"); GoText = (T 'Commencer la lecture'); GoGlyph = 'Download' }
     if (-not (Show-AppConfirm @cq)) { return }
-    $txtRsDir.Text = $dir
+    # 12.15 rc2 (D4) : le champ garde ce que l utilisateur a tape ou choisi (avant : chemin resolu reecrit dans le champ,
+    # puis enregistre en chemin complet dans la configuration partagee) ; $dir ne sert qu a cette restauration
+    if ($script:RsDirMigrated -and -not $txtRsDir.Text.Trim()) { Append-Log ((T "Restauration : dossier des restaurations par défaut de ce poste ({0}) ; le chemin complet n'est plus enregistré dans la configuration partagée.") -f "$dir") }
+    $script:RsDirMigrated = $false
     # 12.8 (D4, L1 ecart 8) : reglages de l onglet Ecriture en surcharge d operation, ecrits a leur place dans la
     # configuration pendant la restauration, retablis par Close-Restore ; surcharge precedente terminee d abord
     if ($script:OpOverride) { Exit-OpOverride }
@@ -42167,8 +42512,9 @@ function Complete-RestoreRead {
             Fail-Restore 1 (T 'flux haute densité : une copie de flux ne pourrait pas être contrôlée. Choisissez un format haute densité (amiga.amigados_hd, ibm.1440) pour une copie vérifiée secteur par secteur.'); return
         } else {
             # 12.15 : trou du raccord d ecriture d un duplicateur pres de l index non compte sur l ORIGINAL (-IdxJoin, regle
-            # de la mesure, 040 ; sans effet avec un index simule, la zone de l index n etant pas posee). Essai materiel du
-            # 18/12/2026 : la copie ecrite par gw ne porte pas ce trou ; le controle de la copie (170) le compte toujours.
+            # de la mesure, 040 ; sans effet avec un index simule, la zone de l index n etant pas posee). Essais materiels de
+            # la 12.15 : la copie de flux ecrite par gw reproduit ce raccord (meme position, aucun bloc absent) ; le controle
+            # de la copie (170, Read-ScpFile sans -IdxJoin) le compte toujours.
             # Decision de l auteur (lot 2b) : la regle ne reduit jamais la garde d un original. Le raccord n est ecarte que
             # si la piste n a alors plus aucun trou, dans aucun tour lu : une piste au seul raccord devient saine (a
             # surveiller en 12.14), un original aux seuls raccords n est plus refuse. Une piste qui garde un autre trou, meme
@@ -42448,7 +42794,9 @@ function Start-RestoreWrite {
     $r.InCall = $true
     try {
         # Regles strictes dans l onglet Ecriture (etat d origine remis en fin de restauration)
-        Set-WritePreset 'slow' $r.Orig ("restore|" + $r.Orig)
+        # 12.15 rc2 (B3a) : sans la ligne de resume de l ecriture lente (« 3 passes de reecriture ... 10 essais ») : les valeurs
+        # de la restauration (RestoreRules, 580) sont dites par la ligne de son plan, plus bas
+        Set-WritePreset 'slow' $r.Orig ("restore|" + $r.Orig) -NoSummary
         # 12.10 (relecture de la RC) : format sous la garde des liaisons, profil recalcule plus bas (Update-PrecompForImage)
         if ($r.Mode -eq 'sector') { $sv = $script:SettingSync; $script:SettingSync = $true; try { Set-Combo $cmbWFmt $r.Fmt } finally { $script:SettingSync = $sv } }
         if ($r.Mode -eq 'flux' -and $r.OnOriginal -and $r.Read) {
@@ -43057,7 +43405,7 @@ $btnLibDatClear.Add_Click({ Set-LibDatPath '' })
 
 $txtLibFilter = New-Object System.Windows.Forms.TextBox
 $txtLibFilter.Location = '10,9'; $txtLibFilter.Width = 260
-$tip.SetToolTip($txtLibFilter, (T "Recherche sur le nom des fichiers : plusieurs mots = tous requis (ex. : monkey 2 fr). La casse est ignorée ; la ponctuation compte : king quest trouve KingsQuest et King's Quest, kings ne trouve pas King's.`nCase « Aussi dans les dossiers » : les mots peuvent aussi être dans le nom des dossiers.`nRésultats au fil de la frappe une fois l'index construit. Vide = tous les jeux du dossier."))
+$tip.SetToolTip($txtLibFilter, (T "Recherche sur le nom des fichiers : plusieurs mots = tous requis (ex. : pirate 2 fr). La casse est ignorée ; la ponctuation compte : tom quest trouve TomsQuest et Tom's Quest, toms ne trouve pas Tom's.`nCase « Aussi dans les dossiers » : les mots peuvent aussi être dans le nom des dossiers.`nRésultats au fil de la frappe une fois l'index construit. Vide = tous les jeux du dossier."))
 $txtLibFilter.Add_KeyDown({ if ($_.KeyCode -eq 'Enter') { $script:LibSearchAt = $null; Set-LibSearchView; Update-Library } })
 $txtLibFilter.Add_TextChanged({ $script:LibSearchAt = (Get-Date).AddMilliseconds(350); Set-LibSearchView })
 
@@ -44233,7 +44581,11 @@ $btnCmpRef.Add_Click({
 
 # 12.8 (lot 2) : ligne du format detecte (Update-CmpFmtFound, Compare-Images), creee avant la liste liee
 $lblCmpFmtFound = New-Object System.Windows.Forms.Label
-$lblCmpFmtFound.Location = '350,84'; $lblCmpFmtFound.Size = '425,34'; $lblCmpFmtFound.Anchor = 'Top,Left,Right'
+# 12.15 rc2 (D8-o) : 48 px de haut depuis le haut du bouton « COMPARER LA DISQUETTE », police de 9 points : deux lignes
+# entieres pour le resultat de la detection (« ADF de 901 120 octets ; disquette 22/22 secteurs... » etait coupe a la
+# premiere ligne) ; points de suspension et infobulle gardes au-dela
+$lblCmpFmtFound.Location = '350,80'; $lblCmpFmtFound.Size = '425,48'; $lblCmpFmtFound.Anchor = 'Top,Left,Right'
+$lblCmpFmtFound.Font = New-Object System.Drawing.Font('Segoe UI', 9)
 $lblCmpFmtFound.AutoEllipsis = $true; $lblCmpFmtFound.ForeColor = $script:Theme.Muted
 $cmbCmpFmt = New-Object System.Windows.Forms.ComboBox
 $cmbCmpFmt.Location = '90,46'; $cmbCmpFmt.Width = 200
@@ -44276,7 +44628,9 @@ $txtCmpResult = New-Object System.Windows.Forms.TextBox
 $txtCmpResult.Location = '10,130'; $txtCmpResult.Size = '768,190'
 $txtCmpResult.Anchor = 'Top,Bottom,Left,Right'
 $txtCmpResult.Multiline = $true; $txtCmpResult.ReadOnly = $true; $txtCmpResult.Font = $monoBig; $txtCmpResult.ForeColor = [System.Drawing.Color]::FromArgb(40,44,52)
-$txtCmpResult.ScrollBars = 'Vertical'; $txtCmpResult.WordWrap = $false
+# 12.15 rc2 (D8-o) : barre de defilement horizontale : une ligne plus large que le cadre (chemin, format detecte) se lit
+# en entier au lieu d etre coupee au bord droit
+$txtCmpResult.ScrollBars = 'Both'; $txtCmpResult.WordWrap = $false
 $txtCmpResult.BackColor = [System.Drawing.SystemColors]::Control
 
 $tabCmp.Controls.AddRange(@((New-Label (T 'Référence :') '10,17'), $txtCmpRef, $btnCmpRef,
@@ -44388,6 +44742,7 @@ $btnAlReset.Text = (T 'Réinitialiser'); $btnAlReset.Location = '438,40'; $btnAl
 $tip.SetToolTip($btnAlReset, (T 'Efface le meilleur score, la tendance, la référence et le guide.'))
 $btnAlReset.Add_Click({
     $script:AlignBest = @{}; $script:AlignPrev = $null; $script:AlignRef = $null; $script:AlignLast = $null; $script:AlignLastInfo = $null
+    $script:AlignDisk = $null     # 12.15 rc2 (D2) : la mesure suivante commence une serie (Set-AlignSeries, 190)
     $script:AlPos = $null; $script:AlLastMove = 0; $script:AlPosScores = @{}; $script:AlignRefLabel = ''
     $lblAlRef.Text = (T 'Aucune référence')
     $lblAlPos.Text = ''; $lblAlReco.Text = ''
@@ -44981,7 +45336,8 @@ $btnRsDir.Add_Click({
 })
 $txtRsName = New-Object System.Windows.Forms.TextBox
 $txtRsName.Location = '78,51'; $txtRsName.Width = 292
-$tip.SetToolTip($txtRsDir, (T "Dossier où sont enregistrés la lecture de l'original, la relecture de la copie et le rapport de restauration."))
+# 12.15 rc2 (D4) : champ vide = dossier par defaut de ce poste, resolu a chaque restauration (Get-RestoreFolderLoaded, 300)
+$tip.SetToolTip($txtRsDir, (T "Dossier où sont enregistrés la lecture de l'original, la relecture de la copie et le rapport de restauration. Vide : dossier « Restaurations » dans les Documents de ce poste. Un autre dossier choisi ici est enregistré tel quel dans la configuration ; le dossier par défaut n'y est pas gardé."))
 $tip.SetToolTip($txtRsName, (T 'Nom des fichiers enregistrés, par exemple « Workbench 1.3 ». Vide : date et heure.'))
 $grpRsDir.Controls.AddRange(@((New-Label (T 'Dossier :') '12,24'), $txtRsDir, $btnRsDir, (New-Label (T 'Nom :') '12,54'), $txtRsName))
 Set-Cue $txtRsDir (T '…\Greaseweazle Studio\Restaurations')   # 12.11 : repere raccourci (283 px pour un champ de 256 px : il etait coupe) ; fin du dossier par defaut de Get-RestoreDefaultDir (300)
@@ -45348,13 +45704,21 @@ $btnStop.Add_Click({
     if ($script:GwProc -or ($busy -and $busy -ne 'quality')) {
         if ($script:GwProc -and -not $script:GwProc.HasExited) {
             try { $script:GwProc.Kill($true) } catch { try { $script:GwProc.Kill() } catch { } }
+            # 12.15 rc2 (D8-d) : sortie de gw encore dans le tube lue maintenant (attente de 200 ms au plus), pour qu elle
+            # precede les lignes de l interruption au lieu de les suivre (minuteur, 600). Lecture au mieux : seules les
+            # lignes deja recues (taches de lecture terminees, Drain-GwReader) sont lues ici ; une fin de sortie plus
+            # tardive suit encore la ligne de l interruption (affichage seulement, sans effet sur l ecriture)
+            try { [void]$script:GwProc.WaitForExit(200) } catch { }
+            try { Read-GwOutput $false } catch { }
         }
+        $eraseStop = Get-WriteStopEraseText   # 12.15 rc2 (D8-c) : arret pendant l effacement qui precede l ecriture (170), file encore pleine
         $script:Chain.Clear(); $script:WriteQueue.Clear()
         # 12.8 (FIX-PISTES) : operation de la Bibliotheque arretee : l avis de fin dit comment la reprendre (Show-LibEndNotice)
         if ($script:OpOverride) { $script:OpOverride.Stopped = $true }
         Stop-WriteWarmup       # prechauffage d une ecriture lente : chaine d ecriture mise de cote abandonnee, rien n est ecrit
         if ($script:Restore) { Stop-Restore (T 'interrompue par l''utilisateur') }
-        if ($script:Rep) { Stop-WriteCheck }
+        if ($script:Rep) { Stop-WriteCheck -Erasing:([bool]$eraseStop) }
+        if ($eraseStop) { Append-Log $eraseStop }
         if ($script:TargetWritePending) { Complete-TargetWriteMemory $false }   # 12.11 rc8 (R17) : ecriture pour un lecteur cible non gardee (172)
         # 12.11 rc4 (R5, partie 2) : StopBy 'user' : arret demande, cause reconnue par Set-CalibResume (270), qui garde les
         # passes faites d une calibration complete ou croisee pour la reprise
@@ -45447,8 +45811,10 @@ $script:LogColors = @{
 $script:LogMaxChars = 400000; $script:LogKeepChars = 250000; $script:LogCut = @{ N = 0; Mark = '' }
 # 12.12 : lignes de l application gardees pour l export du journal tronque (Append-Log, Export-LogFile, 110) : les
 # LogKeptMax dernieres, chacune avec la position de son debut dans le journal entier (LogPos : caracteres ajoutes depuis
-# le dernier journal vide)
-$script:LogKept = New-Object System.Collections.Generic.List[object]; $script:LogKeptMax = 1500; $script:LogPos = [long]0
+# le dernier journal vide). 12.15 rc2 (D3) : 2 000 lignes (commandes gw et erreurs de gw gardees aussi) ; LogKeptLost :
+# positions des lignes gardees puis oubliees au-dela de LogKeptMax (compte de l export)
+$script:LogKept = New-Object System.Collections.Generic.List[object]; $script:LogKeptMax = 2000; $script:LogPos = [long]0
+$script:LogKeptLost = New-Object System.Collections.Generic.List[long]
 $split.Panel2.Controls.Add($txtLog)
 
 # ============================== HABILLAGE (icones) =============================
@@ -46090,6 +46456,7 @@ $timer.Add_Tick({
             if ($code -ne 0 -and -not $soft -and $script:Restore -and -not $script:Restore.Waiting) { Stop-Restore ((T "gw a retourné le code {0}, voir le journal") -f "$code") }
         } else {
             Read-GwOutput $false
+            [void](Test-GwSilence (Get-Date))      # 12.15 rc2 (D8-k) : gw silencieux depuis GwSilentWarnSec : une ligne
         }
     }
     # 12.11 rc3 (R5) : nouvelle tentative de la commande gw sans port, a son heure (Test-GwPortRetry, 110)

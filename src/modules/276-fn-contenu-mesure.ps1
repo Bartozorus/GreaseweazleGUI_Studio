@@ -609,6 +609,10 @@ function Invoke-ContentAnalysis {
                     else { Append-Log ((T "Mesure sur l'image : optimum au-dessus des niveaux mesurés (tête {0} : {1}) : 4e passe aux niveaux 1,6 et 1 (environ {2} min de plus).") -f "$h", (Format-ContentKGuess $kh), "$m4") }
                 }
             }
+            # 12.15 rc2 (D8-h) : la passe est decidee sur la marge seule (Test-ContentNeedFourth) ; le facteur retenu a la fin
+            # vient de l asymetrie quand elle le determine (Get-ContentAsymChoice, 274), sinon de la marge, a defaut du
+            # facteur memorise pour la marque, ou 1 (Get-ContentAppliedK)
+            Append-Log (T "Mesure sur l'image : cette 4e passe est décidée d'après la marge seule ; à la fin de la mesure, le facteur retenu est celui de l'asymétrie quand elle le détermine, sinon celui de la marge, à défaut le facteur mémorisé pour la marque, ou 1.")
             New-ContentPass
             return
         }

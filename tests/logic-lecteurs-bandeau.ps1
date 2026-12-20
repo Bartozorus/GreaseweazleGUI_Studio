@@ -117,7 +117,7 @@ $want = [ordered]@{
     '270' = @('Start-PrecompCalib', 'Start-CrossCalib', 'Update-CalibProgress')
     '274' = @('Get-DriveK', 'Get-StaleDriveFactors', 'ConvertTo-FiniteOrNull', 'Get-ConfigDouble', 'Get-RecValues', 'ConvertTo-ContentConfig', 'ConvertFrom-ContentConfig')
     '276' = @('Start-ContentMeasure')
-    '300' = @('Update-RsDrive', 'Start-Restore')
+    '300' = @('Update-RsDrive', 'Start-Restore', 'Get-RestoreDefaultDir', 'Get-RestoreFolderLoaded')   # 12.15 rc2 (D4) : les deux dernieres (Load-Config)
 }
 $parts = New-Object System.Collections.Generic.List[string]
 $missing = @(); $nFn = 0
@@ -1311,6 +1311,73 @@ foreach ($sz in @(@(836, 495), @(1772, 700))) {
     if ($sP.GwTools.Right -gt $sP.Gw.Width -or $sP.GwTest.Right -gt $sP.Gw.Width -or $sP.Gw.Height -lt $sP.GwTools.Bottom + 4) { $g5 += "$w carte Greaseweazle" }
 }
 Chk 'G5' ($g5.Count -eq 0) "disposition (vraie Update-DrvPageLayout) a 836 x 495 et 1 772 x 700 : $(if ($g5.Count) { $g5 -join ' ; ' } else { 'colonnes separees, rien hors de la page, boutons sans chevauchement' })"
+# G11 (12.15 rc2, D8-n) : fiche de la page « Lecteurs » sans « (regle dans la page « Lecteurs ») », puisqu elle est cette
+# page (vraies Get-DriveDetailTexts -OnPage et Set-DrivesDialogDetail par Update-DrivesDialog, ligne du lecteur choisie :
+# Show-DrvPage garde la ligne choisie avant) ; la fenetre « Lecteurs » garde la parenthese ; anglais
+Select-LbDrive 'Atelier PC'; Show-DrvPage; Update-DrivesDialog $sP 'Atelier PC'
+$g8p = Get-DriveDetailTexts (Get-LbRow 'Atelier PC') -OnPage; $g8d = Get-DriveDetailTexts (Get-LbRow 'Atelier PC')
+$script:Lang = 'en'; $g8e = Get-DriveDetailTexts (Get-LbRow 'Atelier PC') -OnPage; $script:Lang = 'fr'
+$g8i = [string]$sP.Info.Text
+Chk 'G11' ($g8p.Info.StartsWith('Lecteur cible de ses écritures : Amiga 500 (0).') -and -not $g8p.Info.Contains('réglé dans la page') -and
+          $g8d.Info.StartsWith('Lecteur cible de ses écritures : Amiga 500 (0) (réglé dans la page « Lecteurs »).') -and $g8e.Info.StartsWith('Target drive of its writes: Amiga 500 (0).') -and
+          $g8i.Contains('Lecteur cible de ses écritures : Amiga 500 (0).') -and -not $g8i.Contains('réglé dans la page')) "page : « $(($g8p.Info -split "`n")[0]) » ; fenetre : « $(($g8d.Info -split "`n")[0]) » ; anglais : « $(($g8e.Info -split "`n")[0]) » ; fiche affichee : « $(($g8i -split "`n")[0]) »"
+# G12 (12.15 rc2, D8-o) : liste des lecteurs de la page assez large pour les en-tetes de connexion (six connexions, 0, 1
+# et 12 lecteurs nommes, police de la liste : en-tetes de groupe sans gras) et pour la colonne des calibrations
+# (« 12 courbe(s), dont 3 croisee(s) ») a cote de la colonne des noms (largeur du nom le plus large admis, en gras, 190 px
+# au plus, comme Update-DrvPageLayout), en francais et en anglais (vraie Get-DrvPageListWidth) ; de 300 a 400 px.
+# Vraie Update-DrvPageLayout : la fiche garde sa largeur minimale (vraie Get-DrvPageSheetMinWidth : colonne « Famille »
+# des courbes au nom de famille le plus large) ; a 1 000 x 700, liste a sa largeur voulue, en-tetes, colonne des
+# calibrations et colonne « Famille » des courbes du lecteur choisi affiches entiers ; a 836 x 495 (page la plus etroite),
+# colonne « Famille » entiere, liste entre 300 px et sa largeur voulue, egale a la place laissee par la fiche (le manque
+# des en-tetes y est dit dans le detail). 300 px fixes avant : en-tetes et colonne des calibrations coupes (rendu 12.14)
+$g9 = @(); $g9w = @()
+$sbW = [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth
+foreach ($lg in 'fr', 'en') {
+    $script:Lang = $lg
+    $wl = Get-DrvPageListWidth $form.Font $sP.Bold; $g9w += "$lg $wl px"
+    if ($wl -lt 300 -or $wl -gt 400) { $g9 += "$lg largeur $wl" }
+    foreach ($c in @($script:SettingDefs['drive'].Codes)) {
+        foreach ($nt in @((T 'aucun lecteur nommé'), (T '1 lecteur nommé'), ((T '{0} lecteurs nommés') -f '12'))) {
+            $hd = ((T 'Connexion {0}') -f $c) + '  ·  ' + (Get-DriveCableText $c) + '  ·  ' + $nt
+            if ([System.Windows.Forms.TextRenderer]::MeasureText($hd, $sP.Lv.Font).Width + 16 + 4 + $sbW -gt $wl) { $g9 += "$lg en-tete « $hd »" }
+        }
+    }
+    $calT = (T '{0} courbe(s), dont {1} croisée(s)') -f '12', '3'
+    $c0n = [math]::Min(190, [System.Windows.Forms.TextRenderer]::MeasureText((Get-DriveWidestName $sP.Bold), $sP.Bold).Width + 8)
+    if ($c0n + [System.Windows.Forms.TextRenderer]::MeasureText($calT, $sP.Lv.Font).Width + 12 + 4 + $sbW -gt $wl) { $g9 += "$lg calibrations « $calT » (noms $c0n px)" }
+}
+$script:Lang = 'fr'
+$wNeed = Get-DrvPageListWidth $form.Font $sP.Bold; $g9d = @()
+# Cloture de l etape 1 : page de la taille par defaut de la fenetre (client 1 000 px moins le rail de 148 px : 852 px) et
+# page la plus etroite (836 px) : en-tetes de connexion jamais coupes (rendus sans la nappe, dite dans la fiche, quand la
+# liste est sous sa largeur voulue) ; a 1 000 px, en-tetes entiers avec la nappe. rc2 avant cloture : coupes de 46 px
+$g9h = @()
+foreach ($sz in @(@(1000, 700), @(852, 660), @(836, 495))) {
+    $tabDrG.Size = New-Object System.Drawing.Size($sz[0], $sz[1]); Update-DrvPageLayout
+    $w = "$($sz[0])x$($sz[1])"; $wide = ($sz[0] -eq 1000)
+    foreach ($gr in @($sP.Lv.Groups)) {
+        $gh = [string]$gr.Header; $gc = ([string]$gr.Name).Substring(1)
+        if ($gc -and -not $gh.StartsWith(((T 'Connexion {0}') -f $gc) + '  ·  ')) { $g9 += "$w en-tete « $gh »" }
+        if ($gc -and $wide -and -not $gh.Contains((Get-DriveCableText $gc))) { $g9 += "$w en-tete sans la nappe « $gh »" }
+        if ($gc -and $gh -cne (Get-DriveConnGroupText $gc) -and $gh -cne (((T 'Connexion {0}') -f $gc) + '  ·  ' + ((Get-DriveConnGroupText $gc) -split '  ·  ')[2])) { $g9 += "$w en-tete inattendu « $gh »" }
+        $g9h += "$w « $gh »"
+    }
+    $short = 0
+    foreach ($gr in @($sP.Lv.Groups)) { $short = [math]::Max($short, [System.Windows.Forms.TextRenderer]::MeasureText([string]$gr.Header, $sP.Lv.Font).Width + 16 - ($sP.Lv.Width - 4 - $sbW)) }
+    foreach ($it in @($sP.Lv.Items)) { $short = [math]::Max($short, [System.Windows.Forms.TextRenderer]::MeasureText([string]$it.SubItems[1].Text, $sP.Lv.Font).Width + 12 - $sP.Lv.Columns[1].Width) }
+    $nf = 0
+    foreach ($it in @($sP.Curves.Items)) { $nf++; if ([System.Windows.Forms.TextRenderer]::MeasureText([string]$it.Text, $sP.Curves.Font).Width + 8 -gt $sP.Curves.Columns[0].Width) { $g9 += "$w famille affichee « $($it.Text) »" } }
+    if ($nf -eq 0) { $g9 += "$w aucune courbe affichee pour le lecteur choisi" }
+    $sm = Get-DrvPageSheetMinWidth $sP
+    if ($sP.Curves.Width -lt $sm) { $g9 += "$w fiche de $($sP.Curves.Width) px sous son minimum $sm px" }
+    if ($sP.Lv.Width -lt 300 -or $sP.Lv.Width -gt $wNeed) { $g9 += "$w liste de $($sP.Lv.Width) px" }
+    if ($wide -and ($sP.Lv.Width -ne $wNeed -or $short -gt 0)) { $g9 += "$w liste de $($sP.Lv.Width) px (voulue $wNeed), textes coupes de $short px" }
+    if (-not $wide -and $short -gt 0) { $g9 += "$w textes de la liste coupes de $short px" }
+    if (-not $wide -and $sP.Lv.Width -lt $wNeed -and $sP.Lv.Width -gt 300 -and $sP.Curves.Width -ne $sm) { $g9 += "$w liste de $($sP.Lv.Width) px sans etre a la place laissee par la fiche" }
+    $g9d += "$w : liste $($sP.Lv.Width) px (colonnes $($sP.Lv.Columns[0].Width) + $($sP.Lv.Columns[1].Width)), textes de la liste coupes de $([math]::Max(0, $short)) px, fiche $($sP.Curves.Width) px (minimum $sm), « Famille » $($sP.Curves.Columns[0].Width) px, $nf courbe(s)"
+}
+$tabDrG.Size = New-Object System.Drawing.Size(836, 495); Update-DrvPageLayout
+Chk 'G12' ($g9.Count -eq 0) "largeur voulue de la liste : $($g9w -join ', ') ; $($g9d -join ' ; ') ; en-tetes : $($g9h -join ' ; ') ; ecarts : $(if ($g9.Count) { $g9 -join ' ; ' } else { 'aucun' })"
 $sb510 = [string]@((Get-LbAst (Get-LbModule $mods '510')).EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$btnDrivesTop.Add_Click(') })[0].Extent.Text
 $sb522 = [string]@((Get-LbAst (Get-LbModule $mods '522')).EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$btnWrDrives.Add_Click(') })[0].Extent.Text
 $sb540 = [string]@((Get-LbAst (Get-LbModule $mods '540')).EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$cardDrives ') })[0].Extent.Text
@@ -1474,7 +1541,11 @@ $allow = @('110 Get-CommonArgs Get-DriveConn', '110 Start-DriveDetect Get-DriveC
            '147 Get-WrDriveLine Get-DriveLabel', '147 Get-WrResult Get-DriveLabel', '522  Get-DriveLabel', '522  Show-DrivesDialog',
            '149 New-DrvPage Set-DrivesDialogDetail', '149 New-DrvPage Update-DrivesDialogRecal', '149 New-DrvPage Undo-TargetRecalGesture', '149 New-DrvPage Get-DrivesDialogRow',
            '149 New-DrvPage Invoke-DrivesDialogGesture', '149 New-DrvPage Show-DrivesDialogCurve', '149 Show-DrvPage Get-DrivesDialogRow', '149 Show-DrvPage Update-DrivesDialog',
-           '149 Update-DrvPageLayout Get-DriveWidestName', '149 Update-DrvPageLayout Get-DrvTextHeight', '149 Update-DrvPageLayout Get-DrivesStateSamples', '149 Update-DrvPageLayout Get-DrivesDetailSamples', '149 Update-DrvPageLayout Get-DrivesDialogRow', '149 Get-HwChipModel Get-DriveLabel', '510  New-HwChip', '600  Update-HwChip')
+           '149 Update-DrvPageLayout Get-DriveWidestName', '149 Update-DrvPageLayout Get-DrvTextHeight', '149 Update-DrvPageLayout Get-DrivesStateSamples', '149 Update-DrvPageLayout Get-DrivesDetailSamples', '149 Update-DrvPageLayout Get-DrivesDialogRow', '149 Get-HwChipModel Get-DriveLabel', '510  New-HwChip', '600  Update-HwChip',
+           '149 Get-DrvPageListWidth Get-DriveCableText', '149 Get-DrvPageListWidth Get-DriveWidestName', '149 Update-DrvPageLayout Get-DriveConnGroupText')
+# 12.15 rc2 (D8-o) : largeur de la liste de la page « Lecteurs » (Get-DrvPageListWidth, 149), pour tous comme
+# Update-DrvPageLayout qui l appelle : textes des en-tetes de connexion (nappe) et nom le plus large admis ; ajoutes a dessein ;
+# cloture de l etape 1 : en-tetes refaits par Update-DrvPageLayout (Get-DriveConnGroupText, sans la nappe sur une liste etroite)
 # 12.12 finale (lot D) : page « Lecteurs » (149), pour tous comme la fenetre « Lecteurs » : la liste et la fiche de la
 # fenetre, ses gestes et ses mesures de textes, sur l etat de la page ; ajoutes a dessein
 # 12.12 rc9 : page « Ecrire » (147, 522), pour tous : libelles des lecteurs (Get-DriveLabel rend le code du lecteur sans

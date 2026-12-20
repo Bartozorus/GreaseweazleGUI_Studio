@@ -744,7 +744,7 @@ $shareR = [object]::ReferenceEquals($rA.RelDir, $rB.RelDir) -and [object]::Refer
 $apart = -not [object]::ReferenceEquals($rA.Info.Title, $rC.Info.Title) -and $rA.Info.Title -ceq 'Course 3000' -and $rC.Info.Title -ceq 'Tennis Pro' -and $rC.Info.FlagText -ceq '[cr Groupe]'
 # Memes valeurs avec et sans la table : fiches et analyses de noms (dossier de publication SPS compris), cle par cle
 function Get-BjDump($h) { return (@($h.Keys | Sort-Object | ForEach-Object { $v = $h[$_]; if ($v -is [array]) { $v = '@(' + ($v -join ',') + ')' } elseif ($v -is [hashtable]) { $v = '{' + (Get-BjDump $v) + '}' }; "$_=$v" }) -join ';') }
-$n17 = @(@('Course 3000 (1991)(Vitesse)(Disk 1 of 2).adf', ''), @('WizNLiz_Disk1.ipf', "Wiz 'n' Liz (1993)(Psygnosis)[0749]"), @('Tennis Pro (1990)(Balle)(fr)[cr Groupe].ipf', ''), @('jeu_d2.adf', ''), @('Balle (1992)(BALLE).adf', ''))
+$n17 = @(@('Course 3000 (1991)(Vitesse)(Disk 1 of 2).adf', ''), @('ZipNZap_Disk1.ipf', "Zip 'n' Zap (1993)(Editeur Fictif)[0749]"), @('Tennis Pro (1990)(Balle)(fr)[cr Groupe].ipf', ''), @('jeu_d2.adf', ''), @('Balle (1992)(BALLE).adf', ''))
 $withP = @(foreach ($p in $n17) { Get-BjDump (Get-LibNameInfo $p[0] $p[1]) }) + @(Get-BjDump $rA) + @(Get-BjDump $rC)
 $keepP = $script:LibStrPool; $script:LibStrPool = $null; $script:LibRecCache = @{}
 $noP = @(foreach ($p in $n17) { Get-BjDump (Get-LibNameInfo $p[0] $p[1]) }) + @(Get-BjDump (Get-LibRecord 'Jeux\Course 3000 (1991)(Vitesse)(Disk 1 of 2).adf' 901120 'image')) + @(Get-BjDump (Get-LibRecord 'Autres\Tennis Pro (1990)(Balle)(fr)[cr Groupe].ipf' 1000 'image'))

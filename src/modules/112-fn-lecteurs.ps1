@@ -1250,12 +1250,17 @@ function Get-DriveRows {
     return ,@($rows)
 }
 
-function Get-DriveConnGroupText([string]$conn) {
+function Get-DriveConnGroupText([string]$conn, [int]$maxW = 0, $font = $null) {
     # 12.11 rc4 (R1) : en-tete d une connexion dans la liste : « Connexion A · nappe PC avec twist · 2 lecteurs nommes »
+    # 12.15 rc2 (D8-o) : $maxW > 0 (liste de la page « Lecteurs » plus etroite que sa largeur voulue) : en-tete plus large
+    # que $maxW dans $font rendu sans la nappe (« Connexion A · 2 lecteurs nommes ») au lieu d etre coupe au bord droit ;
+    # la nappe reste dite dans la fiche du lecteur (« Connexion A (nappe PC avec twist) », Get-DriveDetailTexts)
     if (-not $conn) { return (T 'Connexion à préciser') }
     $n = @(Get-ConnDrives $conn | Where-Object { -not (Test-DriveConnCode ([string]$_)) }).Count
     $nt = if ($n -eq 0) { (T 'aucun lecteur nommé') } elseif ($n -eq 1) { (T '1 lecteur nommé') } else { (T '{0} lecteurs nommés') -f "$n" }
-    return ((T 'Connexion {0}') -f $conn) + '  ·  ' + (Get-DriveCableText $conn) + '  ·  ' + $nt
+    $full = ((T 'Connexion {0}') -f $conn) + '  ·  ' + (Get-DriveCableText $conn) + '  ·  ' + $nt
+    if ($maxW -gt 0 -and $font -and [System.Windows.Forms.TextRenderer]::MeasureText($full, $font).Width -gt $maxW) { return (((T 'Connexion {0}') -f $conn) + '  ·  ' + $nt) }
+    return $full
 }
 
 function Get-DriveCurveRows([string]$drive) {
@@ -1297,9 +1302,11 @@ function Get-DriveCurveGroupText($row, [string]$drive, [bool]$named) {
     return ((T 'Écrites et relues sur la connexion {0}, sans nom de lecteur') -f $drive)
 }
 
-function Get-DriveDetailTexts($row) {
+function Get-DriveDetailTexts($row, [switch]$OnPage) {
     # 12.11 rc4 (R1) : textes du volet droit de la fenetre « Lecteurs » pour une ligne (Get-DriveRows) : @{ Title ; Sub ;
     # Info (sous la liste des courbes) ; Help (ce que deviennent les donnees a chaque geste) }
+    # 12.15 rc2 (D8-n) : OnPage, fiche de la page « Lecteurs » (149) : lecteur cible sans « (regle dans la page
+    # « Lecteurs ») », dit sur cette page meme ; la fenetre « Lecteurs » garde la parenthese
     $o = @{ Title = [string]$row.Text; Sub = ''; Info = ''; Help = '' }
     $dt = $row.Data
     $c = [string]$row.Conn
@@ -1310,7 +1317,7 @@ function Get-DriveDetailTexts($row) {
     if ($row.Kind -eq 'rec') {
         $tg = [string]$dt['Target']
         # 12.14 : choix du lecteur qui lira dans la page « Lecteurs » (12.12), plus seulement dans l onglet Ecriture
-        $l += $(if ($tg) { (T 'Lecteur cible de ses écritures : {0} (réglé dans la page « Lecteurs »).') -f (Get-DriveLabel $tg) } else { (T 'Lecteur cible de ses écritures : aucun.') })
+        $l += $(if (-not $tg) { (T 'Lecteur cible de ses écritures : aucun.') } elseif ($OnPage) { (T 'Lecteur cible de ses écritures : {0}.') -f (Get-DriveLabel $tg) } else { (T 'Lecteur cible de ses écritures : {0} (réglé dans la page « Lecteurs »).') -f (Get-DriveLabel $tg) })
         $o.Help = (T "Renommer : tout ce qui est affiché ici suit le lecteur sous son nouveau nom.`nChanger de connexion : rien n'est modifié, le lecteur garde ses calibrations.`nSupprimer : le lecteur et tout ce qui est affiché ici sont retirés, après une copie de la configuration.")
     } else {
         if ((@($dt['Keys']).Count + @($dt['Cross']).Count) -gt 0) { $l += (T "Ces calibrations ont été faites en choisissant « {0} » dans la page « Lecteurs » : l'application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est le lecteur choisi. Si elles viennent d'un de vos lecteurs, « Donner un nom… » les range sous son nom.") -f $c }
@@ -1767,7 +1774,7 @@ function Update-DrivesDialog($s, [string]$keep = '') {
         $groups = @{}
         foreach ($r in $rows) {
             $gk = [string]$r.Conn
-            if (-not $groups.ContainsKey($gk)) { $g = New-Object System.Windows.Forms.ListViewGroup(('g' + $gk), (Get-DriveConnGroupText $gk)); [void]$s.Lv.Groups.Add($g); $groups[$gk] = $g }
+            if (-not $groups.ContainsKey($gk)) { $g = New-Object System.Windows.Forms.ListViewGroup(('g' + $gk), (Get-DriveConnGroupText $gk ([int]$s.GroupMaxW) $s.Lv.Font)); [void]$s.Lv.Groups.Add($g); $groups[$gk] = $g }
             $it = New-Object System.Windows.Forms.ListViewItem([string]$r.Text)
             [void]$it.SubItems.Add([string]$r.Cal)
             $it.Group = $groups[$gk]
@@ -1794,7 +1801,7 @@ function Set-DrivesDialogDetail($s) {
     # calibrations... », actif s il a des donnees), courbes (Get-DriveCurveRows, groupees), autres donnees, aide
     $r = Get-DrivesDialogRow $s
     if (-not $r) { return }
-    $tx = Get-DriveDetailTexts $r
+    $tx = Get-DriveDetailTexts $r -OnPage:([object]::ReferenceEquals($s, $script:DrvPage))     # 12.15 rc2 (D8-n)
     $s.Title.Text = [string]$tx.Title; $s.Sub.Text = [string]$tx.Sub; $s.Info.Text = [string]$tx.Info; $s.Help.Text = [string]$tx.Help
     $s.InfoBase = [string]$tx.Info                        # 12.11 rc8 (R17) : texte de base, complete par Update-DrivesDialogRecal
     $named = ($r.Kind -eq 'rec')

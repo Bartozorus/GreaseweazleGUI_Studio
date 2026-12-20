@@ -644,8 +644,11 @@ function Get-CalibRetestMinutes([int]$nCyls, [int]$maxCyl, [bool]$fine, [double]
 }
 
 function Format-CalDuration([double]$sec) {
-    if ($sec -lt 0) { $sec = 0 }
-    $m = [math]::Floor($sec / 60); $s = [math]::Round($sec - 60 * $m, 0)
+    # 12.15 rc2 : arrondi a la seconde sur le total, avant le decoupage en minutes et secondes (avant : reste arrondi apres
+    # coup, « 12 min 60 s » de 779,5 a 779,99 s) ; NaN, infini ou negatif : 0 s
+    if ([double]::IsNaN($sec) -or [double]::IsInfinity($sec) -or $sec -lt 0) { $sec = 0 }
+    $t = [long][math]::Round($sec, 0)
+    $m = [long][math]::Floor($t / 60); $s = $t - 60 * $m
     if ($m -gt 0) { return "$m min $('{0:00}' -f $s) s" }
     return "$s s"
 }
@@ -1094,7 +1097,9 @@ function Start-CalibWarmup {
         Append-Log ((T "Préchauffage du lecteur {0} sauté : lecteur déjà en activité pendant {1} (dernière commande terminée il y a {2}).") -f "$($cal.Drive)", "$actTxt", "$idleTxt")
         New-CalibPass; return
     }
-    $durTxt = Format-CalDuration ([math]::Round($plan.Sec))
+    # 12.15 rc2 (D8-j) : duree annoncee « environ », comme le prechauffage d une ecriture lente (160) : meme regle d arret
+    # (Invoke-CalibWarmup)
+    $durTxt = (T 'environ {0}') -f (Format-CalDuration ([math]::Round($plan.Sec)))
     if ($cal.Mode -eq 'level') {
         if ($plan.Reduced) { Append-Log ((T "Préchauffage du lecteur {0} : {1} de lecture sans écriture avant la calibration rapide et l'écriture lente, pour que le niveau soit mesuré dans l'état du lecteur au moment de l'écriture (durée réduite : lecteur déjà en activité pendant {2}, dernière commande terminée il y a {3}).") -f "$($cal.Drive)", "$durTxt", "$actTxt", "$idleTxt") }
         else { Append-Log ((T "Préchauffage du lecteur {0} : {1} de lecture sans écriture avant la calibration rapide et l'écriture lente, pour que le niveau soit mesuré dans l'état du lecteur au moment de l'écriture.") -f "$($cal.Drive)", "$durTxt") }

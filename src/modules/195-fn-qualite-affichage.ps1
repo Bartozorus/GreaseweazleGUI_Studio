@@ -329,6 +329,8 @@ function Update-AlTargetUi {
     # 12.14 (version finale, decision de l auteur du 12/12/2026) : masquee tant que le guide est affiche (elle y etait
     # inactive et son texte coupe par le libelle « Pause (s) : ») ; etat coche inchange, retrouve en quittant le guide ;
     # mesure en mode guide jamais jugee pour le lecteur cible, comme avant (Invoke-AlignAnalysis, 190)
+    # 12.15 rc2 (D8-n) : infobulle sans « Inactive en mode reglage du lecteur » : la case est masquee dans ce mode (12.14),
+    # la phrase ne se lisait jamais
     if (-not $chkAlTarget) { return }
     $src = [string]$cmbDrive.Text
     $tgt = Get-TargetDrive $src
@@ -336,7 +338,7 @@ function Update-AlTargetUi {
     $chkAlTarget.Visible = ([bool]$tgt -and -not $guide)
     $en = -not $guide
     if ($chkAlTarget.Enabled -ne $en) { $chkAlTarget.Enabled = $en }
-    if ($tgt -and $tip) { $tip.SetToolTip($chkAlTarget, ((T "Juge la mesure pour une lecture par le lecteur {0}, lecteur cible des écritures du lecteur {1} (« La disquette sera lue par », page « Écrire ») : l'asymétrie relue est comparée à celle qu'une écriture lente de l'application pour le lecteur {0} montrerait au lecteur {1}, sans mesure de la disquette (facteur de la marque choisie dans la page « Écrire », sinon 1), et les pistes saines où le lecteur {1} compte des erreurs sont signalées. Le facteur de la disquette mesurée n'étant pas connu, la lecture par le lecteur {0} n'est pas prédite.") -f "$tgt", "$src") + "`n" + ((T 'Décochée : mesure jugée pour le lecteur {0} lui-même. Inactive en mode réglage du lecteur. Prise en compte à la prochaine mesure.') -f "$src")) }
+    if ($tgt -and $tip) { $tip.SetToolTip($chkAlTarget, ((T "Juge la mesure pour une lecture par le lecteur {0}, lecteur cible des écritures du lecteur {1} (« La disquette sera lue par », page « Écrire ») : l'asymétrie relue est comparée à celle qu'une écriture lente de l'application pour le lecteur {0} montrerait au lecteur {1}, sans mesure de la disquette (facteur de la marque choisie dans la page « Écrire », sinon 1), et les pistes saines où le lecteur {1} compte des erreurs sont signalées. Le facteur de la disquette mesurée n'étant pas connu, la lecture par le lecteur {0} n'est pas prédite.") -f "$tgt", "$src") + "`n" + ((T 'Décochée : mesure jugée pour le lecteur {0} lui-même. Prise en compte à la prochaine mesure.') -f "$src")) }
     Set-AlTargetLayout
 }
 
@@ -476,6 +478,9 @@ function Get-QualityCardModel($v) {
                     if ([double]$avgR -lt [double]$r.Prev - 2) { $p1 += ((T 'Mieux que la mesure précédente ({0})') -f "$($r.Prev)") }
                     elseif ([double]$avgR -gt [double]$r.Prev + 2) { $p1 += ((T 'Moins bien que la mesure précédente ({0})') -f "$($r.Prev)") }
                     else { $p1 += (T 'Stable') }
+                } elseif ($r.NoCmp) {
+                    # 12.15 rc2 (D2) : mesure d une autre disquette, d autres pistes ou par un autre lecteur (Set-AlignSeries, 190)
+                    $p1 += (T 'Sans comparaison (disquette, pistes ou lecteur différents de la mesure précédente)')
                 }
                 if ($null -ne $r.Best) { $p2 += ((T 'meilleure moyenne {0}') -f "$($r.Best)") }
                 $p3 = @(); if ($bad -gt 0) { $p3 += ((T 'sur {0} piste(s) lisible(s), {1} illisible(s) non comptée(s)') -f "$count", "$bad") }

@@ -117,22 +117,37 @@ function Get-LogColor([string]$line) {
     return $script:LogColors.std
 }
 
+function Test-LogKeepRaw([string]$line) {
+    # 12.15 rc2 (D3) : ligne de gw ($raw d Append-Log) gardee pour l export d un journal tronque : commande (« >>> gw ») et
+    # erreurs de gw 1.23 vues dans ses journaux (liste tiree des journaux, pas d une liste officielle de gw) ; la sortie
+    # ordinaire (une ligne par piste) ne l est pas. Une ligne qui porte « Error » ailleurs (nom de fichier) est gardee aussi
+    if (-not $line) { return $false }
+    if ($line.StartsWith('>>> gw', [System.StringComparison]::Ordinal)) { return $true }
+    return ($line -cmatch 'Command Failed|FATAL|Failed to verify|Verify Failure|Retry #|Error')
+}
+
 function Append-Log([string]$text, [bool]$raw = $false) {
     # 12.12 : lignes de l application gardees a part pour l export ($script:LogKept, 540 : @{ P ; L }, les LogKeptMax
     # dernieres ; P : position du debut de la ligne dans le journal entier, $script:LogPos, comptee comme les caracteres
-    # retires de Limit-LogText). $raw : sortie de gw et lignes « >>> » et « <<< » de ses commandes (Start-Gw,
-    # Read-GwOutput, fin d une commande), de loin les plus nombreuses, non gardees. Une ligne gardee dont la position est
-    # sous $script:LogCut.N a ete retiree de l affichage : Export-LogFile la reecrit en tete du fichier. Journal vide
-    # (« Vider », demarrage) : tout repart de zero. Sans $script:LogKept (tests qui ne chargent pas 540) : rien n est garde
+    # retires de Limit-LogText). $raw : sortie de gw (Read-GwOutput) et ligne « >>> » de ses commandes (Start-Gw) ; 12.15 rc2
+    # (D3) : seules la ligne « >>> gw » et les erreurs de gw en sont gardees (Test-LogKeepRaw), les lignes « <<< » de fin de
+    # commande le sont toutes (ecrites sans $raw). Une ligne gardee dont la position est sous $script:LogCut.N a ete retiree
+    # de l affichage : Export-LogFile la reecrit en tete du fichier. Au-dela de LogKeptMax lignes gardees, les plus
+    # anciennes sont oubliees : leur position reste dans $script:LogKeptLost (540), pour que l export dise combien manquent.
+    # Journal vide (« Vider », demarrage) : tout repart de zero. Sans $script:LogKept (tests qui ne chargent pas 540) : rien
+    # n est garde
     $kp = $script:LogKept
-    if ($null -ne $kp -and $txtLog.TextLength -eq 0) { $kp.Clear(); $script:LogPos = [long]0; if ($script:LogCut) { $script:LogCut.N = 0; $script:LogCut.Mark = '' } }
+    if ($null -ne $kp -and $txtLog.TextLength -eq 0) { $kp.Clear(); if ($null -ne $script:LogKeptLost) { $script:LogKeptLost.Clear() }; $script:LogPos = [long]0; if ($script:LogCut) { $script:LogCut.N = 0; $script:LogCut.Mark = '' } }
     foreach ($line in ($text -split "`r?`n")) {
         $c = Get-LogColor $line
         if ($null -ne $kp) {
-            if (-not $raw -and $line) {
+            if ($line -and (-not $raw -or (Test-LogKeepRaw $line))) {
                 $kp.Add(@{ P = [long]$script:LogPos; L = $line })
                 $over = $kp.Count - [int]$script:LogKeptMax
-                if ($over -gt 0) { $kp.RemoveRange(0, $over) }
+                if ($over -gt 0) {
+                    if ($null -ne $script:LogKeptLost) { for ($i = 0; $i -lt $over; $i++) { $script:LogKeptLost.Add([long]$kp[$i].P) } }
+                    $kp.RemoveRange(0, $over)
+                }
             }
             $script:LogPos = [long]$script:LogPos + $line.Length + 1
         }
@@ -329,7 +344,7 @@ function Test-GwPortRetry([int]$code) {
         return $false
     }
     $el = if ($script:GwStart -is [datetime]) { [math]::Round(((Get-Date) - $script:GwStart).TotalSeconds, 1) } else { 0 }
-    Append-Log ((T "<<< Terminé (code retour : {0}, {1} s, {2} ligne(s) reçues)") -f "$code", "$el", "$($script:GwLines)") $true
+    Append-Log ((T "<<< Terminé (code retour : {0}, {1} s, {2} ligne(s) reçues)") -f "$code", "$el", "$($script:GwLines)")   # 12.15 rc2 (D3) : gardee, comme a la fin ordinaire (600)
     Append-Log ((T "gw n'a pas pu ouvrir le port du Greaseweazle (carte déconnectée ou réinitialisée ?) : rien n'a été lu ni écrit. Nouvelle tentative de la même commande dans {0} s.") -f "$([math]::Round([double]$script:GwPortRetryMs / 1000, 0))")
     # Suivi de la commande defait comme a une fin ordinaire, sans activite du lecteur (moteur arrete) ; commande decomptee
     # du plan de l etape, que Start-Progress recompte a la relance ; corrections de relecture : de meme du compte des
@@ -487,6 +502,7 @@ function Start-Gw([string[]]$gwArgs, [switch]$Soft) {
     $argLine = $gwArgs -join ' '
     if (-not $script:Detect) { Append-Log ">>> gw $argLine" $true }
     $script:GwStart = Get-Date; $script:GwLines = 0
+    $script:GwLastOut = $script:GwStart; $script:GwLastLine = ''; $script:GwSilentWarned = $false   # 12.15 rc2 (D8-k)
 
     # gw.exe est appele directement (aucun cmd.exe intermediaire) ; sa sortie est redirigee
     # dans le processus et lue par des gestionnaires d'evenements qui remplissent une file
@@ -574,6 +590,23 @@ function Drain-GwReader($reader, [ref]$task) {
     }
 }
 
+function Test-GwSilence([datetime]$now) {
+    # 12.15 rc2 (D8-k) : commande gw en cours sans aucune ligne depuis GwSilentWarnSec secondes (depuis son lancement ou sa
+    # derniere ligne, GwLastOut, Read-GwOutput) : une ligne de journal, une seule par silence (une nouvelle ligne de gw
+    # rearme) ; aucun arret, une commande peut rester longtemps sur une piste difficile. Appelee par le minuteur (600)
+    # tant que gw tourne. Rend vrai quand la ligne est ecrite
+    if (-not $script:GwProc -or $script:GwSilentWarned -or $script:GwLastOut -isnot [datetime] -or $script:Detect) { return $false }
+    $s = ($now - $script:GwLastOut).TotalSeconds
+    if ($s -lt [double]$script:GwSilentWarnSec) { return $false }
+    $script:GwSilentWarned = $true
+    $sec = "$([int][math]::Floor($s))"
+    $ll = [string]$script:GwLastLine
+    if ($ll.Length -gt 120) { $ll = $ll.Substring(0, 117) + '...' }
+    if ($ll) { Append-Log ((T "gw n'a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération.") -f $sec, $ll) }
+    else { Append-Log ((T "gw n'a rien affiché depuis {0} s (aucune ligne reçue de cette commande). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération.") -f $sec) }
+    return $true
+}
+
 function Read-GwOutput([bool]$flush) {
     if (-not $script:OutQueue) { return }
     if ($flush) {
@@ -600,6 +633,7 @@ function Read-GwOutput([bool]$flush) {
     }
     if ($lines.Count -eq 0) { return }
     $script:GwLines += $lines.Count
+    $script:GwLastOut = Get-Date; $script:GwLastLine = [string]$lines[-1]; $script:GwSilentWarned = $false   # 12.15 rc2 (D8-k)
     # 12.11 rc3 (R5) : port du Greaseweazle introuvable a l ouverture (carte deconnectee ou reinitialisee cote USB), lu par
     # Test-GwPortRetry a la fin de la commande
     if (@($lines | Where-Object { $_ -match 'could not open port' }).Count -gt 0) { $script:GwPortLost = $true }
@@ -706,10 +740,20 @@ function Export-LogFile([string]$path) {
     # l application retirees de l affichage ($script:LogKept, Append-Log : position sous $script:LogCut.N), entre deux
     # lignes entre crochets ; resultats et raisons d une longue seance y restent lisibles, sans le trafic de gw. Journal
     # non tronque, ou aucune ligne gardee retiree : fichier comme avant
-    $gone = @()
-    if ($null -ne $script:LogKept -and $script:LogCut -and [long]$script:LogCut.N -gt 0) { $gone = @($script:LogKept | Where-Object { [long]$_.P -lt [long]$script:LogCut.N } | ForEach-Object { [string]$_.L }) }
+    # 12.15 rc2 (D3) : commandes gw et erreurs de gw gardees aussi (Test-LogKeepRaw) ; lignes gardees puis oubliees (au-dela
+    # de LogKeptMax, $script:LogKeptLost) et retirees de l affichage : comptees dans une seconde ligne
+    $gone = @(); $lost = 0
+    if ($null -ne $script:LogKept -and $script:LogCut -and [long]$script:LogCut.N -gt 0) {
+        $gone = @($script:LogKept | Where-Object { [long]$_.P -lt [long]$script:LogCut.N } | ForEach-Object { [string]$_.L })
+        if ($null -ne $script:LogKeptLost) { $lost = @($script:LogKeptLost | Where-Object { [long]$_ -lt [long]$script:LogCut.N }).Count }
+    }
     $mid = ''
-    if ($gone.Count -gt 0) { $mid = ((T "[Lignes de l'application retirées du journal affiché, sans les commandes ni la sortie de gw : {0} ligne(s).]") -f "$($gone.Count)") + "`n" + ($gone -join "`n") + "`n" + (T '[Fin des lignes retirées. Suite : journal affiché.]') + "`n" }
+    if ($gone.Count -gt 0 -or $lost -gt 0) {
+        $mid = ((T "[Lignes retirées du journal affiché et gardées ici : {0} ligne(s) de l'application, commandes gw et erreurs de gw comprises ; la sortie ordinaire de gw (une ligne par piste) n'est pas gardée.]") -f (Format-UiNum ([double]$gone.Count) '#,0')) + "`n"
+        if ($lost -gt 0) { $mid += ((T "[{0} ligne(s) plus anciennes ne sont plus disponibles (au plus {1} lignes sont gardées).]") -f (Format-UiNum ([double]$lost) '#,0'), (Format-UiNum ([double]$script:LogKeptMax) '#,0')) + "`n" }
+        if ($gone.Count -gt 0) { $mid += ($gone -join "`n") + "`n" }
+        $mid += (T '[Fin des lignes retirées. Suite : journal affiché.]') + "`n"
+    }
     (((Get-LogExportHeader) -join "`n") + "`n" + $mid + $txtLog.Text) | Set-Content -LiteralPath $path -Encoding UTF8
 }
 

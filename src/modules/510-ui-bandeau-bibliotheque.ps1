@@ -128,7 +128,7 @@ $btnLibDatClear.Add_Click({ Set-LibDatPath '' })
 
 $txtLibFilter = New-Object System.Windows.Forms.TextBox
 $txtLibFilter.Location = '10,9'; $txtLibFilter.Width = 260
-$tip.SetToolTip($txtLibFilter, (T "Recherche sur le nom des fichiers : plusieurs mots = tous requis (ex. : monkey 2 fr). La casse est ignorée ; la ponctuation compte : king quest trouve KingsQuest et King's Quest, kings ne trouve pas King's.`nCase « Aussi dans les dossiers » : les mots peuvent aussi être dans le nom des dossiers.`nRésultats au fil de la frappe une fois l'index construit. Vide = tous les jeux du dossier."))
+$tip.SetToolTip($txtLibFilter, (T "Recherche sur le nom des fichiers : plusieurs mots = tous requis (ex. : pirate 2 fr). La casse est ignorée ; la ponctuation compte : tom quest trouve TomsQuest et Tom's Quest, toms ne trouve pas Tom's.`nCase « Aussi dans les dossiers » : les mots peuvent aussi être dans le nom des dossiers.`nRésultats au fil de la frappe une fois l'index construit. Vide = tous les jeux du dossier."))
 $txtLibFilter.Add_KeyDown({ if ($_.KeyCode -eq 'Enter') { $script:LibSearchAt = $null; Set-LibSearchView; Update-Library } })
 $txtLibFilter.Add_TextChanged({ $script:LibSearchAt = (Get-Date).AddMilliseconds(350); Set-LibSearchView })
 

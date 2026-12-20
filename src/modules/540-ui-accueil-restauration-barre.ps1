@@ -119,7 +119,8 @@ $btnRsDir.Add_Click({
 })
 $txtRsName = New-Object System.Windows.Forms.TextBox
 $txtRsName.Location = '78,51'; $txtRsName.Width = 292
-$tip.SetToolTip($txtRsDir, (T "Dossier où sont enregistrés la lecture de l'original, la relecture de la copie et le rapport de restauration."))
+# 12.15 rc2 (D4) : champ vide = dossier par defaut de ce poste, resolu a chaque restauration (Get-RestoreFolderLoaded, 300)
+$tip.SetToolTip($txtRsDir, (T "Dossier où sont enregistrés la lecture de l'original, la relecture de la copie et le rapport de restauration. Vide : dossier « Restaurations » dans les Documents de ce poste. Un autre dossier choisi ici est enregistré tel quel dans la configuration ; le dossier par défaut n'y est pas gardé."))
 $tip.SetToolTip($txtRsName, (T 'Nom des fichiers enregistrés, par exemple « Workbench 1.3 ». Vide : date et heure.'))
 $grpRsDir.Controls.AddRange(@((New-Label (T 'Dossier :') '12,24'), $txtRsDir, $btnRsDir, (New-Label (T 'Nom :') '12,54'), $txtRsName))
 Set-Cue $txtRsDir (T '…\Greaseweazle Studio\Restaurations')   # 12.11 : repere raccourci (283 px pour un champ de 256 px : il etait coupe) ; fin du dossier par defaut de Get-RestoreDefaultDir (300)
@@ -486,13 +487,21 @@ $btnStop.Add_Click({
     if ($script:GwProc -or ($busy -and $busy -ne 'quality')) {
         if ($script:GwProc -and -not $script:GwProc.HasExited) {
             try { $script:GwProc.Kill($true) } catch { try { $script:GwProc.Kill() } catch { } }
+            # 12.15 rc2 (D8-d) : sortie de gw encore dans le tube lue maintenant (attente de 200 ms au plus), pour qu elle
+            # precede les lignes de l interruption au lieu de les suivre (minuteur, 600). Lecture au mieux : seules les
+            # lignes deja recues (taches de lecture terminees, Drain-GwReader) sont lues ici ; une fin de sortie plus
+            # tardive suit encore la ligne de l interruption (affichage seulement, sans effet sur l ecriture)
+            try { [void]$script:GwProc.WaitForExit(200) } catch { }
+            try { Read-GwOutput $false } catch { }
         }
+        $eraseStop = Get-WriteStopEraseText   # 12.15 rc2 (D8-c) : arret pendant l effacement qui precede l ecriture (170), file encore pleine
         $script:Chain.Clear(); $script:WriteQueue.Clear()
         # 12.8 (FIX-PISTES) : operation de la Bibliotheque arretee : l avis de fin dit comment la reprendre (Show-LibEndNotice)
         if ($script:OpOverride) { $script:OpOverride.Stopped = $true }
         Stop-WriteWarmup       # prechauffage d une ecriture lente : chaine d ecriture mise de cote abandonnee, rien n est ecrit
         if ($script:Restore) { Stop-Restore (T 'interrompue par l''utilisateur') }
-        if ($script:Rep) { Stop-WriteCheck }
+        if ($script:Rep) { Stop-WriteCheck -Erasing:([bool]$eraseStop) }
+        if ($eraseStop) { Append-Log $eraseStop }
         if ($script:TargetWritePending) { Complete-TargetWriteMemory $false }   # 12.11 rc8 (R17) : ecriture pour un lecteur cible non gardee (172)
         # 12.11 rc4 (R5, partie 2) : StopBy 'user' : arret demande, cause reconnue par Set-CalibResume (270), qui garde les
         # passes faites d une calibration complete ou croisee pour la reprise
@@ -585,8 +594,10 @@ $script:LogColors = @{
 $script:LogMaxChars = 400000; $script:LogKeepChars = 250000; $script:LogCut = @{ N = 0; Mark = '' }
 # 12.12 : lignes de l application gardees pour l export du journal tronque (Append-Log, Export-LogFile, 110) : les
 # LogKeptMax dernieres, chacune avec la position de son debut dans le journal entier (LogPos : caracteres ajoutes depuis
-# le dernier journal vide)
-$script:LogKept = New-Object System.Collections.Generic.List[object]; $script:LogKeptMax = 1500; $script:LogPos = [long]0
+# le dernier journal vide). 12.15 rc2 (D3) : 2 000 lignes (commandes gw et erreurs de gw gardees aussi) ; LogKeptLost :
+# positions des lignes gardees puis oubliees au-dela de LogKeptMax (compte de l export)
+$script:LogKept = New-Object System.Collections.Generic.List[object]; $script:LogKeptMax = 2000; $script:LogPos = [long]0
+$script:LogKeptLost = New-Object System.Collections.Generic.List[long]
 $split.Panel2.Controls.Add($txtLog)
 
 # ============================== HABILLAGE (icones) =============================

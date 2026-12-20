@@ -726,12 +726,22 @@ function Save-Config {
     if ($lwCfg.Count -gt 0) { $cfg.write['lastTargetWrite2'] = $lwCfg }
     Export-Settings $cfg
     if ($script:OpOverride) { Set-OpOverrideConfig $cfg }
+    # 12.15 rc2 (D8-g) : enregistrement seulement quand le contenu change (environ 90 ecritures par seance sur le partage
+    # reseau, la plupart identiques) : contenu compare sans _saved (date de l enregistrement, differente a chaque appel) a
+    # celui du dernier enregistrement de ce fichier ($script:LastCfgSave) ; identique et fichier present : rien n est ecrit
+    $cfg.Remove('_saved')
+    $cmpJson = $cfg | ConvertTo-Json -Depth 8
+    $cfPath = [string]$script:ConfigFile
+    if ($script:LastCfgSave -and [string]$script:LastCfgSave.Path -ceq $cfPath -and [string]$script:LastCfgSave.Json -ceq $cmpJson -and (Test-Path -LiteralPath $cfPath)) { return $true }
+    $cfg.Insert(1, '_saved', (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
     try {
         $cfg | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $script:ConfigFile -Encoding UTF8
+        $script:LastCfgSave = @{ Path = $cfPath; Json = $cmpJson }
         if ($drCfg) { [void](Save-DriveRescue $drCfg) }   # 12.11 : copie de secours du registre, si son contenu a change
         if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T 'enregistrement de la configuration') $swCfg.ElapsedMilliseconds }
         return $true
     } catch {
+        $script:LastCfgSave = $null                       # 12.15 rc2 (D8-g) : l appel suivant reessaie
         Append-Log ((T "ERREUR sauvegarde configuration : {0}") -f "$($_.Exception.Message)")
         return $false
     }
@@ -758,6 +768,7 @@ function Set-Combo($ctrl, $value) {
 }
 
 function Load-Config {
+    $script:LastCfgSave = $null    # 12.15 rc2 (D8-g) : le prochain Save-Config ecrit
     if (-not (Test-Path -LiteralPath $script:ConfigFile)) { return $false }
     try {
         $cfg = Get-Content -LiteralPath $script:ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -1070,7 +1081,7 @@ function Load-Config {
     # 12.8 (D10, D13) : restore.source et restore.target ignores (un seul lecteur) ; restore.format (12.7) non relu, son
     # defaut amiga.amigados n etant pas un choix : restore.formatChoice, lu par Import-Settings, auto par defaut
     $rs = Get-Cfg $cfg 'restore' $null
-    $txtRsDir.Text = [string](Get-Cfg $rs 'folder' '')
+    $txtRsDir.Text = Get-RestoreFolderLoaded ([string](Get-Cfg $rs 'folder' ''))   # 12.15 rc2 (D4) : dossier par defaut enregistre en chemin complet par une version precedente : vide
 
     return $true
 }

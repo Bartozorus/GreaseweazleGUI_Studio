@@ -96,6 +96,7 @@ $want = [ordered]@{
               'Get-DriveCurveKeys', 'Get-DriveCurveLabel')
     '265' = @('Get-LevelBrandKey')
     '274' = @('Get-DriveK', 'Get-StaleDriveFactors', 'ConvertTo-FiniteOrNull', 'Get-ConfigDouble', 'Get-RecValues', 'ConvertTo-ContentConfig', 'ConvertFrom-ContentConfig')
+    '300' = @('Get-RestoreDefaultDir', 'Get-RestoreFolderLoaded')   # 12.15 rc2 (D4) : dossier des restaurations relu par Load-Config
 }
 function New-LnFnGen([string]$dir, [string]$out) {
     # Fichier des fonctions reelles d un dossier de modules ; rend @{ Found ; Missing }
@@ -1072,7 +1073,18 @@ Chk 'C2a' ((Test-Path -LiteralPath $resc) -and (@($r2.PSObject.Properties | ForE
 $bR = [System.IO.File]::ReadAllBytes($resc)
 $savedMain = @()
 foreach ($i in 1..10) { Step-LnClock 5; [void](Save-Config); $savedMain += [string](Read-LnJson $script:ConfigFile)._saved }
-Chk 'C2b' ((Get-LnBytesId ([System.IO.File]::ReadAllBytes($resc))) -ceq (Get-LnBytesId $bR) -and @($savedMain | Sort-Object -Unique).Count -eq 10 -and [string](Read-LnJson $resc)._saved -ceq $savedR) "dix Save-Config de suite (_saved different a chaque fois dans le fichier principal) : la copie de secours n est pas reecrite (_saved $savedR)"
+# 12.15 rc2 (D8-g) : configuration inchangee : le fichier principal n est plus reecrit (_saved identique aux dix appels)
+Chk 'C2b' ((Get-LnBytesId ([System.IO.File]::ReadAllBytes($resc))) -ceq (Get-LnBytesId $bR) -and @($savedMain | Sort-Object -Unique).Count -eq 1 -and [string](Read-LnJson $resc)._saved -ceq $savedR) "dix Save-Config de suite sans changement : ni le fichier principal ($(@($savedMain | Sort-Object -Unique).Count) valeur de _saved, 1 attendue) ni la copie de secours ne sont reecrits (_saved $savedR)"
+# 12.15 rc2 (D8-g) : reglage change -> ecrit ; fichier supprime par un tiers -> reecrit ; ecriture en echec -> l appel
+# suivant reessaie, meme sans changement
+$cfgG = $script:ConfigFile; $sG0 = [string](Read-LnJson $cfgG)._saved
+Step-LnClock 5; Set-Setting 'cleanPasses' 4; $okGa = [bool](Save-Config); $jGa = Read-LnJson $cfgG
+Step-LnClock 5; Remove-Item -LiteralPath $cfgG -Force; $okGb = [bool](Save-Config); $exGb = Test-Path -LiteralPath $cfgG; $sGb = [string](Read-LnJson $cfgG)._saved
+$script:ConfigFile = Join-Path (Join-Path (Split-Path -Parent $cfgG) 'dossier-absent') 'GreaseweazleGUI.json'
+Step-LnClock 5; Set-Setting 'cleanPasses' 3; $okGc = [bool](Save-Config); $lastGc = $script:LastCfgSave
+$script:ConfigFile = $cfgG
+Step-LnClock 5; $okGd = [bool](Save-Config); $jGd = Read-LnJson $cfgG
+Chk 'C2g' ($okGa -and [string]$jGa._saved -cne $sG0 -and [int]$jGa.tools.passes -eq 4 -and $okGb -and $exGb -and $sGb -cne [string]$jGa._saved -and -not $okGc -and $null -eq $lastGc -and $okGd -and [int]$jGd.tools.passes -eq 3 -and [string]$jGd._saved -cne $sGb -and @($jGd.PSObject.Properties | ForEach-Object { $_.Name })[1] -ceq '_saved') "reglage change : ecrit (_saved $([string]$jGa._saved), passes $($jGa.tools.passes)) ; fichier supprime : reecrit ($exGb) ; dossier absent : echec ($okGc), memoire videe ; appel suivant : ecrit (passes $($jGd.tools.passes), _saved en deuxieme cle)"
 [void](Set-TargetDrive 'Mitsumi D359' 'A'); Step-LnClock 5; [void](Save-Config)
 $tg2b = @(Get-LnProp (Read-LnJson $resc) 'targets')
 [void](Move-NamedDrive 'Mitsumi D359' 'B'); Step-LnClock 5; [void](Save-Config)
@@ -1083,6 +1095,27 @@ Step-LnClock 5; [void](Save-Config)
 $r2d = Read-LnJson $resc; $c2d = Read-LnJson $script:ConfigFile
 Chk 'C2d' ($script:DriveReg.Count -eq 0 -and (Test-Path -LiteralPath $resc) -and @(Get-LnProp $r2d.drives 'list').Count -eq 0 -and @(Get-LnProp $r2d 'targets').Count -eq 0 -and $null -ne (Get-LnProp $c2d 'drives') -and @(Get-LnProp $c2d.drives 'list').Count -eq 0) 'dernier lecteur supprime : copie de secours reecrite avec une liste vide, jamais supprimee ; le fichier principal garde un bloc drives a liste vide (une copie de secours a ete ecrite dans la session)'
 Chk-Inv 'C2e'
+
+# C2r (12.15 rc2, D4, cloture de l etape 1) : configuration d une version precedente avec le dossier des restaurations
+# par defaut en chemin complet (chemin fabrique, compte « testeur ») : vraie Load-Config -> champ vide, migration notee ;
+# vraie Save-Config -> restore.folder vide dans le fichier ; un dossier choisi traverse l aller et retour tel quel.
+# rc1 : le chemin complet restait dans le champ et dans le fichier
+Start-LnCase 'c2r'
+[void](Add-NamedDrive 'Sony MPF920' 'A' 'A'); $script:DriveLast = @{ 'A' = 'Sony MPF920' }
+[void](Save-Config)
+$cfgR = $script:ConfigFile
+$oldR = ('C' + ':\' + 'Us' + 'ers') + '\testeur\Documents\Greaseweazle Studio\Restaurations'
+$cR = Read-LnJson $cfgR; $cR.restore.folder = $oldR
+[System.IO.File]::WriteAllText($cfgR, ($cR | ConvertTo-Json -Depth 8), $utf8)
+$script:RsDirMigrated = $false; $txtRsDir.Text = 'avant'
+Clear-LnMemory; $lR = [bool](Load-Config); Sync-PrecompCurves
+$fR = [string]$txtRsDir.Text; $mR = [bool]$script:RsDirMigrated
+Step-LnClock 5; $okR = [bool](Save-Config); $jR = Read-LnJson $cfgR
+$txtRsDir.Text = 'D:\Disquettes'; Step-LnClock 5; [void](Save-Config); $jR2 = Read-LnJson $cfgR
+$script:RsDirMigrated = $false; Clear-LnMemory; [void](Load-Config); Sync-PrecompCurves; $fR2 = [string]$txtRsDir.Text; $mR2 = [bool]$script:RsDirMigrated
+Chk 'C2r' ($lR -and $fR -ceq '' -and $mR -and $okR -and [string]$jR.restore.folder -ceq '' -and [string]$jR2.restore.folder -ceq 'D:\Disquettes' -and $fR2 -ceq 'D:\Disquettes' -and -not $mR2) "ancien dossier par defaut en chemin complet : champ apres Load-Config « $fR », migration $mR, fichier apres Save-Config « $([string]$jR.restore.folder) » ; dossier choisi : fichier « $([string]$jR2.restore.folder) », champ relu « $fR2 », migration $mR2"
+$txtRsDir.Text = ''
+Chk-Inv 'C2s'
 
 # C3, C6 : bloc absent, copie presente (ce qu une 12.10 laisse apres avoir enregistre)
 function Remove-LnDrivesBlock([string]$path, [switch]$NamedTargets) {

@@ -248,7 +248,9 @@ function Complete-CompareDetect($res) {
     if ($res.Kind -eq 'protect' -and $res.Format) { $dn += (T ' ; ') + (T 'piste 0.0 ou 0.1 incomplète') }
     $lines = New-Object System.Collections.Generic.List[string]
     $lines.Add(((T "Référence : {0}") -f "$($script:CmpRefName)"))
-    $lines.Add(((T "Format    : {0} (détecté : {1} ; disquette {2})") -f $script:CmpFmt, $a.RefWhy, $a.Disk))
+    # 12.15 rc2 (D8-o) : format puis detection sur deux lignes (une seule ligne depassait le cadre)
+    $lines.Add(((T "Format    : {0}") -f "$($script:CmpFmt)"))
+    $lines.Add(((T "Détection : {0} ; disquette {1}") -f $a.RefWhy, $a.Disk))
     $lines.Add(((T "Disquette : {0} ; détection : {1}") -f $dn, "$($res.Score)"))
     $lines.Add('')
     $lines.Add(((T "RÉSULTAT : DIFFÉRENT - formats différents (référence {0}, disquette {1})") -f $script:CmpFmt, $disk))
@@ -324,8 +326,9 @@ function Compare-Images {
 
         $lines = New-Object System.Collections.Generic.List[string]
         $lines.Add(((T "Référence : {0}") -f "$($script:CmpRefName)"))
-        if ($script:CmpAuto) { $lines.Add(((T "Format    : {0} (détecté : {1} ; disquette {2})") -f $fmt, $script:CmpAuto.RefWhy, $script:CmpAuto.Disk)) }
-        else { $lines.Add(((T "Format    : {0}") -f "$fmt")) }
+        # 12.15 rc2 (D8-o) : detection automatique : format puis detection sur deux lignes (une seule depassait le cadre)
+        $lines.Add(((T "Format    : {0}") -f "$fmt"))
+        if ($script:CmpAuto) { $lines.Add(((T "Détection : {0} ; disquette {1}") -f $script:CmpAuto.RefWhy, $script:CmpAuto.Disk)) }
         $lines.Add(((T "Taille    : référence {0} o / disquette {1} o") -f "$($a.Length)", "$($b.Length)"))
         $lines.Add(((T "SHA1 ref  : {0}") -f "$ha"))
         $lines.Add(((T "SHA1 disq : {0}") -f "$hb"))

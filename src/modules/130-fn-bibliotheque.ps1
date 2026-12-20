@@ -2067,7 +2067,7 @@ function Get-LibSetMissing($r) {
                 if ($i2.SetKey -ne $r.Info.SetKey) { continue }
                 if ($i2.DiskNo -gt 0) { $list.Add(@{ DiskNo = $i2.DiskNo; DiskTot = $i2.DiskTot; Letter = $i2.DiskLetter }); continue }
                 # FIX4B (revue du lot 4, C2) : fichier du meme jeu sans numero de disquette dans le nom (publication SPS :
-                # « SuperCars.ipf », « BodyBlows_BootDisk.ipf ») : numero lu dans le bloc INFO d un IPF ; sinon, ou bloc
+                # « VolDeNuit.ipf », « JardinSecret_BootDisk.ipf ») : numero lu dans le bloc INFO d un IPF ; sinon, ou bloc
                 # illisible, aucun manque signale (la disquette « manquante » est peut-etre celle-la)
                 $dn = 0
                 if ($i2.Ext -eq '.ipf') {

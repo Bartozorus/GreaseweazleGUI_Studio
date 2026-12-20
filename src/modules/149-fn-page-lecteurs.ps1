@@ -194,6 +194,41 @@ function Show-DrvPage {
     Update-DrvPageLayout
 }
 
+function Get-DrvPageListWidth($font, $bold) {
+    # 12.15 rc2 (D8-o) : largeur de la liste des lecteurs de la page « Lecteurs » : en-tete de connexion le plus large
+    # (« Connexion A  ·  nappe PC avec twist  ·  99 lecteurs nommes », Get-DriveConnGroupText, mesure dans la police de la
+    # liste : la ListView dessine ses en-tetes de groupe dans sa police, sans gras, rendu de la 12.14), ou nom le
+    # plus large (190 px au plus) suivi du texte de calibration le plus long (« 99 courbe(s), dont 99 croisee(s) »,
+    # Get-DriveShortCalText) ; marges et barre de defilement comprises, de 300 (largeur d avant) a 400 px. Avant : 300 px
+    # fixes, en-tetes et colonne « Calibrations » coupes au bord droit. Mesures faites sur les six connexions et les trois
+    # formes du nombre de lecteurs nommes : la largeur ne depend pas des lecteurs enregistres (la page ne saute pas)
+    $tr = [System.Windows.Forms.TextRenderer]
+    $gm = 0
+    $nts = @((T 'aucun lecteur nommé'), (T '1 lecteur nommé'), ((T '{0} lecteurs nommés') -f '99'))
+    foreach ($c in @($script:SettingDefs['drive'].Codes)) {
+        $head = ((T 'Connexion {0}') -f $c) + '  ·  ' + (Get-DriveCableText $c) + '  ·  '
+        foreach ($nt in $nts) { $gm = [math]::Max($gm, $tr::MeasureText(($head + $nt), $font).Width) }
+    }
+    $gm = [math]::Max($gm, $tr::MeasureText((T 'Connexion à préciser'), $font).Width)
+    $cal = 0
+    foreach ($t in @((T 'aucune calibration'), ((T '{0} courbe(s)') -f '99'), ((T '{0} courbe(s), dont {1} croisée(s)') -f '99', '99'))) { $cal = [math]::Max($cal, $tr::MeasureText($t, $font).Width) }
+    $c0 = [math]::Min(190, $tr::MeasureText((Get-DriveWidestName $bold), $bold).Width + 8)
+    $need = [math]::Max(($gm + 16), ($c0 + $cal + 12)) + 4 + [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth
+    return [int][math]::Min(400, [math]::Max(300, [math]::Ceiling($need)))
+}
+
+function Get-DrvPageSheetMinWidth($s) {
+    # 12.15 rc2 (D8-o) : largeur minimale de la fiche du lecteur de la page « Lecteurs » : tableau des courbes avec sa
+    # colonne « Famille » au nom de famille le plus large (Get-CalibFamilyName, 230 : standard, long track, haute densite)
+    # et ses autres colonnes (largeurs posees par New-DrvPage), barre de defilement comprise. Update-DrvPageLayout ne
+    # donne a la liste des lecteurs que la place qui reste au-dela : sur une page etroite, la fiche garde son tableau
+    # entier et la liste peut rester sous sa largeur voulue (Get-DrvPageListWidth)
+    $fw = 0
+    foreach ($fm in 'std', 'long', 'hd') { $fw = [math]::Max($fw, [System.Windows.Forms.TextRenderer]::MeasureText((Get-CalibFamilyName $fm), $s.Curves.Font).Width + 8) }
+    $sum = 0; for ($k = 1; $k -lt $s.Curves.Columns.Count; $k++) { $sum += $s.Curves.Columns[$k].Width }
+    return [int]($fw + $sum + 4 + [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth)
+}
+
 function Update-DrvPageLayout {
     # Place des controles : cadre « Qui ecrit, qui lira » sur toute la largeur ; a gauche (320 px) la liste des lecteurs,
     # « Ajouter un lecteur… », l etat du dernier geste et la carte Greaseweazle ; a droite la fiche du lecteur choisi, ses
@@ -212,11 +247,21 @@ function Update-DrvPageLayout {
     $s.CrossTitle.SetBounds(500, 10, $xw, 20)
     $s.CrossSub.SetBounds(500, 32, $xw, 56)
     $y0 = 114 + $sy
-    $wL = 300
+    # 12.15 rc2 (D8-o) : 300 px fixes avant, textes coupes ; largeur voulue par les textes de la liste, dans la place que
+    # laisse la fiche a sa largeur minimale (Get-DrvPageSheetMinWidth), 300 px au moins
+    $wL = [int][math]::Max(300, [math]::Min((Get-DrvPageListWidth $f $s.Bold), ($W - 14 - 18 - 14 - (Get-DrvPageSheetMinWidth $s))))
     $s.ListTitle.SetBounds((14 + $sx), $y0, $wL, 20)
     $s.Lv.SetBounds((14 + $sx), ($y0 + 24), $wL, 214)
     $c0 = [math]::Min(190, [System.Windows.Forms.TextRenderer]::MeasureText((Get-DriveWidestName $s.Bold), $s.Bold).Width + 8)
     $s.Lv.Columns[0].Width = $c0; $s.Lv.Columns[1].Width = [math]::Max(60, $wL - 4 - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth - $c0)
+    # 12.15 rc2 (D8-o) : en-tetes de connexion trop larges pour la liste (page etroite, dont la taille par defaut de la
+    # fenetre) rendus sans la nappe (Get-DriveConnGroupText), plutot que coupes au bord droit ; largeur gardee pour
+    # Update-DrivesDialog, qui refait les en-tetes ; meme marge que Get-DrvPageListWidth (16 px + bord + barre)
+    $gmw = $wL - 20 - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth
+    if ([int]$s.GroupMaxW -ne $gmw) {
+        $s.GroupMaxW = $gmw
+        foreach ($g in @($s.Lv.Groups)) { $g.Header = Get-DriveConnGroupText (([string]$g.Name).Substring(1)) $gmw $s.Lv.Font }
+    }
     $s.Add.Location = New-Object System.Drawing.Point((14 + $sx), ($s.Lv.Bottom + 8))
     $yS = $s.Add.Bottom + 4
     if ($s.Align) { $s.Align.Location = New-Object System.Drawing.Point((14 + $sx), ($s.Add.Bottom + 6)); $yS = $s.Align.Bottom + 4 }

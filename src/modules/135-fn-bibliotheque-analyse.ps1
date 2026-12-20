@@ -74,8 +74,8 @@ function Read-LibNameParts([string]$s, $rx) {
 }
 
 function Find-LibDiskInLead([string]$lead, $rx) {
-    # Repli hors convention : numero de disquette en fin de nom (« Jeu - Disk1 », « jeu_d2 », « WizNLiz_Disk1 »,
-    # « Jinks_Disk1of2 », « ChampionshipManager93_AmigaDisk1 »). Renvoie le titre sans la disquette, le numero et le total
+    # Repli hors convention : numero de disquette en fin de nom (« Jeu - Disk1 », « jeu_d2 », « ZipNZap_Disk1 »,
+    # « Escadrille_Disk1of2 », « LigueManager93_AmigaDisk1 »). Renvoie le titre sans la disquette, le numero et le total
     foreach ($r in @($rx.DiskFb, $rx.DiskCamel, $rx.DiskD)) {
         $m = $r.Match($lead)
         if (-not $m.Success) { continue }
@@ -108,7 +108,7 @@ function Get-LibNameInfo([string]$name, [string]$dirName = '') {
     $fp = Read-LibNameParts $base $rx
     $parts = $fp; $src = 'file'; $fbDisk = $null
     if ($fp.Toks.Count -eq 0) { $fbDisk = Find-LibDiskInLead $fp.Lead $rx }
-    # IPF des publications SPS : « WizNLiz_Disk1.ipf » dans « Wiz 'n' Liz (1993)(Psygnosis)[0749] » ; le dossier n est pris
+    # IPF des publications SPS : « ZipNZap_Disk1.ipf » dans « Zip 'n' Zap (1993)(Editeur Fictif)[0749] » ; le dossier n est pris
     # que si son titre est celui du fichier (formes compactes egales, ou l une debut de l autre sur 4 caracteres au moins,
     # ou titre du fichier de 8 caracteres au moins contenu dans celui du dossier ; & lu « and ») ; numero final « _1 » admis
     if ($dirName -and $fp.Toks.Count -eq 0 -and $dirName.IndexOf('(') -ge 0) {
@@ -272,10 +272,10 @@ function Get-LibWordRx([string]$word, [bool]$inDirs) {
     # inverse apres le mot). Mot sans lettre ni chiffre : $null.
     # FIX4C (relecture finale du lot 4) : elle filtre le sur-ensemble de l index (FastIndex.Search, et Start-LibSearch en
     # repli : mot tel qu il est saisi, sous-chaine du chemin, casse ignoree). La ponctuation omise n est donc pas toleree
-    # dans les faits : « kings » ne trouve pas « King's », « king's » ne trouve pas « KingsQuest » ; « king quest » trouve
+    # dans les faits : « toms » ne trouve pas « Tom's », « tom's » ne trouve pas « TomsQuest » ; « tom quest » trouve
     # les deux. Recherche sans ponctuation : FastIndex a modifier (12.9, avec une validation de securite, D19)
     # FIX4B (revue du lot 4, C5) : la forme compacte n a plus d accents ; le mot tel qu il est saisi est donc aussi accepte
-    # (« Opération » trouve « Opération Stealth », comme en 12.7 : l index cherche le mot brut)
+    # (« Opération » trouve « Opération Corail », comme en 12.7 : l index cherche le mot brut)
     $c = Get-LibCompact $word
     if (-not $c) { return $null }
     $sep = if ($inDirs) { '[^\p{L}\p{N}]*' } else { '[^\p{L}\p{N}\\]*' }

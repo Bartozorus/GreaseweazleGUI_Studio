@@ -89,7 +89,7 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Sort-O
     }
 }
 $need = @('Get-CrossSwapEstimate', 'Get-CrossTargetIndex', 'Get-CrossCalibTargets', 'Get-DriveIds', 'Get-TargetDrive', 'Start-CrossCalib', 'Start-PrecompCalib',
-          'Show-CrossCalibDialog', 'Get-CalibFamilyName', 'Limit-LogText', 'Get-LogExportHeader', 'Export-LogFile', 'Append-Log', 'Get-LogColor')
+          'Show-CrossCalibDialog', 'Get-CalibFamilyName', 'Limit-LogText', 'Get-LogExportHeader', 'Export-LogFile', 'Append-Log', 'Get-LogColor', 'Test-LogKeepRaw')
 $miss = @($need | Where-Object { -not $fns.ContainsKey($_) })
 if ($miss.Count) { throw "fonctions introuvables dans les modules (lot L6 pas encore implemente ?) : $($miss -join ', ')" }
 function Get-CallsOf([string]$name) { return ,@($calls | Where-Object { $_.Name -ceq $name }) }
@@ -118,7 +118,7 @@ function Get-DriveCodesText {
 # ---------------------------------------------------------------- fichier de travail : fonctions et instructions reelles
 $parts = New-Object System.Collections.Generic.List[string]
 foreach ($n in 'Get-CrossSwapEstimate', 'Get-CrossTargetIndex', 'Get-CrossCalibTargets', 'Get-DriveIds', 'Get-TargetDrive', 'Start-CrossCalib', 'Get-CalibFamilyName',
-               'Limit-LogText', 'Get-LogExportHeader', 'Export-LogFile', 'Append-Log', 'Get-LogColor') { $parts.Add([string]$fns[$n].Extent.Text) }
+               'Limit-LogText', 'Get-LogExportHeader', 'Export-LogFile', 'Append-Log', 'Get-LogColor', 'Test-LogKeepRaw') { $parts.Add([string]$fns[$n].Extent.Text) }
 # Constantes : versions (000), passes de la calibration (560), journal borne et couleurs du journal (540), lecteurs (040)
 foreach ($l in '$script:VersionLabel', '$script:CalibCalc', '$script:ContentCalc') { $parts.Add((Get-TopAssign '000-entete.ps1' $l)) }
 foreach ($l in '$script:CalCoarse', '$script:CalMaxVerify', '$script:CalMaxRetest') { $parts.Add((Get-TopAssign '560-etat-calibration.ps1' $l)) }
@@ -460,9 +460,11 @@ $rl2 = @([System.IO.File]::ReadAllText($exp2, [System.Text.Encoding]::UTF8) -spl
 Chk 'L8' ($m8 -ceq ($eMk -f "$n1") -and $a8.StartsWith($m8 + "`n", $ord) -and $rl2.Count -gt 4 -and $rl2[0].StartsWith('Journal exporté le ', $ord) -and $rl2[2] -ceq $m8 -and $rl2[3].StartsWith('ligne ', $ord)) "interface en anglais : « $(if ($m8.Length -gt 60) { $m8.Substring(0, 60) + '...' } else { $m8 }) » ; journal tronque exporte : en-tete, puis la marque en troisieme ligne du fichier, puis le journal"
 "--- M. 12.12 : lignes de l application gardees pour l export d un journal tronque (Append-Log, Export-LogFile, 110)"
 # Etat de 540 pose ici seulement (les cas d avant tournent sans lui : rien n est garde) ; ses affectations existent dans 540
-$m540 = @('$script:LogKept', '$script:LogKeptMax', '$script:LogPos' | ForEach-Object { Get-TopAssign $f540 $_ })
+# 12.15 rc2 (D3) : commandes gw et erreurs de gw gardees aussi (Test-LogKeepRaw), 2 000 lignes, lignes oubliees comptees
+$m540 = @('$script:LogKept', '$script:LogKeptMax', '$script:LogPos', '$script:LogKeptLost' | ForEach-Object { Get-TopAssign $f540 $_ })
 $txtLog.Clear(); $script:LogCut = @{ N = 0; Mark = '' }
 $script:LogKept = New-Object System.Collections.Generic.List[object]; $script:LogKeptMax = 1500; $script:LogPos = [long]0
+$script:LogKeptLost = New-Object System.Collections.Generic.List[long]
 Append-Log "Résultat A : écriture réussie`nRésultat A2 : contrôle conforme"
 Append-Log '>>> gw write essai' $true
 Append-Log (@(1..3000 | ForEach-Object { "T$_.0: sortie de gw " + ('x' * 150) }) -join "`n") $true
@@ -473,12 +475,12 @@ if (Test-Path -LiteralPath $expM) { Remove-Item -LiteralPath $expM -Force }
 Export-LogFile $expM
 $rawM = [System.IO.File]::ReadAllText($expM, [System.Text.Encoding]::UTF8)
 $lm = @($rawM -split "`r?`n")
-$iH = [array]::IndexOf($lm, "[Lignes de l'application retirées du journal affiché, sans les commandes ni la sortie de gw : 2 ligne(s).]")
+$iH = [array]::IndexOf($lm, "[Lignes retirées du journal affiché et gardées ici : 3 ligne(s) de l'application, commandes gw et erreurs de gw comprises ; la sortie ordinaire de gw (une ligne par piste) n'est pas gardée.]")
 $iE = [array]::IndexOf($lm, '[Fin des lignes retirées. Suite : journal affiché.]')
 function Get-CountOf([string]$t, [string]$s) { return ([regex]::Matches($t, [regex]::Escape($s))).Count }
-$m1 = ($nM -gt 0 -and -not $shown.Contains('Résultat A') -and $shown.Contains('Résultat B') -and $script:LogKept.Count -eq 3 -and $iH -eq 2 -and $iE -eq 5 -and $lm[3] -ceq 'Résultat A : écriture réussie' -and $lm[4] -ceq 'Résultat A2 : contrôle conforme' -and $lm[6].StartsWith('[Journal tronqué', $ord))
-$m1 = ($m1 -and (Get-CountOf $rawM 'Résultat A :') -eq 1 -and (Get-CountOf $rawM 'Résultat B :') -eq 1 -and -not $rawM.Contains('>>> gw write essai') -and $m540.Count -eq 3)
-Chk 'M1' $m1 "journal tronque ($nM caracteres retires) : les 2 lignes de l application retirees sont reecrites entre l en-tete et le journal affiche (lignes $iH a $iE), une fois chacune ; la ligne encore affichee n y est pas ; aucune ligne de gw gardee"
+$m1 = ($nM -gt 0 -and -not $shown.Contains('Résultat A') -and $shown.Contains('Résultat B') -and $script:LogKept.Count -eq 4 -and $iH -eq 2 -and $iE -eq 6 -and $lm[3] -ceq 'Résultat A : écriture réussie' -and $lm[4] -ceq 'Résultat A2 : contrôle conforme' -and $lm[5] -ceq '>>> gw write essai' -and $lm[7].StartsWith('[Journal tronqué', $ord))
+$m1 = ($m1 -and (Get-CountOf $rawM 'Résultat A :') -eq 1 -and (Get-CountOf $rawM 'Résultat B :') -eq 1 -and (Get-CountOf $rawM '>>> gw write essai') -eq 1 -and -not $rawM.Contains('T1.0: sortie de gw') -and $m540.Count -eq 4)
+Chk 'M1' $m1 "journal tronque ($nM caracteres retires) : les 2 lignes de l application et la commande gw retirees sont reecrites entre l en-tete et le journal affiche (lignes $iH a $iE), une fois chacune, texte de la marque de la 12.15 rc2 ; la ligne encore affichee n y est pas ; la sortie ordinaire de gw n est pas gardee"
 # Journal vide puis nouvelle ligne : rien d avant ne reste, fichier sans bloc ; plafond du nombre de lignes gardees
 $txtLog.Clear()
 Append-Log 'Résultat C : après Vider'
@@ -501,7 +503,42 @@ Append-Log 'Résultat F'
 Append-Log (@(1..3000 | ForEach-Object { "T$_.0: sortie de gw " + ('x' * 150) }) -join "`n") $true
 Export-LogFile $expM
 $rawF = [System.IO.File]::ReadAllText($expM, [System.Text.Encoding]::UTF8)
-Chk 'M3' ($rawE.Contains('[Application lines removed from the displayed log, without gw commands and output: 1 line(s).]') -and $rawE.Contains('[End of the removed lines. Next: displayed log.]') -and [long]$script:LogCut.N -gt 0 -and -not $rawF.Contains('Résultat F') -and -not $rawF.Contains('[Lignes de l')) "anglais : bloc traduit ; sans l etat de 540 : rien n est garde, fichier comme en 12.11"
+Chk 'M3' ($rawE.Contains('[Lines removed from the displayed log and kept here: 1 line(s) of the application, gw commands and gw errors included; ordinary gw output (one line per track) is not kept.]') -and $rawE.Contains('[End of the removed lines. Next: displayed log.]') -and [long]$script:LogCut.N -gt 0 -and -not $rawF.Contains('Résultat F') -and -not $rawF.Contains('[Lignes de l')) "anglais : bloc traduit ; sans l etat de 540 : rien n est garde, fichier comme en 12.11"
+# 12.15 rc2 (D3) : lignes de gw gardees, lignes oubliees au-dela de LogKeptMax, chemin de la nouvelle tentative du port
+$script:LogKept = New-Object System.Collections.Generic.List[object]; $script:LogKeptLost = New-Object System.Collections.Generic.List[long]
+$script:LogKeptMax = 1500; $txtLog.Clear(); $script:LogCut = @{ N = 0; Mark = '' }
+$kr = [ordered]@{
+    '>>> gw read --tracks=c=0-1 x.scp' = $true; 'T12.0: Raw Flux (500 flux in 200.00ms)' = $false; 'Command Failed: Write Protected' = $true
+    '** FATAL ERROR: x' = $true; 'Retry #2' = $true; 'Verify Failure: T3.1' = $true; 'Failed to verify Track 3.1' = $true; '' = $false
+    'T1.0: lu depuis Error.scp' = $true; 'T1.0: no error here' = $false; 'gw read sans chevrons' = $false
+}
+$krBad = @($kr.Keys | Where-Object { [bool](Test-LogKeepRaw $_) -ne $kr[$_] })
+Append-Log 'T5.0: Raw Flux (ordinaire)' $true; Append-Log 'Command Failed: Write Protected' $true; Append-Log '' $true
+Append-Log '<<< Terminé (code retour : 0, 1 s, 3 ligne(s) reçues)'
+$kpL = (@($script:LogKept | ForEach-Object { [string]$_.L }) -join '|')
+Chk 'M4' ($krBad.Count -eq 0 -and $kpL -ceq 'Command Failed: Write Protected|<<< Terminé (code retour : 0, 1 s, 3 ligne(s) reçues)') "Test-LogKeepRaw : commande « >>> gw » et erreurs de gw gardees, sortie ordinaire et ligne vide non (ecarts : $(if ($krBad.Count) { $krBad -join ' ; ' } else { 'aucun' })) ; une ligne qui porte « Error » dans un nom de fichier est gardee (faux positif accepte) ; Append-Log reelle : gardees « $kpL »"
+# Debordement : 2 010 lignes gardees puis la sortie de gw qui tronque l affichage : 10 lignes oubliees, seconde marque
+$v540 = [string](Get-TopAssign $f540 '$script:LogKeptMax')
+$script:LogKeptMax = 2000
+function Invoke-Overflow([int]$n) {
+    $txtLog.Clear(); $script:LogCut = @{ N = 0; Mark = '' }
+    Append-Log 'premiere'
+    Append-Log (@(2..$n | ForEach-Object { "Résultat $_" }) -join "`n")
+    Append-Log (@(1..3000 | ForEach-Object { "T$_.0: sortie de gw " + ('x' * 150) }) -join "`n") $true
+    Export-LogFile $expM
+    return [System.IO.File]::ReadAllText($expM, [System.Text.Encoding]::UTF8)
+}
+$o1 = Invoke-Overflow 2010; $lost1 = $script:LogKeptLost.Count
+$mk2 = "[10 ligne(s) plus anciennes ne sont plus disponibles (au plus $(Format-UiNum 2000.0 '#,0') lignes sont gardées).]"
+$o2 = Invoke-Overflow 1999; $lost2 = $script:LogKeptLost.Count
+$script:Lang = 'en'; $o3 = Invoke-Overflow 2010; $script:Lang = 'fr'
+Chk 'M5' ($v540.Contains('$script:LogKeptMax = 2000') -and $lost1 -eq 10 -and $o1.Contains($mk2) -and $o1.Contains("[Lignes retirées du journal affiché et gardées ici : $(Format-UiNum 2000.0 '#,0') ligne(s)") -and -not $o1.Contains("`nRésultat 10`n") -and $o1.Contains("`nRésultat 11`n") -and $lost2 -eq 0 -and -not $o2.Contains('plus anciennes ne sont plus disponibles') -and $o3.Contains('[10 older line(s) are no longer available (at most 2,000 lines are kept).]')) "LogKeptMax 2 000 (540) ; 2 010 lignes gardees : $lost1 oubliees (10), seconde marque « $mk2 », la 10e ligne absente, la 11e presente ; 1 999 lignes : $lost2 oubliee, pas de seconde marque ; anglais"
+$txtLog.Clear(); Append-Log 'après Vider'
+Chk 'M6' ($script:LogKeptLost.Count -eq 0 -and $script:LogKept.Count -eq 1) "journal vide : lignes oubliees remises a zero ($($script:LogKeptLost.Count)), une ligne gardee"
+# Lignes « <<< Termine » : toutes ecrites sans $raw (fin ordinaire, 600 ; nouvelle tentative du port, 110)
+$endCalls = @(foreach ($fn in $asts.Keys) { $asts[$fn].FindAll({ param($n) $n -is $tCmd -and $n.GetCommandName() -eq 'Append-Log' -and $n.Extent.Text.Contains('<<< Terminé') }, $true) })
+Chk 'M7' ($endCalls.Count -ge 2 -and @($endCalls | Where-Object { $_.CommandElements.Count -ne 2 }).Count -eq 0) "$($endCalls.Count) ecriture(s) de « <<< Terminé » dans les modules, toutes sans `$raw : gardees pour l export"
+$script:LogKeptMax = 1500
 if (Test-Path -LiteralPath $expM) { Remove-Item -LiteralPath $expM -Force }
 $txtLog.Clear(); $script:LogCut = @{ N = 0; Mark = '' }
 

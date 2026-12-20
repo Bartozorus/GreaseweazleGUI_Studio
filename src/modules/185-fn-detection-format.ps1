@@ -234,7 +234,7 @@ function Select-DiskFormat($m) {
     #  5. format inconnu : copie exacte du flux en double densite, arret en haute densite.
     # FIX2 (relecture adverse du lot 2) :
     #  - regle 1, restauration en double densite ($m.CanProbe) : avant de conclure a une disquette vierge, D5 lit trois
-    #    cylindres de plus (1, 40, 79 ; Lemmings disque 2 : piste 0 non formatee). Donnees sur l un d eux ($m.ProbeData) :
+    #    cylindres de plus (1, 40, 79 ; disque 2 d un jeu du commerce : piste 0 non formatee). Donnees sur l un d eux ($m.ProbeData) :
     #    piste 0 non formatee, protection probable, copie exacte du flux ; sinon arret ;
     #  - regle 4 : D4 pour tout format IBM retenu (9, 10, 11 secteurs en double densite, 18 en haute densite), avec ce
     #    format ($res.BootFmt). Un BPB plausible qui annonce plus de secteurs que le format n en lit (disquette de 81 a 83
@@ -453,7 +453,7 @@ function Step-FmtDetectAmiga {
 function Start-FmtDetectProbe {
     # FIX2 (D5) : piste 0 sans donnee lisible en double densite (restauration) : lecture du flux de trois cylindres de plus
     # (1, 40 et 79, 2 tours, options et geometrie du lecteur comme D0) avant de conclure a une disquette vierge : une piste
-    # 0 non formatee est une protection (Lemmings disque 2 d apres l IPF SPS)
+    # 0 non formatee est une protection (disque 2 d un jeu du commerce, d apres son IPF SPS)
     $d = $script:FmtDetect
     if (-not $d) { return }
     $script:FmtDetectArgs = @('read') + (Get-CommonArgs) + @(Get-DriveReadArgs) + @('--revs=2', "--tracks=c=1,40,79:h=0-1$($d.Extras)", "`"$($d.ProbeScp)`"")

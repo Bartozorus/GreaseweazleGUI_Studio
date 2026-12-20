@@ -477,7 +477,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
     $tl = $null
     try { $tl = Get-TrackLenWrite ([string]$txtWFile.Text) ([string]$cmbWFmt.Text) ([bool]$slow) $userTs $heads $pc0 $pc1 $tw $tgtDrive $wf $xp $ie }
     catch { $tl = $null; Append-Log ((T 'Précompensation selon la longueur des pistes non appliquée : {0}') -f "$($_.Exception.Message)") }
-    if ($tl) { $pc0 = $tl.P0; $pc1 = $tl.P1; if ($tl.Line) { Append-Log $tl.Line } }
+    if ($tl) { $pc0 = $tl.P0; $pc1 = $tl.P1; if ($tl.Line) { Append-Log $tl.Line }; if ($tl.Values) { Append-Log $tl.Values } }   # 12.15 rc2 (C4c) : Values, valeur par piste
     # 12.8 (FIX1C, constat 3, G1) : controle impose aussi quand un profil ecrit est la courbe adaptee d une calibration
     # rapide (bouton Calibrer au test rapide, puis ECRIRE sans nouvelle mesure), meme case decochee. 12.11 (L10) : controle
     # decide par Get-WriteCheckPlan (Post, ByCurve, Blocker), dont la ligne « Ce qui va se passer » tire aussi son segment.
@@ -592,7 +592,8 @@ function Start-ImageWrite([switch]$NoWarmup) {
             # lue par Find-WriteZones, 170)
             $gp = @{}; foreach ($ph in 0, 1) { $gp[$ph] = Get-AsymExpGain $(if ($null -ne $wf.SRel[$ph]) { 2 * [double]$wf.SRel[$ph] } else { [double]::NaN }) }
             $script:Rep.AsymGain = Get-WriteHeadSpecs $userTs $gp[0] $gp[1]
-            Append-Log (Get-AsymGainText $script:Rep.AsymGain $(Get-WriteHeadSpecs $userTs ($null -ne $wf.SRel[0]) ($null -ne $wf.SRel[1])))
+            # 12.15 rc2 (C4a) : origine de la pente de chaque tete (Get-AsymGainSrc, 170), et non plus « mesuree ou non »
+            Append-Log (Get-AsymGainText $script:Rep.AsymGain $(Get-WriteHeadSpecs $userTs (Get-AsymGainSrc $wf 0) (Get-AsymGainSrc $wf 1)))
             $script:Rep.ZoneFix = [bool](Get-WriteZonePlan $true $cp ([int]$numWRepair.Value)).On
             # Relecture rc7 : borne de la courbe decalee sur une zone (Get-WriteZoneSpec, 170) : celle de la courbe ecrite
             # ($wf.Hard, borne de precompensation en place, Get-TargetTransferPlan)
@@ -675,7 +676,7 @@ function Test-CalibCurrent([string]$fam, [bool]$heads) {
     return ((Get-CalibState $fam $heads) -eq 'ok')
 }
 
-function Set-WritePreset([string]$mode, [string]$path, [string]$source = '', [switch]$Quiet) {
+function Set-WritePreset([string]$mode, [string]$path, [string]$source = '', [switch]$Quiet, [switch]$NoSummary) {
     # Parametres d une ecriture rapide ou lente : image entiere, profil Auto, effacement avant l ecriture (case « Effacer
     # avant d ecrire » ; 12.8.2 : haute frequence en double densite, pre-effacement en haute densite), effacement des
     # pistes vides, verification gw, 10 essais, precomp transmise. Rapide : une commande pour les deux tetes, sans controle complet.
@@ -690,6 +691,10 @@ function Set-WritePreset([string]$mode, [string]$path, [string]$source = '', [sw
     # autres images : (auto), gw deduit le format.
     # 12.12 rc9 : Quiet, carte choisie dans la page « Ecrire » (Set-WrMode, 147) : memes reglages, sans ligne de journal
     # (le lancement les rejoue avec elles)
+    # 12.15 rc2 (B3a) : NoSummary, restauration (Start-RestoreWrite, 300) : sans la ligne de resume de l ecriture lente,
+    # dont les 3 passes de reecriture et les 10 essais ne sont pas ceux de la restauration (RestoreRules, 580 : ses valeurs
+    # sont dites par la ligne du plan de la restauration) ; les autres lignes restent. (D8-i) : resume de l ecriture lente
+    # suivi du nombre de passes de l effacement haute frequence (Get-WriteErasePasses, 150)
     if (-not $source) { $source = $path }
     $same = ($txtWFile.Text -eq $path -and $script:PresetSource -eq $source)
     $txtWFile.Text = $path; $script:PresetSource = $source
@@ -716,7 +721,11 @@ function Set-WritePreset([string]$mode, [string]$path, [string]$source = '', [sw
     $chkWSlow.Checked = ($mode -eq 'slow')
     if ($mode -eq 'slow') {
         $chkWPostCheck.Checked = $true; $numWRepair.Value = 3
-        if (-not $Quiet) { Append-Log (T "Écriture lente : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, tête 0 puis tête 1, contrôle de toutes les pistes, 3 passes de réécriture ; vérification du contenu par l'application quand elle s'applique, sinon vérification gw, 10 essais.") }
+        if (-not $Quiet -and -not $NoSummary) {
+            $np = [int](Get-WriteErasePasses $true)
+            $et = if ($np -gt 1) { (T 'Effacement haute fréquence (double densité) en {0} passes.') -f "$np" } else { (T 'Effacement haute fréquence (double densité) en 1 passe.') }
+            Append-Log ((T "Écriture lente : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, tête 0 puis tête 1, contrôle de toutes les pistes, 3 passes de réécriture ; vérification du contenu par l'application quand elle s'applique, sinon vérification gw, 10 essais.") + ' ' + $et)
+        }
     } else {
         $chkWPostCheck.Checked = $false
         if (-not $Quiet) { Append-Log (T "Écriture rapide : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, vérification gw, 10 essais, les deux têtes ensemble, sans contrôle complet des pistes.") }
@@ -1339,7 +1348,10 @@ function Get-WriteFactorPlan([string]$img, [string]$fmt, [bool]$slow, $next = $n
     $fMax = [double]$script:ContentFMax
     $r = @{ Apply = $false; Why = ''; F0 = 1.0; F1 = 1.0; FMean = 1.0; K = @{ 0 = 1.0; 1 = 1.0 }; Src = @{ 0 = 'defaut'; 1 = 'defaut' }
             Hard = $hard; Fam = ''; Line = ''; Lines = @(); Target = ''; Curves = @(); Own = @(); SrcText = @{}; Hint = ''; SRel = @{ 0 = $null; 1 = $null }; Next = ''
-            By = @{ 0 = ''; 1 = '' } }
+            By = @{ 0 = ''; 1 = '' }; SRelBy = @{ 0 = ''; 1 = '' } }
+    # 12.15 rc2 (C4a) : SRelBy, par tete, origine de SRel : 'image' (mesure de cette disquette sur l image), 'tete' (pente
+    # de l autre tete de cette mesure), 'lecteur' (pente gardee pour ce lecteur et cette marque, Get-DriveK) ; '' sans
+    # pente. Ligne de journal du gain de l asymetrie attendue (Get-AsymGainText, 170)
     # 12.13 rc6 : By, par tete, methode du facteur mesure sur cette disquette par la mesure qui precede ($next.By, 276) :
     # 'asym', 'marge' (facteur d origine 'mesure' seulement), '' sinon (autre tete, marque, defaut, mesure sans By).
     # Correction d une tete entiere au controle d une ecriture pour un lecteur cible (Get-TargetZoneAdvice, Rep.HeadBy)
@@ -1373,7 +1385,9 @@ function Get-WriteFactorPlan([string]$img, [string]$fmt, [bool]$slow, $next = $n
     else {
         $kind = Get-WriteLevelKind $img $fmt
         if ($kind -ne 'dd') {
-            $r.Why = if ($kind -eq 'hd' -or (Get-HighDensityReason $img $fmt)) { (T 'image haute densité') } else { (T 'image non calibrable en double densité') }
+            # 12.15 rc2 (B3b) : image flux ecrite sans --format (copie de flux de la restauration, SCP de l onglet Ecriture) :
+            # raison propre, au lieu de « image non calibrable en double densite »
+            $r.Why = if (Test-RawFluxWrite $img $fmt) { (T "image flux écrite telle quelle, à laquelle gw n'applique pas la précompensation") } elseif ($kind -eq 'hd' -or (Get-HighDensityReason $img $fmt)) { (T 'image haute densité') } else { (T 'image non calibrable en double densité') }
         } else {
             # Courbes que le mode Auto ecrit (Set-PrecompFields : par tete a jour en ecriture lente, sinon commune) ; tableau
             # protege par Get-FamilyCurves (pas de @() autour de l appel)
@@ -1425,10 +1439,11 @@ function Get-WriteFactorPlan([string]$img, [string]$fmt, [bool]$slow, $next = $n
         # peut etre gardee sans le determiner : disquette a faible reponse, Test-ContentAsymGainSlope, 274) ; sinon, facteur
         # repris de l autre tete de la meme disquette : pente de cette autre tete (meme disquette, meme reponse a peu
         # pres) ; facteur de la marque : pente memorisee de la marque, comme avant ; sinon gain de repli
-        if ($useNext -and $next.SRel) { $sr = $next.SRel[$h]; if ($null -eq $sr) { $sr = $next.SRel["$h"] } }
-        if ($null -eq $sr -and $src -eq 'tete' -and $useNext -and $next.SRel) { $sr = $next.SRel[1 - $h]; if ($null -eq $sr) { $sr = $next.SRel["$(1 - $h)"] } }
-        if ($null -eq $sr -and $src -eq 'lecteur') { $sr = (Get-DriveK $drive $fam $h $brand).SRel }
-        if ($null -ne $sr -and -not [double]::IsNaN([double]$sr) -and -not [double]::IsInfinity([double]$sr) -and [double]$sr -gt 0) { $r.SRel[$h] = [double]$sr }
+        $sb = ''
+        if ($useNext -and $next.SRel) { $sr = $next.SRel[$h]; if ($null -eq $sr) { $sr = $next.SRel["$h"] }; if ($null -ne $sr) { $sb = 'image' } }
+        if ($null -eq $sr -and $src -eq 'tete' -and $useNext -and $next.SRel) { $sr = $next.SRel[1 - $h]; if ($null -eq $sr) { $sr = $next.SRel["$(1 - $h)"] }; if ($null -ne $sr) { $sb = 'tete' } }
+        if ($null -eq $sr -and $src -eq 'lecteur') { $sr = (Get-DriveK $drive $fam $h $brand).SRel; if ($null -ne $sr) { $sb = 'lecteur' } }
+        if ($null -ne $sr -and -not [double]::IsNaN([double]$sr) -and -not [double]::IsInfinity([double]$sr) -and [double]$sr -gt 0) { $r.SRel[$h] = [double]$sr; $r.SRelBy[$h] = $sb }
         $lim = Limit-WriteFactor $k $fMax
         if ($lim.Clamped) { $lines += (T 'Facteur de la tête {0} ramené de {1} à {2} (il va de 0 à {3}).') -f "$h", (Format-UiNum $k '0.00'), (Format-UiNum ([double]$lim.F) '0.00'), (Format-UiNum $fMax '0.0#') }
         $r.K[$h] = $k; $r.Src[$h] = $src
