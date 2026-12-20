@@ -631,17 +631,23 @@ function Complete-RestoreRead {
             try { $t = Read-ScpFile $r.Orig -Finger -NoIndexZone:([bool]$r.FakeIndex) -IdxJoin } catch { Fail-Restore 1 ((T "flux illisible : {0}") -f "$($_.Exception.Message)"); return }
             $n = 0; $sane = 0; $watch = 0; $crit = 0; $critKeys = @{}; $weakKeys = @{}; $unstKeys = @{}; $noMeas = @{}; $overKeys = @{}; $fp = $null; $maxTn = 0
             $jn = 0; $jt = @(); $jm = 0; $jf = 0   # 12.15 : trous du raccord ecartes, pistes, plus long, plus lointain
+            # 12.15 rc2 (A4) : plages du raccord de l original, piste par piste (Post.JoinRef, Get-ScpJoinRef, 190), pour la
+            # tolerance du raccord recopie au controle de la copie (Set-RestoreRepRules, Invoke-WriteCheckAnalysis, 170) :
+            # piste ni remise par Undo-ScpIdxJoinDrop ni critique, zone de l index jugee, raccord ecarte ou hors classe ecartes
+            $joinRef = @{}
             # 12.15 rc2 : niveau de chaque piste (Lv, B6), pistes a zones de cellule decalee (ZoneKeys, B1 : resultat de
             # Get-ScpCellZones, 190) et pistes sans signal au-dela de la geometrie standard (UnfKeys, B3c / D8-b : sous-ensemble
             # de CritKeys, comptees dans $crit pour la garde, a part au bilan). Octets du fichier lus une fois pour les zones
             # Cloture de l etape 2 : NoSigKeys, pistes sans signal (aucune n entre dans un groupe de fin de tete, B6)
-            $lvAll = @{}; $zoneKeys = @{}; $unfKeys = @{}; $nosKeys = @{}; $scpD = $null
+            # Cloture de l etape 4 : ZoneOoc, hors classe locaux de l original par piste a zones (Set-RepZoneVerdicts, 170)
+            $lvAll = @{}; $zoneKeys = @{}; $zoneOoc = @{}; $unfKeys = @{}; $nosKeys = @{}; $scpD = $null
             if ([int]$script:ScpCzWin -gt 0) { try { $scpD = [System.IO.File]::ReadAllBytes($r.Orig) } catch { $scpD = $null } }
             foreach ($tn in @($t.Keys | Sort-Object)) {
                 # Original juge aux seuils Standard (120 / 250 ns), independants du reglage du jitter
                 $m = Get-TrackMetrics $t[$tn]; $n++
                 # 12.15 (lot 2b) : raccord ecarte et autre trou restant (Dr > 0 : un tour au moins garde un trou) : 12.14
-                if ([int]$m.JoinDrop -gt 0 -and [double]$m.Dr -gt 0) { if (Undo-ScpIdxJoinDrop $t[$tn]) { $m = Get-TrackMetrics $t[$tn] } }
+                $undone = $false   # 12.15 rc2 (A4) : Undo-ScpIdxJoinDrop ne retire pas Post.JoinRef
+                if ([int]$m.JoinDrop -gt 0 -and [double]$m.Dr -gt 0) { if (Undo-ScpIdxJoinDrop $t[$tn]) { $m = Get-TrackMetrics $t[$tn]; $undone = $true } }
                 # 12.15 rc2 (C4b) : stabilite jugee StabJ (Get-TrackMetrics, 190)
                 $lv = if ($m.Bad) { 2 } else { Get-HealthLevel $m.Ooc $m.Dr $(if ($null -ne $m.StabJ) { $m.StabJ } else { $m.Stab }) $m.J $script:JitterStdOk $script:JitterStdWatch }
                 $key = "$([math]::Floor([int]$tn / 2)).$([int]$tn % 2)"
@@ -656,8 +662,9 @@ function Complete-RestoreRead {
                             $sj = $m.Stab; if ($m.ContainsKey('StabJ')) { $sj = $m.StabJ }
                             # Cloture de l etape 2 : jitter juge hors des zones et dans chaque zone a sa cellule locale
                             # (Get-ScpZoneTrackJ, 190), comme les hors classe
-                            $lvZ = Get-HealthLevel (Get-ScpZoneTrackOoc $m $cz) $m.Dr $sj (Get-ScpZoneTrackJ $m $cz) $script:JitterStdOk $script:JitterStdWatch
-                            if ($lvZ -lt 2) { $lv = $lvZ; $zoneKeys[$key] = $cz }
+                            $zo = Get-ScpZoneTrackOoc $m $cz
+                            $lvZ = Get-HealthLevel $zo $m.Dr $sj (Get-ScpZoneTrackJ $m $cz) $script:JitterStdOk $script:JitterStdWatch
+                            if ($lvZ -lt 2) { $lv = $lvZ; $zoneKeys[$key] = $cz; $zoneOoc[$key] = [double]$zo }
                         }
                     } catch { }
                 }
@@ -665,6 +672,8 @@ function Complete-RestoreRead {
                 if ([int]$script:RestoreStdCyls -gt 0 -and $lv -ge 2 -and $m.NoSignal -and [math]::Floor([int]$tn / 2) -ge [int]$script:RestoreStdCyls) { $unfKeys[$key] = $true }
                 if ($m.NoSignal) { $nosKeys[$key] = $true }
                 $lvAll[$key] = $lv
+                $pj = @($t[$tn])[0].PSObject.Properties['Post']
+                if (-not $undone -and $lv -lt 2 -and $pj -and $pj.Value -and $pj.Value.Zone -and $pj.Value.ContainsKey('JoinRef') -and @($pj.Value.JoinRef).Count -gt 0 -and ([int]$m.JoinDrop -gt 0 -or [int]$m.ZoneOoc -gt 0)) { $joinRef[[int]$tn] = $pj.Value.JoinRef }
                 if ([int]$tn -gt $maxTn) { $maxTn = [int]$tn }
                 if ([int]$m.JoinDrop -gt 0) { $jn += [int]$m.JoinDrop; $jt += $key; if ([int]$m.JoinMaxNs -gt $jm) { $jm = [int]$m.JoinMaxNs }; if ([int]$m.JoinFarNs -gt $jf) { $jf = [int]$m.JoinFarNs } }
                 if ($lv -ge 2) { $crit++; $critKeys[$key] = $true } elseif ($lv -ge 1) { $watch++ } else { $sane++ }
@@ -691,7 +700,9 @@ function Complete-RestoreRead {
             # 12.15 rc2 : Crit reste le compte de la garde (non formatees comprises) ; ZoneKeys, ZoneDrive (lecteur qui a lu
             # l original), UnfKeys, Lv (niveau de chaque piste), Edge (Get-RestoreEdgeGroup, plus bas)
             $r.Read = @{ Tracks = $n; Sane = $sane; Watch = $watch; Crit = $crit; CritKeys = $critKeys; WeakKeys = $weakKeys; UnstKeys = $unstKeys; NoMeas = $noMeas; OverKeys = $overKeys; MaxCyl = [int][math]::Floor($maxTn / 2)
-                         ZoneKeys = $zoneKeys; ZoneDrive = [string]$r.Drive; UnfKeys = $unfKeys; NoSigKeys = $nosKeys; Lv = $lvAll; Edge = $null }
+                         ZoneKeys = $zoneKeys; ZoneOoc = $zoneOoc; ZoneDrive = [string]$r.Drive; UnfKeys = $unfKeys; NoSigKeys = $nosKeys; Lv = $lvAll; Edge = $null
+                         JoinRef = $joinRef; JoinKeys = @{}; Splice = $null }   # 12.15 rc2 (A4, B2, A2)
+            foreach ($k in @($jt)) { $r.Read.JoinKeys[[string]$k] = $true }
             $r.Finger = $fp
             # 12.15 rc2 (B3c / D8-b) : pistes non formatees comptees a part des critiques au bilan, cylindres cites
             $nUnf = $unfKeys.Count; $critShow = $crit - $nUnf
@@ -710,6 +721,23 @@ function Complete-RestoreRead {
             if ($jn -gt 0) { Append-Log ((T "Restauration : {0}") -f (Get-ScpIdxJoinText $jn $jt $jm $jf)) }   # 12.15 : comme la mesure
             if ($zoneKeys.Count -gt 0) {   # 12.15 rc2 (B1)
                 Append-Log ((T "Restauration : {0} piste(s) à zones de vitesse décalée sur l'original ({1}) : protection contre la copie probable. Ces zones seront comparées à celles de la copie ; leurs écarts de vitesse ne sont pas comptés comme erreurs.") -f "$($zoneKeys.Count)", "$(Format-TrackList (Sort-TrackKeys @($zoneKeys.Keys)))")
+            }
+            # 12.15 rc2 (A2) : pistes dont l index tombe dans des donnees (Get-FluxSplicePlan, 190). FluxSpliceOn faux (jusqu a
+            # l etape 5) : toutes finissent a l index ; vrai : celles sans point de fin d ecriture. Pistes ignorees au controle
+            # (critiques, a zone instable, hors norme) et non formatees : non citees (jamais comparees). SpliceWarn : pistes
+            # dites « a verifier » a la fin si la comparaison a travers l index ne les a pas confirmees (Finish-Restore)
+            $r.SpliceWarn = @()
+            try {
+                if ($null -eq $scpD) { $scpD = [System.IO.File]::ReadAllBytes($r.Orig) }
+                $r.Read.Splice = Get-FluxSplicePlan $r.Orig $scpD
+            } catch { $r.Read.Splice = $null }
+            if ($r.Read.Splice) {
+                $rk = if ($script:FluxSpliceOn) { @($r.Read.Splice.Risk) } else { @($r.Read.Splice.Data) }
+                $r.SpliceWarn = Sort-TrackKeys @($rk | Where-Object { -not $critKeys.ContainsKey([string]$_) -and -not $weakKeys.ContainsKey([string]$_) -and -not $overKeys.ContainsKey([string]$_) })
+                if (@($r.SpliceWarn).Count -gt 0) {
+                    if ($script:FluxSpliceOn) { Append-Log ((T "Restauration : sur {0} piste(s) ({1}), l'index tombe au milieu de données et Studio n'y trouve pas d'espace vide sûr. Leur écriture finira à l'index, comme avant : si la vitesse du lecteur diffère de celle de l'original, ces données peuvent être décalées. Le contrôle les compare à l'original.") -f "$(@($r.SpliceWarn).Count)", "$(Format-TrackList @($r.SpliceWarn))") }
+                    else { Append-Log ((T "Restauration : sur {0} piste(s) ({1}), l'index tombe au milieu de données. Leur écriture finira à l'index : si la vitesse du lecteur diffère de celle de l'original, ces données peuvent être décalées. Le contrôle les compare à l'original.") -f "$(@($r.SpliceWarn).Count)", "$(Format-TrackList @($r.SpliceWarn))") }
+                }
             }
             if ($weakKeys.Count -gt 0) {
                 Append-Log ((T "Restauration : {0} piste(s) non reproductible(s) sur l'original, zone instable d'un tour à l'autre ({1}) : bits faibles d'une protection contre la copie probable, ou défaut localisé. La copie n'en recevra qu'un tour figé : la protection risque de ne pas fonctionner. Ces pistes ne sont jamais réécrites sur une disquette identique à l'original.") -f "$($weakKeys.Count)", "$(Format-TrackList (Sort-TrackKeys @($weakKeys.Keys)))")
@@ -995,7 +1023,17 @@ function Set-RestoreRepRules {
     # 170) ; ZoneSame : original lu et copie relue par le meme lecteur (tolerance ScpCzDiffSame, sinon ScpCzDiffCross)
     if ($r.Read.ZoneKeys -and $r.Read.ZoneKeys.Count -gt 0) {
         $script:Rep.ZoneRef = $r.Read.ZoneKeys; $script:Rep.ZoneSame = ([string]$r.Read.ZoneDrive -eq [string]$r.Drive); $script:Rep.ZoneRes = @{}
+        $script:Rep.ZoneOocRef = $r.Read.ZoneOoc   # cloture de l etape 4
     }
+    # 12.15 rc2 (A3) : contenu de la copie compare a l original lu (Start-ContentRef, Test-ContentSpliceApplies, 170) ;
+    # (A4) : plages du raccord de l original pour la tolerance du raccord recopie, jamais avec un index simule
+    $script:Rep.SpliceRef = [string]$r.Orig
+    # Cloture de l etape 4 (A3) : pistes ecrites avec un point de fin d ecriture (FluxSpliceOn, jamais avec un index simule) :
+    # fenetre du point ecartee de (a), (b) decide (Get-ContentSpliceWin, Start-ContentRef, Set-ContentVerdicts, 170)
+    $script:Rep.SpliceWin = $null
+    if ($script:FluxSpliceOn -and $r.Read.Splice -and -not $r.FakeIndex) { $script:Rep.SpliceWin = Get-ContentSpliceWin $r.Read.Splice }
+    $script:Rep.JoinRef = $null
+    if ($r.Read.JoinRef -and $r.Read.JoinRef.Count -gt 0 -and -not $r.FakeIndex) { $script:Rep.JoinRef = $r.Read.JoinRef }
 }
 
 function Start-RestoreWrite {
@@ -1189,7 +1227,22 @@ function Start-RestoreCompare {
     Set-RsStep 5 'ok'
     if ($chk) { Set-RsStep 6 $(if ($chk.Ok) { 'ok' } else { 'fail' }) $chk.Short }
     else { Set-RsStep 6 'skip' (T 'non applicable à ce format') }
-    if ($r.Mode -ne 'sector') { Set-RsStep 7 'skip' (T 'non applicable à une copie de flux'); Finish-Restore; return }
+    if ($r.Mode -ne 'sector') {
+        # Cloture de l etape 4 (A3) : copie de flux : l etape reprend la comparaison du contenu a l original faite par le
+        # controle (LastCheck.Cmp, Get-ContentCmpSummary, 170)
+        $cm = $null; if ($chk -and $r.Mode -eq 'flux') { $cm = $chk.Cmp }
+        if ($cm -and -not $cm.Why) {
+            $nc = @{}; foreach ($k in @(@($cm.Done.Keys) + @($cm.Slip.Keys))) { $nc[[string]$k] = $true }
+            $nd = @($cm.Diff).Count
+            if ($nd -gt 0) { Set-RsStep 7 'fail' ((T "contenu différent de l'original sur {0} piste(s), {1} comparée(s)") -f "$nd", "$($nc.Count)") }
+            elseif ($nc.Count -gt 0) { Set-RsStep 7 'ok' ((T "contenu de {0} piste(s) comparé à l'original, aucune différence") -f "$($nc.Count)") }
+            else { Set-RsStep 7 'skip' (T "aucune piste comparable à l'original") }
+        }
+        elseif ($cm) { Set-RsStep 7 'skip' ((T 'comparaison du contenu non faite, {0}') -f "$($cm.Why)") }
+        elseif ($r.Mode -eq 'flux') { Set-RsStep 7 'skip' (T 'comparaison du contenu non faite pour cette copie') }
+        else { Set-RsStep 7 'skip' (T 'non applicable à une copie de flux') }
+        Finish-Restore; return
+    }
     $r.Stage = 'compare'
     Set-RsStep 7 'run'
     Remove-Item -LiteralPath $r.Back -ErrorAction SilentlyContinue
@@ -1251,6 +1304,20 @@ function Write-RestoreReport([bool]$ok, [string]$verdict) {
     # 12.15 rc2 (B1, B6) : pistes a zones de vitesse decalee, pistes faibles groupees en fin de tete a la lecture
     if ($r.Read -and $r.Read.ZoneKeys -and $r.Read.ZoneKeys.Count -gt 0) { $L.Add(((T "Zones       : {0} (zones de vitesse décalée, protection contre la copie probable : jugées par comparaison à l'original)") -f "$(Format-TrackList (Sort-TrackKeys @($r.Read.ZoneKeys.Keys)))")) }
     if ($r.Read -and $r.Read.Edge) { $L.Add([string]$r.Read.Edge.Report) }
+    # 12.15 rc2 (A2) : fin d ecriture des pistes dont l index tombe dans des donnees (Get-FluxSplicePlan, 190) ; ligne
+    # apres celle de la duree (etape 5 : D6)
+    if ($r.Mode -eq 'flux' -and $r.Read -and $r.Read.Splice) {
+        $sp = $r.Read.Splice
+        if ($script:FluxSpliceOn) {
+            $pl = Sort-TrackKeys @(@($sp.Points) | Where-Object { @($sp.Data) -contains $_ })
+            $ri = Sort-TrackKeys @($sp.Risk)
+            if ($ri.Count -gt 0) { $L.Add(((T "Fin d'écriture : placée dans un espace vide sur {0} piste(s) ({1}) ; à l'index sur {2} piste(s) dont l'index tombe dans des données ({3}).") -f "$($pl.Count)", "$(Format-TrackList $pl)", "$($ri.Count)", "$(Format-TrackList $ri)")) }
+            elseif ($pl.Count -gt 0) { $L.Add(((T "Fin d'écriture : placée dans un espace vide sur {0} piste(s) ({1}).") -f "$($pl.Count)", "$(Format-TrackList $pl)")) }
+        } else {
+            $da = Sort-TrackKeys @($sp.Data)
+            if ($da.Count -gt 0) { $L.Add(((T "Fin d'écriture : à l'index sur {0} piste(s) dont l'index tombe dans des données ({1}).") -f "$($da.Count)", "$(Format-TrackList $da)")) }
+        }
+    }
     if ($r.Level) { $L.Add(((T "Niveau      : {0}") -f "$($r.Level.Report)")) }
     if ($r.Preserved -and @($r.Preserved).Count -gt 0) { $L.Add(((T "Préservés   : cylindres {0}, non réécrits sur la disquette identique à l'original") -f "$(Format-CylList @($r.Preserved))")) }
     $rr = $script:RestoreRules
@@ -1268,7 +1335,11 @@ function Write-RestoreReport([bool]$ok, [string]$verdict) {
     $pp = $null
     if (-not $pk) { $pp = Get-RestorePlan ([string]$r.Drive) ([string]$r.TgtChoice) $(if ($r.Mode -eq 'flux') { '' } elseif ($r.Mode -eq 'sector') { [string]$r.Fmt } else { 'auto' }); $pk = [string]$pp.Kind }
     $rtg = if ($r.Target) { [string]$r.Target } else { [string]$r.TgtChoice }
-    if ($pk -eq 'flux') { $rl = (T "Règles      : lecture {0} tours ; copie exacte du flux, écrite telle quelle par gw (ni précompensation, ni vérification gw), sans calibration du lecteur ni mesure de la destination ; écriture tête par tête, effacement avant l'écriture ; contrôle de toutes les pistes, {1} passes de réécriture au plus ; pas de comparaison secteur par secteur.") -f "$($rr.ReadRevs)", "$($rr.RepairPasses)" }
+    # 12.15 rc2 (A2, texte 4.e) : contenu de chaque piste compare a celui de l original (ContentCheckOn, 040)
+    # Cloture de l etape 4 : seulement quand la comparaison a ete faite (LastCheck.Cmp sans raison d echec)
+    $cmpR = [bool]($script:LastCheck -and $script:LastCheck.Cmp -and -not $script:LastCheck.Cmp.Why)
+    if ($pk -eq 'flux' -and $script:ContentCheckOn -and $cmpR) { $rl = (T "Règles      : lecture {0} tours ; copie exacte du flux, écrite telle quelle par gw (ni précompensation, ni vérification gw), sans calibration du lecteur ni mesure de la destination ; écriture tête par tête, effacement avant l'écriture ; contrôle de toutes les pistes, {1} passes de réécriture au plus ; contenu de chaque piste comparé à celui de l'original, autour de l'index compris ; pas de décodage des secteurs.") -f "$($rr.ReadRevs)", "$($rr.RepairPasses)" }
+    elseif ($pk -eq 'flux') { $rl = (T "Règles      : lecture {0} tours ; copie exacte du flux, écrite telle quelle par gw (ni précompensation, ni vérification gw), sans calibration du lecteur ni mesure de la destination ; écriture tête par tête, effacement avant l'écriture ; contrôle de toutes les pistes, {1} passes de réécriture au plus ; pas de comparaison secteur par secteur.") -f "$($rr.ReadRevs)", "$($rr.RepairPasses)" }
     elseif ($pk -eq 'target') { $rl = (T "Règles      : lecture {0} tours, {1} essais x {2} séries ; écriture tête par tête par le lecteur {5} avec la courbe croisée {5} → {6} et, si le lecteur {5} a sa courbe, son facteur de marque, sans calibration ni mesure de la destination, effacement avant l'écriture, vérification gw, {3} essais par piste ; contrôle de toutes les pistes, {4} passes de réécriture au plus ; relecture finale par le lecteur {5} sans nouvel essai.") -f "$($rr.ReadRevs)", "$($rr.ReadRetries)", "$($rr.SeekRetries + 1)", "$($rr.WriteRetries)", "$($rr.RepairPasses)", "$($r.Drive)", "$rtg" }
     elseif ($pk -eq 'refused' -and $pp -and $pp.Ti.BlockKind -eq 'hd') { $rl = (T "Règles      : lecture {0} tours, {1} essais x {2} séries ; écriture pour le lecteur cible {3} non atteinte (elle serait refusée en haute densité : la calibration croisée n'existe qu'en double densité).") -f "$($rr.ReadRevs)", "$($rr.ReadRetries)", "$($rr.SeekRetries + 1)", "$rtg" }
     elseif ($pk -eq 'refused' -and $pp) { $rl = (T "Règles      : lecture {0} tours, {1} essais x {2} séries ; écriture pour le lecteur cible {3} non atteinte (elle serait refusée sans courbe croisée standard {4} → {3}).") -f "$($rr.ReadRevs)", "$($rr.ReadRetries)", "$($rr.SeekRetries + 1)", "$rtg", "$($r.Drive)" }
@@ -1309,14 +1380,62 @@ function Show-RestoreResult([bool]$ok, [string]$text, [string]$icon = '') {
     $tabRs.ScrollControlIntoView($lblRsResult)
 }
 
+function Get-RestoreWeakOrigin($r, $weakKeys, $chk = $null) {
+    # 12.15 rc2 (B2) : pistes de la copie restees faibles ($weakKeys) alors que l original y etait deja irregulier et que
+    # leur contenu est celui de l original : une autre disquette de destination n y changerait probablement rien. Original
+    # irregulier : piste a zones de vitesse decalee (ZoneKeys), au raccord du duplicateur (JoinKeys), hors norme
+    # (OverKeys), critique ou a surveiller (Lv). Contenu confirme a la derniere mesure ($chk, sinon LastCheck) : piste a zones,
+    # son verdict de zone (Zones[k].Ok) ; autre piste, (a) et (b) sans bloc different (Cmp.Done, Cmp.Slip). Rend
+    # @{ Same (pistes ainsi confirmees) ; Other (les autres) ; Why (cle -> etat de l original, texte) }
+    if ($null -eq $chk) { $chk = $script:LastCheck }
+    $res = @{ Same = @(); Other = @(); Why = @{} }
+    $rd = $null; if ($r) { $rd = $r.Read }
+    $cmp = $null; if ($chk) { $cmp = $chk.Cmp }
+    foreach ($k0 in @($weakKeys)) {
+        $k = [string]$k0
+        if (-not $k) { continue }
+        $why = ''; $zk = $false
+        if ($rd) {
+            if ($rd.ZoneKeys -and $rd.ZoneKeys.ContainsKey($k)) { $why = (T 'zones de vitesse décalée'); $zk = $true }
+            elseif ($rd.JoinKeys -and $rd.JoinKeys.ContainsKey($k)) { $why = (T "raccord d'écriture près de l'index") }
+            elseif ($rd.OverKeys -and $rd.OverKeys.ContainsKey($k)) { $why = (T 'hors norme') }
+            elseif ($rd.Lv -and $rd.Lv.ContainsKey($k) -and [int]$rd.Lv[$k] -ge 2) { $why = (T 'critique') }
+            elseif ($rd.Lv -and $rd.Lv.ContainsKey($k) -and [int]$rd.Lv[$k] -ge 1) { $why = (T 'à surveiller') }
+        }
+        $same = $false
+        if ($why) {
+            if ($zk) { $same = [bool]($chk -and $chk.Zones -and $chk.Zones.ContainsKey($k) -and $chk.Zones[$k].Ok) }
+            elseif ($cmp -and -not $cmp.Why) { $same = [bool]($cmp.Done.ContainsKey($k) -and [int]$cmp.Done[$k] -eq 0 -and $cmp.Slip.ContainsKey($k) -and [int]$cmp.Slip[$k] -eq 0) }
+        }
+        if ($same) { $res.Same += $k; $res.Why[$k] = $why } else { $res.Other += $k }
+    }
+    return $res
+}
+
 function Finish-Restore {
     $r = $script:Restore
     if (-not $r) { return }
     $chk = $script:LastCheck
     $reasons = @()
-    if ($chk -and -not $chk.Ok) { $reasons += $chk.Short }
+    # 12.15 rc2 : ordre des verdicts d une copie de flux : echec (contenu different de l original, A3 ; piste encore faible,
+    # hors cas B2) > « a verifier » (pistes a risque que la comparaison a travers l index n a pas confirmees, A2 ; pistes
+    # faibles au meme contenu que l original deja irregulier, B2 cas A) > « reussie avec reserve » (B1, protection) > reussie
+    $cmp = $null; if ($chk -and $r.Mode -eq 'flux') { $cmp = $chk.Cmp }
+    $wo = $null; $caseA = $false
+    if ($chk -and -not $chk.Ok) {
+        if ($r.Mode -eq 'flux' -and $chk.WeakEnd -and @($chk.Weak).Count -gt 0) {
+            $wo = Get-RestoreWeakOrigin $r @($chk.Weak) $chk
+            if (@($wo.Other).Count -eq 0) { $caseA = $true } else { $reasons += $chk.Short }
+        } else { $reasons += $chk.Short }
+    }
+    if ($wo) { foreach ($k in @($wo.Same)) { Append-Log ((T "Restauration : piste {0} : contenu identique à l'original ; l'original y était déjà irrégulier ({1}).") -f "$k", "$($wo.Why[$k])") } }
     if ($r.Mode -eq 'sector' -and -not ($r.Cmp -and $r.Cmp.Ok)) { $reasons += $(if ($r.Cmp) { $r.Cmp.Text } else { (T 'comparaison non faite') }) }
     $ok = ($reasons.Count -eq 0)
+    $unc = @()
+    if ($ok -and $r.Mode -eq 'flux' -and @($r.SpliceWarn).Count -gt 0) {
+        $unc = Sort-TrackKeys @(@($r.SpliceWarn) | Where-Object { -not ($cmp -and -not $cmp.Why -and $cmp.Slip.ContainsKey([string]$_)) })
+    }
+    $toCheck = ($ok -and ($caseA -or $unc.Count -gt 0))
     if ($ok) {
         $verdict = (T 'RESTAURATION RÉUSSIE')
         # Pistes instables reellement reecrites (un tour fige) et pistes instables preservees (cylindres non reecrits)
@@ -1331,9 +1450,10 @@ function Finish-Restore {
         $nZone = 0
         if ($chk -and $chk.Zones) { $nZone = @($chk.Zones.Keys | Where-Object { $chk.Zones[$_].Ok }).Count }
         if ($nZone -gt 0 -and $nWeak -eq 0 -and $nPres -eq 0) { $verdict += (T ' (avec réserve : protection reproduite, non vérifiée)') }
+        if ($toCheck) { $verdict = (T 'RESTAURATION TERMINÉE, À VÉRIFIER') }
         $detail = if ($r.Mode -eq 'sector' -and -not $chk) { (T 'La copie a été écrite tête par tête et elle est identique à l''original, secteur par secteur. Le contrôle des pistes ne s''applique pas à ce format (haute densité).') }
                   elseif ($r.Mode -eq 'sector') { (T 'La copie a été écrite tête par tête, toutes ses pistes sont saines et elle est identique à l''original, secteur par secteur.') }
-                  else { (T 'Le flux a été recopié et toutes les pistes de la copie sont saines. Sans format, la copie n''est pas comparée secteur par secteur : essayez-la sur la machine d''origine.') }
+                  else { Get-RestoreFluxDetail $r $cmp $wo $caseA $unc }
         if ($nWeak -gt 0) { $detail += ((T " Attention : {0} piste(s) de l'original non reproductible(s) (zone instable, protection contre la copie probable) : la copie n'en a reçu qu'un tour figé et risque de ne pas fonctionner.") -f "$nWeak") }
         if ($nKept -gt 0) { $detail += ((T " {0} piste(s) non reproductible(s) de l'original préservée(s), non réécrite(s) : protection d'origine intacte.") -f "$nKept") }
         if ($nPres -gt 0) { $detail += ((T " Cylindres {0} ni réécrits ni contrôlés (disquette reconnue comme l'original) : s'il s'agissait d'une copie, elle est incomplète ; effacez-la puis relancez la restauration.") -f "$(Format-CylList @($pres.Keys | Sort-Object))") }
@@ -1341,11 +1461,54 @@ function Finish-Restore {
     } else {
         $verdict = (T 'RESTAURATION ÉCHOUÉE') + ' : ' + ($reasons -join (T ' ; '))
         $detail = (T 'Essayez une autre disquette de destination ; si le problème persiste, nettoyez les têtes du lecteur. Le détail est dans le rapport.')
+        # Cloture de l etape 4 (A3) : echec du seul fait de pistes decalees pres de l index ((b) seule, sans point de fin
+        # d ecriture) : une autre disquette n y change rien
+        if ($cmp -and -not $cmp.Why -and @($cmp.Diff).Count -gt 0 -and -not ($r.Mode -eq 'sector')) {
+            $pts = @(); if ($script:FluxSpliceOn -and $r.Read -and $r.Read.Splice) { $pts = @($r.Read.Splice.Points) }
+            $sl = @(@($cmp.Diff) | Where-Object { $cmp.Slip.ContainsKey([string]$_) -and [int]$cmp.Slip[[string]$_] -gt 0 -and -not ($cmp.Done.ContainsKey([string]$_) -and [int]$cmp.Done[[string]$_] -gt 0) -and $pts -notcontains [string]$_ })
+            $oth = @(@($chk.Weak) | Where-Object { @($cmp.Diff) -notcontains [string]$_ })
+            if ($sl.Count -eq @($cmp.Diff).Count -and $oth.Count -eq 0) {
+                $sls = Sort-TrackKeys $sl
+                $detail = ((T "Les données de {0} piste(s) ({1}) sont décalées près de l'index par rapport à l'original : l'écriture y finit à l'index, au milieu des données, et la vitesse du lecteur diffère de celle de l'original. Une autre disquette de destination n'y changerait rien.") -f "$($sls.Count)", "$(Format-TrackList $sls)") + (T ' Le détail est dans le rapport.')
+            }
+        }
+        # 12.15 rc2 (B2, cas B) : une partie des pistes faibles a le contenu de l original deja irregulier
+        if ($wo -and @($wo.Same).Count -gt 0) {
+            $wsS = Sort-TrackKeys @($wo.Same); $wsO = Sort-TrackKeys @($wo.Other)
+            $detail = ((T "Pistes au même contenu que l'original, déjà irrégulières sur l'original : {0}. Pistes à revoir : {1} : essayez une autre disquette de destination ; si le problème persiste, nettoyez les têtes du lecteur.") -f "$(Format-TrackList $wsS)", "$(Format-TrackList $wsO)") + (T ' Le détail est dans le rapport.')
+        }
     }
     Append-Log $verdict
     Write-RestoreReport $ok $verdict
-    Show-RestoreResult $ok ($verdict + "`n`n" + $detail) $(if ($ok -and ($nWeak -gt 0 -or $nPres -gt 0 -or $nZone -gt 0)) { 'h1' } else { '' })
+    Show-RestoreResult $ok ($verdict + "`n`n" + $detail) $(if ($ok -and ($toCheck -or $nWeak -gt 0 -or $nPres -gt 0 -or $nZone -gt 0)) { 'h1' } else { '' })
     Close-Restore
+}
+
+function Get-RestoreFluxDetail($r, $cmp, $wo, [bool]$caseA, $unc) {
+    # 12.15 rc2 (A2, A3, B2) : texte de l ecran de fin d une copie de flux reussie ou « a verifier ». Cas A (B2) : pistes
+    # faibles au contenu de l original deja irregulier. Pistes a risque non confirmees ($unc, A2 : 4.g). Sinon, contenu
+    # compare a l original ($cmp sans raison d echec : 4.f, nombre de pistes comparees et non comparees dit quand des pistes
+    # n ont pas ete comparees, non formatees et sans signal hors compte) ; sans comparaison : texte d avant
+    $t = ''
+    if ($caseA -and $wo) {
+        $ws = Sort-TrackKeys @($wo.Same)
+        $t = (T "La copie a le même contenu que l'original sur {0} piste(s) restée(s) faible(s) ({1}) ; l'original y était déjà irrégulier à la lecture. Une autre disquette de destination n'y changerait probablement rien. Essayez la copie sur la machine d'origine.") -f "$($ws.Count)", "$(Format-TrackList $ws)"
+    }
+    if (@($unc).Count -gt 0) {
+        $u = if ($script:FluxSpliceOn) { (T "Le flux a été recopié, mais {0} piste(s) ({1}) peuvent être décalées près de l'index : Studio n'a pas pu y placer la fin de l'écriture dans un espace vide. Essayez la copie sur la machine d'origine.") -f "$(@($unc).Count)", "$(Format-TrackList @($unc))" }
+             else { (T "Le flux a été recopié, mais {0} piste(s) ({1}) peuvent être décalées près de l'index : l'index y tombe au milieu de données et le contrôle n'a pas pu les comparer à l'original. Essayez la copie sur la machine d'origine.") -f "$(@($unc).Count)", "$(Format-TrackList @($unc))" }
+        if ($t) { $t += ' ' + $u } else { $t = $u }
+    }
+    if ($t) { return $t }
+    if (-not $cmp -or $cmp.Why) { return (T 'Le flux a été recopié et toutes les pistes de la copie sont saines. Sans format, la copie n''est pas comparée secteur par secteur : essayez-la sur la machine d''origine.') }
+    $hid = @{}
+    if ($r.Read) { foreach ($h in @($r.Read.UnfKeys, $r.Read.NoSigKeys)) { if ($h) { foreach ($k in @($h.Keys)) { $hid[[string]$k] = $true } } } }
+    $nc = @{}; foreach ($k in @(@($cmp.Done.Keys) + @($cmp.Slip.Keys))) { $nc[[string]$k] = $true }
+    $ex = @(@($cmp.Excl.Keys) | Where-Object { -not $hid.ContainsKey([string]$_) -and -not $nc.ContainsKey([string]$_) })
+    $sk = @(@($cmp.Skip.Keys) | Where-Object { -not $hid.ContainsKey([string]$_) -and -not $nc.ContainsKey([string]$_) })
+    if ($ex.Count + $sk.Count -eq 0) { return (T "Le flux a été recopié. Toutes les pistes de la copie sont saines et leur contenu est celui de l'original. Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine.") }
+    if ($sk.Count -gt 0) { return ((T "Le flux a été recopié. Toutes les pistes de la copie sont saines et leur contenu est celui de l'original sur les {0} piste(s) comparées à l'original ; {1} piste(s) protégées, instables ou non comparables ne sont pas comparées. Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine.") -f "$($nc.Count)", "$($ex.Count + $sk.Count)") }
+    return ((T "Le flux a été recopié. Toutes les pistes de la copie sont saines et leur contenu est celui de l'original sur les {0} piste(s) comparées à l'original ; {1} piste(s) protégées ou instables ne sont pas comparées. Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine.") -f "$($nc.Count)", "$($ex.Count)")
 }
 
 function Fail-Restore([int]$step, [string]$why) {

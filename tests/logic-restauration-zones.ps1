@@ -37,6 +37,9 @@ $Wt = Get-TestRoot $Wt
 #      original de 40 cylindres ; branchement dans Complete-RestoreRead (journal, consigne de l attente, premiere lettre en
 #      capitale) ; E8 (cloture de l etape 2) : pistes sans signal (NoSigKeys) jamais dans un groupe, aussi par la vraie
 #      Complete-RestoreRead.
+#  EW  (etape 4, reste 4 de l etape 2) consigne reellement posee par la vraie Enter-RestoreWait (300, son retire) au bout de
+#      la vraie Complete-RestoreRead, pour le groupe de E6 : texte entier du libelle de l attente (un lecteur, deux
+#      lecteurs enregistres, anglais), boutons sous le texte, etat d attente ; controles WinForms crees, jamais affiches.
 #  D   duree : Get-ScpCellZones sur 164 pistes fabriquees (3 tours de 200 ms) en 10 s au plus.
 #  S   textes : cles traduites, placeholders, ligne de la consigne de l attente (Enter-RestoreWait) sans les non formatees.
 # Donnees fabriquees seulement (lecteurs « ALPHA » et « BETA ») ; bloc C# ScpStats de 030 copie tel quel ; aucun gw,
@@ -76,7 +79,8 @@ $want = @(@('150-fn-pistes-densite.ps1', 'Get-TrackKeyOrder'), @('150-fn-pistes-
           @('300-fn-restauration.ps1', 'Complete-RestoreRead'), @('300-fn-restauration.ps1', 'Set-RestoreRepRules'), @('300-fn-restauration.ps1', 'Get-RestoreEdgeGroup'),
           @('300-fn-restauration.ps1', 'Finish-Restore'), @('300-fn-restauration.ps1', 'Write-RestoreReport'), @('300-fn-restauration.ps1', 'Enter-RestoreWait'),
           @('300-fn-restauration.ps1', 'Get-RestoreKeepCyls'), @('170-fn-controle-ecriture.ps1', 'Invoke-WriteCheckAnalysis'), @('170-fn-controle-ecriture.ps1', 'Test-RepFakeIndex'),
-          @('170-fn-controle-ecriture.ps1', 'Set-CopyUnstable'), @('170-fn-controle-ecriture.ps1', 'Merge-RepRetries'), @('170-fn-controle-ecriture.ps1', 'Get-TargetStrictKeys'))
+          @('170-fn-controle-ecriture.ps1', 'Set-CopyUnstable'), @('170-fn-controle-ecriture.ps1', 'Merge-RepRetries'), @('170-fn-controle-ecriture.ps1', 'Get-TargetStrictKeys'),
+          @('300-fn-restauration.ps1', 'Get-RestoreFluxDetail'), @('300-fn-restauration.ps1', 'Get-RestoreWeakOrigin'))   # 12.15 rc2 (etape 4) : appelees par Finish-Restore
 $srcFn = @{}
 foreach ($pair in $want) {
     $fd = @((Get-RzAst (Join-Path $mods $pair[0])).FindAll({ param($x) $x -is $tFn -and $x.Name -eq $pair[1] }, $false))
@@ -276,18 +280,18 @@ $absR = @(foreach ($z in @($refR.Zones)) { "zone absente de $([math]::Round([dou
 $absE = @(foreach ($z in @($refR.Zones)) { "zone from $([math]::Round([double]$z.T0)) to $([math]::Round([double]$z.T1)) ms missing" }) -join '; '
 
 '--- C : controle de la copie (vraie Set-RepZoneVerdicts)'
-function Invoke-RzCheck($copyTrack, [string]$lang = 'fr') {
+function Invoke-RzCheck($copyTrack, [string]$lang = 'fr', $oocRef = $null) {
     $fc = Join-Path $here 'zones-copie.scp'
     Write-RzScp $fc @{ 0 = $copyTrack } 3
     $tr = Read-ScpFile $fc
     $m = Get-TrackMetrics $tr[0]
     $lv0 = $m.Level
-    $rep = @{ ZoneRef = @{ '0.0' = $refR }; ZoneSame = $true; ZoneRes = @{}; State = @{ '0.0' = $m }; Scps = @($fc) }
+    $rep = @{ ZoneRef = @{ '0.0' = $refR }; ZoneSame = $true; ZoneRes = @{}; State = @{ '0.0' = $m }; Scps = @($fc); ZoneOocRef = $oocRef }
     $script:RLog.Clear(); $script:Lang = $lang
     Set-RepZoneVerdicts $rep @('0.0') $tr
     $script:Lang = 'fr'
     Remove-Item -LiteralPath $fc -Force
-    return @{ Lv0 = $lv0; Lv = $m.Level; Res = $rep.ZoneRes['0.0']; Log = @($script:RLog); Ooc = $m.Ooc }
+    return @{ Lv0 = $lv0; Lv = $m.Level; Res = $rep.ZoneRes['0.0']; Log = @($script:RLog); Ooc = $m.Ooc; CzOoc = $m.CzOoc }
 }
 $cG = Invoke-RzCheck (New-CzTrack 11 300 3 @($zA2, $zB2) 50 200 2000 $inj2)
 Chk 'C1' ($cG.Res.Ok -and $cG.Lv -eq 0 -and $cG.Lv0 -ge 1 -and $cG.Log.Count -eq 1 -and ([string]$cG.Log[0]).StartsWith("Contrôle après écriture : piste 0.0 : zones de vitesse décalée de l'original reproduites (écart de 0,") -and ([string]$cG.Log[0]).EndsWith(' point(s) au plus).')) "copie aux zones reproduites, 20 hors classe par tour dans la zone : niveau $($cG.Lv) (0 ; $($cG.Lv0) sans la regle, hors classe $('{0:0.0}' -f $cG.Ooc)) ; « $(if ($cG.Log.Count) { $cG.Log[0] }) »"
@@ -298,6 +302,20 @@ Chk 'C3' ($cE.Log.Count -eq 1 -and [string]$cE.Log[0] -ceq "Post-write check: tr
 $rep0 = @{ State = @{ '0.0' = @{ Level = 1 } }; Scps = @() }
 Set-RepZoneVerdicts $rep0 @('0.0') @{}
 Chk 'C4' ($rep0.State['0.0'].Level -eq 1 -and -not $rep0.ContainsKey('ZoneRes')) 'sans ZoneRef (ecriture d image, restauration sans zone) : rien ne change'
+# Cloture de l etape 4 : copie fidele (zones reproduites) avec 3 intervalles hors classe par tour hors des zones (5 000 ns a
+# la cellule de 2 000 ns), au-dessus de HealthErrOk (2) : a surveiller sans reference ; saine quand l original, lu par le
+# meme lecteur, en avait autant (Rep.ZoneOocRef, ScpCzOocTol) ; a surveiller quand l original en avait plus de
+# ScpCzOocTol de moins
+# hors classe a des places differentes a chaque tour (sinon reproductibles, donc deja ecartes)
+function New-CzTrackX {
+    $l = New-Object 'System.Collections.Generic.List[int[]]'
+    for ($r = 0; $r -lt 3; $r++) { $l.Add((New-CzRev 11 (300 + $r) @($zA2, $zB2) 50 200 2000 @((20.0 + 7 * $r), (60.0 + 7 * $r), 3, 5000))) }
+    return , $l
+}
+$c5n = Invoke-RzCheck (New-CzTrackX)
+$c5o = Invoke-RzCheck (New-CzTrackX) 'fr' @{ '0.0' = 3.0 }
+$c5l = Invoke-RzCheck (New-CzTrackX) 'fr' @{ '0.0' = 1.0 }
+Chk 'C5' ($c5n.Res.Ok -and $c5n.Lv -ge 1 -and $c5o.Res.Ok -and $c5o.Lv -eq 0 -and $c5l.Lv -ge 1 -and [double]$c5n.CzOoc -gt 2 -and [double]$script:ScpCzOocTol -eq 1.0) "copie fidele a $('{0:0.00}' -f [double]$c5n.CzOoc) hors classe locaux par tour : niveau $($c5n.Lv) sans reference (au moins 1), $($c5o.Lv) quand l original en avait 3 (0), $($c5l.Lv) quand il en avait 1 (au moins 1) ; ScpCzOocTol $($script:ScpCzOocTol)"
 
 '--- K : cylindres jamais reecrits sur une disquette identique a l original (vraie Get-RestoreKeepCyls)'
 $script:Restore = @{ Mode = 'flux'; Read = @{ CritKeys = @{}; WeakKeys = @{}; UnstKeys = @{}; OverKeys = @{ '3.0' = $true }; ZoneKeys = @{ '5.1' = @{} } } }
@@ -480,6 +498,47 @@ $e8a = Get-RestoreEdgeGroup (New-EdgeRead 80 $l4 @{ NoSigKeys = @{ '76.1' = $tru
 $e8m = Get-RestoreEdgeGroup (New-EdgeRead 80 $l4 @{ NoSigKeys = @{ '76.1' = $true; '77.1' = $true } })
 Set-FkDisk 80 @{ '76.1' = 'nosig'; '77.1' = 'nosig'; '78.1' = 'nosig'; '79.1' = 'nosig' }; $rE8 = Invoke-RzRead $fDummy
 Chk 'E8' ($null -eq $e8a -and $null -eq $e8m -and $null -eq $rE8.Read.Edge -and $rE8.Read.NoSigKeys.Count -eq 4 -and @($script:WaitExtra)[-1] -ceq '') "pistes sans signal (fin de face jamais formatee) : aucun conseil ($($null -eq $e8a)) ; deux sans signal et deux critiques : suite de 2, aucun conseil ($($null -eq $e8m)) ; vraie Complete-RestoreRead : NoSigKeys $($rE8.Read.NoSigKeys.Count) (4), aucun conseil ($($null -eq $rE8.Read.Edge))"
+
+'--- EW : consigne de l attente posee par la vraie Enter-RestoreWait (B6)'
+# Vraie Enter-RestoreWait (son retire, comme logic-barre-etat-restauration) a la place du bouchon ; controles WinForms
+# reels crees et jamais affiches ; attendus ecrits d apres la regle (3 pistes critiques : 76.1, 77.1, 79.1)
+Import-TestWinForms
+$sndW = '[System.Media.SystemSounds]::Exclamation.Play()'
+$ewS = [string]$srcFn['Enter-RestoreWait']
+if (([regex]::Matches($ewS, [regex]::Escape($sndW))).Count -ne 1) { throw 'son de Enter-RestoreWait introuvable' }
+$genW = Join-Path $here 'gen-attente.ps1'
+[System.IO.File]::WriteAllText($genW, ($ewS.Replace($sndW, '$script:Sound++') + "`r`n"), (New-Object System.Text.UTF8Encoding($true)))
+. $genW
+Remove-Item -LiteralPath $genW -Force
+$script:Sound = 0
+function Show-Tab($t) { }
+function Clear-SeqEnd { }
+$stStrip = New-Object System.Windows.Forms.StatusStrip
+$stOp = New-Object System.Windows.Forms.ToolStripStatusLabel; $stTrack = New-Object System.Windows.Forms.ToolStripStatusLabel; $stBar = New-Object System.Windows.Forms.ToolStripProgressBar
+[void]$stStrip.Items.AddRange(@($stOp, $stTrack, $stBar))
+$script:StIcons = @{ idle = New-Object System.Drawing.Bitmap(16, 16) }
+$tabRs = New-Object System.Windows.Forms.TabPage; $tabRs.AutoScroll = $true; $tabRs.Size = New-Object System.Drawing.Size(800, 500)
+$pnlRsWait = New-Object System.Windows.Forms.Panel; $pnlRsWait.Size = New-Object System.Drawing.Size(760, 120); $tabRs.Controls.Add($pnlRsWait)
+$lblRsWait = New-Object System.Windows.Forms.Label; $lblRsWait.Size = New-Object System.Drawing.Size(740, 60); $pnlRsWait.Controls.Add($lblRsWait)
+$btnRsGo = New-Object System.Windows.Forms.Button; $btnRsCancel = New-Object System.Windows.Forms.Button; $btnRsForce = New-Object System.Windows.Forms.Button
+$pnlRsWait.Controls.AddRange(@($btnRsGo, $btnRsCancel, $btnRsForce))
+$lblRsRules = New-Object System.Windows.Forms.Label; $lblRsNow = New-Object System.Windows.Forms.Label
+$expW1 = "3 piste(s) critique(s) dans la lecture : normal pour une protection, sinon nettoyez le lecteur et relancez.`nLes pistes 76.1, 77.1, 78.1, 79.1 (tête 1, fin du disque) sont faibles à la lecture alors que l'autre tête est saine sur la plupart des mêmes cylindres : le lecteur ALPHA peine sur cette zone. Contrôlez le lecteur ALPHA avec l'assistant d'alignement (page « Lecteurs ») avant d'écrire la copie.`nRetirez l'ORIGINAL du lecteur ALPHA et rangez-le. Insérez la disquette de DESTINATION : tout son contenu sera remplacé. Puis cliquez sur « Continuer »."
+$expW2 = "3 piste(s) critique(s) dans la lecture : normal pour une protection, sinon nettoyez le lecteur et relancez.`nLes pistes 76.1, 77.1, 78.1, 79.1 (tête 1, fin du disque) sont faibles à la lecture alors que l'autre tête est saine sur la plupart des mêmes cylindres : le lecteur ALPHA peine sur cette zone. Relisez l'original avec l'autre lecteur avant d'écrire la copie, ou contrôlez le lecteur ALPHA avec l'assistant d'alignement (page « Lecteurs »).`nRetirez l'ORIGINAL du lecteur ALPHA et rangez-le. Insérez la disquette de DESTINATION : tout son contenu sera remplacé. Puis cliquez sur « Continuer »."
+$expWe = "3 critical track(s) in the read: normal for a copy protection, otherwise clean the drive and try again.`nTracks 76.1, 77.1, 78.1, 79.1 (head 1, end of the disk) are weak when read while the other head is healthy on most of the same cylinders: drive ALPHA struggles in this area. Check drive ALPHA with the alignment assistant (`"Drives`" page) before writing the copy.`nRemove the ORIGINAL from drive ALPHA and put it away. Insert the DESTINATION disk: all its content will be replaced. Then click `"Continue`"."
+Set-FkDisk 80 $oE
+$rW1 = Invoke-RzRead $fDummy; $w1 = [string]$lblRsWait.Text
+$w1ok = ($w1 -ceq $expW1 -and $rW1.Waiting -and [string]$rW1.Stage -ceq 'wait' -and $btnRsGo.Top -eq $lblRsWait.Bottom + 8 -and $btnRsCancel.Left -eq $btnRsGo.Right + 8 -and $pnlRsWait.Height -eq $btnRsGo.Bottom + 8 -and
+         -not $btnRsForce.Visible -and [string]$stOp.Text -ceq 'Restauration : changez de disquette, puis cliquez sur « Continuer ».' -and $script:Sound -eq 1 -and @($script:RLog)[-1] -ceq 'Restauration : en attente de la disquette de destination dans le lecteur ALPHA.')
+$script:DriveReg = [ordered]@{ 'ALPHA' = @{ Name = 'ALPHA'; Conn = 'A' }; 'BETA' = @{ Name = 'BETA'; Conn = '0' } }
+$null = Invoke-RzRead $fDummy; $w2 = [string]$lblRsWait.Text
+$script:DriveReg = $null
+$script:Lang = 'en'; $null = Invoke-RzRead $fDummy; $we = [string]$lblRsWait.Text; $script:Lang = 'fr'
+Set-FkDisk 80 @{}; $null = Invoke-RzRead $fDummy; $w0 = [string]$lblRsWait.Text
+Chk 'EW1' $w1ok "un lecteur enregistre : consigne « $w1 » ; boutons sous le texte, attente posee"
+Chk 'EW2' ($w2 -ceq $expW2 -and $we -ceq $expWe -and $w0 -ceq "Retirez l'ORIGINAL du lecteur ALPHA et rangez-le. Insérez la disquette de DESTINATION : tout son contenu sera remplacé. Puis cliquez sur « Continuer ».") "deux lecteurs enregistres : conseil de relire avec l autre lecteur ; anglais « $we » ; original sain : consigne d avant « $w0 »"
+foreach ($c in @($stStrip, $tabRs, $lblRsRules, $lblRsNow)) { $c.Dispose() }
+$script:StIcons.idle.Dispose()
 Remove-Item -LiteralPath $fDummy -Force
 
 '--- D : duree (Get-ScpCellZones, 164 pistes)'

@@ -309,7 +309,9 @@ $w1b = @($new | Where-Object {
 })
 # rc9 : Invoke-WriteCheckAnalysis pose la raison d une comparaison arretee (garde autour de l etat du contenu) ;
 # Stop-WriteCheck lit si une comparaison a eu lieu (controle abandonne sans la verification de gw)
-$w1c = @($all.Keys | Where-Object { $new -notcontains $_ -and $new2 -notcontains $_ -and @('Invoke-WriteCheckAnalysis', 'Stop-WriteCheck') -notcontains $_ -and $all[$_].Extent.Text -match '\.Content\.(Done|Skip|Why|Ref|Proc|Sure|Guard|Unsure)|Get-ContentRef\b|Compare-TrackContent' })
+# 12.15 rc2 (A3) : comparaison de la copie d une restauration a l original (Add-ContentSpliceCheck et l original instable,
+# Test-ContentOrigUnstable) : elle-meme une comparaison, testee par logic-controle-copie
+$w1c = @($all.Keys | Where-Object { $new -notcontains $_ -and $new2 -notcontains $_ -and @('Invoke-WriteCheckAnalysis', 'Stop-WriteCheck', 'Add-ContentSpliceCheck', 'Test-ContentOrigUnstable') -notcontains $_ -and $all[$_].Extent.Text -match '\.Content\.(Done|Skip|Why|Ref|Proc|Sure|Guard|Unsure)|Get-ContentRef\b|Compare-TrackContent' })
 Chk 'W1' ($w1a -and $w1b.Count -eq 0 -and $w1c.Count -eq 0) "Start-WriteCheck lance la reference avant les relectures, Invoke-WriteCheckAnalysis compare, Complete-WriteCheck ecrit la ligne ($w1a) ; les $($new.Count) fonctions ajoutees n appellent ni Start-Gw ni la chaine et n ecrivent ni l etat des pistes, ni les pistes faibles, ni la file (en defaut : $(if ($w1b.Count) { $w1b -join ', ' } else { 'aucune' })) ; hors du controle lui-meme (Invoke-WriteCheckAnalysis, Stop-WriteCheck) et de l etape 2, aucune autre fonction ne lit le resultat de la comparaison (en defaut : $(if ($w1c.Count) { $w1c -join ', ' } else { 'aucune' }))"
 
 # =====================================================================================================================
@@ -511,7 +513,7 @@ Add-ContentCheck $r1d $keys2
 $df1 = @(Set-ContentVerdicts $r1d $keys2)
 $v1 = Get-ContentVerdict $r1d $false
 $t1d = Get-ContentCheckText $r1d
-$w1d = "Vérification du contenu : 4 piste(s) comparée(s) au flux que gw tire de l'image, 1 différente(s) : 0.1 ; 1 piste(s) non comparée(s). La comparaison décide pour 3 piste(s) ordinaire(s) ; pour 1 autre(s) piste(s), ce constat ne change ni l'état ni les réécritures."
+$w1d = "Vérification du contenu : 4 piste(s) comparée(s) au flux que gw tire de l'image, 1 différente(s) : 0.1 ; 1 piste(s) non comparée(s). Sur 3 piste(s), une différence déclenche une réécriture ; sur les 1 autre(s) (pistes particulières de l'image), elle est seulement signalée."
 $wv1 = " ; 1 piste(s) illisible(s), contenu différent de l'image : 0.1  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette"
 Set-ContentOff $r1d
 Chk 'D1' (($df1 -join ',') -ceq '0.1' -and (& $stOf $r1d) -ceq '0.0=-0 0.1=diff2 1.0=-0 2.0=-0 3.0=-0' -and $r1d.Content.Unsure.ContainsKey('3.0') -and -not $r1d.Content.Sure.ContainsKey('3.0') -and $r1d.Content.Sure.ContainsKey('0.0') -and $t1d -ceq $w1d -and $v1.Text -ceq $wv1 -and $v1.Level -eq 3 -and $v1.Short -ceq "1 piste(s) illisible(s) : 0.1" -and $script:ContentOff.Count -eq 0) "piste sure dont le contenu differe de l image : critique ($(& $stOf $r1d)) ; piste 3.0 : pas de blanc a l index sur le flux de reference, elle n est plus sure, son constat ne change rien ; piste 1.0 absente de la reference : rien ; ligne : $t1d ; verdict : $($v1.Text) ; rien de memorise pour la suite"
@@ -523,7 +525,7 @@ Add-ContentCheck $r1d @('0.1')
 $df2 = @(Set-ContentVerdicts $r1d @('0.1'))
 $v2 = Get-ContentVerdict $r1d $false
 $t2d = Get-ContentCheckText $r1d
-$w2d = "Vérification du contenu : 4 piste(s) comparée(s) au flux que gw tire de l'image, aucune différence ; 1 piste(s) non comparée(s). La comparaison décide pour 3 piste(s) ordinaire(s) ; pour 1 autre(s) piste(s), ce constat ne change ni l'état ni les réécritures."
+$w2d = "Vérification du contenu : 4 piste(s) comparée(s) au flux que gw tire de l'image, aucune différence ; 1 piste(s) non comparée(s). Sur 3 piste(s), une différence déclenche une réécriture ; sur les 1 autre(s) (pistes particulières de l'image), elle est seulement signalée."
 Chk 'D2' ($df2.Count -eq 0 -and (& $stOf $r1d) -ceq '0.0=-0 0.1=-0 1.0=-0 2.0=-0 3.0=-0' -and $v2.Text -ceq '' -and $v2.Level -eq 0 -and $t2d -ceq $w2d) "piste reecrite puis relue identique : plus d etat du contenu, verdict sans ajout ; ligne : $t2d"
 
 # D3 : ecriture sans la verification de gw (By) : pistes non comparees = erreur ; memorise pour l image
@@ -561,7 +563,7 @@ Add-ContentCheck $r5d $keys2
 $df5 = @(Set-ContentVerdicts $r5d $keys2)
 $v5 = Get-ContentVerdict $r5d $false
 $t5d = Get-ContentCheckText $r5d
-$w5d = "Vérification du contenu : 4 piste(s) comparée(s) au flux que gw tire de l'image, 1 différente(s) : 0.1 ; 1 piste(s) non comparée(s). La comparaison décide pour 3 piste(s) ordinaire(s) ; pour 1 autre(s) piste(s), ce constat ne change ni l'état ni les réécritures."
+$w5d = "Vérification du contenu : 4 piste(s) comparée(s) au flux que gw tire de l'image, 1 différente(s) : 0.1 ; 1 piste(s) non comparée(s). Sur 3 piste(s), une différence déclenche une réécriture ; sur les 1 autre(s) (pistes particulières de l'image), elle est seulement signalée."
 $dc5 = Get-ContentDiffCounts $r5d @('0.0', '0.1')
 Chk 'D5' (($df5 -join ',') -ceq '0.1' -and "$($r5d.State['0.1'].Content)/$($r5d.State['0.1'].Level)" -ceq 'diff/2' -and $t5d -ceq $w5d -and $v5.Text -clike " ; 1 piste(s) illisible(s), contenu différent de l'image : 0.1  ->  *" -and $v5.Text -clike "* ; contenu non vérifié sur 1 piste(s) : 3.0, alors que*" -and $v5.Short -ceq '1 piste(s) illisible(s) : 0.1' -and $v5.Level -eq 3 -and $dc5 -clike '0.0 = 0, 0.1 = *' -and [int]$r5d.Content.Done['0.1'] -ge 1) "la comparaison decide seule : piste differente illisible ($($r5d.State['0.1'].Content)/$($r5d.State['0.1'].Level)) meme avec un accord de gw (rc9), citee par le verdict ; ligne : $t5d ; blocs au journal : $dc5"
 

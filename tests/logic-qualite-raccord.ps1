@@ -206,7 +206,8 @@ foreach ($id in @($cases.Keys)) {
     $kA = if ($a.Post) { (@($a.Post.Keys | Sort-Object)) -join ',' } else { 'nul' }
     if ($a.Dr -cne (Get-RawDrop $cases[$id][0]) -or $kA -cne $histKeys -or [int]$a.M.JoinDrop -ne 0) { $u1 += $id }
     # Avec le switch : seul Dropouts change dans les tours, seules les cles Join s ajoutent a Post
-    $same = ((Format-RcPost $a.Post) -ceq (Format-RcPost $b.Post @('JoinDrop', 'JoinMaxNs', 'JoinFarNs', 'JoinDrRaw')))
+    # 12.15 rc2 (A4) : avec le switch, Post porte aussi JoinRef (plages du raccord de l original)
+    $same = ((Format-RcPost $a.Post) -ceq (Format-RcPost $b.Post @('JoinDrop', 'JoinMaxNs', 'JoinFarNs', 'JoinDrRaw', 'JoinRef')))
     for ($r = 0; $r -lt $a.List.Count; $r++) {
         $x = $a.List[$r]; $y = $b.List[$r]
         $sx = (Format-RcRev $x) -replace 'Dropouts=\d+', ''; $sy = (Format-RcRev $y) -replace 'Dropouts=\d+', ''
@@ -215,7 +216,7 @@ foreach ($id in @($cases.Keys)) {
     if (-not $same) { $u2 += $id }
 }
 Chk 'U1' ($u1.Count -eq 0) "sans le switch, $(@($cases.Keys).Count) cas : trous de chaque tour = trous bruts comptes par le test, Post aux seules cles d avant ($histKeys), JoinDrop des metriques 0 ; en defaut : $(if ($u1.Count) { $u1 -join ', ' } else { 'aucun' })"
-Chk 'U2' ($u2.Count -eq 0) "avec le switch : tours identiques hors Dropouts (doubles compares par leurs 64 bits), Post identique hors JoinDrop / JoinMaxNs / JoinFarNs / JoinDrRaw ; en defaut : $(if ($u2.Count) { $u2 -join ', ' } else { 'aucun' })"
+Chk 'U2' ($u2.Count -eq 0) "avec le switch : tours identiques hors Dropouts (doubles compares par leurs 64 bits), Post identique hors JoinDrop / JoinMaxNs / JoinFarNs / JoinDrRaw / JoinRef ; en defaut : $(if ($u2.Count) { $u2 -join ', ' } else { 'aucun' })"
 if ($refOk) {
     $u3 = @()
     foreach ($id in @($cases.Keys)) {
@@ -310,7 +311,7 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Sort-O
 $withJ = @($calls | Where-Object { $_.EndsWith('+IdxJoin') } | Sort-Object)
 $noJ = @($calls | Where-Object { -not $_.EndsWith('+IdxJoin') } | Sort-Object)
 Chk 'W1' (($withJ -join ', ') -ceq '190:Complete-AlignReread+IdxJoin, 190:Invoke-AlignAnalysis+IdxJoin, 300:Complete-RestoreRead+IdxJoin') "Read-ScpFile -IdxJoin : $($withJ -join ', ') (mesure 190, 12.15 rc2 (D5) relecture des pistes en erreur de la mesure 190, original d une restauration 300)"
-Chk 'W2' (@($noJ | Where-Object { $_ -like '170:*' }).Count -eq 2 -and @($noJ | Where-Object { $_ -like '185:*' }).Count -eq 2 -and @($noJ | Where-Object { $_ -like '140:*' }).Count -eq 1 -and @($noJ | Where-Object { $_ -like '270:*' }).Count -eq 1 -and @($noJ | Where-Object { $_ -like '300:*' }).Count -eq 0) "sans -IdxJoin : $($noJ -join ', ') (controle apres ecriture 170 x 2, copie d une restauration comprise, detection du format 185 x 2, image a ecrire 140, calibration 270 ; aucun dans 300)"
+Chk 'W2' (@($noJ | Where-Object { $_ -like '170:*' }).Count -eq 4 -and @($noJ | Where-Object { $_ -like '185:*' }).Count -eq 2 -and @($noJ | Where-Object { $_ -like '140:*' }).Count -eq 1 -and @($noJ | Where-Object { $_ -like '270:*' }).Count -eq 1 -and @($noJ | Where-Object { $_ -like '300:*' }).Count -eq 0) "sans -IdxJoin : $($noJ -join ', ') (controle apres ecriture 170 x 4 : 12.15 rc2 (A4) relecture avec -JoinRef et relecture sans la tolerance (Set-ContentJoinTolGuard), copie d une restauration comprise, detection du format 185 x 2, image a ecrire 140, calibration 270 ; aucun dans 300)"
 # Aucune mention de la regle dans les modules qui ne l appliquent pas (texte brut, commentaires compris)
 $noRule = @()
 foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-Object { $_.Name -match '^(140|170|185|2[6-9]\d)-' } | Sort-Object Name)) {
@@ -318,7 +319,7 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-
     foreach ($w in 'IdxJoin', 'JoinDrop', 'Get-ScpIdxJoinText') { if ($tx.Contains($w)) { $noRule += "$($f.Name.Substring(0, 3)):$w" } }
 }
 $nW3 = @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-Object { $_.Name -match '^(140|170|185)-' }).Count
-Chk 'W3' ($nW3 -eq 3 -and $noRule.Count -eq 0 -and ($posts -join ', ') -ceq '190:Read-ScpFile/4') "controle apres ecriture (170), detection du format (185), image a ecrire (140), calibration (260 a 299) : $nW3 modules nommes trouves (3), mentions d IdxJoin, JoinDrop ou Get-ScpIdxJoinText : $(if ($noRule.Count) { $noRule -join ', ' } else { 'aucune' }) ; appels de Set-ScpTrackPost : $($posts -join ', ') (Read-ScpFile seul, 4 arguments)"
+Chk 'W3' ($nW3 -eq 3 -and $noRule.Count -eq 0 -and ($posts -join ', ') -ceq '190:Read-ScpFile/5') "controle apres ecriture (170), detection du format (185), image a ecrire (140), calibration (260 a 299) : $nW3 modules nommes trouves (3), mentions d IdxJoin, JoinDrop ou Get-ScpIdxJoinText : $(if ($noRule.Count) { $noRule -join ', ' } else { 'aucune' }) ; appels de Set-ScpTrackPost : $($posts -join ', ') (Read-ScpFile seul, 5 arguments : 12.15 rc2 (A4) plages du raccord de l original)"
 $ia = $f190['Invoke-AlignAnalysis'].Extent.Text
 $okW4 = ($ia.Contains('if ($m.JoinDrop -gt 0) { $jn += [int]$m.JoinDrop; $jt += $lab;') -and $ia.Contains('if ($jn -gt 0) { Append-Log ((T "Mesure : {0}") -f (Get-ScpIdxJoinText $jn $jt $jm $jf)) }') -and
          $ia.IndexOf('if ($jn -gt 0) {') -gt $ia.IndexOf('if (-not $script:AlignLoop -or [int]$script:QualView.Pass -le 1) {') -and
@@ -336,7 +337,7 @@ Chk 'W5' ($iCum -gt $cr.IndexOf('$m = Get-TrackMetrics $t[$tn]; $n++') -and $iCu
 # 12.15 (lot 2b) : remise de la piste qui garde un autre trou juste apres ses metriques, avant le niveau et le cumul ;
 # Undo-ScpIdxJoinDrop appelee de 300 seulement (ni la mesure, 190, ni le controle de la copie, 170)
 $iMet = $cr.IndexOf('$m = Get-TrackMetrics $t[$tn]; $n++')
-$iUndo = $cr.IndexOf('if ([int]$m.JoinDrop -gt 0 -and [double]$m.Dr -gt 0) { if (Undo-ScpIdxJoinDrop $t[$tn]) { $m = Get-TrackMetrics $t[$tn] } }')
+$iUndo = $cr.IndexOf('if ([int]$m.JoinDrop -gt 0 -and [double]$m.Dr -gt 0) { if (Undo-ScpIdxJoinDrop $t[$tn]) { $m = Get-TrackMetrics $t[$tn]; $undone = $true } }')   # 12.15 rc2 (A4) : $undone
 $iLv = $cr.IndexOf('$lv = if ($m.Bad) { 2 }')
 $undoCalls = @()
 foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Sort-Object Name)) {

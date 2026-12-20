@@ -501,8 +501,8 @@ $script:ScpIdxClusterMax = 12
 # de l index ainsi ecarte ne bloque plus le recalage (risque faible, accepte). 12.15 : aussi pour l original d une
 # restauration (Complete-RestoreRead, 300), retire de la 12.14 faute de savoir si une copie porte ce trou : essai
 # materiel du 18/12/2026 (un original, 22 pistes ecrites par gw depuis son flux, dont 11 avec un intervalle de 24 a
-# 29 us au raccord, relues par le meme lecteur) : aucun intervalle de 20 us ou plus au raccord de la copie. Le controle
-# de la copie (170) ne l applique toujours pas : un trou au raccord d une copie reste un defaut. Effets sur l original,
+# 29 us au raccord, relues par le meme lecteur) : aucun intervalle de 20 us ou plus au raccord de la copie. 12.15 rc2
+# (A4) : le controle de la copie (170) tolere ce raccord recopie, voir ScpIdxJoinTolAlignNs. Effets sur l original,
 # sans jamais reduire sa garde : raccord ecarte seulement si la piste n a alors plus aucun trou (piste au seul raccord
 # saine au lieu de « a surveiller » ; original aux seuls raccords plus refuse) ; piste au raccord et a un autre trou,
 # meme dans un seul tour, jugee comme en 12.14 (Undo-ScpIdxJoinDrop, 190 : CritKeys, pistes ignorees au controle de la
@@ -531,6 +531,37 @@ $script:ContentSureMaxBits = 101600
 # ecarte
 $script:ContentCheckGapMinNs = 2000000
 $script:ContentOff = @{}
+# 12.15 rc2 (A3) : restauration en copie de flux, contenu de la copie compare a l original (Add-ContentCheck, 170), deux
+# comparaisons : (a) celle de l image (Compare-TrackContent, zone de l index ecartee), pistes a zones de l original exclues
+# (leur verdict de zone decide) ; (b) a travers l index (Compare-TrackSplice, 170 : ScpStats.SpliceDiff, 030), fenetre de
+# ContentSpliceWinNs de chaque cote de l index (3 ms de plus cote copie), calage sur ContentSpliceMinAnchors bloc(s)
+# unique(s) au moins. Rejeu de l etape 3 (19 paires de relectures, 1 533 pistes) : avec 8 blocs, 4 des 12 pistes glissees
+# d une copie n etaient plus comparables ; avec 1, 12 / 12 / 0 / 0 comme le prototype, aucun faux positif ; 3 et 6 ms
+# donnent les memes pistes
+$script:ContentSpliceWinNs = 6000000
+$script:ContentSpliceMinAnchors = 1
+# 12.15 rc2 (A4) : raccord du duplicateur recopie sur la copie d une restauration de flux (Get-ScpJoinRef, Get-ScpJoinTol,
+# Set-ScpTrackPost, 190 ; Invoke-WriteCheckAnalysis, 170) : plages du raccord de l original (Rep.JoinRef, Set-RestoreRepRules,
+# 300 ; jamais avec un index simule) deplacees du decalage du contenu de la copie AVANT l index (Get-SpliceJoinShiftNs,
+# 170 : SpliceDiff sur la fin du tour seule, calage sur ContentSpliceMinAnchors bloc(s) unique(s) au moins, mediane des
+# tours ; rejeu du 20/12/2026 sur F2-check-r0-0 : le decalage de (b), pris a travers l index, vaut celui du debut du tour
+# suivant, +4 a +12 us, alors que le raccord recopie, 0,2 ms avant l index, est decale de -24 a -72 us : 33 pistes
+# restaient faibles ; avec 8 blocs au moins, 9 pistes de plus n etaient pas calees, alors qu avec 1 bloc leur decalage
+# est unique dans chaque tour et voisin de celui des autres pistes) ; un
+# intervalle hors classe ou un trou de la copie n est pas compte si son debut ET sa fin sont dans la plage, a
+# ScpIdxJoinTolAlignNs pres (verification du 19/12/2026 : dans le repere du contenu, 757 intervalles toleres, tous a
+# 19,2 us au plus du raccord de l original). Gardes : ScpIdxClusterMax hors classe et un trou de ScpIdxJoinMaxNs au plus
+# par tour, grappe restante de la zone de l index a ScpIdxClusterNs au plus de l index (G6), contenu identique a
+# l original par (a) et (b) (sinon piste relue sans tolerance). Sans decalage mesure : aucune tolerance
+$script:ScpIdxJoinTolAlignNs = 20000
+# 12.15 rc2 (A2) : fin d ecriture placee dans un espace vide (bloc WRSP, etape 5 : reglage). Faux jusqu a l etape 5 :
+# toutes les pistes dont l index tombe dans des donnees (Get-FluxSplicePlan, 190) sont signalees (Complete-RestoreRead, 300)
+$script:FluxSpliceOn = $false
+# 12.15 rc2 (A3, cloture de l etape 4) : piste ecrite avec un point de fin d ecriture (bloc WRSP) : (a) ecarte l espace vide
+# du point, de son debut a la synchro qui le suit, et ContentSpliceWrspMarginNs de plus de chaque cote (Get-ContentSpliceWin,
+# 170) ; (b) decide seule de sa reecriture (Set-ContentVerdicts). Rejeu du 20/12/2026 (copie ecrite avec ces points, relue
+# par le meme lecteur) : 0,5 ms retire la difference de l espace vide d une piste que 0 et 0,25 ms laissaient
+$script:ContentSpliceWrspMarginNs = 500000
 # Garde par synchro (verification du 27/10/2026, Test-ScpZoneSync) : zone aussi jugee « avec donnees » si le tour 0
 # contient la double synchro MFM 0x4489 (classes ScpIdxSync : AmigaDOS, IBM et Atari MFM) qui commence a moins de
 # ScpIdxZoneNs apres l index, ou a moins de ScpIdxSyncBeforeNs avant la fin du tour 0 (secteur a cheval sur l index) : un
@@ -587,6 +618,11 @@ $script:ScpCzMaxShare = 0.5
 $script:ScpCzDiffSame = 0.01
 $script:ScpCzDiffCross = 0.015
 $script:ScpCzDispK = 1.5
+# Cloture de l etape 4 : copie relue par le lecteur qui a lu l original, zones reproduites : hors classe locaux de la copie
+# au plus ceux de l original + ScpCzOocTol par tour : non comptes au-dela de HealthErrOk (Set-RepZoneVerdicts, 170 ; rejeu
+# du 20/12/2026 : copie fidele d une piste a zones, 2,33 a 3 hors classe locaux par tour selon la relecture, reecrite a
+# chaque passe et restauration « a verifier »)
+$script:ScpCzOocTol = 1.0
 # 12.15 rc2 (B3c / D8-b) : cylindres d un original de restauration au-dela de la geometrie double densite standard
 # (80 cylindres, 0 a 79) : une piste sans signal a partir de RestoreStdCyls est « non formatee » au bilan (UnfKeys,
 # Complete-RestoreRead, 300), toujours critique pour la garde et le controle de la copie. Absent : aucune

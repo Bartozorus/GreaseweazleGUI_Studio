@@ -106,6 +106,8 @@ $Wt = Get-TestRoot $Wt
 #  TE19     12.14 : case « Asym. » d une piste protegee lisible (New-AlignRow -Prot) : valeur gardee, fond et couleur de
 #           texte par defaut de la liste, autres cases a leur niveau ; avec une asymetrie attendue ; piste jugee : couleur
 #           de toujours ; piste protegee illisible : inchangee ; vraie Invoke-AlignAnalysis (scenario de TE18) ;
+#  TE18c    etape 4 (reste 1 de l etape 2) : vraie Invoke-AlignAnalysis, memoire de TE18 avec une empreinte : SCP de la
+#           mesure lu une seule fois pour toute l analyse, oublie a la fin, resultat egal a TE18 ;
 #  TE20     12.14 : Get-TargetMeasureWarn : pistes protegees (Prot) et pistes a la precompensation adaptee a leur longueur
 #           (Mix) de la derniere ecriture pour le lecteur qui mesure, hors des pistes saines en erreur ; temoins (sans
 #           memoire, autre lecteur cible, autre nombre de pistes, autre famille) ; asymetrie eloignee inchangee ;
@@ -174,6 +176,9 @@ $Wt = Get-TestRoot $Wt
 #           aucune relecture ; « Arreter », code de gw non nul (commande suivante sautee), gw non lance : verdict de la
 #           premiere lecture et sa ligne ; (C4b) lignes de la stabilite non comptee de la mesure et du controle (vraie
 #           Invoke-WriteCheckAnalysis), piste en repli d ecart 9 jugee comme avant ;
+#  RR11     etape 4 (reste 3 de l etape 2) : gestionnaire reel du bouton « Arreter » (540, arbre syntaxique) pendant la
+#           relecture : vue Qualite en etat « resultat », verdict de la premiere lecture, ligne « interrompue » apres celle
+#           de l interruption, aucune autre commande gw ; temoin pendant la premiere lecture : resultat perime « stop » ;
 #  Q0 a Q7  equivalence avec la 12.10, avec -Before <racine d une copie de la source de la 12.10> (aucune dans le depot ;
 #           sans elle, une ligne « saute ») : les memes pistes factices passent par les fonctions des deux versions,
 #           chacune chargee dans sa portee. Q1 mesure, deux passes (lignes du tableau au signe pres, derniere mesure,
@@ -325,7 +330,8 @@ $fnR = @('Invoke-TargetRecalOffer', 'Get-TargetWriteMemoryFor', 'Complete-Target
          'Get-TargetWriteZoneCyls', 'Get-TargetWriteNoLearn', 'Get-TargetWriteKLearnWhy', 'Get-TargetWriteLearnHowText',   # 12.14 rc2 : fin de la memoire d une ecriture pour un lecteur cible (NA10)
          'Get-TargetWriteZoneDz', 'Get-TargetWriteOlder', 'Test-TargetWriteFpSame', 'Update-TargetWriteFp', 'Test-TargetWriteSameDisk',   # 12.15 rc2 (C5.1, C5.4) : memoire et empreinte
          'Get-ReadOffset', 'Get-ReadOffsetText', 'Get-TargetReadGain',   # 12.15 rc2 (C5.3) : decalage corrigible de la mesure (Invoke-AlignAnalysis)
-         'Get-ReadGainText')   # 12.15 rc2 (C5.8 n 59) : gain de lecture par tete (Res.GainText, en-tete de l export)
+         'Get-ReadGainText',   # 12.15 rc2 (C5.8 n 59) : gain de lecture par tete (Res.GainText, en-tete de l export)
+         'Start-TargetWriteScpCache', 'Stop-TargetWriteScpCache', 'Get-TargetWriteScpBytes', 'Get-ReadOffsetMem')   # etape 4 (restes de l etape 2) : SCP lu une fois par analyse (TE18c), decalage avec la memoire
 # 12.11 (relecture de la version finale) : colonnes des nombres a leur plus longue case (195), appelee par les vraies
 # Invoke-AlignAnalysis et Show-WriteCheckTable ; sans $script:AlColMin (largeurs de 530), sans effet (cas Y9)
 $fnW = @('Set-AlNumColumnWidths')
@@ -2654,6 +2660,16 @@ $te18['toutes protegees : aucune piste analysable, sans erreur'] = (-not $errA -
 $script:LastTargetWrites = $null; $script:AlignLoop = $false
 $te18Bad = @($te18.Keys | Where-Object { -not $te18[$_] })
 Chk 'TE18' ($te18Bad.Count -eq 0) "mesure par le lecteur cible d une ecriture IPF protegee : « $([string]$rP.HealthText) » ; ecarts : $(if ($te18Bad.Count) { $te18Bad -join ', ' } else { 'aucun' })$(if ($errA) { " ; erreur : $errA" })"
+# TE18c (etape 4, reste 1 de l etape 2) : vraie Invoke-AlignAnalysis, memoire de TE18 avec une empreinte : le SCP de la
+# mesure n est lu qu une fois pour toute l analyse (pistes protegees, pistes adaptees, memoire du decalage corrigible : trois
+# appels de Get-TargetWriteMemoryFor ; recalage bouchonne ici), puis oublie ; resultat egal a celui de TE18 (empreinte non
+# lisible dans ce fichier factice : regle d avant la 12.15, comme sans empreinte)
+$memF = New-PtMem; $memF.Fp = [string[]]@('f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8'); $memF.FpTn = 0; $memF.FpCell = 2000.0
+$script:TargetWriteScpCache = $null
+$rF = Invoke-PtMeasure $memF 'A>0' 0 $trP
+$cF = $script:TargetWriteScpCache
+$script:LastTargetWrites = $null
+Chk 'TE18c' ($cF -and [int]$cF.Reads -eq 1 -and -not $cF.On -and $null -eq $cF.Data -and [string]$cF.Path -ceq [string]$script:AlignTmp -and [string]$rF.HealthText -ceq [string]$rP.HealthText -and (@($rF.ProtKeys) -join ',') -ceq '0.1' -and [string]$rF.OffsetText -ceq [string]$rP.OffsetText) "lectures du fichier de la mesure pendant l analyse : $(if ($cF) { $cF.Reads }) (1), octets oublies a la fin ($(if ($cF) { -not $cF.On })) ; resultat egal a TE18 : « $([string]$rF.HealthText) »"
 
 # TE19 (12.14) : case « Asym. » d une piste protegee contre la copie. Ses intervalles sont voulus par la protection : la
 # case garde la valeur mesuree, sans la couleur d un niveau (fond et texte par defaut de la liste, ceux de la case
@@ -3728,6 +3744,50 @@ $script:FakeScp[@($r10.Scps)[0]][1] = New-RrFb 5
 $null = Invoke-WriteCheckAnalysis
 $a10 = ([int]$r10.State['0.1'].Level -eq 0 -and -not (@($r10.Weak) -contains '0.1') -and (@($script:RLog) -ccontains "Contrôle après écriture : stabilité non comptée dans l'état de 1 piste(s) dont les tours ne peuvent pas être alignés (écart de 5 flux au plus entre les tours) : 0.1.") -and -not (@($script:RLog) | Where-Object { $_ -like "Contrôle après écriture : stabilité de * jugée sur l'écart*" }))
 Chk 'RR10' $a10 "controle : 0.1 en repli (ecart 5) saine, non reecrite, une ligne ; niveau $([int]$r10.State['0.1'].Level)"
+# RR11 (etape 4, reste 3 de l etape 2) : bouton « Arreter » pendant la relecture des pistes en erreur : gestionnaire reel
+# (540, corps recopie par l arbre syntaxique comme logic-journal-precisions, JP6), vraies Get-AppBusy (110),
+# Get-WriteStopEraseText (170), Stop-AlignReread, Invoke-AlignAnalysis (190), Set-QualityResult et Set-QualityStale (195) ;
+# gw simule par une table (Kill et WaitForExit y echouent, comme le prevoient les try du gestionnaire). Relecture en cours :
+# vue Qualite en etat « resultat » (non perimee), verdict de la premiere lecture (3.1 critique), ligne « interrompue » apres
+# celle de l interruption, aucune autre commande gw. Temoin : « Arreter » pendant la premiere lecture (aucune relecture) :
+# resultat declare perime (« stop »), comme avant. En 12.15 rc1, le gestionnaire ne connait pas la relecture
+$a540 = Get-Ast (Join-Path $mods '540-ui-accueil-restauration-barre.ps1')
+$stp11 = @($a540.EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$btnStop.Add_Click({') })
+if ($stp11.Count -ne 1) { throw "gestionnaire du bouton Arreter : $($stp11.Count)" }
+$sb11 = @($stp11[0].FindAll({ param($x) $x -is [System.Management.Automation.Language.ScriptBlockExpressionAst] }, $true))[0]
+$p11 = @("function Invoke-RrStopClick " + $sb11.Extent.Text)
+foreach ($pm in @(@('110-fn-coeur-gw.ps1', @('Get-AppBusy')), @('170-fn-controle-ecriture.ps1', @('Get-WriteStopEraseText')), @('195-fn-qualite-affichage.ps1', @('Set-QualityResult', 'Set-QualityStale')))) {
+    foreach ($fd in @((Get-Ast (Join-Path $mods $pm[0])).FindAll({ param($x) $x -is $tFn }, $false))) { if (@($pm[1]) -contains $fd.Name) { $p11 += $fd.Extent.Text } }
+}
+if ($p11.Count -ne 5) { throw "fonctions de RR11 : $($p11.Count - 1) sur 4" }
+$g11 = Join-Path $here 'gen-arret-relecture.ps1'
+[System.IO.File]::WriteAllText($g11, (($p11 -join "`r`n`r`n") + "`r`n"), $utf8Bom); . $g11
+function Update-QualityView { }
+function Read-GwOutput([bool]$final) { $script:Calls.Add('Read-GwOutput') }
+function Stop-WriteWarmup { }
+function Stop-Restore([string]$why) { $script:Calls.Add('Stop-Restore') }
+function Stop-PrecompCalib { }
+function Stop-Progress([int]$c) { }
+function Set-Busy([bool]$b) { }
+function Invoke-RrStop11([bool]$reread) {
+    Start-RrMeasure $tR
+    if (-not $reread) { $script:AlignReread = $null; $script:Chain.Clear() }
+    $script:GwProc = @{ HasExited = $false }; $script:Detect = $null; $script:GwPortRetry = $null; $script:OpOverride = $null; $script:Restore = $null
+    $script:EraseLog = $null; $script:TargetWritePending = $null; $script:Cal = $null; $script:WriteWarm = $null
+    $script:WriteQueue = New-Object 'System.Collections.Generic.Queue[string[]]'
+    $script:RLog.Clear(); $script:RrGw.Clear()
+    Invoke-RrStopClick
+    return @{ View = $script:QualView; Log = [string[]]@($script:RLog) }
+}
+$kStop11 = "*** Interrompu par l'utilisateur ***"
+$kInt11 = 'Mesure : nouvelle lecture des pistes en erreur interrompue ; verdict de la première lecture.'
+$s11 = Invoke-RrStop11 $true
+$v11 = $s11.View; $i11s = [array]::IndexOf($s11.Log, $kStop11); $i11i = [array]::IndexOf($s11.Log, $kInt11)
+$a11 = ([string]$v11.State -ceq 'result' -and $v11.Res -and [int]$v11.Res.Health -eq 2 -and (@($v11.Res.CritKeys) -join ' ') -ceq '3.1' -and @($v11.Res.RereadKeys).Count -eq 0 -and
+        $i11s -ge 0 -and $i11i -gt $i11s -and $null -eq $script:AlignReread -and $script:Chain.Count -eq 0 -and $script:RrGw.Count -eq 0)
+$t11 = Invoke-RrStop11 $false
+$b11 = ([string]$t11.View.State -cne 'result' -and [string]$t11.View.Reason -ceq 'stop' -and $null -eq $t11.View.Res -and [array]::IndexOf($t11.Log, $kInt11) -lt 0 -and [array]::IndexOf($t11.Log, $kStop11) -ge 0)
+Chk 'RR11' ($a11 -and $b11) "relecture en cours : vue « $($v11.State) », etat $(if ($v11.Res) { $v11.Res.Health }) ($(if ($v11.Res) { @($v11.Res.CritKeys) -join ' ' })), ligne « interrompue » en $i11i apres l interruption ($i11s) ($a11) ; premiere lecture : vue « $($t11.View.State) », raison « $($t11.View.Reason) » ($b11)"
 $script:StabFallbackOk = $null; $script:AlignRereadMax = $null; $script:GwProc = $null; $script:Rep = $null
 
 $lvAl.Dispose(); $tip.Dispose(); $bold.Dispose()

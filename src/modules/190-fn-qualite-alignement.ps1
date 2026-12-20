@@ -1,7 +1,7 @@
 ﻿# ============================== FONCTIONS : QUALITE ET ALIGNEMENT ==============
 
 # ============================== ALIGNEMENT : LOGIQUE ===========================
-function Read-ScpFile([string]$path, [int]$cellsPerRev = 0, [switch]$Finger, [switch]$NoIndexZone, [switch]$IdxJoin) {
+function Read-ScpFile([string]$path, [int]$cellsPerRev = 0, [switch]$Finger, [switch]$NoIndexZone, [switch]$IdxJoin, [hashtable]$JoinRef = $null) {
     # cellsPerRev > 0 : motif de test connu (calibration) ; la cellule vaut alors duree du tour / nombre de cellules,
     # au lieu de la mediane des intervalles de deux cellules, qui derive quand le decalage residuel est grand.
     # 12.8.2 (S10 a S12) : hors calibration, post-traitement de chaque piste (Set-ScpTrackPost) : premier intervalle de
@@ -18,6 +18,9 @@ function Read-ScpFile([string]$path, [int]$cellsPerRev = 0, [switch]$Finger, [sw
     # restauration comprise), ni la detection du format (185), ni l image a ecrire (140), ni la calibration
     # (cellsPerRev > 0 : aucun post-traitement).
     # Sans -IdxJoin : comme avant.
+    # 12.15 rc2 (A4) : -JoinRef (controle de la copie d une restauration de flux, Invoke-WriteCheckAnalysis, 170) : numero
+    # de piste -> @{ Ranges (plages du raccord de l original, Get-ScpJoinRef) ; ShiftNs (decalage du contenu de la copie,
+    # Compare-TrackSplice, 170) } : raccord recopie tolere (Get-ScpJoinTol) ; piste absente : comme sans le parametre
     $d = [System.IO.File]::ReadAllBytes($path)
     if ([System.Text.Encoding]::ASCII.GetString($d, 0, 3) -ne 'SCP') { throw (T 'Fichier SCP invalide') }
     $revs = $d[5]
@@ -31,7 +34,8 @@ function Read-ScpFile([string]$path, [int]$cellsPerRev = 0, [switch]$Finger, [sw
     # 5 us est fausse et les classes aussi). Le post-traitement de chaque piste reste ici, piste apres piste
     foreach ($tk in [ScpStats]::AnalyzeFile($d, $cellsPerRev, [bool]$Finger)) {
         $list = @(foreach ($rv in $tk.Revs) { $rv })   # tableau d objets, comme la liste construite tour par tour jusqu a la 12.11
-        if ($cellsPerRev -le 0 -and $list.Count -gt 0) { Set-ScpTrackPost $tk.Flux $list $zone ([bool]$IdxJoin) }
+        $jr = $null; if ($null -ne $JoinRef -and $JoinRef.ContainsKey([int]$tk.Tn)) { $jr = $JoinRef[[int]$tk.Tn] }
+        if ($cellsPerRev -le 0 -and $list.Count -gt 0) { Set-ScpTrackPost $tk.Flux $list $zone ([bool]$IdxJoin) $jr }
         $tracks[[int]$tk.Tn] = $list
     }
     if ($script:ScpPostFail.N -gt 0) {
@@ -56,6 +60,37 @@ function Read-ScpTrackFlux([string]$path, [int]$tn, [byte[]]$data = $null) {
         $fl.Add([ScpStats]::Decode($d, [int]($o + $doff), [int]$ln, $res))
     }
     return ,$fl
+}
+
+function Get-FluxSplicePlan([string]$path, [byte[]]$data = $null) {
+    # 12.15 rc2 (A2) : point de fin d ecriture de chaque piste d un flux SCP (ScpSplice.Plan, 030 : 3 premiers tours), pour
+    # la restauration en copie de flux (Complete-RestoreRead, 300 ; ecriture du bloc WRSP : etape 5). $data : octets du
+    # fichier deja lus par l appelant (sinon lus ici). Resultat garde pour le meme fichier (chemin, taille, date). Rend
+    # $null si le fichier est illisible, sinon @{ Tracks ('c.h' -> SplicePlan) ; Points (pistes avec un point, valeur WRSP
+    # > 0) ; Data (pistes dont l index tombe dans des donnees : etats DONNEES*, VIDE_NON_PROUVE, SANS_SYNCHRO_RICHE) ; Risk
+    # (pistes de Data sans point) }. UN_TOUR et NON_INDEXE : ni Data ni Risk (pas d ecriture d un flux a un tour ; sans
+    # index, gw n ecrit pas de bloc WRSP)
+    $fi = $null
+    try { $fi = Get-Item -LiteralPath $path -ErrorAction Stop } catch { return $null }
+    $key = "$($fi.FullName)|$($fi.Length)|$($fi.LastWriteTimeUtc.Ticks)"
+    if ($script:FluxSplicePlanCache -and [string]$script:FluxSplicePlanCache.Key -ceq $key) { return $script:FluxSplicePlanCache.Res }
+    $all = $null
+    try {
+        if ($null -eq $data) { $data = [System.IO.File]::ReadAllBytes($fi.FullName) }
+        $all = @([ScpSplice]::Plan($data))
+    } catch { return $null }
+    $res = @{ Tracks = @{}; Points = @(); Data = @(); Risk = @() }
+    foreach ($p in $all) {
+        if ($null -eq $p) { continue }
+        $k = "$([math]::Floor([int]$p.Tn / 2)).$([int]$p.Tn % 2)"
+        $res.Tracks[$k] = $p
+        $st = [string]$p.State
+        $inData = ($st.StartsWith('DONNEES') -or $st -ceq 'VIDE_NON_PROUVE' -or $st -ceq 'SANS_SYNCHRO_RICHE')
+        if ([int64]$p.Splice -gt 0) { $res.Points += $k }
+        if ($inData) { $res.Data += $k; if ([int64]$p.Splice -le 0) { $res.Risk += $k } }
+    }
+    $script:FluxSplicePlanCache = @{ Key = $key; Res = $res }
+    return $res
 }
 
 # --- 12.15 rc2 (B1) : zones de cellule decalee d une piste protegee -----------------------------------------------------
@@ -322,7 +357,7 @@ function Get-ScpEdgeClasses($f, [double]$cell, [int]$k) {
     return @($s.Substring(0, $k), $s.Substring($k), ($n - $k), $false)
 }
 
-function Get-ScpZoneOoc($f, [string]$hs, [string]$ts, [int]$to, [int]$first) {
+function Get-ScpZoneOoc($f, [string]$hs, [string]$ts, [int]$to, [int]$first, $skip = $null) {
     # S11 : intervalles hors classe (pas les trous) qui commencent a moins de ScpIdxZoneNs de l index (debut du tour, a
     # partir de l intervalle $first) ou qui finissent a moins de ScpIdxZoneNs de l index suivant (fin du tour : apres
     # T - ScpIdxZoneNs). $hs : classes du debut du tour, $ts : de la fin, dont le premier intervalle a l indice $to.
@@ -335,11 +370,14 @@ function Get-ScpZoneOoc($f, [string]$hs, [string]$ts, [int]$to, [int]$first) {
     # ecartes, distance a l index du bout le plus lointain d une grappe ecartee, en ns). Seuls les intervalles hors classe
     # sont visites, et pas au-dela d une grappe impossible ni de ScpIdxZoneNs + ScpIdxClusterNs ; durees cumulees entre
     # deux d entre eux en code natif.
+    # 12.15 rc2 (A4) : $skip (HashSet[int], Get-ScpJoinTol) : hors classe deja toleres au raccord recopie de l original,
+    # ignores ici (ni grappe, ni prolongation, ni second bout) ; sans lui : comme avant
     $zn = $script:ScpIdxZoneNs; $cn = $script:ScpIdxClusterNs; $cm = [int]$script:ScpIdxClusterMax; $n = $f.Length
     $z = 0; $far = 0
     # Debut du tour : $cum = debut de l intervalle $p ; grappe de $t0 (debut du premier) a $t1 (fin du dernier)
     $p = $hs.IndexOf([char]'x', $first); $last = 0; $cum = 0; $c = 0; $t0 = -1; $t1 = 0; $ok = $true
     while ($p -ge 0) {
+        if ($null -ne $skip -and $skip.Contains($p)) { $p = $hs.IndexOf([char]'x', $p + 1); continue }
         if ($p -gt $last) { $cum += [System.Linq.Enumerable]::Sum([System.ArraySegment[int]]::new($f, $last, $p - $last)) }
         $last = $p
         if ($cum -ge $zn) {
@@ -356,6 +394,7 @@ function Get-ScpZoneOoc($f, [string]$hs, [string]$ts, [int]$to, [int]$first) {
     $q = $ts.LastIndexOf([char]'x'); $hi = $n; $tail = 0; $c = 0; $u0 = -1; $u1 = 0; $ok = $true
     while ($q -ge 0) {
         $a = $to + $q
+        if ($null -ne $skip -and $skip.Contains($a)) { if ($q -eq 0) { break }; $q = $ts.LastIndexOf([char]'x', $q - 1); continue }
         if ($hi - $a - 1 -gt 0) { $tail += [System.Linq.Enumerable]::Sum([System.ArraySegment[int]]::new($f, $a + 1, $hi - $a - 1)) }
         $hi = $a + 1
         if ($tail -ge $zn) {
@@ -408,6 +447,103 @@ function Get-ScpIdxLongs($f, [string]$hs, [string]$ts, [int]$to, [int]$minNs) {
         $q = $ts.LastIndexOfAny($ch, $q - 1)
     }
     return ,$out
+}
+
+function Get-ScpZoneAnoms($f, [string]$hs, [string]$ts, [int]$to, [int]$first) {
+    # 12.15 rc2 (A4) : intervalles hors classe ET trous (classe 'x') de la zone de l index d un tour. $hs, $ts, $to : classes
+    # des bouts du tour (Get-ScpEdgeClasses). Hors classe d indice < $first ignores (S10 : premier intervalle du tour 0) ;
+    # un trou y reste. Rend une liste de @(distance signee a l index en ns : + debut de l intervalle apres l index, - fin
+    # de l intervalle avant l index suivant ; longueur en ns ; indice dans le tour ; bout : 1 debut du tour, -1 fin), comme
+    # Get-ScpIdxLongs
+    $zn = [double]$script:ScpIdxZoneNs; $n = $f.Length
+    $out = New-Object System.Collections.Generic.List[object]
+    $p = $hs.IndexOf([char]'x'); $last = 0; $cum = 0.0; $hiHead = -1
+    while ($p -ge 0) {
+        if ($p -gt $last) { $cum += [double][System.Linq.Enumerable]::Sum([System.ArraySegment[int]]::new($f, $last, $p - $last)) }
+        $last = $p
+        if ($cum -ge $zn) { break }
+        if ($p -ge $first -or $f[$p] -ge 20000) { $out.Add(@($cum, [double]$f[$p], $p, 1)) }
+        $hiHead = $p
+        $p = if ($p + 1 -lt $hs.Length) { $hs.IndexOf([char]'x', $p + 1) } else { -1 }
+    }
+    $q = $ts.LastIndexOf([char]'x'); $hi = $n; $tail = 0.0
+    while ($q -ge 0) {
+        $a = $to + $q
+        if ($a -le $hiHead) { break }   # tour entier ou tres court : intervalle deja vu au debut du tour
+        if ($hi - $a - 1 -gt 0) { $tail += [double][System.Linq.Enumerable]::Sum([System.ArraySegment[int]]::new($f, $a + 1, $hi - $a - 1)) }
+        $hi = $a + 1
+        if ($tail -ge $zn) { break }
+        $out.Add(@((- $tail), [double]$f[$a], $a, -1))
+        $tail += $f[$a]; $hi = $a
+        if ($q -eq 0) { break }
+        $q = $ts.LastIndexOf([char]'x', $q - 1)
+    }
+    return ,$out
+}
+
+function Get-ScpAnomSpan($x) {
+    # 12.15 rc2 (A4) : debut et fin, en ns signees par rapport a l index, d un intervalle de Get-ScpZoneAnoms : debut du
+    # tour [position, position + longueur], fin du tour [position - longueur, position]
+    $p = [double]$x[0]; $len = [double]$x[1]
+    if ([int]$x[3] -lt 0) { return @(($p - $len), $p) }
+    return @($p, ($p + $len))
+}
+
+function Get-ScpJoinRef($fl, $edges) {
+    # 12.15 rc2 (A4) : plages du raccord de l ORIGINAL d une restauration (Read-ScpFile -IdxJoin), piste par piste.
+    # Intervalles 'x' de la zone de l index de tous les tours (Get-ScpZoneAnoms), tries par position signee, groupes quand
+    # deux voisins sont a ScpIdxClusterNs au plus. Groupe retenu : present dans deux tours au moins et dans la moitie des
+    # tours au moins, positions etalees sur ScpIdxClusterNs + ScpIdxJoinMaxNs au plus. Rend un tableau de @(debut, fin) en
+    # ns : du debut du premier intervalle du groupe a la fin du dernier (Get-ScpAnomSpan)
+    $nr = $fl.Count; $pts = New-Object System.Collections.Generic.List[object]
+    for ($r = 0; $r -lt $nr; $r++) {
+        $e = $edges[$r]
+        foreach ($x in (Get-ScpZoneAnoms $fl[$r] ([string]$e[0]) ([string]$e[1]) ([int]$e[2]) $(if ($r -eq 0) { 1 } else { 0 }))) {
+            $sp = Get-ScpAnomSpan $x
+            $pts.Add(@([double]$x[0], $r, [double]$sp[0], [double]$sp[1]))
+        }
+    }
+    $out = @()
+    if ($pts.Count -eq 0 -or $nr -lt 2) { return ,$out }
+    $s = @($pts | Sort-Object { [double]$_[0] })
+    $cn = [double]$script:ScpIdxClusterNs; $span = $cn + [double]$script:ScpIdxJoinMaxNs
+    $g0 = 0
+    for ($i = 1; $i -le $s.Count; $i++) {
+        if ($i -lt $s.Count -and [double]$s[$i][0] - [double]$s[$i - 1][0] -le $cn) { continue }
+        $lo = [double]$s[$g0][0]; $hi = [double]$s[$i - 1][0]
+        $rv = @{}; $a = [double]::MaxValue; $b = [double]::MinValue
+        for ($j = $g0; $j -lt $i; $j++) {
+            $rv[[int]$s[$j][1]] = $true
+            if ([double]$s[$j][2] -lt $a) { $a = [double]$s[$j][2] }
+            if ([double]$s[$j][3] -gt $b) { $b = [double]$s[$j][3] }
+        }
+        if ($rv.Count -ge 2 -and 2 * $rv.Count -ge $nr -and $hi - $lo -le $span) { $out += ,@($a, $b) }
+        $g0 = $i
+    }
+    return ,$out
+}
+
+function Get-ScpJoinTol($f, $e, [int]$first, $jref) {
+    # 12.15 rc2 (A4) : tour relu d une COPIE de restauration de flux. $jref : @{ Ranges (Get-ScpJoinRef) ; ShiftNs
+    # (decalage du contenu de la copie sur l original, en ns : position sur la copie = position sur l original +
+    # ShiftNs) }. Intervalles 'x' de la zone de l index dont le debut ET la fin, ramenes dans le repere de l original, sont
+    # dans une plage a ScpIdxJoinTolAlignNs pres. Gardes : ScpIdxClusterMax hors classe au plus, un trou au plus, d au plus
+    # ScpIdxJoinMaxNs ; sinon rien n est tolere dans ce tour (Ok faux). Sans ShiftNs : $null (aucune tolerance). Rend $null
+    # sans intervalle a la position du raccord, sinon @{ Ok ; Idx (indices des hors classe toleres) ; Ooc ; Dr }
+    if ($null -eq $jref -or $null -eq $jref.ShiftNs -or $null -eq $jref.Ranges) { return $null }
+    $tol = [double]$script:ScpIdxJoinTolAlignNs; $dz = [double]$jref.ShiftNs
+    $an = Get-ScpZoneAnoms $f ([string]$e[0]) ([string]$e[1]) ([int]$e[2]) $first
+    $idx = New-Object 'System.Collections.Generic.HashSet[int]'; $no = 0; $nd = 0; $dm = 0.0
+    foreach ($x in $an) {
+        $sp = Get-ScpAnomSpan $x
+        $s0 = [double]$sp[0] - $dz; $s1 = [double]$sp[1] - $dz; $in = $false
+        foreach ($g in @($jref.Ranges)) { if ($s0 -ge [double]$g[0] - $tol -and $s1 -le [double]$g[1] + $tol) { $in = $true; break } }
+        if (-not $in) { continue }
+        if ([double]$x[1] -ge 20000) { $nd++; if ([double]$x[1] -gt $dm) { $dm = [double]$x[1] } } else { $no++; [void]$idx.Add([int]$x[2]) }
+    }
+    if ($no + $nd -eq 0) { return $null }
+    if ($no -gt [int]$script:ScpIdxClusterMax -or $nd -gt 1 -or $dm -gt [double]$script:ScpIdxJoinMaxNs) { return @{ Ok = $false; Idx = $null; Ooc = $no; Dr = $nd } }
+    return @{ Ok = $true; Idx = $idx; Ooc = $no; Dr = $nd }
 }
 
 function Get-ScpIdxJoinDrop($fl, $edges) {
@@ -711,7 +847,7 @@ function Get-ScpStructOoc($fl, $list, [int]$skip, [int]$cap = -1, $edges = $null
     return $out
 }
 
-function Set-ScpTrackPost($fl, $list, [bool]$zone, [bool]$join = $false) {
+function Set-ScpTrackPost($fl, $list, [bool]$zone, [bool]$join = $false, $jref = $null) {
     # Post-traitement d une piste lue par Read-ScpFile hors calibration. $fl : flux de chaque tour ; $list : ScpRev de
     # chaque tour (Analyze) ; $zone : index reel, cale par gw (S11 permise). Pistes illisibles (jitter non mesure) : rien.
     #  S10 : le premier intervalle du tour 0, tronque par gw (flux.py, cue_at_index), n est pas compte hors classe ; un
@@ -739,11 +875,19 @@ function Set-ScpTrackPost($fl, $list, [bool]$zone, [bool]$join = $false) {
     # 12.14 : avec $join seulement, Post porte aussi JoinDrop (trous du raccord ecartes, tous tours), JoinMaxNs (plus long,
     # en ns) et JoinFarNs (distance a l index du plus lointain, en ns) ; sans $join, Post est celui d avant. 12.15 : des
     # qu un trou est ecarte, aussi JoinDrRaw (trous bruts de chaque tour, avant le retrait : Undo-ScpIdxJoinDrop).
+    # 12.15 rc2 (A4) : avec $join, Post.JoinRef (plages du raccord, Get-ScpJoinRef) des que S11 s applique. $jref (copie
+    # d une restauration de flux, Read-ScpFile -JoinRef) : par tour, intervalles 'x' au raccord de l original, cale sur le
+    # contenu (Get-ScpJoinTol), non comptes : hors classe retires de OutOfClass et ignores par S11, trou retire de
+    # Dropouts ; garde G6 : la grappe que S11 ecarte en plus dans ce tour doit etre a ScpIdxClusterNs au plus de l index,
+    # sinon elle est comptee ; Post.JoinTol (toleres, tous tours), JoinTolRevs (tours concernes), JoinTolNo (tours
+    # refuses). Sans $jref : comme avant
     $nr = $list.Count
     if ($nr -eq 0 -or $fl.Count -ne $nr -or $fl[0].Length -eq 0) { return }
     foreach ($x in $list) { if ([double]::IsNaN([double]$x.Jitter)) { return } }
     $post = @{ ZoneOoc = 0; ZoneFarNs = 0; First = ''; StabAl = -1; Tried = $false; Zone = $false; ZoneData = $false; PA = $null; PB = $null; StructOoc = 0; StructOver = 0 }
     if ($join) { $post.JoinDrop = 0; $post.JoinMaxNs = 0; $post.JoinFarNs = 0 }
+    $useRef = ($null -ne $jref)
+    if ($useRef) { $post.JoinTol = 0; $post.JoinTolRevs = 0; $post.JoinTolNo = 0 }
     $dOoc = [int[]]::new($nr)
     $dDr = [int[]]::new($nr)   # 12.14 : trous du raccord ecartes, par tour
     try {
@@ -766,9 +910,18 @@ function Set-ScpTrackPost($fl, $list, [bool]$zone, [bool]$join = $false) {
                 if (Test-ScpZoneData $fl[0] $hs0 $ts0 $to0 $c0) { $post.ZoneData = $true }
                 else {
                     $post.Zone = $true
+                    if ($join) { $post.JoinRef = Get-ScpJoinRef $fl $edges }   # tableau de plages : jamais @( ) autour
                     for ($r = 0; $r -lt $nr; $r++) {
-                        $e = $edges[$r]
-                        $z = Get-ScpZoneOoc $fl[$r] ([string]$e[0]) ([string]$e[1]) ([int]$e[2]) $(if ($r -eq 0) { 1 } else { 0 })
+                        $e = $edges[$r]; $fst = $(if ($r -eq 0) { 1 } else { 0 }); $sk = $null
+                        if ($useRef) {
+                            $jt = Get-ScpJoinTol $fl[$r] $e $fst $jref
+                            if ($jt) {
+                                if ($jt.Ok) { $sk = $jt.Idx; $dOoc[$r] += [int]$jt.Ooc; $dDr[$r] += [int]$jt.Dr; $post.JoinTol += [int]$jt.Ooc + [int]$jt.Dr; $post.JoinTolRevs++ }
+                                else { $post.JoinTolNo++ }
+                            }
+                        }
+                        $z = Get-ScpZoneOoc $fl[$r] ([string]$e[0]) ([string]$e[1]) ([int]$e[2]) $fst $sk
+                        if ($null -ne $sk -and [int]$z[1] -gt [int]$script:ScpIdxClusterNs) { $z = @(0, 0) }   # garde G6
                         $dOoc[$r] += [int]$z[0]; $post.ZoneOoc += [int]$z[0]
                         if ([int]$z[1] -gt $post.ZoneFarNs) { $post.ZoneFarNs = [int]$z[1] }
                     }
@@ -779,7 +932,7 @@ function Set-ScpTrackPost($fl, $list, [bool]$zone, [bool]$join = $false) {
                         foreach ($x in $list) { if ([int]$x.Dropouts -gt 0) { $anyDr = $true; break } }
                         if ($anyDr) {
                             $jd = Get-ScpIdxJoinDrop $fl $edges
-                            for ($r = 0; $r -lt $nr; $r++) { $dDr[$r] = [int]$jd[0][$r]; $post.JoinDrop += $dDr[$r] }
+                            for ($r = 0; $r -lt $nr; $r++) { $dDr[$r] += [int]$jd[0][$r]; $post.JoinDrop += [int]$jd[0][$r] }
                             $post.JoinMaxNs = [int]$jd[1]; $post.JoinFarNs = [int]$jd[2]
                         }
                     }
@@ -2024,13 +2177,17 @@ function Invoke-AlignAnalysis {
     # (Get-TargetWriteProt, 172) : ni etat du support, ni zone instable, ni pire piste ; etat « NON JUGÉE »
     # (New-AlignRow -Prot) ; le score moyen les garde, comme le controle d une ecriture (Show-WriteCheckTable, 170)
     # 12.15 rc2 (D8-l) : SCP de la mesure : memoire de la disquette reconnue par son empreinte (Get-TargetWriteMemoryFor)
+    # Etape 4 (reste de l etape 2) : ce fichier lu une fois au plus pour toute l analyse (Start-TargetWriteScpCache, 172 :
+    # pistes protegees, pistes a precompensation adaptee, avis du lecteur cible, decalage corrigible, recalage), oublie a
+    # sa fin (Stop-TargetWriteScpCache)
+    Start-TargetWriteScpCache ([string]$script:AlignTmp)
     $ipfM = $null; try { $ipfM = Get-TargetWriteProt $drvM $amk ([string]$script:AlignTmp) } catch { $ipfM = $null }
     # 12.15 rc2 (D5) : mesure unique : pistes en erreur relues une fois avant le verdict. Premiere analyse : relecture
     # lancee, analyse reportee (Start-AlignReread) ; seconde : relecture completee sur $amk (Complete-AlignReread), avant
     # tout jugement (etat, pire piste, lecteur cible, recalage)
     $rrOut = $null
     if ($script:AlignReread) { $rrRun = $script:AlignReread; $script:AlignReread = $null; $rrOut = Complete-AlignReread $rrRun $amk }
-    elseif (Start-AlignReread $amk $(if ($ipfM) { $ipfM.Prot } else { $null })) { return }
+    elseif (Start-AlignReread $amk $(if ($ipfM) { $ipfM.Prot } else { $null })) { Stop-TargetWriteScpCache; return }
     $protL = @()
     $tj = $null
     if ($chkAlTarget -and $chkAlTarget.Checked -and -not ($chkAlGuide -and $chkAlGuide.Checked)) { $tj = Get-TargetMeasurePlan $drvM $amk }
@@ -2127,7 +2284,9 @@ function Invoke-AlignAnalysis {
             $ofSkip = @{}
             if ($ipfM -and $ipfM.Prot) { foreach ($q in @($ipfM.Prot.Keys)) { $ofSkip[[string]$q] = $true } }
             try { $ofMx = Get-TargetWriteMix $drvM $amk ([string]$script:AlignTmp); foreach ($q in @($ofMx.Keys)) { $ofSkip[[string]$q] = $true } } catch { }
-            $ofR = Get-ReadOffset $amk $drvM $ofSkip
+            # Etape 4 (reste de l etape 2) : mesure rapprochee de l ecriture de la disquette reconnue (Get-ReadOffsetMem,
+            # 172) : pistes des zones de cette ecriture comptees comme pour le recalage ; sans elle, comme avant
+            $ofR = Get-ReadOffset $amk $drvM $ofSkip (Get-ReadOffsetMem $drvM ([string]$script:AlignTmp) $amk)
             $res.OffsetText = Get-ReadOffsetText $ofR
             # cloture de l etape 2 (C5.8 n 59) : gain par tete, en-tete de l export ; une erreur ici laisse le decalage
             try { $res.GainText = Get-ReadGainText $ofR } catch { $res.GainText = '' }
@@ -2268,6 +2427,7 @@ function Invoke-AlignAnalysis {
     # 12.11 rc8 (R17) : relecture par le lecteur cible d une ecriture gardee en memoire pour lui : recalage de la courbe
     # croisee propose (confirmation) ou refus dit au journal (Invoke-TargetRecalOffer, 172) ; rien pour une autre mesure
     [void](Invoke-TargetRecalOffer $res $amk ([string]$script:AlignTmp))   # 12.15 rc2 (C5.4, D8-l) : disquette reconnue
+    Stop-TargetWriteScpCache                              # etape 4 (reste de l etape 2) : octets de la mesure oublies
 
     if ($script:AlignLoop) { $script:AlignNextAt = (Get-Date).AddSeconds([int]$numAlPause.Value) }
 }

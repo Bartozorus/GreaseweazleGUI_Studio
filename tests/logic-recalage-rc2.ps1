@@ -28,6 +28,15 @@ $Wt = Get-TestRoot $Wt
 #  C51f (cloture de l etape 2) correction de tete entiere (zone Head) jamais retiree : ni ses cylindres ni ceux d une zone
 #      locale qu elle recouvre dans ZoneDz (exclus comme en 12.15 rc1) ; zone locale de l autre tete comptee.
 #  C53c (cloture de l etape 2, C5.8 n 59) gain de lecture par tete (Get-ReadGainText) : mesure, valeur par defaut, anglais.
+#  C53d (etape 4, reste 2 de l etape 2) mesure rapprochee de l ecriture de la disquette reconnue (Get-ReadOffset avec la
+#      memoire) : pistes des zones corrigees comptees, correction retiree, et zones sans correction connue (en attente,
+#      tete entiere) ecartees, comme le recalage : decalage affiche = ecart median du recalage (Get-TargetRecalReadback),
+#      zones comprises ; sans memoire : pistes des zones brutes, comme avant ; phrase de l infobulle (francais, anglais).
+#  C54h (etape 4, reste 1 de l etape 2) SCP de la mesure lu une fois par analyse (Start-TargetWriteScpCache,
+#      Get-TargetWriteScpBytes, Stop-TargetWriteScpCache) : six appels (memoire, pistes protegees, pistes adaptees,
+#      memoire du decalage, recalage) : memes resultats que sans lecture gardee, une seule lecture ; autre fichier : lu a
+#      part ; fichier change pendant l analyse : relu ; apres la fin : lecture directe. C54i Get-ReadOffsetMem : memoire
+#      de la disquette reconnue seulement.
 #  C54g (cloture de l etape 2) configuration ecrite par les vraies fonctions d export de la rc2 (fichier
 #      config-rc2-export.json du dossier de travail, relu hors depot par les fonctions de la 12.14), relue par la rc2.
 #  C56 union des pistes ecartees aux deux echelles dans Test-ContentMeasurable : texte de la fonction, puis (cloture de
@@ -372,6 +381,27 @@ Chk 'C53c' ($gt -ceq $expG -and $gtA -ceq $expA -and $gtE -ceq $expE -and $gtX -
 $t1 = Get-ReadOffsetText $of1
 $script:Lang = 'en'; $t1e = Get-ReadOffsetText $of1; $tee = Get-ReadOffsetText $of; $script:Lang = 'fr'
 Chk 'C53b' ([int]$of2.H[0].N -eq 40 -and (Near ([double]$of2.H[0].Med) 6.0) -and -not (Near ([double]$of2n.H[0].Med) 6.0) -and [int]$of1.H[1].N -eq 0 -and $t1.EndsWith('ns, tête 1 non mesuré (signe + : précompensation trop forte).') -and $t1e.EndsWith('ns, head 1 not measured (+ sign: precompensation too strong).') -and $tee -ceq 'Correctable offset: head 0 +6.0 ns, head 1 -4.0 ns (+ sign: precompensation too strong).' -and (Get-ReadOffsetText (Get-ReadOffset @{} 'BETA')) -ceq '') "pistes ecartees hors du calcul ($($of2.H[0].N) pistes) ; tete 1 non lue : « $t1 » ; anglais : « $tee »"
+# C53d (etape 4, reste 2 de l etape 2) : memoire de C51 ($mem : recalage O = 3 sur la tete 0, zone gardee 20-34 corrigee de
+# -6 puis -3 ns, zone en attente 50-54 ; relecture $rb : ecart vrai -8, donc ecart relu hors zone 3 - (-8) = 11 ns sur la
+# tete 0, 1 ns sur la tete 1). Attendus ecrits d apres la regle : 80 - 5 = 75 pistes comptees dont 15 de zone, mediane 11 ;
+# memoire de la tete entiere ($memH, C51f) : aucune piste de la tete 0
+$ofZ = Get-ReadOffset $rb 'BETA' $null $mem
+$evZ = Get-TargetRecalReadback $mem $rb 0 $AT 'BETA' 'BETA'
+$ofZ0 = Get-ReadOffset $rb 'BETA'
+$rbH = New-FkRead @{ 0 = 11.0; 1 = 1.0 } $GB
+$ofH = Get-ReadOffset $rbH 'BETA' $null $memH
+$evH2 = Get-TargetRecalReadback $memH $rbH 0 $AT 'BETA' 'BETA'
+$c53d = ((Near ([double]$ofZ.H[0].Med) 11.0) -and (Near ([double]$ofZ.H[0].Med) ([double]$evZ.Heads['0'].Med)) -and [int]$ofZ.H[0].N -eq 75 -and [int]$ofZ.H[0].N -eq [int]$evZ.Heads['0'].N -and
+         [int]$ofZ.H[0].NZ -eq 15 -and [int]$ofZ.H[0].NZ -eq [int]$evZ.Heads['0'].NZ -and [int]$ofZ.H[0].NX -eq 5 -and (Near ([double]$ofZ.H[1].Med) ([double]$evZ.Heads['1'].Med)) -and [int]$ofZ.H[1].NZ -eq 0 -and
+         [int]$ofZ0.H[0].N -eq 80 -and [int]$ofZ0.H[0].NZ -eq 0 -and [int]$ofZ0.H[0].NX -eq 0 -and [string]$ofZ0.MemDate -ceq '' -and
+         [int]$ofH.H[0].N -eq 0 -and $null -eq $ofH.H[0].Med -and [int]$ofH.H[0].NX -eq 80 -and [int]$evH2.Heads['0'].N -eq 0 -and (Near ([double]$ofH.H[1].Med) ([double]$evH2.Heads['1'].Med)))
+$cc = [System.Globalization.CultureInfo]::CurrentCulture
+$txZ = Get-ReadOffsetText $ofZ; $txZ0 = Get-ReadOffsetText $ofZ0; $txH = Get-ReadOffsetText $ofH
+$script:Lang = 'en'; $txZe = Get-ReadOffsetText $ofZ; $script:Lang = 'fr'
+$expZ = "Décalage corrigible : tête 0 $((11.0).ToString($sg, $cc)) ns, tête 1 $((1.0).ToString($sg, $cc)) ns (signe + : précompensation trop forte). Disquette reconnue (écriture du 22/11/2026 10:00), pistes comptées comme pour le recalage : 15 piste(s) des zones corrigées, leur correction retirée ; 5 piste(s) d'une correction de tête entière ou d'une zone non gardée écartée(s)."
+$expH = "Décalage corrigible : tête 0 non mesuré, tête 1 $((1.0).ToString($sg, $cc)) ns (signe + : précompensation trop forte). Disquette reconnue (écriture du 22/11/2026 10:00), pistes comptées comme pour le recalage : 80 piste(s) d'une correction de tête entière ou d'une zone non gardée écartée(s)."
+$expZe = 'Correctable offset: head 0 +11.0 ns, head 1 +1.0 ns (+ sign: precompensation too strong). Disk recognised (write of 22/11/2026 10:00), tracks counted as for the recalibration: 15 track(s) from corrected zones, their correction removed; 5 track(s) from a whole-head correction or from a zone not kept, left out.'
+Chk 'C53d' ($c53d -and $txZ -ceq $expZ -and $txH -ceq $expH -and $txZe -ceq $expZe -and -not $txZ0.Contains('Disquette reconnue')) "avec la memoire : tete 0 $($ofZ.H[0].Med) ns sur $($ofZ.H[0].N) pistes ($($ofZ.H[0].NZ) de zone, $($ofZ.H[0].NX) ecartees), ecart median du recalage $($evZ.Heads['0'].Med) sur $($evZ.Heads['0'].N) ; sans memoire : $($ofZ0.H[0].Med) sur $($ofZ0.H[0].N) (zones brutes) ; tete entiere : $($ofH.H[0].N) piste ; « $txZ »"
 
 # =====================================================================================================================
 '--- C54 : memoires par couple, disquette reconnue (D8-l)'
@@ -469,6 +499,43 @@ $ls = [string]@($script:Log)[0]
 $script:Lang = 'en'; $lE = (T 'Mesure par le lecteur {0} : disquette différente de la dernière écriture gardée en mémoire ({1}) ; ni pistes protégées ni recalage repris de cette écriture.'); $script:Lang = 'fr'
 Chk 'C54d' ($oo -ceq 'other' -and $script:ConfirmN -eq 0 -and $lo -ceq 'Mesure par le lecteur BETA : disquette différente de la dernière écriture gardée en mémoire (écriture du 22/11/2026 10:00, image « disque-b.adf ») ; ni pistes protégées ni recalage repris de cette écriture.' -and $null -eq $po -and
           $ls -ceq "Relecture rapprochée de l'écriture du 22/11/2026 10:00 pour le lecteur BETA (disquette reconnue)." -and $lE -ceq 'Measurement by drive {0}: disk differs from the last write kept in memory ({1}); neither protected tracks nor recalibration taken from that write.') "autre disquette : rien propose, « $lo » ; pistes protegees non reprises ; reconnue : « $ls »"
+# C54h (etape 4, reste 1 de l etape 2) : lectures du SCP de la mesure pendant une analyse. Resultats sans lecture gardee
+# d abord (references), puis les memes appels apres Start-TargetWriteScpCache
+function Get-FkWm($w) { if (-not $w) { return '-' }; return "$([string]$w.Mem.Id)/$([string]$w.Disk)/$([bool]$w.Latest)" }
+function Invoke-FkSix([string]$p, $m) {
+    $script:Log.Clear(); $script:ConfirmN = 0
+    $o = @((Get-FkWm (Get-TargetWriteMemoryFor 'BETA' $p $m)), (Get-FkWm (Get-TargetWriteMemoryFor 'BETA' $p $m)))
+    $pp = Get-TargetWriteProt 'BETA' $m $p; $o += $(if ($pp) { (@($pp.Prot.Keys) | Sort-Object) -join ',' } else { '-' })
+    $o += (@((Get-TargetWriteMix 'BETA' $m $p).Keys) | Sort-Object) -join ','
+    $om = Get-ReadOffsetMem 'BETA' $p $m; $o += $(if ($om) { [string]$om.Id } else { '-' })
+    $o += [string](Invoke-TargetRecalOffer @{ Kind = 'measure'; Health = 0; At = $AT; Ctx = @{ Drive = 'BETA' } } $m $p)
+    $o += (@($script:Log) -join ' | ')
+    return ($o -join ' # ')
+}
+$memB.Older = @($memA); $script:LastTargetWrites = @{ 'ALPHA>BETA' = $memB }
+$script:TargetWriteScpCache = $null
+$refA = Invoke-FkSix $pA $mA; $refB = Invoke-FkSix $pB $mB
+Start-TargetWriteScpCache $pA
+$gotA = Invoke-FkSix $pA $mA; $nA = [int]$script:TargetWriteScpCache.Reads
+$gotB = Invoke-FkSix $pB $mB; $nB = [int]$script:TargetWriteScpCache.Reads
+Stop-TargetWriteScpCache
+$offA = (-not $script:TargetWriteScpCache.On -and $null -eq $script:TargetWriteScpCache.Data)
+$aft = Invoke-FkSix $pA $mA; $nAft = [int]$script:TargetWriteScpCache.Reads
+# Fichier de la mesure change pendant l analyse (taille identique, date changee) : relu, resultat de la nouvelle disquette
+$pC = Join-Path $here 'disque-c.scp'
+[System.IO.File]::WriteAllBytes($pC, [System.IO.File]::ReadAllBytes($pA)); [System.IO.File]::SetLastWriteTimeUtc($pC, [datetime]::new(2026, 12, 1, 10, 0, 0, [System.DateTimeKind]::Utc))
+Start-TargetWriteScpCache $pC
+$c1 = Get-FkWm (Get-TargetWriteMemoryFor 'BETA' $pC $mA)
+[System.IO.File]::WriteAllBytes($pC, [System.IO.File]::ReadAllBytes($pB)); [System.IO.File]::SetLastWriteTimeUtc($pC, [datetime]::new(2026, 12, 1, 10, 5, 0, [System.DateTimeKind]::Utc))
+$c2 = Get-FkWm (Get-TargetWriteMemoryFor 'BETA' $pC $mB); $nC = [int]$script:TargetWriteScpCache.Reads
+Stop-TargetWriteScpCache
+$c54h = ($gotA -ceq $refA -and $gotB -ceq $refB -and $nA -eq 1 -and $nB -eq 1 -and $offA -and $aft -ceq $refA -and $nAft -eq 1 -and $refA.StartsWith('WA/same/False # WA/same/False') -and $refB.StartsWith('WB/same/True') -and
+         $c1 -ceq 'WA/same/False' -and $c2 -ceq 'WB/same/True' -and $nC -eq 2)
+Chk 'C54h' $c54h "six appels pendant l analyse de A : resultats egaux ($($gotA -ceq $refA)), $nA lecture ; mesure B pendant ce temps : egaux ($($gotB -ceq $refB)), lue a part ($nB) ; apres la fin : lecture directe ($nAft) ; fichier change : $c1 puis $c2, $nC lectures ; « $refA »"
+$c54i = ([string](Get-ReadOffsetMem 'BETA' $pA $mA).Id -ceq 'WA' -and $null -eq (Get-ReadOffsetMem 'BETA' '' $mA) -and $null -eq (Get-ReadOffsetMem '' $pA $mA))
+$memB.Older = @(); $c54i = ($c54i -and $null -eq (Get-ReadOffsetMem 'BETA' $pA $mA))
+$script:LastTargetWrites = @{ 'ALPHA>BETA' = $memC }; $c54i = ($c54i -and $null -eq (Get-ReadOffsetMem 'BETA' $pA $mA))
+Chk 'C54i' $c54i 'Get-ReadOffsetMem : memoire de la disquette reconnue ; sans fichier, sans lecteur, autre disquette ou memoire sans empreinte : aucune'
 # Configuration : memoires plus anciennes, empreinte, marque ; champs de la 12.14 inchanges, nouveaux en plus seulement
 $memB.Brand = 'KAO'; $memB.Older = @($memA, $memD)
 $script:LastTargetWrites = @{ 'ALPHA>BETA' = $memB; 'ALPHA>GAMMA' = (New-FkMem -id 'WG') }

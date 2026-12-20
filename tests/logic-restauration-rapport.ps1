@@ -93,6 +93,11 @@ $rr = (Get-Content -LiteralPath (Join-Path $m '580-etat-restauration.ps1') -Enco
 if ($rr -notmatch '\$script:RestoreRules = @\{ ReadRevs = (\d+); ReadRetries = (\d+); SeekRetries = (\d+); WriteRetries = (\d+); RepairPasses = (\d+)') { throw 'RestoreRules introuvable' }
 $script:RestoreRules = @{ ReadRevs = [int]$Matches[1]; ReadRetries = [int]$Matches[2]; SeekRetries = [int]$Matches[3]; WriteRetries = [int]$Matches[4]; RepairPasses = [int]$Matches[5] }
 $RR = $script:RestoreRules
+# 12.15 rc2 (A2, texte 4.e) : ligne « Regles » d une copie de flux selon ContentCheckOn, relue dans 040, et (cloture de
+# l etape 4) selon la comparaison faite (LastCheck.Cmp) : ici LastCheck est nul, texte « pas de comparaison » attendu ; le
+# texte de la comparaison faite est verifie par logic-controle-copie (F13, F13b)
+if ($fl -notmatch '\$script:ContentCheckOn = \$(true|false)') { throw 'ContentCheckOn introuvable' }
+$script:ContentCheckOn = ($Matches[1] -eq 'true')
 $script:Version = '12.10'
 # 12.11 rc2.1 (relecture) : version montree a l utilisateur ($script:VersionLabel, 000), relue dans le module : en-tete du
 # rapport (R5) ; vide pour une source qui ne l a pas

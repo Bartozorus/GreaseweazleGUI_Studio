@@ -686,6 +686,8 @@ function Get-TargetWriteMemoryFor([string]$tgt, [string]$path = '', $tracks = $n
     # (Test-TargetWriteSameDisk) : Disk 'same' ; sinon la plus recente, comme avant : Disk 'other' quand son empreinte
     # n est pas retrouvee (ni pistes protegees ni recalage repris d elle), '' quand on ne peut pas le dire (sans empreinte :
     # regle d avant). Rend aussi Latest (memoire la plus recente de son couple). Sans $path : comme avant, Disk ''
+    # Etape 4 (reste de l etape 2) : octets du SCP lus par Get-TargetWriteScpBytes : une seule lecture du fichier pendant
+    # l analyse d une mesure (Invoke-AlignAnalysis), qui appelle cette fonction jusqu a cinq fois ; resultats inchanges
     if (-not $tgt -or $null -eq $script:LastTargetWrites) { return $null }
     $best = $null; $bd = [datetime]::MinValue
     $cands = @()
@@ -705,7 +707,7 @@ function Get-TargetWriteMemoryFor([string]$tgt, [string]$path = '', $tracks = $n
     $fpc = @(foreach ($c in $cands) { if (@($c.Mem.Fp | Where-Object { $_ }).Count -gt 0) { $c } })
     if ($fpc.Count -eq 0) { return $best }
     $data = $null
-    try { $data = [System.IO.File]::ReadAllBytes($path) } catch { return $best }
+    try { $data = Get-TargetWriteScpBytes $path } catch { return $best }
     $same = $null; $bv = ''
     foreach ($c in $fpc) {
         $v = [string](Test-TargetWriteSameDisk $c.Mem $data $tracks)
@@ -715,6 +717,34 @@ function Get-TargetWriteMemoryFor([string]$tgt, [string]$path = '', $tracks = $n
     if ($same) { return @{ Key = [string]$same.Key; Src = [string]$same.Src; Tgt = [string]$same.Tgt; Mem = $same.Mem; Disk = 'same'; Latest = [bool]$same.Latest } }
     if ($bv -ceq 'other') { $best.Disk = 'other' }
     return $best
+}
+
+function Start-TargetWriteScpCache([string]$path) {
+    # Etape 4 (reste de l etape 2) : debut de l analyse d une mesure de l onglet Qualite (Invoke-AlignAnalysis, 190) :
+    # les octets du SCP de la mesure $path seront lus une fois au plus, au premier besoin (Get-TargetWriteScpBytes), et
+    # gardes jusqu a Stop-TargetWriteScpCache. Reads : nombre de lectures du fichier depuis ce debut (essais)
+    $script:TargetWriteScpCache = @{ On = $true; Path = $path; Data = $null; Len = [long]-1; Time = [long]-1; Reads = 0 }
+}
+
+function Stop-TargetWriteScpCache {
+    # Etape 4 (reste de l etape 2) : fin de l analyse d une mesure : octets oublies, lectures directes ensuite ; Reads garde
+    $c = $script:TargetWriteScpCache
+    if ($c) { $c.On = $false; $c.Data = $null }
+}
+
+function Get-TargetWriteScpBytes([string]$path) {
+    # Etape 4 (reste de l etape 2) : octets du SCP $path pour la reconnaissance de la disquette (Get-TargetWriteMemoryFor).
+    # Pendant l analyse d une mesure de ce fichier (Start-TargetWriteScpCache) : lus une fois, puis rendus tels quels ;
+    # relus si la taille ou la date du fichier ont change (jamais d octets perimes). Sinon : lecture directe, comme
+    # avant. Une erreur de lecture remonte a l appelant, comme avant
+    $c = $script:TargetWriteScpCache
+    if (-not $c -or -not $c.On -or [string]$c.Path -cne $path) { return , ([System.IO.File]::ReadAllBytes($path)) }
+    $fi = New-Object System.IO.FileInfo($path)
+    $len = [long]$fi.Length; $tm = [long]$fi.LastWriteTimeUtc.Ticks
+    if ($null -eq $c.Data -or [long]$c.Len -ne $len -or [long]$c.Time -ne $tm) {
+        $c.Data = [System.IO.File]::ReadAllBytes($path); $c.Len = $len; $c.Time = $tm; $c.Reads = 1 + [int]$c.Reads
+    }
+    return , ([byte[]]$c.Data)
 }
 
 function Get-TargetReadGain([string]$drive, [string]$fam, [int]$h) {
@@ -789,7 +819,18 @@ function Get-TargetReadFamily($tracks) {
     return @{ Fam = $f; Cell = $c }
 }
 
-function Get-ReadOffset($tracks, [string]$drive, $skip = $null) {
+function Get-ReadOffsetMem([string]$drive, [string]$path, $tracks) {
+    # Etape 4 (reste de l etape 2) : memoire d ecriture a laquelle la mesure $path ($tracks : cle « c.h » -> metriques) par
+    # le lecteur $drive est rapprochee pour le decalage corrigible (Get-ReadOffset) : seulement celle de la disquette
+    # reconnue par son empreinte (Get-TargetWriteMemoryFor, Disk 'same') ; $null sinon (aucune memoire, autre disquette,
+    # empreinte absente ou illisible)
+    if (-not $drive -or -not $path) { return $null }
+    $wm = Get-TargetWriteMemoryFor $drive $path $tracks
+    if ($wm -and $wm.Mem -and [string]$wm.Disk -ceq 'same') { return $wm.Mem }
+    return $null
+}
+
+function Get-ReadOffset($tracks, [string]$drive, $skip = $null, $mem = $null) {
     # 12.15 rc2 (C5.3) : decalage de precompensation corrigible lu sur une mesure de l onglet Qualite par le lecteur
     # $drive, par tete physique : mediane de e(c) = (ecart 3T + ecart 4T) x cellule / g (g : Get-TargetReadGain de ce
     # lecteur, de la famille de la mesure et de cette tete), sur les memes pistes que l estimation d une relecture
@@ -797,7 +838,13 @@ function Get-ReadOffset($tracks, [string]$drive, $skip = $null) {
     # mesures, hors $skip (cles « c.h » : pistes protegees d un IPF, pistes a precompensation adaptee a leur longueur).
     # Meme signe : + = precompensation trop forte. A part de la forme (asymetrie, score), qu il ne change pas. Rend
     # @{ Fam ; H = @{ 0 ; 1 -> @{ N ; Med ($null sans piste) ; G (gain de lecture) ; GMeasured } } }
-    $r = @{ Fam = ''; H = @{ 0 = @{ N = 0; Med = $null; G = 0.0; GMeasured = $false }; 1 = @{ N = 0; Med = $null; G = 0.0; GMeasured = $false } } }
+    # Etape 4 (reste de l etape 2) : $mem, memoire de l ecriture de la disquette reconnue (Get-ReadOffsetMem) : pistes des
+    # zones de cette ecriture comptees comme les compte le recalage (Get-TargetRecalReadback) : correction connue (ZoneDz,
+    # Get-TargetWriteZoneDz) retiree ; zone sans correction connue (correction de tete entiere, zone non gardee : cylindre
+    # de Zones sans ZoneDz) ecartee. Par tete aussi NZ (pistes de zone comptees, correction retiree) et NX (pistes de zone
+    # ecartees) ; MemDate : date de l ecriture ('' sans $mem). Sans $mem : comme avant (pistes des zones telles quelles)
+    $r = @{ Fam = ''; MemDate = ''; H = @{ 0 = @{ N = 0; Med = $null; G = 0.0; GMeasured = $false; NZ = 0; NX = 0 }; 1 = @{ N = 0; Med = $null; G = 0.0; GMeasured = $false; NZ = 0; NX = 0 } } }
+    if ($mem) { $r.MemDate = [string]$mem.Date }
     if (-not $tracks) { return $r }
     $rf = Get-TargetReadFamily $tracks
     $r.Fam = [string]$rf.Fam
@@ -806,6 +853,12 @@ function Get-ReadOffset($tracks, [string]$drive, $skip = $null) {
         $gn = Get-TargetReadGain $drive $r.Fam $h
         $g = [double]$gn.G; $r.H[$h].G = $g; $r.H[$h].GMeasured = [bool]$gn.Measured   # cloture de l etape 2 (C5.8 n 59)
         if (-not ($g -gt 0)) { continue }
+        $zs = @{}; $zd = @{}
+        $hm = $null; if ($mem -and $mem.H) { $hm = $mem.H["$h"] }
+        if ($hm) {
+            foreach ($c in @($hm.Zones)) { if ($null -ne $c) { $zs[[int]$c] = $true } }
+            if ($hm.ZoneDz) { foreach ($q in @($hm.ZoneDz.Keys)) { $zd[[int]$q] = [double]$hm.ZoneDz[$q] } }
+        }
         $es = New-Object System.Collections.Generic.List[double]
         foreach ($k in @($tracks.Keys)) {
             $pp = @(([string]$k) -split '\.')
@@ -814,7 +867,11 @@ function Get-ReadOffset($tracks, [string]$drive, $skip = $null) {
             if (($skip -and $skip.ContainsKey([string]$k)) -or -not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak -or [double]$m.Ooc -ne 0) { continue }
             $d3 = [double]$m.R3 - 1.5; $d4 = [double]$m.R4 - 2.0; $cell = [double]$m.Cell
             if ([double]::IsNaN($d3) -or [double]::IsNaN($d4) -or -not ($cell -gt 0)) { continue }
-            $es.Add(($d3 + $d4) * $cell / $g)
+            $cz = [int]$pp[0]
+            if ($zs.ContainsKey($cz) -and -not $zd.ContainsKey($cz)) { $r.H[$h].NX++; continue }
+            $ev = ($d3 + $d4) * $cell / $g
+            if ($zs.ContainsKey($cz)) { $ev -= [double]$zd[$cz]; $r.H[$h].NZ++ }
+            $es.Add($ev)
         }
         $r.H[$h].N = $es.Count
         if ($es.Count -gt 0) { $r.H[$h].Med = [double](Get-Median $es.ToArray()) }
@@ -840,15 +897,25 @@ function Get-ReadGainText($off) {
 function Get-ReadOffsetText($off) {
     # 12.15 rc2 (C5.3) : phrase du decalage corrigible ($off : Get-ReadOffset), au dixieme de ns signe ; tete sans piste
     # retenue : « non mesuré » ; '' quand aucune tete n en a
+    # Etape 4 (reste de l etape 2) : mesure rapprochee de l ecriture de la disquette reconnue (Get-ReadOffset avec $mem) :
+    # phrase qui dit les pistes des zones de cette ecriture comptees, correction retiree (NZ), ou ecartees (NX), comme
+    # pour le recalage ; rien sans elles
     if (-not $off -or -not $off.H) { return '' }
     $sg = '+0.0;-0.0;0.0'
     $v0 = $off.H[0].Med; $v1 = $off.H[1].Med
     if ($null -eq $v0 -and $null -eq $v1) { return '' }
     $a = if ($null -ne $v0) { Format-UiNum ([double]$v0) $sg } else { '' }
     $b = if ($null -ne $v1) { Format-UiNum ([double]$v1) $sg } else { '' }
-    if ($null -eq $v0) { return ((T 'Décalage corrigible : tête 0 non mesuré, tête 1 {0} ns (signe + : précompensation trop forte).') -f $b) }
-    if ($null -eq $v1) { return ((T 'Décalage corrigible : tête 0 {0} ns, tête 1 non mesuré (signe + : précompensation trop forte).') -f $a) }
-    return ((T 'Décalage corrigible : tête 0 {0} ns, tête 1 {1} ns (signe + : précompensation trop forte).') -f $a, $b)
+    if ($null -eq $v0) { $t = ((T 'Décalage corrigible : tête 0 non mesuré, tête 1 {0} ns (signe + : précompensation trop forte).') -f $b) }
+    elseif ($null -eq $v1) { $t = ((T 'Décalage corrigible : tête 0 {0} ns, tête 1 non mesuré (signe + : précompensation trop forte).') -f $a) }
+    else { $t = ((T 'Décalage corrigible : tête 0 {0} ns, tête 1 {1} ns (signe + : précompensation trop forte).') -f $a, $b) }
+    $nz = 0; $nx = 0
+    foreach ($h in 0, 1) { $e = $off.H[$h]; if ($e) { $nz += [int]$e.NZ; $nx += [int]$e.NX } }
+    $parts = @()
+    if ($nz -gt 0) { $parts += ((T '{0} piste(s) des zones corrigées, leur correction retirée') -f "$nz") }
+    if ($nx -gt 0) { $parts += ((T "{0} piste(s) d'une correction de tête entière ou d'une zone non gardée écartée(s)") -f "$nx") }
+    if ($parts.Count -gt 0) { $t += ' ' + ((T 'Disquette reconnue (écriture du {0}), pistes comptées comme pour le recalage : {1}.') -f [string]$off.MemDate, ($parts -join (T ' ; '))) }
+    return $t
 }
 
 function Get-TargetMeasurePlan([string]$drive, $tracks, $brand = $null) {
