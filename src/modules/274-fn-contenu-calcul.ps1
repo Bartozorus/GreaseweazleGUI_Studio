@@ -140,7 +140,9 @@ function Get-ContentImageSkip([string]$img, [int[]]$cyls) {
         $ipf = Get-IpfTrackInfo $img
         if ($ipf) {
             $bs = @($ipf.Values | Where-Object { $_.Blocks -gt 0 -and $_.Bits -gt 0 } | ForEach-Object { [int64]$_.Bits } | Sort-Object)
-            if ($bs.Count) { $med = [int64]$bs[[int]($bs.Count / 2)] }
+            # Cloture de l etape 5 (C5.5) : indice Floor(n / 2), comme Get-IpfCellInfo (220) depuis la rc2 ([int] arrondissait
+            # au pair : rang different pour 4k + 3 pistes)
+            if ($bs.Count) { $med = [int64]$bs[[int][math]::Floor($bs.Count / 2)] }
         }
     }
     foreach ($c in @($cyls)) {

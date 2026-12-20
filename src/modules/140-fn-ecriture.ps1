@@ -457,6 +457,16 @@ function Start-ImageWrite([switch]$NoWarmup) {
     if ($nt.Count -gt 0) { Append-Log ((T "Profil manuel sur une image en codage {0} : --precomp {1} est transmis tel quel ; sans type=fm ou type=gcr, gw y applique la règle du MFM.") -f "$($ie.Name)", "$($nt -join ' / ')") }
     if ($sp.NonMfm) { Append-Log ((T "Image {0} en codage {1} ({2}) : écrite sans précompensation, --precomp n'est pas transmis. La précompensation de gw et la courbe du lecteur ne valent que pour le MFM.") -f "$([System.IO.Path]::GetFileName($txtWFile.Text))", "$($ie.Name)", "$($ie.Src)") }
     $pc0 = $sp.P0; $pc1 = $sp.P1
+    # 12.15 rc2 (A1, A5, B4) : fichier ecrit d une copie de flux SCP (Invoke-FluxWritePrep) : $wImg, ecrit par gw et repris
+    # par les reecritures du controle (Rep.WriteImage) ; l original reste l image de l onglet, la reference du controle et
+    # celle de la restauration. Autre image, reglages decoches, options exclues : $wImg = l image, commandes de la rc1
+    $wImg = [string]$txtWFile.Text; $script:FluxWrite = $null; $script:WriteSplice = $null
+    if ([System.IO.Path]::GetExtension($wImg).ToLower() -eq '.scp') { $wImg = Invoke-FluxWritePrep $wImg ([string]$cmbWFmt.Text) (@($base) + @(Get-WriteFormatArgs)) $userTs }
+    # Cloture de l etape 5 (B4) : flux regularise demande (Restore.Regular, Start-RestoreWrite, 300) mais non fait par
+    # Invoke-FluxWritePrep (famille autre que standard, aucune piste regularisee, erreur) : Restore.Regular faux, pour
+    # la ligne du facteur (Get-WriteFactorPlan, B3b) et le rapport : le fichier ecrit est brut
+    if ($script:Restore -and $script:Restore.Regular -and -not ($script:FluxWrite -and $script:FluxWrite.Regular)) { $script:Restore.Regular = $false }
+    if ($script:Restore -and $script:Restore.Read -and $script:Restore.Read.Splice) { Update-RestoreSpliceWarn $script:Restore }
     # 12.8.1 (spec-1281 § A.10, decisions du 25/10/2026) : facteur de precompensation de cette ecriture
     # (Get-WriteFactorPlan : k mesure sur l image, sinon k du lecteur ; 12.10 : facteur 1 pour un lecteur cible), applique aux
     # profils des champs --precomp par ConvertTo-ScaledSpec (facteur 1 : profils identiques a l octet a ceux de la v12.8) ;
@@ -505,7 +515,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
     $base += Get-WriteFormatArgs
     $a = $base
     if ($userTs)      { $a += "--tracks=$userTs" }
-    $a += "`"$($txtWFile.Text)`""
+    $a += "`"$wImg`""
     $headPc = $null
     $script:WriteQueue.Clear()
     # 12.8.2 : effacement haute frequence en tete de la file (Invoke-WriteQueueNext), avant toute ecriture. Revue 12.8.2 :
@@ -514,8 +524,9 @@ function Start-ImageWrite([switch]$NoWarmup) {
     # effacees)
     $perHead = ($slow -and $script:Restore -and $script:Restore.OnOriginal -and @($eraseCmds).Count -gt 0)
     # 12.15 : ecriture lente (« Soignee ») : N effacements complets et successifs, les memes commandes mises N fois dans la
-    # file (Get-WriteErasePasses, 150 : reglage eraseHfreqPasses ; 1 en ecriture rapide et en restauration, file et
-    # journal de la 12.14). ErasePass : ligne « passe k sur N » au lancement de chaque passe (Invoke-WriteQueueNext, 160) ;
+    # file (Get-WriteErasePasses, 150 : reglage eraseHfreqPasses ; 1 en ecriture rapide et sur une disquette identique a
+    # l original ; 12.15 rc2, B5 : le reglage aussi en restauration vers une autre disquette ; 1 passe : file et journal
+    # de la 12.14). ErasePass : ligne « passe k sur N » au lancement de chaque passe (Invoke-WriteQueueNext, 160) ;
     # arret et echec d une passe : ceux d un effacement (file videe, 600). EraseLog, pistes de la ligne de journal et
     # memoire du lecteur cible : celles d une passe
     $np = if ($perHead) { 1 } else { [int](Get-WriteErasePasses ([bool]$slow)) }
@@ -527,6 +538,8 @@ function Start-ImageWrite([switch]$NoWarmup) {
         }
         else { Append-Log ((T "Effacement haute fréquence avant l'écriture (disquette double densité, lecteur {0}) : pistes {1}, puis écriture sans pré-effacement.") -f "$($cmbDrive.Text)", (Format-EraseTracks $eraseCmds)) }
         if ($perHead) { Append-Log (T "Écriture sur une disquette identique à l'original : chaque tête est effacée juste avant son écriture.") }
+        # 12.15 rc2 (B5) : la restauration suit le meme nombre d effacements (Get-WriteErasePasses : reglage eraseHfreqPasses ;
+        # un seul sur une disquette identique a l original) ; la ligne ci-dessus le dit (« en N passes »)
     }
     if ($slow) {
         # Ecriture lente : tete 0 sur tout le disque, puis tete 1 (gw applique --precomp par cylindre seulement).
@@ -539,7 +552,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
                 foreach ($ec in (New-HfreqEraseCmds $hk (Get-TSpecExtras $userTs))) { $script:WriteQueue.Enqueue([string[]]$ec) }
             }
             $cmd = @($base); if ($headPc[$h]) { $cmd += '--precomp'; $cmd += $headPc[$h] }
-            $script:WriteQueue.Enqueue([string[]]($cmd + @("--tracks=$(Set-TSpecHead $userTs $h)", "`"$($txtWFile.Text)`"")))
+            $script:WriteQueue.Enqueue([string[]]($cmd + @("--tracks=$(Set-TSpecHead $userTs $h)", "`"$wImg`"")))
         }
         $none = (T 'aucune')
         Append-Log ((T "Écriture lente : {0} commande(s) gw write, tête 0 puis tête 1 ; precomp tête 0 : {1} ; tête 1 : {2}") -f "$($heads.Count)", "$(if ($headPc[0]) { $headPc[0] } else { $none })", "$(if ($headPc[1]) { $headPc[1] } else { $none })")
@@ -582,6 +595,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
         # Options de lecteur reprises par les relectures de controle (gw read les accepte toutes)
         $readOpts = @(Get-DriveReadArgs)
         New-WriteCheck $base $txtWFile.Text $userTs ([int]$numWRepair.Value) $readOpts $headPc $emCheck
+        $script:Rep.WriteImage = $wImg                     # 12.15 rc2 (A1) : fichier des reecritures du controle (170)
         $script:Rep.ByContent = [bool]$vp.ByCheck          # 12.12 rc9 : ecriture sans la verification de gw (170)
         # 12.10 : ecriture pour un lecteur cible : le controle relit avec le lecteur qui a ecrit (pas de relecture par la
         # cible) ; reecritures gardees (les pistes faibles pour la source le sont tres probablement pour la cible) ; verdict
@@ -1104,6 +1118,125 @@ function Test-RawFluxWrite([string]$img, [string]$fmt) {
     return ((Test-FluxImage $img) -and -not ($fmt -and $fmt -ne '(auto)'))
 }
 
+# --- 12.15 rc2 (A1, A5, B4) : fichier ecrit d une copie de flux SCP (New-FluxWriteImage, 192) ---------------------------
+
+function Get-FluxWriteDst([string]$img) {
+    # Chemin du fichier derive : « <original> - ecriture.scp », a cote de l original lu en restauration, sinon dans le
+    # dossier temporaire de l application (l image de l onglet Ecriture n est jamais touchee ni son dossier encombre)
+    # Cloture de l etape 5 : nom fixe, quelle que soit la langue de l interface (un seul fichier par original)
+    $nm = [System.IO.Path]::GetFileNameWithoutExtension($img) + ' - écriture.scp'
+    if ($script:Restore) { return (Join-Path ([System.IO.Path]::GetDirectoryName($img)) $nm) }
+    return (Join-Path $script:TempDir $nm)
+}
+
+function Test-FluxWriteOpts($opts, [string]$userTs) {
+    # Options qui excluent le fichier derive (chemin de la rc1) : celles de gw qui changent le calage ou le sens des tours
+    # (--reverse, --hard-sectors, --gen-tg43, --fake-index=, --densel=) et les elements de lecteur du champ Pistes
+    # (Get-TSpecExtras : step, hswap, decalages de tete). Rend la premiere trouvee, '' sinon
+    foreach ($o in @($opts)) { if ("$o" -match '^--(reverse|hard-sectors|gen-tg43)$' -or "$o" -match '^--(fake-index|densel)=') { return [string]$o } }
+    $x = Get-TSpecExtras $userTs
+    if ($x) { return $x.TrimStart(':') }
+    return ''
+}
+
+function Test-RestoreRegularWanted {
+    # 12.15 rc2 (B4) : flux regularise par l application : restauration en copie de flux, reglage restoreRegular coche,
+    # jamais sur une disquette identique a l original (Restore.OnOriginal)
+    $r = $script:Restore
+    if (-not $r -or [string]$r.Mode -ne 'flux' -or $r.OnOriginal) { return $false }
+    return [bool](Get-Setting 'restoreRegular')
+}
+
+function Get-FluxRegularPrec([string]$drive, $plan) {
+    # 12.15 rc2 (B4) : precompensation par piste du flux regularise : courbe standard du lecteur qui ecrit
+    # (Get-DriveFamilyCurves, 220 : par tete si elles sont a jour, sinon commune), valeur de gw au cylindre (Get-SpecValue),
+    # au plus CalHardMaxNs (ScpStats.Regularize la borne encore a 0,15 cellule). $null sans courbe de ce lecteur
+    $cvs = Get-DriveFamilyCurves $drive 'std' $true
+    if (@($cvs).Count -eq 0) { return $null }
+    $out = @{}
+    if (-not $plan -or -not $plan.Tracks) { return $out }
+    foreach ($k in @($plan.Tracks.Keys)) {
+        $cy = [int](([string]$k -split '\.')[0]); $h = [int](([string]$k -split '\.')[1])
+        $cv = if (@($cvs).Count -ge 2) { $cvs[$h] } else { $cvs[0] }
+        if (-not $cv -or -not $cv.Spec) { continue }
+        $out[[string]$k] = [math]::Min([int](Get-SpecValue ([string]$cv.Spec) $cy), [int]$script:CalHardMaxNs)
+    }
+    return $out
+}
+
+function Invoke-FluxWritePrep([string]$img, [string]$fmt, $opts, [string]$userTs) {
+    # Fichier ecrit d une copie de flux SCP (Start-ImageWrite), apres les profils : image SCP ecrite telle quelle (sans
+    # --format), reglage fluxSplice (FluxSpliceOn) ou flux regularise (Test-RestoreRegularWanted), options compatibles
+    # (Test-FluxWriteOpts). Point de fin d ecriture de chaque piste pris sur l original (Get-FluxSplicePlan, 190), fichier
+    # derive ecrit par New-FluxWriteImage (192). $script:FluxWrite = @{ Src ; Path ; Splice (bloc WRSP ecrit) ; Points
+    # (pistes ecrites avec un point) ; Zeroed (point retire par la garde du flux regularise : fin a l index) ; Regular ;
+    # Reg ; NoFollow (pistes ou gw n a pas suivi le point, Test-FluxWriteGwSplice, 170) }. Rend le chemin que gw ecrit, et
+    # que les reecritures du controle reprennent (Rep.WriteImage) : le fichier derive, sinon l original (chemin de la rc1,
+    # aucun fichier) : autre image, reglages decoches, options exclues, bloc d extension deja present (image ecrite telle
+    # quelle, une ligne), aucun point et aucune piste regularisee, erreur (une ligne : l original est ecrit)
+    $script:FluxWrite = $null; $script:WriteSplice = @{}
+    if ([System.IO.Path]::GetExtension($img).ToLower() -ne '.scp' -or -not (Test-RawFluxWrite $img $fmt)) { return $img }
+    $reg = [bool](Test-RestoreRegularWanted)
+    $spl = [bool]$script:FluxSpliceOn
+    if (-not $spl -and -not $reg) { return $img }
+    if (Test-FluxWriteOpts $opts $userTs) { return $img }
+    if (-not $script:ScpStatsOk) { return $img }
+    $name = [System.IO.Path]::GetFileName($img)
+    $rs = [bool]$script:Restore
+    $oldTxt = $stOp.Text
+    try {
+        $stOp.Text = (T 'Préparation du flux de la copie…'); $status.Refresh()
+        $d = [System.IO.File]::ReadAllBytes($img)
+        if ($null -ne (Get-ScpExtBlock $d)) {
+            Append-Log ((T "Écriture du flux : l'image {0} porte déjà un bloc d'extension (points de fin d'écriture de gw) : elle est écrite telle quelle.") -f "$name")
+            return $img
+        }
+        $plan = Get-FluxSplicePlan $img $d
+        $keep = @{}; $prec = @{}; $drv = [string]$cmbDrive.Text
+        if ($reg) {
+            $rd = $script:Restore.Read
+            if ($rd) { foreach ($h in @($rd.CritKeys, $rd.WeakKeys, $rd.UnstKeys, $rd.NoMeas, $rd.OverKeys, $rd.ZoneKeys, $rd.UnfKeys, $rd.JoinKeys)) { if ($h) { foreach ($k in @($h.Keys)) { $keep[[string]$k] = $true } } } }
+            $fam = Get-ImageFamily $img $fmt
+            if ($fam -cne 'std') { $reg = $false; Append-Log ((T "Restauration : flux non régularisé : original hors de la double densité standard ({0}).") -f "$fam") }
+            else {
+                $prec = Get-FluxRegularPrec $drv $plan
+                if ($null -eq $prec) { $prec = @{}; Append-Log ((T "Restauration : aucune courbe de précompensation du lecteur {0} : flux régularisé écrit sans précompensation.") -f "$drv") }
+            }
+        }
+        if (-not $spl -and -not $reg) { return $img }
+        $dst = Get-FluxWriteDst $img
+        $b = New-FluxWriteImage $img $dst $plan $spl $reg $keep $prec $d
+        $risk = @(); if ($spl -and $plan) { $risk = Sort-TrackKeys @(@($plan.Risk) + @($b.Zeroed) | Select-Object -Unique) }
+        if (-not $b.Ok) {
+            if (@('none', 'scp') -notcontains [string]$b.Why) { Append-Log ((T "Écriture du flux : copie avec les points de fin d'écriture non créée ({0}) : l'original est écrit, chaque piste finit à l'index.") -f "$($b.Why)") }
+            elseif (-not $rs -and $risk.Count -gt 0) { Append-Log ((T "Écriture du flux : sur {0} piste(s) ({1}), l'index tombe au milieu des données, sans espace vide sûr : leur écriture finira à l'index.") -f "$($risk.Count)", "$(Format-TrackList $risk)") }
+            return $img
+        }
+        $pts = Sort-TrackKeys @($b.Points); $zer = Sort-TrackKeys @($b.Zeroed)
+        $script:FluxWrite = @{ Src = $img; Path = [string]$b.Path; Splice = ($pts.Count -gt 0); Points = @($pts); Zeroed = @($zer); Regular = ($reg -and @($b.Reg).Count -gt 0); Reg = @($b.Reg); NoFollow = @() }
+        if ($reg) {
+            $raw = Sort-TrackKeys @(@($b.Kept) + @($b.Guard.Keys) | Select-Object -Unique)
+            Append-Log ((T "Restauration : flux préparé pour l'écriture : {0} piste(s) régularisée(s) (intervalles ramenés à leur longueur exacte, contenu et vitesse des zones gardés), {1} piste(s) recopiée(s) telles quelles (protection, zone instable ou raccord : {2}).") -f "$(@($b.Reg).Count)", "$($raw.Count)", "$(if ($raw.Count) { Format-TrackList $raw } else { T 'aucune' })")
+            $gk = Sort-TrackKeys @($b.Guard.Keys)
+            if ($gk.Count -gt 0) { Append-Log ((T "Restauration : {0} piste(s) recopiée(s) telles quelles par une garde de la régularisation (suite des classes ou durée du tour changée, intervalle trop long, cellule hors double densité) : {1}.") -f "$($gk.Count)", "$(Format-TrackList $gk)") }
+        }
+        if ($pts.Count -gt 0) {
+            $us = [double]::MaxValue
+            foreach ($k in $pts) { $p = $plan.Tracks[[string]$k]; $x = [double]$p.BeforeSync * [double]$p.Cell / 1000.0; if ($x -lt $us) { $us = $x } }
+            if ($rs) { Append-Log ((T "Écriture du flux : fin d'écriture placée dans un espace vide sur {0} piste(s) ({1}), à {2} µs de la synchro suivante au moins. Fichier écrit : {3}. L'original n'est pas modifié.") -f "$($pts.Count)", "$(Format-TrackList $pts)", (Format-UiNum $us '0'), "$($b.Path)") }
+            else { Append-Log ((T "Écriture du flux : sur {0} piste(s) ({1}), l'index tombe au milieu des données. La fin de leur écriture est placée dans un espace vide de la piste. Fichier écrit : une copie de l'image avec ce point de fin, dans le dossier temporaire de Studio.") -f "$($pts.Count)", "$(Format-TrackList $pts)") }
+        }
+        if ($zer.Count -gt 0) { Append-Log ((T "Écriture du flux : sur {0} piste(s) ({1}), le point de fin d'écriture ne retombe pas au même endroit du flux régularisé : leur écriture finira à l'index.") -f "$($zer.Count)", "$(Format-TrackList $zer)") }
+        if (-not $rs -and @($plan.Risk).Count -gt 0) { $rk = Sort-TrackKeys @($plan.Risk); Append-Log ((T "Écriture du flux : sur {0} piste(s) ({1}), l'index tombe au milieu des données, sans espace vide sûr : leur écriture finira à l'index.") -f "$($rk.Count)", "$(Format-TrackList $rk)") }
+        if ($rs -and -not $pts.Count -and $reg) { Append-Log ((T "Écriture du flux : fichier écrit : {0}. L'original n'est pas modifié.") -f "$($b.Path)") }
+        return [string]$b.Path
+    } catch {
+        $script:FluxWrite = $null
+        Append-Log ((T "Écriture du flux : copie avec les points de fin d'écriture non créée ({0}) : l'original est écrit, chaque piste finit à l'index.") -f "$($_.Exception.Message)")
+        return $img
+    } finally { $stOp.Text = $oldTxt }
+}
+
 function Write-FluxLevelSkip([string]$img, [string]$fmt) {
     # 12.8 (S3-FLUX, decision 2) : aucune mesure de la disquette (calibration rapide ou mesure complete) avant l ecriture
     # d une image flux, depuis le bouton ECRIRE et la Bibliotheque (restauration : Start-RestoreWrite) : ligne de journal.
@@ -1424,6 +1557,9 @@ function Get-WriteFactorPlan([string]$img, [string]$fmt, [bool]$slow, $next = $n
                 if ($k0 -ne 1 -or $k1 -ne 1) { $r.Line = (T 'Facteur mesuré du lecteur {0} (tête 0 × {1}, tête 1 × {2}) non appliqué à cette écriture : {3}.') -f "$drive", (Format-UiNum $k0 '0.00'), (Format-UiNum $k1 '0.00'), "$($r.Why)" }
             }
         }
+        # 12.15 rc2 (B3b) : flux regularise par l application (Test-RestoreRegularWanted), qui applique alors la courbe du
+        # lecteur (Invoke-FluxWritePrep) : sans la ligne du facteur non applique
+        if ($r.Line -and $script:Restore -and $script:Restore.Regular -and (Test-RawFluxWrite $img $fmt)) { $r.Line = '' }
         if ($r.Line) { $r.Lines = @($r.Line) }
         return $r
     }

@@ -68,7 +68,7 @@ $want = @('Update-SlowUi', 'Get-WarmMinutesText', 'Get-TargetDrive', 'Set-Target
           'Get-LevelWriteSkip', 'Test-NeedsFormat', 'Get-CellOutOfRange', 'Start-LevelBeforeWrite', 'Start-CrossCalib', 'Get-WriteTabFamily',
           'Get-CrossSwapEstimate', 'Get-CrossCalibTargets', 'Test-CalibImage', 'Get-CalibCylinders', 'Test-ManualPrecomp', 'Start-PresetWrite',
           'Get-CalibState', 'Reset-CalibProfiles', 'Get-DriveCurveKeys', 'Get-DriveCurveLabel', 'Split-CrossDrive', 'Get-CurveKeyLabel', 'Sync-PrecompCurves',
-          'Get-Setting', 'Get-FaceSafeWrite', 'Start-LevelCalibButton', 'Get-HomeCalibInfo', 'Write-RestoreReport', 'Get-RestoreStem', 'Update-TargetDriveUi',
+          'Get-Setting', 'Get-FaceSafeWrite', 'Start-LevelCalibButton', 'Get-HomeCalibInfo', 'Write-RestoreReport', 'Format-CalDuration', 'Get-RestoreStem', 'Update-TargetDriveUi',
           'Get-TargetDriveItems', 'Set-TargetDriveLayout')
 $wantNew = @('Get-CalibImageCheck', 'Get-LevelBeforeWriteKind', 'Update-WLevelUi', 'Get-WCurveSet', 'Show-WCurve', 'Get-RsCurveSet', 'Get-CalibSettingBlock', 'Get-CalibEnvBlock', 'Get-CalibResetAfterText', 'Get-WriteImageFamily', 'Get-HomeCrossChoice', 'Start-HomeCrossCalib')
 $code = (@($want | ForEach-Object { if (-not $all.ContainsKey($_)) { throw "fonction $_ introuvable" }; $all[$_] }) -join "`r`n`r`n")

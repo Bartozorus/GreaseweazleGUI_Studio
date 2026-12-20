@@ -50,7 +50,7 @@ foreach ($n in $want120) { [void]$sb.AppendLine($f120[$n].Extent.Text) }
 # Table des reglages et ses dependances (040), telles quelles
 $st040 = @((Get-PpAst (Join-Path $mods '040-etat-formats.ps1')).EndBlock.Statements)
 foreach ($st in $st040) {
-    if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and $st.Left.Extent.Text -match '^\$script:(SettingDefs(\[.*\])?|PrecompThresholdNs|JitterStdOk|JitterStdWatch|CalWarmupMinutes|ContentKMid|ContentKLow|ContentKeepMeasures)$') { [void]$sb.AppendLine($st.Extent.Text) }
+    if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and $st.Left.Extent.Text -match '^\$script:(SettingDefs(\[.*\])?|PrecompThresholdNs|JitterStdOk|JitterStdWatch|CalWarmupMinutes|ContentKMid|ContentKLow|ContentKeepMeasures|FluxSpliceOn)$') { [void]$sb.AppendLine($st.Extent.Text) }
 }
 # Instructions de la page dans 540 : de la creation de $tabSet au choix de la categorie de depart
 $st540 = @((Get-PpAst (Join-Path $mods '540-ui-accueil-restauration-barre.ps1')).EndBlock.Statements | ForEach-Object { $_.Extent.Text })
@@ -238,7 +238,7 @@ Chk 'E7' ($bar.Count -eq 1 -and $bar[0].Contains('Invoke-SettingsReset') -and -n
 
 '--- E9 : passes d effacement avant une ecriture soignee (12.15)'
 $r9 = @($rows | Where-Object { $_.Src -is [string] -and $_.Src -ceq 'eraseHfreqPasses' })
-$t9 = "Passes d'effacement avant une écriture soignée"
+$t9 = "Passes d'effacement avant une écriture soignée ou une restauration"   # 12.15 rc2 (B5) : la restauration les suit aussi
 $lstSetCat.SelectedIndex = 1; Show-SetRows
 $g1 = ($r9.Count -eq 1 -and $r9[0].Cat -ceq 'write' -and $r9[0].Kind -ceq 'num' -and [string]$r9[0].Title -ceq $t9 -and [int]$r9[0].Ctl.Minimum -eq 1 -and [int]$r9[0].Ctl.Maximum -eq 16 -and [int]$r9[0].Ctl.Value -eq 8 -and -not $r9[0].IsMod)
 $txtSetSearch.Text = 'passes effacement'; $f1 = @($script:SetShown | ForEach-Object { [string]$_.Title })
@@ -254,6 +254,29 @@ if ($r9.Count -eq 1) {
     Reset-SetRow $r9[0]; Update-SetMods; $g6 = ([int](Get-Setting 'eraseHfreqPasses') -eq 8 -and [int]$r9[0].Ctl.Value -eq 8 -and -not $r9[0].IsMod)
 }
 Chk 'E9' ($g1 -and $f1.Count -eq 1 -and $f1[0] -ceq $t9 -and $f2 -contains $t9 -and $f3 -contains $t9 -and $g2 -and $g3 -and $g4 -and $g5 -and $g6) "ligne « $t9 » : theme Ecriture, compteur 1 a 16, 8 par defaut ($g1) ; recherche « passes effacement » : $($f1 -join ' / ') ; « SOIGNEE » et « effacement » la trouvent ($($f2 -contains $t9), $($f3 -contains $t9)) ; 1 : « modifie » ($g2) ; saisie 16 ($g3) ; 40 ramene a 16 ($g4), 0 a 1 ($g5) ; retour au defaut 8 ($g6)"
+
+'--- E10 : fin d ecriture et regularisation d une copie de flux (12.15 rc2, A1 et B4)'
+$tA = "Placer la fin de l'écriture d'une copie de flux dans un espace vide"; $tB = "Régulariser le flux d'une copie de flux"
+$rA = @($rows | Where-Object { $_.Src -is [string] -and $_.Src -ceq 'fluxSplice' }); $rB = @($rows | Where-Object { $_.Src -is [string] -and $_.Src -ceq 'restoreRegular' })
+$e10 = @()
+if ($rA.Count -ne 1 -or $rA[0].Cat -cne 'write' -or $rA[0].Kind -cne 'chk' -or [string]$rA[0].Title -cne $tA) { $e10 += "ligne fluxSplice : $($rA.Count)" }
+if ($rB.Count -ne 1 -or $rB[0].Cat -cne 'read' -or $rB[0].Kind -cne 'chk' -or [string]$rB[0].Title -cne $tB) { $e10 += "ligne restoreRegular : $($rB.Count)" }
+if ($rA.Count -eq 1 -and $rB.Count -eq 1) {
+    $lstSetCat.SelectedIndex = 1; Show-SetRows
+    foreach ($c in 0..($lstSetCat.Items.Count - 1)) { $lstSetCat.SelectedIndex = $c; Show-SetRows }
+    Update-SetMods
+    if (-not $rA[0].Ctl -or -not $rB[0].Ctl) { $e10 += 'cases non creees' }
+    if ($rA[0].Ctl -and (-not $rA[0].Ctl.Checked -or $rA[0].IsMod)) { $e10 += 'fluxSplice non cochee par defaut' }
+    if ($rB[0].Ctl -and ($rB[0].Ctl.Checked -or $rB[0].IsMod)) { $e10 += 'restoreRegular cochee par defaut' }
+    if (-not [bool](Get-Setting 'fluxSplice') -or [bool](Get-Setting 'restoreRegular')) { $e10 += 'valeurs de la table' }
+    if ($rA[0].Ctl) { $rA[0].Ctl.Checked = $false; if ([bool](Get-Setting 'fluxSplice') -or [bool]$script:FluxSpliceOn) { $e10 += 'case fluxSplice sans effet sur FluxSpliceOn' } }
+    if ($rB[0].Ctl) { $rB[0].Ctl.Checked = $true; if (-not [bool](Get-Setting 'restoreRegular')) { $e10 += 'case restoreRegular sans effet' } }
+    Reset-SetRow $rA[0]; Reset-SetRow $rB[0]; Update-SetMods
+    if (-not [bool]$script:FluxSpliceOn -or [bool](Get-Setting 'restoreRegular')) { $e10 += 'remise au defaut' }
+    $lstSetCat.SelectedIndex = 1; Show-SetRows
+}
+# Entrees anglaises : controle I1 de check-source (T est un bouchon ici)
+Chk 'E10' ($e10.Count -eq 0) "lignes « $tA » (theme Ecriture, cochee par defaut, liee a FluxSpliceOn) et « $tB » (theme Lecture et restauration, decochee) ; ecarts : $(if ($e10.Count) { $e10 -join ', ' } else { 'aucun' })"
 
 $nk = if ($script:Fail) { ' ; non conformes : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-page-parametres : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

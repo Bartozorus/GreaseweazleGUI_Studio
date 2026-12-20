@@ -108,6 +108,10 @@ $Wt = Get-TestRoot $Wt
 #           de toujours ; piste protegee illisible : inchangee ; vraie Invoke-AlignAnalysis (scenario de TE18) ;
 #  TE18c    etape 4 (reste 1 de l etape 2) : vraie Invoke-AlignAnalysis, memoire de TE18 avec une empreinte : SCP de la
 #           mesure lu une seule fois pour toute l analyse, oublie a la fin, resultat egal a TE18 ;
+#  TE18d-f  etape 5 (restes de l etape 4) : lectures directes du fichier comptees aussi (aucune : empreinte de la serie,
+#           Get-AlignDiskId, prise sur les octets gardes) ; lecture gardee oubliee sur une erreur et sur un retour
+#           anticipe (try/finally) ; memoire a zones reconnue (reconnaissance bouchonnee) : decalage compte comme le
+#           recalage, phrase « Disquette reconnue » ; autre disquette : rien ;
 #  TE20     12.14 : Get-TargetMeasureWarn : pistes protegees (Prot) et pistes a la precompensation adaptee a leur longueur
 #           (Mix) de la derniere ecriture pour le lecteur qui mesure, hors des pistes saines en erreur ; temoins (sans
 #           memoire, autre lecteur cible, autre nombre de pistes, autre famille) ; asymetrie eloignee inchangee ;
@@ -2670,6 +2674,64 @@ $rF = Invoke-PtMeasure $memF 'A>0' 0 $trP
 $cF = $script:TargetWriteScpCache
 $script:LastTargetWrites = $null
 Chk 'TE18c' ($cF -and [int]$cF.Reads -eq 1 -and -not $cF.On -and $null -eq $cF.Data -and [string]$cF.Path -ceq [string]$script:AlignTmp -and [string]$rF.HealthText -ceq [string]$rP.HealthText -and (@($rF.ProtKeys) -join ',') -ceq '0.1' -and [string]$rF.OffsetText -ceq [string]$rP.OffsetText) "lectures du fichier de la mesure pendant l analyse : $(if ($cF) { $cF.Reads }) (1), octets oublies a la fin ($(if ($cF) { -not $cF.On })) ; resultat egal a TE18 : « $([string]$rF.HealthText) »"
+# TE18d (etape 5, reste de l etape 4) : lectures DIRECTES du fichier de la mesure pendant la meme analyse comptees aussi :
+# Get-TargetWriteScpBytes hors lecture gardee (enveloppe qui appelle la vraie) et Read-ScpTrackFlux sans octets fournis
+# (empreinte de la serie, Get-AlignDiskId : avant l etape 5, une lecture du fichier par essai, jusqu a 4). Read-ScpTrackFlux
+# factice ici (comptage seul, flux illisible comme sans elle) ; attendu : aucune lecture directe, octets de la lecture gardee
+$script:TeB = @{ Direct = 0; Calls = 0 }; $script:TeF = @{ Direct = 0; Data = 0 }
+$teRealB = ${function:Get-TargetWriteScpBytes}
+function Get-TargetWriteScpBytes([string]$path) {
+    $c = $script:TargetWriteScpCache; $script:TeB.Calls++
+    if (-not $c -or -not $c.On -or [string]$c.Path -cne $path) { $script:TeB.Direct++ }
+    $b = & $teRealB $path
+    return , $b
+}
+function Read-ScpTrackFlux([string]$path, [int]$tn, [byte[]]$data = $null) {
+    if ($null -eq $data) { $script:TeF.Direct++ } else { $script:TeF.Data++ }
+    throw 'flux factice'
+}
+$script:TargetWriteScpCache = $null
+$rD = Invoke-PtMeasure $memF 'A>0' 0 $trP
+$cD = $script:TargetWriteScpCache
+$script:LastTargetWrites = $null
+Remove-Item -LiteralPath 'function:Read-ScpTrackFlux'
+${function:Get-TargetWriteScpBytes} = $teRealB
+Chk 'TE18d' ($cD -and [int]$cD.Reads -eq 1 -and $script:TeB.Direct -eq 0 -and $script:TeB.Calls -ge 2 -and $script:TeF.Direct -eq 0 -and $script:TeF.Data -ge 1 -and [string]$rD.OffsetText -ceq [string]$rP.OffsetText) "lectures directes : Get-TargetWriteScpBytes $($script:TeB.Direct) sur $($script:TeB.Calls) appels, Read-ScpTrackFlux $($script:TeF.Direct) (essais d empreinte sur les octets gardes : $($script:TeF.Data)) ; lecture gardee : $(if ($cD) { $cD.Reads })"
+# TE18e (etape 5, reste de l etape 4) : lecture gardee oubliee aussi sur une erreur de l analyse (try/finally) et sur le
+# retour anticipe d une relecture des pistes en erreur (Start-AlignReread) ; fonctions remplacees ici le temps du cas
+$teRealO = ${function:Invoke-TargetRecalOffer}
+function Invoke-TargetRecalOffer($res, $tracks) { throw 'erreur factice du recalage' }
+$script:TargetWriteScpCache = $null; $errE = ''
+try { $null = Invoke-PtMeasure $memF 'A>0' 0 $trP } catch { $errE = "$($_.Exception.Message)" }
+$cE = $script:TargetWriteScpCache
+${function:Invoke-TargetRecalOffer} = $teRealO
+$teRealR = ${function:Start-AlignReread}
+function Start-AlignReread($tracks, $prot) { return $true }
+$script:TargetWriteScpCache = $null
+$rE2 = Invoke-PtMeasure $memF 'A>0' 0 $trP
+$cE2 = $script:TargetWriteScpCache
+${function:Start-AlignReread} = $teRealR
+$script:LastTargetWrites = $null
+Chk 'TE18e' ($errE -ceq 'erreur factice du recalage' -and $cE -and -not $cE.On -and $null -eq $cE.Data -and [int]$cE.Reads -eq 1 -and $null -eq $rE2 -and $cE2 -and -not $cE2.On -and $null -eq $cE2.Data) "erreur de l analyse : « $errE », lecture gardee oubliee ($(if ($cE) { -not $cE.On })) ; retour anticipe (relecture lancee) : resultat $(if ($null -eq $rE2) { 'aucun' } else { 'pose' }), lecture gardee oubliee ($(if ($cE2) { -not $cE2.On }))"
+# TE18f (etape 5, reste de l etape 4) : vraie Invoke-AlignAnalysis, memoire d une ecriture a zones reconnue comme la
+# disquette mesuree : decalage corrigible compte comme le recalage (vraies Get-TargetWriteMemoryFor, Get-ReadOffsetMem,
+# Get-ReadOffset, Get-ReadOffsetText). Reconnaissance par l empreinte remplacee ici par 'same' (le vrai rapprochement des
+# empreintes : logic-recalage-rc2, C54c). Memoire : tete 0, zone corrigee au cylindre 1 (ZoneDz -2 ns) et zone sans
+# correction connue au cylindre 2. Pistes factices identiques : mediane de la tete 0 inchangee (TE18), 1 piste de zone
+# comptee correction retiree, 1 ecartee ; sans reconnaissance (memoire d une autre disquette) : rien de dit
+$teRealS = ${function:Test-TargetWriteSameDisk}
+function Test-TargetWriteSameDisk($mem, [byte[]]$data, $tracks) { return 'same' }
+$memZ = New-PtMem; $memZ.Fp = [string[]]@('z1', 'z2', 'z3', 'z4', 'z5', 'z6', 'z7', 'z8'); $memZ.FpTn = 0; $memZ.FpCell = 1888.0
+$memZ.H = @{ '0' = @{ Zones = [int[]]@(1, 2); ZoneDz = @{ 1 = -2.0 } } }
+$script:TargetWriteScpCache = $null
+$rZ = Invoke-PtMeasure $memZ 'A>0' 0 $trP
+$cZ = $script:TargetWriteScpCache
+function Test-TargetWriteSameDisk($mem, [byte[]]$data, $tracks) { return 'other' }
+$rZo = Invoke-PtMeasure $memZ 'A>0' 0 $trP
+${function:Test-TargetWriteSameDisk} = $teRealS
+$script:LastTargetWrites = $null
+$expZf = [string]$rP.OffsetText + " Disquette reconnue (écriture du 07/12/2026 10:00), pistes comptées comme pour le recalage : 1 piste(s) des zones corrigées, leur correction retirée ; 1 piste(s) d'une correction de tête entière ou d'une zone non gardée écartée(s)."
+Chk 'TE18f' ([string]$rP.OffsetText -and [string]$rZ.OffsetText -ceq $expZf -and $cZ -and [int]$cZ.Reads -eq 1 -and -not $cZ.On -and -not ([string]$rZo.OffsetText).Contains('Disquette reconnue')) "memoire a zones reconnue : « $([string]$rZ.OffsetText) » ; autre disquette : « $([string]$rZo.OffsetText) » ; lecture gardee : $(if ($cZ) { $cZ.Reads })"
 
 # TE19 (12.14) : case « Asym. » d une piste protegee contre la copie. Ses intervalles sont voulus par la protection : la
 # case garde la valeur mesuree, sans la couleur d un niveau (fond et texte par defaut de la liste, ceux de la case

@@ -76,7 +76,7 @@ if ($miss.Count) { throw "fonctions introuvables : $($miss -join ', ')" }
 $sb = New-Object System.Text.StringBuilder
 foreach ($n in $load) { [void]$sb.AppendLine($all[$n].Extent.Text); [void]$sb.AppendLine('') }
 foreach ($st in (Get-PeAst (Join-Path $mods '040-etat-formats.ps1')).EndBlock.Statements) {
-    if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and $st.Left.Extent.Text -ceq '$script:ProgCost') { [void]$sb.AppendLine($st.Extent.Text) }
+    if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and ($st.Left.Extent.Text -ceq '$script:ProgCost' -or $st.Left.Extent.Text -ceq '$script:WrRewriteShare')) { [void]$sb.AppendLine($st.Extent.Text) }
 }
 $gen = Join-Path $here 'gen-page-ecrire.ps1'
 [System.IO.File]::WriteAllText($gen, $sb.ToString(), (New-Object System.Text.UTF8Encoding($true)))
@@ -254,11 +254,16 @@ $chkWWarm.Checked = $true; $d1w = Get-WrModeMinutes 'slow'; $chkWWarm.Checked = 
 $d1f = Get-WrModeMinutes 'fast'
 $d1c = Get-WrModeMinutes 'custom'
 # couts (040) : fixe 5 s ; par piste effacement 0,23, ecriture 0,40, verification 0,58, relecture 0,2 + 3 x 0,2
-Chk 'D1' ($d1f -eq 4 -and $d1s -eq 5 -and $d1v -eq 6 -and $d1w -eq 8 -and $null -eq $d1c) "durees estimees, 160 pistes : rapide $d1f min ; soignee $d1s min avec la verification du contenu, $d1v min avec celle de gw, $d1w min avec 2 min de prechauffage ; sur mesure : aucune ($($null -eq $d1c))"
+# 12.15 rc2 (D6) : la soignee compte une passe de reecriture sur un quart des pistes (40) : effacement 5 + 0,23 x 40,
+# ecriture 5 + 0,40 x 40 (ou 0,98 avec la verification de gw), relecture 5 + 0,8 x 40 : 72,2 s (95,4 s avec celle de
+# gw) ; 253,8 + 72,2 = 326 s : 6 min ; 346,6 + 95,4 = 442 s : 8 min ; prechauffage (avec la verification de gw, comme le
+# cas precedent) : 442 + 120 = 562 s : 10 min ; rapide inchangee.
+# La mesure sur l image n est pas comptee ici (Test-WriteLevelWanted absente : Test-WrModeMeasure rend faux)
+Chk 'D1' ($d1f -eq 4 -and $d1s -eq 6 -and $d1v -eq 8 -and $d1w -eq 10 -and $null -eq $d1c) "durees estimees, 160 pistes : rapide $d1f min ; soignee $d1s min avec la verification du contenu, $d1v min avec celle de gw, $d1w min avec 2 min de prechauffage ; sur mesure : aucune ($($null -eq $d1c))"
 # 12.15 : soignee avec 8 passes d effacement : 7 effacements de plus (5 + 0,23 x 160 = 41,8 s chacun) : 253,8 + 292,6 s
 # = 546,4 s, 10 min ; rapide inchangee (une passe)
 $script:PePasses = 8; $script:PeBy = $true; $d2s = Get-WrModeMinutes 'slow'; $d2f = Get-WrModeMinutes 'fast'; $script:PePasses = 1
-Chk 'D2' ($d2s -eq 10 -and $d2f -eq $d1f) "durees estimees avec 8 passes d effacement, 160 pistes : soignee $d2s min (10 attendues : 7 effacements de 41,8 s de plus) ; rapide $d2f min, inchangee ($d1f)"
+Chk 'D2' ($d2s -eq 11 -and $d2f -eq $d1f) "durees estimees avec 8 passes d effacement, 160 pistes : soignee $d2s min (11 attendues : 7 effacements de 41,8 s de plus et la passe de reecriture, 618,6 s) ; rapide $d2f min, inchangee ($d1f)"
 
 # =====================================================================================================================
 '--- U : suivi de l ecriture'

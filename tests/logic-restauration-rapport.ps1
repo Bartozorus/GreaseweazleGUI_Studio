@@ -79,6 +79,7 @@ $code = (Get-FnText $f300 @('Get-RestoreFormat', 'Get-RsCalibText', 'Get-Restore
         (Get-FnText (Join-Path $m '260-fn-calib-rapide.ps1') @('Get-LevelBeforeWriteKind') -Optional) + "`r`n`r`n" +
         (Get-FnText (Join-Path $m '220-fn-profil-precomp.ps1') @('Get-CurveDate')) + "`r`n`r`n" +
         (Get-FnText (Join-Path $m '230-fn-calib-courbe.ps1') @('Get-CalibFamilyName')) + "`r`n`r`n" +
+        (Get-FnText (Join-Path $m '270-fn-calib-complete.ps1') @('Format-CalDuration')) + "`r`n`r`n" +
         (Get-FnText (Join-Path $m '150-fn-pistes-densite.ps1') @('Test-HdFormat')) + "`r`n`r`n" +
         (Get-FnText (Join-Path $m '120-fn-configuration.ps1') @('Update-SettingDependents')) + "`r`n`r`n" +
         "function Invoke-WritePlan(`$r) {`r`n    $sPlan`r`n    $sLog`r`n}`r`n"

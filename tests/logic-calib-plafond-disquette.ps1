@@ -513,7 +513,7 @@ $usesTxt = (@($uses.Keys | Sort-Object) | ForEach-Object { "$_ x$($uses[$_])" })
 # 12.11 rc7 (R16, adapte a dessein) : la correction par zones borne la courbe decalee a CalHardMaxNs (170 : Get-WriteZoneSpec)
 # 12.12 rc12 (adapte a dessein) : la mesure de l onglet Qualite jugee pour le lecteur cible borne la courbe attendue comme
 # l ecriture (172 : Get-TargetMeasurePlan, meme regle que Get-WriteFactorPlan)
-$usesExp = '120:Load-Config x3, 140:Get-WriteFactorPlan x1, 145:Get-PrecompBoundTip x2, 170:Get-WriteZoneSpec x1, 172:Get-TargetMeasurePlan x1, 230:Get-PrecompBoundChoices x1, 230:Get-PrecompBoundText x1, 230:Set-CalibScale x1, 230:Set-PrecompBound x1, 265:Get-BoundAdviceNs x1, 265:Get-DiskCapNs x1, 276:Test-ContentMeasurable x1, 560:(script) x1'
+$usesExp = '120:Load-Config x3, 140:Get-FluxRegularPrec x1, 140:Get-WriteFactorPlan x1, 145:Get-PrecompBoundTip x2, 170:Get-WriteZoneSpec x1, 172:Get-TargetMeasurePlan x1, 230:Get-PrecompBoundChoices x1, 230:Get-PrecompBoundText x1, 230:Set-CalibScale x1, 230:Set-PrecompBound x1, 265:Get-BoundAdviceNs x1, 265:Get-DiskCapNs x1, 276:Test-ContentMeasurable x1, 560:(script) x1'
 function Get-Callers([string]$name) { return ((@($calls[$name]) | Sort-Object) -join ', ') }
 $f270 = Join-Path $mods '270-fn-calib-complete.ps1'
 $spAst = Get-FnAst $f270 'Start-PrecompCalib'

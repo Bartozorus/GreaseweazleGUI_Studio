@@ -648,6 +648,9 @@ function Read-GwOutput([bool]$flush) {
                 $k = "$($Matches[1]).$($Matches[2])"; $n = [int]$Matches[3]
                 if (-not $script:WriteRetries.ContainsKey($k) -or $n -gt $script:WriteRetries[$k]) { $script:WriteRetries[$k] = $n }
             }
+            # 12.15 rc2 (A1) : fin de l ecriture d une piste de flux dite par gw 1.23 (« Write all » : point du bloc WRSP suivi ;
+            # « Terminate at index »), lue par Test-FluxWriteGwSplice (170)
+            if ($null -ne $script:WriteSplice -and $l -match '^T(\d+)\.(\d+)\b[^:]*: Writing Track \(.*\b(Write all|Terminate at index)\)') { $script:WriteSplice["$($Matches[1]).$($Matches[2])"] = [string]$Matches[3] }
             if ($l -match '^T(\d+)\.(\d+)\b[^:]*: Writing Track') {
                 $script:WriteTracks["$($Matches[1]).$($Matches[2])"] = $true
                 if ($script:EraseLog) { $script:EraseLog.Written["$($Matches[1]).$($Matches[2])"] = $true }   # 12.8.2 (Start-ImageWrite, 170)

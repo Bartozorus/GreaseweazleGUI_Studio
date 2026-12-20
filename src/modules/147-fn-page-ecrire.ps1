@@ -160,13 +160,26 @@ function Get-WrCalibNote([string]$mode) {
     return ((T 'calibration automatique {0} du lecteur ({1}) : un motif de test est écrit sur la disquette, puis l''image') -f "$kind", (Get-CalibFamilyName $fam))
 }
 
+function Test-WrModeMeasure([string]$mode, [string]$img, [string]$fmt) {
+    # 12.15 rc2 (D6) : mesure sur l image comptee dans la duree annoncee de la « Soignee » : case de la mesure
+    # (Test-WriteLevelWanted, 140), image calibrable en double densite (Get-WriteLevelKind 'dd'), mesure sur l image
+    # (Get-LevelBeforeWriteKind 'content', 260), fenetre de la mesure qui ne decide pas d ecrire sans mesure (measureAsk) ;
+    # jamais en restauration. Erreur : non comptee
+    if ($mode -ne 'slow' -or $script:Restore -or -not $img) { return $false }
+    try { return [bool]((Test-WriteLevelWanted 'slow') -and [string](Get-WriteLevelKind $img $fmt) -ceq 'dd' -and [string](Get-LevelBeforeWriteKind 'slow' $false $true) -ceq 'content' -and [string](Get-Setting 'measureAsk') -cne 'nomeasure') } catch { return $false }
+}
+
 function Get-WrModeMinutes([string]$mode) {
     # Duree estimee d une facon d ecrire, en minutes entieres (arrondi au-dessus), d apres le poids des commandes de la
     # barre d avancement (Get-GwCmdUnits, 110 : couts par piste releves en secondes) : commandes que l ecriture lancerait,
     # sur les pistes de l image (160 si elles ne se lisent pas). Rapide : effacement haute frequence (double densite),
     # ecriture des deux tetes avec la verification de gw. Soignee : prechauffage s il est demande, effacement, une ecriture
     # par tete (sans la verification de gw quand la verification du contenu la remplace, Get-WriteContentPlan), relecture
-    # du controle (3 tours) ; ni les reecritures ni la mesure de la disquette. Sur mesure, image absente : $null
+    # du controle (3 tours) ; ni les reecritures ni la mesure de la disquette. Sur mesure, image absente : $null.
+    # 12.15 rc2 (D6) : la « Soignee » compte aussi une passe de reecriture sur WrRewriteShare des pistes (effacement en
+    # double densite, ecriture, relecture de 3 tours) et, quand elle precede l ecriture (Test-WrModeMeasure), la mesure sur
+    # l image (Get-ContentMeasureMinutes, 276 : 40 cylindres, 80 pistes, 3 passes, sans prechauffage : celui de
+    # l ecriture la precede et l ecriture qui suit le saute) ; effacement en N passes en restauration aussi (B5)
     $img = [string]$txtWFile.Text; $fmt = [string]$cmbWFmt.Text
     if (@('fast', 'slow') -notcontains $mode -or -not $img) { return $null }
     $n = 160
@@ -184,11 +197,21 @@ function Get-WrModeMinutes([string]$mode) {
             $opts = @('write') + @(Get-CommonArgs) + @(Get-WriteFormatArgs)
             $by = [bool](Get-WriteContentPlan $img $true @{ Post = $true; Blocker = (Get-WriteCheckBlocker $img $fmt) } (Get-EraseMode $hd) '' $opts).On
         } catch { $by = $false }
-        $nv = if ($by) { @('--no-verify') } else { @() }
+        # Cloture de l etape 5 : flux brut ecrit tel quel (Test-RawFluxWrite, 140) : gw ne le verifie pas (journaux du
+        # 19/12/2026 : 37 s par tete contre 84 s pour une ecriture verifiee) : pas de cout de verification
+        $raw = $false; try { $raw = [bool](Test-RawFluxWrite $img $fmt) } catch { $raw = $false }
+        $nv = if ($by -or $raw) { @('--no-verify') } else { @() }
         $h = [int][math]::Ceiling($n / 2)
         $sec += 2 * (& $u (@('write') + $pre + $nv) $h)
         $sec += 2 * (& $u @('read', '--revs=3') $h)
         if ($chkWWarm -and $chkWWarm.Checked -and $numWWarmMin) { $sec += 60.0 * [double]$numWWarmMin.Value }
+        $q = [int][math]::Ceiling($n * [double]$script:WrRewriteShare)
+        if ($q -gt 0) {
+            if (-not $hd) { $sec += & $u @('erase') $q }
+            $sec += & $u (@('write') + $pre + $nv) $q
+            $sec += & $u @('read', '--revs=3') $q
+        }
+        if (Test-WrModeMeasure $mode $img $fmt) { $sec += 60.0 * [double](Get-ContentMeasureMinutes 80 3 -NoWarmup) }
     }
     return [int][math]::Ceiling($sec / 60.0)
 }
@@ -695,7 +718,7 @@ function Update-WrFormView {
         $m = [string]$cd.Tag.Mode
         if ($cd.Tag.Dur) {
             $mn = Get-WrModeMinutes $m
-            $cd.Tag.Dur.Text = if ($null -ne $mn) { (T 'Environ {0} min') -f "$mn" } else { (T 'Durée selon vos choix') }
+            $cd.Tag.Dur.Text = if ($null -eq $mn) { (T 'Durée selon vos choix') } elseif (Test-WrModeMeasure $m ([string]$txtWFile.Text) ([string]$cmbWFmt.Text)) { (T "Environ {0} min (mesure sur l'image comprise)") -f "$mn" } else { (T 'Environ {0} min') -f "$mn" }
         }
         $sel = ($m -ceq [string]$script:WrMode)
         if ([bool]$cd.Tag.On -ne $sel) { $cd.Tag.On = $sel; $cd.BackColor = $(if ($sel) { [System.Drawing.Color]::FromArgb(234, 241, 251) } else { [System.Drawing.Color]::White }); $cd.Invalidate() }

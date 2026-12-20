@@ -229,8 +229,8 @@ $script:PrecompThresholdNs = 1950                   # cellule < seuil -> profil 
 # 12.14 : precompensation selon la longueur de chaque piste d une image IPF (142). Une image est ecrite avec la courbe de
 # sa famille (standard ou long track, selon sa cellule mediane) ; une piste a part des autres recoit la part t de l ecart
 # entre les courbes des deux familles : t = (bits de la piste - reference des pistes de l image) / (bits de l autre
-# famille - bits de la famille), borne a [0 ; 1] (Get-TrackLenShareRel ; 12.15 : a [0 ; TrackLenMaxShare] pour une image
-# standard, voir plus bas). La part est mesuree depuis la longueur de
+# famille - bits de la famille), borne a [0 ; 1] (Get-TrackLenShareRel ; 12.15 rc2 : borne haute TrackLenMaxExcess pour une
+# image standard, voir plus bas). La part est mesuree depuis la longueur de
 # reference des pistes de l image (Get-TrackLenRefBits : leur mediane, la valeur centrale haute pour un nombre pair de
 # pistes, celle qui donne la famille de l image ; 12.14 version finale, Get-Median jusqu a la rc2), pour laquelle la
 # valeur de la tete est reglee, et non depuis la longueur du motif de la courbe (une piste
@@ -243,16 +243,33 @@ $script:TrackLenStdBits = 100000
 $script:TrackLenLongBits = 105500
 $script:TrackLenMinShare = 0.25
 $script:TrackLenPairTol = 0.1
-# 12.15 : TrackLenMaxShare : borne haute de la part t d une piste d une image standard (Get-TrackLenShareRel, 142). Au-dela
-# de la famille long track (t > 1 : ecart a la reference plus grand que l ecart entre les longueurs des familles des
-# courbes utilisees, Get-TrackLenFamilyBits), la loi W x (1 + t x (RG / RF - 1)) est prolongee en ligne droite (12.14 : plafond a
-# 1) jusqu a la longueur de piste essayee sur le materiel (18/12/2026 : part t de 2,1 depuis la longueur de reference
-# des pistes de son image) ; une piste plus longue encore recoit la valeur de ce plafond. Essai : une image, une piste,
-# une disquette, une ecriture par valeur ; loi volontairement prudente (l optimum mesure etait plus haut). Image a
-# longues pistes : borne 1, inchangee. Lot 3b : essai fait dans une ecriture pour un lecteur cible (facteur par cylindre
-# de la calibration croisee) ; dans toute autre ecriture, dont celle du lecteur qui ecrit pour lui-meme, part bornee a 1
-# comme en 12.14 (Get-TrackLenWrite, Get-TrackLenPlan)
-$script:TrackLenMaxShare = 2.1
+# 12.15 rc2 (lot C, C2 puis C1) : loi au-dela de la famille long track d une image standard (part t > 1 : ecart a la
+# reference plus grand que l ecart entre les longueurs des familles des courbes utilisees, Get-TrackLenFamilyBits ; 12.14 :
+# part bornee a 1). Avec V1 = W x RG / RF, valeur de la part 1 : V = V1 + Kx x (t - 1) x (V1 - W) (Get-TrackLenValue, 142).
+#  - TrackLenMaxExcess : part bornee a celle d une piste plus longue que la reference de 11,2 % (plus longue piste essayee
+#    sur le materiel), t max = max(1 ; TrackLenMaxExcess x reference / ecart des familles) (Get-TrackLenShareRel) ; remplace
+#    TrackLenMaxShare de la rc1 (part bornee a 2,1, qui bornait autrement les courbes propres et les courbes croisees).
+#  - Ecriture pour un lecteur cible : Kx = TrackLenExtGain, puis V au plus TrackLenExtMaxRatio x V1. Essai du 20/12/2026 :
+#    piste tres longue d une image standard ecrite par le lecteur qui ecrit, a plusieurs doses, relue par le lecteur
+#    cible : gain et rapport de la dose au jitter le plus bas, arrondis par defaut. Cloture de l etape 5 : V au plus
+#    max(V1, TrackLenExtTargetMaxNs) aussi, la dose au jitter le plus bas du meme essai (une dose plus forte y
+#    surcompensait) : une piste dont V1 depasse celui de la piste essayee n est pas portee au-dela de cette dose.
+#  - Lecteur qui ecrit pour lui-meme : Kx = TrackLenExtGainSelf (meme essai, relu par le lecteur qui a ecrit), puis V au
+#    plus max(V1, TrackLenExtSelfMaxNs) : borne ABSOLUE, plus forte dose essayee pour soi ; jamais sous V1, la valeur de
+#    la rc1 (un lecteur dont V1 depasse deja cette borne garde la valeur de la rc1). Cloture de l etape 5 : loi prolongee
+#    pour soi seulement quand V1 ne depasse pas TrackLenExtSelfBaseMaxNs : l essai a ete fait sur une piste dont V1 vaut
+#    le quart de la borne absolue ; un lecteur dont la courbe long track demande deja plus de la moitie de cette borne n a
+#    pas ete essaye pour lui-meme et garde la valeur de la rc1 (decision a confirmer par l essai du bloc Q).
+#  - Kx a 0 : part ramenee a 1, valeur de la rc1 du lecteur qui ecrit pour lui-meme ; Kx a 1 sans borne : loi de la rc1.
+# Limites de l essai : une piste, une disquette, un couple de lecteurs ; pistes longues d autres cylindres : meme gain
+# (hypothese). Reglage trackLenFix decoche : rien de cela (Get-TrackLenWrite)
+$script:TrackLenMaxExcess = 0.112
+$script:TrackLenExtGain = 3.5
+$script:TrackLenExtMaxRatio = 3.3
+$script:TrackLenExtGainSelf = 1.74
+$script:TrackLenExtSelfMaxNs = 100
+$script:TrackLenExtSelfBaseMaxNs = 50
+$script:TrackLenExtTargetMaxNs = 195
 # 12.8 (point 7) : seuils du prereglage Standard, constante unique : reglage par defaut, jugement d un original et
 # garde-fou du controle apres ecriture (toujours Standard, quel que soit le reglage)
 $script:JitterStdOk = 120
@@ -554,14 +571,37 @@ $script:ContentSpliceMinAnchors = 1
 # par tour, grappe restante de la zone de l index a ScpIdxClusterNs au plus de l index (G6), contenu identique a
 # l original par (a) et (b) (sinon piste relue sans tolerance). Sans decalage mesure : aucune tolerance
 $script:ScpIdxJoinTolAlignNs = 20000
-# 12.15 rc2 (A2) : fin d ecriture placee dans un espace vide (bloc WRSP, etape 5 : reglage). Faux jusqu a l etape 5 :
-# toutes les pistes dont l index tombe dans des donnees (Get-FluxSplicePlan, 190) sont signalees (Complete-RestoreRead, 300)
-$script:FluxSpliceOn = $false
+# 12.15 rc2 (A2, A1) : fin d ecriture placee dans un espace vide (bloc WRSP du fichier ecrit, New-FluxWriteImage, 192) :
+# variable du reglage fluxSplice (table ci-dessous, Get-Setting et Set-SettingStore, 120), vrai par defaut. Avant l ecriture,
+# annonce des pistes dont l index tombe dans des donnees (Complete-RestoreRead, 300) ; apres, les textes suivent le fichier
+# reellement ecrit (Get-RestoreSpliceView, 300)
+$script:FluxSpliceOn = $true
+# 12.15 rc2 (A1) : garde du point recalcule sur le fichier ecrit (flux regularise) : meme point que sur l original a
+# FluxSpliceGuardCells cellules pres, sinon valeur 0 (fin a l index) sur la piste
+$script:FluxSpliceGuardCells = 64
+# 12.15 rc2 (B4) : bouts bruts de chaque tour regularise (raccord d ecriture de la capture gardee), en ns
+$script:FluxRegularKeepNs = 1000000
+# 12.15 rc2 (A1) : fichier ecrit de la derniere ecriture d une copie de flux (Invoke-FluxWritePrep, 140) et fin d ecriture
+# de chaque piste dite par gw (Read-GwOutput, 110 : « Write all » ou « Terminate at index ») ; $null hors de ces ecritures
+$script:FluxWrite = $null
+$script:WriteSplice = $null
+# 12.15 rc2 (D6) : part des pistes que les reecritures du controle visent, une passe, dans la duree annoncee d une ecriture
+# soignee (Get-WrModeMinutes, 147) [estimation : 16 a 48 pistes sur 160 dans les essais du 17 au 19/12/2026]
+$script:WrRewriteShare = 0.25
+# 12.15 rc2 (D8-13) : effacements haute frequence avant chaque reecriture d une passe du controle (pistes faibles et
+# zones, Invoke-WriteCheckAnalysis, 170), double densite : 1, comme en rc1 (essai du 20/12/2026 : 3 effacements au lieu
+# d un, sans gain mesurable). Ne depend pas du reglage eraseHfreqPasses (ecriture de l image)
+$script:RewriteErasePasses = 1
 # 12.15 rc2 (A3, cloture de l etape 4) : piste ecrite avec un point de fin d ecriture (bloc WRSP) : (a) ecarte l espace vide
 # du point, de son debut a la synchro qui le suit, et ContentSpliceWrspMarginNs de plus de chaque cote (Get-ContentSpliceWin,
 # 170) ; (b) decide seule de sa reecriture (Set-ContentVerdicts). Rejeu du 20/12/2026 (copie ecrite avec ces points, relue
 # par le meme lecteur) : 0,5 ms retire la difference de l espace vide d une piste que 0 et 0,25 ms laissaient
 $script:ContentSpliceWrspMarginNs = 500000
+# Cloture de l etape 5 : meme piste : (a) compte avec des bords tolerants a un decalage du contenu de la copie de moins de
+# ContentSpliceEdgeNs (Compare-TrackContent, Add-ContentSpliceCheck, 170) ; une difference restante rend la piste
+# differente (reecrite), des blocs seulement aux bords ne sont qu un constat. Rejeu du 20/12/2026 : decalage du contenu
+# de 224 us au plus sur les pistes ecrites avec un point, 72 us au plus sur celles qui finissent a l index
+$script:ContentSpliceEdgeNs = 500000
 # Garde par synchro (verification du 27/10/2026, Test-ScpZoneSync) : zone aussi jugee « avec donnees » si le tour 0
 # contient la double synchro MFM 0x4489 (classes ScpIdxSync : AmigaDOS, IBM et Atari MFM) qui commence a moins de
 # ScpIdxZoneNs apres l index, ou a moins de ScpIdxSyncBeforeNs avant la fin du tour 0 (secteur a cheval sur l index) : un
@@ -698,6 +738,12 @@ $script:SettingDefs = [ordered]@{
     # (Get-WriteErasePasses, 150) ; 1 : un seul, comme en 12.14. Ligne de la page « Parametres » (540). Cle neuve
     # write.eraseHfreqPasses, ignoree par une version precedente
     eraseHfreqPasses   = @{ Sec = 'write';   Key = 'eraseHfreqPasses';   Type = 'int';    Def = 8;        Min = 1; Max = 16 }
+    # 12.15 rc2 (A1, A5) : copie de flux SCP ecrite avec un point de fin d ecriture dans un espace vide (bloc WRSP d un fichier
+    # derive, New-FluxWriteImage, 192), coche par defaut ; variable FluxSpliceOn. Cle neuve write.fluxSplice
+    fluxSplice         = @{ Sec = 'write';   Key = 'fluxSplice';         Type = 'bool';   Def = $true;    Var = 'FluxSpliceOn' }
+    # 12.15 rc2 (B4) : restauration en copie de flux : flux regularise par l application (ScpStats.Regularize) dans le fichier
+    # derive ; decoche par defaut dans la rc2 (jamais essaye sur le materiel). Cle neuve restore.regular
+    restoreRegular     = @{ Sec = 'restore'; Key = 'regular';            Type = 'bool';   Def = $false }
     jitterOk           = @{ Sec = 'quality'; Key = 'jitterOk';           Type = 'int';    Def = $script:JitterStdOk;    Min = 30; Max = 300; Var = 'JitterOk' }
     jitterWatch        = @{ Sec = 'quality'; Key = 'jitterWatch';        Type = 'int';    Def = $script:JitterStdWatch; Min = 40; Max = 600; Var = 'JitterWatch' }
     cleanPasses        = @{ Sec = 'tools';   Key = 'passes';             Type = 'int';    Def = 3;        Min = 1; Max = 20 }

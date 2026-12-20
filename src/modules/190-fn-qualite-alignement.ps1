@@ -1961,6 +1961,12 @@ function Get-AlignDiskId($tracks, [string]$path, [string]$drive, $metrics = $nul
     # (meme seuil que l empreinte de la restauration, 300). $tracks : Read-ScpFile (numero gw -> tours) ; $metrics : cle
     # « c.h » -> Get-TrackMetrics (calculees ici sans elles). Aucune piste ne convient, ou flux illisible : Fp $null.
     # Rend @{ Drive ; Keys ; Tn ; Cell ; Fp }
+    # 12.15 rc2 (etape 5, reste de l etape 4) : pendant l analyse d une mesure (lecture gardee de ce fichier ouverte,
+    # Start-TargetWriteScpCache, 172), octets pris de cette lecture (Get-TargetWriteScpBytes) au lieu d une lecture du
+    # fichier par essai ; sinon comme avant
+    $dat = $null
+    $wc = $script:TargetWriteScpCache
+    if ($path -and $wc -and $wc.On -and [string]$wc.Path -ceq $path) { try { $dat = Get-TargetWriteScpBytes $path } catch { $dat = $null } }
     $tns = @(@($tracks.Keys) | ForEach-Object { [int]$_ } | Sort-Object)
     $id = @{ Drive = [string]$drive; Keys = (@($tns | ForEach-Object { "$([math]::Floor($_ / 2)).$($_ % 2)" }) -join ','); Tn = -1; Cell = 0.0; Fp = $null }
     $tries = 0
@@ -1975,7 +1981,7 @@ function Get-AlignDiskId($tracks, [string]$path, [string]$drive, $metrics = $nul
         if (-not ($cell -ge 1700 -and $cell -le 2300)) { continue }
         $tries++
         try {
-            $fl = Read-ScpTrackFlux $path $tn
+            $fl = Read-ScpTrackFlux $path $tn $dat
             if (-not $fl -or $fl.Count -eq 0) { continue }
             $fp = [string[]]@([ScpStats]::Fingerprint([int[]]$fl[0], $cell, 8))
             if ($fp.Count -ge 6) { $id.Tn = [int]$tn; $id.Cell = $cell; $id.Fp = $fp; break }
@@ -2179,15 +2185,17 @@ function Invoke-AlignAnalysis {
     # 12.15 rc2 (D8-l) : SCP de la mesure : memoire de la disquette reconnue par son empreinte (Get-TargetWriteMemoryFor)
     # Etape 4 (reste de l etape 2) : ce fichier lu une fois au plus pour toute l analyse (Start-TargetWriteScpCache, 172 :
     # pistes protegees, pistes a precompensation adaptee, avis du lecteur cible, decalage corrigible, recalage), oublie a
-    # sa fin (Stop-TargetWriteScpCache)
+    # sa fin (Stop-TargetWriteScpCache). 12.15 rc2 (etape 5, reste de l etape 4) : oublie aussi sur une erreur ou un
+    # retour anticipe (try/finally, corps non reindente)
     Start-TargetWriteScpCache ([string]$script:AlignTmp)
+    try {
     $ipfM = $null; try { $ipfM = Get-TargetWriteProt $drvM $amk ([string]$script:AlignTmp) } catch { $ipfM = $null }
     # 12.15 rc2 (D5) : mesure unique : pistes en erreur relues une fois avant le verdict. Premiere analyse : relecture
     # lancee, analyse reportee (Start-AlignReread) ; seconde : relecture completee sur $amk (Complete-AlignReread), avant
     # tout jugement (etat, pire piste, lecteur cible, recalage)
     $rrOut = $null
     if ($script:AlignReread) { $rrRun = $script:AlignReread; $script:AlignReread = $null; $rrOut = Complete-AlignReread $rrRun $amk }
-    elseif (Start-AlignReread $amk $(if ($ipfM) { $ipfM.Prot } else { $null })) { Stop-TargetWriteScpCache; return }
+    elseif (Start-AlignReread $amk $(if ($ipfM) { $ipfM.Prot } else { $null })) { return }   # cache oublie par le finally
     $protL = @()
     $tj = $null
     if ($chkAlTarget -and $chkAlTarget.Checked -and -not ($chkAlGuide -and $chkAlGuide.Checked)) { $tj = Get-TargetMeasurePlan $drvM $amk }
@@ -2427,7 +2435,7 @@ function Invoke-AlignAnalysis {
     # 12.11 rc8 (R17) : relecture par le lecteur cible d une ecriture gardee en memoire pour lui : recalage de la courbe
     # croisee propose (confirmation) ou refus dit au journal (Invoke-TargetRecalOffer, 172) ; rien pour une autre mesure
     [void](Invoke-TargetRecalOffer $res $amk ([string]$script:AlignTmp))   # 12.15 rc2 (C5.4, D8-l) : disquette reconnue
-    Stop-TargetWriteScpCache                              # etape 4 (reste de l etape 2) : octets de la mesure oublies
+    } finally { Stop-TargetWriteScpCache }               # etape 4 (reste de l etape 2) : octets de la mesure oublies
 
     if ($script:AlignLoop) { $script:AlignNextAt = (Get-Date).AddSeconds([int]$numAlPause.Value) }
 }

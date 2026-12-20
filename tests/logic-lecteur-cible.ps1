@@ -130,6 +130,7 @@ foreach ($p in @(
         @('265', @('Get-LevelBrandKey')),
         @('274', @('ConvertTo-FiniteOrNull', 'Get-ConfigDouble', 'Get-RecValues', 'ConvertTo-ContentConfig', 'ConvertFrom-ContentConfig', 'Limit-WriteFactor', 'Get-DriveK')),
         @('300', @('Get-RsCalibText', 'Get-RestoreTargetInfo', 'Start-RestoreWrite', 'Get-RestoreFormat', 'Get-RestorePlan')),
+        @('140', @('Test-RestoreRegularWanted')),   # 12.15 rc2 (B4) : flux regularise, decide par Start-RestoreWrite
         @('150', @('Test-HdFormat')))) {
     foreach ($n in $p[1]) { $parts.Add((Get-TgFn $p[0] $n)) }
 }

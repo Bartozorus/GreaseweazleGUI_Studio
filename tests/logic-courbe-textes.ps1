@@ -44,10 +44,10 @@ $want = @('Update-SlowUi', 'Get-WarmMinutesText', 'Get-TargetDrive', 'Set-Target
           'Get-ImageFamily', 'Get-HdCalibFamily', 'Get-FormatCalibInfo', 'Get-HfeCellInfo', 'Get-IpfCellInfo', 'Get-ScpCellInfo', 'Get-BE32', 'Test-AdfHd',
           'Get-TargetCurves', 'Get-DriveFamilyCurves', 'Get-DriveCurve', 'Get-DriveCurveKey', 'Set-DriveCurve', 'Split-DriveCurveKey', 'Get-CurveDate',
           'Get-CalibFamilyName', 'Get-FamilyCurves', 'Test-HeadCurvesCurrent', 'Update-CurveButton', 'Show-RsCurve', 'Update-RsCalib', 'Get-RsCalibText',
-          'Get-RestoreTargetInfo', 'Get-RestoreFormat', 'Get-RestorePlan', 'Update-RsRules', 'Get-Setting', 'Write-RestoreReport', 'Get-RestoreStem',
+          'Get-RestoreTargetInfo', 'Get-RestoreFormat', 'Get-RestorePlan', 'Update-RsRules', 'Get-Setting', 'Write-RestoreReport', 'Format-CalDuration', 'Get-RestoreStem',
           'Get-CrossCalibTargets', 'Test-ManualPrecomp', 'Sync-PrecompCurves', 'Split-CrossDrive', 'Get-CurveKeyLabel', 'Get-DriveCurveKeys', 'Get-DriveCurveLabel',
           'Get-CalibState', 'Get-LevelBeforeWriteKind', 'Update-WLevelUi', 'Get-WCurveSet', 'Show-WCurve', 'Get-RsCurveSet', 'Get-WriteImageFamily',
-          'Start-ImageWrite', 'Update-PrecompForImage', 'Set-PrecompFields', 'Get-TargetProfileText', 'Get-WProfileSpec', 'Set-WProfileText',
+          'Start-ImageWrite', 'Invoke-FluxWritePrep', 'Test-RestoreRegularWanted', 'Test-FluxWriteOpts', 'Get-FluxWriteDst', 'Get-FluxRegularPrec', 'Get-ScpExtBlock', 'Get-FluxSplicePlan', 'New-FluxWriteImage', 'Get-ScpByteSum', 'ConvertTo-ScpBe16', 'Update-PrecompForImage', 'Set-PrecompFields', 'Get-TargetProfileText', 'Get-WProfileSpec', 'Set-WProfileText',
           'Get-WTargetHead', 'Sync-WTargetHead', 'Get-HdProfile', 'Get-HdCommonCurve', 'Get-HdAutoFields', 'Get-HeadSpec', 'Get-WriteFormatArgs',
           'Test-ImageHighDensity', 'Get-EraseMode', 'Get-EraseFallbackNote', 'Test-ScpDensityUnknown', 'Get-TSpecHeads', 'Get-TSpecExtras', 'Set-TSpecHead',
           'Test-ScpHighDensity')

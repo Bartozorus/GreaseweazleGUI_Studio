@@ -33,7 +33,9 @@ function Get-IpfCellInfo([string]$path) {
     }
     if ($bits.Count -eq 0) { throw (T 'Aucune piste formatée dans l''IPF') }
     $sorted = $bits | Sort-Object
-    $med = [int64]$sorted[[int]($sorted.Count / 2)]
+    # 12.15 rc2 (C5.5) : indice Floor(n / 2), comme Get-TrackLenRefBits (142) et Get-HfeCellInfo ; [int](n / 2) arrondissait
+    # au pair (un rang plus haut pour 4k + 3 pistes formatees)
+    $med = [int64]$sorted[[int][math]::Floor($sorted.Count / 2)]
     # 12.11 : MaxBits, piste la plus longue (cellule la plus courte) : plafond par disquette (Get-PatternBits, 240)
     return @{ CellNs = [double](200000000.0 / $med); Bits = $med; MaxBits = [int64]($bits | Measure-Object -Maximum).Maximum; Tracks = $n; DosTracks = $dos; Source = (T 'IPF (bits par piste)') }
         })

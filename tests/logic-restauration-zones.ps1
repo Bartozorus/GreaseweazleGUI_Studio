@@ -77,7 +77,7 @@ foreach ($fd in (Get-RzAst (Join-Path $mods '190-fn-qualite-alignement.ps1')).Fi
 $want = @(@('150-fn-pistes-densite.ps1', 'Get-TrackKeyOrder'), @('150-fn-pistes-densite.ps1', 'Sort-TrackKeys'), @('150-fn-pistes-densite.ps1', 'Format-TrackList'),
           @('230-fn-calib-courbe.ps1', 'Format-CylList'), @('170-fn-controle-ecriture.ps1', 'Test-SrcOverErr'), @('170-fn-controle-ecriture.ps1', 'Set-RepZoneVerdicts'),
           @('300-fn-restauration.ps1', 'Complete-RestoreRead'), @('300-fn-restauration.ps1', 'Set-RestoreRepRules'), @('300-fn-restauration.ps1', 'Get-RestoreEdgeGroup'),
-          @('300-fn-restauration.ps1', 'Finish-Restore'), @('300-fn-restauration.ps1', 'Write-RestoreReport'), @('300-fn-restauration.ps1', 'Enter-RestoreWait'),
+          @('300-fn-restauration.ps1', 'Finish-Restore'), @('300-fn-restauration.ps1', 'Write-RestoreReport'), @('270-fn-calib-complete.ps1', 'Format-CalDuration'), @('170-fn-controle-ecriture.ps1', 'Get-SlipNoRewrite'), @('300-fn-restauration.ps1', 'Enter-RestoreWait'),
           @('300-fn-restauration.ps1', 'Get-RestoreKeepCyls'), @('170-fn-controle-ecriture.ps1', 'Invoke-WriteCheckAnalysis'), @('170-fn-controle-ecriture.ps1', 'Test-RepFakeIndex'),
           @('170-fn-controle-ecriture.ps1', 'Set-CopyUnstable'), @('170-fn-controle-ecriture.ps1', 'Merge-RepRetries'), @('170-fn-controle-ecriture.ps1', 'Get-TargetStrictKeys'),
           @('300-fn-restauration.ps1', 'Get-RestoreFluxDetail'), @('300-fn-restauration.ps1', 'Get-RestoreWeakOrigin'))   # 12.15 rc2 (etape 4) : appelees par Finish-Restore
@@ -398,7 +398,9 @@ function Invoke-RzFinish($zones, [bool]$edge = $false) {
 }
 $vZ = Invoke-RzFinish @{ '0.0' = @{ Ok = $true } } $true
 $vZt = [string]$vZ.Res.Text
-Chk 'V1' ($vZ.Res.Ok -and $vZ.Res.Icon -ceq 'h1' -and $vZt.StartsWith('RESTAURATION RÉUSSIE (avec réserve : protection reproduite, non vérifiée)') -and $vZt.Contains("1 piste(s) à zones de vitesse décalée (protection contre la copie probable) : la copie reproduit ces zones, mesurées par le lecteur ALPHA. L'application ne peut pas vérifier que la protection fonctionnera : essayez la copie sur la machine d'origine.")) "zones reproduites : icone $($vZ.Res.Icon) (h1), « $($vZt.Split("`n")[0]) »"
+# Etape 5 (reste de l etape 4) : copie de flux : conseil « machine d'origine » dit une fois (texte de la copie de flux), la
+# phrase des zones finit sans lui
+Chk 'V1' ($vZ.Res.Ok -and $vZ.Res.Icon -ceq 'h1' -and $vZt.StartsWith('RESTAURATION RÉUSSIE (avec réserve : protection reproduite, non vérifiée)') -and $vZt.EndsWith("1 piste(s) à zones de vitesse décalée (protection contre la copie probable) : la copie reproduit ces zones, mesurées par le lecteur ALPHA. L'application ne peut pas vérifier que la protection fonctionnera.") -and ([regex]::Matches($vZt, "machine d'origine")).Count -eq 1) "zones reproduites : icone $($vZ.Res.Icon) (h1), « $($vZt.Split("`n")[0]) » ; conseil « machine d'origine » $(([regex]::Matches($vZt, "machine d'origine")).Count) fois (1)"
 $vN = Invoke-RzFinish @{}
 Chk 'V2' ($vN.Res.Ok -and $vN.Res.Icon -ceq '' -and ([string]$vN.Res.Text).StartsWith("RESTAURATION RÉUSSIE`n")) "sans piste a zones jugee : verdict d avant, icone « $($vN.Res.Icon) »"
 $rz = @($vZ.Report | Where-Object { $_.StartsWith('Zones       : ') }); $re = @($vZ.Report | Where-Object { $_.StartsWith('Fin de tête : ') })

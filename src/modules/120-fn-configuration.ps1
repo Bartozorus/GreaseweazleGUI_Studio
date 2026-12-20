@@ -65,6 +65,7 @@ function Get-Setting([string]$k) {
         'contentKMid'        { return [double]$script:ContentKMid }     # 12.8.1 : niveaux de la mesure sur l image (276)
         'contentKLow'        { return [double]$script:ContentKLow }
         'contentKeepMeasures' { return [int]$script:ContentKeepMeasures }   # 12.9 (D6) : relectures gardees (276)
+        'fluxSplice'         { return [bool]$script:FluxSpliceOn }          # 12.15 rc2 (A1) : point de fin d ecriture (040)
     }
     return $script:Settings[$k]
 }
@@ -80,6 +81,7 @@ function Set-SettingStore([string]$k, $v) {
         'contentKMid'        { $script:ContentKMid = [double]$v; return }
         'contentKLow'        { $script:ContentKLow = [double]$v; return }
         'contentKeepMeasures' { $script:ContentKeepMeasures = [int]$v; return }
+        'fluxSplice'         { $script:FluxSpliceOn = [bool]$v; return }
     }
     $script:Settings[$k] = $v
 }

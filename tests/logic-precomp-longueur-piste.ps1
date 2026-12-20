@@ -79,8 +79,23 @@ $Wt = Get-TestRoot $Wt
 #     asymetrie attendue), lecteur cible sans le facteur ($xp absent), lecteur cible egal au lecteur qui ecrit
 #     (Get-TargetDrive : aucun lecteur cible), ecriture rapide pour soi et pour le lecteur cible, reglage decoche, part
 #     exactement 1 (Ext faux, meme valeur dans les deux regimes), champ Mix (memoire de l ecriture) inchange.
-#  S7 (12.15) : constante TrackLenMaxShare, versions de calcul des calibrations (CalibCalc 12.10, CalibCalcHd 12.7)
-#     inchangees, appels des fonctions Get-TrackLen* limites aux modules 140, 142 et 276 (aucun module de calibration).
+#  S7 (12.15 rc2) : constantes TrackLenMaxExcess, TrackLenExtGain, TrackLenExtMaxRatio, TrackLenExtGainSelf,
+#     TrackLenExtSelfMaxNs (TrackLenMaxShare retiree), versions de calcul des calibrations (CalibCalc 12.10, CalibCalcHd
+#     12.7) inchangees, appels des fonctions Get-TrackLen* limites aux modules 140, 142 et 276 (aucun module de calibration).
+#  12.15 rc2 (lot C) : part bornee par la longueur relative (TrackLenMaxExcess = 0,112 : t max = max(1 ; 0,112 x reference
+#     / ecart des familles)) au lieu de 2,1 ; au-dela de 1, V = V1 + Kx x (t - 1) x (V1 - W) (V1 : valeur de la part 1),
+#     lecteur cible : Kx = 3,5, V au plus 3,3 x V1 ; lecteur qui ecrit pour lui-meme : Kx = 1,74, V au plus
+#     max(V1, 100 ns) ; prolongation dans toute ecriture (plus seulement pour un lecteur cible avec le facteur) : X1, X2,
+#     X6, X7, X10, W3 et les lignes de journal (D5, X8, X9) suivent la loi nouvelle.
+#  Y  12.15 rc2 : Y1 valeur (Get-TrackLenValue : gain, rapport au plus rMax x V1, borne absolue max(V1, selfMax), RG au
+#     plus RF, gain nul, borne de precompensation, rien sous la part 1) ; Y2 propriete : gain 1 sans borne (ou rMax sans
+#     effet) : valeurs identiques a la rc1 (fonction de la rc1 recopiee ici comme oracle) ; Y3 propriete de la borne
+#     absolue : jamais sous la valeur de la part 1 (rc1), jamais au-dela de max(part 1, 100), part 1 au-dela de 100 :
+#     valeur de la rc1 ; Y4 part bornee par la longueur relative, meme longueur bornee dans deux echelles ; Y5 plans avec
+#     les constantes de 040 : lecteur pour lui-meme (C1-a), lecteur dont la part 1 depasse 100 ns (inchange), borne
+#     absolue qui mord, lecteur cible et rapport qui mord, lignes « limitee(s) » en francais et en anglais ; Y6 gain du
+#     lecteur pour lui-meme a 0 (position de repli) : valeurs et ligne de la rc1 par Get-TrackLenWrite ; Y7 (C5.5)
+#     Get-IpfCellInfo : indice Floor(n / 2) pour 5, 6, 7, 159 et 160 pistes, famille de l image de 159 pistes.
 # Non couvert ici : une ecriture et une relecture reelles (aucun gw, aucun lecteur), la fenetre et la page
 # « Parametres » affichees, Start-ImageWrite executee (son texte seulement, cas S4).
 Import-TestWinForms
@@ -502,14 +517,15 @@ Chk 'W2' ($w2Bad.Count -eq 0) "hors champ, rien n est calcule : $(@($w2.Keys) -j
 # W3 : IPF sans piste d une autre longueur : chaines transmises identiques, aucune ligne. IPF dont la mediane est entre
 # les deux familles (102 122 bits, famille standard d apres sa cellule), courbes du magasin (100 000 et 105 000 bits) :
 # pistes a part adaptees depuis la mediane, sans garde : 3.1 (107 500 bits : 5 378 / 5 000 = 1,0756, au-dela de la
-# famille long track ; lot 3b : ecriture ordinaire, sans lecteur cible : part bornee a 1 comme en 12.14) : 90 x 1,1 = 99 ;
+# famille long track ; 12.15 rc2 (C1) : ecriture ordinaire, lecteur pour lui-meme : V1 = 90 x 1,1 = 99 ; cloture de
+# l etape 5 : V1 au-dela de TrackLenExtSelfBaseMaxNs (50) : loi non prolongee : 99, valeur de la rc1, sans Ext) ;
 # 7.0 (104 778 bits : 2 656 / 5 000 = 0,5312) : 100 x (1 + 0,5312 x 0,2) = 110,6 -> 111 ; 9.0 (99 466 bits, plus courte
-# que la mediane) : inchangee. Ligne de journal de la 12.14 (sans la variante de la loi prolongee)
+# que la mediane) : inchangee. Ligne de journal de la 12.14 (cloture de l etape 5), sans ligne « limitee(s) »
 $w3 = Get-TrackLenWrite $ipfU '(auto)' $true '' @(0, 1) $F0 $F1 $twO '' $wfW $null $null
 $w3m = Get-TrackLenWrite $ipfM '(auto)' $true '' @(0, 1) $F0 $F1 $twO '' $wfW $null $null
 $w3mLine = "Précompensation adaptée à la longueur de 2 piste(s) : 3.1, 7.0. Ces pistes n'ont pas la longueur des autres pistes de l'image (Standard 2 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Standard 2 us et celle de la famille Long track 1,89 us ; tête 0 : cylindre 7, 100 → 111 ns ; tête 1 : cylindre 3, 90 → 99 ns."
 Chk 'W3' ($w3 -and (Test-SameRef $w3.P0 $F0) -and (Test-SameRef $w3.P1 $F1) -and [string]$w3.Line -ceq '' -and @($w3.Mix).Count -eq 0 -and $null -eq $w3.Asym -and
-          $w3m -and [string]$w3m.P0 -ceq '0=100:7=111:8=100:40=80:70=60' -and [string]$w3m.P1 -ceq '0=90:3=99:4=90:40=70:70=50' -and (@($w3m.Mix) -join ',') -ceq '3.1,7.0' -and [string]$w3m.Plan.Why -ceq '' -and $w3m.Plan.MedBits -eq 102122 -and [string]$w3m.Line -ceq $w3mLine) "IPF aux pistes de meme longueur : profils identiques, aucune ligne ; IPF dont la mediane est entre les deux familles : tete 0 « $(if ($w3m) { $w3m.P0 } else { '-' }) », tete 1 « $(if ($w3m) { $w3m.P1 } else { '-' }) », pistes $(if ($w3m) { @($w3m.Mix) -join ', ' } else { '-' }), ligne « $(if ($w3m) { [string]$w3m.Line } else { '-' }) »"
+          $w3m -and [string]$w3m.P0 -ceq '0=100:7=111:8=100:40=80:70=60' -and [string]$w3m.P1 -ceq '0=90:3=99:4=90:40=70:70=50' -and $w3m.Plan.Tracks['3.1'].Ext -eq $false -and $w3m.Plan.Tracks['3.1'].Cap -eq $false -and (@($w3m.Mix) -join ',') -ceq '3.1,7.0' -and [string]$w3m.Plan.Why -ceq '' -and $w3m.Plan.MedBits -eq 102122 -and [string]$w3m.Line -ceq $w3mLine) "IPF aux pistes de meme longueur : profils identiques, aucune ligne ; IPF dont la mediane est entre les deux familles : tete 0 « $(if ($w3m) { $w3m.P0 } else { '-' }) », tete 1 « $(if ($w3m) { $w3m.P1 } else { '-' }) », pistes $(if ($w3m) { @($w3m.Mix) -join ', ' } else { '-' }), ligne « $(if ($w3m) { [string]$w3m.Line } else { '-' }) »"
 # W4 : ecriture ordinaire rapide (courbes communes) : cylindre 0 : 95 x 1,2 = 114 ; 10.0 et 40.1 laissees
 $w4 = Get-TrackLenWrite $ipfS '(auto)' $false '' @(0, 1) $FC $null $twO '' $wfW $null $null
 Chk 'W4' ($w4 -and [string]$w4.P0 -ceq '0=114:1=95:40=75:70=55' -and $null -eq $w4.P1 -and (@($w4.Mix) -join ',') -ceq '0.0,0.1' -and (@($w4.Plan.Left) -join ',') -ceq '10.0,40.1' -and ([string]$w4.Line).Contains('cylindre 0 : 95 → 114 ns. 2 piste(s)') -and ([string]$w4.Line).EndsWith(': 10.0, 40.1.')) "ecriture ordinaire rapide : « $(if ($w4) { $w4.P0 } else { '-' }) », pistes $(if ($w4) { @($w4.Mix) -join ', ' } else { '-' }), laissees $(if ($w4) { @($w4.Plan.Left) -join ', ' } else { '-' })"
@@ -781,7 +797,7 @@ $pD5o = Get-TrackLenPlan $bitsD5 'std' $true @{ 0 = $WS0; 1 = $WS1 } $map @(0, 1
 $jD5ow = "Précompensation adaptée à la longueur de 2 piste(s) : 3.1, 7.0. Ces pistes n'ont pas la longueur des autres pistes de l'image (Standard 2 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Standard 2 us et celle de la famille Long track 1,89 us ; tête 0 : cylindre 7, 40 → 67 ns ; tête 1 : cylindre 3, 50 → 100 ns."
 $pD5l = Get-TrackLenPlan $bitsD5 'long' $true @{ 0 = $WL0; 1 = $WL1 } $map @(0, 1) $null $qL $qS 140
 $jD5 = Get-TrackLenLogText $pD5 $true 'ALPHA' ''
-$jD5w = "Précompensation adaptée à la longueur de 2 piste(s) : 3.1, 7.0. Ces pistes n'ont pas la longueur des autres pistes de l'image (Standard 2 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Standard 2 us et celle de la famille Long track 1,89 us, ou au-delà pour 1 piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles (3.1) : même progression, arrêtée à la plus grande longueur essayée sur le matériel, dans une écriture pour un lecteur cible seulement ; tête 0 : cylindre 7, 40 → 67 ns ; tête 1 : cylindre 3, 50 → 101 ns."
+$jD5w = "Précompensation adaptée à la longueur de 2 piste(s) : 3.1, 7.0. Ces pistes n'ont pas la longueur des autres pistes de l'image (Standard 2 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Standard 2 us et celle de la famille Long track 1,89 us, ou au-delà pour 1 piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles (3.1) : progression plus forte, mesurée sur le matériel pour ce type d'écriture, jusqu'à la plus grande longueur essayée ; tête 0 : cylindre 7, 40 → 67 ns ; tête 1 : cylindre 3, 50 → 101 ns."
 $d5 = [ordered]@{}
 $d5['a) sans $beyond : plan et ligne de la 12.14'] = ((Get-TlDigest $pD5o) -ceq '3.1:50>100@1/t1 7.0:40>67@0/t0.5' -and [string]$pD5o.Specs[1] -ceq '0=50:3=100:4=50:40=60:70=70' -and [string]$pD5o.Specs[0] -ceq '0=40:7=67:8=40:40=50:70=60' -and
                                                    (Get-TrackLenLogText $pD5o $true 'ALPHA' '') -ceq $jD5ow)
@@ -846,8 +862,8 @@ Chk 'D6' ($d6Bad.Count -eq 0) "ecriture rapide : image a longues pistes $(Get-Tl
 #    sont ecrites ; parts depuis la mediane de l image : 1 et 4 992 / 5 312 = 0,93976 : 40 x 96 / 41 = 93,66 -> 94 ;
 #    50 x (1 + 0,93976 x (90 / 45 - 1)) = 96,99 -> 97. (Depuis la mediane des deux seules pistes ecrites, 106 360 bits,
 #    les parts vaudraient 160 / 5 312 = 0,03 et 0 : rien.) Par Get-TrackLenWrite sur l IPF, champ Pistes « c=0 »,
-#    courbes du magasin (echelle de 5 000 bits) : parts 5 312 / 5 000 = 1,0624 (ecriture ordinaire, lot 3b : bornee a 1
-#    comme en 12.14 ; la loi prolongee donnerait 121) et 4 992 / 5 000 = 0,9984 : 100 x 1,2 = 120 ;
+#    courbes du magasin (echelle de 5 000 bits) : parts 5 312 / 5 000 = 1,0624 (12.15 rc2, lecteur pour lui-meme : V1 =
+#    100 x 1,2 = 120 depasse deja 100 ns : borne max(120, 100), valeur de la rc1) et 4 992 / 5 000 = 0,9984 : 120 ;
 #    90 x (1 + 0,9984 x 0,1) = 98,99 -> 99.
 # b) Tete 1 seule ecrite : image standard, tete 0 de 101 208 bits, tete 1 : cylindres 0 a 44 de 106 520 bits (45
 #    pistes), cylindres 45 a 79 de 101 208 bits ; mediane de l image : 101 208 (115 pistes sur 160) ; mediane de la
@@ -946,26 +962,30 @@ Chk 'D11' ($bitsD11.Count -eq 159 -and $pD11.MedBits -eq 100400 -and $pD11.On -e
            (Get-TlTrk $pD11 '78.1') -ceq '78.1:70>112@1/t0.992' -and -not $pD11.Tracks.ContainsKey('0.0') -and [string]$pD11.Specs[0] -ceq '0=40:40=100:70=109:80=60' -and [string]$pD11.Specs[1] -ceq '0=50:40=105:70=112:79=70') "nombre impair (159 pistes) : reference $($pD11.MedBits) (vraie mediane) ; $(@($pD11.Mix).Count) pistes adaptees ; tete 0 « $($pD11.Specs[0]) », tete 1 « $($pD11.Specs[1]) »"
 
 # =====================================================================================================================
-# X : 12.15, loi prolongee au-dela de la famille long track (TrackLenMaxShare). Attentes ecrites a la main.
-# X1 : part. Image standard, mediane 100 000 (100 000 vers 105 000 bits) : 105 000 -> 1 ; 105 001 -> 1,0002 ;
-# 110 000 -> 2 ; 110 500 -> 2,1 (le plafond) ; 110 501 -> 2,1 ; 200 000 -> 2,1 ; 99 000 -> 0. Image a longues pistes,
-# mediane 105 000 (105 000 vers 100 000 bits) : 94 000 -> 11 000 / 5 000 = 2,2, bornee a 1 ; 100 000 -> 1 ; 106 000 -> 0.
-# Echelle nominale (5 500 bits), image standard de mediane 101 344 : 112 894 -> 11 550 / 5 500 = 2,1 ; 113 000 -> 2,1
+# X : 12.15, loi prolongee au-dela de la famille long track. Attentes ecrites a la main.
+# X1 : part (12.15 rc2 : borne t max = max(1 ; 0,112 x mediane / ecart des familles)). Image standard, mediane 100 000
+# (100 000 vers 105 000 bits, t max = 11 200 / 5 000 = 2,24) : 105 000 -> 1 ; 105 001 -> 1,0002 ; 110 000 -> 2 ;
+# 110 500 -> 2,1 ; 110 501 -> 2,1002 ; 200 000 -> 2,24 ; 99 000 -> 0. Image a longues pistes, mediane 105 000 (105 000
+# vers 100 000 bits) : 94 000 -> 11 000 / 5 000 = 2,2, bornee a 1 ; 100 000 -> 1 ; 106 000 -> 0. Echelle nominale
+# (5 500 bits), image standard de mediane 101 344 (t max = 0,112 x 101 344 / 5 500 = 2,0638) : 112 894 -> 2,1 bornee a
+# 2,0638 ; 113 000 -> 2,0638
 $x1 = @((Get-TrackLenShareRel 105000 100000 100000 105000), (Get-TrackLenShareRel 105001 100000 100000 105000), (Get-TrackLenShareRel 110000 100000 100000 105000), (Get-TrackLenShareRel 110500 100000 100000 105000),
         (Get-TrackLenShareRel 110501 100000 100000 105000), (Get-TrackLenShareRel 200000 100000 100000 105000), (Get-TrackLenShareRel 99000 100000 100000 105000))
 $x1l = @((Get-TrackLenShareRel 94000 105000 105000 100000), (Get-TrackLenShareRel 100000 105000 105000 100000), (Get-TrackLenShareRel 106000 105000 105000 100000))
 $x1n = @((Get-TrackLenShareRel 112894 101344 $script:TrackLenStdBits $script:TrackLenLongBits), (Get-TrackLenShareRel 113000 101344 $script:TrackLenStdBits $script:TrackLenLongBits))
-Chk 'X1' ((Near $x1[0] 1) -and (Near $x1[1] 1.0002) -and (Near $x1[2] 2) -and (Near $x1[3] 2.1) -and (Near $x1[4] 2.1) -and (Near $x1[5] 2.1) -and (Near $x1[6] 0) -and $x1[1] -is [double] -and
-          (Near $x1l[0] 1) -and (Near $x1l[1] 1) -and (Near $x1l[2] 0) -and (Near $x1n[0] 2.1) -and (Near $x1n[1] 2.1)) "part, image standard : 105 000 -> $($x1[0]) ; 105 001 -> $($x1[1]) ; 110 000 -> $($x1[2]) ; 110 500 -> $($x1[3]) ; 110 501 -> $($x1[4]) ; 200 000 -> $($x1[5]) ; 99 000 -> $($x1[6]) ; image a longues pistes : 94 000 -> $($x1l[0]) (bornee a 1) ; 100 000 -> $($x1l[1]) ; 106 000 -> $($x1l[2]) ; echelle nominale : $($x1n -join ' ; ')"
+$x1tn = 0.112 * 101344 / 5500
+Chk 'X1' ((Near $x1[0] 1) -and (Near $x1[1] 1.0002) -and (Near $x1[2] 2) -and (Near $x1[3] 2.1) -and (Near $x1[4] 2.1002) -and (Near $x1[5] 2.24) -and (Near $x1[6] 0) -and $x1[1] -is [double] -and
+          (Near $x1l[0] 1) -and (Near $x1l[1] 1) -and (Near $x1l[2] 0) -and (Near $x1n[0] $x1tn) -and (Near $x1n[1] $x1tn)) "part, image standard : 105 000 -> $($x1[0]) ; 105 001 -> $($x1[1]) ; 110 000 -> $($x1[2]) ; 110 500 -> $($x1[3]) ; 110 501 -> $($x1[4]) ; 200 000 -> $($x1[5]) ; 99 000 -> $($x1[6]) ; image a longues pistes : 94 000 -> $($x1l[0]) (bornee a 1) ; 100 000 -> $($x1l[1]) ; 106 000 -> $($x1l[2]) ; echelle nominale : $($x1n -join ' ; ')"
 # X2 : valeur. 100 x 1,2 = 120 (t = 1, 12.14) ; t = 1,0000001 : 120,000002 -> 120 ; t = 1,5 : 100 x 1,3 = 130 ; t = 2,1 :
-# 100 x 1,42 = 142 (borne 200) ; t = 3 ramenee a 2,1 : 142 ; t = 2,1, borne 140 : 140 ; RG = RF, t = 2 : part ramenee a 1,
+# 100 x 1,42 = 142 (borne 200) ; t = 3 (12.15 rc2 : la part est bornee par Get-TrackLenShareRel, plus ici) : 100 x 1,6 =
+# 160 ; t = 2,1, borne 140 : 140 ; RG = RF, t = 2 : part ramenee a 1,
 # 100 ; RG 80 sous RF 100, t = 2 : part ramenee a 1 : 80 (12.14 : 80 ; prolongee vers le bas, elle donnerait 60) ; RG
 # negative, t = 2 : RG ramenee a 0, part a 1 : 0 ; W 150 au-dela de la borne 140, t = 2 : 210 ramene a max(140, 150) = 150 ;
 # 45 x (1 + 2,1 x 0,1) = 54,45 -> 54 ; W nul : 0 ; RF nul : 100
 $x2 = @((Get-TrackLenValue 100 1 100 120 140), (Get-TrackLenValue 100 1.0000001 100 120 200), (Get-TrackLenValue 100 1.5 100 120 200), (Get-TrackLenValue 100 2.1 100 120 200), (Get-TrackLenValue 100 3 100 120 200),
         (Get-TrackLenValue 100 2.1 100 120 140), (Get-TrackLenValue 100 2 100 100 200), (Get-TrackLenValue 100 2 100 80 200), (Get-TrackLenValue 100 2 100 (-20) 200), (Get-TrackLenValue 150 2 100 120 140),
         (Get-TrackLenValue 45 2.1 100 110 200), (Get-TrackLenValue 0 2 100 120 200), (Get-TrackLenValue 100 2 0 120 200))
-Chk 'X2' (($x2 -join ',') -ceq '120,120,130,142,142,140,100,80,0,150,54,0,100' -and $x2[3] -is [int]) "valeur au-dela de 1 : $($x2 -join ', ') (120, 120, 130, 142, 142, 140, 100, 80, 0, 150, 54, 0, 100)"
+Chk 'X2' (($x2 -join ',') -ceq '120,120,130,142,160,140,100,80,0,150,54,0,100' -and $x2[3] -is [int]) "valeur au-dela de 1 : $($x2 -join ', ') (120, 120, 130, 142, 160, 140, 100, 80, 0, 150, 54, 0, 100)"
 # X3 : propriete. Fonctions de la 12.14 recopiees ici (oracle) : part bornee a [0 ; 1], valeur a part bornee a 1. Grille :
 # part 0 a 1 par pas de 0,01 et parts negatives, sept valeurs W, huit couples (RF, RG) dont RG sous RF, RG negative et
 # RF nul, deux bornes : valeur identique. Parts : longueurs de piste de -12 000 a +12 000 bits autour de la mediane, par
@@ -1025,7 +1045,8 @@ $axX5 = Get-TrackLenAsymExcess $plX5 $xtX5 @((New-TlCurve 'ALPHA' '' 0 '0=50' 10
 Chk 'X5' ($axX5.Count -eq 4 -and (Near $axX5['5.1'] 38) -and (Near $axX5['6.1'] 86) -and (Near $axX5['7.1'] 62) -and (Near $axX5['8.1'] 36.4)) "asymetrie attendue au-dela de 1 : 5.1 $($axX5['5.1']), 6.1 $($axX5['6.1']), 7.1 $($axX5['7.1']), 8.1 $($axX5['8.1']) (38 ; 86 ; 62 ; 36,4)"
 # X6 : image standard de D2 (mediane 100 264 bits, piste 0.1 de 111 408 bits, t = 2,098), ecriture lente, borne 300 :
 #   a) 50 x (1 + 2,098 x (90 / 45 - 1)) = 154,89 -> 155 ; Ext ;
-#   b) piste 0.1 de 113 544 bits (t = 2,5) : part au plafond 2,1 : 50 x 3,1 = 155 ;
+#   b) piste 0.1 de 113 544 bits (t = 2,5) : part au plafond (12.15 rc2) 0,112 x 100 264 / 5 312 = 2,114 :
+#      50 x 3,114 = 155,7 -> 156 ;
 #   c) courbe long track de la tete 1 sous la courbe standard au cylindre 0 (« 0=30:40=105:70=112 ») : part ramenee a 1 :
 #      50 x 30 / 45 = 33,3 -> 33, comme en 12.14, sans Ext ; ligne de journal de la 12.14 ;
 #   d) mesure sur l image : piste 0.1 de 113 544 bits ecartee, comme en 12.14 (part >= 0,25)
@@ -1039,16 +1060,19 @@ $jX6c = Get-TrackLenLogText $pX6c $true 'ALPHA' ''
 $jX6cw = "Précompensation adaptée à la longueur de 1 piste(s) : 0.1. Ces pistes n'ont pas la longueur des autres pistes de l'image (Standard 2 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Standard 2 us et celle de la famille Long track 1,89 us ; tête 1 : cylindre 0, 50 → 33 ns."
 $x6 = [ordered]@{}
 $x6['a) loi prolongee, sans la borne'] = ((Get-TlDigest $pX6a) -ceq '0.1:50>155@1/t2.098' -and [string]$pX6a.Specs[1] -ceq '0=155:1=50:40=60:70=70' -and (Test-SameRef $pX6a.Specs[0] $WS0) -and $pX6a.Tracks['0.1'].Ext -eq $true)
-$x6['b) au-dela du plafond : valeur du plafond'] = ((Get-TlDigest $pX6b) -ceq '0.1:50>155@1/t2.1' -and (Near $pX6b.Tracks['0.1'].T 2.1) -and [string]$pX6b.Specs[1] -ceq '0=155:1=50:40=60:70=70')
+$x6['b) au-dela du plafond : valeur du plafond'] = ((Get-TlDigest $pX6b) -ceq '0.1:50>156@1/t2.114' -and (Near $pX6b.Tracks['0.1'].T (0.112 * 100264 / 5312)) -and [string]$pX6b.Specs[1] -ceq '0=156:1=50:40=60:70=70')
 $x6['c) courbe long track sous la standard'] = ((Get-TlDigest $pX6c) -ceq '0.1:50>33@1/t2.098' -and $pX6c.Tracks['0.1'].Ext -eq $false -and $jX6c -ceq $jX6cw)
 $x6['d) mesure sur l image'] = ((Get-TlKeys (Get-TrackLenMeasureSkip $ipfX6 'std' $qS $qL)) -ceq '0.1')
 $x6Bad = @($x6.Keys | Where-Object { -not $x6[$_] })
 Chk 'X6' ($x6Bad.Count -eq 0) "piste longue au cylindre 0 : $(Get-TlDigest $pX6a) ; au-dela du plafond : $(Get-TlDigest $pX6b) ; courbe long track sous la standard : $(Get-TlDigest $pX6c) ; ecarts : $(if ($x6Bad.Count) { $x6Bad -join ', ' } else { 'aucun' })"
-# X7 : Get-TrackLenWrite sur un IPF fabrique (courbes du magasin, echelle de 5 000 bits, mediane 100 000) : 0.1 de
-# 110 500 bits (t = 2,1, le plafond) et 5.1 de 112 000 bits (t = 2,4) ; lot 3b : ecriture ordinaire (lecteur qui ecrit
-# pour lui-meme) : part bornee a 1 comme en 12.14 : tete 1 : 90 x 1,1 = 99 aux cylindres 0 et 5 (la loi prolongee
-# donnerait 109 : ecriture pour le lecteur cible, X10) ; tete 0 rendue telle quelle ; ligne de la 12.14, sans Ext ni
-# asymetrie attendue. Reglage decoche : $null, rien n est calcule
+# X7 : Get-TrackLenWrite sur un IPF fabrique (courbes du magasin, echelle de 5 000 bits, mediane 100 000, t max 2,24) :
+# 0.1 de 110 500 bits (t = 2,1) et 5.1 de 112 000 bits (t = 2,4 bornee a 2,24) ; 12.15 rc2 (C1) : ecriture ordinaire
+# (lecteur qui ecrit pour lui-meme) : loi prolongee au gain 1,74, bornee a max(V1, 100) : tete 1 : V1 = 90 x 1,1 = 99 ;
+# 0.1 : 99 + 1,74 x 1,1 x 9 = 116,2 ; 5.1 : 99 + 1,74 x 1,24 x 9 = 118,4 ; bornees a 100 (rc1 : 99) ; Ext et Cap ; tete 0
+# rendue telle quelle ; ligne de la loi prolongee et ligne « limitee(s) », sans asymetrie attendue. Reglage decoche :
+# $null, rien n est calcule. Cloture de l etape 5 : V1 = 99 depasse TrackLenExtSelfBaseMaxNs (50) : loi non prolongee
+# pour soi : 99 aux cylindres 0 et 5 (valeur de la rc1), sans Ext ni Cap, ligne de la 12.14 (comportement voulu change :
+# un lecteur dont la courbe long track demande deja beaucoup n a pas ete essaye pour lui-meme)
 $ipfX7 = Join-Path $imgDir 'standard-pistes-tres-longues.ipf'; New-TlIpf $ipfX7 80 (New-TlBits 80 100000 @{ '0.1' = 110500; '5.1' = 112000 })
 Reset-TlStore
 $wX7 = Get-TrackLenWrite $ipfX7 '(auto)' $true '' @(0, 1) $F0 $F1 $twO '' $wfW $null $null
@@ -1056,15 +1080,15 @@ $script:Settings['trackLenFix'] = $false
 $wX7o = Get-TrackLenWrite $ipfX7 '(auto)' $true '' @(0, 1) $F0 $F1 $twO '' $wfW $null $null
 $script:Settings['trackLenFix'] = $true
 $jX7w = "Précompensation adaptée à la longueur de 2 piste(s) : 0.1, 5.1. Ces pistes n'ont pas la longueur des autres pistes de l'image (Standard 2 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Standard 2 us et celle de la famille Long track 1,89 us ; tête 1 : cylindre 0, 90 → 99 ns."
-Chk 'X7' ($wX7 -and [string]$wX7.P1 -ceq '0=99:1=90:5=99:6=90:40=70:70=50' -and (Test-SameRef $wX7.P0 $F0) -and (@($wX7.Mix) -join ',') -ceq '0.1,5.1' -and (Near $wX7.Plan.Tracks['5.1'].T 1) -and (Near $wX7.Plan.Tracks['0.1'].T 1) -and
-          $wX7.Plan.Tracks['0.1'].Ext -eq $false -and $wX7.Plan.Tracks['5.1'].Ext -eq $false -and [string]$wX7.Line -ceq $jX7w -and $null -eq $wX7.Asym -and $null -eq $wX7o) "Get-TrackLenWrite : tete 1 « $(if ($wX7) { $wX7.P1 } else { '-' }) », pistes $(if ($wX7) { @($wX7.Mix) -join ', ' } else { '-' }) ; reglage decoche : $(if ($null -eq $wX7o) { 'rien' } else { 'calcule' })"
+Chk 'X7' ($wX7 -and [string]$wX7.P1 -ceq '0=99:1=90:5=99:6=90:40=70:70=50' -and (Test-SameRef $wX7.P0 $F0) -and (@($wX7.Mix) -join ',') -ceq '0.1,5.1' -and (Near $wX7.Plan.Tracks['5.1'].T 2.24) -and (Near $wX7.Plan.Tracks['0.1'].T 2.1) -and
+          $wX7.Plan.Tracks['0.1'].Ext -eq $false -and $wX7.Plan.Tracks['5.1'].Ext -eq $false -and $wX7.Plan.Tracks['0.1'].Cap -eq $false -and $wX7.Plan.Tracks['5.1'].Cap -eq $false -and [string]$wX7.Line -ceq $jX7w -and $null -eq $wX7.Asym -and $null -eq $wX7o) "Get-TrackLenWrite : tete 1 « $(if ($wX7) { $wX7.P1 } else { '-' }) », pistes $(if ($wX7) { @($wX7.Mix) -join ', ' } else { '-' }) ; reglage decoche : $(if ($null -eq $wX7o) { 'rien' } else { 'calcule' })"
 # X8 : ligne de journal de X6 a) : variante qui nomme la piste prolongee, en francais et en anglais
 $jX8 = Get-TrackLenLogText $pX6a $true 'ALPHA' ''
-$jX8w = "Précompensation adaptée à la longueur de 1 piste(s) : 0.1. Ces pistes n'ont pas la longueur des autres pistes de l'image (Standard 2 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Standard 2 us et celle de la famille Long track 1,89 us, ou au-delà pour 1 piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles (0.1) : même progression, arrêtée à la plus grande longueur essayée sur le matériel, dans une écriture pour un lecteur cible seulement ; tête 1 : cylindre 0, 50 → 155 ns."
+$jX8w = "Précompensation adaptée à la longueur de 1 piste(s) : 0.1. Ces pistes n'ont pas la longueur des autres pistes de l'image (Standard 2 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Standard 2 us et celle de la famille Long track 1,89 us, ou au-delà pour 1 piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles (0.1) : progression plus forte, mesurée sur le matériel pour ce type d'écriture, jusqu'à la plus grande longueur essayée ; tête 1 : cylindre 0, 50 → 155 ns."
 $script:Lang = 'en'
 $jX8e = Get-TrackLenLogText $pX6a $true 'ALPHA' ''
 $script:Lang = 'fr'
-$jX8ew = ('Precompensation adapted to the length of 1 track(s): 0.1. These tracks do not have the length of the other tracks of the image ({0}) and receive the precompensation of their length, between that of the {0} family and that of the {1} family, or beyond it for 1 track(s) exceeding the length of the other tracks by more than the length gap between both families (0.1): same progression, stopped at the greatest length tried on the hardware, in a write for a target drive only; head 1: cylinder 0, 50 → 155 ns.' -f $eS, $eL)
+$jX8ew = ('Precompensation adapted to the length of 1 track(s): 0.1. These tracks do not have the length of the other tracks of the image ({0}) and receive the precompensation of their length, between that of the {0} family and that of the {1} family, or beyond it for 1 track(s) exceeding the length of the other tracks by more than the length gap between both families (0.1): steeper progression, measured on the hardware for this kind of write, up to the greatest length tried; head 1: cylinder 0, 50 → 155 ns.' -f $eS, $eL)
 Chk 'X8' ($jX8 -ceq $jX8w -and $jX8e -ceq $jX8ew -and -not $jX8e.Contains('é')) "ligne de journal, loi prolongee : « $jX8 » ; anglais : « $jX8e »"
 # X9 (correction 1 du lot 3) : la part se mesure depuis la reference des pistes de l image, a l echelle de l ecart entre
 # les longueurs des familles des courbes utilisees (champ Bits) ; ce n est pas la longueur absolue de la famille long track.
@@ -1082,7 +1106,7 @@ $bitsX9 = New-TlBits 80 100400 @{ '0.1' = 105300 }
 $pX9a = Get-TrackLenPlan $bitsX9 'std' $true @{ 0 = '0=50'; 1 = '0=50' } $map @(0, 1) $null $cF9 $cG9 300 $true
 $pX9b = Get-TrackLenPlan $bitsX9 'std' $true @{ 0 = '0=50'; 1 = '0=50' } $map @(0, 1) $null $cF9 $cG9 60 $true
 $jX9a = Get-TrackLenLogText $pX9a $true 'ALPHA' ''; $jX9b = Get-TrackLenLogText $pX9b $true 'ALPHA' ''
-$jX9aw = "Précompensation adaptée à la longueur de 1 piste(s) : 0.1. Ces pistes n'ont pas la longueur des autres pistes de l'image (Standard 2 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Standard 2 us et celle de la famille Long track 1,89 us, ou au-delà pour 1 piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles (0.1) : même progression, arrêtée à la plus grande longueur essayée sur le matériel, dans une écriture pour un lecteur cible seulement ; tête 1 : cylindre 0, 50 → 61 ns."
+$jX9aw = "Précompensation adaptée à la longueur de 1 piste(s) : 0.1. Ces pistes n'ont pas la longueur des autres pistes de l'image (Standard 2 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Standard 2 us et celle de la famille Long track 1,89 us, ou au-delà pour 1 piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles (0.1) : progression plus forte, mesurée sur le matériel pour ce type d'écriture, jusqu'à la plus grande longueur essayée ; tête 1 : cylindre 0, 50 → 61 ns."
 $jX9bw = "Précompensation adaptée à la longueur de 1 piste(s) : 0.1. Ces pistes n'ont pas la longueur des autres pistes de l'image (Standard 2 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Standard 2 us et celle de la famille Long track 1,89 us ; tête 1 : cylindre 0, 50 → 60 ns."
 $cFx9 = @((New-TlCurve 'ALPHA' '' $null '0=50' 100000)); $cGx9 = @((New-TlCurve 'ALPHA' '' $null '0=90' 105000 $LT))
 $pX9c = Get-TrackLenPlan (New-TlBits 80 100000 @{ '0.0' = 104750; '0.1' = 105200; '1.0' = 105200; '1.1' = 105500 }) 'std' $false @{ 0 = '0=90'; 1 = $null } $map @(0, 1) $null $cFx9 $cGx9 200 $true
@@ -1092,21 +1116,25 @@ $x9['b) borne : valeur de la 12.14, sans Ext'] = ((Get-TlDigest $pX9b) -ceq '0.1
 $x9['c) ecriture rapide, une seule part au-dela de 1'] = ((Get-TlDigest $pX9c) -ceq '0.0:90>160@0/t0.975 0.1:90>160@0/t0.975 1.0:90>167@0/t1.07 1.1:90>167@0/t1.07' -and $pX9c.Tracks['0.1'].Ext -eq $false -and $pX9c.Tracks['1.0'].Ext -eq $true -and @($pX9c.Left).Count -eq 0)
 $x9Bad = @($x9.Keys | Where-Object { -not $x9[$_] })
 Chk 'X9' ($x9Bad.Count -eq 0) "part relative : $(Get-TlDigest $pX9a) ; borne : $(Get-TlDigest $pX9b) ; ecriture rapide : $(Get-TlDigest $pX9c) ; ecarts : $(if ($x9Bad.Count) { $x9Bad -join ', ' } else { 'aucun' })"
-# X10 (lot 3b) : loi prolongee seulement dans une ecriture pour un lecteur cible avec le facteur par cylindre de la
-# calibration croisee. IPF de X7 (0.1 de 110 500 bits, 5.1 de 112 000 bits ; mediane 100 000 ; echelle 5 000 bits :
-# t = 2,1 et 2,4 ramenee a 2,1). Attentes a la main :
-#   a) lecteur cible BETA avec le facteur ($xp de W5) : courbes croisees de la tete 1 X1 « 0=100 » et Y1 « 0=110 »
-#      (rapport 1,1) : 100 x (1 + 2,1 x 0,1) = 121 aux cylindres 0 et 5 (12.14 : 110) ; Ext ; ligne de la loi prolongee ;
-#      asymetrie attendue : D = 100 - 25 = 75, courbes propres F1 « 0=90 » et G1 « 0=99 » (rapport 1,1) : besoin' =
-#      75 x 1,21 = 90,75 ; exces' = 121 - 90,75 = 30,25 ;
-#   b) lecteur cible BETA sans le facteur ($xp absent : courbe croisee telle quelle, pas de courbe propre) : part bornee
-#      a 1 : 100 x 1,1 = 110, sans Ext, ligne de la 12.14, aucune asymetrie attendue ;
+# X10 (lot 3b, repris par la rc2) : regime de la loi prolongee. IPF de X7 (0.1 de 110 500 bits, 5.1 de 112 000 bits ;
+# mediane 100 000 ; echelle 5 000 bits : t = 2,1 et 2,4 ramenee a 2,24). Attentes a la main (12.15 rc2) :
+#   a) lecteur cible BETA avec le facteur ($xp de W5), borne 140 : courbes croisees de la tete 1 X1 « 0=100 » et Y1
+#      « 0=110 » (rapport 1,1, V1 = 110) : gain 3,5 : 0.1 : 110 + 3,5 x 1,1 x 10 = 148,5 ; 5.1 : 110 + 3,5 x 1,24 x 10 =
+#      153,4 ; rapport 3,3 x 110 = 363 sans effet ; ramenees a la borne 140 aux cylindres 0 et 5 (rc1 : 121) ; Ext, sans
+#      Cap (la borne de precompensation n est pas la plus forte valeur essayee) ; ligne de la loi prolongee ; asymetrie
+#      attendue : D = 100 - 25 = 75, courbes propres F1 « 0=90 » et G1 « 0=99 » (rapport 1,1), besoin du lecteur qui
+#      ecrit au gain 1,74 : 0.1 : 75 x (1 + (1 + 1,74 x 1,1) x 0,1) = 96,855 ; exces' = 140 - 96,855 = 43,145 ; 5.1 :
+#      75 x (1 + (1 + 1,74 x 1,24) x 0,1) = 98,682 ; exces' = 140 - 98,682 = 41,318 ;
+#   b) lecteur cible BETA sans le facteur ($xp absent : courbe croisee telle quelle, pas de courbe propre) : meme loi
+#      (gain du lecteur cible) : memes valeurs, aucune asymetrie attendue ;
 #   c) lecteur cible egal au lecteur qui ecrit : Get-TargetDrive rend '' (aucun lecteur cible) ; Get-TrackLenWrite sans
-#      lecteur cible meme avec un $xp : valeurs, ligne et asymetrie de X7 (12.14) ;
+#      lecteur cible meme avec un $xp : valeurs, ligne et asymetrie de X7 (lecteur pour lui-meme) ;
 #   d) ecriture rapide, IPF aux deux pistes du cylindre 0 de 110 500 bits (t = 2,1 et 2,1), borne 200 : pour soi, courbes
-#      communes FC « 0=95 » et GC « 0=114 » : part bornee a 1 : 95 x 1,2 = 114 (12.14) ; pour le lecteur cible avec le
-#      facteur, courbes croisees communes « 0=110 » et « 0=132 » : 110 x (1 + 2,1 x 0,2) = 156,2 -> 156, Ext ; asymetrie
-#      attendue (tete physique 0, D = 110 - 40 = 70, courbes propres communes FC et GC) : 156 - 70 x 1,42 = 56,6 ;
+#      communes FC « 0=95 » et GC « 0=114 » : V1 = 114 depasse deja 100 ns : 114 (rc1), sans Ext ; pour le lecteur cible
+#      avec le facteur, courbes croisees communes « 0=110 » et « 0=132 » : 132 + 3,5 x 1,1 x 22 = 216,7, cloture de
+#      l etape 5 : au plus max(132, TrackLenExtTargetMaxNs = 195) : 195 (rc2 avant la cloture : borne 200), Ext ;
+#      asymetrie attendue (tete physique 0, D = 110 - 40 = 70, courbes propres communes FC et GC, gain 1,74) :
+#      195 - 70 x (1 + 2,914 x 0,2) = 84,204 ;
 #   e) reglage decoche : $null pour le lecteur cible aussi ;
 #   f) part exactement 1 (IPF de W1, pistes 0.0 et 0.1 de 105 000 bits) : ecriture pour le lecteur cible avec le facteur
 #      (W5) : part 1, sans Ext, ligne de la 12.14 ; memes valeurs que sans le facteur ;
@@ -1114,8 +1142,8 @@ Chk 'X9' ($x9Bad.Count -eq 0) "part relative : $(Get-TlDigest $pX9a) ; borne : $
 #      cylindres 0, 1 et 4 a 90 x 1,2 = 108, cylindre 2 a la moyenne 0,95 (107), cylindre 3 laisse ;
 #   h) champ Mix (memoire de l ecriture pour un lecteur cible, New-TargetWriteMemory) : memes pistes dans tous les cas.
 Reset-TlStore
-$jX10a = "Précompensation adaptée à la longueur de 2 piste(s) : 0.1, 5.1. Ces pistes n'ont pas la longueur des autres pistes de l'image (Standard 2 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Standard 2 us et celle de la famille Long track 1,89 us, ou au-delà pour 2 piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles (0.1, 5.1) : même progression, arrêtée à la plus grande longueur essayée sur le matériel, dans une écriture pour un lecteur cible seulement ; tête 1 : cylindre 0, 100 → 121 ns."
-$jX10b = "Précompensation adaptée à la longueur de 2 piste(s) : 0.1, 5.1. Ces pistes n'ont pas la longueur des autres pistes de l'image (Standard 2 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Standard 2 us et celle de la famille Long track 1,89 us ; tête 1 : cylindre 0, 100 → 110 ns."
+$jX10a = "Précompensation adaptée à la longueur de 2 piste(s) : 0.1, 5.1. Ces pistes n'ont pas la longueur des autres pistes de l'image (Standard 2 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Standard 2 us et celle de la famille Long track 1,89 us, ou au-delà pour 2 piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles (0.1, 5.1) : progression plus forte, mesurée sur le matériel pour ce type d'écriture, jusqu'à la plus grande longueur essayée ; tête 1 : cylindre 0, 100 → 140 ns."
+$jX10b = $jX10a
 $twN = @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'std'; Curves = @($twT.Curves); Own = @(); Xfer = $false }
 # Profil croise de la tete 1 ecrit en clair : $X1 (insensible a la casse) est ecrase par le tableau $x1 du cas X1
 $X1c = '0=100:40=80:70=60'
@@ -1138,13 +1166,15 @@ $wX10f = Get-TrackLenWrite $ipfS '(auto)' $true '' @(0, 1) $X0 $X1c $twT 'BETA' 
 $wX10fN = Get-TrackLenWrite $ipfS '(auto)' $true '' @(0, 1) $X0 $X1c $twN 'BETA' $wfW $null $null
 $pX10g = Get-TrackLenPlan $bitsX4 'std' $false @{ 0 = '0=90'; 1 = $null } $map @(0, 1) $null $cFx $cGx 200
 $x10 = [ordered]@{}
-$x10['a) lecteur cible avec le facteur : loi prolongee, Ext, ligne, asymetrie attendue'] = ($wX10a -and [string]$wX10a.P1 -ceq '0=121:1=100:5=121:6=100:40=80:70=60' -and (Test-SameRef $wX10a.P0 $X0) -and (Near $wX10a.Plan.Tracks['5.1'].T 2.1) -and
-    $wX10a.Plan.Tracks['0.1'].Ext -eq $true -and $wX10a.Plan.Tracks['5.1'].Ext -eq $true -and [string]$wX10a.Line -ceq $jX10a -and $wX10a.Asym -and $wX10a.Asym.Count -eq 2 -and (Near $wX10a.Asym['0.1'] 30.25) -and (Near $wX10a.Asym['5.1'] 30.25))
-$x10['b) lecteur cible sans le facteur : part bornee a 1'] = ($wX10b -and [string]$wX10b.P1 -ceq '0=110:1=100:5=110:6=100:40=80:70=60' -and (Test-SameRef $wX10b.P0 $X0) -and (Near $wX10b.Plan.Tracks['0.1'].T 1) -and
-    $wX10b.Plan.Tracks['0.1'].Ext -eq $false -and [string]$wX10b.Line -ceq $jX10b -and $null -eq $wX10b.Asym)
+$x10['a) lecteur cible avec le facteur : loi prolongee, Ext, ligne, asymetrie attendue'] = ($wX10a -and [string]$wX10a.P1 -ceq '0=140:1=100:5=140:6=100:40=80:70=60' -and (Test-SameRef $wX10a.P0 $X0) -and (Near $wX10a.Plan.Tracks['5.1'].T 2.24) -and
+    $wX10a.Plan.Tracks['0.1'].Ext -eq $true -and $wX10a.Plan.Tracks['5.1'].Ext -eq $true -and $wX10a.Plan.Tracks['0.1'].Cap -eq $false -and [string]$wX10a.Line -ceq $jX10a -and $wX10a.Asym -and $wX10a.Asym.Count -eq 2 -and
+    [math]::Abs([double]$wX10a.Asym['0.1'] - 43.145) -lt 1e-6 -and [math]::Abs([double]$wX10a.Asym['5.1'] - 41.318) -lt 1e-6)
+$x10['b) lecteur cible sans le facteur : meme loi, sans asymetrie attendue'] = ($wX10b -and [string]$wX10b.P1 -ceq '0=140:1=100:5=140:6=100:40=80:70=60' -and (Test-SameRef $wX10b.P0 $X0) -and (Near $wX10b.Plan.Tracks['0.1'].T 2.1) -and
+    $wX10b.Plan.Tracks['0.1'].Ext -eq $true -and [string]$wX10b.Line -ceq $jX10b -and $null -eq $wX10b.Asym)
 $x10['c) lecteur cible egal au lecteur qui ecrit'] = ($tdSame -ceq '' -and $wX10c -and [string]$wX10c.P1 -ceq [string]$wX7.P1 -and (Test-SameRef $wX10c.P0 $F0) -and [string]$wX10c.Line -ceq $jX7w -and $null -eq $wX10c.Asym -and $wX10c.Plan.Tracks['0.1'].Ext -eq $false)
-$x10['d) ecriture rapide : pour soi bornee a 1, pour le lecteur cible prolongee'] = ($wX10dO -and [string]$wX10dO.P0 -ceq '0=114:1=95:40=75:70=55' -and (Near $wX10dO.Plan.Tracks['0.0'].T 1) -and $wX10dO.Plan.Tracks['0.0'].Ext -eq $false -and $null -eq $wX10dO.Asym -and
-    $wX10dT -and [string]$wX10dT.P0 -ceq '0=156:1=110:40=90:70=70' -and (Near $wX10dT.Plan.Tracks['0.1'].T 2.1) -and $wX10dT.Plan.Tracks['0.0'].Ext -eq $true -and $wX10dT.Asym -and (Near $wX10dT.Asym['0.0'] 56.6) -and (Near $wX10dT.Asym['0.1'] 56.6))
+$x10['d) ecriture rapide : pour soi V1 au-dela de 100 ns (rc1), pour le lecteur cible prolongee'] = ($wX10dO -and [string]$wX10dO.P0 -ceq '0=114:1=95:40=75:70=55' -and (Near $wX10dO.Plan.Tracks['0.0'].T 2.1) -and $wX10dO.Plan.Tracks['0.0'].Ext -eq $false -and $null -eq $wX10dO.Asym -and
+    $wX10dT -and [string]$wX10dT.P0 -ceq '0=195:1=110:40=90:70=70' -and (Near $wX10dT.Plan.Tracks['0.1'].T 2.1) -and $wX10dT.Plan.Tracks['0.0'].Ext -eq $true -and $wX10dT.Plan.Tracks['0.0'].Cap -eq $true -and $wX10dT.Asym -and
+    [math]::Abs([double]$wX10dT.Asym['0.0'] - 84.204) -lt 1e-6 -and [math]::Abs([double]$wX10dT.Asym['0.1'] - 84.204) -lt 1e-6)
 $x10['e) reglage decoche'] = ($null -eq $wX10e)
 $x10['f) part exactement 1 : sans Ext, ligne et valeurs identiques avec ou sans le facteur'] = ($wX10f -and $wX10fN -and [string]$wX10f.P0 -ceq [string]$wX10fN.P0 -and [string]$wX10f.P1 -ceq [string]$wX10fN.P1 -and [string]$wX10f.P0 -ceq '0=132:1=110:10=116:11=110:40=90:70=70' -and
     (Near $wX10f.Plan.Tracks['0.0'].T 1) -and $wX10f.Plan.Tracks['0.0'].Ext -eq $false -and [string]$wX10f.Line -ceq [string]$wX10fN.Line -and -not ([string]$wX10f.Line).Contains('au-delà'))
@@ -1153,6 +1183,167 @@ $x10['g) plan sans $beyond, ecriture rapide de X4'] = ((Get-TlDigest $pX10g) -ce
 $x10['h) champ Mix identique'] = ((@($wX10a.Mix) -join ',') -ceq '0.1,5.1' -and (@($wX10b.Mix) -join ',') -ceq '0.1,5.1' -and (@($wX10c.Mix) -join ',') -ceq '0.1,5.1' -and (@($wX10dO.Mix) -join ',') -ceq '0.0,0.1' -and (@($wX10dT.Mix) -join ',') -ceq '0.0,0.1')
 $x10Bad = @($x10.Keys | Where-Object { -not $x10[$_] })
 Chk 'X10' ($x10Bad.Count -eq 0) "lecteur cible avec le facteur : tete 1 « $(if ($wX10a) { $wX10a.P1 } else { '-' }) » ; sans le facteur : « $(if ($wX10b) { $wX10b.P1 } else { '-' }) » ; pour soi : « $(if ($wX10c) { $wX10c.P1 } else { '-' }) » ; rapide pour soi « $(if ($wX10dO) { $wX10dO.P0 } else { '-' }) », pour le lecteur cible « $(if ($wX10dT) { $wX10dT.P0 } else { '-' }) » ; ecarts : $(if ($x10Bad.Count) { $x10Bad -join ', ' } else { 'aucun' })"
+# =====================================================================================================================
+# Y : 12.15 rc2 (lot C, C2 puis C1 ; C5.5). Attentes ecrites a la main.
+# Y1 : valeur (W, t, RF, RG, borne, Kx, rMax, selfMax) :
+#   100, 2, 100, 120, 400, Kx 3,5 : 100 x (1 + 4,5 x 0,2) = 190 ; meme, rMax 1,5 : au plus 1,5 x 120 = 180 ;
+#   100, 2, 100, 120, 400, Kx 1,74, selfMax 100 : V1 = 120 depasse 100 : 120 (valeur de la rc1 pour soi) ;
+#   50, 2, 100, 120, 400, Kx 1,74, selfMax 100 : V1 = 60 ; 50 x (1 + 2,74 x 0,2) = 77,4 -> 77 (sous 100) ;
+#   50, 3, 100, 160, 400, Kx 1,74, selfMax 100 : 50 x (1 + 4,48 x 0,6) = 184,4, au plus max(80, 100) : 100 ;
+#   RG 80 sous RF 100, t 2, Kx 3,5, rMax 3,3 : part 1 : 80 ; Kx 0 : part 1 : 120 ; borne 150 : 190 -> 150 ;
+#   part 0,5 (Kx 3,5, rMax 3,3, selfMax 100) : 110, calcul de la 12.14 ; part 1 exactement : 120
+$y1 = @((Get-TrackLenValue 100 2 100 120 400 3.5 0 0), (Get-TrackLenValue 100 2 100 120 400 3.5 1.5 0), (Get-TrackLenValue 100 2 100 120 400 1.74 0 100), (Get-TrackLenValue 50 2 100 120 400 1.74 0 100),
+        (Get-TrackLenValue 50 3 100 160 400 1.74 0 100), (Get-TrackLenValue 100 2 100 80 400 3.5 3.3 0), (Get-TrackLenValue 100 2 100 120 400 0 0 0), (Get-TrackLenValue 100 2 100 120 150 3.5 0 0),
+        (Get-TrackLenValue 100 0.5 100 120 400 3.5 3.3 100), (Get-TrackLenValue 100 1 100 120 400 3.5 3.3 0))
+Chk 'Y1' (($y1 -join ',') -ceq '190,180,120,77,100,80,120,150,110,120' -and $y1[0] -is [int]) "valeur, loi de la rc2 : $($y1 -join ', ') (190, 180, 120, 77, 100, 80, 120, 150, 110, 120)"
+# Y2 : propriete. Fonction de la 12.15 rc1 recopiee ici (oracle, part bornee a 2,1 dans la fonction) ; grille : parts de
+# 0 a 2,1 par pas de 0,03 et parts negatives, sept valeurs W, huit couples (RF, RG), deux bornes : Kx 1 sans borne, et
+# Kx 1 avec rMax 10 (sans effet : V / V1 au plus 2,1) : valeur identique a la rc1
+function Get-TlRc1Value([int]$w, [double]$t, [double]$rf, [double]$rg, [int]$hard) {
+    if (-not ($t -gt 0) -or $w -le 0 -or -not ($rf -gt 0)) { return $w }
+    if ($t -gt 2.1) { $t = 2.1 }
+    if ($rg -lt 0) { $rg = 0.0 }
+    if ($t -gt 1 -and -not ($rg -gt $rf)) { $t = 1.0 }
+    $v = [math]::Round($w * (1.0 + $t * ($rg / $rf - 1.0)))
+    return [int][math]::Max(0.0, [math]::Min($v, [double][math]::Max($hard, $w)))
+}
+$y2n = 0; $y2Bad = New-Object System.Collections.Generic.List[string]
+$y2t = @(@(0..70 | ForEach-Object { $_ * 0.03 }) + @(2.1, -0.5, -0.01))
+foreach ($t in $y2t) { foreach ($w in 1, 20, 45, 70, 100, 133, 150) { foreach ($rr in $x3r) { foreach ($hd in 60, 140) {
+    $y2n++
+    $o = Get-TlRc1Value $w $t $rr[0] $rr[1] $hd; $a = Get-TrackLenValue $w $t $rr[0] $rr[1] $hd 1.0 0 0; $b = Get-TrackLenValue $w $t $rr[0] $rr[1] $hd 1.0 10 0
+    if (($a -ne $o -or $b -ne $o) -and $y2Bad.Count -lt 5) { $y2Bad.Add("W $w t $t RF $($rr[0]) RG $($rr[1]) borne $hd : $a / $b / rc1 $o") }
+} } } }
+Chk 'Y2' ($y2n -eq 8288 -and $y2Bad.Count -eq 0) "propriete : $y2n valeurs au gain 1 (sans borne, puis rapport 10) identiques a la rc1 ; ecarts : $(if ($y2Bad.Count) { $y2Bad -join ' | ' } else { 'aucun' })"
+# Y3 : propriete de la borne absolue (lecteur qui ecrit pour lui-meme : Kx 1,74, selfMax 100) : parts de 1,01 a 2,24 par
+# pas de 0,01, W de 10 a 150 par pas de 7, rapports RG / RF de 1,05 a 3 (RF 100), bornes 140 et 400 : valeur au moins
+# celle de la rc1 pour soi (part bornee a 1 : oracle Get-Tl1214Value), au plus max(rc1, 100) ; rc1 au-dela de 100 :
+# valeur de la rc1, a l identique
+$y3n = 0; $y3Bad = New-Object System.Collections.Generic.List[string]
+foreach ($t in @(101..224 | ForEach-Object { $_ / 100.0 })) { foreach ($w in @(0..20 | ForEach-Object { 10 + 7 * $_ })) { foreach ($rg in 105, 120, 150, 200, 300) { foreach ($hd in 140, 400) {
+    $y3n++
+    $o = Get-Tl1214Value $w $t 100 $rg $hd; $a = Get-TrackLenValue $w $t 100 $rg $hd 1.74 0 100
+    $ok = ($a -ge $o -and $a -le [math]::Max($o, 100))
+    if ($o -gt 100 -and $a -ne $o) { $ok = $false }
+    if (-not $ok -and $y3Bad.Count -lt 5) { $y3Bad.Add("W $w t $t RG $rg borne $hd : $a / rc1 $o") }
+} } } }
+Chk 'Y3' ($y3n -eq 26040 -and $y3Bad.Count -eq 0) "borne absolue du lecteur pour lui-meme : $y3n valeurs entre la rc1 et max(rc1, 100), rc1 gardee au-dela de 100 ; ecarts : $(if ($y3Bad.Count) { $y3Bad -join ' | ' } else { 'aucun' })"
+# Y4 : part bornee par la longueur relative. Mediane 100 264 : piste de 120 000 bits (19,7 % plus longue) : part x ecart
+# des familles = 0,112 x 100 264 = 11 229,568 bits dans les echelles de 5 000, 5 312 et 5 500 bits (meme longueur
+# bornee) ; piste de 110 264 bits (10 000 bits plus longue, sous la borne) : 10 000 / ecart, dans les trois echelles ;
+# mediane 40 000, echelle 5 000 : 0,112 x 40 000 = 4 480 < 5 000 : t max = 1 : piste de 46 000 bits -> 1 ; image a
+# longues pistes : toujours bornee a 1
+$y4ok = $true; $y4s = @()
+foreach ($gap in 5000, 5312, 5500) {
+    $ta = Get-TrackLenShareRel 120000 100264 100000 (100000 + $gap); $tb = Get-TrackLenShareRel 110264 100264 100000 (100000 + $gap)
+    if (-not ([math]::Abs($ta * $gap - 0.112 * 100264) -lt 1e-6) -or -not (Near $tb (10000.0 / $gap))) { $y4ok = $false }
+    $y4s += ('{0} : {1} / {2}' -f $gap, $ta.ToString('0.####', $inv), $tb.ToString('0.####', $inv))
+}
+$y4c = Get-TrackLenShareRel 46000 40000 100000 105000; $y4l = Get-TrackLenShareRel 90000 105000 105000 100000
+Chk 'Y4' ($y4ok -and (Near $y4c 1) -and (Near $y4l 1)) "part bornee a 0,112 x mediane / ecart : $($y4s -join ' ; ') ; borne sous 1 ramenee a 1 : $y4c ; image a longues pistes : $y4l"
+# Y5 : plans aux constantes de 040, lecteur cible : courbes « 0=20 » (100 000 bits) et « 0=60 » (105 000 bits), rapport 3,
+# profil « 0=20 », borne 400 ; piste 0.1 de 120 000 bits : t = 4 bornee a 2,24 : 20 x (1 + (1 + 3,5 x 1,24) x 2) = 233,6,
+# au plus 3,3 x 60 = 198 : 198, Ext et Cap ; ligne de la loi prolongee puis « 1 piste(s) limitee(s) ... : 0.1. » en
+# francais et en anglais. Meme plan, regime du lecteur pour lui-meme (Kx 1,74, selfMax 100) : 20 x (1 + 3,1576 x 2) =
+# 146,3, au plus max(60, 100) : 100, Cap
+$cF5 = @((New-TlCurve 'ALPHA' '' 0 '0=20' 100000), (New-TlCurve 'ALPHA' '' 1 '0=20' 100000))
+$cG5 = @((New-TlCurve 'ALPHA' '' 0 '0=60' 105000 $LT), (New-TlCurve 'ALPHA' '' 1 '0=60' 105000 $LT))
+$bitsY5 = New-TlBits 80 100000 @{ '0.1' = 120000 }
+$pY5t = Get-TrackLenPlan $bitsY5 'std' $true @{ 0 = '0=20'; 1 = '0=20' } $map @(0, 1) $null $cF5 $cG5 400 $true ([double]$script:TrackLenExtGain) ([double]$script:TrackLenExtMaxRatio) 0
+$pY5s = Get-TrackLenPlan $bitsY5 'std' $true @{ 0 = '0=20'; 1 = '0=20' } $map @(0, 1) $null $cF5 $cG5 400 $true ([double]$script:TrackLenExtGainSelf) 0 ([double]$script:TrackLenExtSelfMaxNs)
+$jY5 = Get-TrackLenLogText $pY5t $true 'ALPHA' 'BETA'
+$script:Lang = 'en'; $jY5e = Get-TrackLenLogText $pY5t $true 'ALPHA' 'BETA'; $script:Lang = 'fr'
+$y5 = [ordered]@{}
+$y5['a) lecteur cible : rapport 3,3 x V1'] = ((Get-TlDigest $pY5t) -ceq '0.1:20>198@1/t2.24' -and $pY5t.Tracks['0.1'].Ext -eq $true -and $pY5t.Tracks['0.1'].Cap -eq $true)
+$y5['b) lecteur pour lui-meme : borne absolue'] = ((Get-TlDigest $pY5s) -ceq '0.1:20>100@1/t2.24' -and $pY5s.Tracks['0.1'].Cap -eq $true)
+$y5['c) ligne en francais'] = ($jY5.Contains(' : progression plus forte, mesurée sur le matériel pour ce type d''écriture, jusqu''à la plus grande longueur essayée ; ') -and $jY5.EndsWith(' 1 piste(s) limitée(s) à la plus forte précompensation retenue par les essais pour ce cas : 0.1.'))
+$y5['d) ligne en anglais'] = ($jY5e.Contains(': steeper progression, measured on the hardware for this kind of write, up to the greatest length tried; ') -and $jY5e.EndsWith(' 1 track(s) limited to the highest precompensation retained by the tests for this case: 0.1.') -and -not $jY5e.Contains('é'))
+$y5Bad = @($y5.Keys | Where-Object { -not $y5[$_] })
+Chk 'Y5' ($y5Bad.Count -eq 0) "lecteur cible : $(Get-TlDigest $pY5t) ; pour soi : $(Get-TlDigest $pY5s) ; ligne « $jY5 » ; anglais « $jY5e » ; ecarts : $(if ($y5Bad.Count) { $y5Bad -join ', ' } else { 'aucun' })"
+# Y6 : position de repli (gain du lecteur pour lui-meme a 0) : Get-TrackLenWrite de X7 rend les valeurs et la ligne de la
+# rc1 (tete 1 : 99 aux cylindres 0 et 5, sans Ext ni Cap)
+Reset-TlStore
+$kxSave = $script:TrackLenExtGainSelf; $script:TrackLenExtGainSelf = 0
+$wY6 = Get-TrackLenWrite $ipfX7 '(auto)' $true '' @(0, 1) $F0 $F1 $twO '' $wfW $null $null
+$script:TrackLenExtGainSelf = $kxSave
+$jY6w = "Précompensation adaptée à la longueur de 2 piste(s) : 0.1, 5.1. Ces pistes n'ont pas la longueur des autres pistes de l'image (Standard 2 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Standard 2 us et celle de la famille Long track 1,89 us ; tête 1 : cylindre 0, 90 → 99 ns."
+Chk 'Y6' ($wY6 -and [string]$wY6.P1 -ceq '0=99:1=90:5=99:6=90:40=70:70=50' -and $wY6.Plan.Tracks['0.1'].Ext -eq $false -and $wY6.Plan.Tracks['0.1'].Cap -eq $false -and [string]$wY6.Line -ceq $jY6w) "gain du lecteur pour lui-meme a 0 : tete 1 « $(if ($wY6) { $wY6.P1 } else { '-' }) »"
+# Y7 (C5.5) : Get-IpfCellInfo, indice Floor(n / 2) des longueurs triees. 5 pistes (100 001 a 100 005) : 100 003 ; 6 :
+# 100 004 ; 7 : 100 004 (rc1 : 100 005, indice arrondi au pair) ; 159 pistes (80 de 100 400 bits, 79 de 105 000) :
+# 100 400, famille standard (rc1 : 105 000, long track) ; 160 pistes (80 et 80) : 105 000, long track (inchange)
+function New-TlSeqIpf([string]$name, [int]$n) {
+    $nc = [int][math]::Ceiling($n / 2.0); $b = @{}; $i = 0
+    for ($c = 0; $c -lt $nc; $c++) { foreach ($h in 0, 1) { $i++; if ($i -le $n) { $b["$c.$h"] = [int64](100000 + $i) } } }
+    $p = Join-Path $imgDir $name; New-TlIpf $p $nc $b; return $p
+}
+$y7 = [ordered]@{}
+$y7['5 pistes'] = ((Get-IpfCellInfo (New-TlSeqIpf 'mediane-5.ipf' 5)).Bits -eq 100003)
+$y7['6 pistes'] = ((Get-IpfCellInfo (New-TlSeqIpf 'mediane-6.ipf' 6)).Bits -eq 100004)
+$y7['7 pistes'] = ((Get-IpfCellInfo (New-TlSeqIpf 'mediane-7.ipf' 7)).Bits -eq 100004)
+$o159 = @{ '79.1' = $null }; foreach ($c in 40..79) { $o159["$c.0"] = 105000; if ($c -lt 79) { $o159["$c.1"] = 105000 } }
+$ipf159 = Join-Path $imgDir 'mediane-159.ipf'; New-TlIpf $ipf159 80 (New-TlBits 80 100400 $o159)
+$o160 = @{}; foreach ($c in 40..79) { $o160["$c.0"] = 105000; $o160["$c.1"] = 105000 }
+$ipf160 = Join-Path $imgDir 'mediane-160.ipf'; New-TlIpf $ipf160 80 (New-TlBits 80 100400 $o160)
+$ci159 = Get-IpfCellInfo $ipf159; $ci160 = Get-IpfCellInfo $ipf160
+$y7['159 pistes'] = ($ci159.Tracks -eq 159 -and $ci159.Bits -eq 100400 -and (Get-ImageFamily $ipf159) -ceq 'std')
+$y7['160 pistes'] = ($ci160.Tracks -eq 160 -and $ci160.Bits -eq 105000 -and (Get-ImageFamily $ipf160) -ceq 'long')
+$y7Bad = @($y7.Keys | Where-Object { -not $y7[$_] })
+Chk 'Y7' ($y7Bad.Count -eq 0) "Get-IpfCellInfo, indice Floor(n / 2) : 159 pistes : $($ci159.Bits) bits ($($ci159.Tracks) pistes) ; 160 pistes : $($ci160.Bits) bits ; ecarts : $(if ($y7Bad.Count) { $y7Bad -join ', ' } else { 'aucun' })"
+
+# =====================================================================================================================
+# Y8 (cloture de l etape 5) : gardes du lecteur cible au niveau de Get-TrackLenWrite (ou le regime est cable), ecriture
+# rapide, IPF dont les deux pistes du cylindre 0 ont 120 000 bits (mediane 100 000, echelle 5 000 : t = 4 bornee a 2,24),
+# borne de precompensation 400 (elle ne coupe rien), courbes croisees communes ALPHA>BETA :
+#   a) « 0=20 » / « 0=50 », profil « 0=20 » : 20 x (1 + (1 + 3,5 x 1,24) x 1,5) = 180,2 ; au plus 3,3 x 50 = 165 (rapport
+#      TrackLenExtMaxRatio) ; max(50, 195) ne coupe pas : 165, Ext et Cap (sans le rapport : 180) ;
+#   b) « 0=40 » / « 0=120 », profil « 0=40 » : 40 x (1 + 5,34 x 2) = 467,2 ; 3,3 x 120 = 396 ; au plus max(120, 195) =
+#      195 (TrackLenExtTargetMaxNs) : 195, Ext et Cap (sans cette borne : 396) ;
+#   c) cas a avec le facteur par cylindre ($xp) : meme valeur ;
+#   d) P-1 : IPF aux pistes de meme longueur ($ipfU) ecrit pour le lecteur cible, avec puis sans le facteur : profils
+#      transmis tels quels, aucune ligne, Mix vide, aucune asymetrie attendue.
+# Y9 (cloture de l etape 5) : garde du lecteur qui ecrit pour lui-meme (TrackLenExtSelfBaseMaxNs = 50) :
+#   a) Get-TrackLenValue : W 50, t 2, RF 100, RG 120, Kx 1,74, selfMax 100, baseMax 50 : V1 = 60 > 50 : 60 ; W 40 : V1 = 48 :
+#      40 x (1 + 2,74 x 0,2) = 61,92 -> 62 ; W 40 sans baseMax : 62 ; W 50 sans baseMax : 77 ;
+#   b) Get-TrackLenWrite pour soi, ecriture rapide, courbes communes du lecteur « 0=20 » / « 0=40 », profil « 0=20 » :
+#      V1 = 40 : 20 x (1 + (1 + 1,74 x 1,24) x 1) = 83,15 -> 83, Ext, sans Cap ; courbes « 0=20 » / « 0=60 » : V1 = 60 >
+#      50 : 60, valeur de la rc1, sans Ext.
+$ipfY8 = Join-Path $imgDir 'standard-cylindre0-120000.ipf'; New-TlIpf $ipfY8 80 (New-TlBits 80 100000 @{ '0.0' = 120000; '0.1' = 120000 })
+$wf400 = @{ Apply = $false; Hard = 400 }
+function Invoke-TlY8([string]$sF, [string]$sG, $xp) {
+    Reset-TlStore
+    Set-DriveCurve 'ALPHA>BETA' 'std' (New-TlCurve 'ALPHA' 'BETA' $null $sF 100000); Set-DriveCurve 'ALPHA>BETA' 'long' (New-TlCurve 'ALPHA' 'BETA' $null $sG 105000 $LT)
+    $tw = @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'std'; Curves = @((Get-DriveCurve 'ALPHA>BETA' 'std')); Own = @((Get-DriveCurve 'ALPHA' 'std')); Xfer = [bool]$xp }
+    return (Get-TrackLenWrite $ipfY8 '(auto)' $false '' @(0, 1) $sF $null $tw 'BETA' $wf400 $xp $null)
+}
+$xpY8 = @{ P0 = '0=20'; P1 = $null; T = @{ 0 = @{ Spec = '0=20'; Values = (Get-TlValues '0=20'); Excess = (New-TlFill 0) } } }
+$wY8a = Invoke-TlY8 '0=20' '0=50' $null
+$wY8b = Invoke-TlY8 '0=40' '0=120' $null
+$wY8c = Invoke-TlY8 '0=20' '0=50' $xpY8
+Reset-TlStore
+$wY8d = Get-TrackLenWrite $ipfU '(auto)' $true '' @(0, 1) $X0 $X1c $twT 'BETA' $wfW $xpT $null
+$wY8e = Get-TrackLenWrite $ipfU '(auto)' $true '' @(0, 1) $X0 $X1c $twN 'BETA' $wfW $null $null
+$y8 = [ordered]@{}
+$y8['a) rapport 3,3 x V1'] = ($wY8a -and [string]$wY8a.P0 -ceq '0=165:1=20' -and $wY8a.Plan.Tracks['0.0'].Ext -eq $true -and $wY8a.Plan.Tracks['0.0'].Cap -eq $true -and ([string]$wY8a.Line).EndsWith(' : 0.0, 0.1.'))
+$y8['b) borne absolue du lecteur cible'] = ($wY8b -and [string]$wY8b.P0 -ceq '0=195:1=40' -and $wY8b.Plan.Tracks['0.1'].Ext -eq $true -and $wY8b.Plan.Tracks['0.1'].Cap -eq $true)
+$y8['c) avec le facteur par cylindre'] = ($wY8c -and [string]$wY8c.P0 -ceq '0=165:1=20' -and $wY8c.Plan.Tracks['0.0'].Cap -eq $true)
+$y8['d) P-1 : IPF sans piste a part, lecteur cible'] = ($wY8d -and (Test-SameRef $wY8d.P0 $X0) -and (Test-SameRef $wY8d.P1 $X1c) -and [string]$wY8d.Line -ceq '' -and @($wY8d.Mix).Count -eq 0 -and $null -eq $wY8d.Asym -and
+    $wY8e -and (Test-SameRef $wY8e.P0 $X0) -and (Test-SameRef $wY8e.P1 $X1c) -and [string]$wY8e.Line -ceq '' -and @($wY8e.Mix).Count -eq 0 -and $null -eq $wY8e.Asym)
+$y8Bad = @($y8.Keys | Where-Object { -not $y8[$_] })
+Chk 'Y8' ($y8Bad.Count -eq 0) "lecteur cible : rapport « $(if ($wY8a) { $wY8a.P0 } else { '-' }) » (165), borne absolue « $(if ($wY8b) { $wY8b.P0 } else { '-' }) » (195), avec le facteur « $(if ($wY8c) { $wY8c.P0 } else { '-' }) » ; IPF sans piste a part : profils transmis tels quels ; ecarts : $(if ($y8Bad.Count) { $y8Bad -join ', ' } else { 'aucun' })"
+$y9v = @((Get-TrackLenValue 50 2 100 120 400 1.74 0 100 50), (Get-TrackLenValue 40 2 100 120 400 1.74 0 100 50), (Get-TrackLenValue 40 2 100 120 400 1.74 0 100 0), (Get-TrackLenValue 50 2 100 120 400 1.74 0 100 0))
+function Invoke-TlY9([string]$sG) {
+    Reset-TlStore
+    Set-DriveCurve 'ALPHA' 'std' (New-TlCurve 'ALPHA' '' $null '0=20' 100000); Set-DriveCurve 'ALPHA' 'long' (New-TlCurve 'ALPHA' '' $null $sG 105000 $LT)
+    return (Get-TrackLenWrite $ipfY8 '(auto)' $false '' @(0, 1) '0=20' $null $twO '' $wf400 $null $null)
+}
+$wY9a = Invoke-TlY9 '0=40'; $wY9b = Invoke-TlY9 '0=60'
+Reset-TlStore
+$y9 = [ordered]@{}
+$y9['a) valeurs'] = (($y9v -join ',') -ceq '60,62,62,77')
+$y9['b) pour soi, V1 = 40 : loi prolongee'] = ($wY9a -and [string]$wY9a.P0 -ceq '0=83:1=20' -and $wY9a.Plan.Tracks['0.0'].Ext -eq $true -and $wY9a.Plan.Tracks['0.0'].Cap -eq $false)
+$y9['c) pour soi, V1 = 60 : valeur de la rc1'] = ($wY9b -and [string]$wY9b.P0 -ceq '0=60:1=20' -and $wY9b.Plan.Tracks['0.0'].Ext -eq $false -and -not ([string]$wY9b.Line).Contains('au-delà'))
+$y9Bad = @($y9.Keys | Where-Object { -not $y9[$_] })
+Chk 'Y9' ($y9Bad.Count -eq 0) "lecteur pour lui-meme : valeurs $($y9v -join ', ') (60, 62, 62, 77) ; V1 = 40 : « $(if ($wY9a) { $wY9a.P0 } else { '-' }) » (83) ; V1 = 60 : « $(if ($wY9b) { $wY9b.P0 } else { '-' }) » (60) ; ecarts : $(if ($y9Bad.Count) { $y9Bad -join ', ' } else { 'aucun' })"
 
 # =====================================================================================================================
 # S : source
@@ -1160,8 +1351,9 @@ $sd = $script:SettingDefs['trackLenFix']
 Chk 'S1' ($sd -and [string]$sd.Sec -ceq 'write' -and [string]$sd.Key -ceq 'trackLenFix' -and [string]$sd.Type -ceq 'bool' -and $sd.Def -eq $true -and $script:TrackLenPairTol -eq 0.1 -and $script:TrackLenMinShare -eq 0.25 -and
           $script:TrackLenStdBits -eq 100000 -and $script:TrackLenLongBits -eq 105500) "reglage write.trackLenFix (case, coche par defaut) ; constantes TrackLenStdBits $($script:TrackLenStdBits), TrackLenLongBits $($script:TrackLenLongBits), TrackLenMinShare $($script:TrackLenMinShare), TrackLenPairTol $($script:TrackLenPairTol)"
 $keysT = @('Adapter la précompensation à la longueur de chaque piste (images IPF)',
-           "Image IPF : une piste qui n'a pas la longueur des autres pistes de l'image (piste de longueur standard d'une image à longues pistes, ou l'inverse) est écrite avec la précompensation de sa longueur, d'après les courbes de calibration des deux familles. Dans une écriture pour un lecteur cible avec le facteur par cylindre de la calibration croisée, une piste d'une image standard qui dépasse la longueur des autres pistes de plus que l'écart de longueur entre les deux familles reçoit la même progression, prolongée jusqu'à la plus grande longueur essayée sur le matériel ; dans toute autre écriture, dont celle du lecteur qui écrit pour lui-même, elle reçoit celle de la famille long track.",
-           "Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3}, ou au-delà pour {5} piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles ({6}) : même progression, arrêtée à la plus grande longueur essayée sur le matériel, dans une écriture pour un lecteur cible seulement ; {4}.",
+           "Image IPF : une piste qui n'a pas la longueur des autres pistes de l'image (piste de longueur standard d'une image à longues pistes, ou l'inverse) est écrite avec la précompensation de sa longueur, d'après les courbes de calibration des deux familles. Une piste d'une image standard qui dépasse la longueur des autres pistes de plus que l'écart de longueur entre les deux familles reçoit davantage, selon une progression mesurée sur le matériel (plus forte dans une écriture pour un lecteur cible que pour le lecteur qui écrit pour lui-même, qui ne la reçoit que si sa courbe long track demande peu de précompensation), dans la limite de la plus grande longueur essayée et de la plus forte précompensation retenue par les essais. Case décochée : toutes les pistes reçoivent la précompensation de la famille de l'image.",
+           "Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3}, ou au-delà pour {5} piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles ({6}) : progression plus forte, mesurée sur le matériel pour ce type d'écriture, jusqu'à la plus grande longueur essayée ; {4}.",
+           '{0} piste(s) limitée(s) à la plus forte précompensation retenue par les essais pour ce cas : {1}.',
            'Précompensation selon la longueur des pistes non appliquée : {0}',
            'aucune courbe du lecteur {0} pour la famille {1}', 'aucune courbe croisée {0} → {1} pour la famille {2}',
            "Précompensation non adaptée à la longueur de {0} piste(s) d'une autre longueur que les autres pistes de l'image ({1}) : {2} ; ces pistes gardent la précompensation de la famille de l'image ({3}).",
@@ -1169,13 +1361,13 @@ $keysT = @('Adapter la précompensation à la longueur de chaque piste (images I
            'Précompensation selon la longueur des pistes : {0}', 'tête {0} : cylindre {1}, {2} → {3} ns', 'cylindre {0} : {1} → {2} ns',
            "Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3} ; {4}.")
 $kMiss = @($keysT | Where-Object { -not $script:I18n.ContainsKey($_) -or -not [string]$script:I18n[$_] -or [string]$script:I18n[$_] -ceq $_ -or [string]$script:I18n[$_] -match '[éèàç]' })
-$kOld = @($script:I18n.Keys | Where-Object { ([string]$_).StartsWith('Précompensation non adaptée à la longueur des pistes :') -or [string]$_ -ceq "Image IPF : une piste qui n'a pas la longueur des autres pistes de l'image (piste de longueur standard d'une image à longues pistes, ou l'inverse) est écrite avec la précompensation de sa longueur, d'après les courbes de calibration des deux familles." -or ([string]$_).EndsWith("reçoit la même progression, prolongée jusqu'à la plus grande longueur essayée sur le matériel.") -or ([string]$_).EndsWith('arrêtée à la plus grande longueur essayée sur le matériel ; {4}.') })
+$kOld = @($script:I18n.Keys | Where-Object { ([string]$_).StartsWith('Précompensation non adaptée à la longueur des pistes :') -or [string]$_ -ceq "Image IPF : une piste qui n'a pas la longueur des autres pistes de l'image (piste de longueur standard d'une image à longues pistes, ou l'inverse) est écrite avec la précompensation de sa longueur, d'après les courbes de calibration des deux familles." -or ([string]$_).EndsWith("reçoit la même progression, prolongée jusqu'à la plus grande longueur essayée sur le matériel.") -or ([string]$_).EndsWith('arrêtée à la plus grande longueur essayée sur le matériel ; {4}.') -or ([string]$_).EndsWith('dans une écriture pour un lecteur cible seulement ; {4}.') -or ([string]$_).EndsWith("dans toute autre écriture, dont celle du lecteur qui écrit pour lui-même, elle reçoit celle de la famille long track.") })
 Chk 'S2' ($kMiss.Count -eq 0 -and $kOld.Count -eq 0) "$($keysT.Count) textes du lot traduits en anglais ; absents ou non traduits : $(if ($kMiss.Count) { ($kMiss | ForEach-Object { $_.Substring(0, [math]::Min(40, $_.Length)) }) -join ' | ' } else { 'aucun' }) ; texte de la garde « image », retiree : $($kOld.Count) cle dans la table"
 $src540 = [System.IO.File]::ReadAllText((Join-Path $mods '540-ui-accueil-restauration-barre.ps1'), [System.Text.Encoding]::UTF8)
 $row = [regex]::Match($src540, "(?m)^\s*\`$rowsSet \+= New-SetRow 'write' \(T 'Adapter la précompensation à la longueur de chaque piste \(images IPF\)'\) \(T ""([^""]+)""\) 'chk' 'trackLenFix'\s*$")
 # 12.15 (correction 1 du lot 3) : l infobulle est celle de la table des textes du lot ($keysT[1]), pas une autre
 # Lot 3b (mutant N19 de la verification 2) : traduction anglaise exacte de l infobulle
-$ttEn = 'IPF image: a track that does not have the length of the other tracks of the image (a standard-length track in a long-track image, or the reverse) is written with the precompensation of its length, from the calibration curves of both families. In a write for a target drive with the per-cylinder factor of the cross calibration, a track of a standard image exceeding the length of the other tracks by more than the length gap between both families receives the same progression, extended up to the greatest length tried on the hardware; in any other write, including a drive writing for itself, it receives that of the long track family.'
+$ttEn = 'IPF image: a track that does not have the length of the other tracks of the image (a standard-length track in a long-track image, or the reverse) is written with the precompensation of its length, from the calibration curves of both families. A track of a standard image exceeding the length of the other tracks by more than the length gap between both families receives more, following a progression measured on the hardware (steeper in a write for a target drive than for a drive writing for itself, which only receives it when its long-track curve asks for little precompensation), within the greatest length tried and the highest precompensation retained by the tests. Unchecked: all tracks receive the precompensation of the image family.'
 Chk 'S3' ($row.Success -and $row.Groups[1].Value -ceq $keysT[1] -and [string]$script:I18n[$keysT[1]] -ceq $ttEn -and @([regex]::Matches($src540, "'trackLenFix'")).Count -eq 1) "page « Parametres » (540) : une ligne a case pour le reglage trackLenFix, section Ecriture, avec son infobulle (texte du lot : $(if ($row.Success -and $row.Groups[1].Value -ceq $keysT[1]) { 'oui' } else { 'non' }))"
 # S4 : place de l appel dans Start-ImageWrite (140) : apres le facteur de la disquette et la courbe pour le lecteur
 # cible, avant les profils par tete des commandes et le --precomp de l ecriture rapide ; les profils rendus remplacent
@@ -1209,7 +1401,8 @@ Chk 'S6' ($n142 -ccontains 'Get-TrackLenShareRel' -and $n142 -cnotcontains 'Get-
           $txMs.Contains('Get-TrackLenShareRel ') -and $txMs.Contains('$med = [double](Get-TrackLenRefBits @($bits.Values))') -and -not $txMs.Contains('Get-Median') -and
           -not ([string]$a142.Extent.Text).Contains("'image'")) "module 142 : part par Get-TrackLenShareRel depuis la reference Get-TrackLenRefBits (et non Get-Median) dans Get-TrackLenPlan et Get-TrackLenMeasureSkip ; fonction Get-TrackLenShare et raison 'image' absentes ($($n142.Count) fonctions)"
 
-# S7 (12.15) : constante TrackLenMaxShare ; versions de calcul des calibrations inchangees (une calibration enregistree
+# S7 (12.15 rc2) : constantes de la loi au-dela de 1 (TrackLenMaxShare retiree : absente du code des modules) ; versions
+# de calcul des calibrations inchangees (une calibration enregistree
 # reste valable) ; fonctions Get-TrackLen* appelees seulement par 140, 142 et 276 (arbre syntaxique de tous les modules :
 # aucun module de calibration ne les appelle)
 $calls = @{}
@@ -1220,7 +1413,10 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File)) {
     }
 }
 $callers = (@($calls.Keys) | Sort-Object) -join ','
-Chk 'S7' ($script:TrackLenMaxShare -eq 2.1 -and $script:CalibCalc -ceq '12.10' -and $script:CalibCalcHd -ceq '12.7' -and $callers -ceq '140,142,276') "TrackLenMaxShare $($script:TrackLenMaxShare) ; CalibCalc $($script:CalibCalc), CalibCalcHd $($script:CalibCalcHd) ; modules qui appellent Get-TrackLen* : $callers"
+$noMax = @(@(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File) | Where-Object { [System.IO.File]::ReadAllText($_.FullName).Contains('$script:TrackLenMaxShare') }).Count
+Chk 'S7' ($noMax -eq 0 -and $script:TrackLenMaxExcess -eq 0.112 -and $script:TrackLenExtGain -eq 3.5 -and $script:TrackLenExtMaxRatio -eq 3.3 -and $script:TrackLenExtGainSelf -eq 1.74 -and $script:TrackLenExtSelfMaxNs -eq 100 -and
+          $script:TrackLenExtSelfBaseMaxNs -eq 50 -and $script:TrackLenExtTargetMaxNs -eq 195 -and
+          $script:CalibCalc -ceq '12.10' -and $script:CalibCalcHd -ceq '12.7' -and $callers -ceq '140,142,276') "TrackLenMaxShare lue par $noMax module(s) ; TrackLenMaxExcess $($script:TrackLenMaxExcess), TrackLenExtGain $($script:TrackLenExtGain), TrackLenExtMaxRatio $($script:TrackLenExtMaxRatio), TrackLenExtGainSelf $($script:TrackLenExtGainSelf), TrackLenExtSelfMaxNs $($script:TrackLenExtSelfMaxNs) ; CalibCalc $($script:CalibCalc), CalibCalcHd $($script:CalibCalcHd) ; modules qui appellent Get-TrackLen* : $callers"
 
 "=== bilan logic-precomp-longueur-piste : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$(if ($script:Fail) { " ; NON CONFORMES : $($script:FailIds -join ', ')" }) ; $([int]$sw.Elapsed.TotalSeconds) s"
 if ($script:Fail -gt 0) { exit 1 }

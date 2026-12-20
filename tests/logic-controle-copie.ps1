@@ -32,9 +32,17 @@ $Wt = Get-TestRoot $Wt
 #      Set-ContentVerdicts, Get-ContentSpliceLines : (a) ecarte la fenetre, difference de (a) seule = constat, glissement
 #      (b) toujours reecrit) ; F13 corrige (ligne « Fin d'ecriture » sans moitie vide, « Regles » selon la comparaison faite) ;
 #      F14, etape 7 de la barre (vraie Start-RestoreCompare) ; F15, ecran d echec de pistes seulement glissees.
+#  Etape 5 (restes de l etape 4) : C13/C14 paire de zones -5 % / +5 % loin de l index (vraies Compare-TrackSplice et
+#      Add-ContentSpliceCheck) et contre-epreuve (meme copie abimee pres de l index : differente) ; W7 pistes critiques
+#      et hors norme de l original (vraie Set-RestoreRepRules) jamais faibles au controle ; R4/R5 ligne 4.b selon la
+#      comparaison prevue (vraie Test-RestoreCmpPlanned) ; F3/F12 texte 4.f (pistes comparees seulement autour de
+#      l index dites a part) ; F13/F16 pistes non controlees citees dans « Fin d'ecriture » ; F7b/F11b conseil « machine
+#      d'origine » dit une fois ; F17 Get-RestoreWeakOrigin sans les branches « critique » et « hors norme » ; V1 a V3
+#      vraie Complete-WriteCheck (LastCheck.Cmp, WeakEnd) apres la vraie Invoke-WriteCheckAnalysis, puis vraie
+#      Finish-Restore : copie glissee sur une piste, copie identique, pistes restees faibles au raccord de l original.
 # Donnees fabriquees seulement (lecteur « ALPHA ») ; bloc C# ScpStats de 030 copie tel quel ; aucun gw, aucune fenetre.
-# Non couvert ici : les captures reelles (rejeu hors depot), l ecriture du bloc WRSP (etape 5), Complete-WriteCheck
-# (LastCheck.Cmp et WeakEnd : lus tels quels par les cas F).
+# Non couvert ici : les captures reelles (rejeu hors depot), l ecriture du bloc WRSP (etape 5), une vraie passe de
+# reecriture avant Complete-WriteCheck (V3 pose Round et Max apres l analyse).
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 Set-TestCulture
@@ -71,11 +79,14 @@ $want = @{
     '192-fn-marge-flux.ps1'     = @('Get-ScpRevTable', 'Read-ScpTrackRevs')
     '170-fn-controle-ecriture.ps1' = @('Test-RepFakeIndex', 'Test-SrcOverErr', 'Set-CopyUnstable', 'Merge-RepRetries', 'Get-TargetStrictKeys', 'Set-RepZoneVerdicts',
         'Invoke-WriteCheckAnalysis', 'Set-ContentJoinTolGuard', 'Test-ContentSpliceApplies', 'Test-ContentRefApplies', 'Get-ContentRefArgs', 'Start-ContentRef', 'Get-ContentRef', 'Get-FluxTrimmed', 'Get-FluxIndexAt',
-        'Get-FluxSegments', 'Compare-TrackContent', 'Add-ContentCheck', 'Get-SpliceTailCount', 'Get-SpliceShiftNs', 'Get-SpliceJoinShiftNs', 'Compare-TrackSplice', 'Get-ContentSpliceExcl',
+        'Get-FluxSegments', 'Get-ContentEdgeWin', 'Compare-TrackContent', 'Add-ContentCheck', 'Get-SpliceTailCount', 'Get-SpliceShiftNs', 'Get-SpliceJoinShiftNs', 'Compare-TrackSplice', 'Get-ContentSpliceExcl',
         'Test-ContentOrigUnstable', 'Add-ContentSpliceCheck', 'Get-ContentSpliceLines', 'Get-ContentCmpSummary', 'Get-ContentCheckText', 'Set-ContentVerdicts',
-        'Get-ContentVerdict', 'Get-ContentDiffCounts', 'Get-ContentSpliceWin')
+        'Get-ContentVerdict', 'Get-ContentDiffCounts', 'Get-ContentSpliceWin', 'Get-SlipNoRewrite',   # 12.15 rc2 (etape 5) : une reecriture au plus pour un decalage seul
+        'Complete-WriteCheck', 'Get-TargetStrictText', 'Get-TargetAsymWarn', 'Get-WriteZoneCount', 'Get-WriteHeadFixText', 'Get-CheckTrackMap', 'Set-ContentOff')   # etape 5 (restes de l etape 4) : cas V
     '300-fn-restauration.ps1'   = @('Complete-RestoreRead', 'Set-RestoreRepRules', 'Get-RestoreEdgeGroup', 'Finish-Restore', 'Write-RestoreReport', 'Get-RestoreKeepCyls',
-        'Get-RestoreFluxDetail', 'Get-RestoreWeakOrigin', 'Start-RestoreCompare')
+        'Get-RestoreFluxDetail', 'Get-RestoreWeakOrigin', 'Start-RestoreCompare', 'Get-RestoreSpliceView', 'Update-RestoreSpliceWarn',   # 12.15 rc2 (etape 5) : points ecrits
+        'Test-RestoreCmpPlanned', 'Get-RestoreUncheckedText')   # etape 5 (restes de l etape 4) : ligne 4.b, pistes non controlees
+    '270-fn-calib-complete.ps1' = @('Format-CalDuration')   # 12.15 rc2 (D6) : duree du rapport
 }
 foreach ($mf in @($want.Keys)) {
     $ast = Get-CcAst (Join-Path $mods $mf)
@@ -102,7 +113,7 @@ $script:DriveReg = $null; $script:UiMarks = $null; $chkTime = $null
 
 '--- A : constantes'
 Chk 'A1b' ([double]$script:ContentSpliceWrspMarginNs -eq 500000) "ContentSpliceWrspMarginNs $($script:ContentSpliceWrspMarginNs) (500 000 : marge de la fenetre du point de fin d ecriture)"
-Chk 'A1' ([double]$script:ContentSpliceWinNs -eq 6000000 -and [int]$script:ContentSpliceMinAnchors -eq 1 -and [double]$script:ScpIdxJoinTolAlignNs -eq 20000 -and $script:FluxSpliceOn -eq $false -and $script:ContentCheckOn -eq $true) "ContentSpliceWinNs $($script:ContentSpliceWinNs) (6 000 000), ContentSpliceMinAnchors $($script:ContentSpliceMinAnchors) (1), ScpIdxJoinTolAlignNs $($script:ScpIdxJoinTolAlignNs) (20 000), FluxSpliceOn $($script:FluxSpliceOn) (faux jusqu a l etape 5), ContentCheckOn $($script:ContentCheckOn)"
+Chk 'A1' ([double]$script:ContentSpliceWinNs -eq 6000000 -and [int]$script:ContentSpliceMinAnchors -eq 1 -and [double]$script:ScpIdxJoinTolAlignNs -eq 20000 -and $script:FluxSpliceOn -eq $true -and $script:ContentCheckOn -eq $true) "ContentSpliceWinNs $($script:ContentSpliceWinNs) (6 000 000), ContentSpliceMinAnchors $($script:ContentSpliceMinAnchors) (1), ScpIdxJoinTolAlignNs $($script:ScpIdxJoinTolAlignNs) (20 000), FluxSpliceOn $($script:FluxSpliceOn) (vrai depuis l etape 5 de la 12.15 rc2 : reglage fluxSplice coche par defaut), ContentCheckOn $($script:ContentCheckOn)"
 
 # ---------------------------------------------------------------- pistes MFM fabriquees (comme logic-csharp-raccord)
 # Une piste est une suite de longueurs d intervalles en cellules (2, 3 ou 4) ; segments qui commencent par une cellule vide
@@ -279,7 +290,9 @@ Chk 'C5' (($dC -join ',') -ceq '0.0' -and [string]$repC.State['0.0'].Content -ce
 $eC1 = "Contrôle de la copie : 1 piste(s) décalée(s) près de l'index par rapport à l'original : 0.0. La fin de l'écriture a laissé un décalage dans leurs données."
 $eC2 = "Contrôle de la copie : 3 piste(s) non comparée(s) à l'original (contenu qui change d'une lecture à l'autre sur l'original, piste ignorée, ou sans repère commun avec l'original) : 1.1, 2.0, 2.1."
 Chk 'C6' ($lC.Count -eq 2 -and [string]$lC[0] -ceq $eC1 -and [string]$lC[1] -ceq $eC2 -and [string]$lCr[0] -ceq ($eC1 + ' Ces pistes seront réécrites.')) "lignes du journal : « $($lC -join ' / ') » ; avec une passe suivante : « $($lCr[0]) »"
-Chk 'C7' ([string]$vC.Text -ceq " ; 1 piste(s) au contenu différent de l'original : 0.0" -and [int]$vC.Level -eq 3 -and [string]$vC.Short -ceq "1 piste(s) au contenu différent de l'original après 0 réécriture(s) : 0.0" -and $smC -and (@($smC.Diff) -join ',') -ceq '0.0' -and $smC.Done.Count -eq $cc.Done.Count -and -not $smC.Why) "vraie Get-ContentVerdict : « $($vC.Text) », niveau $($vC.Level), bilan « $($vC.Short) » ; Get-ContentCmpSummary : Diff $(@($smC.Diff) -join ',')"
+# Cloture de l etape 5 (attendu change) : 0.0, seulement decalee ((b) seule, sans point : SlipOnly), est citee a part
+# dans le bilan court
+Chk 'C7' ([string]$vC.Text -ceq " ; 1 piste(s) au contenu différent de l'original : 0.0" -and [int]$vC.Level -eq 3 -and [string]$vC.Short -ceq "1 piste(s) seulement décalée(s) près de l'index : 0.0" -and $smC -and (@($smC.Diff) -join ',') -ceq '0.0' -and $smC.Done.Count -eq $cc.Done.Count -and -not $smC.Why) "vraie Get-ContentVerdict : « $($vC.Text) », niveau $($vC.Level), bilan « $($vC.Short) » ; Get-ContentCmpSummary : Diff $(@($smC.Diff) -join ',')"
 $repC2 = New-CcRep $fC @('0.0'); $repC2.SpliceRef = (Join-Path $here 'absent.scp'); Start-ContentRef $repC2
 Add-ContentSpliceCheck $repC2 @('0.0')
 $dC2 = @(Set-ContentVerdicts $repC2 @('0.0'))
@@ -315,12 +328,76 @@ $repN = New-CcRep $fC2 $keysW; $repN.SpliceRef = $fO2; Start-ContentRef $repN
 Add-ContentSpliceCheck $repW $keysW; Add-ContentSpliceCheck $repN $keysW
 $cw = $repW.Content; $cn = $repN.Content
 $dW = @(Set-ContentVerdicts $repW $keysW); $dN = @(Set-ContentVerdicts $repN $keysW)
-Chk 'C11' ($cw.Win.Count -eq 3 -and [int]$cn.Done['0.0'] -gt 0 -and [int]$cw.Done['0.0'] -eq 0 -and [int]$cw.Done['0.1'] -gt 0 -and [int]$cw.Slip['0.1'] -eq 0 -and ($dN -join ',') -ceq '0.0,0.1,1.0' -and ($dW -join ',') -ceq '1.0' -and $cw.WinOnly.ContainsKey('0.1') -and [string]$repW.State['0.1'].Content -cne 'diff' -and [string]$repW.State['1.0'].Content -ceq 'diff') "copie abimee pres du point : (a) $($cn.Done['0.0']) bloc(s) sans fenetre, $($cw.Done['0.0']) avec ; abimee loin du point : (a) $($cw.Done['0.1']), (b) $($cw.Slip['0.1']) : constat seul (WinOnly), non differente ; glissee : (b) $($cw.Slip['1.0']), differente meme avec une fenetre ; differentes avec fenetres « $($dW -join ',') » (1.0), sans « $($dN -join ',') » (0.0,0.1,1.0)"
+# Cloture de l etape 5 (constat bloquant de la relecture) : 0.1, abimee au milieu des donnees, loin du point et de l index,
+# est DIFFERENTE (attendu change : l etape 4 la tenait pour un constat seul, WinOnly, et ne la reecrivait pas)
+Chk 'C11' ($cw.Win.Count -eq 3 -and [int]$cn.Done['0.0'] -gt 0 -and [int]$cw.Done['0.0'] -eq 0 -and [int]$cw.Done['0.1'] -gt 0 -and [int]$cw.Slip['0.1'] -eq 0 -and ($dN -join ',') -ceq '0.0,0.1,1.0' -and ($dW -join ',') -ceq '0.1,1.0' -and -not $cw.WinOnly.ContainsKey('0.1') -and [int]$cw.WinRaw['0.1'] -gt 0 -and [string]$repW.State['0.1'].Content -ceq 'diff' -and [string]$repW.State['1.0'].Content -ceq 'diff') "copie abimee pres du point : (a) $($cn.Done['0.0']) bloc(s) sans fenetre, $($cw.Done['0.0']) avec ; abimee loin du point : (a) $($cw.Done['0.1']) (brut $($cw.WinRaw['0.1'])), (b) $($cw.Slip['0.1']) : differente ; glissee : (b) $($cw.Slip['1.0']), differente meme avec une fenetre ; differentes avec fenetres « $($dW -join ',') » (0.1,1.0), sans « $($dN -join ',') » (0.0,0.1,1.0)"
 $lW = @(Get-ContentSpliceLines $repW $keysW $dW $true)
-$eW = "Contrôle de la copie : sur 1 piste(s) écrite(s) avec la fin d'écriture placée dans un espace vide (0.1), quelques blocs diffèrent de l'original loin de l'index, sans décalage à travers l'index. Constat seul : ces pistes ne sont pas réécrites pour cela."
+$eW = "Contrôle de la copie : contenu comparé à l'original sur 3 piste(s), à travers l'index compris. Différent sur 2 piste(s) : 0.1, 1.0. Ces pistes seront réécrites."
 $script:Lang = 'en'; $lWe = @(Get-ContentSpliceLines $repW $keysW $dW $true); $script:Lang = 'fr'
-Chk 'C12' ($lW.Count -ge 2 -and [string]$lW[0] -ceq $eW -and [string]$lW[1] -ceq "Contrôle de la copie : 1 piste(s) décalée(s) près de l'index par rapport à l'original : 1.0. La fin de l'écriture a laissé un décalage dans leurs données. Ces pistes seront réécrites." -and ([string]$lWe[0]).StartsWith('Copy check: on 1 track(s) written with the write end placed in an empty space (0.1)')) "lignes du journal : « $($lW -join ' / ') » ; anglais « $(if ($lWe.Count) { $lWe[0] }) »"
+# Cloture de l etape 5 : attendu change : plus de ligne de constat pour 0.1, differente ; une ligne pour les deux pistes
+Chk 'C12' ($lW.Count -eq 1 -and [string]$lW[0] -ceq $eW -and ([string]$lWe[0]).StartsWith('Copy check: content compared with the original on 3 track(s)')) "lignes du journal : « $($lW -join ' / ') » ; anglais « $(if ($lWe.Count) { $lWe[0] }) »"
 foreach ($p in @($fO2, $fC2)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
+# C11b (cloture de l etape 5) : copie dont tout le contenu est decale de 40 intervalles (environ 240 us, comme le rejeu du
+# 20/12/2026) par rapport a l index, a chaque tour, fenetre du point posee : 0.0 identique par ailleurs : (a) brut aux
+# bords des parties comparees (WinRaw), (a) tolerant nul, (b) sans glissement : constat seul (WinOnly), non differente,
+# ligne de constat ; 0.1 : meme decalage et abimee au milieu des donnees (intervalles 5000 a 5059) : differente
+function Get-CcRot([int[]]$k, [int]$n) { $c = New-Object int[] $k.Length; [array]::Copy($k, $n, $c, 0, $k.Length - $n); [array]::Copy($k, 0, $c, $k.Length - $n, $n); return , $c }
+$fO4 = Join-Path $here 'cc-original-decale.scp'; $fC4 = Join-Path $here 'cc-copie-decale.scp'
+Write-CcScp $fO4 @{ 0 = (Get-CcFlux $o2); 1 = (Get-CcFlux $o2) } 3
+Write-CcScp $fC4 @{ 0 = (Get-CcFlux (New-CcRevs (Get-CcRot $k2 40) 3)); 1 = (Get-CcFlux (New-CcRevs (Set-CcDamage (Get-CcRot $k2 40) 5000) 3)) } 3
+$keysR = @('0.0', '0.1')
+$repR = New-CcRep $fC4 $keysR; $repR.SpliceRef = $fO4; $repR.SpliceWin = @{ '0.0' = $wC; '0.1' = $wC }; Start-ContentRef $repR
+Add-ContentSpliceCheck $repR $keysR
+$cr = $repR.Content; $dR11 = @(Set-ContentVerdicts $repR $keysR)
+$lR = @(Get-ContentSpliceLines $repR $keysR $dR11 $true)
+$script:Lang = 'en'; $lRe = @(Get-ContentSpliceLines $repR $keysR $dR11 $true); $script:Lang = 'fr'
+$eR = "Contrôle de la copie : sur 1 piste(s) écrite(s) avec la fin d'écriture placée dans un espace vide (0.0), quelques blocs diffèrent de l'original aux bords des parties comparées sur le tour entier, là où le contenu de la copie est décalé ; comparées en tenant compte de ce décalage, elles ont le contenu de l'original. Constat seul : ces pistes ne sont pas réécrites pour cela."
+Chk 'C11b' (-not $cr.Why -and [int]$cr.WinRaw['0.0'] -gt 0 -and [int]$cr.Done['0.0'] -eq 0 -and [int]$cr.Slip['0.0'] -eq 0 -and [int]$cr.WinOnly['0.0'] -eq [int]$cr.WinRaw['0.0'] -and [string]$repR.State['0.0'].Content -cne 'diff' -and
+    [int]$cr.Done['0.1'] -gt 0 -and -not $cr.WinOnly.ContainsKey('0.1') -and ($dR11 -join ',') -ceq '0.1' -and $lR.Count -ge 1 -and [string]$lR[0] -ceq $eR -and ([string]$lRe[0]).StartsWith('Copy check: on 1 track(s) written with the write end placed in an empty space (0.0)')) "contenu decale de 40 intervalles : (a) brut $($cr.WinRaw['0.0']), tolerant $($cr.Done['0.0']), (b) $($cr.Slip['0.0']), decalage $($cr.Shift['0.0']) ; abimee en plus : (a) $($cr.Done['0.1']) (brut $($cr.WinRaw['0.1'])) ; differentes « $($dR11 -join ',') » (0.1) ; lignes « $($lR -join ' / ') »"
+# C11c (cloture de l etape 5) : vraie Compare-TrackContent : $edgeNs nul = resultat de toujours ; avec $edgeNs, copie
+# identique : 0 ; contenu decale : moins de blocs que sans
+$rt0 = Compare-TrackContent $o2[0] (New-CcRevs (Get-CcRot $k2 40) 3) 2000 ([double]$script:ContentCheckZoneNs) $wC
+$rt1 = Compare-TrackContent $o2[0] (New-CcRevs (Get-CcRot $k2 40) 3) 2000 ([double]$script:ContentCheckZoneNs) $wC 0
+$rt2 = Compare-TrackContent $o2[0] (New-CcRevs (Get-CcRot $k2 40) 3) 2000 ([double]$script:ContentCheckZoneNs) $wC 500000
+$rt3 = Compare-TrackContent $o2[0] (New-CcRevs $k2 3) 2000 ([double]$script:ContentCheckZoneNs) $wC 500000
+$ew = Get-ContentEdgeWin @{ F0 = 0.1; F1 = 0.95 } 10000000 100000000
+Chk 'C11c' ($rt0 -and $rt1 -and [int]$rt1.Miss -eq [int]$rt0.Miss -and [int]$rt0.Miss -gt 0 -and $rt2 -and [int]$rt2.Miss -eq 0 -and $rt3 -and [int]$rt3.Miss -eq 0 -and [math]::Abs([double]$ew.F0 - 0.0) -lt 1e-9 -and [math]::Abs([double]$ew.F1 - 1.0) -lt 1e-9 -and
+    $null -eq (Get-ContentEdgeWin $null 500000 1e8)) "Compare-TrackContent : decale, sans bords tolerants $(if ($rt0) { $rt0.Miss }) (meme compte avec 0 : $(if ($rt1) { $rt1.Miss })), avec $(if ($rt2) { $rt2.Miss }) ; identique avec $(if ($rt3) { $rt3.Miss }) ; fenetre elargie bornee au tour"
+foreach ($p in @($fO4, $fC4)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
+# C13/C14 (etape 5, reste de l etape 4 : S4/C3 completes) : piste $k6 (index dans les donnees) a deux zones de vitesse
+# decalee LOIN de l index : -5 % des cellules 4 000 a 5 500, +5 % des cellules 16 000 a 17 500 (contenu decale entre les
+# deux, realigne apres) ; copie a -4,5 % / +4,5 % aux memes places. Contre-epreuve : meme copie abimee pres de l index
+# (60 intervalles a partir du 500e avant la fin, environ 3 ms avant l index : dans la fenetre de (b))
+function ConvertTo-CcNsZ([int[]]$k, [double]$cell, $zones) {
+    $o = New-Object int[] $k.Length; $c = 0
+    for ($i = 0; $i -lt $k.Length; $i++) {
+        $f = 1.0; foreach ($z in $zones) { if ($c -ge [double]$z[0] -and $c -lt [double]$z[1]) { $f = [double]$z[2] } }
+        $o[$i] = [int]([math]::Round($k[$i] * $cell * $f / 25.0) * 25); $c += $k[$i]
+    }
+    return , $o
+}
+function New-CcRevsZ([int[]]$k, $zones, [int]$n = 3) {
+    $l = New-Object 'System.Collections.Generic.List[object]'
+    for ($r = 0; $r -lt $n; $r++) { $f = ConvertTo-CcNsZ $k 2000 $zones; $l.Add(@{ Flux = $f; DurNs = [double](Get-CcSum $f) }) }
+    return , $l
+}
+$zFar = @(@(4000, 5500, 0.95), @(16000, 17500, 1.05)); $zFarC = @(@(4000, 5500, 0.955), @(16000, 17500, 1.045))
+$kZd = Set-CcDamage $k6 ($k6.Length - 500)
+$oZf = New-CcRevsZ $k6 $zFar
+$s13 = Compare-TrackSplice $oZf (New-CcRevsZ $k6 $zFarC)
+$s13d = Compare-TrackSplice $oZf (New-CcRevsZ $kZd $zFarC)
+Chk 'C13' ($null -ne $s13 -and [int]$s13.DataMiss -eq 0 -and $null -ne $s13d -and [int]$s13d.DataMiss -gt 0) "zones -5 % / +5 % loin de l index, copie a -4,5 % / +4,5 % : (b) $(if ($s13) { "$($s13.DataMiss) bloc different (0), decalage $($s13.ShiftNs) ns" } else { 'non comparable' }) ; contre-epreuve, meme copie abimee pres de l index : $(if ($s13d) { "$($s13d.DataMiss) bloc(s) different(s)" } else { 'non comparable' }) (plus de 0)"
+$fO3 = Join-Path $here 'cc-original-zones.scp'; $fC3 = Join-Path $here 'cc-copie-zones.scp'
+Write-CcScp $fO3 @{ 0 = (Get-CcFlux $oZf); 1 = (Get-CcFlux $oZf) } 3
+Write-CcScp $fC3 @{ 0 = (Get-CcFlux (New-CcRevsZ $k6 $zFarC)); 1 = (Get-CcFlux (New-CcRevsZ $kZd $zFarC)) } 3
+$script:Restore = @{ Mode = 'flux'; Drive = 'ALPHA' }
+$keysZ = @('0.0', '0.1')
+$repZ = New-CcRep $fC3 $keysZ; $repZ.SpliceRef = $fO3; Start-ContentRef $repZ
+$repZ.ZoneRef = @{ '0.0' = @{ Zones = @() }; '0.1' = @{ Zones = @() } }
+Add-ContentSpliceCheck $repZ $keysZ
+$cz = $repZ.Content; $dZ = @(Set-ContentVerdicts $repZ $keysZ)
+Chk 'C14' (-not $cz.Why -and -not $cz.Done.ContainsKey('0.0') -and [int]$cz.Slip['0.0'] -eq 0 -and [string]$repZ.State['0.0'].Content -cne 'diff' -and -not $cz.Done.ContainsKey('0.1') -and [int]$cz.Slip['0.1'] -gt 0 -and ($dZ -join ',') -ceq '0.1' -and [string]$repZ.State['0.1'].Content -ceq 'diff') "vraie Add-ContentSpliceCheck, pistes a zones de l original (Rep.ZoneRef) : 0.0 copie fidele, (a) non faite, (b) $($cz.Slip['0.0']) : non differente ; 0.1 abimee pres de l index : (b) $($cz.Slip['0.1']), differente (« $($dZ -join ',') »)"
+foreach ($p in @($fO3, $fC3)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
 $script:Restore = $null
 
 '--- J : tolerance du raccord recopie (A4)'
@@ -396,11 +473,11 @@ function Get-RepPassWhat($rep) { return '' }
 function Format-EraseTracks($ers) { return 'pistes' }
 function Add-RepReads($groups, [string]$extras) { $script:RLog.Add("relectures : $(@($groups) -join ' ')") }
 function Start-RepPending { $script:RLog.Add('passe lancee') }
-function Invoke-CcWca([string]$copy, $joinRef, [int]$max = 0, [bool]$restore = $true) {
+function Invoke-CcWca([string]$copy, $joinRef, [int]$max = 0, [bool]$restore = $true, $ignore = $null) {
     $script:WriteTracks = @{}; $script:WriteRetries = @{}; $script:RLog.Clear(); $script:WcaEnd = 0
     if ($restore) { $script:Restore = @{ Mode = 'flux'; Drive = 'ALPHA' } } else { $script:Restore = $null; $script:ContentCheckOn = $false }
     $sc = @{}; foreach ($k in '0.0', '0.1', '1.0', '1.1') { $sc[$k] = $true }
-    $script:Rep = @{ Round = 0; Max = $max; Scope = $sc; Scps = @($copy); State = @{}; Retries = @{}; Rewrites = @{}; Written = @{}; Weak = @(); Ignore = @{}
+    $script:Rep = @{ Round = 0; Max = $max; Scope = $sc; Scps = @($copy); State = @{}; Retries = @{}; Rewrites = @{}; Written = @{}; Weak = @(); Ignore = $(if ($ignore) { $ignore } else { @{} })
                      ReadOpts = @(); Base = @(); Common = @(); EraseMode = 'hfreq'; UserTSpec = ''; Image = 'copie.scp'; Pending = (New-Object 'System.Collections.Generic.Queue[string[]]') }
     if ($restore) { $script:Rep.SpliceRef = $fWO; $script:Rep.JoinRef = $joinRef }
     Start-ContentRef $script:Rep
@@ -431,6 +508,13 @@ $wc = Invoke-CcWca $fWC $null
 Chk 'W5' ($wc.Weak -ceq '0.0,0.1,1.1' -and $wc.Lv['0.0'] -ge 1 -and -not (@($wc.Log) -ccontains $eW1)) "sans Rep.JoinRef (index simule, original sans raccord) : raccord de 0.0 compte (pistes faibles « $($wc.Weak) »)"
 $wd = Invoke-CcWca $fWC $null 0 $false
 Chk 'W6' ($null -eq $wd.Rep.Content -and $wd.Weak -ceq '0.0,1.1' -and @($wd.Log | Where-Object { $_.StartsWith('Contrôle de la copie') }).Count -eq 0) "ecriture ordinaire (sans restauration, image sans gw convert ici) : aucune comparaison a l original, aucune tolerance, pistes faibles « $($wd.Weak) » (0.0 et 1.1 : trou du raccord compte, comme avant ; 0.1 glissee non vue)"
+# W7 (etape 5, reste de l etape 4 : preuve de Get-RestoreWeakOrigin) : original lu avec 0.1 critique (CritKeys) et 1.1 hors
+# norme (OverKeys) : vraie Set-RestoreRepRules les met dans Rep.Ignore ; la vraie Invoke-WriteCheckAnalysis ne les rend
+# jamais faibles (memes pistes que W1, faibles sans cela) ; elles ne peuvent donc pas atteindre Get-RestoreWeakOrigin
+$script:Restore = @{ Mode = 'flux'; Orig = $fWO; FakeIndex = $false; Read = @{ CritKeys = @{ '0.1' = $true }; WeakKeys = @{}; OverKeys = @{ '1.1' = $true }; UnstKeys = @{}; NoMeas = @{} } }
+$script:Rep = @{}; Set-RestoreRepRules; $ign7 = $script:Rep.Ignore; $script:Rep = $null; $script:Restore = $null
+$we = Invoke-CcWca $fWC $jrW 0 $true $ign7
+Chk 'W7' ((@($ign7.Keys | Sort-Object) -join ',') -ceq '0.1,1.1' -and $we.Weak -ceq '' -and $we.End -eq 1) "vraie Set-RestoreRepRules : Rep.Ignore « $(@($ign7.Keys | Sort-Object) -join ',') » ; pistes faibles du controle « $($we.Weak) » (aucune ; W1 : 0.1,1.1)"
 
 '--- P : vraie Get-FluxSplicePlan'
 $fP = Join-Path $here 'cc-plan.scp'
@@ -467,6 +551,24 @@ Chk 'R2' ((@($rOn.R.SpliceWarn) -join ',') -ceq '4.0' -and (@($rOn.Log) -ccontai
 $script:Rep = @{}; $script:Restore = $rOff.R; Set-RestoreRepRules
 Chk 'R3' ([string]$script:Rep.SpliceRef -ceq $fP -and $null -eq $script:Rep.JoinRef) "vraie Set-RestoreRepRules : Rep.SpliceRef = original lu ; Rep.JoinRef nul (original sans raccord de duplicateur)"
 $script:Restore = $null
+# R4 (etape 5, reste de l etape 4) : vraie Test-RestoreCmpPlanned : comparaison prevue des la lecture de l original, memes
+# refus que Test-ContentSpliceApplies (170)
+$rq = @{ Orig = $fP; Mode = 'flux'; FakeIndex = $false; Extras = '' }
+$rqF = $rq.Clone(); $rqF.FakeIndex = $true; $rqS = $rq.Clone(); $rqS.Mode = 'sector'
+$q4 = @((Test-RestoreCmpPlanned $rq @()), (Test-RestoreCmpPlanned $rq @('--reverse')), (Test-RestoreCmpPlanned $rq @('--densel=1')), (Test-RestoreCmpPlanned $rq @('--hard-sectors')), (Test-RestoreCmpPlanned $rq @() ':step=2'),
+    (Test-RestoreCmpPlanned $rqF @()), (Test-RestoreCmpPlanned $rqS @()), (Test-RestoreCmpPlanned $null @()), (Test-RestoreCmpPlanned $rq))
+$script:ContentCheckOn = $false; $q4 += (Test-RestoreCmpPlanned $rq @()); $script:ContentCheckOn = $true
+Chk 'R4' (($q4 -join ',') -ceq 'True,False,False,False,False,False,False,False,True,False' -and $null -eq $script:Restore) "prevue sans option ; refusee : --reverse, --densel, --hard-sectors, step dans le champ Pistes, index simule, copie secteur, sans restauration ; options par defaut (fonctions de l interface absentes ici) : prevue ; ContentCheckOn faux : refusee ($($q4 -join ',')) ; restauration en cours remise"
+# R5 : vraie Complete-RestoreRead avec une option de lecteur qui refuse la comparaison (Get-DriveReadArgs factice, retiree
+# ensuite) : ligne 4.b qui ne promet plus la comparaison, FluxSpliceOn vrai et faux
+function Get-DriveReadArgs { return @('--reverse') }
+$rOn5 = Invoke-CcRead $true; $rOff5 = Invoke-CcRead $false
+$script:Lang = 'en'; $eR5e = T "Restauration : sur {0} piste(s) ({1}), l'index tombe au milieu de données et Studio n'y trouve pas d'espace vide sûr. Leur écriture finira à l'index, comme avant : si la vitesse du lecteur diffère de celle de l'original, ces données peuvent être décalées. Avec les options choisies, le contrôle ne pourra pas les comparer à l'original."; $script:Lang = 'fr'
+Remove-Item -LiteralPath 'function:Get-DriveReadArgs'
+$script:Restore = $null
+$eR5a = "Restauration : sur 1 piste(s) (4.0), l'index tombe au milieu de données et Studio n'y trouve pas d'espace vide sûr. Leur écriture finira à l'index, comme avant : si la vitesse du lecteur diffère de celle de l'original, ces données peuvent être décalées. Avec les options choisies, le contrôle ne pourra pas les comparer à l'original."
+$eR5b = "Restauration : sur 4 piste(s) (3.0, 3.1, 4.0, 4.1), l'index tombe au milieu de données. Leur écriture finira à l'index : si la vitesse du lecteur diffère de celle de l'original, ces données peuvent être décalées. Avec les options choisies, le contrôle ne pourra pas les comparer à l'original."
+Chk 'R5' ((@($rOn5.Log) -ccontains $eR5a) -and (@($rOff5.Log) -ccontains $eR5b) -and @(@($rOn5.Log) + @($rOff5.Log) | Where-Object { $_.Contains('Le contrôle les compare') }).Count -eq 0 -and $eR5e.EndsWith('With the chosen options, the check will not be able to compare them with the original.')) "option --reverse : « $(@($rOn5.Log | Where-Object { $_.Contains('index tombe') }) -join ' / ') » ; reglage decoche : « $(@($rOff5.Log | Where-Object { $_.Contains('index tombe') }) -join ' / ') »"
 
 '--- F : verdict de la copie de flux (vraie Finish-Restore)'
 $script:VRes = $null
@@ -495,8 +597,14 @@ $v2 = Invoke-CcFinish $chkA
 Chk 'F2' ($v2.Ok -and $v2.V -ceq 'RESTAURATION RÉUSSIE' -and $v2.D -ceq "Le flux a été recopié. Toutes les pistes de la copie sont saines et leur contenu est celui de l'original. Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine.") "toutes les pistes comparees : « $($v2.D) »"
 $chkB = $okChk.Clone(); $chkB.Cmp = New-CcCmp @{ '0.0' = 0; '0.1' = 0 } @{ '0.0' = 0; '0.1' = 0; '1.0' = 0 } @{ '2.0' = 'ign'; '79.0' = 'ign' }
 $v3 = Invoke-CcFinish $chkB @{ UnfKeys = @{ '79.0' = $true } }
-$e3 = "Le flux a été recopié. Toutes les pistes de la copie sont saines et leur contenu est celui de l'original sur les 3 piste(s) comparées à l'original ; 1 piste(s) protégées ou instables ne sont pas comparées. Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine."
-Chk 'F3' ($v3.D -ceq $e3) "texte 4.f corrige (une piste exclue, la piste non formatee 79.0 hors du compte) : « $($v3.D) »"
+# Etape 5 (reste de l etape 4) : 1.0, comparee seulement a travers l index ((b) sans (a) : piste a zones), dite a part
+$e3 = "Le flux a été recopié. Toutes les pistes de la copie sont saines et leur contenu est celui de l'original sur les 2 piste(s) comparées à l'original sur le tour entier ; 1 autre(s) piste(s), comparée(s) seulement autour de l'index, y ont le contenu de l'original. 1 piste(s) protégées ou instables ne sont pas comparées. Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine."
+$chkB2 = $okChk.Clone(); $chkB2.Cmp = New-CcCmp @{ '0.0' = 0 } @{ '0.0' = 0; '7.0' = 0 } @{} @{ '3.0' = $true }
+$v3b = Invoke-CcFinish $chkB2
+$chkB3 = $okChk.Clone(); $chkB3.Cmp = New-CcCmp @{ '0.0' = 0 } @{ '0.0' = 0; '7.0' = 0 }
+$v3c = Invoke-CcFinish $chkB3
+$e3b = "Le flux a été recopié. Toutes les pistes de la copie sont saines et leur contenu est celui de l'original sur les 1 piste(s) comparées à l'original sur le tour entier ; 1 autre(s) piste(s), comparée(s) seulement autour de l'index, y ont le contenu de l'original."
+Chk 'F3' ($v3.D -ceq $e3 -and $v3b.D -ceq ($e3b + " 1 piste(s) protégées, instables ou non comparables ne sont pas comparées. Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine.") -and $v3c.D -ceq ($e3b + " Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine.")) "texte 4.f corrige (une piste exclue, la piste non formatee 79.0 hors du compte, la piste comparee autour de l index seulement dite a part) : « $($v3.D) » ; avec une piste non comparable : « $($v3b.D) » ; sans piste exclue : « $($v3c.D) »"
 $chkC = $okChk.Clone(); $chkC.Cmp = New-CcCmp @{ '0.0' = 0 } @{ '0.0' = 0 } @{} @{ '3.0' = $true }
 $v4 = Invoke-CcFinish $chkC
 Chk 'F4' ($v4.D -ceq "Le flux a été recopié. Toutes les pistes de la copie sont saines et leur contenu est celui de l'original sur les 1 piste(s) comparées à l'original ; 1 piste(s) protégées, instables ou non comparables ne sont pas comparées. Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine.") "piste non comparable : « $($v4.D) »"
@@ -504,12 +612,18 @@ $v5 = Invoke-CcFinish $chkA @{} @('3.0')
 $e5 = "Le flux a été recopié, mais 1 piste(s) (3.0) peuvent être décalées près de l'index : l'index y tombe au milieu de données et le contrôle n'a pas pu les comparer à l'original. Essayez la copie sur la machine d'origine."
 $v5b = Invoke-CcFinish $chkA @{} @('0.1')
 Chk 'F5' ($v5.Ok -and $v5.V -ceq 'RESTAURATION TERMINÉE, À VÉRIFIER' -and $v5.Icon -ceq 'h1' -and $v5.D -ceq $e5 -and $v5b.V -ceq 'RESTAURATION RÉUSSIE') "piste a risque non comparee a travers l index : « $($v5.V) », icone $($v5.Icon), « $($v5.D) » ; piste a risque comparee (0.1) : « $($v5b.V) »"
-$script:FluxSpliceOn = $true; $v5c = Invoke-CcFinish $chkA @{} @('3.0'); $script:FluxSpliceOn = $false
+# 12.15 rc2 (etape 5) : textes d apres le fichier ecrit (FluxWrite : points ecrits), plus d apres le reglage
+$script:FluxWrite = @{ Src = ''; Splice = $true; Points = @('5.0'); NoFollow = @() }
+$v5c = Invoke-CcFinish $chkA @{} @('3.0') 'fr' @{ Tracks = @{}; Points = @('5.0'); Data = @('3.0', '5.0'); Risk = @('3.0') }; $script:FluxWrite = $null
 Chk 'F6' ($v5c.D -ceq "Le flux a été recopié, mais 1 piste(s) (3.0) peuvent être décalées près de l'index : Studio n'a pas pu y placer la fin de l'écriture dans un espace vide. Essayez la copie sur la machine d'origine.") "texte 4.g quand Studio place la fin de l ecriture (etape 5) : « $($v5c.D) »"
 $chkW = @{ Ok = $false; Short = '1 piste(s) faible(s) : 5.0'; Text = 'CONTROLE'; Zones = @{}; WeakEnd = $true; Weak = @('5.0'); Cmp = (New-CcCmp @{ '5.0' = 0 } @{ '5.0' = 0 }) }
 $v6 = Invoke-CcFinish $chkW @{ JoinKeys = @{ '5.0' = $true } }
 $e6l = "Restauration : piste 5.0 : contenu identique à l'original ; l'original y était déjà irrégulier (raccord d'écriture près de l'index)."
 Chk 'F7' ($v6.Ok -and $v6.V -ceq 'RESTAURATION TERMINÉE, À VÉRIFIER' -and $v6.Icon -ceq 'h1' -and $v6.D -ceq "La copie a le même contenu que l'original sur 1 piste(s) restée(s) faible(s) (5.0) ; l'original y était déjà irrégulier à la lecture. Une autre disquette de destination n'y changerait probablement rien. Essayez la copie sur la machine d'origine." -and @($v6.Log) -ccontains $e6l) "cas A (B2) : piste faible au contenu de l original deja irregulier : « $($v6.V) », « $($v6.D) » ; journal « $e6l »"
+# F7b (etape 5, reste de l etape 4) : cas A et piste a risque non confirmee : conseil « machine d'origine » dit une fois
+$v6b = Invoke-CcFinish $chkW @{ JoinKeys = @{ '5.0' = $true } } @('3.0')
+$n6b = ([regex]::Matches([string]$v6b.D, "machine d'origine")).Count
+Chk 'F7b' ($v6b.Ok -and $v6b.V -ceq 'RESTAURATION TERMINÉE, À VÉRIFIER' -and $n6b -eq 1 -and $v6b.D -ceq "La copie a le même contenu que l'original sur 1 piste(s) restée(s) faible(s) (5.0) ; l'original y était déjà irrégulier à la lecture. Une autre disquette de destination n'y changerait probablement rien. Le flux a été recopié, mais 1 piste(s) (3.0) peuvent être décalées près de l'index : l'index y tombe au milieu de données et le contrôle n'a pas pu les comparer à l'original. Essayez la copie sur la machine d'origine.") "conseil $n6b fois (1) : « $($v6b.D) »"
 $chkW2 = $chkW.Clone(); $chkW2.Weak = @('5.0', '6.0'); $chkW2.Short = '2 piste(s) faible(s) : 5.0, 6.0'
 $v7 = Invoke-CcFinish $chkW2 @{ JoinKeys = @{ '5.0' = $true } }
 Chk 'F8' (-not $v7.Ok -and $v7.V -ceq 'RESTAURATION ÉCHOUÉE : 2 piste(s) faible(s) : 5.0, 6.0' -and $v7.D -ceq "Pistes au même contenu que l'original, déjà irrégulières sur l'original : 5.0. Pistes à revoir : 6.0 : essayez une autre disquette de destination ; si le problème persiste, nettoyez les têtes du lecteur. Le détail est dans le rapport.") "cas B : « $($v7.V) », « $($v7.D) »"
@@ -531,22 +645,56 @@ $chkO2 = $okChk.Clone(); $chkO2.Zones = @{ '0.0' = @{ Ok = $true } }; $chkO2.Cmp
 $v10b = Invoke-CcFinish $chkO2 @{ ZoneKeys = @{ '0.0' = @{} } } @('4.0')
 $v10c = Invoke-CcFinish $chkO2 @{ ZoneKeys = @{ '0.0' = @{} } }
 Chk 'F11' (-not $v10.Ok -and $v10.V -ceq "RESTAURATION ÉCHOUÉE : 1 piste(s) au contenu différent de l'original après 5 réécriture(s) : 3.0" -and $v10b.V -ceq 'RESTAURATION TERMINÉE, À VÉRIFIER' -and $v10c.V -ceq 'RESTAURATION RÉUSSIE (avec réserve : protection reproduite, non vérifiée)' -and $v10b.Icon -ceq 'h1' -and $v10c.Icon -ceq 'h1') "ordre : contenu different + piste a risque + zones -> « $($v10.V) » ; piste a risque + zones -> « $($v10b.V) » ; zones seules -> « $($v10c.V) »"
+# F11b (etape 5, reste de l etape 4) : zones reproduites : conseil « machine d'origine » dit une fois (texte de la copie de
+# flux), phrase des zones sans lui ; anglais de meme
+$n10c = ([regex]::Matches([string]$v10c.D, "machine d'origine")).Count; $n10b = ([regex]::Matches([string]$v10b.D, "machine d'origine")).Count
+$v10e = Invoke-CcFinish $chkO2 @{ ZoneKeys = @{ '0.0' = @{} } } @() 'en'
+$n10e = ([regex]::Matches([string]$v10e.D, 'original machine')).Count
+Chk 'F11b' ($n10c -eq 1 -and $n10b -eq 1 -and $n10e -eq 1 -and ([string]$v10c.D).EndsWith(" 1 piste(s) à zones de vitesse décalée (protection contre la copie probable) : la copie reproduit ces zones, mesurées par le lecteur ALPHA. L'application ne peut pas vérifier que la protection fonctionnera.") -and ([string]$v10e.D).EndsWith(' The application cannot verify that the protection will work.')) "conseil : $n10c fois (zones seules), $n10b fois (zones et piste a risque), $n10e fois en anglais (1) : « $($v10c.D) »"
 $v11 = Invoke-CcFinish $chkB @{ UnfKeys = @{ '79.0' = $true } } @() 'en'
 $v11b = Invoke-CcFinish $chkW @{ JoinKeys = @{ '5.0' = $true } } @() 'en'
-Chk 'F12' ($v11.D -ceq "The flux was copied. All tracks of the copy are healthy and their content is that of the original on the 3 track(s) compared with the original; 1 protected or unstable track(s) are not compared. Studio does not decode the sectors of a flux copy: try it on the original machine." -and $v11b.V -ceq 'RESTORE FINISHED, TO BE CHECKED' -and @($v11b.Log) -ccontains "Restore: track 5.0: content identical to the original; the original was already irregular there (write splice near the index).") "anglais : « $($v11.D) » ; « $($v11b.V) »"
+Chk 'F12' ($v11.D -ceq "The flux was copied. All tracks of the copy are healthy and their content is that of the original on the 2 track(s) compared with the original over the whole revolution; 1 other track(s), compared only around the index, have the content of the original there. 1 protected or unstable track(s) are not compared. Studio does not decode the sectors of a flux copy: try it on the original machine." -and $v11b.V -ceq 'RESTORE FINISHED, TO BE CHECKED' -and @($v11b.Log) -ccontains "Restore: track 5.0: content identical to the original; the original was already irregular there (write splice near the index).") "anglais : « $($v11.D) » ; « $($v11b.V) »"
 $spl = @{ Tracks = @{}; Points = @('3.0'); Data = @('3.0', '4.0'); Risk = @('4.0') }
-$v12 = Invoke-CcFinish $chkA @{} @() 'fr' $spl
-$script:FluxSpliceOn = $true; $v12b = Invoke-CcFinish $chkA @{} @() 'fr' $spl; $script:FluxSpliceOn = $false
+# Etape 5 (reste de l etape 4) : pistes de « Fin d'ecriture » comparees (Done/Slip) : ligne sans pistes non controlees
+$chkA2 = $okChk.Clone(); $chkA2.Cmp = New-CcCmp @{ '0.0' = 0; '0.1' = 0; '3.0' = 0; '4.0' = 0 } @{ '0.0' = 0; '0.1' = 0; '3.0' = 0; '4.0' = 0 }
+$v12 = Invoke-CcFinish $chkA2 @{} @() 'fr' $spl
+$script:FluxWrite = @{ Src = ''; Splice = $true; Points = @('3.0'); NoFollow = @() }; $v12b = Invoke-CcFinish $chkA2 @{} @() 'fr' $spl; $script:FluxWrite = $null
 $rl12 = @($v12.Rep | Where-Object { $_.StartsWith("Fin d'écriture") }); $rl12b = @($v12b.Rep | Where-Object { $_.StartsWith("Fin d'écriture") })
 $ru12 = @($v12.Rep | Where-Object { $_.StartsWith('Règles      : ') })
 Chk 'F13' ($rl12.Count -eq 1 -and $rl12[0] -ceq "Fin d'écriture : à l'index sur 2 piste(s) dont l'index tombe dans des données (3.0, 4.0)." -and $rl12b.Count -eq 1 -and $rl12b[0] -ceq "Fin d'écriture : placée dans un espace vide sur 1 piste(s) (3.0) ; à l'index sur 1 piste(s) dont l'index tombe dans des données (4.0)." -and $ru12.Count -eq 1 -and $ru12[0].Contains("contenu de chaque piste comparé à celui de l'original, autour de l'index compris ; pas de décodage des secteurs.")) "rapport (vraie Write-RestoreReport) : « $(if ($rl12.Count) { $rl12[0] }) » ; etape 5 : « $(if ($rl12b.Count) { $rl12b[0] }) » ; regles : contenu compare a l original"
 # Cloture de l etape 4 : toutes les pistes dont l index tombe dans des donnees ont un point : pas de moitie vide ; sans
 # comparaison faite (LastCheck sans Cmp) : « Regles » ne la promet pas
 $spl2 = @{ Tracks = @{}; Points = @('3.0'); Data = @('3.0'); Risk = @() }
-$script:FluxSpliceOn = $true; $v12c = Invoke-CcFinish $chkA @{} @() 'fr' $spl2; $script:FluxSpliceOn = $false
+$script:FluxWrite = @{ Src = ''; Splice = $true; Points = @('3.0'); NoFollow = @() }; $v12c = Invoke-CcFinish $chkA2 @{} @() 'fr' $spl2; $script:FluxWrite = $null
 $v12d = Invoke-CcFinish $okChk @{} @() 'fr' $spl
 $rl12c = @($v12c.Rep | Where-Object { $_.StartsWith("Fin d'écriture") }); $ru12d = @($v12d.Rep | Where-Object { $_.StartsWith('Règles      : ') })
 Chk 'F13b' ($rl12c.Count -eq 1 -and $rl12c[0] -ceq "Fin d'écriture : placée dans un espace vide sur 1 piste(s) (3.0)." -and $ru12d.Count -eq 1 -and $ru12d[0].EndsWith('pas de comparaison secteur par secteur.') -and -not $ru12d[0].Contains("comparé à celui de l'original")) "point sur toutes les pistes a risque : « $(if ($rl12c.Count) { $rl12c[0] }) » ; sans comparaison faite, regles : « …$(if ($ru12d.Count) { $ru12d[0].Substring([math]::Max(0, $ru12d[0].Length - 60)) }) »"
+# F16 (etape 5, reste de l etape 4) : piste dont l index tombe dans des donnees, ignoree au controle (Excl 'ign' : ni (a) ni
+# (b)) : citee « non controlee » a la fin de la ligne « Fin d'ecriture » ; sans fichier derive et avec ; piste non formatee
+# de l original hors compte ; sans comparaison faite : rien ; anglais
+$chkI = $okChk.Clone(); $chkI.Cmp = New-CcCmp @{ '4.0' = 0 } @{ '4.0' = 0 } @{ '3.0' = 'ign' }
+$v16 = Invoke-CcFinish $chkI @{} @() 'fr' $spl
+$script:FluxWrite = @{ Src = ''; Splice = $true; Points = @('3.0'); NoFollow = @() }; $v16b = Invoke-CcFinish $chkI @{} @() 'fr' $spl; $script:FluxWrite = $null
+$v16c = Invoke-CcFinish $chkI @{ UnfKeys = @{ '3.0' = $true } } @() 'fr' $spl
+$v16e = Invoke-CcFinish $chkI @{} @() 'en' $spl
+$fe16 = @($v16.Rep | Where-Object { $_.StartsWith("Fin d'écriture") }); $fe16b = @($v16b.Rep | Where-Object { $_.StartsWith("Fin d'écriture") }); $fe16c = @($v16c.Rep | Where-Object { $_.StartsWith("Fin d'écriture") })
+$fe16e = @($v16e.Rep | Where-Object { $_.StartsWith('Write end') }); $fe16d = @($v12d.Rep | Where-Object { $_.StartsWith("Fin d'écriture") })
+# Cloture de l etape 5 : texte change (piste comparee sur le tour entier mais pas a travers l index : citee aussi, F16b)
+$nc16 = " Non contrôlées à travers l'index : 1 de ces piste(s) (3.0), ignorées ou non comparables autour de l'index : le contrôle ne les a pas comparées à l'original à cet endroit."
+Chk 'F16' ($fe16.Count -eq 1 -and $fe16[0] -ceq ("Fin d'écriture : à l'index sur 2 piste(s) dont l'index tombe dans des données (3.0, 4.0)." + $nc16) -and $fe16b.Count -eq 1 -and $fe16b[0] -ceq ("Fin d'écriture : placée dans un espace vide sur 1 piste(s) (3.0) ; à l'index sur 1 piste(s) dont l'index tombe dans des données (4.0)." + $nc16) -and
+    $fe16c.Count -eq 1 -and -not $fe16c[0].Contains('Non contrôlées') -and $fe16d.Count -eq 1 -and -not $fe16d[0].Contains('Non contrôlées') -and $fe16e.Count -eq 1 -and $fe16e[0].EndsWith(' Not checked across the index: 1 of these track(s) (3.0), ignored or not comparable around the index: the check did not compare them with the original there.')) "rapport : « $(if ($fe16.Count) { $fe16[0] }) » ; avec le fichier derive : « $(if ($fe16b.Count) { $fe16b[0] }) » ; non formatee : rien ; sans comparaison : rien ; anglais « $(if ($fe16e.Count) { $fe16e[0] }) »"
+# F16b (cloture de l etape 5) : piste comparee sur le tour entier (Done) mais pas a travers l index (absente de Slip) :
+# citee « non controlee a travers l index » ; piste comparee des deux facons : non citee
+$chkI2 = $okChk.Clone(); $chkI2.Cmp = New-CcCmp @{ '3.0' = 0; '4.0' = 0 } @{ '4.0' = 0 }
+$v16f = Invoke-CcFinish $chkI2 @{} @() 'fr' $spl
+$fe16f = @($v16f.Rep | Where-Object { $_.StartsWith("Fin d'écriture") })
+Chk 'F16b' ($fe16f.Count -eq 1 -and $fe16f[0] -ceq ("Fin d'écriture : à l'index sur 2 piste(s) dont l'index tombe dans des données (3.0, 4.0)." + $nc16)) "rapport : « $(if ($fe16f.Count) { $fe16f[0] }) »"
+# F17 (etape 5, reste de l etape 4) : Get-RestoreWeakOrigin sans les branches « critique » et « hors norme » (jamais
+# atteintes : W7) : une telle piste tombe dans Other ; piste « a surveiller » (Lv 1) et raccord : inchanges
+$rd17 = @{ Read = @{ OverKeys = @{ '8.0' = $true }; Lv = @{ '8.0' = 1; '9.0' = 2; '10.0' = 1; '11.0' = 0 }; JoinKeys = @{ '11.0' = $true } } }
+$c17 = @{ Cmp = (New-CcCmp @{ '8.0' = 0; '9.0' = 0; '10.0' = 0; '11.0' = 0 } @{ '8.0' = 0; '9.0' = 0; '10.0' = 0; '11.0' = 0 }) }
+$wo17 = Get-RestoreWeakOrigin $rd17 @('8.0', '9.0', '10.0', '11.0') $c17
+Chk 'F17' ((@($wo17.Same) -join ',') -ceq '10.0,11.0' -and (@($wo17.Other) -join ',') -ceq '8.0,9.0' -and [string]$wo17.Why['10.0'] -ceq 'à surveiller' -and [string]$wo17.Why['11.0'] -ceq "raccord d'écriture près de l'index" -and -not $srcFn['Get-RestoreWeakOrigin'].Contains("(T 'critique')") -and -not $srcFn['Get-RestoreWeakOrigin'].Contains("(T 'hors norme')")) "Same « $(@($wo17.Same) -join ',') » (10.0 a surveiller, 11.0 raccord), Other « $(@($wo17.Other) -join ',') » (8.0 hors norme, 9.0 critique) ; branches retirees de la source"
 # Cloture de l etape 4 : etape 7 de la barre de restauration (vraie Start-RestoreCompare) d une copie de flux
 function Invoke-CcCompare($chk) {
     $script:RsCalls.Clear(); $script:RLog.Clear()
@@ -568,9 +716,83 @@ $chkS = $chkO.Clone(); $chkS.Cmp = New-CcCmp @{ '3.0' = 0 } @{ '3.0' = 4 }; $chk
 $v15 = Invoke-CcFinish $chkS
 $chkS2 = $chkO.Clone(); $chkS2.Cmp = New-CcCmp @{ '3.0' = 2 } @{ '3.0' = 4 }; $chkS2.Cmp.Diff = @('3.0')
 $v15b = Invoke-CcFinish $chkS2
-$script:FluxSpliceOn = $true; $v15c = Invoke-CcFinish $chkS @{} @() 'fr' @{ Tracks = @{}; Points = @('3.0'); Data = @('3.0'); Risk = @() }; $script:FluxSpliceOn = $false
+$script:FluxWrite = @{ Src = ''; Splice = $true; Points = @('3.0'); NoFollow = @() }; $v15c = Invoke-CcFinish $chkS @{} @() 'fr' @{ Tracks = @{}; Points = @('3.0'); Data = @('3.0'); Risk = @() }; $script:FluxWrite = $null
+# F15b (cloture de l etape 5) : piste seulement glissee (3.0) ET piste au contenu different par (a) (4.0) : chaque raison a
+# sa phrase ; le conseil d une autre disquette ne vaut que pour 4.0. Piste faible hors Diff (5.0) : a revoir aussi
+$chkM = $chkO.Clone(); $chkM.Weak = @('3.0', '4.0'); $chkM.Cmp = New-CcCmp @{ '3.0' = 0; '4.0' = 2 } @{ '3.0' = 4; '4.0' = 4 }; $chkM.Cmp.Diff = @('3.0', '4.0')
+$v15m = Invoke-CcFinish $chkM
+$chkM2 = $chkM.Clone(); $chkM2.Weak = @('3.0', '5.0'); $chkM2.Cmp = New-CcCmp @{ '3.0' = 0 } @{ '3.0' = 4 }; $chkM2.Cmp.Diff = @('3.0')
+$v15n = Invoke-CcFinish $chkM2
+$tSl = "Les données de 1 piste(s) (3.0) sont décalées près de l'index par rapport à l'original : l'écriture y finit à l'index, au milieu des données, et la vitesse du lecteur diffère de celle de l'original. Une autre disquette de destination n'y changerait rien."
+Chk 'F15b' (-not $v15m.Ok -and $v15m.D -ceq ($tSl + ' Pistes à revoir : 4.0 : essayez une autre disquette de destination ; si le problème persiste, nettoyez les têtes du lecteur. Le détail est dans le rapport.') -and
+    $v15n.D -ceq ($tSl + ' Pistes à revoir : 5.0 : essayez une autre disquette de destination ; si le problème persiste, nettoyez les têtes du lecteur. Le détail est dans le rapport.')) "glissee + differente : « $($v15m.D) » ; glissee + faible : « $($v15n.D) »"
 Chk 'F15' (-not $v15.Ok -and $v15.D -ceq "Les données de 1 piste(s) (3.0) sont décalées près de l'index par rapport à l'original : l'écriture y finit à l'index, au milieu des données, et la vitesse du lecteur diffère de celle de l'original. Une autre disquette de destination n'y changerait rien. Le détail est dans le rapport." -and $v15b.D.StartsWith('Essayez une autre disquette') -and $v15c.D.StartsWith('Essayez une autre disquette')) "piste seulement glissee : « $($v15.D) » ; contenu aussi different par (a) : « $($v15b.D) » ; piste ecrite avec un point : « $($v15c.D) »"
 $script:Restore = $null; $script:LastCheck = $null
+
+'--- V : vraie Complete-WriteCheck (LastCheck.Cmp, WeakEnd) puis vraie Finish-Restore'
+# Etape 5 (reste de l etape 4). Original $fWO (W) ; copies : $fV1 identique sauf 0.1 glissee de 3 cellules a l index (vue
+# par (b) seule), $fV0 identique. Vraie Invoke-WriteCheckAnalysis (Max 0, raccord tolere : Rep.JoinRef de W) qui appelle la
+# vraie Complete-WriteCheck (bouchons : interface, memoire du lecteur cible, suite de la restauration). V3 : copie
+# identique sans Rep.JoinRef (raccord de 0.0 et 1.1 compte : pistes faibles au contenu de l original), analyse finie par le
+# bouchon de W, Round et Max poses a 1 (passe de reecriture supposee faite), puis vraie Complete-WriteCheck
+$fV1 = Join-Path $here 'cc-v-copie-glissee.scp'; $fV0 = Join-Path $here 'cc-v-copie-identique.scp'
+Write-CcScp $fV1 @{ 0 = @($f0, $f0, $f0); 1 = (Get-CcFlux (New-CcSlip $w1 3 3)); 2 = @($f2, $f2, $f2); 3 = @($f3, $f3, $f3) } 3
+Write-CcScp $fV0 @{ 0 = @($f0, $f0, $f0); 1 = @($f1, $f1, $f1); 2 = @($f2, $f2, $f2); 3 = @($f3, $f3, $f3) } 3
+function New-CcVRep([string]$copy, $joinRef, [int]$max = 0) {
+    $script:WriteTracks = @{}; $script:WriteRetries = @{}; $script:RLog.Clear(); $script:WcaEnd = 0
+    $script:Restore = @{ Mode = 'flux'; Drive = 'ALPHA' }
+    $sc = @{}; foreach ($k in '0.0', '0.1', '1.0', '1.1') { $sc[$k] = $true }
+    $script:Rep = @{ Round = 0; Max = $max; Scope = $sc; Scps = @($copy); State = @{}; Retries = @{}; Rewrites = @{}; Written = @{}; Weak = @(); Ignore = @{}
+                     ReadOpts = @(); Base = @(); Common = @(); EraseMode = 'hfreq'; UserTSpec = ''; Image = 'copie.scp'; Pending = (New-Object 'System.Collections.Generic.Queue[string[]]'); SpliceRef = $fWO; JoinRef = $joinRef }
+    Start-ContentRef $script:Rep
+    return $script:Rep
+}
+# V3, premiere moitie : bouchon de W encore en place
+$rV3 = New-CcVRep $fV0 $null
+Invoke-WriteCheckAnalysis
+$rV3w = (@($rV3.Weak) -join ','); $rV3.Round = 1; $rV3.Max = 1; $rV3.Rewrites = @{ '0.0' = 1; '1.1' = 1 }
+# Vraie Complete-WriteCheck (texte de 170, gardee dans $srcFn) a la place du bouchon de W
+$gV = Join-Path $here 'gen-controle-copie-v.ps1'
+[System.IO.File]::WriteAllText($gV, ($srcFn['Complete-WriteCheck'] + "`r`n"), (New-Object System.Text.UTF8Encoding($true)))
+. $gV
+Remove-Item -LiteralPath $gV -Force
+$script:VCalls = New-Object System.Collections.Generic.List[string]
+function Show-WriteCheckTable($rep) { $script:VCalls.Add('table') }
+function Complete-TargetWriteMemory([bool]$ok, $rep) { $script:VCalls.Add('memoire') }
+function Set-SeqEnd([string]$t, [string]$k) { $script:VCalls.Add("barre $k|$t") }
+function Set-QualityCheckState([int]$l, [string]$t, [string]$s, [int]$n) { $script:VCalls.Add("carte $l") }
+function Set-WCalVerdict([string]$t, [string]$k) { $script:VCalls.Add("verdict $k") }
+function Invoke-RestoreNext { $script:VCalls.Add('suite') }
+function Stop-Restore([string]$why) { $script:VCalls.Add("arret $why") }
+function Exit-CheckTab([switch]$Stay) { $script:VCalls.Add('onglet') }
+$script:LastCheckScore = $null; $script:ContentOff = @{}
+function Invoke-CcV([string]$copy) {
+    $script:VCalls.Clear(); $script:LastCheck = $null
+    $null = New-CcVRep $copy $jrW
+    Invoke-WriteCheckAnalysis
+    $script:Restore = $null
+    return $script:LastCheck
+}
+# Cloture de l etape 5 (attendu change) : bilan court d une piste seulement decalee : « seulement décalée(s) près de
+# l'index » au lieu de « au contenu différent de l'original après 0 réécriture(s) »
+$lc1 = Invoke-CcV $fV1; $calls1 = @($script:VCalls)
+$v1f = Invoke-CcFinish $lc1
+$eV1 = "Les données de 1 piste(s) (0.1) sont décalées près de l'index par rapport à l'original : l'écriture y finit à l'index, au milieu des données, et la vitesse du lecteur diffère de celle de l'original. Une autre disquette de destination n'y changerait rien. Le détail est dans le rapport."
+Chk 'V1' ($lc1 -and -not $lc1.Ok -and $lc1.Cmp -and -not $lc1.Cmp.Why -and (@($lc1.Cmp.Diff) -join ',') -ceq '0.1' -and [int]$lc1.Cmp.Slip['0.1'] -gt 0 -and [int]$lc1.Cmp.Done['0.1'] -eq 0 -and -not $lc1.WeakEnd -and (@($lc1.Weak) -join ',') -ceq '0.1' -and
+    $calls1 -ccontains 'suite' -and $null -eq $script:Rep -and -not $v1f.Ok -and $v1f.V -ceq "RESTAURATION ÉCHOUÉE : 1 piste(s) seulement décalée(s) près de l'index : 0.1" -and $v1f.D -ceq $eV1) "copie glissee sur 0.1 : LastCheck Ok $(if ($lc1) { $lc1.Ok }), Cmp.Diff « $(if ($lc1 -and $lc1.Cmp) { @($lc1.Cmp.Diff) -join ',' }) », (b) $(if ($lc1 -and $lc1.Cmp) { $lc1.Cmp.Slip['0.1'] }), (a) $(if ($lc1 -and $lc1.Cmp) { $lc1.Cmp.Done['0.1'] }), WeakEnd $(if ($lc1) { $lc1.WeakEnd }) ; restauration : « $($v1f.V) » / « $($v1f.D) »"
+$lc0 = Invoke-CcV $fV0
+$v0f = Invoke-CcFinish $lc0
+Chk 'V2' ($lc0 -and $lc0.Ok -and $lc0.Cmp -and -not $lc0.Cmp.Why -and @($lc0.Cmp.Diff).Count -eq 0 -and $lc0.Cmp.Done.Count -eq 4 -and -not $lc0.WeakEnd -and @($lc0.Weak).Count -eq 0 -and $v0f.Ok -and $v0f.V -ceq 'RESTAURATION RÉUSSIE' -and
+    $v0f.D -ceq "Le flux a été recopié. Toutes les pistes de la copie sont saines et leur contenu est celui de l'original. Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine.") "copie identique : LastCheck Ok $(if ($lc0) { $lc0.Ok }), $(if ($lc0 -and $lc0.Cmp) { $lc0.Cmp.Done.Count }) pistes comparees par (a), Diff vide, WeakEnd $(if ($lc0) { $lc0.WeakEnd }) ; restauration : « $($v0f.V) » / « $($v0f.D) »"
+$script:VCalls.Clear(); $script:LastCheck = $null; $script:Restore = @{ Mode = 'flux'; Drive = 'ALPHA' }; $script:Rep = $rV3
+Complete-WriteCheck
+$lc3 = $script:LastCheck; $script:Restore = $null
+$v3f = Invoke-CcFinish $lc3 @{ JoinKeys = @{ '0.0' = $true; '1.1' = $true } }
+$v3g = Invoke-CcFinish $lc3 @{}
+Chk 'V3' ($rV3w -ceq '0.0,1.1' -and $lc3 -and -not $lc3.Ok -and $lc3.WeakEnd -and @($lc3.Cmp.Diff).Count -eq 0 -and ([string]$lc3.Text).StartsWith('CONTRÔLE APRÈS ÉCRITURE : 2 piste(s) encore faible(s) après 1 passe(s) de réécriture : 0.0, 1.1') -and
+    $v3f.Ok -and $v3f.V -ceq 'RESTAURATION TERMINÉE, À VÉRIFIER' -and ([string]$v3f.D).StartsWith("La copie a le même contenu que l'original sur 2 piste(s) restée(s) faible(s) (0.0, 1.1)") -and -not $v3g.Ok) "pistes au raccord restees faibles ($rV3w) : WeakEnd $(if ($lc3) { $lc3.WeakEnd }), « $(if ($lc3) { $lc3.Text }) » ; original au raccord : « $($v3f.V) » ; original regulier : « $($v3g.V) »"
+foreach ($p in @($fV1, $fV0)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
+$script:Restore = $null; $script:LastCheck = $null; $script:Rep = $null
 
 '--- T : textes'
 $repT = @{ State = @{}; Content = @{ Why = ''; Done = @{ '0.0' = 0; '0.1' = 0 }; Skip = @{}; Sure = @{ '0.0' = $true }; By = $false } }
@@ -578,7 +800,13 @@ $tT = Get-ContentCheckText $repT
 $script:Lang = 'en'; $tTe = Get-ContentCheckText $repT; $script:Lang = 'fr'
 Chk 'T1' ($tT -ceq "Vérification du contenu : 2 piste(s) comparée(s) au flux que gw tire de l'image, aucune différence. Sur 1 piste(s), une différence déclenche une réécriture ; sur les 1 autre(s) (pistes particulières de l'image), elle est seulement signalée." -and $tTe.EndsWith(' On 1 track(s), a difference triggers a rewrite; on the 1 other(s) (special tracks of the image), it is only reported.')) "D8-e : « $tT » ; « $tTe »"
 $newKeys = @("Contrôle de la copie : contenu comparé à l'original sur {0} piste(s), à travers l'index compris : aucune différence.", "Contrôle de la copie : comparaison du contenu à l'original non faite, {0}.",
-    "Restauration : piste {0} : contenu identique à l'original ; l'original y était déjà irrégulier ({1}).", 'zones de vitesse décalée', "raccord d'écriture près de l'index", 'hors norme', 'critique', 'original illisible',
+    "Restauration : piste {0} : contenu identique à l'original ; l'original y était déjà irrégulier ({1}).", 'zones de vitesse décalée', "raccord d'écriture près de l'index", 'original illisible',
+    "Non contrôlées à travers l'index : {0} de ces piste(s) ({1}), ignorées ou non comparables autour de l'index : le contrôle ne les a pas comparées à l'original à cet endroit.",
+    "{0} piste(s) seulement décalée(s) près de l'index : {1}", "Contrôle de la copie : {0} autre(s) piste(s) au contenu différent de l'original seront réécrites : {1}.",
+    'Pistes à revoir : {0} : essayez une autre disquette de destination ; si le problème persiste, nettoyez les têtes du lecteur.',
+    "Contrôle de la copie : sur {0} piste(s) écrite(s) avec la fin d'écriture placée dans un espace vide ({1}), quelques blocs diffèrent de l'original aux bords des parties comparées sur le tour entier, là où le contenu de la copie est décalé ; comparées en tenant compte de ce décalage, elles ont le contenu de l'original. Constat seul : ces pistes ne sont pas réécrites pour cela.", '{0} piste(s) protégées ou instables ne sont pas comparées.',
+    "La copie a le même contenu que l'original sur {0} piste(s) restée(s) faible(s) ({1}) ; l'original y était déjà irrégulier à la lecture. Une autre disquette de destination n'y changerait probablement rien.",
+    "Restauration : sur {0} piste(s) ({1}), l'index tombe au milieu de données. Leur écriture finira à l'index : si la vitesse du lecteur diffère de celle de l'original, ces données peuvent être décalées. Avec les options choisies, le contrôle ne pourra pas les comparer à l'original.",
     "Contrôle de la copie : raccord du duplicateur compté sur {0} piste(s) ({1}) : leur contenu diffère de l'original, ou leur position n'a pas pu être calée sur l'original.",
     'Contrôle de la copie : relecture sans la tolérance du raccord impossible ({0}) ; mesure gardée pour {1}.', "aucune piste comparable à l'original", 'comparaison du contenu non faite pour cette copie',
     "Fin d'écriture : placée dans un espace vide sur {0} piste(s) ({1}).", "Les données de {0} piste(s) ({1}) sont décalées près de l'index par rapport à l'original : l'écriture y finit à l'index, au milieu des données, et la vitesse du lecteur diffère de celle de l'original. Une autre disquette de destination n'y changerait rien.")
