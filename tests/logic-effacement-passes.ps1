@@ -499,13 +499,15 @@ $sec = ''; $mm = [regex]::Match($ch, '(?s)## \[12\.15\].*?(?=\n## \[)'); if ($mm
 $trd = [System.IO.File]::ReadAllText((Join-Path $Wt 'tests\README.md'), [System.Text.Encoding]::UTF8)
 $d1 = [ordered]@{
     'section 12.15 en tete' = ($mm.Success -and $ch.IndexOf('## [12.15]') -lt $ch.IndexOf('## [12.14]'))
-    'reglage nomme' = $sec.Contains("« Passes d'effacement avant une écriture soignée »")
-    'essai materiel mince' = ($sec.Contains('une seule disquette') -and $sec.Contains("pas été essayé"))
+    # 12.15 rc2 (etape 6) : libelle du reglage etendu a la restauration ; deroule essaye dans Studio sur la rc1, effet
+    # des passes en restauration non mesure
+    'reglage nomme' = $sec.Contains("« Passes d'effacement avant une écriture soignée ou une restauration »")
+    'essai materiel mince' = ($sec.Contains('une seule disquette') -and $sec.Contains("l'effet de ces passes n'a pas été mesuré"))
     'duree' = $sec.Contains('5 minutes')
     'pas de --revs' = (-not $sec.Contains('--revs'))
     'README des tests' = $trd.Contains('| `logic-effacement-passes` |')
 }
-Chk 'D1' (@($d1.Keys | Where-Object { -not $d1[$_] }).Count -eq 0) "CHANGELOG 12.15 (en tete, reglage nomme, essai materiel d une seule disquette, deroule reel non essaye, duree, aucun detail interne) ; README des tests ; ecarts : $(Get-List @($d1.Keys | Where-Object { -not $d1[$_] }))"
+Chk 'D1' (@($d1.Keys | Where-Object { -not $d1[$_] }).Count -eq 0) "CHANGELOG 12.15 (en tete, reglage nomme, essai materiel d une seule disquette, effet en restauration non mesure, duree, aucun detail interne) ; README des tests ; ecarts : $(Get-List @($d1.Keys | Where-Object { -not $d1[$_] }))"
 
 $nk = ''; if ($script:Fail) { $nk = ' ; non conformes : ' + (@($script:FailIds) -join ', ') }
 "=== bilan logic-effacement-passes : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

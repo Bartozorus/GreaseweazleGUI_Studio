@@ -84,7 +84,7 @@ $want = [ordered]@{
     '112' = @('*')
     '120' = @('ConvertTo-SettingValue', 'Get-Setting', 'Set-SettingStore', 'Set-SettingCtlValue', 'Set-Setting', 'Register-SettingCtl', 'Update-SettingDependents', 'Get-SettingText', 'Import-Settings', 'Export-Settings',
               'Update-LegacyCleanDefault', 'Update-LegacyLevelMode', 'Update-LegacyEraseMode', 'Update-LegacyZoneFix', 'Test-ContentLevelSettings', 'Backup-ConfigBeforeRef', 'Export-CurveView', 'Export-DriveCurves', 'Import-DriveCurves',
-              'Export-TargetDrives', 'Import-TargetDrives', 'Save-Config', 'Get-Cfg', 'Set-Num', 'Set-Combo', 'Load-Config')
+              'Export-TargetDrives', 'Import-TargetDrives', 'Save-Config', 'Get-Cfg', 'Set-Num', 'Set-Combo', 'Load-Config', 'Reset-Settings')   # Reset-Settings : C2v (12.15 rc2, etape 7)
     '140' = @('Get-DriveIds', 'Get-TargetDrive', 'Set-TargetDrive', 'Get-TargetDriveItems', 'Get-TargetCurves', 'Get-TargetWriteInfo')
     # 12.11 rc8 (R17) : configuration des recalages et de la memoire des ecritures pour un lecteur cible (Save-Config, Load-Config)
     '172' = @('Export-TargetRecal', 'Export-LastTargetWrites', 'Import-TargetRecal', 'Import-LastTargetWrites', 'Get-TargetRecalNs',
@@ -1117,6 +1117,48 @@ $script:RsDirMigrated = $false; Clear-LnMemory; [void](Load-Config); Sync-Precom
 Chk 'C2r' ($lR -and $fR -ceq '' -and $mR -and $okR -and [string]$jR.restore.folder -ceq '' -and [string]$jR2.restore.folder -ceq 'D:\Disquettes' -and $fR2 -ceq 'D:\Disquettes' -and -not $mR2) "ancien dossier par defaut en chemin complet : champ apres Load-Config « $fR », migration $mR, fichier apres Save-Config « $([string]$jR.restore.folder) » ; dossier choisi : fichier « $([string]$jR2.restore.folder) », champ relu « $fR2 », migration $mR2"
 $txtRsDir.Text = ''
 Chk-Inv 'C2s'
+
+# C2v (12.15 rc2, etape 7) : compatibilite de la configuration. Fichier ecrit par la vraie Save-Config de la rc2, reglages
+# de la rc2 hors de leur defaut (passes d effacement 4, point de fin d ecriture decoche, flux regularise coche), prive
+# ensuite des cles ajoutees depuis chaque version anterieure (forme de la rc1 : write.fluxSplice et restore.regular ; forme
+# de la 12.14 : aussi write.eraseHfreqPasses) : vraie Load-Config, puis vraie Save-Config : chaque valeur du fichier
+# anterieur retrouvee telle quelle (rien de perdu), cles nouvelles a leur defaut ; fichier de la rc2 relu tel quel.
+# Bloc write.targetRecalSince et champs nouveaux des memoires d ecriture : C54g (logic-recalage-rc2). Sens inverse (fichier
+# de la rc2 lu par la rc1 et par la 12.14) : hors depot, sources de ces versions (rapport de l etape 7)
+function Get-LnLeaves($o, [string]$p, $acc) {
+    if ($o -is [System.Management.Automation.PSCustomObject]) { foreach ($q in @($o.PSObject.Properties)) { Get-LnLeaves $q.Value ($p + '.' + $q.Name) $acc }; return }
+    if ($o -is [System.Array]) { $i = 0; foreach ($x in $o) { Get-LnLeaves $x ($p + '[' + $i + ']') $acc; $i++ }; if ($i -eq 0) { $acc[$p] = '[]' }; return }
+    $t = if ($null -eq $o) { 'null' } else { $o.GetType().Name }
+    $acc[$p] = $t + ':' + [string]$o
+}
+Start-LnCase 'c2v'
+[void](Add-NamedDrive 'Sony MPF920' 'A' 'A'); $script:DriveLast = @{ 'A' = 'Sony MPF920' }
+Set-Setting 'eraseHfreqPasses' 4; Set-Setting 'fluxSplice' $false; Set-Setting 'restoreRegular' $true
+Step-LnClock 5; [void](Save-Config)
+# Fichier de depart relu et reenregistre une fois par la rc2 : les champs de vue de la courbe courante (precompStd,
+# precompCurves : Export-CurveView, d apres le lecteur du bandeau apres chargement) prennent leur valeur stable
+Clear-LnMemory; [void](Load-Config); Sync-PrecompCurves; Step-LnClock 5; [void](Save-Config)
+$cfgV = $script:ConfigFile; $txtV = [System.IO.File]::ReadAllText($cfgV, [System.Text.Encoding]::UTF8)
+$e2v = @(); $d2v = @()
+$shapes = [ordered]@{ 'rc2' = @(); 'rc1' = @('write.fluxSplice', 'restore.regular'); '12.14' = @('write.fluxSplice', 'restore.regular', 'write.eraseHfreqPasses') }
+foreach ($sh in @($shapes.Keys)) {
+    $o = $txtV | ConvertFrom-Json
+    foreach ($pk in @($shapes[$sh])) { $sp = $pk.Split('.'); $sec = Get-LnProp $o $sp[0]; if ($null -eq $sec -or $null -eq $sec.PSObject.Properties[$sp[1]]) { $e2v += "$sh : cle $pk absente du fichier de la rc2" } else { $sec.PSObject.Properties.Remove($sp[1]) } }
+    [System.IO.File]::WriteAllText($cfgV, ($o | ConvertTo-Json -Depth 12), $utf8)
+    $old = @{}; Get-LnLeaves ($o) '' $old; $old.Remove('._saved')
+    Clear-LnMemory; Reset-Settings; $l = [bool](Load-Config); Sync-PrecompCurves
+    $v = @{ P = [int](Get-Setting 'eraseHfreqPasses'); S = [bool](Get-Setting 'fluxSplice'); R = [bool](Get-Setting 'restoreRegular') }
+    Step-LnClock 5; $sv = [bool](Save-Config)
+    $new = @{}; Get-LnLeaves (Read-LnJson $cfgV) '' $new
+    $lost = @(@($old.Keys) | Where-Object { -not $new.ContainsKey($_) -or [string]$new[$_] -cne [string]$old[$_] } | Sort-Object)
+    $want = if ($sh -eq 'rc2') { '4/False/True' } elseif ($sh -eq 'rc1') { '4/True/False' } else { '8/True/False' }
+    $got = "$($v.P)/$($v.S)/$($v.R)"
+    if (-not $l -or -not $sv -or $lost.Count -gt 0 -or $got -cne $want) { $e2v += "$sh : chargee $l, enregistree $sv, reglages $got (attendu $want), perdu(e)s $($lost.Count) : $(@($lost | Select-Object -First 4 | ForEach-Object { "$_ = $($old[$_]) -> $($new[$_])" }) -join ', ')" }
+    $d2v += "$sh : $($old.Count) valeurs gardees, reglages $got"
+    $script:FluxSpliceOn = $true
+}
+Reset-Settings
+Chk 'C2v' ($e2v.Count -eq 0) "$($d2v -join ' ; ') ; ecarts : $(if ($e2v.Count) { $e2v -join ' ; ' } else { 'aucun' })"
 
 # C3, C6 : bloc absent, copie presente (ce qu une 12.10 laisse apres avoir enregistre)
 function Remove-LnDrivesBlock([string]$path, [switch]$NamedTargets) {

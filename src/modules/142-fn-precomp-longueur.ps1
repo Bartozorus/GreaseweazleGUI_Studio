@@ -328,7 +328,13 @@ function Get-TrackLenLogText($plan, [bool]$slow, [string]$src, [string]$tgt) {
     })
     $ext = @(foreach ($k in @($plan.Mix)) { $a = $plan.Tracks[[string]$k]; if ($a -and $a.Ext) { [string]$k } })
     if ($ext.Count -gt 0) {
-        $line = (T "Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3}, ou au-delà pour {5} piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles ({6}) : progression plus forte, mesurée sur le matériel pour ce type d'écriture, jusqu'à la plus grande longueur essayée ; {4}.") -f "$(@($plan.Mix).Count)", (Format-TrackList @($plan.Mix)), $fF, $fG, ($fs -join (T ' ; ')), "$($ext.Count)", (Format-TrackList $ext)
+        # 12.15 rc2 (etape 7, reste de l etape 5) : gain du regime de cette ecriture (comme Get-TrackLenWrite : lecteur cible
+        # TrackLenExtGain, lecteur qui ecrit pour lui-meme TrackLenExtGainSelf) a 1 ou moins (position de repli) : pente de
+        # la rc1, la phrase ne dit pas « plus forte »
+        $gx = if ($tgt) { [double]$script:TrackLenExtGain } else { [double]$script:TrackLenExtGainSelf }
+        if ($gx -gt 1) { $extFmt = (T "Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3}, ou au-delà pour {5} piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles ({6}) : progression plus forte, mesurée sur le matériel pour ce type d'écriture, jusqu'à la plus grande longueur essayée ; {4}.") }
+        else { $extFmt = (T "Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3}, ou au-delà pour {5} piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles ({6}) : même progression qu'entre les deux familles, jusqu'à la plus grande longueur essayée ; {4}.") }
+        $line = $extFmt -f "$(@($plan.Mix).Count)", (Format-TrackList @($plan.Mix)), $fF, $fG, ($fs -join (T ' ; ')), "$($ext.Count)", (Format-TrackList $ext)
         $cap = @(foreach ($k in $ext) { if ($plan.Tracks[[string]$k].Cap) { [string]$k } })
         if ($cap.Count -gt 0) { $line += ' ' + ((T '{0} piste(s) limitée(s) à la plus forte précompensation retenue par les essais pour ce cas : {1}.') -f "$($cap.Count)", (Format-TrackList $cap)) }
     } else {

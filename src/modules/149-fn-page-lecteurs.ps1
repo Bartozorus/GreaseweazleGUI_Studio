@@ -286,10 +286,17 @@ function Update-DrvPageLayout {
         $b.Location = New-Object System.Drawing.Point($bx, $by); $bx = $b.Right + 8; $bBot = [math]::Max($bBot, $b.Bottom)
     }
     $yC = $bBot + 12
-    $s.View.Location = New-Object System.Drawing.Point(($xR + $wR - $s.View.Width), $yC)
-    $s.Recal.Location = New-Object System.Drawing.Point(($s.View.Left - 8 - $s.Recal.Width), $yC)
-    $s.CurvesTitle.SetBounds($xR, ($yC + 8), [math]::Max(80, $s.Recal.Left - 8 - $xR), 20)
-    $s.Curves.SetBounds($xR, ($yC + 40), $wR, 150)
+    # 12.15 rc2 (etape 7, rendu) : titre « Ses calibrations » plus large que la place a gauche des deux boutons (fiche a
+    # sa largeur minimale : taille par defaut et minimale de la fenetre, « Ses calibrati ») : titre seul sur sa ligne,
+    # boutons sur la suivante, a droite ; la liste des lecteurs garde sa largeur (D8-o)
+    $ctw = [System.Windows.Forms.TextRenderer]::MeasureText([string]$s.CurvesTitle.Text, $s.CurvesTitle.Font).Width + 8
+    $yB = $yC
+    if ($ctw + 8 + $s.Recal.Width + 8 + $s.View.Width -gt $wR) { $yB = $yC + 28 }
+    $s.View.Location = New-Object System.Drawing.Point(($xR + $wR - $s.View.Width), $yB)
+    $s.Recal.Location = New-Object System.Drawing.Point(($s.View.Left - 8 - $s.Recal.Width), $yB)
+    if ($yB -eq $yC) { $s.CurvesTitle.SetBounds($xR, ($yC + 8), [math]::Max(80, $s.Recal.Left - 8 - $xR), 20) }
+    else { $s.CurvesTitle.SetBounds($xR, ($yC + 4), $wR, 20) }
+    $s.Curves.SetBounds($xR, ($yB + 40), $wR, 150)
     $sum = 0; for ($k = 1; $k -lt $s.Curves.Columns.Count; $k++) { $sum += $s.Curves.Columns[$k].Width }
     $s.Curves.Columns[0].Width = [math]::Max(80, $wR - 4 - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth - $sum)
     # Textes de la fiche a la hauteur de leur texte (la page defile ; la fenetre « Lecteurs » garde des hauteurs fixes)

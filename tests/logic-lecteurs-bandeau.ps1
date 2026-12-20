@@ -1379,6 +1379,30 @@ foreach ($sz in @(@(1000, 700), @(852, 660), @(836, 495))) {
 }
 $tabDrG.Size = New-Object System.Drawing.Size(836, 495); Update-DrvPageLayout
 Chk 'G12' ($g9.Count -eq 0) "largeur voulue de la liste : $($g9w -join ', ') ; $($g9d -join ' ; ') ; en-tetes : $($g9h -join ' ; ') ; ecarts : $(if ($g9.Count) { $g9 -join ' ; ' } else { 'aucun' })"
+# G13 (12.15 rc2, etape 7, rendu hors ecran) : titre « Ses calibrations » entier a cote de « Annuler le recalage… » et
+# « Voir la courbe » (vraies Update-DrvPageLayout et Get-DrvPageSheetMinWidth), page de la taille par defaut de la
+# fenetre (852 px), de la fenetre minimale (836 px : W 820) et grande (1 000 px), francais et anglais (texte du titre
+# remplace par son entree anglaise) ; titre seul sur sa ligne et boutons dessous quand ils ne tiennent pas a cote, sans
+# chevauchement ni empietement sur le tableau ; liste a 300 px au moins (G12 : sa largeur ne change pas). rc2 avant
+# l etape 7 : « Ses calibrati » (101 px pour 80) aux deux premieres tailles
+$g13 = @(); $g13d = @()
+$ctSave = [string]$sP.CurvesTitle.Text
+foreach ($lg in 'fr', 'en') {
+    $script:Lang = $lg; $sP.CurvesTitle.Text = (T 'Ses calibrations')
+    foreach ($sz in @(@(852, 660), @(836, 495), @(1000, 700))) {
+        $tabDrG.Size = New-Object System.Drawing.Size($sz[0], $sz[1]); Update-DrvPageLayout
+        $need = [System.Windows.Forms.TextRenderer]::MeasureText([string]$sP.CurvesTitle.Text, $sP.CurvesTitle.Font).Width
+        $w = "$lg $($sz[0])x$($sz[1])"
+        if ($need -gt $sP.CurvesTitle.Width) { $g13 += "$w titre $need px pour $($sP.CurvesTitle.Width)" }
+        if (($sP.CurvesTitle.Bottom -gt $sP.Recal.Top -and $sP.CurvesTitle.Right -gt $sP.Recal.Left) -or $sP.Recal.Right -gt $sP.View.Left -or $sP.View.Right -gt $sP.Curves.Right -or $sP.Recal.Bottom -gt $sP.Curves.Top) { $g13 += "$w boutons" }
+        if ($sP.Recal.Top -gt $sP.CurvesTitle.Top) { $g13d += "$w : boutons sous le titre" }
+        if ($sP.Lv.Width -lt 300) { $g13 += "$w liste de $($sP.Lv.Width) px" }
+        $g13d += "$w : titre $need/$($sP.CurvesTitle.Width) px, liste $($sP.Lv.Width) px"
+    }
+}
+$script:Lang = 'fr'; $sP.CurvesTitle.Text = $ctSave
+$tabDrG.Size = New-Object System.Drawing.Size(836, 495); Update-DrvPageLayout
+Chk 'G13' ($g13.Count -eq 0) "$($g13d -join ' ; ') ; ecarts : $(if ($g13.Count) { $g13 -join ' ; ' } else { 'aucun' })"
 $sb510 = [string]@((Get-LbAst (Get-LbModule $mods '510')).EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$btnDrivesTop.Add_Click(') })[0].Extent.Text
 $sb522 = [string]@((Get-LbAst (Get-LbModule $mods '522')).EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$btnWrDrives.Add_Click(') })[0].Extent.Text
 $sb540 = [string]@((Get-LbAst (Get-LbModule $mods '540')).EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$cardDrives ') })[0].Extent.Text

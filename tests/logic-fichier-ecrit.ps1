@@ -36,6 +36,9 @@ $Wt = Get-TestRoot $Wt
 #  F22 Octets de l image jamais affectes par une instruction « = if (...) { ... } » dans les fonctions qui les lisent
 #      (la sortie de l instruction deroule le tableau d octets en object[] : rejeu du 20/12/2026, plus de 15 min pour une
 #      image de 68 Mo regularisee au lieu de quelques secondes).
+#  F16b (etape 7) Get-WrModeMinutes : flux brut sans cout de verification de gw (Test-RawFluxWrite reelle).
+#  F23 (etape 7) instruction reelle de Start-ImageWrite apres la vraie Invoke-FluxWritePrep : Restore.Regular faux quand
+#      aucune piste n est regularisee (ligne du facteur gardee), vrai sinon (ligne effacee).
 # Non couvert : ScpSplice.Plan sur un vrai flux (rejeu hors depot, et logic-csharp-raccord), gw et le materiel, l ecriture
 # physique d un bloc WRSP, Start-ImageWrite execute avec un SCP.
 $ErrorActionPreference = 'Stop'
@@ -77,6 +80,10 @@ if ($b3.Count -ne 1) { throw "instruction B3b de Get-WriteFactorPlan : $($b3.Cou
 $g17 = @($fnAst['Read-GwOutput'].Body.FindAll({ param($x) $x -is [System.Management.Automation.Language.IfStatementAst] -and $x.Extent.Text.StartsWith('if ($null -ne $script:WriteSplice') }, $true))
 if ($g17.Count -ne 1) { throw "instruction WriteSplice de Read-GwOutput : $($g17.Count)" }
 [void]$sb.AppendLine("function Invoke-FeGwLine([string]`$l) {`r`n" + $g17[0].Extent.Text + "`r`n}")
+# F23 (etape 7) : instruction reelle de Start-ImageWrite qui remet Restore.Regular a faux quand rien n est regularise
+$r23 = @($fnAst['Start-ImageWrite'].Body.FindAll({ param($x) $x -is [System.Management.Automation.Language.IfStatementAst] -and $x.Extent.Text.StartsWith('if ($script:Restore -and $script:Restore.Regular -and -not') }, $true))
+if ($r23.Count -ne 1) { throw "instruction Restore.Regular de Start-ImageWrite : $($r23.Count)" }
+[void]$sb.AppendLine("function Invoke-FeRegReset {`r`n" + $r23[0].Extent.Text + "`r`n}")
 $gen = Join-Path $here 'gen-fichier-ecrit.ps1'
 [System.IO.File]::WriteAllText($gen, $sb.ToString(), (New-Object System.Text.UTF8Encoding($true)))
 . $gen
@@ -514,6 +521,18 @@ $script:Restore = @{ Mode = 'flux'; OnOriginal = $false }; $m3 = Get-WrModeMinut
 $mm = [double](Get-ContentMeasureMinutes 80 3 -NoWarmup)
 $script:FeMeas = $false; $script:Settings['eraseHfreqPasses'] = 8
 if ($m1 -lt $m0 + [math]::Floor($mm) -or $m1 -gt $m0 + [math]::Ceiling($mm) + 1 -or $mf1 -ne $mf0 -or $m2 -ne $m0 -or $m3 -ne $m0) { $e16 += "soignee $m0 puis $m1 min avec la mesure ($mm min), rapide $mf0/$mf1, measureAsk nomeasure $m2, restauration $m3" }
+# F16b (etape 7, reste de l etape 5) : flux brut (SCP sans format, vraie Test-RawFluxWrite) : la « Soignee » ne compte pas la
+# verification de gw, meme quand la verification du contenu ne la remplace pas (Get-WriteContentPlan inactif) : meme
+# duree qu une image verifiee par le contenu, moins qu une image verifiee par gw ; rapide : inchangee
+$e16b = @()
+function Get-WriteContentPlan { return @{ On = $script:FeBy } }
+$script:FeBy = $false; $txtWFile.Text = $f13a; $a16v = Get-WrModeMinutes 'slow'; $a16f = Get-WrModeMinutes 'fast'
+$script:FeBy = $true; $a16b = Get-WrModeMinutes 'slow'
+$script:FeBy = $false; $txtWFile.Text = $f13; $r16 = Get-WrModeMinutes 'slow'; $r16f = Get-WrModeMinutes 'fast'
+$cmbWFmt.Text = 'amiga.amigados'; $r16d = Get-WrModeMinutes 'slow'; $cmbWFmt.Text = ''
+$txtWFile.Text = $f13a; function Get-WriteContentPlan { return @{ On = $true } }
+if (-not (Test-RawFluxWrite $f13 '') -or (Test-RawFluxWrite $f13a '') -or $r16 -ne $a16b -or $r16 -ge $a16v -or $r16f -ne $a16f -or $r16d -ne $a16v) { $e16b += "flux brut $r16 min, decode par un format $r16d min, ADF verifiee par gw $a16v min, par le contenu $a16b min, rapides $r16f / $a16f" }
+Chk 'F16b' ($e16b.Count -eq 0) "soignee : flux brut $r16 min (sans verification de gw) = ADF verifiee par le contenu $a16b min < ADF verifiee par gw $a16v min ; flux decode par un format : $r16d min ; rapide $r16f min ; ecarts : $(Get-List $e16b)"
 Chk 'F16' ($e16.Count -eq 0) "Format-CalDuration (954 s : « 15 min 54 s ») ; rapport : « durée » en minutes et secondes avant les lignes « Fin d'écriture » ; soignee : $m0 min, $m1 min avec la mesure sur l image ($([math]::Round($mm, 1)) min), rapide inchangee ; ecarts : $(Get-List $e16)"
 
 # =====================================================================================================================
@@ -614,6 +633,38 @@ foreach ($fn in @('New-FluxWriteImage', 'Get-ScpExtBlock', 'Get-ScpByteSum', 'In
     if ($as.Count -gt 0) { $e22 += "$fn : $($as[0].Extent.Text)" }
 }
 Chk 'F22' ($e22.Count -eq 0) "aucune affectation « = if (...) » des octets de l image (New-FluxWriteImage, Get-ScpExtBlock, Get-ScpByteSum, Invoke-FluxWritePrep, Get-FluxSplicePlan) ; ecarts : $(Get-List $e22)"
+
+# =====================================================================================================================
+'--- F23 : Restore.Regular remis a faux quand rien n est regularise'
+# Instruction reelle de Start-ImageWrite (apres Invoke-FluxWritePrep, avant Get-WriteFactorPlan), apres la vraie
+# Invoke-FluxWritePrep : restauration regularisee demandee mais toutes les pistes recopiees telles quelles (zones, piste
+# critique) : Restore.Regular faux, ligne du facteur gardee (B3b) ; restauration regularisee faite : vrai, ligne effacee ;
+# hors restauration : rien
+$e23 = @()
+$siw23 = [string]$fnAst['Start-ImageWrite'].Extent.Text
+$i23p = $siw23.IndexOf('$wImg = Invoke-FluxWritePrep'); $i23r = $siw23.IndexOf('if ($script:Restore -and $script:Restore.Regular -and -not'); $i23f = $siw23.IndexOf('$wf = Get-WriteFactorPlan $txtWFile.Text')
+if ($i23p -lt 0 -or $i23r -lt $i23p -or $i23f -lt $i23r) { $e23 += "ordre dans Start-ImageWrite : $i23p / $i23r / $i23f" }
+$realPlan23 = ${function:Get-FluxSplicePlan}
+Set-Item -Path function:Get-FluxSplicePlan -Value { param([string]$path, [byte[]]$data = $null) return $script:FePlan }
+$script:FePlan = @{ Tracks = $p6.Tracks; Points = @(); Data = @(); Risk = @() }
+$script:Settings['restoreRegular'] = $true; $script:DriveCurves = @{}
+$want23 = Join-Path $img 'orig13 - écriture.scp'
+if (Test-Path -LiteralPath $want23) { Remove-Item -LiteralPath $want23 -Force }
+$script:Restore = @{ Mode = 'flux'; Regular = $true; OnOriginal = $false; Orig = $f13r; Read = @{ ZoneKeys = @{ '0.0' = $true; '0.1' = $true; '1.0' = $true }; CritKeys = @{ '1.1' = $true } } }
+$c23a = Invoke-Fe13 $f13r '' @('write') ''; Invoke-FeRegReset
+$g23a = [bool]$script:Restore.Regular; $l23a = (Invoke-FeB3b @{ Line = $ln } $f13r '').Line
+if (Test-Path -LiteralPath $want23) { Remove-Item -LiteralPath $want23 -Force }
+$script:Restore = @{ Mode = 'flux'; Regular = $true; OnOriginal = $false; Orig = $f13r; Read = @{ ZoneKeys = @{ '1.0' = $true }; CritKeys = @{ '1.1' = $true } } }
+$c23b = Invoke-Fe13 $f13r '' @('write') ''; Invoke-FeRegReset
+$g23b = [bool]$script:Restore.Regular; $l23b = (Invoke-FeB3b @{ Line = $ln } $f13r '').Line
+if (Test-Path -LiteralPath $want23) { Remove-Item -LiteralPath $want23 -Force }
+$script:Restore = $null; $script:FluxWrite = $null; $n23 = $true; try { Invoke-FeRegReset } catch { $n23 = $false }
+$script:Settings['restoreRegular'] = $false
+Set-Item -Path function:Get-FluxSplicePlan -Value $realPlan23
+if ($g23a -or $l23a -cne $ln -or ($c23a.FW -and $c23a.FW.Regular)) { $e23 += "rien de regularise : Regular $g23a, ligne « $l23a »" }
+if (-not $g23b -or $l23b -cne '' -or -not ($c23b.FW -and $c23b.FW.Regular)) { $e23 += "regularise : Regular $g23b, ligne « $l23b »" }
+if (-not $n23) { $e23 += 'hors restauration : erreur' }
+Chk 'F23' ($e23.Count -eq 0) "toutes les pistes gardees brutes : Restore.Regular $g23a, ligne du facteur gardee ($($l23a -ceq $ln)) ; pistes regularisees : $g23b, ligne effacee ($($l23b -ceq '')) ; hors restauration sans erreur ($n23) ; ecarts : $(Get-List $e23)"
 
 $nk = if ($script:Fail) { ' ; non conformes : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-fichier-ecrit : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

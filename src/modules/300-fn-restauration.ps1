@@ -1603,7 +1603,9 @@ function Get-RestoreFluxDetail($r, $cmp, $wo, [bool]$caseA, $unc) {
     $nA = @(@($cmp.Done.Keys) | Where-Object { -not $hid.ContainsKey([string]$_) }).Count
     $nB = @(@($cmp.Slip.Keys) | Where-Object { -not $hid.ContainsKey([string]$_) -and -not $cmp.Done.ContainsKey([string]$_) }).Count
     if ($nB -gt 0) {
-        $t = (T "Le flux a été recopié. Toutes les pistes de la copie sont saines et leur contenu est celui de l'original sur les {0} piste(s) comparées à l'original sur le tour entier ; {1} autre(s) piste(s), comparée(s) seulement autour de l'index, y ont le contenu de l'original.") -f "$nA", "$nB"
+        # 12.15 rc2 (etape 7, reste de l etape 5) : aucune piste comparee sur le tour entier : phrase sans sa premiere moitie
+        if ($nA -eq 0) { $t = (T "Le flux a été recopié. Toutes les pistes de la copie sont saines ; {0} piste(s), comparée(s) seulement autour de l'index, y ont le contenu de l'original.") -f "$nB" }
+        else { $t = (T "Le flux a été recopié. Toutes les pistes de la copie sont saines et leur contenu est celui de l'original sur les {0} piste(s) comparées à l'original sur le tour entier ; {1} autre(s) piste(s), comparée(s) seulement autour de l'index, y ont le contenu de l'original.") -f "$nA", "$nB" }
         if ($sk.Count -gt 0) { $t += ' ' + ((T '{0} piste(s) protégées, instables ou non comparables ne sont pas comparées.') -f "$($ex.Count + $sk.Count)") }
         elseif ($ex.Count -gt 0) { $t += ' ' + ((T '{0} piste(s) protégées ou instables ne sont pas comparées.') -f "$($ex.Count)") }
         return ($t + ' ' + (T "Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine."))

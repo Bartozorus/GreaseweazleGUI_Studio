@@ -19,6 +19,8 @@ $Wt = Get-TestRoot $Wt
 #      du gestionnaire de la barre d avant (question, Set-Defaults, Update-Library, Save-Config, journal).
 #  E9  12.15 : « Passes d'effacement avant une ecriture soignee » (reglage eraseHfreqPasses) : theme Ecriture, compteur
 #      de 1 a 16 a 8 par defaut, trouve par la recherche, « modifie » hors de 8, valeurs bornees, retour au defaut.
+#  E11 12.15 rc2 (etape 7) : tailles minimale et par defaut de la fenetre, francais et anglais : titres entiers (sur
+#      plusieurs lignes au besoin), descriptions a la hauteur que demande leur libelle.
 # Instructions reelles de 540 (de la creation de la page a son choix de categorie), fonctions reelles de 148 et 120 ;
 # controles des onglets remplaces par de vrais controles jamais affiches. Non couvert : rendu a l ecran.
 function Chk([string]$id, [bool]$ok, [string]$d) {
@@ -277,6 +279,51 @@ if ($rA.Count -eq 1 -and $rB.Count -eq 1) {
 }
 # Entrees anglaises : controle I1 de check-source (T est un bouchon ici)
 Chk 'E10' ($e10.Count -eq 0) "lignes « $tA » (theme Ecriture, cochee par defaut, liee a FluxSpliceOn) et « $tB » (theme Lecture et restauration, decochee) ; ecarts : $(if ($e10.Count) { $e10 -join ', ' } else { 'aucun' })"
+
+'--- E11 : textes entiers aux tailles de la fenetre (12.15 rc2, etape 7, rendu hors ecran)'
+# Page aux tailles relevees au rendu hors ecran du 20/12/2026 : fenetre minimale (964 x 620 : page de 783 x 465) et taille
+# par defaut (client 1 000 x 700 : page de 835 x 584) ; police de la fenetre (Segoe UI 9,75) ; chaque categorie, en
+# francais puis en anglais (tables reelles 010 a 01x : titre et description de chaque ligne remplaces par leur entree
+# anglaise) ; vraie Update-SetLayout. Titre d un compteur, d une liste ou d un bouton : entier, sur plusieurs lignes au
+# besoin (hauteur au moins celle que le libelle demande a sa largeur) ; description a la hauteur que son libelle demande
+# (GetPreferredSize) ; description sous le titre ; lignes empilees. rc2 avant l etape 7 : titre « Passes d'effacement avant
+# une ecriture soignee ou une restauration » coupe a la taille minimale (416 px pour 338) ; derniere ligne de la
+# description de « Adapter la precompensation a la longueur de chaque piste (images IPF) » coupee (170 px pour 178)
+$i18nSave = $script:I18n
+foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '01*-i18n*.ps1' -File | Sort-Object Name)) { . $f.FullName }
+function T([string]$s) { return $s }
+$en11 = $script:I18n
+$fontSave = $pnlSetRows.Font; $pnlSetRows.Font = New-Object System.Drawing.Font('Segoe UI', 9.75)
+$e11 = @(); $n11 = 0; $tall = @()
+foreach ($lg in 'fr', 'en') {
+    if ($lg -eq 'en') { foreach ($r in $rows) { $r.DescFr = [string]$r.Desc; $tE = $en11[[string]$r.Title]; $dE = $en11[[string]$r.Desc]; if ($tE) { $r.Lbl.Text = $tE }; if ($dE) { $r.LblD.Text = $dE; $r.Desc = $dE } } }
+    foreach ($size in @(@(783, 465), @(835, 584))) {
+        $tabSet.Size = New-Object System.Drawing.Size($size[0], $size[1])
+        for ($cx = 0; $cx -lt 8; $cx++) {
+            $lstSetCat.SelectedIndex = $cx; Show-SetRows; Update-SetLayout
+            $prev = $null
+            foreach ($r in @($script:SetShown)) {
+                $n11++; $w = "$lg $($size[0])x$($size[1]) « $($r.Lbl.Text) »"
+                if ($r.Kind -ne 'chk') {
+                    $need = $r.Lbl.GetPreferredSize((New-Object System.Drawing.Size($r.Lbl.Width, 0))).Height
+                    if ($r.Lbl.PreferredWidth -gt $r.Lbl.Width -and $r.Lbl.Height -lt $need) { $e11 += "$w titre coupe ($($r.Lbl.PreferredWidth) px pour $($r.Lbl.Width), hauteur $($r.Lbl.Height) pour $need)" }
+                    if ($r.Lbl.PreferredWidth -gt $r.Lbl.Width) { $tall += $w }
+                    if ($r.LblD.Top -lt $r.Lbl.Bottom) { $e11 += "$w description sur le titre" }
+                }
+                $dn = $r.LblD.GetPreferredSize((New-Object System.Drawing.Size($r.LblD.Width, 0))).Height
+                if ($r.LblD.Height -lt $dn) { $e11 += "$w description coupee ($($r.LblD.Height) px pour $dn)" }
+                if ($r.Box.Height -lt $r.LblD.Bottom + 12) { $e11 += "$w ligne trop basse" }
+                if ($prev -and $r.Box.Top -ne $prev.Bottom) { $e11 += "$w empilement" }
+                $prev = $r.Box
+            }
+        }
+    }
+}
+foreach ($r in $rows) { $r.Lbl.Text = [string]$r.Title; $r.Desc = [string]$r.DescFr; $r.LblD.Text = [string]$r.DescFr; $r.Remove('DescFr') }
+$pnlSetRows.Font = $fontSave
+$script:I18n = $i18nSave
+$tabSet.Size = New-Object System.Drawing.Size(852, 346); $lstSetCat.SelectedIndex = 1; Show-SetRows
+Chk 'E11' ($e11.Count -eq 0 -and $tall.Count -ge 1) "$n11 lignes placees (huit categories, deux tailles, deux langues) ; titres sur plusieurs lignes : $(if ($tall.Count) { ($tall | Select-Object -First 3) -join ' ; ' } else { 'aucun' }) ; ecarts : $(if ($e11.Count) { ($e11 | Select-Object -First 6) -join ' ; ' } else { 'aucun' })"
 
 $nk = if ($script:Fail) { ' ; non conformes : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-page-parametres : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

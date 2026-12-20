@@ -32,7 +32,8 @@ $script:Version = '12.15'
 # exporte, rapport de restauration, export « Qualite & alignement ») ; $script:Version reste celle des donnees, des
 # calibrations, de la configuration et du controle du workflow de publication. Version publiee : egale a
 # $script:Version ; preversion : suivie de « rcN »
-$script:VersionLabel = '12.15 rc1'
+# 12.15 rc2 (etape 7) : construction de la rc2
+$script:VersionLabel = '12.15 rc2'
 # Version du calcul de calibration (motif de test, mesure du decalage, ajustement de la courbe, verification), enregistree
 # avec chaque courbe : a changer seulement quand ce calcul change. Une courbe faite avec ce calcul est reprise par les
 # versions suivantes de l application ; une courbe d un autre calcul n est reprise que si l utilisateur la conserve.
@@ -638,7 +639,7 @@ $script:I18n['1. Disquette d''origine'] = '1. Original disk'
 $script:I18n['Détection automatique (conseillée)'] = 'Automatic detection (recommended)'
 $script:I18n["Lecteur qui lit l'original puis écrit la copie : le lecteur choisi (page « Lecteurs »). L'application vous demande de changer de disquette entre la lecture et l'écriture."] = 'Drive that reads the original, then writes the copy: the selected drive ("Drives" page). The application asks you to swap disks between reading and writing.'
 $script:I18n["{0}  (lecteur choisi, page « Lecteurs »)"] = '{0}  (selected drive, "Drives" page)'
-$script:I18n["Format de la disquette d'origine.`nDétection automatique (conseillée) : le format est identifié à la lecture de l'original. Format non reconnu ou disquette protégée contre la copie : copie exacte du flux.`nAvec un format (amiga.amigados pour une disquette Amiga, par exemple) : chaque secteur est lu et vérifié, la copie est écrite avec la précompensation calibrée puis comparée secteur par secteur à l'original.`nCopie exacte du flux : pour une disquette protégée contre la copie ou d'un format absent de la liste ; le signal est recopié tel quel, sans précompensation ni comparaison par secteur."] = "Format of the original disk.`nAutomatic detection (recommended): the format is identified when the original is read. Unrecognised format or copy-protected disk: exact flux copy.`nWith a format (amiga.amigados for an Amiga disk, for example): every sector is read and checked, the copy is written with the calibrated precompensation, then compared sector by sector with the original.`nExact flux copy: for a copy-protected disk or a format not in the list; the signal is copied as is, without precompensation or sector comparison."
+$script:I18n["Format de la disquette d'origine.`nDétection automatique (conseillée) : le format est identifié à la lecture de l'original. Format non reconnu ou disquette protégée contre la copie : copie exacte du flux.`nAvec un format (amiga.amigados pour une disquette Amiga, par exemple) : chaque secteur est lu et vérifié, la copie est écrite avec la précompensation calibrée puis comparée secteur par secteur à l'original.`nCopie exacte du flux : pour une disquette protégée contre la copie ou d'un format absent de la liste, sans comparaison par secteur. Le signal est recopié tel quel, sans précompensation, sauf si la case « Régulariser le flux d'une copie de flux » de la page « Paramètres » est cochée. Quand l'index d'une piste tombe au milieu des données, la fin de son écriture est placée dans un espace vide de la piste (case « Placer la fin de l'écriture d'une copie de flux dans un espace vide », cochée par défaut)."] = "Format of the original disk.`nAutomatic detection (recommended): the format is identified when the original is read. Unrecognised format or copy-protected disk: exact flux copy.`nWith a format (amiga.amigados for an Amiga disk, for example): every sector is read and checked, the copy is written with the calibrated precompensation, then compared sector by sector with the original.`nExact flux copy: for a copy-protected disk or a format not in the list, without sector comparison. The signal is copied as is, without precompensation, unless the `"Regularise the flux of a flux copy`" box of the `"Settings`" page is checked. When the index of a track falls in the middle of the data, the end of its write is placed in an empty space of the track (`"Place the write end of a flux copy in an empty space`" box, checked by default)."
 $script:I18n['Format détecté à la lecture'] = 'Format detected when reading'
 $script:I18n['format détecté à la lecture'] = 'format detected when reading'
 $script:I18n['identification du format (pistes 0.0 et 0.1)'] = 'format identification (tracks 0.0 and 0.1)'
@@ -2716,7 +2717,7 @@ $script:I18n['effacement haute fréquence des pistes, {0} passes'] = 'high-frequ
 $script:I18n['Effacement des pistes, passe {0} sur {1}…'] = 'Erasing the tracks, pass {0} of {1}…'
 $script:I18n["Passes d'effacement avant une écriture soignée"] = 'Erase passes before a careful write'
 # 12.15 rc1 (verification du lot 1) : infobulle de la case « Effacer avant d ecrire » (520)
-$script:I18n["Écriture « Soignée » : l'effacement haute fréquence est répété selon le réglage « Passes d'effacement avant une écriture soignée » de la page « Paramètres » (8 par défaut). Écriture « Rapide » et restauration : un seul effacement."] = '"Careful" write: the high-frequency erase is repeated according to the "Erase passes before a careful write" setting of the "Settings" page (8 by default). "Fast" write and restore: a single erase.'
+$script:I18n["Écriture « Soignée » et restauration : l'effacement haute fréquence est répété selon le réglage « Passes d'effacement avant une écriture soignée ou une restauration » de la page « Paramètres » (8 par défaut). Écriture « Rapide », et restauration sur une disquette reconnue comme l'original : un seul effacement."] = '"Careful" write and restore: the high-frequency erase is repeated according to the "Erase passes before a careful write or a restore" setting of the "Settings" page (8 by default). "Fast" write, and restore onto a disk recognised as the original: a single erase.'
 $script:I18n["Écriture soignée d'une disquette double densité : effacements haute fréquence complets de ses pistes avant l'écriture de l'image, environ 40 s chacun. 1 : un seul, comme avant. Sans effet sur l'écriture rapide, la restauration, la mesure de la disquette, les calibrations et les réécritures du contrôle."] = 'Careful write of a double-density disk: full high-frequency erases of its tracks before the image is written, about 40 s each. 1: a single one, as before. No effect on the fast write, the restore, the disk measurement, calibrations and the check rewrites.'
 # 12.15 rc1 (lot 3) : precompensation selon la longueur des pistes prolongee au-dela de la famille long track (142 :
 # Get-TrackLenLogText ; 540 : page « Parametres » ; l ancienne infobulle du reglage trackLenFix, 12.14, est remplacee)
@@ -2869,7 +2870,7 @@ $script:I18n["gw n'a pas suivi le point de fin d'écriture sur {0} piste(s) ({1}
 $script:I18n["Contrôle de la copie : {0} piste(s) seulement décalée(s) près de l'index, écrite(s) sans point de fin d'écriture et déjà réécrite(s) une fois pour cela : {1}. L'écriture y finit à l'index, au milieu des données : une nouvelle réécriture les décalerait de la même façon. Elles ne sont plus réécrites pour ce décalage."] = 'Copy check: {0} track(s) only shifted near the index, written without a write end point and already rewritten once for this: {1}. The write ends at the index there, in the middle of data: a new rewrite would shift them the same way. They are no longer rewritten for this shift.'
 $script:I18n["Restauration : disquette de destination non mesurée avant l'écriture : copie du flux régularisée par l'application, précompensation de la courbe du lecteur {0} ; la mesure ne servirait pas."] = 'Restore: destination disk not measured before writing: flux copy regularised by the application, precompensation from the curve of drive {0}; the measurement would not be used.'
 $script:I18n['Date        : {0}, durée {1}'] = 'Date        : {0}, duration {1}'
-$script:I18n["Environ {0} min (mesure sur l'image comprise)"] = 'About {0} min (measurement on the image included)'
+$script:I18n['Environ {0} min (mesure comprise)'] = 'About {0} min (measuring included)'
 $script:I18n["Passes d'effacement avant une écriture soignée ou une restauration"] = 'Erase passes before a careful write or a restore'
 $script:I18n["Écriture soignée et restauration d'une disquette double densité : effacements haute fréquence complets de ses pistes avant l'écriture, environ 40 s chacun. 1 : un seul, comme avant. Sans effet sur l'écriture rapide, la mesure de la disquette, les calibrations et les réécritures du contrôle. Une restauration sur une disquette reconnue comme l'original n'efface qu'une fois."] = 'Careful write and restore of a double-density disk: full high-frequency erases of its tracks before writing, about 40 s each. 1: a single one, as before. No effect on the quick write, the disk measurement, calibrations and check rewrites. A restore onto a disk recognised as the original erases only once.'
 $script:I18n["Placer la fin de l'écriture d'une copie de flux dans un espace vide"] = 'Place the write end of a flux copy in an empty space'
@@ -2888,6 +2889,8 @@ $script:I18n["Studio ne décode pas les secteurs d'une copie de flux : essayez-l
 $script:I18n["{0} piste(s) seulement décalée(s) près de l'index : {1}"] = '{0} track(s) only shifted near the index: {1}'
 $script:I18n["Contrôle de la copie : {0} autre(s) piste(s) au contenu différent de l'original seront réécrites : {1}."] = 'Copy check: {0} other track(s) with content different from the original will be rewritten: {1}.'
 $script:I18n['Pistes à revoir : {0} : essayez une autre disquette de destination ; si le problème persiste, nettoyez les têtes du lecteur.'] = 'Tracks to review: {0}: try another destination disk; if the problem persists, clean the drive heads.'
+$script:I18n["Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3}, ou au-delà pour {5} piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles ({6}) : même progression qu'entre les deux familles, jusqu'à la plus grande longueur essayée ; {4}."] = 'Precompensation adapted to the length of {0} track(s): {1}. These tracks do not have the length of the other tracks of the image ({2}) and receive the precompensation of their length, between that of the {2} family and that of the {3} family, or beyond it for {5} track(s) exceeding the length of the other tracks by more than the length gap between both families ({6}): same progression as between both families, up to the greatest length tried; {4}.'
+$script:I18n["Le flux a été recopié. Toutes les pistes de la copie sont saines ; {0} piste(s), comparée(s) seulement autour de l'index, y ont le contenu de l'original."] = 'The flux was copied. All tracks of the copy are healthy; {0} track(s), compared only around the index, have the content of the original there.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -17925,7 +17928,13 @@ function Get-TrackLenLogText($plan, [bool]$slow, [string]$src, [string]$tgt) {
     })
     $ext = @(foreach ($k in @($plan.Mix)) { $a = $plan.Tracks[[string]$k]; if ($a -and $a.Ext) { [string]$k } })
     if ($ext.Count -gt 0) {
-        $line = (T "Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3}, ou au-delà pour {5} piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles ({6}) : progression plus forte, mesurée sur le matériel pour ce type d'écriture, jusqu'à la plus grande longueur essayée ; {4}.") -f "$(@($plan.Mix).Count)", (Format-TrackList @($plan.Mix)), $fF, $fG, ($fs -join (T ' ; ')), "$($ext.Count)", (Format-TrackList $ext)
+        # 12.15 rc2 (etape 7, reste de l etape 5) : gain du regime de cette ecriture (comme Get-TrackLenWrite : lecteur cible
+        # TrackLenExtGain, lecteur qui ecrit pour lui-meme TrackLenExtGainSelf) a 1 ou moins (position de repli) : pente de
+        # la rc1, la phrase ne dit pas « plus forte »
+        $gx = if ($tgt) { [double]$script:TrackLenExtGain } else { [double]$script:TrackLenExtGainSelf }
+        if ($gx -gt 1) { $extFmt = (T "Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3}, ou au-delà pour {5} piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles ({6}) : progression plus forte, mesurée sur le matériel pour ce type d'écriture, jusqu'à la plus grande longueur essayée ; {4}.") }
+        else { $extFmt = (T "Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3}, ou au-delà pour {5} piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles ({6}) : même progression qu'entre les deux familles, jusqu'à la plus grande longueur essayée ; {4}.") }
+        $line = $extFmt -f "$(@($plan.Mix).Count)", (Format-TrackList @($plan.Mix)), $fF, $fG, ($fs -join (T ' ; ')), "$($ext.Count)", (Format-TrackList $ext)
         $cap = @(foreach ($k in $ext) { if ($plan.Tracks[[string]$k].Cap) { [string]$k } })
         if ($cap.Count -gt 0) { $line += ' ' + ((T '{0} piste(s) limitée(s) à la plus forte précompensation retenue par les essais pour ce cas : {1}.') -f "$($cap.Count)", (Format-TrackList $cap)) }
     } else {
@@ -19286,7 +19295,7 @@ function Update-WrFormView {
         $m = [string]$cd.Tag.Mode
         if ($cd.Tag.Dur) {
             $mn = Get-WrModeMinutes $m
-            $cd.Tag.Dur.Text = if ($null -eq $mn) { (T 'Durée selon vos choix') } elseif (Test-WrModeMeasure $m ([string]$txtWFile.Text) ([string]$cmbWFmt.Text)) { (T "Environ {0} min (mesure sur l'image comprise)") -f "$mn" } else { (T 'Environ {0} min') -f "$mn" }
+            $cd.Tag.Dur.Text = if ($null -eq $mn) { (T 'Durée selon vos choix') } elseif (Test-WrModeMeasure $m ([string]$txtWFile.Text) ([string]$cmbWFmt.Text)) { (T 'Environ {0} min (mesure comprise)') -f "$mn" } else { (T 'Environ {0} min') -f "$mn" }
         }
         $sel = ($m -ceq [string]$script:WrMode)
         if ([bool]$cd.Tag.On -ne $sel) { $cd.Tag.On = $sel; $cd.BackColor = $(if ($sel) { [System.Drawing.Color]::FromArgb(234, 241, 251) } else { [System.Drawing.Color]::White }); $cd.Invalidate() }
@@ -19748,13 +19757,22 @@ function Update-SetLayout {
             $r.Mod.Location = New-Object System.Drawing.Point(($ctlX - 10 - $r.Mod.PreferredWidth), 12)
             $lw = [math]::Max(60, $r.Mod.Left - 8 - 12)
             if ($r.Val) { $r.Val.Location = New-Object System.Drawing.Point([math]::Max(12, $ctlX - 12 - $r.Val.PreferredWidth), 13); $lw = [math]::Max(60, $r.Val.Left - 8 - 12) }
-            $r.Lbl.SetBounds(12, 11, $lw, 22)
+            # 12.15 rc2 (etape 7, rendu) : titre plus large que sa place (« Passes d'effacement avant une ecriture soignee ou
+            # une restauration » a la taille minimale de la fenetre) : sur deux lignes ou plus au lieu d etre coupe
+            $th = 22
+            if ($r.Lbl.PreferredWidth -gt $lw) { $th = [math]::Max(22, [int]$r.Lbl.GetPreferredSize((New-Object System.Drawing.Size($lw, 0))).Height) }
+            $r.Lbl.SetBounds(12, 11, $lw, $th)
+            $dy = 16 + $th
             $dx = 12
         }
+        if ($r.Kind -eq 'chk') { $dy = 38 }
         $dw = [math]::Max(80, $bw - $dx - 12)
-        $dh = [System.Windows.Forms.TextRenderer]::MeasureText([string]$r.Desc, $r.LblD.Font, (New-Object System.Drawing.Size($dw, 2000)), $one).Height
-        $r.LblD.SetBounds($dx, 38, $dw, $dh)
-        $r.Box.SetBounds(8, $y, $bw, (38 + $dh + 12))
+        # 12.15 rc2 (etape 7, rendu) : hauteur que le libelle demande pour son texte (GetPreferredSize, meme mise en forme
+        # que son dessin) ; TextRenderer.MeasureText donnait 6 a 8 px de moins : derniere ligne coupee d une description
+        # de dix lignes (« Adapter la precompensation a la longueur de chaque piste »)
+        $dh = [int]$r.LblD.GetPreferredSize((New-Object System.Drawing.Size($dw, 0))).Height
+        $r.LblD.SetBounds($dx, $dy, $dw, $dh)
+        $r.Box.SetBounds(8, $y, $bw, ($dy + $dh + 12))
         $y += $r.Box.Height
     }
 }
@@ -20063,10 +20081,17 @@ function Update-DrvPageLayout {
         $b.Location = New-Object System.Drawing.Point($bx, $by); $bx = $b.Right + 8; $bBot = [math]::Max($bBot, $b.Bottom)
     }
     $yC = $bBot + 12
-    $s.View.Location = New-Object System.Drawing.Point(($xR + $wR - $s.View.Width), $yC)
-    $s.Recal.Location = New-Object System.Drawing.Point(($s.View.Left - 8 - $s.Recal.Width), $yC)
-    $s.CurvesTitle.SetBounds($xR, ($yC + 8), [math]::Max(80, $s.Recal.Left - 8 - $xR), 20)
-    $s.Curves.SetBounds($xR, ($yC + 40), $wR, 150)
+    # 12.15 rc2 (etape 7, rendu) : titre « Ses calibrations » plus large que la place a gauche des deux boutons (fiche a
+    # sa largeur minimale : taille par defaut et minimale de la fenetre, « Ses calibrati ») : titre seul sur sa ligne,
+    # boutons sur la suivante, a droite ; la liste des lecteurs garde sa largeur (D8-o)
+    $ctw = [System.Windows.Forms.TextRenderer]::MeasureText([string]$s.CurvesTitle.Text, $s.CurvesTitle.Font).Width + 8
+    $yB = $yC
+    if ($ctw + 8 + $s.Recal.Width + 8 + $s.View.Width -gt $wR) { $yB = $yC + 28 }
+    $s.View.Location = New-Object System.Drawing.Point(($xR + $wR - $s.View.Width), $yB)
+    $s.Recal.Location = New-Object System.Drawing.Point(($s.View.Left - 8 - $s.Recal.Width), $yB)
+    if ($yB -eq $yC) { $s.CurvesTitle.SetBounds($xR, ($yC + 8), [math]::Max(80, $s.Recal.Left - 8 - $xR), 20) }
+    else { $s.CurvesTitle.SetBounds($xR, ($yC + 4), $wR, 20) }
+    $s.Curves.SetBounds($xR, ($yB + 40), $wR, 150)
     $sum = 0; for ($k = 1; $k -lt $s.Curves.Columns.Count; $k++) { $sum += $s.Curves.Columns[$k].Width }
     $s.Curves.Columns[0].Width = [math]::Max(80, $wR - 4 - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth - $sum)
     # Textes de la fiche a la hauteur de leur texte (la page defile ; la fenetre « Lecteurs » garde des hauteurs fixes)
@@ -46441,7 +46466,9 @@ function Get-RestoreFluxDetail($r, $cmp, $wo, [bool]$caseA, $unc) {
     $nA = @(@($cmp.Done.Keys) | Where-Object { -not $hid.ContainsKey([string]$_) }).Count
     $nB = @(@($cmp.Slip.Keys) | Where-Object { -not $hid.ContainsKey([string]$_) -and -not $cmp.Done.ContainsKey([string]$_) }).Count
     if ($nB -gt 0) {
-        $t = (T "Le flux a été recopié. Toutes les pistes de la copie sont saines et leur contenu est celui de l'original sur les {0} piste(s) comparées à l'original sur le tour entier ; {1} autre(s) piste(s), comparée(s) seulement autour de l'index, y ont le contenu de l'original.") -f "$nA", "$nB"
+        # 12.15 rc2 (etape 7, reste de l etape 5) : aucune piste comparee sur le tour entier : phrase sans sa premiere moitie
+        if ($nA -eq 0) { $t = (T "Le flux a été recopié. Toutes les pistes de la copie sont saines ; {0} piste(s), comparée(s) seulement autour de l'index, y ont le contenu de l'original.") -f "$nB" }
+        else { $t = (T "Le flux a été recopié. Toutes les pistes de la copie sont saines et leur contenu est celui de l'original sur les {0} piste(s) comparées à l'original sur le tour entier ; {1} autre(s) piste(s), comparée(s) seulement autour de l'index, y ont le contenu de l'original.") -f "$nA", "$nB" }
         if ($sk.Count -gt 0) { $t += ' ' + ((T '{0} piste(s) protégées, instables ou non comparables ne sont pas comparées.') -f "$($ex.Count + $sk.Count)") }
         elseif ($ex.Count -gt 0) { $t += ' ' + ((T '{0} piste(s) protégées ou instables ne sont pas comparées.') -f "$($ex.Count)") }
         return ($t + ' ' + (T "Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine."))
@@ -47111,7 +47138,7 @@ $chkWPreErase = New-Object System.Windows.Forms.CheckBox
 # 12.8.2 : « Effacer avant d ecrire » (meme case, meme cle write.preErase) : effacement haute frequence en double densite,
 # pre-effacement en haute densite (Start-ImageWrite, 150 : Get-EraseMode)
 $chkWPreErase.Text = (T "Effacer avant d'écrire"); $chkWPreErase.Location = '12,22'; $chkWPreErase.Width = 170
-$tip.SetToolTip($chkWPreErase, (T "Efface les pistes avant de les écrire (cochée par défaut).`nDisquette double densité : les pistes de l'image sont d'abord effacées en haute fréquence par le lecteur qui écrit (gw erase --hfreq), puis écrites sans pré-effacement.`nDisquette haute densité : chaque piste est pré-effacée juste avant son écriture (--pre-erase), comme avant ; de même avec les secteurs durs, un lecteur 8 pouces (TG43), --densel ou une image dont l'application ne connaît pas les pistes (ligne au journal).`nMesuré sur un lecteur haute densité qui écrit des disquettes double densité : la marge de lecture sur un lecteur double densité est nettement meilleure qu'avec le pré-effacement (environ 60 ns de plus).`nLes calibrations et les réécritures du contrôle après écriture effacent toujours leurs pistes selon cette règle, même case décochée.") + "`n" + (T "Écriture « Soignée » : l'effacement haute fréquence est répété selon le réglage « Passes d'effacement avant une écriture soignée » de la page « Paramètres » (8 par défaut). Écriture « Rapide » et restauration : un seul effacement."))   # 12.15
+$tip.SetToolTip($chkWPreErase, (T "Efface les pistes avant de les écrire (cochée par défaut).`nDisquette double densité : les pistes de l'image sont d'abord effacées en haute fréquence par le lecteur qui écrit (gw erase --hfreq), puis écrites sans pré-effacement.`nDisquette haute densité : chaque piste est pré-effacée juste avant son écriture (--pre-erase), comme avant ; de même avec les secteurs durs, un lecteur 8 pouces (TG43), --densel ou une image dont l'application ne connaît pas les pistes (ligne au journal).`nMesuré sur un lecteur haute densité qui écrit des disquettes double densité : la marge de lecture sur un lecteur double densité est nettement meilleure qu'avec le pré-effacement (environ 60 ns de plus).`nLes calibrations et les réécritures du contrôle après écriture effacent toujours leurs pistes selon cette règle, même case décochée.") + "`n" + (T "Écriture « Soignée » et restauration : l'effacement haute fréquence est répété selon le réglage « Passes d'effacement avant une écriture soignée ou une restauration » de la page « Paramètres » (8 par défaut). Écriture « Rapide », et restauration sur une disquette reconnue comme l'original : un seul effacement."))   # 12.15 ; rc2 (etape 7) : restauration (B5)
 $chkWEraseEmpty = New-Object System.Windows.Forms.CheckBox
 $chkWEraseEmpty.Text = (T 'Effacer les pistes vides'); $chkWEraseEmpty.Location = '12,22'; $chkWEraseEmpty.Width = 165
 $tip.SetToolTip($chkWEraseEmpty, (T '--erase-empty : efface les pistes vides de l''image au lieu de les sauter. Supprime les résidus de l''ancien contenu.'))
@@ -48630,7 +48657,7 @@ foreach ($rsCode in $script:SettingDefs['restoreFormat'].Codes) {
     [void]$cmbRsFmt.Items.Add($(if ($rsCode -eq 'auto') { $script:RsAutoItem } elseif ($rsCode -eq 'flux') { $script:RsFluxItem } else { $rsCode }))
 }
 Register-SettingCtl 'restoreFormat' $cmbRsFmt
-$tip.SetToolTip($cmbRsFmt, (T "Format de la disquette d'origine.`nDétection automatique (conseillée) : le format est identifié à la lecture de l'original. Format non reconnu ou disquette protégée contre la copie : copie exacte du flux.`nAvec un format (amiga.amigados pour une disquette Amiga, par exemple) : chaque secteur est lu et vérifié, la copie est écrite avec la précompensation calibrée puis comparée secteur par secteur à l'original.`nCopie exacte du flux : pour une disquette protégée contre la copie ou d'un format absent de la liste ; le signal est recopié tel quel, sans précompensation ni comparaison par secteur."))
+$tip.SetToolTip($cmbRsFmt, (T "Format de la disquette d'origine.`nDétection automatique (conseillée) : le format est identifié à la lecture de l'original. Format non reconnu ou disquette protégée contre la copie : copie exacte du flux.`nAvec un format (amiga.amigados pour une disquette Amiga, par exemple) : chaque secteur est lu et vérifié, la copie est écrite avec la précompensation calibrée puis comparée secteur par secteur à l'original.`nCopie exacte du flux : pour une disquette protégée contre la copie ou d'un format absent de la liste, sans comparaison par secteur. Le signal est recopié tel quel, sans précompensation, sauf si la case « Régulariser le flux d'une copie de flux » de la page « Paramètres » est cochée. Quand l'index d'une piste tombe au milieu des données, la fin de son écriture est placée dans un espace vide de la piste (case « Placer la fin de l'écriture d'une copie de flux dans un espace vide », cochée par défaut)."))   # 12.15 rc2 (etape 7) : B4, A1
 $lblRsFmtFound = New-Object System.Windows.Forms.Label
 $lblRsFmtFound.Location = '12,76'; $lblRsFmtFound.Size = '360,20'; $lblRsFmtFound.AutoEllipsis = $true; $lblRsFmtFound.ForeColor = $script:Theme.Muted
 $lblRsSrcHint = New-Object System.Windows.Forms.Label

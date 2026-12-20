@@ -40,6 +40,9 @@ $Wt = Get-TestRoot $Wt
 #      d'origine » dit une fois ; F17 Get-RestoreWeakOrigin sans les branches « critique » et « hors norme » ; V1 a V3
 #      vraie Complete-WriteCheck (LastCheck.Cmp, WeakEnd) apres la vraie Invoke-WriteCheckAnalysis, puis vraie
 #      Finish-Restore : copie glissee sur une piste, copie identique, pistes restees faibles au raccord de l original.
+#  Etape 7 (restes de l etape 5) : C13b zones -5 % / +5 % a 2 ms de part et d autre de l index (dans la fenetre de (b)) :
+#      copie a +-4,5 % et copie sans zones non differentes, copie abimee pres de l index differente ; F3b texte 4.f sans
+#      piste comparee sur le tour entier (francais, anglais).
 # Donnees fabriquees seulement (lecteur « ALPHA ») ; bloc C# ScpStats de 030 copie tel quel ; aucun gw, aucune fenetre.
 # Non couvert ici : les captures reelles (rejeu hors depot), l ecriture du bloc WRSP (etape 5), une vraie passe de
 # reecriture avant Complete-WriteCheck (V3 pose Round et Max apres l analyse).
@@ -387,6 +390,18 @@ $oZf = New-CcRevsZ $k6 $zFar
 $s13 = Compare-TrackSplice $oZf (New-CcRevsZ $k6 $zFarC)
 $s13d = Compare-TrackSplice $oZf (New-CcRevsZ $kZd $zFarC)
 Chk 'C13' ($null -ne $s13 -and [int]$s13.DataMiss -eq 0 -and $null -ne $s13d -and [int]$s13d.DataMiss -gt 0) "zones -5 % / +5 % loin de l index, copie a -4,5 % / +4,5 % : (b) $(if ($s13) { "$($s13.DataMiss) bloc different (0), decalage $($s13.ShiftNs) ns" } else { 'non comparable' }) ; contre-epreuve, meme copie abimee pres de l index : $(if ($s13d) { "$($s13d.DataMiss) bloc(s) different(s)" } else { 'non comparable' }) (plus de 0)"
+# C13b (12.15 rc2, etape 7, reste de l etape 5) : zones DANS la fenetre de (b) : -5 % sur les 1 000 dernieres cellules
+# (2 ms avant l index) et +5 % sur les 1 000 premieres (2 ms apres) ; copie a -4,5 % / +4,5 % aux memes places : non
+# differente. Copie sans zones : non differente non plus (comportement attendu : 5 % ne changent la classe d aucun
+# intervalle ; le temps des zones est juge par leur verdict de zone, pas par (b)). Contre-epreuve : copie abimee pres de
+# l index : differente
+$tot6 = [int](($k6 | Measure-Object -Sum).Sum)
+$zNear = @(@(($tot6 - 1000), $tot6, 0.95), @(0, 1000, 1.05)); $zNearC = @(@(($tot6 - 1000), $tot6, 0.955), @(0, 1000, 1.045))
+$oZn = New-CcRevsZ $k6 $zNear
+$s13b = Compare-TrackSplice $oZn (New-CcRevsZ $k6 $zNearC)
+$s13n = Compare-TrackSplice $oZn (New-CcRevsZ $k6 @())
+$s13x = Compare-TrackSplice $oZn (New-CcRevsZ $kZd $zNearC)
+Chk 'C13b' ($null -ne $s13b -and [int]$s13b.DataMiss -eq 0 -and $null -ne $s13n -and [int]$s13n.DataMiss -eq 0 -and $null -ne $s13x -and [int]$s13x.DataMiss -gt 0) "zones -5 % / +5 % a 2 ms de part et d autre de l index ($tot6 cellules) : copie a -4,5 % / +4,5 % $(if ($s13b) { $s13b.DataMiss } else { 'non comparable' }) bloc different (0) ; copie sans zones $(if ($s13n) { $s13n.DataMiss } else { 'non comparable' }) (0 attendu) ; copie abimee pres de l index $(if ($s13x) { $s13x.DataMiss } else { 'non comparable' }) (plus de 0)"
 $fO3 = Join-Path $here 'cc-original-zones.scp'; $fC3 = Join-Path $here 'cc-copie-zones.scp'
 Write-CcScp $fO3 @{ 0 = (Get-CcFlux $oZf); 1 = (Get-CcFlux $oZf) } 3
 Write-CcScp $fC3 @{ 0 = (Get-CcFlux (New-CcRevsZ $k6 $zFarC)); 1 = (Get-CcFlux (New-CcRevsZ $kZd $zFarC)) } 3
@@ -605,6 +620,12 @@ $chkB3 = $okChk.Clone(); $chkB3.Cmp = New-CcCmp @{ '0.0' = 0 } @{ '0.0' = 0; '7.
 $v3c = Invoke-CcFinish $chkB3
 $e3b = "Le flux a été recopié. Toutes les pistes de la copie sont saines et leur contenu est celui de l'original sur les 1 piste(s) comparées à l'original sur le tour entier ; 1 autre(s) piste(s), comparée(s) seulement autour de l'index, y ont le contenu de l'original."
 Chk 'F3' ($v3.D -ceq $e3 -and $v3b.D -ceq ($e3b + " 1 piste(s) protégées, instables ou non comparables ne sont pas comparées. Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine.") -and $v3c.D -ceq ($e3b + " Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine.")) "texte 4.f corrige (une piste exclue, la piste non formatee 79.0 hors du compte, la piste comparee autour de l index seulement dite a part) : « $($v3.D) » ; avec une piste non comparable : « $($v3b.D) » ; sans piste exclue : « $($v3c.D) »"
+# F3b (12.15 rc2, etape 7, reste de l etape 5) : aucune piste comparee sur le tour entier ((a) vide), deux pistes
+# comparees seulement autour de l index : phrase sans sa premiere moitie (« sur les 0 piste(s) » avant), francais et anglais
+$chkB4 = $okChk.Clone(); $chkB4.Cmp = New-CcCmp @{} @{ '1.0' = 0; '2.0' = 0 }
+$v3d = Invoke-CcFinish $chkB4; $v3e = Invoke-CcFinish $chkB4 @{} @() 'en'
+Chk 'F3b' ($v3d.Ok -and $v3d.D -ceq "Le flux a été recopié. Toutes les pistes de la copie sont saines ; 2 piste(s), comparée(s) seulement autour de l'index, y ont le contenu de l'original. Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine." -and
+           $v3e.D -ceq 'The flux was copied. All tracks of the copy are healthy; 2 track(s), compared only around the index, have the content of the original there. Studio does not decode the sectors of a flux copy: try it on the original machine.') "aucune piste comparee sur le tour entier : « $($v3d.D) » ; anglais « $($v3e.D) »"
 $chkC = $okChk.Clone(); $chkC.Cmp = New-CcCmp @{ '0.0' = 0 } @{ '0.0' = 0 } @{} @{ '3.0' = $true }
 $v4 = Invoke-CcFinish $chkC
 Chk 'F4' ($v4.D -ceq "Le flux a été recopié. Toutes les pistes de la copie sont saines et leur contenu est celui de l'original sur les 1 piste(s) comparées à l'original ; 1 piste(s) protégées, instables ou non comparables ne sont pas comparées. Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine.") "piste non comparable : « $($v4.D) »"

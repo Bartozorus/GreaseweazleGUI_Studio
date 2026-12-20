@@ -9,6 +9,10 @@ $Wt = Get-TestRoot $Wt
 #      measureAsk 'ask', restoreFormat 'auto', eraseHfreqPasses 8 ;
 #  R3  (statique) Set-Defaults appelle Reset-Settings et coche la correction par zones ; Save-Config ecrit les marqueurs
 #      de migration zoneFixDef 'off' et zoneFixDef1213 'on'.
+#  R4  (12.15 rc2, etape 7) constantes ajoutees par la rc2 (040, affectations reelles evaluees) : valeurs du bloc P du
+#      materiel (20/12/2026 : gains 3,5 et 1,74, rapport 3,3, borne 100 ns, 1 effacement avant une reecriture de zone),
+#      du tableau 4.2 du plan (point de fin d ecriture actif, relecture de 8 pistes au plus) et des bornes de la cloture de
+#      l etape 5 (50 ns, 195 ns, 500 000 ns, 64 cellules) ; TrackLenMaxShare (12.15 rc1) retiree.
 # Fonctions et instructions reelles extraites par l arbre syntaxique. Aucun gw, aucune fenetre, aucune configuration.
 function Chk([string]$id, [bool]$ok, [string]$d) {
     $script:NChk++
@@ -62,6 +66,33 @@ Chk 'R2' ($r2Bad.Count -eq 0 -and $script:SetLog.Count -eq $script:SettingDefs.C
 
 $sd = [string]$fns['Set-Defaults'].Extent.Text; $sc = [string]$fns['Save-Config'].Extent.Text
 Chk 'R3' ($sd.Contains('$chkWZones.Checked = $true') -and $sd -match '(?m)^\s*Reset-Settings\s*$' -and $sc.Contains("zoneFixDef = 'off'") -and $sc.Contains("zoneFixDef1213 = 'on'")) "Set-Defaults : correction par zones cochee, Reset-Settings appelee ; Save-Config : marqueurs zoneFixDef 'off' et zoneFixDef1213 'on'"
+
+# R4 : constantes de la rc2 (liste exacte des affectations ajoutees a 040 depuis la rc1, hors etats nuls ou faux)
+$r4Want = [ordered]@{ TrackLenMaxExcess = '0.112'; TrackLenExtGain = '3.5'; TrackLenExtMaxRatio = '3.3'; TrackLenExtGainSelf = '1.74'; TrackLenExtSelfMaxNs = '100'
+    TrackLenExtSelfBaseMaxNs = '50'; TrackLenExtTargetMaxNs = '195'; StabFallbackOk = '6'; AlignRereadMax = '8'; TargetWriteMemMax = '4'; ContentSpliceWinNs = '6000000'
+    ContentSpliceMinAnchors = '1'; ScpIdxJoinTolAlignNs = '20000'; FluxSpliceOn = '$true'; FluxSpliceGuardCells = '64'; FluxRegularKeepNs = '1000000'; WrRewriteShare = '0.25'
+    RewriteErasePasses = '1'; ContentSpliceWrspMarginNs = '500000'; ContentSpliceEdgeNs = '500000'; ScpCzWin = '512'; ScpCzCore = '0.03'; ScpCzEdge = '0.015'; ScpCzMinWin = '4'
+    ScpCzOverlap = '0.5'; ScpCzMaxShare = '0.5'; ScpCzDiffSame = '0.01'; ScpCzDiffCross = '0.015'; ScpCzDispK = '1.5'; ScpCzOocTol = '1'; RestoreStdCyls = '80'; RestoreEdgeMin = '3'
+    RestoreEdgeSpan = '10'; GwSilentWarnSec = '90' }
+$r4Asg = @{}
+foreach ($st in @($a040.FindAll({ param($x) $x -is $tAsg }, $true))) { $n = [string]$st.Left.Extent.Text; if ($n.StartsWith('$script:')) { if (-not $r4Asg.ContainsKey($n)) { $r4Asg[$n] = @() }; $r4Asg[$n] += $st.Extent.Text } }
+$r4Bad = @(); $r4Got = @()
+$sb4 = New-Object System.Text.StringBuilder
+foreach ($k in @($r4Want.Keys)) {
+    $a = @($r4Asg['$script:' + $k])
+    if ($a.Count -ne 1) { $r4Bad += "$k : $($a.Count) affectation(s)"; continue }
+    [void]$sb4.AppendLine($a[0])
+}
+$gen4 = Join-Path $here 'gen-defauts-r4.ps1'
+[System.IO.File]::WriteAllText($gen4, $sb4.ToString(), (New-Object System.Text.UTF8Encoding($true)))
+. $gen4
+foreach ($k in @($r4Want.Keys)) {
+    $v = Get-Variable -Scope Script -Name $k -ValueOnly -ErrorAction SilentlyContinue
+    $g = Format-DrVal $v; $r4Got += "$k=$g"
+    if ($r4Asg.ContainsKey('$script:' + $k) -and $g -cne $r4Want[$k]) { $r4Bad += "$k = $g (attendu $($r4Want[$k]))" }
+}
+if ($r4Asg.ContainsKey('$script:TrackLenMaxShare')) { $r4Bad += 'TrackLenMaxShare encore affectee' }
+Chk 'R4' ($r4Bad.Count -eq 0) "$($r4Want.Count) constantes de la rc2 : $($r4Got -join ', ') ; ecarts : $(if ($r4Bad.Count) { $r4Bad -join ' ; ' } else { 'aucun' })"
 
 $nk = if ($script:Fail) { " ; non conformes : $($script:FailIds -join ', ')" } else { '' }
 "=== bilan logic-defauts-reglages : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

@@ -271,13 +271,22 @@ function Update-SetLayout {
             $r.Mod.Location = New-Object System.Drawing.Point(($ctlX - 10 - $r.Mod.PreferredWidth), 12)
             $lw = [math]::Max(60, $r.Mod.Left - 8 - 12)
             if ($r.Val) { $r.Val.Location = New-Object System.Drawing.Point([math]::Max(12, $ctlX - 12 - $r.Val.PreferredWidth), 13); $lw = [math]::Max(60, $r.Val.Left - 8 - 12) }
-            $r.Lbl.SetBounds(12, 11, $lw, 22)
+            # 12.15 rc2 (etape 7, rendu) : titre plus large que sa place (« Passes d'effacement avant une ecriture soignee ou
+            # une restauration » a la taille minimale de la fenetre) : sur deux lignes ou plus au lieu d etre coupe
+            $th = 22
+            if ($r.Lbl.PreferredWidth -gt $lw) { $th = [math]::Max(22, [int]$r.Lbl.GetPreferredSize((New-Object System.Drawing.Size($lw, 0))).Height) }
+            $r.Lbl.SetBounds(12, 11, $lw, $th)
+            $dy = 16 + $th
             $dx = 12
         }
+        if ($r.Kind -eq 'chk') { $dy = 38 }
         $dw = [math]::Max(80, $bw - $dx - 12)
-        $dh = [System.Windows.Forms.TextRenderer]::MeasureText([string]$r.Desc, $r.LblD.Font, (New-Object System.Drawing.Size($dw, 2000)), $one).Height
-        $r.LblD.SetBounds($dx, 38, $dw, $dh)
-        $r.Box.SetBounds(8, $y, $bw, (38 + $dh + 12))
+        # 12.15 rc2 (etape 7, rendu) : hauteur que le libelle demande pour son texte (GetPreferredSize, meme mise en forme
+        # que son dessin) ; TextRenderer.MeasureText donnait 6 a 8 px de moins : derniere ligne coupee d une description
+        # de dix lignes (« Adapter la precompensation a la longueur de chaque piste »)
+        $dh = [int]$r.LblD.GetPreferredSize((New-Object System.Drawing.Size($dw, 0))).Height
+        $r.LblD.SetBounds($dx, $dy, $dw, $dh)
+        $r.Box.SetBounds(8, $y, $bw, ($dy + $dh + 12))
         $y += $r.Box.Height
     }
 }

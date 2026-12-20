@@ -13,6 +13,8 @@ $Wt = Get-TestRoot $Wt
 #  L1  Get-WrPlanLines : refus seul, segments (majuscule, point, encre), calibration automatique en tete, remplacement du
 #      contenu en dernier.
 #  D1  Get-WrModeMinutes : durees estimees d apres les couts de la barre (040), verification du contenu ou non.
+#  D1b (12.15 rc2, etape 7, rendu hors ecran) : duree de la carte (instruction reelle de Update-WrFormView) entiere dans
+#      la carte de 264 px (police reelle de 522), de 1 a 999 min, francais et anglais.
 #  D2  12.15 : soignee avec 8 passes d effacement (7 effacements de plus) ; rapide inchangee.
 #  U1  Update-WrRun : attente, retour aux choix quand rien n est ecrit, ecran de fin.
 #  W1  Start-LibWrite (130) depuis la page : image donnee, prereglage ou reglages de l onglet, onglet Ecriture non affiche.
@@ -259,6 +261,29 @@ $d1c = Get-WrModeMinutes 'custom'
 # gw) ; 253,8 + 72,2 = 326 s : 6 min ; 346,6 + 95,4 = 442 s : 8 min ; prechauffage (avec la verification de gw, comme le
 # cas precedent) : 442 + 120 = 562 s : 10 min ; rapide inchangee.
 # La mesure sur l image n est pas comptee ici (Test-WriteLevelWanted absente : Test-WrModeMeasure rend faux)
+# D1b : rendu hors ecran du 20/12/2026 : « Environ 24 min (mesure sur l'image comprise) » depassait la carte (319 px pour
+# 264, anglais 363) ; texte raccourci. Largeur mesuree dans la police de la carte (WrFontHead, instruction reelle de 522),
+# depuis la gauche du libelle (14 px, New-WrCard), 6 px de marge a droite
+$a522 = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $mods '522-ui-page-ecrire.ps1'), [ref]$null, [ref]$null)
+$fh = @($a522.EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$script:WrFontHead = ') })
+$uv = [string]$all['Update-WrFormView'].Extent.Text
+$d1b = @(); $d1bw = @()
+if ($fh.Count -ne 1) { $d1b += 'police de la carte introuvable' } else {
+    $fhs = $fh[0].Extent.Text; $fhf = New-Object System.Drawing.Font('Segoe UI Semibold', 10.5)
+    if ($fhs -cne "`$script:WrFontHead = New-Object System.Drawing.Font('Segoe UI Semibold', 10.5)") { $d1b += "police changee : $fhs" }
+    foreach ($lg in 'fr', 'en') {
+        $script:Lang = $lg
+        foreach ($k in @("Environ {0} min (mesure comprise)", 'Environ {0} min', 'Durée selon vos choix')) {
+            $t = (T $k) -f '999'; $mw = [System.Windows.Forms.TextRenderer]::MeasureText($t, $fhf).Width
+            $d1bw += "$lg « $t » $mw px"
+            if (14 + $mw + 6 -gt 264) { $d1b += "$lg « $t » : $mw px" }
+        }
+        if ((T 'Environ {0} min (mesure comprise)') -ceq 'Environ {0} min (mesure comprise)' -and $lg -eq 'en') { $d1b += 'entree anglaise absente' }
+    }
+    $script:Lang = 'fr'; $fhf.Dispose()
+}
+if (-not $uv.Contains("(T 'Environ {0} min (mesure comprise)') -f `"`$mn`"") -or $uv.Contains("mesure sur l'image comprise")) { $d1b += 'texte de Update-WrFormView' }
+Chk 'D1b' ($d1b.Count -eq 0) "$($d1bw -join ' ; ') ; ecarts : $(if ($d1b.Count) { $d1b -join ' ; ' } else { 'aucun' })"
 Chk 'D1' ($d1f -eq 4 -and $d1s -eq 6 -and $d1v -eq 8 -and $d1w -eq 10 -and $null -eq $d1c) "durees estimees, 160 pistes : rapide $d1f min ; soignee $d1s min avec la verification du contenu, $d1v min avec celle de gw, $d1w min avec 2 min de prechauffage ; sur mesure : aucune ($($null -eq $d1c))"
 # 12.15 : soignee avec 8 passes d effacement : 7 effacements de plus (5 + 0,23 x 160 = 41,8 s chacun) : 253,8 + 292,6 s
 # = 546,4 s, 10 min ; rapide inchangee (une passe)

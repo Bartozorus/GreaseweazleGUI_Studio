@@ -93,7 +93,8 @@ $Wt = Get-TestRoot $Wt
 #     absolue : jamais sous la valeur de la part 1 (rc1), jamais au-dela de max(part 1, 100), part 1 au-dela de 100 :
 #     valeur de la rc1 ; Y4 part bornee par la longueur relative, meme longueur bornee dans deux echelles ; Y5 plans avec
 #     les constantes de 040 : lecteur pour lui-meme (C1-a), lecteur dont la part 1 depasse 100 ns (inchange), borne
-#     absolue qui mord, lecteur cible et rapport qui mord, lignes « limitee(s) » en francais et en anglais ; Y6 gain du
+#     absolue qui mord, lecteur cible et rapport qui mord, lignes « limitee(s) » en francais et en anglais ; Y5e (etape 7)
+#     gain d un regime a 1 : phrase « meme progression qu entre les deux familles », francais et anglais ; Y6 gain du
 #     lecteur pour lui-meme a 0 (position de repli) : valeurs et ligne de la rc1 par Get-TrackLenWrite ; Y7 (C5.5)
 #     Get-IpfCellInfo : indice Floor(n / 2) pour 5, 6, 7, 159 et 160 pistes, famille de l image de 159 pistes.
 # Non couvert ici : une ecriture et une relecture reelles (aucun gw, aucun lecteur), la fenetre et la page
@@ -1260,6 +1261,25 @@ $y5['c) ligne en francais'] = ($jY5.Contains(' : progression plus forte, mesuré
 $y5['d) ligne en anglais'] = ($jY5e.Contains(': steeper progression, measured on the hardware for this kind of write, up to the greatest length tried; ') -and $jY5e.EndsWith(' 1 track(s) limited to the highest precompensation retained by the tests for this case: 0.1.') -and -not $jY5e.Contains('é'))
 $y5Bad = @($y5.Keys | Where-Object { -not $y5[$_] })
 Chk 'Y5' ($y5Bad.Count -eq 0) "lecteur cible : $(Get-TlDigest $pY5t) ; pour soi : $(Get-TlDigest $pY5s) ; ligne « $jY5 » ; anglais « $jY5e » ; ecarts : $(if ($y5Bad.Count) { $y5Bad -join ', ' } else { 'aucun' })"
+# Y5e (12.15 rc2, etape 7, reste de l etape 5) : gain du regime de l ecriture ramene a 1 (position de repli) : la ligne
+# ne dit plus « progression plus forte, mesuree sur le materiel » mais « meme progression qu entre les deux familles »
+# (lecteur cible : TrackLenExtGain ; lecteur pour lui-meme : TrackLenExtGainSelf), francais et anglais ; chaque regime
+# garde la phrase de Y5 quand seul l autre gain est a 1
+$svG = $script:TrackLenExtGain; $svS = $script:TrackLenExtGainSelf
+$script:TrackLenExtGain = 1.0
+$jE1 = Get-TrackLenLogText $pY5t $true 'ALPHA' 'BETA'; $script:Lang = 'en'; $jE1e = Get-TrackLenLogText $pY5t $true 'ALPHA' 'BETA'; $script:Lang = 'fr'
+$jE2 = Get-TrackLenLogText $pY5s $true 'ALPHA' ''
+$script:TrackLenExtGain = $svG; $script:TrackLenExtGainSelf = 1.0
+$jE3 = Get-TrackLenLogText $pY5s $true 'ALPHA' ''; $jE4 = Get-TrackLenLogText $pY5t $true 'ALPHA' 'BETA'
+$script:TrackLenExtGainSelf = $svS
+$sameF = " : même progression qu'entre les deux familles, jusqu'à la plus grande longueur essayée ; "; $strongF = ' : progression plus forte, mesurée sur le matériel'
+$y5e = [ordered]@{}
+$y5e['lecteur cible a 1 : meme progression'] = ($jE1.Contains($sameF) -and -not $jE1.Contains($strongF) -and $jE1.Contains(' 1 piste(s) limitée(s) '))
+$y5e['anglais'] = ($jE1e.Contains(': same progression as between both families, up to the greatest length tried; ') -and -not $jE1e.Contains('steeper'))
+$y5e['pour soi a 1 : meme progression'] = ($jE3.Contains($sameF) -and -not $jE3.Contains($strongF))
+$y5e['autre regime inchange'] = ($jE2.Contains($strongF) -and $jE4.Contains($strongF))
+$y5eBad = @($y5e.Keys | Where-Object { -not $y5e[$_] })
+Chk 'Y5e' ($y5eBad.Count -eq 0) "gain du lecteur cible a 1 : « $jE1 » ; anglais « $jE1e » ; gain pour soi a 1 : phrase de repli ($($y5e['pour soi a 1 : meme progression'])) ; ecarts : $(if ($y5eBad.Count) { $y5eBad -join ', ' } else { 'aucun' })"
 # Y6 : position de repli (gain du lecteur pour lui-meme a 0) : Get-TrackLenWrite de X7 rend les valeurs et la ligne de la
 # rc1 (tete 1 : 99 aux cylindres 0 et 5, sans Ext ni Cap)
 Reset-TlStore
