@@ -58,6 +58,8 @@ foreach ($n in 'ConvertTo-CurveConfig', 'ConvertFrom-CurveConfig', 'Get-CurveCal
 foreach ($n in 'Import-DriveCurves', 'Export-DriveCurves', 'Export-CurveView', 'Get-Cfg', 'Backup-ConfigBeforeRef') { $parts.Add((Get-DcFn (Join-Path $mods '120-fn-configuration.ps1') $n)) }
 foreach ($n in 'Get-CalibSnapshot', 'Restore-CalibState') { $parts.Add((Get-DcFn (Join-Path $mods '250-fn-calib-fenetres.ps1') $n)) }
 $parts.Add((Get-DcFn (Join-Path $mods '220-fn-profil-precomp.ps1') 'Get-CurveDate'))
+# 12.15 rc2 (C3) : proprietaire des champs, copie et retabli avec eux (Get-CalibSnapshot, Restore-CalibState)
+foreach ($n in 'Set-PrecompFieldsOwner', 'Get-PrecompFieldsOwnerCopy', 'Restore-PrecompFieldsOwner') { $parts.Add((Get-DcFn (Join-Path $mods '220-fn-profil-precomp.ps1') $n)) }
 $parts.Add((Get-DcAssign (Join-Path $mods '560-etat-calibration.ps1') '$script:ConfigRefBackupKeep'))
 # Relecture : boucles reelles de Complete-PrecompCalib (abandon des niveaux a une nouvelle reference) et de Load-Config (niveaux relus),
 # enveloppees dans une fonction du fichier genere (variables locales du code reel : $dropped, $oldLv, $w, $old)

@@ -1,0 +1,548 @@
+﻿param([string]$Wt = '', [string]$Wiki = '', [string]$Work = '', [switch]$Ci)
+. (Join-Path $PSScriptRoot 'commun.ps1')
+$Wt = Get-TestRoot $Wt
+# 12.15 rc2 (lot C, groupe « e2c-recalage ») : garde a double sens des champs --precomp (C3) et restes du recalage par le
+# lecteur cible (C5). Fonctions reelles de tous les modules fn (arbre syntaxique, dot-source), constantes reelles de 040,
+# vrai bloc C# ScpStats (030, copie tel quel : Fingerprint, Match) pour l empreinte ; bouchons pour le journal,
+# l enregistrement, les fenetres et le lecteur cible. Donnees fabriquees seulement : lecteurs « ALPHA » (qui ecrit) et
+# « BETA » (lecteur cible), relectures synthetiques, SCP de deux « disquettes » de flux MFM synthetiques. Attentes
+# ecrites ici d apres la regle, sans les fonctions testees.
+#  C3  proprietaire des champs (Set-PrecompFieldsOwner, Get-PrecompFieldsOwnerChange) : meme couple, rien (cas ordinaire) ;
+#      autre lecteur cible ou autre lecteur qui ecrit : changement et ligne de journal (francais, anglais) ; inconnu :
+#      rien (garde de la 12.15 rc1) ; copie et retablissement ; C3-g branchement statique dans Start-ImageWrite ; C3-b
+#      liste « lecteur cible » sans effet pendant une operation ; C3-j toutes les affectations des champs (arbre
+#      syntaxique de tous les modules, rien n est execute) sont dans une fonction connue qui pose le proprietaire.
+#  C51 pistes des zones corrigees comptees, correction retiree : Get-TargetWriteZoneDz (zones gardees, carte par
+#      cylindre, zone non gardee exclue) ; estimation exacte (Est = ecart vrai) avec les zones, et propriete sur 24 jeux
+#      tires (O, ecart, corrections) ; le signe oppose donnerait une autre estimation ; memoire sans ZoneDz : zones
+#      exclues comme avant ; ligne de la fenetre ; configuration.
+#  C52 relectures oubliees : Select-TargetRecalItems, Set-TargetRecalSince (historique garde, recalage 0), application,
+#      relecture d une ecriture relue avant la date, resume, configuration (aller-retour, entree illisible).
+#  C53 decalage corrigible : Get-ReadOffset egal a la mediane de l estimation d une relecture, pistes ecartees, tete non
+#      mesuree, textes.
+#  C54 memoires par couple (D8-l) : Update-TargetWriteFp (premier controle, passe suivante), Test-TargetWriteFpSame,
+#      Get-TargetWriteOlder (meme disquette retiree, sans empreinte retiree, plafond), Get-TargetWriteMemoryFor (disquette
+#      reconnue, plus ancienne reconnue, autre disquette, sans empreinte), Invoke-TargetRecalOffer (« autre disquette » :
+#      rien propose, une ligne ; « reconnue » : une ligne), configuration (aller-retour ; champs de la 12.14 inchanges et
+#      champs nouveaux seulement en plus).
+#  C51f (cloture de l etape 2) correction de tete entiere (zone Head) jamais retiree : ni ses cylindres ni ceux d une zone
+#      locale qu elle recouvre dans ZoneDz (exclus comme en 12.15 rc1) ; zone locale de l autre tete comptee.
+#  C53c (cloture de l etape 2, C5.8 n 59) gain de lecture par tete (Get-ReadGainText) : mesure, valeur par defaut, anglais.
+#  C54g (cloture de l etape 2) configuration ecrite par les vraies fonctions d export de la rc2 (fichier
+#      config-rc2-export.json du dossier de travail, relu hors depot par les fonctions de la 12.14), relue par la rc2.
+#  C56 union des pistes ecartees aux deux echelles dans Test-ContentMeasurable : texte de la fonction, puis (cloture de
+#      l etape 2) ses deux blocs extraits par l arbre syntaxique et executes avec des echelles bouchonnees : avec un
+#      lecteur cible, union ; sans lecteur cible ou sans courbe croisee, echelle propre seule ; echelle croisee en echec,
+#      echelle propre gardee ; piste deja ecartee pour une autre raison et cylindre hors des blocs inchanges.
+#  C57 marque : Select-TargetRecalItems, application (Get-TargetRecalPlan : deux relectures de la marque ou plus, sinon
+#      toutes ; phrase du journal), marque gardee par la relecture, configuration.
+# Non couvert ici : une ecriture et une mesure reelles, la fenetre « Lecteurs » affichee (geste « Oublier les relectures
+# passees » : effet couvert par Set-TargetRecalSince), Start-ImageWrite execute (branchement verifie sur le texte), la
+# mesure sur l image executee (C56 : verifie sur le texte).
+Import-TestWinForms
+$ErrorActionPreference = 'Stop'
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
+$here = Get-TestWorkDir $MyInvocation.MyCommand.Path $Work
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
+$script:NChk = 0; $script:Fail = 0; $script:FailIds = @()
+function Chk([string]$id, [bool]$ok, [string]$d) {
+    $script:NChk++
+    $v = 'conforme'; if (-not $ok) { $script:Fail++; $script:FailIds += $id; $v = 'NON CONFORME' }
+    '{0,-8} {1,-12} {2}' -f $id, $v, $d
+}
+function Get-Ast([string]$file) {
+    $tk = $null; $er = $null
+    $a = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$tk, [ref]$er)
+    if (@($er).Count) { throw "erreurs de syntaxe dans $file : $(@($er)[0].Message)" }
+    return $a
+}
+$utf8b = New-Object System.Text.UTF8Encoding($true)
+$mods = Join-Path $Wt 'src\modules'
+foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '01*-i18n*.ps1' | Sort-Object Name)) { . $f.FullName }
+$script:Lang = 'fr'
+$fns = New-Object System.Collections.Generic.List[string]
+foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-Object { $_.Name -match '^[1-4]\d\d-fn-' } | Sort-Object Name)) {
+    foreach ($fd in (Get-Ast $f.FullName).FindAll({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) { $fns.Add($fd.Extent.Text) }
+}
+$st = New-Object System.Collections.Generic.List[string]
+foreach ($s in (Get-Ast (Join-Path $mods '000-entete.ps1')).EndBlock.Statements) { $t = $s.Extent.Text; if ($t -match '^\$script:(Version|VersionLabel|CalibCalc|CalibCalcHd|ContentCalc)\s*=') { $st.Add($t) } }
+# Bloc C# ScpStats de 030, copie tel quel (instruction Add-Type existante, aucune autre)
+$cs = @((Get-Ast (Join-Path $mods '030-csharp.ps1')).FindAll({ param($x) $x -is [System.Management.Automation.Language.CommandAst] -and $x.GetCommandName() -eq 'Add-Type' -and $x.Extent.Text -like '*class ScpStats*' }, $true))
+if ($cs.Count -ne 1) { throw "instruction Add-Type ScpStats : $($cs.Count)" }
+$gen = Join-Path $here 'gen-recalage-rc2.ps1'
+[System.IO.File]::WriteAllText($gen, ($cs[0].Extent.Text + "`r`n`r`n" + (@($fns) -join "`r`n`r`n") + "`r`n`r`n" + (@($st) -join "`r`n") + "`r`n"), $utf8b)
+. $gen
+. (Join-Path $mods '040-etat-formats.ps1')
+$script:ScpStatsOk = $true
+
+# --- Bouchons et etat ---------------------------------------------------------------------------------------------------
+$script:Log = New-Object System.Collections.Generic.List[string]
+function Append-Log([string]$text, $raw = $false) { $script:Log.Add($text) }
+$script:Saves = 0
+function Save-Config { $script:Saves++; return $true }
+$script:ConfirmAns = $false; $script:ConfirmArgs = $null; $script:ConfirmN = 0
+function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '') {
+    $script:ConfirmN++; $script:ConfirmArgs = @{ Title = $Title; Heading = $Heading; Text = $Text; GoText = $GoText; AltText = $AltText }
+    $script:ConfirmChoice = 'close'
+    return [bool]$script:ConfirmAns
+}
+$script:FkBusy = ''
+function Get-AppBusy([switch]$Text) { return [string]$script:FkBusy }
+function Protect-DriveData([string[]]$drives) { return @{ Ok = $true; Bak = ''; Copy = $true; Why = '' } }
+function Update-PrecompForImage($p) { }
+$script:Manual = $false
+function Test-ManualPrecomp { return [bool]$script:Manual }
+$script:FkTgt = 'BETA'
+function Get-TargetDrive([string]$src = '') { return [string]$script:FkTgt }
+$script:UpdTgtUi = 0
+function Update-TargetDriveUi { $script:UpdTgtUi++ }
+$cmbDrive = New-Object System.Windows.Forms.ComboBox; $cmbDrive.Text = 'ALPHA'
+$script:AlignLoop = $false; $script:QualView = @{ Pass = 0 }
+$script:JitterOk = 120.0; $script:JitterWatch = 250.0; $script:HealthErrOk = 2; $script:ScpPostFail = $null
+$XD = '12/11/2026 15:20'
+function New-FkCurve([string]$drive, [string]$tgt, $head, [string]$spec, [string]$date = $XD) {
+    return @{ Drive = $drive; Target = $tgt; Head = $head; Date = $date; Spec = $spec; Values = @(); Method = 'motif'; Calc = $script:CalibCalc; Test = 'fine'; Family = 'Standard 2 us' }
+}
+function Reset-Fk {
+    $script:Log.Clear(); $script:Saves = 0; $script:ConfirmN = 0; $script:ConfirmArgs = $null; $script:ConfirmAns = $false; $script:Manual = $false
+    $script:TargetRecal = @{}; $script:LastTargetWrites = @{}; $script:TargetRecalSince = @{}; $script:TargetWritePending = $null
+    $script:AlignLoop = $false; $script:QualView = @{ Pass = 0 }; $script:FkTgt = 'BETA'; $cmbDrive.Text = 'ALPHA'
+    $script:DriveCurves = @{
+        'ALPHA|std_h0' = (New-FkCurve 'ALPHA' '' 0 '0=40:40=30:70=26' '15/11/2026 10:00'); 'ALPHA|std_h1' = (New-FkCurve 'ALPHA' '' 1 '0=38:40=28:70=24' '15/11/2026 10:00')
+        'ALPHA>BETA|std_h0' = (New-FkCurve 'ALPHA' 'BETA' 0 '0=60:40=44:70=36'); 'ALPHA>BETA|std_h1' = (New-FkCurve 'ALPHA' 'BETA' 1 '0=58:40=42:70=34') }
+    $script:ContentMeasures = @(
+        @{ Drive = 'BETA'; Family = 'std'; Head = 0; Date = '20/11/2026 09:00'; ContentCalc = $script:ContentCalc; Calc = $script:CalibCalc; SRelAsym = 0.70; Method = 'asym' },
+        @{ Drive = 'BETA'; Family = 'std'; Head = 1; Date = '20/11/2026 09:00'; ContentCalc = $script:ContentCalc; Calc = $script:CalibCalc; SRelAsym = 0.80; Method = 'asym' })
+}
+function New-FkMem([string]$id = 'W20261122100000', [string]$at = '2026-11-22 10:00:00', [int]$o0 = 0, [int]$o1 = 0) {
+    return @{ Id = $id; Date = '22/11/2026 10:00'; At = $at; Image = 'essai.adf'; Fam = 'std'; Slow = $true; Tracks = 160; Heads = [int[]]@(0, 1); Verdict = 'ok'; Calc = $script:CalibCalc
+              Brand = ''; Fp = $null; FpTn = -1; FpCell = 0.0
+              H = @{ '0' = @{ Phys = 0; W = '0=40:40=32:70=24'; O = $o0; ORecal = [double]$o0; XDate = $XD; XKey = 'std_h0'; K = 0.74; KSrc = 'mesure'; KMeasured = $true; Zones = [int[]]@(); ZoneDz = @{} }
+                     '1' = @{ Phys = 1; W = '0=38:40=30:70=22'; O = $o1; ORecal = [double]$o1; XDate = $XD; XKey = 'std_h1'; K = 0.74; KSrc = 'mesure'; KMeasured = $true; Zones = [int[]]@(); ZoneDz = @{} } } }
+}
+# Relecture synthetique : e(c) = e0 + ((c mod 5) - 2) x 0,5 ns + add[h][c], rapports tels que (d3 + d4) x cellule / g = e
+function New-FkRead([hashtable]$e0, [hashtable]$g, [int]$nCyl = 80, [int[]]$heads = @(0, 1), $add = $null, [double]$cell = 2000) {
+    $t = @{}
+    foreach ($h in $heads) {
+        for ($c = 0; $c -lt $nCyl; $c++) {
+            $e = [double]$e0[$h] + (($c % 5) - 2) * 0.5
+            if ($add -and $add.ContainsKey($h) -and $add[$h].ContainsKey($c)) { $e += [double]$add[$h][$c] }
+            $d = $e * [double]$g[$h] / $cell / 2
+            $t["$c.$h"] = @{ Bad = $false; Weak = $false; Level = 0; Ooc = 0.0; R3 = 1.5 + $d; R4 = 2.0 + $d; Cell = $cell }
+        }
+    }
+    return $t
+}
+function Near([double]$a, [double]$b, [double]$tol = 1e-6) { return ([math]::Abs($a - $b) -le $tol) }
+$AT = [datetime]::ParseExact('2026-11-22 11:00:00', 'yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture)
+Reset-Fk
+$GB = @{ 0 = [double](Get-TargetReadGain 'BETA' 'std' 0).G; 1 = [double](Get-TargetReadGain 'BETA' 'std' 1).G }
+
+# =====================================================================================================================
+'--- C3 : proprietaire des champs --precomp'
+Reset-Fk
+Set-PrecompFieldsOwner
+$o = $script:PrecompFieldsOwner
+$c3a = ($o.Known -and [string]$o.Src -ceq 'ALPHA' -and [string]$o.Tgt -ceq 'BETA' -and $null -eq (Get-PrecompFieldsOwnerChange))
+Chk 'C3a' $c3a "champs poses pour ALPHA > BETA, ecriture ALPHA > BETA : aucun changement (cas ordinaire, garde de la rc1 seule)"
+$script:FkTgt = ''
+$ch = Get-PrecompFieldsOwnerChange
+$tf = Get-PrecompOwnerLogText $ch
+$script:Lang = 'en'; $te = Get-PrecompOwnerLogText $ch; $script:Lang = 'fr'
+$c3b = ($ch -and [string]$ch.Src -ceq 'ALPHA' -and [string]$ch.Tgt -ceq 'BETA' -and [string]$ch.NewSrc -ceq 'ALPHA' -and [string]$ch.NewTgt -ceq '' -and
+        $tf -ceq "Précompensation recalculée avant l'écriture : les valeurs affichées avaient été préparées pour le lecteur ALPHA pour le lecteur cible BETA, et cette écriture est faite par le lecteur ALPHA." -and
+        $te -ceq 'Precompensation recalculated before writing: the values shown had been prepared for drive ALPHA for target drive BETA, and this write is made by drive ALPHA.')
+Chk 'C3b' $c3b "courbes croisees restees dans les champs, ecriture du lecteur pour lui-meme : changement ; « $tf » / « $te »"
+$script:FkTgt = 'BETA'; $cmbDrive.Text = 'BETA'
+$ch2 = Get-PrecompFieldsOwnerChange
+$t2 = Get-PrecompOwnerLogText $ch2
+$cmbDrive.Text = 'ALPHA'
+$c3c = ($ch2 -and $t2 -ceq "Précompensation recalculée avant l'écriture : les valeurs affichées avaient été préparées pour le lecteur ALPHA pour le lecteur cible BETA, et cette écriture est faite par le lecteur BETA pour le lecteur cible BETA.")
+Set-PrecompFieldsOwner -Unknown
+$c3c = ($c3c -and -not $script:PrecompFieldsOwner.Known -and $null -eq (Get-PrecompFieldsOwnerChange))
+Chk 'C3c' $c3c "autre lecteur qui ecrit : changement (« $t2 ») ; proprietaire inconnu (configuration relue) : aucun changement"
+Set-PrecompFieldsOwner; $cp = Get-PrecompFieldsOwnerCopy
+$script:FkTgt = ''; Set-PrecompFieldsOwner
+$mid = (-not [string]$script:PrecompFieldsOwner.Tgt)
+Restore-PrecompFieldsOwner $cp
+$r1 = ($script:PrecompFieldsOwner.Known -and [string]$script:PrecompFieldsOwner.Tgt -ceq 'BETA')
+Restore-PrecompFieldsOwner $null
+Chk 'C3d' ($mid -and $r1 -and -not $script:PrecompFieldsOwner.Known) 'copie gardee avec les champs puis retablie avec eux ; retablissement sans copie : inconnu'
+# C3-g : branchement dans Start-ImageWrite (texte de la fonction, rien n est execute)
+$a140 = Get-Ast (Join-Path $mods '140-fn-ecriture.ps1')
+$fsw = @($a140.FindAll({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -eq 'Start-ImageWrite' }, $false))[0].Extent.Text
+$fst = @($a140.FindAll({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -eq 'Set-TargetDriveFromUi' }, $false))[0].Extent.Text
+$c3g = ($fsw.Contains('$pfo = if ($pAuto) { Get-PrecompFieldsOwnerChange } else { $null }') -and $fsw.Contains('Append-Log (Get-PrecompOwnerLogText $pfo)') -and
+        $fsw.Contains('} elseif ($tgtDrive -and $tc.Count -gt 0) {') -and $fsw.Contains('if ($txtWPrecomp.Text.Trim() -ne [string]$tc[0].Spec') -and
+        $fst.Contains("if ([bool]`$b -and `$b -ne 'quality') { Update-TargetDriveUi; return }"))
+Chk 'C3g' $c3g 'Start-ImageWrite : recalcul quand le couple change, garde de la rc1 gardee sinon ; Set-TargetDriveFromUi : garde « operation en cours »'
+# C3-b : liste « lecteur cible » changee pendant un controle d ecriture : choix memorise inchange, liste remise
+$cmbWTarget = New-Object System.Windows.Forms.ComboBox
+[void]$cmbWTarget.Items.Add('(même lecteur)'); [void]$cmbWTarget.Items.Add('BETA'); $cmbWTarget.SelectedIndex = 0
+$script:SettingSync = $false; $script:TargetDrives = @{ 'ALPHA' = 'BETA' }; $script:UpdTgtUi = 0
+$script:FkBusy = 'check'
+Set-TargetDriveFromUi
+$c3k = ([string]$script:TargetDrives['ALPHA'] -ceq 'BETA' -and $script:UpdTgtUi -eq 1)
+$script:FkBusy = ''
+Chk 'C3k' $c3k "pendant un controle d ecriture : lecteur cible memorise inchange (BETA), liste remise ($($script:UpdTgtUi) appel)"
+# C3-j : toutes les affectations de $txtWPrecomp.Text et $txtWPrecomp1.Text de tous les modules (arbre syntaxique)
+$owners = @{}
+foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Sort-Object Name)) {
+    $as = (Get-Ast $f.FullName).FindAll({ param($x) $x -is [System.Management.Automation.Language.AssignmentStatementAst] -and $x.Left.Extent.Text -match '^\$txtWPrecomp1?\.Text$' }, $true)
+    foreach ($a in $as) {
+        $p = $a.Parent
+        while ($p -and -not ($p -is [System.Management.Automation.Language.FunctionDefinitionAst])) { $p = $p.Parent }
+        $nm = if ($p) { $p.Name } else { "(module $($f.Name))" }
+        $owners[$nm] = $p
+    }
+}
+$known = @('Set-Defaults', 'Load-Config', 'Set-PrecompFields', 'Update-PrecompForImage', 'Resolve-OldCalibrations', 'Restore-CalibState', 'Set-LevelFields', 'Complete-LevelCalib', 'Complete-DiskMeasure', 'Restore-WriteTabState')
+$bad = @(); $noOwn = @()
+foreach ($n in @($owners.Keys)) {
+    if ($known -notcontains $n) { $bad += $n; continue }
+    $tx = $owners[$n].Extent.Text
+    if (-not ($tx.Contains('Set-PrecompFieldsOwner') -or $tx.Contains('Restore-PrecompFieldsOwner'))) { $noOwn += $n }
+}
+Chk 'C3j' ($bad.Count -eq 0 -and $noOwn.Count -eq 0 -and $owners.Count -ge 8) "fonctions qui ecrivent les champs : $((@($owners.Keys) | Sort-Object) -join ', ') ; hors liste : $(if ($bad.Count) { $bad -join ', ' } else { 'aucune' }) ; sans proprietaire pose : $(if ($noOwn.Count) { $noOwn -join ', ' } else { 'aucune' })"
+
+# =====================================================================================================================
+'--- C51 : pistes des zones corrigees, correction retiree'
+Reset-Fk
+$orig = @{ 0 = '0=40:40=32:70=24'; 1 = '0=38:40=30:70=22' }
+$dm = @{}; for ($c = 20; $c -le 34; $c++) { $dm[$c] = $(if ($c -le 27) { -6 } else { -3 }) }
+$zOk = @{ H = 0; C0 = 20; C1 = 34; State = 'ok'; Dz = 0; DzMap = $dm }
+$zPend = @{ H = 0; C0 = 50; C1 = 54; State = 'pending'; Dz = -5 }
+$rep = @{ Round = 1; Zones = @($zOk, $zPend); HeadPrecompOrig = @{ 0 = $orig[0]; 1 = $orig[1] }; HeadPrecomp = @{ 0 = (Get-WriteZoneSpec $orig[0] @($zOk)); 1 = $orig[1] } }
+$zd = Get-TargetWriteZoneDz $rep 0
+$zc = Get-TargetWriteZoneCyls $rep 0
+$okd = ($zd.Count -eq 15 -and [int]$zd[20] -eq -6 -and [int]$zd[27] -eq -6 -and [int]$zd[28] -eq -3 -and [int]$zd[34] -eq -3 -and -not $zd.ContainsKey(50) -and (Get-TargetWriteZoneDz $rep 1).Count -eq 0 -and @($zc).Count -eq 20)
+Chk 'C51a' $okd "correction ecrite par cylindre (profil final - profil d origine) : $($zd.Count) cylindres de la zone gardee (-6 puis -3), zone en attente exclue ; cylindres exclus d avant : $(@($zc).Count)"
+# Modele : piste hors zone e = O - D + bruit ; piste de zone ecrite avec W + Dz : e = O - D + Dz + bruit ; zone en attente :
+# valeur quelconque (+40). Estimation attendue : D (ecart vrai), sans les fonctions testees
+function New-ZoneCase([int]$o0, [double]$dTrue, $dzMap, [int[]]$pend) {
+    $add = @{ 0 = @{}; 1 = @{} }
+    foreach ($c in @($dzMap.Keys)) { $add[0][[int]$c] = [double]$dzMap[$c] }
+    foreach ($c in $pend) { $add[0][$c] = 40.0 }
+    return (New-FkRead @{ 0 = ($o0 - $dTrue); 1 = 1.0 } $GB 80 @(0, 1) $add)
+}
+$mem = New-FkMem -o0 3
+$mem.H['0'].Zones = $zc; $mem.H['0'].ZoneDz = $zd
+$rb = New-ZoneCase 3 -8.0 $zd @(50, 51, 52, 53, 54)
+$ev = Get-TargetRecalReadback $mem $rb 0 $AT 'BETA' 'BETA'
+$h0 = $ev.Heads['0']
+$memOld = New-FkMem -o0 3; $memOld.H['0'].Zones = $zc
+$evOld = Get-TargetRecalReadback $memOld $rb 0 $AT 'BETA' 'BETA'
+# Signe oppose (e + Dz) calcule a la main : 60 pistes a 11 +/- 1, 15 a 11 - 12 et 11 - 6 : mediane 10,5, estimation -7,5
+$wrong = New-Object System.Collections.Generic.List[double]
+for ($c = 0; $c -lt 80; $c++) { if ($c -ge 50 -and $c -le 54) { continue }; $e = 11.0 + (($c % 5) - 2) * 0.5; if ($zd.ContainsKey($c)) { $e += 2 * [double]$zd[$c] }; $wrong.Add($e) }
+$wa = $wrong.ToArray(); [array]::Sort($wa); $wm = ($wa[37])
+# Signe oppose par le code (cloture de l etape 2) : memoire dont ZoneDz est de signe inverse, l estimation s ecarte de l ecart vrai
+$memInv = New-FkMem -o0 3; $memInv.H['0'].Zones = $zc; $memInv.H['0'].ZoneDz = @{}; foreach ($q in @($zd.Keys)) { $memInv.H['0'].ZoneDz[[int]$q] = -[double]$zd[$q] }
+$evInv = Get-TargetRecalReadback $memInv $rb 0 $AT 'BETA' 'BETA'
+Chk 'C51b' ((Near ([double]$h0.Est) -8.0) -and [int]$h0.N -eq 75 -and [int]$h0.NZ -eq 15 -and (Near ([double]$evOld.Heads['0'].Est) -8.0) -and [int]$evOld.Heads['0'].N -eq 60 -and [int]$evOld.Heads['0'].NZ -eq 0 -and -not (Near (3 - $wm) -8.0) -and -not (Near ([double]$evInv.Heads['0'].Est) -8.0) -and [int]$evInv.Heads['0'].NZ -eq 15) "ecart vrai -8 : estimation $($h0.Est) sur $($h0.N) pistes dont $($h0.NZ) de zone ; memoire sans ZoneDz : $($evOld.Heads['0'].Est) sur $($evOld.Heads['0'].N) pistes ; signe oppose : $(3 - $wm) a la main, $($evInv.Heads['0'].Est) par le code"
+# Propriete : 24 jeux tires (Park-Miller) : O de -5 a 5, ecart vrai de -8 a 8 au demi-ns, zone de 5 a 30 cylindres, correction
+# par cylindre de -8 a 0 ; estimation = ecart vrai a 1e-6 pres ; zone ecrite par la vraie Get-WriteZoneSpec
+[long]$x = 7919; $allOk = $true; $worst = ''
+for ($i = 0; $i -lt 24; $i++) {
+    $x = ($x * 48271) % 2147483647; $o0 = [int]($x % 11) - 5
+    $x = ($x * 48271) % 2147483647; $dt = ([int]($x % 33) - 16) / 2.0
+    $x = ($x * 48271) % 2147483647; $c0 = 5 + [int]($x % 30)
+    $x = ($x * 48271) % 2147483647; $len = 5 + [int]($x % 26)
+    $m2 = @{}; for ($c = $c0; $c -lt [math]::Min(80, $c0 + $len); $c++) { $x = ($x * 48271) % 2147483647; $m2[$c] = -[int]($x % 9) }
+    $z2 = @{ H = 0; C0 = $c0; C1 = [math]::Min(79, $c0 + $len - 1); State = 'ok'; Dz = 0; DzMap = $m2 }
+    $rp2 = @{ Round = 1; Zones = @($z2); HeadPrecompOrig = @{ 0 = $orig[0]; 1 = $orig[1] }; HeadPrecomp = @{ 0 = (Get-WriteZoneSpec $orig[0] @($z2)); 1 = $orig[1] } }
+    $mm = New-FkMem -o0 $o0; $mm.H['0'].Zones = Get-TargetWriteZoneCyls $rp2 0; $mm.H['0'].ZoneDz = Get-TargetWriteZoneDz $rp2 0
+    $ee = Get-TargetRecalReadback $mm (New-ZoneCase $o0 $dt $mm.H['0'].ZoneDz @()) 0 $AT 'BETA' 'BETA'
+    if (-not (Near ([double]$ee.Heads['0'].Est) $dt) -or [int]$ee.Heads['0'].N -ne 80) { $allOk = $false; $worst = "jeu $i : O $o0, ecart $dt, estimation $($ee.Heads['0'].Est), $($ee.Heads['0'].N) pistes" }
+}
+Chk 'C51c' $allOk "propriete sur 24 jeux : estimation = ecart vrai, toutes les pistes comptees $(if ($worst) { "($worst)" })"
+# Fenetre de la proposition : ligne par tete des pistes de zone comptees
+$script:LastTargetWrites['ALPHA>BETA'] = $mem
+$script:ConfirmAns = $false
+$of = Invoke-TargetRecalOffer @{ Kind = 'measure'; Health = 0; At = $AT; Ctx = @{ Drive = 'BETA'; Heads = '0+1'; Revs = 3 } } $rb
+$wt = [string]$script:ConfirmArgs.Text
+Chk 'C51d' ($of -ceq 'declined' -and $wt.Contains('Tête 0 : 15 piste(s) des zones corrigées comptée(s), leur correction retirée.') -and @([regex]::Matches($wt, 'des zones corrigées comptée')).Count -eq 1) "proposition ($of) : ligne de la tete 0 dans la fenetre"
+# Configuration : zoneDz ecrit et relu ; memoire sans zone : pas de cle
+$script:LastTargetWrites = @{ 'ALPHA>BETA' = $mem }
+$j = (Export-LastTargetWrites) | ConvertTo-Json -Depth 8
+$ii = Import-LastTargetWrites ($j | ConvertFrom-Json)
+$zr = $script:LastTargetWrites['ALPHA>BETA'].H['0'].ZoneDz
+# Correction de tete entiere (Get-WriteHeadZones, 170 : Head = $true) : jamais retiree, cylindres exclus comme en rc1
+$zHd = @{ H = 0; C0 = 0; C1 = 79; State = 'ok'; Head = $true; Dz = -10; DzMap = @{} }
+$zOk1 = @{ H = 1; C0 = 20; C1 = 34; State = 'ok'; Dz = 0; DzMap = $dm }
+$repH = @{ Round = 1; Zones = @($zHd, $zOk, $zOk1); HeadPrecompOrig = @{ 0 = $orig[0]; 1 = $orig[1] }; HeadPrecomp = @{ 0 = '0=30:40=22:70=14'; 1 = (Get-WriteZoneSpec $orig[1] @($zOk1)) } }
+$zdH0 = Get-TargetWriteZoneDz $repH 0; $zdH1 = Get-TargetWriteZoneDz $repH 1; $zcH0 = Get-TargetWriteZoneCyls $repH 0
+$memH = New-FkMem -o0 3; $memH.H['0'].Zones = $zcH0; $memH.H['0'].ZoneDz = $zdH0
+$evH = Get-TargetRecalReadback $memH (New-FkRead @{ 0 = 11.0; 1 = 1.0 } $GB) 0 $AT 'BETA' 'BETA'
+Chk 'C51f' ($zdH0.Count -eq 0 -and $zdH1.Count -eq 15 -and @($zcH0).Count -eq 80 -and [int]$evH.Heads['0'].NZ -eq 0 -and [int]$evH.Heads['0'].N -eq 0) "tete 0 corrigee en entier (-10 ns) et zone locale 20-34 : $($zdH0.Count) cylindre(s) a correction retiree (0), $(@($zcH0).Count) exclus (80), relecture : $($evH.Heads['0'].N) piste(s) comptee(s) ; tete 1, zone locale seule : $($zdH1.Count) (15)"
+Chk 'C51e' ([int]$ii.N -eq 1 -and $zr.Count -eq 15 -and [int]$zr[20] -eq -6 -and [int]$zr[34] -eq -3 -and $script:LastTargetWrites['ALPHA>BETA'].H['1'].ZoneDz.Count -eq 0 -and $j.Contains('"zoneDz"') -and @([regex]::Matches($j, '"zoneDz"')).Count -eq 1) 'configuration : correction des zones ecrite pour la tete qui en a, relue'
+
+# =====================================================================================================================
+'--- C52 : relectures oubliees sans etre supprimees'
+Reset-Fk
+function New-FkItem([string]$id, [double]$est, [string]$read, [string]$brand = '', [int]$nr = 1) { return @{ WriteId = $id; Date = '01/12/2026 10:00'; Est = $est; Tracks = 80; NR = $nr; Read = $read; K = 0.74; Brand = $brand } }
+$its = @((New-FkItem 'W1' -6.0 '2026-12-01 10:00:00'), (New-FkItem 'W2' -4.0 '2026-12-05 10:00:00'), (New-FkItem 'W3' -2.0 '2026-12-10 10:00:00'))
+$sel = Select-TargetRecalItems $its '2026-12-06 00:00:00'
+$c52a = (@($sel.Items).Count -eq 1 -and [string]$sel.Items[0].WriteId -ceq 'W3' -and [int]$sel.Old -eq 2 -and (Near (Get-TargetRecalNs $its '2026-12-06 00:00:00') (Get-TargetRecalNs @($its[2]))) -and (Near (Get-TargetRecalNs $its '') (Get-TargetRecalNs $its)) -and @((Select-TargetRecalItems $its '').Items).Count -eq 3)
+Chk 'C52a' $c52a "relectures d avant le 06/12 non comptees : 1 sur 3 ($(Get-TargetRecalNs $its '2026-12-06 00:00:00') ns contre $(Get-TargetRecalNs $its) ns) ; sans date : toutes"
+foreach ($h in 0, 1) { $script:TargetRecal["ALPHA>BETA|std_h$h"] = @{ Ns = (Get-TargetRecalNs $its); N = 3; Items = $its; XDate = $XD; XKey = "std_h$h"; Calc = $script:CalibCalc; At = '2026-12-10 10:00:00' } }
+$script:TargetRecal['ALPHA>GAMMA|std_h0'] = @{ Ns = -3.0; N = 1; Items = @((New-FkItem 'W9' -4.0 '2026-12-01 10:00:00')); XDate = $XD; XKey = 'std_h0'; Calc = $script:CalibCalc; At = '2026-12-01 10:00:00' }
+$now = [datetime]::ParseExact('2026-12-20 09:30:00', 'yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture)
+$stt = Set-TargetRecalSince 'ALPHA' 'BETA' $now
+$c52b = ($stt -ceq '2026-12-20 09:30:00' -and [string]$script:TargetRecalSince['ALPHA>BETA'] -ceq $stt -and (Near ([double]$script:TargetRecal['ALPHA>BETA|std_h0'].Ns) 0) -and @($script:TargetRecal['ALPHA>BETA|std_h0'].Items).Count -eq 3 -and (Near ([double]$script:TargetRecal['ALPHA>GAMMA|std_h0'].Ns) -3.0))
+Chk 'C52b' $c52b 'geste « Oublier » : date posee pour le couple, recalage 0, trois relectures gardees (historique) ; autre couple inchange'
+$wf = @{ Apply = $true; Src = @{ 0 = 'mesure'; 1 = 'mesure' }; Brand = '' }
+$xc = @(@{ Date = $XD; Head = 0; Spec = '0=60:40=44:70=36' }, @{ Date = $XD; Head = 1; Spec = '0=58:40=42:70=34' })
+$pl = Get-TargetRecalPlan @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'std' } $wf $xc $true
+$sum = Get-TargetRecalSummaryText 'ALPHA' 'BETA' 'std'
+Chk 'C52c' (-not $pl.Used -and (Near ([double]$pl.O[0]) 0) -and [string]$pl.Text -ceq '' -and $sum -ceq "Recalage de la courbe croisée ALPHA → BETA (Standard 2 us) : relectures d'avant le 20/12/2026 non comptées, aucune relecture depuis.") "ecriture suivante : aucun recalage ; resume : « $sum »"
+# Relecture apres la date d une ecriture deja relue avant (W3) : son estimation repart de cette relecture seule
+$m3 = New-FkMem -id 'W3' -at '2026-12-10 09:00:00'
+$ev3 = Get-TargetRecalReadback $m3 (New-FkRead @{ 0 = 1.0; 1 = 1.0 } $GB) 0 $now 'BETA' 'BETA'
+$up = Get-TargetRecalUpdate 'ALPHA' 'BETA' $m3 $ev3 $now.AddMinutes(5)   # tableau protege par la virgule : pas de @()
+$u0 = @($up | Where-Object { [int]$_.Head -eq 0 })[0]
+$hit = @($u0.New.Items | Where-Object { [string]$_.WriteId -ceq 'W3' })[0]
+$c52d = ($hit -and [int]$hit.NR -eq 1 -and (Near ([double]$hit.Est) ([double]$ev3.Heads['0'].Est) 0.01) -and @($u0.New.Items).Count -eq 3 -and (Near ([double]$u0.New.Ns) (Get-TargetRecalNs @($hit))))
+Chk 'C52d' $c52d "relecture de W3 apres la date : estimation $($hit.Est) (cette relecture seule, NR $($hit.NR)), recalage $($u0.New.Ns) ns sur elle seule ; historique de 3 ecritures"
+$script:TargetRecal["ALPHA>BETA|std_h0"] = $u0.New
+$sum2 = Get-TargetRecalSummaryText 'ALPHA' 'BETA' 'std'
+Chk 'C52e' ($sum2.Contains('1 relecture(s)') -and $sum2.Contains("Relectures d'avant le 20/12/2026 non comptées.")) "resume apres une relecture : « $sum2 »"
+$rs = Export-TargetRecalSince
+$jr = $rs | ConvertTo-Json -Depth 4
+$script:TargetRecalSince = @{}
+$ri = Import-TargetRecalSince ($jr | ConvertFrom-Json)
+$rb2 = Import-TargetRecalSince ('{"ALPHA>BETA":"2026-12-20 09:30:00","pas une cle":"2026-12-20 09:30:00","ALPHA>GAMMA":"illisible"}' | ConvertFrom-Json)
+$script:Lang = 'en'; $le = (T "Recalage de la courbe croisée {0} → {1} : relectures d'avant le {2} non comptées."); $ce = (T "Après une réparation ou un réglage du lecteur {0}, oubliez les relectures passées : le recalage repartira des prochaines relectures, et l'historique reste gardé."); $ae = (T 'Oublier les relectures passées'); $script:Lang = 'fr'
+Chk 'C52f' ([int]$ri.N -eq 1 -and [int]$rb2.N -eq 1 -and [int]$rb2.Bad -eq 2 -and [string]$script:TargetRecalSince['ALPHA>BETA'] -ceq '2026-12-20 09:30:00' -and $le -ceq 'Cross-curve recalibration {0} → {1}: read-backs before {2} not counted.' -and $ae -ceq 'Forget past read-backs' -and $ce.StartsWith('After a repair or an adjustment of drive {0}')) "configuration : aller-retour, 2 entrees illisibles ignorees ; textes anglais"
+
+# =====================================================================================================================
+'--- C57 : recalage par marque de disquettes'
+Reset-Fk
+$itb = @((New-FkItem 'W1' -6.0 '2026-12-01 10:00:00' 'KAO'), (New-FkItem 'W2' -2.0 '2026-12-05 10:00:00' 'SONY'), (New-FkItem 'W3' -5.0 '2026-12-10 10:00:00' ' kao '))
+$sk = Select-TargetRecalItems $itb '' 'KAO'
+$ss = Select-TargetRecalItems $itb '' 'SONY'
+Chk 'C57a' (@($sk.Items).Count -eq 2 -and [string]$sk.Brand -ceq 'KAO' -and @($ss.Items).Count -eq 3 -and [string]$ss.Brand -ceq '' -and @((Select-TargetRecalItems $itb '' '').Items).Count -eq 3) 'deux relectures KAO (casse et espaces ignores) : elles seules ; une seule SONY : toutes'
+foreach ($h in 0, 1) { $script:TargetRecal["ALPHA>BETA|std_h$h"] = @{ Ns = (Get-TargetRecalNs $itb); N = 3; Items = $itb; XDate = $XD; XKey = "std_h$h"; Calc = $script:CalibCalc; At = '2026-12-10 10:00:00' } }
+$pk = Get-TargetRecalPlan @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'std' } @{ Apply = $true; Src = @{ 0 = 'mesure'; 1 = 'mesure' }; Brand = 'KAO' } $xc $true
+$ps = Get-TargetRecalPlan @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'std' } @{ Apply = $true; Src = @{ 0 = 'mesure'; 1 = 'mesure' }; Brand = 'SONY' } $xc $true
+$p0 = Get-TargetRecalPlan @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'std' } @{ Apply = $true; Src = @{ 0 = 'mesure'; 1 = 'mesure' } } $xc $true
+$c57b = ((Near ([double]$pk.O[0]) (Get-TargetRecalNs @($itb[0], $itb[2]))) -and [string]$pk.BrandText -ceq 'Recalage calculé sur 2 relecture(s) de disquettes KAO.' -and [int]$pk.Reads -eq 2 -and
+         (Near ([double]$ps.O[0]) (Get-TargetRecalNs $itb)) -and [string]$ps.BrandText -ceq '' -and (Near ([double]$p0.O[0]) ([double]$script:TargetRecal['ALPHA>BETA|std_h0'].Ns)) -and [string]$p0.BrandText -ceq '')
+$script:Lang = 'en'; $bt = (T 'Recalage calculé sur {0} relecture(s) de disquettes {1}.'); $script:Lang = 'fr'
+Chk 'C57b' ($c57b -and $bt -ceq 'Recalibration computed on {0} read-back(s) of {1} disks.') "KAO : $($pk.O[0]) ns (« $($pk.BrandText) ») ; SONY : $($ps.O[0]) ns, toutes ; sans marque : $($p0.O[0]) ns, valeur du magasin"
+$mb = New-FkMem -id 'W4' -at '2026-12-11 09:00:00'; $mb.Brand = 'KAO'
+$evb = Get-TargetRecalReadback $mb (New-FkRead @{ 0 = 1.0; 1 = 1.0 } $GB) 0 $now 'BETA' 'BETA'
+$ub = Get-TargetRecalUpdate 'ALPHA' 'BETA' $mb $evb $now
+$nb = @(@($ub | Where-Object { [int]$_.Head -eq 0 })[0].New.Items | Where-Object { [string]$_.WriteId -ceq 'W4' })[0]
+$script:TargetRecal['ALPHA>BETA|std_h0'] = @($ub | Where-Object { [int]$_.Head -eq 0 })[0].New
+$jt = (Export-TargetRecal) | ConvertTo-Json -Depth 8
+$it2 = Import-TargetRecal ($jt | ConvertFrom-Json)
+$rbr = @($script:TargetRecal['ALPHA>BETA|std_h0'].Items | ForEach-Object { [string]$_.Brand }) -join ','
+Chk 'C57c' ($nb -and [string]$nb.Brand -ceq 'KAO' -and $rbr -ceq 'KAO,SONY, kao ,KAO' -and [int]$it2.Bad -eq 0) "marque de l ecriture relue gardee ($($nb.Brand)) ; configuration : $rbr"
+
+# =====================================================================================================================
+'--- C53 : decalage corrigible'
+Reset-Fk
+$rd = New-FkRead @{ 0 = 6.0; 1 = -4.0 } $GB
+$rd['12.0'].Ooc = 0.7; $rd['13.0'].Weak = $true
+$of = Get-ReadOffset $rd 'BETA'
+$evo = Get-TargetRecalReadback (New-FkMem) $rd 0 $AT 'BETA' 'BETA'
+$tx = Get-ReadOffsetText $of
+$sg = '+0.0;-0.0;0.0'
+$exp = "Décalage corrigible : tête 0 $((6.0).ToString($sg, [System.Globalization.CultureInfo]::CurrentCulture)) ns, tête 1 $((-4.0).ToString($sg, [System.Globalization.CultureInfo]::CurrentCulture)) ns (signe + : précompensation trop forte)."
+Chk 'C53a' ([string]$of.Fam -ceq 'std' -and (Near ([double]$of.H[0].Med) 6.0) -and (Near ([double]$of.H[1].Med) -4.0) -and [int]$of.H[0].N -eq 78 -and (Near ([double]$of.H[0].Med) ([double]$evo.Heads['0'].Med)) -and (Near ([double]$of.H[1].Med) ([double]$evo.Heads['1'].Med)) -and $tx -ceq $exp) "decalage +6 / -4 (mediane de l estimation d une relecture : $($evo.Heads['0'].Med) / $($evo.Heads['1'].Med)) ; « $tx »"
+$sk3 = @{}; for ($c = 0; $c -lt 40; $c++) { $sk3["$c.0"] = $true }
+$ad2 = @{}; for ($c = 0; $c -le 40; $c++) { $ad2[$c] = 30.0 }
+$rd2 = New-FkRead @{ 0 = 6.0; 1 = -4.0 } $GB 80 @(0, 1) @{ 0 = $ad2 }
+$of2 = Get-ReadOffset $rd2 'BETA' $sk3
+$of2n = Get-ReadOffset $rd2 'BETA'
+$of1 = Get-ReadOffset (New-FkRead @{ 0 = 6.0; 1 = -4.0 } $GB 80 @(0)) 'BETA'
+# C53c (C5.8 n 59) : gain de lecture par tete, ligne « Gain de lecture » de l export ; attendu ecrit d apres la regle
+$gE0 = 2 * [math]::Max([double]$script:ContentAsymSRelMin, [math]::Min([double]$script:ContentAsymSRelMax, 0.70))
+$gE1 = 2 * [math]::Max([double]$script:ContentAsymSRelMin, [math]::Min([double]$script:ContentAsymSRelMax, 0.80))
+$cc = [System.Globalization.CultureInfo]::CurrentCulture
+$gt = Get-ReadGainText $of
+$gtA = Get-ReadGainText (Get-ReadOffset $rd 'ALPHA')
+$script:Lang = 'en'; $gtE = Get-ReadGainText $of; $script:Lang = 'fr'
+$gtX = Get-ReadGainText @{ Fam = ''; H = @{} }
+$expG = "tête 0 : $($gE0.ToString('0.00', $cc)) (d'après la mesure sur l'image) ; tête 1 : $($gE1.ToString('0.00', $cc)) (d'après la mesure sur l'image)"
+$expA = "tête 0 : $(([double]$script:AsymExpGainFallback).ToString('0.00', $cc)) (valeur par défaut) ; tête 1 : $(([double]$script:AsymExpGainFallback).ToString('0.00', $cc)) (valeur par défaut)"
+$expE = "head 0: $($gE0.ToString('0.00', [System.Globalization.CultureInfo]::InvariantCulture)) (from the measurement on the image); head 1: $($gE1.ToString('0.00', [System.Globalization.CultureInfo]::InvariantCulture)) (from the measurement on the image)"
+Chk 'C53c' ($gt -ceq $expG -and $gtA -ceq $expA -and $gtE -ceq $expE -and $gtX -ceq '') "lecteur cible mesure : « $gt » ; lecteur sans mesure sur l image : « $gtA » ; anglais : « $gtE » ; sans famille : vide"
+$t1 = Get-ReadOffsetText $of1
+$script:Lang = 'en'; $t1e = Get-ReadOffsetText $of1; $tee = Get-ReadOffsetText $of; $script:Lang = 'fr'
+Chk 'C53b' ([int]$of2.H[0].N -eq 40 -and (Near ([double]$of2.H[0].Med) 6.0) -and -not (Near ([double]$of2n.H[0].Med) 6.0) -and [int]$of1.H[1].N -eq 0 -and $t1.EndsWith('ns, tête 1 non mesuré (signe + : précompensation trop forte).') -and $t1e.EndsWith('ns, head 1 not measured (+ sign: precompensation too strong).') -and $tee -ceq 'Correctable offset: head 0 +6.0 ns, head 1 -4.0 ns (+ sign: precompensation too strong).' -and (Get-ReadOffsetText (Get-ReadOffset @{} 'BETA')) -ceq '') "pistes ecartees hors du calcul ($($of2.H[0].N) pistes) ; tete 1 non lue : « $t1 » ; anglais : « $tee »"
+
+# =====================================================================================================================
+'--- C54 : memoires par couple, disquette reconnue (D8-l)'
+Reset-Fk
+function Write-FkScp([string]$path, $tracks, [int]$revs) {
+    # SCP minimal (comme logic-qualite-serie) : en-tete de 16 octets, table de 168 decalages, par piste « TRK », numero, puis
+    # par tour duree (tics de 25 ns), nombre d intervalles et decalage des donnees ; mots de 16 bits, poids fort d abord
+    $ms = New-Object System.IO.MemoryStream
+    $bw = New-Object System.IO.BinaryWriter($ms)
+    $hd = New-Object 'byte[]' (16 + 4 * 168); $hd[0] = 83; $hd[1] = 67; $hd[2] = 80; $hd[5] = [byte]$revs; $hd[8] = 1
+    $bw.Write($hd)
+    $offs = @{}
+    foreach ($tn in @($tracks.Keys | Sort-Object)) {
+        $offs[[int]$tn] = [int]$ms.Position
+        $list = $tracks[$tn]
+        $bw.Write([byte[]]@(84, 82, 75, [byte]$tn))
+        [int]$doff = 4 + 12 * $revs
+        for ($r = 0; $r -lt $revs; $r++) {
+            $f = [int[]]$list[$r]; $t = [long]0; foreach ($v in $f) { $t += $v }
+            $bw.Write([uint32]($t / 25)); $bw.Write([uint32]$f.Length); $bw.Write([uint32]$doff)
+            $doff += 2 * $f.Length
+        }
+        for ($r = 0; $r -lt $revs; $r++) {
+            $f = [int[]]$list[$r]; $b = New-Object 'byte[]' (2 * $f.Length)
+            for ($i = 0; $i -lt $f.Length; $i++) { $v = [int]($f[$i] / 25); $b[2 * $i] = [byte]($v -shr 8); $b[2 * $i + 1] = [byte]($v -band 255) }
+            $bw.Write($b)
+        }
+    }
+    $bw.Flush(); $d = $ms.ToArray(); $bw.Dispose()
+    foreach ($slot in @($offs.Keys)) { [array]::Copy([BitConverter]::GetBytes([uint32]$offs[$slot]), 0, $d, 16 + 4 * $slot, 4) }
+    [System.IO.File]::WriteAllBytes($path, $d)
+}
+function New-FkRev([long]$seed, [int]$cell = 2000) {
+    $nb = 500; $nd = 20000; $n = 2 * $nb + $nd
+    $f = [int[]]::new($n)
+    for ($i = 0; $i -lt $nb; $i++) { $f[$i] = 2 * $cell; $f[$n - 1 - $i] = 2 * $cell }
+    [long]$x = $seed
+    for ($i = 0; $i -lt $nd; $i++) { $x = ($x * 48271) % 2147483647; $f[$nb + $i] = $cell * (2 + [int]($x % 3)) }
+    return , $f
+}
+function New-FkDisk([string]$name, [long]$disk, [int]$nTracks) {
+    $t = @{}
+    for ($tn = 0; $tn -lt $nTracks; $tn++) { $r = New-FkRev ($disk * 1000 + 7 * $tn + 1); $t[$tn] = @($r, $r, $r) }
+    $p = Join-Path $here $name; Write-FkScp $p $t 3; return $p
+}
+function Get-FkMetrics($tracks) { $m = @{}; foreach ($tn in @($tracks.Keys)) { $m["$([math]::Floor($tn / 2)).$($tn % 2)"] = Get-TrackMetrics $tracks[$tn] }; return $m }
+$pA = New-FkDisk 'disque-a.scp' 11 4; $pB = New-FkDisk 'disque-b.scp' 23 4
+$tA = Read-ScpFile $pA -IdxJoin; $mA = Get-FkMetrics $tA
+$tB = Read-ScpFile $pB -IdxJoin; $mB = Get-FkMetrics $tB
+# Update-TargetWriteFp : premier controle, puis passe qui relit la piste de l empreinte (autre flux : empreinte reprise)
+$script:TargetWritePending = New-FkMem -id 'WA'
+Update-TargetWriteFp @{ Round = 0; State = $mA; IpfProt = $null } @(@{ Path = $pA; Tracks = $tA })
+$fpA = [string[]]@($script:TargetWritePending.Fp)
+$c54a = ($fpA.Count -eq 8 -and [int]$script:TargetWritePending.FpTn -eq 0 -and [double]$script:TargetWritePending.FpCell -gt 1900)
+Update-TargetWriteFp @{ Round = 1; State = $mA; IpfProt = $null } @(@{ Path = $pB; Tracks = @{ 1 = $tB[1] } })
+$same1 = ((@($script:TargetWritePending.Fp) -join ',') -ceq ($fpA -join ','))
+Update-TargetWriteFp @{ Round = 1; State = $mA; IpfProt = $null } @(@{ Path = $pB; Tracks = $tB })
+$fpB = [string[]]@($script:TargetWritePending.Fp)
+$script:TargetWritePending = New-FkMem -id 'WP'
+Update-TargetWriteFp @{ Round = 0; State = $mA; IpfProt = @{ '0.0' = $true } } @(@{ Path = $pA; Tracks = $tA })
+$c54a = ($c54a -and $same1 -and $fpB.Count -eq 8 -and ($fpB -join ',') -cne ($fpA -join ',') -and [int]$script:TargetWritePending.FpTn -eq 1)
+Chk 'C54a' $c54a "empreinte du premier controle (piste 0, $($fpA.Count) blocs) ; passe sans cette piste : inchangee ; passe qui la relit : reprise ; piste protegee d un IPF ecartee (piste $($script:TargetWritePending.FpTn))"
+$memA = New-FkMem -id 'WA' -at '2026-12-01 10:00:00'; $memA.Fp = $fpA; $memA.FpTn = 0; $memA.FpCell = 2000.0; $memA.Image = 'disque-a.adf'
+$memB = New-FkMem -id 'WB' -at '2026-12-02 10:00:00'; $memB.Fp = $fpB; $memB.FpTn = 0; $memB.FpCell = 2000.0; $memB.Image = 'disque-b.adf'
+$memB.Fp = [string[]]@((Get-AlignDiskId $tB $pB '' $mB).Fp)
+$memC = New-FkMem -id 'WC' -at '2026-12-03 10:00:00'
+function New-FkFpMem([string]$id, [string]$at, [string]$tag) { $m = New-FkMem -id $id -at $at; $m.Fp = [string[]]@(1..8 | ForEach-Object { "$tag$_" }); $m.FpTn = 0; $m.FpCell = 2000.0; return $m }
+$memD = New-FkFpMem 'WD' '2026-11-28 10:00:00' 'd'; $memE = New-FkFpMem 'WE' '2026-11-27 10:00:00' 'e'; $memF = New-FkFpMem 'WF' '2026-11-26 10:00:00' 'f'
+$memA2 = New-FkMem -id 'WA2' -at '2026-11-29 10:00:00'; $memA2.Fp = $fpA; $memA2.FpTn = 0; $memA2.FpCell = 2000.0
+$prev = $memB.Clone(); $prev.Older = @($memA2, $memC, $memD, $memE, $memF)
+$old = Get-TargetWriteOlder $memA $prev
+$ids = @($old | ForEach-Object { [string]$_.Id }) -join ','
+$sixth = $memA.Clone(); $sixth.Fp = [string[]]@($fpA[0], $fpA[1], $fpA[2], $fpA[3], $fpA[4], $fpA[5], 'x', 'y')
+Chk 'C54b' ($ids -ceq 'WB,WD,WE' -and -not ($old | Where-Object { $_.ContainsKey('Older') }) -and (Test-TargetWriteFpSame $memA $memA2) -and (Test-TargetWriteFpSame $sixth $memA) -and -not (Test-TargetWriteFpSame $memA $memB) -and -not (Test-TargetWriteFpSame $memA $memC)) "memoires gardees avec la nouvelle : $ids (meme disquette WA2 et sans empreinte WC retirees, plafond de $($script:TargetWriteMemMax) en tout) ; 6 blocs sur 8 : meme disquette"
+# Get-TargetWriteMemoryFor : la plus recente (B) puis A plus ancienne
+$script:LastTargetWrites = @{ 'ALPHA>BETA' = $memB }; $memB.Older = @($memA)
+$wA = Get-TargetWriteMemoryFor 'BETA' $pA $mA
+$wB = Get-TargetWriteMemoryFor 'BETA' $pB $mB
+$memB.Older = @()
+$wO = Get-TargetWriteMemoryFor 'BETA' $pA $mA
+$w0 = Get-TargetWriteMemoryFor 'BETA'
+$script:LastTargetWrites = @{ 'ALPHA>BETA' = $memC }
+$wU = Get-TargetWriteMemoryFor 'BETA' $pA $mA
+$c54c = ([string]$wA.Mem.Id -ceq 'WA' -and [string]$wA.Disk -ceq 'same' -and -not $wA.Latest -and [string]$wB.Mem.Id -ceq 'WB' -and [string]$wB.Disk -ceq 'same' -and $wB.Latest -and
+         [string]$wO.Mem.Id -ceq 'WB' -and [string]$wO.Disk -ceq 'other' -and [string]$w0.Mem.Id -ceq 'WB' -and [string]$w0.Disk -ceq '' -and [string]$wU.Mem.Id -ceq 'WC' -and [string]$wU.Disk -ceq '')
+Chk 'C54c' $c54c "mesure de A : memoire plus ancienne WA reconnue ; de B : WB ; A sans memoire de A : WB « autre disquette » ; sans fichier : WB comme avant ; memoire sans empreinte : comme avant"
+$memB.Prot = [string[]]@('0.1'); $script:LastTargetWrites = @{ 'ALPHA>BETA' = $memB }
+$script:Log.Clear(); $script:ConfirmN = 0
+$oo = Invoke-TargetRecalOffer @{ Kind = 'measure'; Health = 0; At = $AT; Ctx = @{ Drive = 'BETA' } } $mA $pA
+$lo = [string]@($script:Log)[-1]
+$po = Get-TargetWriteProt 'BETA' $mA $pA
+$memB.Older = @($memA); $script:Log.Clear()
+[void](Invoke-TargetRecalOffer @{ Kind = 'measure'; Health = 0; At = $AT; Ctx = @{ Drive = 'BETA' } } $mA $pA)
+$ls = [string]@($script:Log)[0]
+$script:Lang = 'en'; $lE = (T 'Mesure par le lecteur {0} : disquette différente de la dernière écriture gardée en mémoire ({1}) ; ni pistes protégées ni recalage repris de cette écriture.'); $script:Lang = 'fr'
+Chk 'C54d' ($oo -ceq 'other' -and $script:ConfirmN -eq 0 -and $lo -ceq 'Mesure par le lecteur BETA : disquette différente de la dernière écriture gardée en mémoire (écriture du 22/11/2026 10:00, image « disque-b.adf ») ; ni pistes protégées ni recalage repris de cette écriture.' -and $null -eq $po -and
+          $ls -ceq "Relecture rapprochée de l'écriture du 22/11/2026 10:00 pour le lecteur BETA (disquette reconnue)." -and $lE -ceq 'Measurement by drive {0}: disk differs from the last write kept in memory ({1}); neither protected tracks nor recalibration taken from that write.') "autre disquette : rien propose, « $lo » ; pistes protegees non reprises ; reconnue : « $ls »"
+# Configuration : memoires plus anciennes, empreinte, marque ; champs de la 12.14 inchanges, nouveaux en plus seulement
+$memB.Brand = 'KAO'; $memB.Older = @($memA, $memD)
+$script:LastTargetWrites = @{ 'ALPHA>BETA' = $memB; 'ALPHA>GAMMA' = (New-FkMem -id 'WG') }
+$ex = Export-LastTargetWrites
+$jx = $ex | ConvertTo-Json -Depth 10
+$keys1214 = 'id,date,at,image,prot,mix,fam,slow,tracks,heads,verdict,calc,rule,h'
+$hk1214 = 'phys,w,o,oRecal,xDate,xKey,k,kSrc,kMeasured,kLearn,zones'
+$kG = (@($ex['ALPHA>GAMMA'].Keys) -join ','); $kB = @($ex['ALPHA>BETA'].Keys)
+$hG = (@($ex['ALPHA>GAMMA'].h['0'].Keys) -join ',')
+$extra = @($kB | Where-Object { (',' + $keys1214 + ',') -notlike "*,$_,*" }) -join ','
+$ix = Import-LastTargetWrites ($jx | ConvertFrom-Json)
+$rB = $script:LastTargetWrites['ALPHA>BETA']
+$c54e = ($kG -ceq $keys1214 -and $hG -ceq $hk1214 -and (@($kB)[0..13] -join ',') -ceq $keys1214 -and $extra -ceq 'brand,fp,fpTn,fpCell,older' -and [int]$ix.N -eq 2 -and [int]$ix.Bad -eq 0 -and
+         @($rB.Older).Count -eq 2 -and [string]$rB.Older[0].Id -ceq 'WA' -and (@($rB.Older[0].Fp) -join ',') -ceq ($fpA -join ',') -and [string]$rB.Brand -ceq 'KAO' -and (@($rB.Fp) -join ',') -ceq (@($memB.Fp) -join ',') -and [int]$rB.FpTn -eq 0 -and @($script:LastTargetWrites['ALPHA>GAMMA'].Older).Count -eq 0 -and $null -eq $script:LastTargetWrites['ALPHA>GAMMA'].Fp)
+Chk 'C54e' $c54e "memoire sans champ nouveau : cles de la 12.14 seules ($kG) ; avec : memes cles d abord, puis $extra ; relue : $(@($rB.Older).Count) memoires plus anciennes, empreinte, marque"
+$bad1 = Import-LastTargetWrites ('{"ALPHA>BETA":{"id":"W1","at":"2026-12-01 10:00:00","fam":"std","h":{"0":{"phys":0,"w":"0=40"}},"fp":["a","b"],"fpTn":0,"fpCell":2000,"older":[{"id":"","at":"x"},"texte"]}}' | ConvertFrom-Json)
+Chk 'C54f' ([int]$bad1.N -eq 1 -and $null -eq $script:LastTargetWrites['ALPHA>BETA'].Fp -and @($script:LastTargetWrites['ALPHA>BETA'].Older).Count -eq 0) 'empreinte de moins de 6 blocs ignoree, memoires plus anciennes illisibles ignorees sans perdre la memoire'
+
+# =====================================================================================================================
+# =====================================================================================================================
+'--- C54g : configuration de la rc2 ecrite par les vraies fonctions d export'
+# Etat fabrique complet : memoire avec memoires plus anciennes, empreinte, marque, correction des zones ; relectures avec
+# marque (C57) ; date « relectures oubliees ». Fichier relu hors depot par les fonctions de la 12.14 (lecture seule
+# d une 12.14 qui retrouve la configuration de la rc2)
+$memB.H['0'].Zones = [int[]]@(20, 21, 22); $memB.H['0'].ZoneDz = @{ 20 = -6.0; 21 = -6.0; 22 = -3.0 }
+$script:LastTargetWrites = @{ 'ALPHA>BETA' = $memB; 'ALPHA>GAMMA' = (New-FkMem -id 'WG') }
+$script:TargetRecal = @{}; $null = Import-TargetRecal ($jt | ConvertFrom-Json)
+$script:TargetRecalSince = @{}; $null = Set-TargetRecalSince 'ALPHA' 'BETA' ([datetime]'2026-12-20 09:30:00')
+$cfgW = [ordered]@{ targetRecal2 = (Export-TargetRecal); lastTargetWrite2 = (Export-LastTargetWrites); targetRecalSince = (Export-TargetRecalSince) }
+$jw = [ordered]@{ write = $cfgW } | ConvertTo-Json -Depth 8
+$fw = Join-Path $here 'config-rc2-export.json'
+[System.IO.File]::WriteAllText($fw, $jw, $utf8b)
+$ow = [System.IO.File]::ReadAllText($fw) | ConvertFrom-Json
+$script:TargetRecal = @{}; $script:LastTargetWrites = @{}; $script:TargetRecalSince = @{}
+$iS = Import-TargetRecalSince $ow.write.targetRecalSince; $iR = Import-TargetRecal $ow.write.targetRecal2; $iW = Import-LastTargetWrites $ow.write.lastTargetWrite2
+$rW = $script:LastTargetWrites['ALPHA>BETA']
+Chk 'C54g' ([int]$iS.N -eq 1 -and [int]$iS.Bad -eq 0 -and [int]$iR.N -ge 1 -and [int]$iR.Bad -eq 0 -and [int]$iW.N -eq 2 -and [int]$iW.Bad -eq 0 -and @($rW.Older).Count -eq 2 -and [string]$rW.Brand -ceq 'KAO' -and $rW.H['0'].ZoneDz.Count -eq 3 -and $jw.Contains('"targetRecalSince"') -and $jw.Contains('"zoneDz"') -and $jw.Contains('"older"')) "fichier $([System.IO.Path]::GetFileName($fw)) ($($jw.Length) caracteres) relu par la rc2 : depuis $($iS.N), recalages $($iR.N), memoires $($iW.N), illisibles $([int]$iS.Bad + [int]$iR.Bad + [int]$iW.Bad)"
+
+# =====================================================================================================================
+'--- C56 : pistes ecartees aux deux echelles'
+$a276 = Get-Ast (Join-Path $mods '276-fn-contenu-mesure.ps1')
+$ftc = @($a276.FindAll({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -eq 'Test-ContentMeasurable' }, $false))[0].Extent.Text
+Chk 'C56' ($ftc.Contains('$tlx = Get-TrackLenMeasureSkip $img $fam $xcv @(Get-TargetCurves (Get-TrackLenOther $fam) $true)') -and $ftc.Contains('$xcv = if ($tgtM) { @(Get-TargetCurves $fam $true) } else { @() }') -and @([regex]::Matches($ftc, '= Get-TrackLenMeasureSkip ')).Count -eq 2) 'Test-ContentMeasurable : echelle propre puis, avec un lecteur cible, echelle croisee ajoutee (union)'
+# Comportement : les deux blocs « try » de la fonction qui appellent Get-TrackLenMeasureSkip, extraits tels quels par l arbre
+# syntaxique, executes dans une fonction d essai avec les variables de Test-ContentMeasurable ; echelles bouchonnees :
+# propre -> 5.0 ; croisee -> 5.0, 6.0, 7.1 et 9.0 (cylindre 9 hors des blocs mesures)
+$fA = @($a276.FindAll({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -eq 'Test-ContentMeasurable' }, $false))[0]
+$tries = @($fA.Body.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.TryStatementAst] -and $_.Extent.Text.Contains('Get-TrackLenMeasureSkip') })
+$genC = Join-Path $here 'gen-c56.ps1'
+[System.IO.File]::WriteAllText($genC, ("function Invoke-C56Block(`$img, `$fam, `$cvs, `$pre, `$bl) {`r`n" + (@($tries | ForEach-Object { $_.Extent.Text }) -join "`r`n") + "`r`n    return `$pre`r`n}`r`n"), $utf8b)
+. $genC
+Remove-Item -LiteralPath $genC -Force
+$script:C56X = $true; $script:C56Throw = $false
+function Get-FamilyCurves([string]$family, [bool]$preferHeads) { return , @(@{ Tag = 'propre' }) }
+function Get-TargetCurves([string]$fam, [bool]$slow, [string]$src = '', [string]$tgt = '') { if ($script:C56X) { return , @(@{ Tag = 'croisee' }) }; return , @() }
+function Get-TrackLenOther([string]$fam) { return 'long' }
+function Get-TrackLenMeasureSkip([string]$img, [string]$fam, $curvesF, $curvesG) {
+    $s = @{}
+    if ([string]@($curvesF)[0].Tag -ceq 'propre') { $s['5.0'] = 1 }
+    else { if ($script:C56Throw) { throw 'echelle croisee en echec (essai)' }; foreach ($k in '5.0', '6.0', '7.1', '9.0') { $s[$k] = 1 } }
+    return $s
+}
+function Invoke-C56([string]$tgt) {
+    $script:FkTgt = $tgt
+    $p = Invoke-C56Block 'image.adf' 'std' @(Get-FamilyCurves 'std' $true) @{ '6.0' = 'protegee' } @{ Cyls = @(5, 6, 7) }
+    return (@($p.Keys | Sort-Object | ForEach-Object { "$_=$($p[$_])" }) -join ',')
+}
+$p1 = Invoke-C56 'BETA'
+$p2 = Invoke-C56 ''
+$script:C56X = $false; $p3 = Invoke-C56 'BETA'; $script:C56X = $true
+$script:C56Throw = $true; $p4 = Invoke-C56 'BETA'; $script:C56Throw = $false
+$script:FkTgt = 'BETA'
+Chk 'C56b' ($tries.Count -eq 2 -and $p1 -ceq '5.0=longueur,6.0=protegee,7.1=longueur' -and $p2 -ceq '5.0=longueur,6.0=protegee' -and $p3 -ceq $p2 -and $p4 -ceq $p2) "lecteur cible : $p1 (union, 9.0 hors des blocs) ; sans lecteur cible : $p2 ; sans courbe croisee : $p3 ; echelle croisee en echec : $p4"
+
+"=== bilan logic-recalage-rc2 : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$(if ($script:Fail) { " ; NON CONFORMES : $($script:FailIds -join ', ')" }) ; $([int]$sw.Elapsed.TotalSeconds) s"
+if ($script:Fail -gt 0) { exit 1 }
+exit 0

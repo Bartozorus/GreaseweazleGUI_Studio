@@ -97,10 +97,23 @@ function Test-ContentMeasurable([string]$img, [string]$fmt) {
     # l autre famille du meme lecteur), avec lesquelles les passes sont ecrites ; une ecriture pour un lecteur cible
     # prend celle des courbes croisees (Get-TrackLenWrite). Quelques pistes proches du seuil peuvent donc etre ecartees
     # ici sans etre adaptees a cette ecriture : seules les pistes mesurees en changent, rien de ce qui est ecrit sur la
-    # disquette cible. Laisse ainsi a dessein (prendre l echelle croisee ferait dependre la mesure du lecteur cible)
+    # disquette cible.
+    # 12.15 rc2 (C5.6) : avec un lecteur cible choisi (Get-TargetDrive), pistes ecartees a l une OU a l autre echelle :
+    # union de l echelle des courbes propres ci-dessus et de celle des courbes croisees « source>cible » de la famille et
+    # de l autre famille (Get-TargetCurves, 140), avec lesquelles l ecriture pour le lecteur cible les adapte ; aucune piste
+    # adaptee a cette ecriture ne reste dans la mesure. Sans lecteur cible ou sans courbe croisee : echelle propre seule,
+    # comme en 12.14. Une erreur sur l echelle croisee laisse celle des courbes propres
     try {
         $tls = Get-TrackLenMeasureSkip $img $fam $cvs (Get-FamilyCurves (Get-TrackLenOther $fam) $true)
         foreach ($k in @($tls.Keys)) { $kc = [int](([string]$k -split '\.')[0]); if (-not $pre.ContainsKey([string]$k) -and @($bl.Cyls) -contains $kc) { $pre[[string]$k] = 'longueur' } }
+    } catch { }
+    try {
+        $tgtM = [string](Get-TargetDrive)
+        $xcv = if ($tgtM) { @(Get-TargetCurves $fam $true) } else { @() }
+        if ($xcv.Count -gt 0) {
+            $tlx = Get-TrackLenMeasureSkip $img $fam $xcv @(Get-TargetCurves (Get-TrackLenOther $fam) $true)
+            foreach ($k in @($tlx.Keys)) { $kc = [int](([string]$k -split '\.')[0]); if (-not $pre.ContainsKey([string]$k) -and @($bl.Cyls) -contains $kc) { $pre[[string]$k] = 'longueur' } }
+        }
     } catch { }
     $plan = Get-ContentPlan ([int[]]@(Get-RecValues $c0)) ([int[]]@(Get-RecValues $c1)) $nc $lv $hard $pre
     if (-not $plan.Ok -or [int]$plan.NCylHead[0] -lt [int]$script:ContentMinCyl -or [int]$plan.NCylHead[1] -lt [int]$script:ContentMinCyl) {

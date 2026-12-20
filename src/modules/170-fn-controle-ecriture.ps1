@@ -121,6 +121,47 @@ function Set-CopyUnstable($rep, [string]$k, $m) {
     if ($m.Level -lt 1) { $m.Level = 1 }
 }
 
+function Set-RepZoneVerdicts($rep, $expected, $tracks) {
+    # 12.15 rc2 (B1) : restauration en copie de flux, pistes a zones de cellule decalee de l original (Rep.ZoneRef, pose
+    # par Set-RestoreRepRules, 300 ; rien pour une autre ecriture) : zones de la piste relue (Get-ScpCellZones, 190, flux du
+    # SCP du controle) comparees a celles de l original (Test-ScpZoneMatch, tolerance selon Rep.ZoneSame). Zones
+    # reproduites : niveau de la piste refait sur ses hors classe hors des zones et dans les zones a leur cellule locale
+    # (Get-ScpZoneTrackOoc), et son jitter de meme (Get-ScpZoneTrackJ) ; le reste (trous, stabilite, zone instable) juge
+    # comme avant : la regle de zone seule ne rend jamais une piste saine. Zones non reproduites : piste faible (a
+    # surveiller au moins), reecrite. Resultat par
+    # piste dans Rep.ZoneRes (verdict de la restauration, Finish-Restore, 300), une ligne de journal par piste
+    if (-not $rep.ZoneRef -or $rep.ZoneRef.Count -eq 0) { return }
+    if (-not $rep.ZoneRes) { $rep.ZoneRes = @{} }
+    foreach ($k in @($expected)) {
+        if (-not $rep.ZoneRef.ContainsKey($k)) { continue }
+        $m = $rep.State[$k]
+        if (-not $m -or $m.Bad -or $m.Missing) { $rep.ZoneRes[$k] = @{ Ok = $false; Why = @(); MaxDiff = 0.0; Same = [bool]$rep.ZoneSame }; continue }
+        $tn = Get-TrackKeyOrder $k
+        $cz = $null
+        try {
+            $fx = $null
+            foreach ($scp in @($rep.Scps)) { $q = Read-ScpTrackFlux $scp $tn; if ($q.Count -gt 0) { $fx = $q } }
+            if ($fx) { $cz = Get-ScpCellZones $fx @(foreach ($x in @($tracks[$tn])) { [double]$x.Cell }) }
+        } catch { $cz = $null }
+        $v = Test-ScpZoneMatch $rep.ZoneRef[$k] $cz ([bool]$rep.ZoneSame)
+        $rep.ZoneRes[$k] = $v
+        if ($v.Ok) {
+            $sj = $m.Stab; if ($m.ContainsKey('StabJ')) { $sj = $m.StabJ }
+            # Cloture de l etape 2 : jitter juge hors des zones et dans chaque zone a sa cellule locale (Get-ScpZoneTrackJ,
+            # 190), comme l original (Complete-RestoreRead, 300)
+            $m.CzOoc = Get-ScpZoneTrackOoc $m $cz; $m.CzJ = Get-ScpZoneTrackJ $m $cz
+            $m.Level = Get-HealthLevel $m.CzOoc $m.Dr $sj $m.CzJ
+            if ($m.CopyDefect -and $m.Level -lt 1) { $m.Level = 1 }
+            $dx = Format-UiNum ([double]$v.MaxDiff) '0.00'
+            if ($rep.ZoneSame) { Append-Log ((T "Contrôle après écriture : piste {0} : zones de vitesse décalée de l'original reproduites (écart de {1} point(s) au plus).") -f $k, $dx) }
+            else { Append-Log ((T "Contrôle après écriture : piste {0} : zones de vitesse décalée de l'original reproduites (écart de {1} point(s) au plus, mesurées par deux lecteurs différents).") -f $k, $dx) }
+        } else {
+            if ($m.Level -lt 1) { $m.Level = 1 }
+            Append-Log ((T "Contrôle après écriture : piste {0} : zones de vitesse décalée de l'original non reproduites : {1}.") -f $k, (@($v.Why) -join (T ' ; ')))
+        }
+    }
+}
+
 function Merge-RepRetries {
     # Retries et pistes ecrites de la derniere ecriture gw (remis a zero a chaque nouvelle ecriture) -> cumul du controle
     $rep = $script:Rep
@@ -334,10 +375,12 @@ function Invoke-WriteCheckAnalysis {
     $swChk = [System.Diagnostics.Stopwatch]::StartNew()   # 12.12 (vitesse) : duree au journal, case « Chrono » (Add-UiTiming, 110)
     $tracks = @{}
     $fake = Test-RepFakeIndex $rep
+    $fpReads = @()   # 12.15 rc2 (C5.4, D8-l) : fichiers lus, pour l empreinte de la disquette (Update-TargetWriteFp, 172)
     foreach ($scp in $rep.Scps) {
         if (-not (Test-Path -LiteralPath $scp)) { Append-Log (T 'Contrôle après écriture : fichier SCP absent, analyse impossible.'); Stop-WriteCheck; return }
         try { $t = Read-ScpFile $scp -NoIndexZone:$fake } catch { Append-Log ((T "Contrôle après écriture : {0}") -f "$($_.Exception.Message)"); Stop-WriteCheck; return }
         foreach ($tn in $t.Keys) { $tracks[[int]$tn] = $t[$tn] }
+        $fpReads += , @{ Path = [string]$scp; Tracks = $t }
     }
     # Pistes attendues : premier controle = image (ou TSPEC utilisateur relu, limite a l image) ; ensuite = pistes reecrites
     if ($rep.Round -eq 0) { $expected = @($rep.Scope.Keys) } else { $expected = @($rep.Weak) }
@@ -350,6 +393,10 @@ function Invoke-WriteCheckAnalysis {
         Set-CopyUnstable $rep $k $m
         $rep.State[$k] = $m
     }
+    Set-RepZoneVerdicts $rep $expected $tracks   # 12.15 rc2 (B1) : restauration, pistes a zones de l original
+    # 12.15 rc2 (C5.4, D8-l) : empreinte de la disquette ecrite pour un lecteur cible, prise sur cette relecture ; une erreur
+    # laisse la memoire sans empreinte (regle d avant), jamais le controle arrete
+    try { Update-TargetWriteFp $rep $fpReads } catch { }
     if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T 'analyse des pistes relues au contrôle') $swChk.Elapsed.TotalMilliseconds }
     # 12.12 : contenu compare au flux de reference. rc9 (etape 2) : une piste sure dont le contenu differe de l image
     # devient illisible (critique, Set-ContentVerdicts), avant le classement : elle est reecrite avec les pistes faibles,
@@ -376,17 +423,21 @@ function Invoke-WriteCheckAnalysis {
     # compte), sauf celles que le controle ne compte pas (Rep.Ignore : deja critiques, non reproductibles ou hors norme dans
     # la source, ligne a part)
     $zo = 0; $zt = 0; $zf = 0; $fb = @(); $so = 0; $sot = 0; $sov = @(); $soL = @()   # 12.15 rc2 (D8-f) : soL, pistes nommees au journal
+    $fbN = @(); $fbM = 0.0   # 12.15 rc2 (C4b) : pistes en repli dont la stabilite n est pas comptee (StabJ < Stab), plus grand ecart
     foreach ($k in $expected) {
         $ms = $rep.State[$k]; $z = [int]$ms.ZoneOoc
         if ([int]$ms.StructOoc -gt 0) { $so += [int]$ms.StructOoc; $sot++; $soL += $k }
-        if ([int]$ms.StructOver -gt 0 -and -not ($rep.Ignore -and $rep.Ignore.ContainsKey($k))) { $sov += $k }
+        if ([int]$ms.StructOver -gt 0 -and -not ($rep.Ignore -and $rep.Ignore.ContainsKey($k)) -and -not ($rep.ZoneRes -and $rep.ZoneRes.ContainsKey($k) -and $rep.ZoneRes[$k].Ok)) { $sov += $k }   # 12.15 rc2 (B1) : zones reproduites, comptees a part
         if ($z -gt 0) { $zo += $z; $zt++; if ([int]$ms.ZoneFarNs -gt $zf) { $zf = [int]$ms.ZoneFarNs } }
-        if ($ms.StabFallback) { $fb += $k }
+        if ($ms.StabFallback) {
+            if ($null -ne $ms.StabJ -and [double]$ms.StabJ -lt [double]$ms.Stab) { $fbN += $k; if ([double]$ms.Stab -gt $fbM) { $fbM = [double]$ms.Stab } } else { $fb += $k }
+        }
     }
     if ($zo -gt 0) { Append-Log ((T "Contrôle après écriture : {0} intervalle(s) hors classe du raccord d'écriture de gw, dans la zone de ± 1 ms autour de l'index (jusqu'à {2} ms), non compté(s), sur {1} piste(s) relue(s) en 3 tours.") -f "$zo", "$zt", (Format-UiNum ($zf / 1e6) '0.00')) }
     if ($so -gt 0) { Append-Log ((T "Contrôle après écriture : {0} intervalle(s) hors classe reproductibles d'un tour à l'autre à la même position, sur {1} piste(s) ({2}), non compté(s) : raccord d'écriture d'une longue piste ou protection.") -f "$so", "$sot", "$(Format-TrackList (Sort-TrackKeys @($soL)) 12)") }   # 12.10 (S13) ; 12.15 rc2 (D8-f) : pistes nommees
     if ($sov.Count -gt 0) { Append-Log ((T "Contrôle après écriture : {0} piste(s) avec plus de {1} intervalles hors classe reproductibles par tour, tous comptés comme erreurs (au-delà d'un raccord d'écriture ou d'une protection : défaut du support ou écriture à revoir) : {2}.") -f "$($sov.Count)", "$($script:ScpStructMax)", "$(Format-TrackList $sov)") }
     if ($fb.Count -gt 0) { Append-Log ((T "Contrôle après écriture : stabilité de {0} piste(s) jugée sur l'écart du nombre de flux entre les tours, faute de repère commun pour les aligner : {1}.") -f "$($fb.Count)", "$(Format-TrackList $fb)") }
+    if ($fbN.Count -gt 0) { Append-Log ((T "Contrôle après écriture : stabilité non comptée dans l'état de {0} piste(s) dont les tours ne peuvent pas être alignés (écart de {1} flux au plus entre les tours) : {2}.") -f "$($fbN.Count)", "$([int]$fbM)", "$(Format-TrackList $fbN)") }   # 12.15 rc2 (C4b)
     if ($fake -and $rep.Round -eq 0) { Append-Log (T "Contrôle après écriture : index simulé (--fake-index), la zone de l'index est comptée comme le reste de la piste.") }
     if ($rep.Ignore) {
         # Restauration d un flux ou image SCP : pistes deja critiques ou non reproductibles (zone instable), non comptees.
@@ -427,7 +478,8 @@ function Invoke-WriteCheckAnalysis {
         # Garde-fou sur un controle large seulement : une selection de quelques pistes doit pouvoir etre reecrite
         # Garde-fou calcule aux seuils Standard : un reglage strict du jitter fait reecrire davantage, sans faux diagnostic
         # rc9 : une piste dont le contenu differe de l image compte aussi (plus de la moitie : format ou reference en cause)
-        $weakStd = @($weak | Where-Object { $s = $rep.State[$_]; $s.Bad -or [string]$s.Content -ceq 'diff' -or (Get-HealthLevel $s.Ooc $s.Dr $s.Stab $s.J $script:JitterStdOk $script:JitterStdWatch) -ge 1 })
+        # 12.15 rc2 (C4b) : stabilite jugee StabJ (Get-TrackMetrics, 190)
+        $weakStd = @($weak | Where-Object { $s = $rep.State[$_]; $s.Bad -or [string]$s.Content -ceq 'diff' -or (Get-HealthLevel $s.Ooc $s.Dr $(if ($null -ne $s.StabJ) { $s.StabJ } else { $s.Stab }) $s.J $script:JitterStdOk $script:JitterStdWatch) -ge 1 })
         if ($rep.Round -eq 0 -and $expected.Count -ge 20 -and $weakStd.Count * 2 -gt $expected.Count) {
             $rep.Safety = $true
             Append-Log ((T "Plus de la moitié des pistes sont faibles ({0}/{1}) : format non MFM, disquette inadaptée ou lecteur en défaut. Aucune réécriture automatique.") -f "$($weakStd.Count)", "$($expected.Count)")
@@ -1804,7 +1856,7 @@ function Complete-WriteCheck([switch]$GwError) {
     $sc = $script:LastCheckScore
     $script:LastCheck = @{ Ok = ($lvl -eq 0); Level = $lvl; Text = $txt; Short = $short; Weak = $weak; Measured = ($n - $ipfK.Count); Rounds = $rep.Round; Rewrites = $nRew; GwError = [bool]$GwError
                            Healthy = [math]::Max(0, $nOk - $weak.Count); Score = $(if ($sc) { $sc.Score } else { $null }); ScoreLvl = $(if ($sc) { [int]$sc.Lvl } else { 3 }); Map = (Get-CheckTrackMap $rep)
-                           Worst = $(if ($sc) { [string]$sc.Worst } else { '' }) }
+                           Worst = $(if ($sc) { [string]$sc.Worst } else { '' }); Zones = $rep.ZoneRes }   # 12.15 rc2 (B1) : zones jugees
     if ($script:Restore) {
         if ($GwError) { Stop-Restore (T 'erreur gw pendant le contrôle des pistes') } else { Invoke-RestoreNext }
         return

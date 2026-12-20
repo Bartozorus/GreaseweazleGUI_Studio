@@ -349,7 +349,8 @@ function Start-ImageWrite([switch]$NoWarmup) {
                     $m = Get-TrackMetrics $ts[$tn]
                     $key = "$([math]::Floor([int]$tn / 2)).$([int]$tn % 2)"
                     # Image jugee aux seuils Standard, comme un original en restauration
-                    $lv = if ($m.Bad) { 2 } else { Get-HealthLevel $m.Ooc $m.Dr $m.Stab $m.J $script:JitterStdOk $script:JitterStdWatch }
+                    # 12.15 rc2 (C4b) : stabilite jugee StabJ (Get-TrackMetrics, 190)
+                    $lv = if ($m.Bad) { 2 } else { Get-HealthLevel $m.Ooc $m.Dr $(if ($null -ne $m.StabJ) { $m.StabJ } else { $m.Stab }) $m.J $script:JitterStdOk $script:JitterStdWatch }
                     if ($m.Weak) { $uk[$key] = $true } elseif ($lv -ge 2) { $ck[$key] = $true }
                     elseif (Test-SrcOverErr $m) { $ov[$key] = $true }
                     # Courte zone instable (raccord ou protection) ou stabilite non mesurable (un seul tour, densite) : une
@@ -434,9 +435,20 @@ function Start-ImageWrite([switch]$NoWarmup) {
     # que les courbes croisees reviennent dans les champs (Get-TargetDFields : mesure qui precede, sinon courbe propre)
     $td = if ($tgtDrive -and $tw.Xfer) { Get-TargetDFields $tw ([bool]$chkWSlow.Checked) } else { $null }
     $tc = @($tw.Curves)
-    if ($tgtDrive -and $tc.Count -gt 0) {
+    # 12.15 rc2 (C3) : garde a double sens. Profil Auto, --precomp coche, codage MFM : champs remplis pour un autre couple
+    # de lecteurs (lecteur qui ecrit, lecteur cible) que celui de cette ecriture (Get-PrecompFieldsOwnerChange, 220 : par
+    # exemple des courbes croisees restees dans les champs pour une ecriture du lecteur pour lui-meme) : profil de l image
+    # recalcule, une ligne de journal. Meme couple, ou proprietaire inconnu (configuration relue, valeurs par defaut) : garde
+    # de la 12.15 rc1 ci-dessous (vers le lecteur cible), puis proprietaire pose. Cas ordinaires : aucun recalcul de plus
+    $pAuto = ($cmbWProfile.SelectedIndex -eq 0 -and $chkWPrecomp.Checked -and -not $ie.NonMfm)
+    $pfo = if ($pAuto) { Get-PrecompFieldsOwnerChange } else { $null }
+    if ($pfo) {
+        Update-PrecompForImage $txtWFile.Text
+        Append-Log (Get-PrecompOwnerLogText $pfo)
+    } elseif ($tgtDrive -and $tc.Count -gt 0) {
         if ($txtWPrecomp.Text.Trim() -ne [string]$tc[0].Spec -or ($slow -and $txtWPrecomp1.Text.Trim() -ne [string]$tc[$tc.Count - 1].Spec)) { Update-PrecompForImage $txtWFile.Text }
     }
+    if ($pAuto -and -not ($script:PrecompFieldsOwner -and $script:PrecompFieldsOwner.Known)) { Set-PrecompFieldsOwner }
     # 12.11 (L10) : profils --precomp transmis decides par Get-WriteSpecPlan (flux ecrit tel quel, FM, GCR, profil Manuel),
     # dont la ligne « Ce qui va se passer » tire aussi le controle impose ; memes lignes de journal, dans le meme ordre
     $sp = Get-WriteSpecPlan $txtWFile.Text $cmbWFmt.Text ([bool]$slow) $ie
@@ -1986,6 +1998,7 @@ function Get-TargetTransferPlan($tw, $wf, $td, [bool]$slow) {
     # 12.11 rc8 (R17) : recalage applique (ou garde sans effet, et pourquoi) ; rien sans recalage en memoire
     if ($rc.Text) { $r.Line += (T ' ; ') + [string]$rc.Text }
     $r.Line += '.'
+    if ($rc.BrandText) { $r.Line += ' ' + [string]$rc.BrandText }   # 12.15 rc2 (C5.7) : recalage sur les relectures de cette marque
     return $r
 }
 
@@ -2057,6 +2070,10 @@ function Set-TargetDriveFromUi {
     # profil de l image recalcule (Update-PrecompForImage : courbes croisees, ou courbes du lecteur). Rien sous la garde des
     # liaisons (Update-TargetDriveUi)
     if ($script:SettingSync -or -not $cmbWTarget) { return }
+    # 12.15 rc2 (C3) : lecteur cible inchange pendant une operation (une ecriture pour lui le lit a chaque passe), comme la
+    # liste de la page « Lecteurs » (Set-DrvPageReader, 149) : liste remise au choix memorise
+    $b = Get-AppBusy
+    if ([bool]$b -and $b -ne 'quality') { Update-TargetDriveUi; return }
     $src = [string]$cmbDrive.Text
     if (-not $src) { return }
     $tgt = if ($cmbWTarget.SelectedIndex -gt 0) { [string]$cmbWTarget.SelectedItem } else { '' }

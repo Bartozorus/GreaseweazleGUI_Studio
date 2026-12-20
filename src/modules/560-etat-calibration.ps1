@@ -199,10 +199,14 @@ $script:DriveCurves = @{}
 # de l ecriture en cours (172) ; blocs write.targetRecal et write.lastTargetWrite (120)
 $script:TargetRecal = @{}
 $script:LastTargetWrites = @{}
+$script:TargetRecalSince = @{}      # 12.15 rc2 (C5.2) : « source>cible » -> date d oubli des relectures (Set-TargetRecalSince, 172)
 # 12.12 (rc5) : bloc write.targetRecal d une version anterieure (recalages appris sous la regle precedente de la courbe
 # ecrite), garde tel quel du chargement a l enregistrement pour cette version (120) ; $null sans lui
 $script:TargetRecalLegacy = $null
 $script:TargetWritePending = $null
+# 12.15 rc2 (C3) : couple de lecteurs pour lequel les champs --precomp ont ete remplis (Set-PrecompFieldsOwner, 220) ;
+# Known faux : inconnu (garde de la 12.15 rc1 seule a l ecriture, Start-ImageWrite, 140)
+$script:PrecompFieldsOwner = @{ Src = ''; Tgt = ''; Known = $false }
 $script:PrecompCurves = @{ std = $null; long = $null; std_h0 = $null; std_h1 = $null; long_h0 = $null; long_h1 = $null; hd = $null; hd_h0 = $null; hd_h1 = $null }   # vue du lecteur courant : derniere courbe calibree par famille d image (et par tete : ecriture lente)
 # 12.7 : cles de la haute densite (hd) apres les six cles double densite, dans le meme ordre qu avant
 $script:CurveKeys = @('std', 'long', 'std_h0', 'std_h1', 'long_h0', 'long_h1', 'hd', 'hd_h0', 'hd_h1')

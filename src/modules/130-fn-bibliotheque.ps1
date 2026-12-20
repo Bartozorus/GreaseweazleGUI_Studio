@@ -290,8 +290,45 @@ function Show-LibIndexResults([string]$root, [string]$filter) {
     Set-LibResults $root $res $all
 }
 
+function Set-StartProfileButtons {
+    # 12.15 rc2 (D8-q) : boutons d ecriture de l image de l onglet Ecriture (« ECRIRE LA DISQUETTE » de l onglet et de la
+    # page « Ecrire », Update-WrPage, 147) inactifs tant que le profil de la derniere image n est pas calcule au demarrage
+    # ($script:StartProfilePending, Invoke-StartDeferred) ; libelle du profil qui le dit. Cloture de l etape 2 : calcul fini
+    # et libelle encore « en cours » (aucune image : Update-CurveButton ne touche pas le libelle ; calcul en echec) : texte
+    # d accueil de l onglet (520) sans image, vide apres un echec
+    $on = -not [bool]$script:StartProfilePending
+    if ($btnWrite) { $btnWrite.Enabled = $on }
+    if ($lblWProfileInfo) {
+        $wait = (T "Calcul du profil de l'image en cours...")
+        if (-not $on) { $lblWProfileInfo.Text = $wait }
+        elseif ([string]$lblWProfileInfo.Text -ceq $wait) {
+            if ($txtWFile -and [string]$txtWFile.Text) { $lblWProfileInfo.Text = '' }
+            else { $lblWProfileInfo.Text = (T 'Choisissez une image : le format et la précompensation seront déduits automatiquement.') }
+        }
+    }
+    if ($tabWr -and $tabs -and $tabs.SelectedTab -eq $tabWr) { Update-WrPage }
+}
+
+function Invoke-StartDeferred {
+    # 12.15 rc2 (D8-q) : demarrage plus rapide. Appelee par le minuteur principal (600) tant qu il reste a faire, une fois la
+    # fenetre affichee ($script:UiReady) : d abord le profil de la derniere image (Update-PrecompForImage, 220 ; aucune
+    # operation en cours), boutons d ecriture inactifs jusqu a sa fin (Set-StartProfileButtons) ; a un tour suivant, la
+    # liste de la Bibliotheque (Update-Library) si sa page est affichee, sinon a son premier affichage (510). Un seul des
+    # deux par tour : la fenetre repond entre les deux
+    if (-not $script:UiReady) { return }
+    if ($script:StartProfilePending) {
+        if (Get-AppBusy) { return }
+        try {
+            if ($txtWFile.Text) { Update-PrecompForImage $txtWFile.Text } else { Update-CurveButton '' }
+        } finally { $script:StartProfilePending = $false; Set-StartProfileButtons }
+        return
+    }
+    if ($script:LibStartPending -and $tabs.SelectedTab -eq $tabL) { Update-Library }
+}
+
 function Update-Library {
     if ($null -ne $script:UiMarks) { Add-UiMark (T 'bibliothèque, dossier') }
+    $script:LibStartPending = $false   # 12.15 rc2 (D8-q) : liste faite (Invoke-StartDeferred)
     Stop-LibSearch
     Stop-LibWork
     $btnLibFilter.Enabled = $true

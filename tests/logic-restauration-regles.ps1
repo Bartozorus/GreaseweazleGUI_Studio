@@ -132,7 +132,7 @@ $ifs = @($btnSb.FindAll({ param($x) $x -is [System.Management.Automation.Languag
 if ($ifs.Count -ne 1) { throw "bouton dossier : $($ifs.Count) bloc(s) ShowDialog" }
 $pickBody = $ifs[0].Clauses[0].Item2.Extent.Text
 $pickBody = $pickBody.Substring(1, $pickBody.Length - 2)
-$code = (Get-FnText (Join-Path $m '220-fn-profil-precomp.ps1') @('Get-CurveDate', 'Set-PrecompFields', 'Get-TargetProfileText', 'Get-WProfileSpec', 'Get-HdProfile', 'Get-HdCommonCurve', 'Get-HeadSpec', 'Get-HdAutoFields', 'Set-WProfileText', 'Get-WTargetHead', 'Sync-WTargetHead', 'Update-PrecompForImage')) + "`r`n`r`n" +
+$code = (Get-FnText (Join-Path $m '220-fn-profil-precomp.ps1') @('Get-CurveDate', 'Set-PrecompFields', 'Set-PrecompFieldsOwner', 'Get-TargetProfileText', 'Get-WProfileSpec', 'Get-HdProfile', 'Get-HdCommonCurve', 'Get-HeadSpec', 'Get-HdAutoFields', 'Set-WProfileText', 'Get-WTargetHead', 'Sync-WTargetHead', 'Update-PrecompForImage')) + "`r`n`r`n" +
         (Get-FnText (Join-Path $m '230-fn-calib-courbe.ps1') @('Get-CalibFamilyName', 'Get-ImageFamily')) + "`r`n`r`n" +
         (Get-FnText (Join-Path $m '140-fn-ecriture.ps1') @('Update-WriteFactorNote', 'Get-WriteFactorNote', 'Get-WriteFactorPlan', 'Get-TargetWriteInfo', 'Get-WriteImageFamily', 'Get-TargetWriteBlock', 'Test-RawFluxWrite', 'Test-FluxImage', 'Set-WTabNotice', 'Clear-WTabNotice', 'Get-WProfileText', 'Set-WritePreset')) + "`r`n`r`n" +
         (Get-FnText (Join-Path $m '150-fn-pistes-densite.ps1') @('Test-HdFormat')) + "`r`n`r`n" +

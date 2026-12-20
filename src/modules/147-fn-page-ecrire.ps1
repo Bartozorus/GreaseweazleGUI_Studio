@@ -718,7 +718,8 @@ function Update-WrFormView {
     $pnlWr3.Height = 30 + 18 * [math]::Max(1, $n) + 6
     $y = $pnlWr3.Bottom + 12
     foreach ($c in @($btnWrGo, $btnWrCancel, $lblWrHint)) { $c.Top = $y }
-    $ok = [bool]($p -and -not $p.Refuse -and -not ($script:GwProc -and -not $script:GwProc.HasExited))
+    # 12.15 rc2 (D8-q) : inactif aussi tant que le profil de la derniere image n est pas calcule au demarrage (130)
+    $ok = [bool]($p -and -not $p.Refuse -and -not ($script:GwProc -and -not $script:GwProc.HasExited) -and -not $script:StartProfilePending)
     Set-PrimaryEnabled $btnWrGo $ok 'Save'
     $hd = $false; try { $hd = [bool](Test-ImageHighDensity ([string]$txtWFile.Text) ([string]$cmbWFmt.Text)) } catch { }
     if ($script:WrNote) { $lblWrHint.Text = [string]$script:WrNote; $lblWrHint.ForeColor = $script:Theme.WarnInk }

@@ -273,7 +273,7 @@ function Resolve-OldCalibrations {
         $script:OldCalib = $null
         if ($cmbWProfile.Text -ne (T 'Manuel')) {
             # Champs enregistres (faits avec ces courbes), puis recalcules pour l image choisie le cas echeant
-            if ($null -ne $o.P0) { $txtWPrecomp.Text = $o.P0; $txtWPrecomp1.Text = $o.P1 }
+            if ($null -ne $o.P0) { $txtWPrecomp.Text = $o.P0; $txtWPrecomp1.Text = $o.P1; Set-PrecompFieldsOwner -Unknown }   # 12.15 rc2 (C3)
             if ($txtWFile.Text) { Update-PrecompForImage $txtWFile.Text }
         }
         Append-Log ((T "Calibrations d'un autre calcul conservées à votre demande : {0}. Elles sont utilisées telles quelles (calcul actuel v{1}).") -f "$list", "$($script:CalibCalc)")
@@ -361,6 +361,7 @@ function Reset-CalibProfiles {
     $script:LevelBrands = @()
     $script:ContentMeasures = @()                                     # 12.8.1 : facteurs mesures
     $script:TargetRecal = @{}; $script:LastTargetWrites = @{}         # 12.11 rc8 (R17) : recalages et memoire des ecritures pour un lecteur cible
+    $script:TargetRecalSince = @{}                                     # 12.15 rc2 (C5.2) : dates d oubli des relectures
     $script:TargetRecalLegacy = $null                                 # 12.12 (rc5) : et le bloc des recalages d une version anterieure
     $script:PrecompStd = $script:PrecompStdDefault; $script:PrecompLong = $script:PrecompLongDefault
     if ($script:CurveForm -and -not $script:CurveForm.IsDisposed) { $script:CurveForm.Close() }

@@ -309,6 +309,20 @@ $j3 = ($LJ3[13] -eq '0.0;SAIN;0,0;0,0;1;23;74;-;0,025;+0,012;-0,013;2000' -and $
 Chk 'J3' $j3 "piste sans signal : $($LJ3[14]) ; a l asymetrie non mesuree : $($LJ3[15]) ; ligne « Asymétrie » : $($vj3['Asymétrie'])"
 $lvAl.Items.Clear()
 
+# K1 (12.15 rc2, C5.8 n 59) : gain de lecture de chaque tete (Res.GainText, Invoke-AlignAnalysis) : ligne « Gain de lecture »
+# de l en-tete, apres « Reference » et avant « Asymetrie » ; sans lui (mesure d avant, controle) : pas de ligne
+"--- K : gain de lecture (12.15 rc2)"
+Fill-Table; Set-MeasureView
+$script:QualView.Res.GainText = "tête 0 : 1,40 (d'après la mesure sur l'image) ; tête 1 : 1,70 (valeur par défaut)"
+$xk = Get-AlignTableExport
+$lk = @($xk.Head | ForEach-Object { [string]$_[0] })
+$vk = @{}; foreach ($h in $xk.Head) { $vk[[string]$h[0]] = [string]$h[1] }
+$tK = Get-Lines (ConvertTo-AlignTableText $xk ';')
+$script:QualView.Res.Remove('GainText')
+$lk0 = @((Get-AlignTableExport).Head | ForEach-Object { [string]$_[0] })
+Chk 'K1' (($lk -join '|') -eq 'Application|Export|Résultat|Heure du résultat|Lecteur|Têtes|Tours|État du support|Score|Référence|Gain de lecture|Asymétrie|Pistes' -and $vk['Gain de lecture'] -ceq "tête 0 : 1,40 (d'après la mesure sur l'image) ; tête 1 : 1,70 (valeur par défaut)" -and $tK[10] -ceq "Gain de lecture;`"tête 0 : 1,40 (d'après la mesure sur l'image) ; tête 1 : 1,70 (valeur par défaut)`"" -and ($lk0 -join '|') -eq 'Application|Export|Résultat|Heure du résultat|Lecteur|Têtes|Tours|État du support|Score|Référence|Asymétrie|Pistes') "en-tete : $($lk -join ' | ') ; ligne « $($tK[10]) » ; sans gain : $($lk0.Count) lignes"
+$lvAl.Items.Clear()
+
 $lvAl.Dispose(); $bold.Dispose()
 $nk = if ($script:Fail) { ' ; non conformes : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-1210-export : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

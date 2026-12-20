@@ -28,6 +28,18 @@
 # (Import-TargetRecal -Legacy, Get-TargetRuleShift) et garde tel quel pour une version anterieure (120) ; une memoire
 # d ecriture anterieure (write.lastTargetWrite) n apprend plus (OldRule, Get-TargetWriteKLearnWhy)
 
+# 12.15 rc2 (lot C5, restes du recalage) : (C5.1) pistes des zones corrigees comptees dans l estimation, leur correction
+# retiree (ZoneDz par tete de la memoire, Get-TargetWriteZoneDz ; signe tire du code, Get-TargetRecalReadback) ; (C5.2)
+# relectures d avant une date oubliees sans etre supprimees ($script:TargetRecalSince, « source>cible » -> date,
+# Set-TargetRecalSince ; bloc write.targetRecalSince) ; (C5.7) recalage d une ecriture calcule sur les relectures des
+# disquettes de sa marque quand au moins deux le sont (Brand des ecritures relues, Select-TargetRecalItems) ; (C5.4 avec
+# D8-l) jusqu a TargetWriteMemMax memoires par couple (la plus recente dans $script:LastTargetWrites, les autres dans son
+# champ Older), chacune avec l empreinte d une piste de la relecture de controle (Fp, FpTn, FpCell : [ScpStats]::Fingerprint
+# de 030, Update-TargetWriteFp) ; a la mesure par le lecteur cible, memoire de la disquette reconnue (regle des trois quarts
+# des blocs de la serie de l onglet Qualite, Test-AlignSameDisk, 190), sinon la plus recente comme avant, refusee si son
+# empreinte n est pas retrouvee (Get-TargetWriteMemoryFor). Champs nouveaux de la configuration ecrits seulement quand ils
+# portent une valeur, dans les blocs existants : une 12.14 relit le fichier sans erreur et ne les voit pas
+
 function Get-TargetRuleShift([string]$src, [string]$tgt, [string]$fam, [int]$h, [string]$xKey, [string]$xDate, [double]$k) {
     # Ecart median, en ns, entre la regle unique de la courbe ecrite pour le lecteur cible et la regle precedente (k <= 1 :
     # k x X ; k > 1 : min(k x X, X + (k - 1) x Sp)), pour une disquette de facteur k : ce qu une estimation apprise sous la
@@ -102,7 +114,7 @@ function Test-TargetRecalValid($e, [string]$xDate) {
     return ($null -ne $e -and [string]$e.XDate -ceq $xDate -and [string]$e.Calc -ceq [string]$script:CalibCalc -and @($e.Items | Where-Object { $_ }).Count -gt 0)
 }
 
-function Get-TargetRecalNs($items) {
+function Get-TargetRecalNs($items, [string]$since = '') {
     # Recalage d une tete : borne(somme des estimations / (n + p), +/- TargetRecalCapNs), une decimale ; n : ecritures relues
     # (TargetRecalMaxItems au plus) ; p = (1 - F) / F, F = TargetRecalFirstShare (040). Revient a f = n / (n + p) de la
     # moyenne des estimations ; F = 0,75 (12.11, decision de l utilisateur pour la version finale ; rc8 : p = 1) : 0,75 apres
@@ -112,7 +124,8 @@ function Get-TargetRecalNs($items) {
     # ]0 ; 1] : 0 (aucun recalage). Aucune ecriture : 0. Seul calcul du recalage : cumul apres une relecture
     # (Get-TargetRecalUpdate) et chargement de la configuration (Import-TargetRecal : une entree enregistree par une version
     # anterieure suit la regle courante)
-    $it = @($items | Where-Object { $_ })
+    # 12.15 rc2 (C5.2) : $since, relectures d avant cette date non comptees (Select-TargetRecalItems) ; '' : toutes
+    $it = @((Select-TargetRecalItems $items $since).Items)
     if ($it.Count -eq 0) { return 0.0 }
     $f = [double]$script:TargetRecalFirstShare
     if (-not ($f -gt 0 -and $f -le 1)) { return 0.0 }
@@ -130,10 +143,56 @@ function ConvertTo-RecalDate([string]$s) {
     return [datetime]::MinValue
 }
 
-function Get-TargetRecalReads($e) {
+function Get-TargetRecalSince([string]$key) {
+    # 12.15 rc2 (C5.2) : date (yyyy-MM-dd HH:mm:ss) a partir de laquelle les relectures du couple de la cle comptent
+    # (« source>cible », ou cle du magasin « source>cible|famille_hN ») ; '' : toutes (comme avant la 12.15)
+    if ($null -eq $script:TargetRecalSince -or -not $key) { return '' }
+    $pk = @(([string]$key) -split '\|')[0]
+    if ($script:TargetRecalSince.ContainsKey($pk)) { return [string]$script:TargetRecalSince[$pk] }
+    return ''
+}
+
+function Select-TargetRecalItems($items, [string]$since = '', [string]$brand = '') {
+    # 12.15 rc2 : ecritures relues d une entree du magasin qui comptent : (C5.2) relues a partir de $since (date
+    # yyyy-MM-dd HH:mm:ss ; '' ou illisible : toutes ; une relecture sans date est d avant), puis (C5.7) celles des
+    # disquettes de la marque $brand quand au moins deux le sont (marque comparee sans les espaces du bord, casse ignoree ;
+    # '' ou moins de deux : toutes). Rend @{ Items (tableau) ; Old (relectures d avant $since) ; Brand (marque retenue,
+    # '' sans tri par marque) }
+    $all = @($items | Where-Object { $_ })
+    $sd = ConvertTo-RecalDate $since
+    $live = @(); $old = 0
+    foreach ($x in $all) {
+        if ($sd -ne [datetime]::MinValue -and (ConvertTo-RecalDate ([string]$x.Read)) -lt $sd) { $old++ } else { $live += , $x }
+    }
+    $b = ([string]$brand).Trim(); $used = ''
+    if ($b) {
+        $bm = @(foreach ($x in $live) { if (([string]$x.Brand).Trim() -eq $b) { $x } })
+        if ($bm.Count -ge 2) { $live = $bm; $used = $b }
+    }
+    return @{ Items = $live; Old = $old; Brand = $used }
+}
+
+function Set-TargetRecalSince([string]$src, [string]$tgt, $now) {
+    # 12.15 rc2 (C5.2) : geste « Oublier les relectures passees » (Undo-TargetRecalGesture, 112) : relectures du couple
+    # source>cible d avant $now non comptees, toutes familles ; gardees dans le magasin (historique). Recalage de chaque
+    # entree du couple recalcule sans elles (0 tant qu aucune nouvelle relecture). Rend la date posee
+    if ($null -eq $script:TargetRecalSince) { $script:TargetRecalSince = @{} }
+    $st = ([datetime]$now).ToString('yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture)
+    $script:TargetRecalSince["$src>$tgt"] = $st
+    if ($null -ne $script:TargetRecal) {
+        foreach ($k in @($script:TargetRecal.Keys)) {
+            if (([string]$k).StartsWith("$src>$tgt|", [System.StringComparison]::Ordinal) -and $script:TargetRecal[$k]) { $e = $script:TargetRecal[$k]; $e.Ns = Get-TargetRecalNs $e.Items $st }
+        }
+    }
+    return $st
+}
+
+function Get-TargetRecalReads($e, $items = $null) {
     # Relectures acceptees d une entree (somme des relectures de ses ecritures) et date de la derniere : @{ N ; Last }
+    # 12.15 rc2 : $items, ecritures relues qui comptent (Select-TargetRecalItems) ; $null : toutes celles de l entree
     $n = 0; $last = ''
-    foreach ($x in @($e.Items | Where-Object { $_ })) { $n += [math]::Max(1, [int]$x.NR) }
+    $src = if ($null -ne $items) { $items } else { $e.Items }
+    foreach ($x in @($src | Where-Object { $_ })) { $n += [math]::Max(1, [int]$x.NR) }
     if ($e -and $e.At) { $last = [string]$e.At }
     return @{ N = $n; Last = $last }
 }
@@ -313,7 +372,7 @@ function Get-TargetRecalPlan($tw, $wf, $xc, [bool]$slow) {
     # XDate, XKey = @{ 0 ; 1 } (date et cle de la courbe croisee de chaque tete) ; Reads ; Last }
     $src = [string]$tw.Src; $tgt = [string]$tw.Tgt; $fam = [string]$tw.Fam
     $l = @($xc | Where-Object { $_ })
-    $r = @{ O = @{ 0 = 0.0; 1 = 0.0 }; Used = $false; Text = ''; XDate = @{ 0 = ''; 1 = '' }; XKey = @{ 0 = ''; 1 = '' }; Reads = 0; Last = '' }
+    $r = @{ O = @{ 0 = 0.0; 1 = 0.0 }; Used = $false; Text = ''; XDate = @{ 0 = ''; 1 = '' }; XKey = @{ 0 = ''; 1 = '' }; Reads = 0; Last = ''; Brand = ''; BrandText = '' }
     if ($l.Count -eq 0) { return $r }
     $why = New-Object System.Collections.Generic.List[string]
     $any = $false; $ap = @{ 0 = $false; 1 = $false }
@@ -325,12 +384,18 @@ function Get-TargetRecalPlan($tw, $wf, $xc, [bool]$slow) {
         # 12.12 (rc5) : une entree par tete, quel que soit le facteur de la disquette (regle unique)
         $e = Get-TargetRecalEntry $src $tgt $fam $h
         if ($null -eq $e) { continue }
+        # 12.15 rc2 : relectures qui comptent (C5.2 : d apres le geste « Oublier les relectures passees » ; C5.7 : de la
+        # marque de cette ecriture, $wf.Brand, quand au moins deux le sont). Aucune : comme sans entree. Sans date d oubli
+        # ni tri par marque : valeur du magasin, comme avant (meme calcul, Get-TargetRecalNs)
+        $sel = Select-TargetRecalItems $e.Items (Get-TargetRecalSince "$src>$tgt") $(if ($wf) { [string]$wf.Brand } else { '' })
+        if (@($sel.Items).Count -eq 0) { continue }
         $any = $true
         if ($man) { continue }
         if (-not (Test-TargetRecalValid $e $r.XDate[$h])) { $why.Add(((T 'tête {0} : courbe croisée recalibrée ou calcul changé depuis le recalage') -f "$h")); continue }
         if (-not (Test-TargetRecalKMeasured $wf $h $slow)) { $why.Add(((T 'tête {0} : facteur de la disquette non mesuré (k = 1 par défaut)') -f "$h")); continue }
-        $r.O[$h] = [double]$e.Ns; $r.Used = $true; $ap[$h] = $true
-        $rd = Get-TargetRecalReads $e
+        $r.O[$h] = $(if ([int]$sel.Old -eq 0 -and -not $sel.Brand) { [double]$e.Ns } else { [double](Get-TargetRecalNs $sel.Items) }); $r.Used = $true; $ap[$h] = $true
+        if ($sel.Brand) { $r.Brand = [string]$sel.Brand }
+        $rd = Get-TargetRecalReads $e $sel.Items
         if ([int]$rd.N -gt $r.Reads) { $r.Reads = [int]$rd.N }
         if ([string]$rd.Last -and (-not $r.Last -or (ConvertTo-RecalDate ([string]$rd.Last)) -gt (ConvertTo-RecalDate $r.Last))) { $r.Last = [string]$rd.Last }
     }
@@ -343,6 +408,8 @@ function Get-TargetRecalPlan($tw, $wf, $xc, [bool]$slow) {
         $hv = @{}; foreach ($h in 0, 1) { $hv[$h] = $(if ($ap[$h]) { (T '{0} ns') -f (Format-UiNum ([double]$r.O[$h]) $sg) } else { (T 'aucun') }) }
         $vals = if ($slow) { (T 'tête 0 {0}, tête 1 {1}') -f $hv[0], $hv[1] } else { (T '{0} ns, moyenne des deux têtes') -f (Format-UiNum ([double]$r.O[0]) $sg) }
         $r.Text = (T 'recalage du lecteur cible : {0} ({1} relecture(s), dernière le {2}), arrondi au ns et ajouté à la courbe écrite') -f $vals, "$($r.Reads)", $lastTxt
+        # 12.15 rc2 (C5.7) : relectures de la marque de cette ecriture seulement : phrase a part (BrandText, journal de l ecriture)
+        if ($r.Brand) { $r.BrandText = (T 'Recalage calculé sur {0} relecture(s) de disquettes {1}.') -f "$($r.Reads)", $r.Brand }
         if ($why.Count -gt 0) { $r.Text += ' (' + ((T 'non appliqué : {0}') -f ($why -join ', ')) + ')' }
     } else {
         $r.Text = (T 'recalage du lecteur cible non appliqué : {0}') -f ($why -join ', ')
@@ -371,7 +438,7 @@ function New-TargetWriteMemory($tw, $wf, $xp, $rc, [bool]$slow, [string]$userTs,
         $ro = 0.0; $rx = ''; $rk = ''
         if ($rc) { if ($rc.O) { $ro = [double]$rc.O[$p] }; if ($rc.XDate) { $rx = [string]$rc.XDate[$p] }; if ($rc.XKey) { $rk = [string]$rc.XKey[$p] } }
         $hs["$lh"] = @{ Phys = $p; W = [string]$t.Spec; O = [int]$t.Recal; ORecal = $ro; XDate = $rx; XKey = $rk
-                         K = [math]::Round($kv, 3); KSrc = $ks; KMeasured = [bool](Test-TargetRecalKMeasured $wf $p $slow); KLearn = [bool](Test-TargetRecalKLearn $wf $p $slow); Zones = [int[]]@() }
+                         K = [math]::Round($kv, 3); KSrc = $ks; KMeasured = [bool](Test-TargetRecalKMeasured $wf $p $slow); KLearn = [bool](Test-TargetRecalKLearn $wf $p $slow); Zones = [int[]]@(); ZoneDz = @{} }
     }
     # Aucune tete n apprend : consigne de la ligne de fin d ecriture decidee maintenant, d apres l onglet au lancement
     # (Get-TargetWriteLearnHow) ; How, comme ImgPath, n est pas garde dans la memoire finale
@@ -389,9 +456,12 @@ function New-TargetWriteMemory($tw, $wf, $xp, $rc, [bool]$slow, [string]$userTs,
     $mx = [string[]]@()
     try { $mkl = @(@($mix) | Where-Object { $_ } | ForEach-Object { [string]$_ }); if ($mkl.Count -gt 0) { $mks = Sort-TrackKeys $mkl; $mx = [string[]]@($mks) } } catch { $mx = [string[]]@() }
     $now = Get-Date
+    # 12.15 rc2 : marque de la disquette de l ecriture (C5.7 : $wf.Brand, Get-WriteFactorPlan, 140) ; empreinte de la
+    # relecture de controle (C5.4, D8-l : Update-TargetWriteFp ; aucune sans controle)
     return @{ Id = 'W' + $now.ToString('yyyyMMddHHmmss', [System.Globalization.CultureInfo]::InvariantCulture); Src = [string]$tw.Src; Tgt = [string]$tw.Tgt
               Fam = [string]$tw.Fam; Image = [System.IO.Path]::GetFileName($img); Prot = $prot; Mix = $mx; Slow = $slow; Heads = [int[]]@($hs.Keys | ForEach-Object { [int]$_ } | Sort-Object)
-              Check = $check; Written = @{}; PlanTracks = $planTracks; ImgPath = $img; How = $how; Tracks = 0; H = $hs; Verdict = ''; Calc = [string]$script:CalibCalc; Rule = [string]$script:TargetRule; Date = ''; At = '' }
+              Check = $check; Written = @{}; PlanTracks = $planTracks; ImgPath = $img; How = $how; Tracks = 0; H = $hs; Verdict = ''; Calc = [string]$script:CalibCalc; Rule = [string]$script:TargetRule; Date = ''; At = ''
+              Brand = $(if ($wf) { [string]$wf.Brand } else { '' }); Fp = $null; FpTn = -1; FpCell = 0.0 }
 }
 
 function Set-TargetWritePending($p) {
@@ -400,8 +470,117 @@ function Set-TargetWritePending($p) {
     # retiree des maintenant, et non a la fin : ce n est plus la derniere ecriture pour ce lecteur cible, et une ecriture
     # coupee sans fin traitee (fenetre fermee pendant l ecriture, arret brutal) ne doit pas la laisser proposer sur une
     # disquette en partie reecrite. Le retrait est enregistre par le Save-Config du lancement de gw (Start-Gw, 110)
+    # 12.15 rc2 (C5.4) : memoires retirees gardees dans la memoire en attente (Prev) : l ecriture reussie garde celles des
+    # autres disquettes (Get-TargetWriteOlder) ; interrompue, elle les perd toutes, comme la 12.15 rc1 perdait la seule
     $script:TargetWritePending = $p
-    if ($p -and $null -ne $script:LastTargetWrites) { $script:LastTargetWrites.Remove("$([string]$p.Src)>$([string]$p.Tgt)") }
+    if ($p -and $null -ne $script:LastTargetWrites) {
+        $pk = "$([string]$p.Src)>$([string]$p.Tgt)"
+        if ($script:LastTargetWrites.ContainsKey($pk) -and $script:LastTargetWrites[$pk]) { $p.Prev = $script:LastTargetWrites[$pk] }
+        $script:LastTargetWrites.Remove($pk)
+    }
+}
+
+function Get-TargetWriteZoneDz($rep, [int]$lh) {
+    # 12.15 rc2 (C5.1) : correction reellement ecrite sur les cylindres des zones gardees (State 'ok') d une tete logique :
+    # cylindre -> ns, difference entre le profil final de la tete (Rep.HeadPrecomp, celui des reecritures et de la memoire)
+    # et son profil d origine (Rep.HeadPrecompOrig) : correction Dz ou DzMap apres la borne de Get-WriteZoneSpec (170).
+    # Cylindres d une zone non gardee (en attente, reprise) jamais ici : ils restent exclus de l estimation comme avant
+    # (Get-TargetWriteZoneCyls). Table vide sans zone gardee ou sans profil d origine. Cloture de l etape 2 : correction de
+    # tete entiere (zone Head, Get-WriteHeadZones, 170) jamais ici, ni les zones locales qu elle recouvre : le disque n y
+    # repond qu en partie (reponse mesuree Resp, seuil WriteHeadRespMin), retirer toute la correction biaiserait
+    # l estimation ; leurs cylindres restent exclus comme en 12.15 rc1 (Get-TargetWriteZoneCyls)
+    $out = @{}
+    if (-not $rep -or -not $rep.HeadPrecompOrig -or $null -eq $rep.HeadPrecomp) { return $out }
+    $a = [string]$rep.HeadPrecompOrig[$lh]; $b = [string]$rep.HeadPrecomp[$lh]
+    if (-not $a -or -not $b) { return $out }
+    $no = @{}
+    foreach ($z in @(@($rep.Zones) | Where-Object { $_ -and [int]$_.H -eq $lh -and ([string]$_.State -cne 'ok' -or $_.Head) })) { for ($c = [int]$z.C0; $c -le [int]$z.C1; $c++) { $no[$c] = $true } }
+    foreach ($z in @(@($rep.Zones) | Where-Object { $_ -and [int]$_.H -eq $lh -and [string]$_.State -ceq 'ok' -and -not $_.Head })) {
+        for ($c = [int]$z.C0; $c -le [int]$z.C1; $c++) { if (-not $no.ContainsKey($c)) { $out[$c] = [int]((Get-SpecValue $b $c) - (Get-SpecValue $a $c)) } }
+    }
+    return $out
+}
+
+function Test-TargetWriteFpSame($a, $b) {
+    # 12.15 rc2 (C5.4) : deux memoires d ecriture d une meme disquette ? Meme piste d empreinte et au moins les trois quarts
+    # des blocs de l empreinte de $b dans celle de $a (seuil de Test-AlignSameDisk, 190) ; faux sans empreinte
+    $fa = @($a.Fp | Where-Object { $_ }); $fb = @($b.Fp | Where-Object { $_ })
+    if ($fa.Count -eq 0 -or $fb.Count -eq 0 -or [int]$a.FpTn -ne [int]$b.FpTn) { return $false }
+    $set = @{}; foreach ($x in $fa) { $set[[string]$x] = $true }
+    $n = 0; foreach ($x in $fb) { if ($set.ContainsKey([string]$x)) { $n++ } }
+    return ($n * 4 -ge $fb.Count * 3)
+}
+
+function Get-TargetWriteOlder($new, $prev) {
+    # 12.15 rc2 (C5.4) : memoires plus anciennes gardees avec la nouvelle memoire d un couple ($new ; $prev : memoire
+    # retiree au lancement, Set-TargetWritePending, avec ses Older), de la plus recente a la plus ancienne, TargetWriteMemMax
+    # - 1 au plus. Sans empreinte : retiree, comme la 12.15 rc1 remplacait la memoire (on ne peut pas dire si c est la meme
+    # disquette) ; meme disquette que $new (Test-TargetWriteFpSame) : retiree (reecrite)
+    $out = @()
+    if (-not $prev) { return , $out }
+    $mx = 4; if ($null -ne $script:TargetWriteMemMax) { $mx = [math]::Max(1, [int]$script:TargetWriteMemMax) }
+    $cands = @($prev) + @(@($prev.Older) | Where-Object { $_ })
+    foreach ($m in $cands) {
+        if ($out.Count -ge $mx - 1) { break }
+        if (-not $m -or @($m.Fp | Where-Object { $_ }).Count -eq 0) { continue }
+        if (Test-TargetWriteFpSame $new $m) { continue }
+        $c = @{}; foreach ($k in @($m.Keys)) { if ([string]$k -cne 'Older') { $c[$k] = $m[$k] } }
+        $out += , $c
+    }
+    return , $out
+}
+
+function Update-TargetWriteFp($rep, $reads) {
+    # 12.15 rc2 (C5.4, D8-l) : empreinte de la disquette d une ecriture pour un lecteur cible, prise sur la relecture de
+    # controle (l image IPF n a pas de flux) et gardee avec la memoire en attente ($script:TargetWritePending : Fp, FpTn,
+    # FpCell). $reads : fichiers lus par l analyse (Invoke-WriteCheckAnalysis, 170), @(@{ Path ; Tracks : Read-ScpFile }).
+    # Premier controle (Round 0) : piste choisie comme la serie de l onglet Qualite (Get-AlignDiskId, 190 ; pistes protegees
+    # d un IPF ecartees) ; passe suivante qui relit cette piste (reecrite) : empreinte reprise sur la nouvelle lecture, ou
+    # retiree si elle a moins de 6 blocs. Rien sans memoire en attente ni module ScpStats
+    $p = $script:TargetWritePending
+    if (-not $p -or -not $rep -or -not $script:ScpStatsOk) { return }
+    if ([int]$rep.Round -eq 0) {
+        foreach ($rd in @($reads)) {
+            if (-not $rd -or -not $rd.Tracks) { continue }
+            $id = Get-AlignDiskId $rd.Tracks ([string]$rd.Path) '' $rep.State $rep.IpfProt
+            if ($id.Fp) { $p.Fp = [string[]]$id.Fp; $p.FpTn = [int]$id.Tn; $p.FpCell = [double]$id.Cell; return }
+        }
+        return
+    }
+    if (@($p.Fp | Where-Object { $_ }).Count -eq 0) { return }
+    foreach ($rd in @($reads)) {
+        if (-not $rd -or -not $rd.Tracks -or -not $rd.Tracks.ContainsKey([int]$p.FpTn)) { continue }
+        $fp = $null
+        try {
+            $cell = [double]@($rd.Tracks[[int]$p.FpTn])[0].Cell
+            $fl = Read-ScpTrackFlux ([string]$rd.Path) ([int]$p.FpTn)
+            if ($fl -and $fl.Count -gt 0 -and $cell -gt 0) { $fp = [string[]]@([ScpStats]::Fingerprint([int[]]$fl[0], $cell, 8)); $p.FpCell = $cell }
+        } catch { $fp = $null }
+        if ($fp -and $fp.Count -ge 6) { $p.Fp = $fp } else { $p.Fp = $null; $p.FpTn = -1; $p.FpCell = 0.0 }
+        return
+    }
+}
+
+function Test-TargetWriteSameDisk($mem, [byte[]]$data, $tracks) {
+    # 12.15 rc2 (C5.4, D8-l) : la mesure ($data : octets du SCP de la mesure ; $tracks : cle « c.h » -> metriques) lit-elle
+    # la disquette de la memoire $mem ? 'same' : au moins les trois quarts des blocs de l empreinte retrouves dans les tours
+    # de la meme piste ([ScpStats]::Match, 030 ; regle de Test-AlignSameDisk, 190), a la cellule mesuree de cette piste
+    # (celle du controle a defaut) ; 'other' : moins ; '' : on ne peut pas le dire (memoire sans empreinte, piste absente
+    # de la mesure, flux illisible) : regle d avant la 12.15
+    $fp = [string[]]@($mem.Fp | Where-Object { $_ })
+    if ($fp.Count -eq 0 -or [int]$mem.FpTn -lt 0 -or $null -eq $data) { return '' }
+    $hit = 0
+    try {
+        $fl = Read-ScpTrackFlux '' ([int]$mem.FpTn) $data
+        if (-not $fl -or $fl.Count -eq 0) { return '' }
+        $cell = [double]$mem.FpCell
+        $k = "$([math]::Floor([int]$mem.FpTn / 2)).$([int]$mem.FpTn % 2)"
+        if ($tracks -and $tracks.ContainsKey($k) -and $tracks[$k] -and [double]$tracks[$k].Cell -gt 0) { $cell = [double]$tracks[$k].Cell }
+        if (-not ($cell -gt 0)) { return '' }
+        $hit = [int][ScpStats]::Match($fl, $cell, $fp)
+    } catch { return '' }
+    if ($hit * 4 -ge $fp.Count * 3) { return 'same' }
+    return 'other'
 }
 
 function Get-TargetWriteZoneCyls($rep, [int]$lh) {
@@ -448,6 +627,7 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
             $sp = Get-RepHeadSpec $rep ([int]$lk)
             if ($sp) { $p.H[$lk].W = [string]$sp }
             $p.H[$lk].Zones = Get-TargetWriteZoneCyls $rep ([int]$lk)
+            $p.H[$lk].ZoneDz = Get-TargetWriteZoneDz $rep ([int]$lk)   # 12.15 rc2 (C5.1)
         }
         $n = @($rep.Written.Keys).Count
         if ($n -eq 0) { $n = @($rep.State.Keys).Count }
@@ -459,7 +639,10 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
     $p.At = $now.ToString('yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture)
     # Lecteurs tires de la cle (une memoire relue ou deplacee par Edit-DriveData ne les porte pas)
     $how = [string]$p.How
-    foreach ($f in 'Written', 'PlanTracks', 'Check', 'ImgPath', 'How', 'Src', 'Tgt') { $p.Remove($f) }
+    $prev = $p.Prev
+    foreach ($f in 'Written', 'PlanTracks', 'Check', 'ImgPath', 'How', 'Src', 'Tgt', 'Prev') { $p.Remove($f) }
+    # 12.15 rc2 (C5.4) : memoires des autres disquettes gardees avec celle-ci (Get-TargetWriteOlder)
+    $p.Older = Get-TargetWriteOlder $p $prev
     $script:LastTargetWrites[$pk] = $p
     # Version finale (mesure obligatoire) : tetes dont le facteur n a pas ete mesure sur la disquette elle-meme
     # (Get-TargetWriteNoLearn). Aucune tete ne peut apprendre : la ligne ne promet plus de recalage, avec la consigne
@@ -495,19 +678,42 @@ function Update-TargetWriteMemoryGw([int]$code, [bool]$incomplete) {
     if ($script:WriteQueue.Count -eq 0) { Complete-TargetWriteMemory $true }
 }
 
-function Get-TargetWriteMemoryFor([string]$tgt) {
+function Get-TargetWriteMemoryFor([string]$tgt, [string]$path = '', $tracks = $null) {
     # Memoire de la derniere ecriture pour le lecteur cible $tgt, toutes sources confondues (la plus recente) :
     # @{ Key ; Src ; Tgt ; Mem } ; $null sans elle
+    # 12.15 rc2 (C5.4, D8-l) : $path, SCP de la mesure par le lecteur cible ($tracks : cle « c.h » -> metriques) : parmi
+    # toutes les memoires de ce lecteur (Older compris), la plus recente dont l empreinte est retrouvee dans la mesure
+    # (Test-TargetWriteSameDisk) : Disk 'same' ; sinon la plus recente, comme avant : Disk 'other' quand son empreinte
+    # n est pas retrouvee (ni pistes protegees ni recalage repris d elle), '' quand on ne peut pas le dire (sans empreinte :
+    # regle d avant). Rend aussi Latest (memoire la plus recente de son couple). Sans $path : comme avant, Disk ''
     if (-not $tgt -or $null -eq $script:LastTargetWrites) { return $null }
     $best = $null; $bd = [datetime]::MinValue
+    $cands = @()
     foreach ($k in @($script:LastTargetWrites.Keys)) {
         $x = Split-CrossDrive ([string]$k)
         if (-not $x -or [string]$x.Tgt -cne $tgt) { continue }
         $m = $script:LastTargetWrites[$k]
         if (-not $m) { continue }
         $d = ConvertTo-RecalDate ([string]$m.At)
-        if (-not $best -or $d -gt $bd) { $best = @{ Key = [string]$k; Src = [string]$x.Src; Tgt = [string]$x.Tgt; Mem = $m }; $bd = $d }
+        if (-not $best -or $d -gt $bd) { $best = @{ Key = [string]$k; Src = [string]$x.Src; Tgt = [string]$x.Tgt; Mem = $m; Disk = ''; Latest = $true }; $bd = $d }
+        if ($path) {
+            $cands += , @{ Key = [string]$k; Src = [string]$x.Src; Tgt = [string]$x.Tgt; Mem = $m; D = $d; Latest = $true }
+            foreach ($o in @($m.Older)) { if ($o) { $cands += , @{ Key = [string]$k; Src = [string]$x.Src; Tgt = [string]$x.Tgt; Mem = $o; D = (ConvertTo-RecalDate ([string]$o.At)); Latest = $false } } }
+        }
     }
+    if (-not $best -or -not $path) { return $best }
+    $fpc = @(foreach ($c in $cands) { if (@($c.Mem.Fp | Where-Object { $_ }).Count -gt 0) { $c } })
+    if ($fpc.Count -eq 0) { return $best }
+    $data = $null
+    try { $data = [System.IO.File]::ReadAllBytes($path) } catch { return $best }
+    $same = $null; $bv = ''
+    foreach ($c in $fpc) {
+        $v = [string](Test-TargetWriteSameDisk $c.Mem $data $tracks)
+        if ([object]::ReferenceEquals($c.Mem, $best.Mem)) { $bv = $v }
+        if ($v -ceq 'same' -and (-not $same -or $c.D -gt $same.D)) { $same = $c }
+    }
+    if ($same) { return @{ Key = [string]$same.Key; Src = [string]$same.Src; Tgt = [string]$same.Tgt; Mem = $same.Mem; Disk = 'same'; Latest = [bool]$same.Latest } }
+    if ($bv -ceq 'other') { $best.Disk = 'other' }
     return $best
 }
 
@@ -532,16 +738,18 @@ function Get-TargetReadGain([string]$drive, [string]$fam, [int]$h) {
     return @{ G = 2 * $s; Measured = $true }
 }
 
-function Get-TargetWriteProt([string]$drive, $tracks) {
+function Get-TargetWriteProt([string]$drive, $tracks, [string]$path = '') {
     # 12.13 (version finale) : pistes protegees contre la copie de l image IPF de la derniere ecriture gardee en memoire
     # pour le lecteur cible $drive (Get-TargetWriteMemoryFor ; Prot, New-TargetWriteMemory), que la mesure de qualite par
     # ce lecteur ne juge pas (Invoke-AlignAnalysis, 190) : seulement quand la mesure $tracks (cle 'cylindre.tete' ->
     # metriques, Get-TrackMetrics) compte autant de pistes que l ecriture, de la meme famille (meme disquette probable,
     # comme pour le recalage, Get-TargetRecalReadback). Rend @{ Prot = @{ 'c.h' = $true } ; Image ; Date } ; $null sinon
     # (aucune memoire pour ce lecteur, ecriture sans piste protegee, mesure d une autre etendue ou d une autre famille)
+    # 12.15 rc2 (D8-l) : $path, SCP de la mesure : memoire de la disquette reconnue, aucune si l empreinte de la plus
+    # recente n est pas retrouvee (Get-TargetWriteMemoryFor)
     if (-not $tracks) { return $null }
-    $wm = Get-TargetWriteMemoryFor $drive
-    if (-not $wm -or -not $wm.Mem) { return $null }
+    $wm = Get-TargetWriteMemoryFor $drive $path $tracks
+    if (-not $wm -or -not $wm.Mem -or [string]$wm.Disk -ceq 'other') { return $null }
     $mem = $wm.Mem
     $pk = @(@($mem.Prot) | Where-Object { $_ } | ForEach-Object { [string]$_ })
     if ($pk.Count -eq 0 -or @($tracks.Keys).Count -ne [int]$mem.Tracks) { return $null }
@@ -552,15 +760,16 @@ function Get-TargetWriteProt([string]$drive, $tracks) {
     return @{ Prot = $ks; Image = [string]$mem.Image; Date = [string]$mem.Date }
 }
 
-function Get-TargetWriteMix([string]$drive, $tracks) {
+function Get-TargetWriteMix([string]$drive, $tracks, [string]$path = '') {
     # 12.14 : pistes dont la precompensation a ete adaptee a leur longueur (Mix, New-TargetWriteMemory) dans la derniere
     # ecriture gardee en memoire pour le lecteur cible $drive, presentes dans la mesure $tracks (cle 'cylindre.tete' ->
     # metriques) : @{ 'c.h' = $true }, aux conditions de Get-TargetWriteProt (autant de pistes que l ecriture, meme
     # famille) ; table vide sinon. Pour l avis d une mesure jugee pour le lecteur cible (Get-TargetMeasureWarn, 190)
+    # 12.15 rc2 (D8-l) : $path comme Get-TargetWriteProt
     $ks = @{}
     if (-not $tracks) { return $ks }
-    $wm = Get-TargetWriteMemoryFor $drive
-    if (-not $wm -or -not $wm.Mem) { return $ks }
+    $wm = Get-TargetWriteMemoryFor $drive $path $tracks
+    if (-not $wm -or -not $wm.Mem -or [string]$wm.Disk -ceq 'other') { return $ks }
     $mem = $wm.Mem
     $mk = @(@($mem.Mix) | Where-Object { $_ } | ForEach-Object { [string]$_ })
     if ($mk.Count -eq 0 -or @($tracks.Keys).Count -ne [int]$mem.Tracks) { return $ks }
@@ -578,6 +787,68 @@ function Get-TargetReadFamily($tracks) {
     $c = [double](Get-Median $cs)
     $f = if ($c -lt 1500) { 'hd' } elseif ($c -lt [double]$script:PrecompThresholdNs) { 'long' } else { 'std' }
     return @{ Fam = $f; Cell = $c }
+}
+
+function Get-ReadOffset($tracks, [string]$drive, $skip = $null) {
+    # 12.15 rc2 (C5.3) : decalage de precompensation corrigible lu sur une mesure de l onglet Qualite par le lecteur
+    # $drive, par tete physique : mediane de e(c) = (ecart 3T + ecart 4T) x cellule / g (g : Get-TargetReadGain de ce
+    # lecteur, de la famille de la mesure et de cette tete), sur les memes pistes que l estimation d une relecture
+    # (Get-TargetRecalReadback) : SAINES (niveau 0, ni illisibles ni faibles), sans erreur par tour, rapports et cellule
+    # mesures, hors $skip (cles « c.h » : pistes protegees d un IPF, pistes a precompensation adaptee a leur longueur).
+    # Meme signe : + = precompensation trop forte. A part de la forme (asymetrie, score), qu il ne change pas. Rend
+    # @{ Fam ; H = @{ 0 ; 1 -> @{ N ; Med ($null sans piste) ; G (gain de lecture) ; GMeasured } } }
+    $r = @{ Fam = ''; H = @{ 0 = @{ N = 0; Med = $null; G = 0.0; GMeasured = $false }; 1 = @{ N = 0; Med = $null; G = 0.0; GMeasured = $false } } }
+    if (-not $tracks) { return $r }
+    $rf = Get-TargetReadFamily $tracks
+    $r.Fam = [string]$rf.Fam
+    if (-not $r.Fam) { return $r }
+    foreach ($h in 0, 1) {
+        $gn = Get-TargetReadGain $drive $r.Fam $h
+        $g = [double]$gn.G; $r.H[$h].G = $g; $r.H[$h].GMeasured = [bool]$gn.Measured   # cloture de l etape 2 (C5.8 n 59)
+        if (-not ($g -gt 0)) { continue }
+        $es = New-Object System.Collections.Generic.List[double]
+        foreach ($k in @($tracks.Keys)) {
+            $pp = @(([string]$k) -split '\.')
+            if ($pp.Count -ne 2 -or [int]$pp[1] -ne $h) { continue }
+            $m = $tracks[$k]
+            if (($skip -and $skip.ContainsKey([string]$k)) -or -not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak -or [double]$m.Ooc -ne 0) { continue }
+            $d3 = [double]$m.R3 - 1.5; $d4 = [double]$m.R4 - 2.0; $cell = [double]$m.Cell
+            if ([double]::IsNaN($d3) -or [double]::IsNaN($d4) -or -not ($cell -gt 0)) { continue }
+            $es.Add(($d3 + $d4) * $cell / $g)
+        }
+        $r.H[$h].N = $es.Count
+        if ($es.Count -gt 0) { $r.H[$h].Med = [double](Get-Median $es.ToArray()) }
+    }
+    return $r
+}
+
+function Get-ReadGainText($off) {
+    # 12.15 rc2 (C5.8 n 59) : gain de lecture de chaque tete ($off : Get-ReadOffset, G et GMeasured), au centieme, et son
+    # origine : derniere mesure sur l image de ce lecteur (Get-TargetReadGain) ou valeur par defaut (AsymExpGainFallback) ;
+    # tete sans gain : « - » ; '' sans famille. Ligne « Gain de lecture » de l en-tete de l export de l onglet Qualite
+    if (-not $off -or -not $off.H -or -not [string]$off.Fam) { return '' }
+    $parts = @()
+    foreach ($h in 0, 1) {
+        $e = $off.H[$h]
+        if (-not $e -or -not ([double]$e.G -gt 0)) { $parts += ((T 'tête {0} : -') -f "$h"); continue }
+        $src = if ($e.GMeasured) { (T "d'après la mesure sur l'image") } else { (T 'valeur par défaut') }
+        $parts += ((T 'tête {0} : {1} ({2})') -f "$h", (Format-UiNum ([double]$e.G) '0.00'), $src)
+    }
+    return ($parts -join (T ' ; '))
+}
+
+function Get-ReadOffsetText($off) {
+    # 12.15 rc2 (C5.3) : phrase du decalage corrigible ($off : Get-ReadOffset), au dixieme de ns signe ; tete sans piste
+    # retenue : « non mesuré » ; '' quand aucune tete n en a
+    if (-not $off -or -not $off.H) { return '' }
+    $sg = '+0.0;-0.0;0.0'
+    $v0 = $off.H[0].Med; $v1 = $off.H[1].Med
+    if ($null -eq $v0 -and $null -eq $v1) { return '' }
+    $a = if ($null -ne $v0) { Format-UiNum ([double]$v0) $sg } else { '' }
+    $b = if ($null -ne $v1) { Format-UiNum ([double]$v1) $sg } else { '' }
+    if ($null -eq $v0) { return ((T 'Décalage corrigible : tête 0 non mesuré, tête 1 {0} ns (signe + : précompensation trop forte).') -f $b) }
+    if ($null -eq $v1) { return ((T 'Décalage corrigible : tête 0 {0} ns, tête 1 non mesuré (signe + : précompensation trop forte).') -f $a) }
+    return ((T 'Décalage corrigible : tête 0 {0} ns, tête 1 {1} ns (signe + : précompensation trop forte).') -f $a, $b)
 }
 
 function Get-TargetMeasurePlan([string]$drive, $tracks, $brand = $null) {
@@ -618,7 +889,7 @@ function Get-TargetMeasurePlan([string]$drive, $tracks, $brand = $null) {
     $r.Brand = $br
     # Facteur de la disquette comme une ecriture « Ecrire sans mesure » (Get-WriteFactorPlan sans $next) : Get-DriveK de la
     # marque, ramene a [0 ; ContentFMax] ; pente de la marque quand son facteur vient de l asymetrie
-    $wf = @{ Apply = $true; Hard = $hard; F0 = 1.0; F1 = 1.0; K = @{}; Src = @{}; SRel = @{ 0 = $null; 1 = $null } }
+    $wf = @{ Apply = $true; Hard = $hard; F0 = 1.0; F1 = 1.0; K = @{}; Src = @{}; SRel = @{ 0 = $null; 1 = $null }; Brand = $br }   # 12.15 rc2 (C5.7) : Brand
     $st = @{}
     foreach ($h in 0, 1) {
         $dk = Get-DriveK $drive $r.Fam $h $br
@@ -709,9 +980,17 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
     $nOk = 0
     foreach ($lh in $wh) {
         $hm = $mem.H["$lh"]
-        $o = @{ Ok = $false; Why = New-Object System.Collections.Generic.List[string]; N = 0; Blocks = 0; Med = $null; Est = $null; G = 0.0; GMeasured = $false; Phys = $lh; O = 0 }
+        $o = @{ Ok = $false; Why = New-Object System.Collections.Generic.List[string]; N = 0; Blocks = 0; Med = $null; Est = $null; G = 0.0; GMeasured = $false; Phys = $lh; O = 0; NZ = 0 }
         if ($hm) { $o.Phys = [int]$hm.Phys; $o.O = [int]$hm.O }
         $zs = @{}; if ($hm) { foreach ($c in @($hm.Zones)) { $zs[[int]$c] = $true } }
+        # 12.15 rc2 (C5.1) : cylindres des zones gardees dont la correction ecrite est connue (ZoneDz, Get-TargetWriteZoneDz) :
+        # comptes, correction retiree. SIGNE, tire du code : une piste de zone est ecrite avec W + Dz (170, Get-WriteZoneSpec :
+        # W'(c) = W(c) + Dz), W etant la courbe ecrite hors zone (recalage O compris) ; e = (ecart 3T + ecart 4T) x cellule / g
+        # croit avec la precompensation ecrite (e > 0 : trop de precompensation, Get-TargetRecalHeadText ; 170,
+        # Get-WriteZoneScan : Dz = -F x E0, un ecart positif corrige en baissant W) ; la piste de zone relit donc e + Dz,
+        # et l echantillon comparable aux autres pistes est e - Dz. Memoire sans ZoneDz (version anterieure) : exclus comme avant
+        $zd = @{}; if ($hm -and $hm.ZoneDz) { foreach ($q in @($hm.ZoneDz.Keys)) { $zd[[int]$q] = [double]$hm.ZoneDz[$q] } }
+        $o.NZ = 0
         $gn = Get-TargetReadGain $drive ([string]$mem.Fam) $lh
         $o.G = [double]$gn.G; $o.GMeasured = [bool]$gn.Measured
         $es = New-Object System.Collections.Generic.List[double]; $blk = @{}
@@ -719,10 +998,12 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
             $pp = @($k -split '\.')
             if ($pp.Count -ne 2 -or [int]$pp[1] -ne $lh) { continue }
             $c = [int]$pp[0]; $m = $tracks[$k]
-            if ($pt.ContainsKey($k) -or $mxk.ContainsKey($k) -or -not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak -or [double]$m.Ooc -ne 0 -or $zs.ContainsKey($c)) { continue }
+            if ($pt.ContainsKey($k) -or $mxk.ContainsKey($k) -or -not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak -or [double]$m.Ooc -ne 0 -or ($zs.ContainsKey($c) -and -not $zd.ContainsKey($c))) { continue }
             $d3 = [double]$m.R3 - 1.5; $d4 = [double]$m.R4 - 2.0; $cell = [double]$m.Cell
             if ([double]::IsNaN($d3) -or [double]::IsNaN($d4) -or -not ($cell -gt 0)) { continue }
-            $es.Add(($d3 + $d4) * $cell / $o.G)
+            $ev = ($d3 + $d4) * $cell / $o.G
+            if ($zs.ContainsKey($c)) { $ev -= [double]$zd[$c]; $o.NZ++ }
+            $es.Add($ev)
             $b = [int][math]::Floor($c / 10); $blk[$b] = 1 + $(if ($blk.ContainsKey($b)) { [int]$blk[$b] } else { 0 })
         }
         $o.N = $es.Count
@@ -737,7 +1018,10 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
             foreach ($ck in $cks) { $cv = Get-DriveCurve "$src>$tgt" $ck; if ($cv -and [string]$cv.Date -ceq [string]$hm.XDate) { $cur = $true; break } }
             if (-not $cur -or [string]$mem.Calc -cne [string]$script:CalibCalc) { $o.Why.Add(((T 'tête {0} : courbe croisée recalibrée ou calcul changé depuis cette écriture, le recalage ne vaudrait plus pour la courbe croisée actuelle') -f "$lh")) }
         }
-        if ($o.N -lt $nMin) { $o.Why.Add(((T 'tête {0} : {1} piste(s) retenue(s) (saines, sans erreur, hors zones corrigées), il en faut {2}') -f "$lh", "$($o.N)", "$nMin")) }
+        if ($o.N -lt $nMin) {
+            if ($zd.Count -gt 0) { $o.Why.Add(((T 'tête {0} : {1} piste(s) retenue(s) (saines, sans erreur ; zones corrigées comptées, leur correction retirée), il en faut {2}') -f "$lh", "$($o.N)", "$nMin")) }
+            else { $o.Why.Add(((T 'tête {0} : {1} piste(s) retenue(s) (saines, sans erreur, hors zones corrigées), il en faut {2}') -f "$lh", "$($o.N)", "$nMin")) }
+        }
         elseif ($o.Blocks -lt $bMin) { $o.Why.Add(((T 'tête {0} : {1} bloc(s) de 10 cylindres ayant au moins {2} pistes retenues, il en faut {3}') -f "$lh", "$($o.Blocks)", "$bTr", "$bMin")) }
         if ($null -ne $o.Med -and [math]::Abs([double]$o.Med) -gt $gMax) { $o.Why.Add(((T 'tête {0} : écart médian {1} ns, au-delà de ± {2} ns : trop grand pour venir de la courbe croisée, vérifiez le facteur de la disquette') -f "$lh", (Format-UiNum ([double]$o.Med) '+0.0;-0.0;0.0'), (Format-UiNum $gMax '0'))) }
         $o.Ok = ($o.Why.Count -eq 0)
@@ -757,9 +1041,13 @@ function Get-TargetRecalUpdate([string]$src, [string]$tgt, $mem, $ev, $now) {
     # remise a zero. Ecriture deja relue (meme identifiant) : son estimation devient la moyenne de ses relectures (NR) ;
     # sinon elle s ajoute, et seules les TargetRecalMaxItems ecritures les plus recentes restent. Ns : Get-TargetRecalNs.
     # Rend une liste de @{ Key ; Head (logique) ; Phys ; Old (entree d avant ou $null) ; Reset ; New }
+    # 12.15 rc2 : marque de l ecriture relue gardee (Brand, C5.7) ; relectures d avant la date d oubli du couple non
+    # comptees (C5.2) : une ecriture deja relue avant cette date prend l estimation de cette relecture seule
     $out = New-Object System.Collections.Generic.List[object]
     $stamp = ([datetime]$now).ToString('yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture)
     $max = [math]::Max(1, [int]$script:TargetRecalMaxItems)
+    $since = Get-TargetRecalSince "$src>$tgt"
+    $sinceD = ConvertTo-RecalDate $since
     foreach ($lk in @($ev.Heads.Keys | Sort-Object)) {
         $o = $ev.Heads[$lk]
         if (-not $o.Ok) { continue }
@@ -771,19 +1059,22 @@ function Get-TargetRecalUpdate([string]$src, [string]$tgt, $mem, $ev, $now) {
         $xd = [string]$hm.XDate
         $reset = ($null -ne $old -and ([string]$old.XDate -cne $xd -or [string]$old.Calc -cne [string]$script:CalibCalc))
         $items = New-Object System.Collections.Generic.List[object]
-        if ($old -and -not $reset) { foreach ($it in @($old.Items | Where-Object { $_ })) { $items.Add(@{ WriteId = [string]$it.WriteId; Date = [string]$it.Date; Est = [double]$it.Est; Tracks = [int]$it.Tracks; NR = [math]::Max(1, [int]$it.NR); Read = [string]$it.Read; K = $it.K }) } }
+        if ($old -and -not $reset) { foreach ($it in @($old.Items | Where-Object { $_ })) { $items.Add(@{ WriteId = [string]$it.WriteId; Date = [string]$it.Date; Est = [double]$it.Est; Tracks = [int]$it.Tracks; NR = [math]::Max(1, [int]$it.NR); Read = [string]$it.Read; K = $it.K; Brand = [string]$it.Brand }) } }
         $hit = $null
         foreach ($it in $items) { if ([string]$it.WriteId -ceq [string]$mem.Id) { $hit = $it } }
-        if ($hit) {
+        if ($hit -and $sinceD -ne [datetime]::MinValue -and (ConvertTo-RecalDate ([string]$hit.Read)) -lt $sinceD) {
+            # 12.15 rc2 (C5.2) : ecriture relue avant la date d oubli : ses relectures passees ne comptent plus
+            $hit.Est = [math]::Round([double]$o.Est, 2); $hit.NR = 1; $hit.Read = $stamp; $hit.Tracks = [int]$o.N; $hit.K = $kw
+        } elseif ($hit) {
             # Ecriture deja relue : moyenne de ses relectures, a sa place (ordre des ecritures)
             $hit.Est = [math]::Round(([double]$hit.Est * [int]$hit.NR + [double]$o.Est) / ([int]$hit.NR + 1), 2)
             $hit.NR = [int]$hit.NR + 1; $hit.Read = $stamp; $hit.Tracks = [int]$o.N; $hit.K = $kw
         } else {
-            $items.Add(@{ WriteId = [string]$mem.Id; Date = [string]$mem.Date; Est = [math]::Round([double]$o.Est, 2); Tracks = [int]$o.N; NR = 1; Read = $stamp; K = $kw })
+            $items.Add(@{ WriteId = [string]$mem.Id; Date = [string]$mem.Date; Est = [math]::Round([double]$o.Est, 2); Tracks = [int]$o.N; NR = 1; Read = $stamp; K = $kw; Brand = [string]$mem.Brand })
         }
         while ($items.Count -gt $max) { $items.RemoveAt(0) }
         $arr = $items.ToArray()
-        $new = @{ Ns = (Get-TargetRecalNs $arr); N = $arr.Count; Items = $arr; XDate = $xd; XKey = [string]$hm.XKey; Calc = [string]$script:CalibCalc; At = $stamp }
+        $new = @{ Ns = (Get-TargetRecalNs $arr $since); N = $arr.Count; Items = $arr; XDate = $xd; XKey = [string]$hm.XKey; Calc = [string]$script:CalibCalc; At = $stamp }
         $out.Add(@{ Key = $key; Head = [int]$lk; Phys = [int]$o.Phys; Old = $old; Reset = $reset; New = $new })
     }
     return ,$out.ToArray()
@@ -866,7 +1157,7 @@ function Get-TargetRecalSmallText([string]$src, [string]$tgt, $mem, $ev, $update
     return ($line + (Get-TargetRecalCapText $src $tgt ([string]$mem.Fam) $updates))
 }
 
-function Invoke-TargetRecalOffer($res, $tracks) {
+function Invoke-TargetRecalOffer($res, $tracks, [string]$path = '') {
     if ($null -ne $script:UiMarks) { Add-UiMark (T 'recalage de la courbe croisée') }
     # Fin d une mesure de l onglet Qualite (Invoke-AlignAnalysis, 190) : quand le lecteur qui a relu est le lecteur cible de
     # la derniere ecriture gardee en memoire pour lui (Get-TargetWriteMemoryFor), la relecture est jugee par la regle R17
@@ -879,12 +1170,20 @@ function Invoke-TargetRecalOffer($res, $tracks) {
     # 12.14 : relecture admise qui ne changerait le recalage arrondi au ns d aucune tete retenue d au moins
     # TargetRecalMinStepNs (Test-TargetRecalWorth) : fenetre non proposee, rien d enregistre, une ligne de journal
     # (Get-TargetRecalSmallText) ; tete au plafond : dit dans la fenetre et au journal (Get-TargetRecalCapText).
-    # Rend 'none', 'loop', 'refused', 'small' (12.14), 'declined' ou 'stored'
+    # Rend 'none', 'loop', 'refused', 'small' (12.14), 'declined' ou 'stored' ; 12.15 rc2 (D8-l) : 'other'
+    # 12.15 rc2 (C5.4, D8-l) : $path, SCP de la mesure : memoire de la disquette reconnue par son empreinte, une ligne de
+    # journal ; empreinte de la plus recente non retrouvee : une ligne, rien de propose ('other')
     if (-not $res -or [string]$res.Kind -ne 'measure') { return 'none' }
     $drv = if ($res.Ctx -and $res.Ctx.Drive) { [string]$res.Ctx.Drive } else { [string]$cmbDrive.Text }
-    $wm = Get-TargetWriteMemoryFor $drv
+    $wm = Get-TargetWriteMemoryFor $drv $path $tracks
     if (-not $wm) { return 'none' }
     $mem = $wm.Mem; $src = [string]$wm.Src; $tgt = [string]$wm.Tgt
+    $once = (-not $script:AlignLoop -or [int]$script:QualView.Pass -le 1)
+    if ([string]$wm.Disk -ceq 'other') {
+        if ($once) { Append-Log ((T "Mesure par le lecteur {0} : disquette différente de la dernière écriture gardée en mémoire ({1}) ; ni pistes protégées ni recalage repris de cette écriture.") -f $drv, ((T 'écriture du {0}, image « {1} »') -f "$($mem.Date)", "$($mem.Image)")) }
+        return 'other'
+    }
+    if ([string]$wm.Disk -ceq 'same' -and $once) { Append-Log ((T "Relecture rapprochée de l'écriture du {0} pour le lecteur {1} (disquette reconnue).") -f "$($mem.Date)", $tgt) }
     # Version finale (relecture) : aucune tete de cette ecriture ne peut recaler la courbe croisee (Get-TargetWriteNoLearn :
     # facteur de la marque, k = 1, origine inconnue) : cette raison seule, a toute relecture par le lecteur cible (mesure
     # partielle ou continue comprises), et jamais l invitation a mesurer toute la disquette, qui serait refusee aussi
@@ -912,6 +1211,8 @@ function Invoke-TargetRecalOffer($res, $tracks) {
     $up = Get-TargetRecalUpdate $src $tgt $mem $ev (Get-Date)
     if (-not (Test-TargetRecalWorth $up)) { Append-Log (Get-TargetRecalSmallText $src $tgt $mem $ev $up); return 'small' }
     $lines = @(foreach ($u in $up) { Get-TargetRecalHeadText $mem $ev.Heads["$($u.Head)"] $u $tgt })
+    # 12.15 rc2 (C5.1) : pistes des zones corrigees comptees, leur correction retiree (Get-TargetRecalReadback)
+    foreach ($u in $up) { $oz = $ev.Heads["$($u.Head)"]; if ($oz -and [int]$oz.NZ -gt 0) { $lines += ((T 'Tête {0} : {1} piste(s) des zones corrigées comptée(s), leur correction retirée.') -f "$($u.Head)", "$([int]$oz.NZ)") } }
     $lines += @($hw)
     # rc8 (rendu) : g des deux tetes separes par T(' ; ') comme les listes de Format-WritePlan (145) : « ; » en anglais
     $gt = @(foreach ($lk in @($ev.Heads.Keys | Sort-Object)) { $o = $ev.Heads[$lk]; if ($o.GMeasured) { (T "tête {0} : g = {1}, deux fois la pente mesurée sur l'image") -f "$lk", (Format-UiNum ([double]$o.G) '0.00') } else { (T 'tête {0} : g = {1} par défaut, pente non mesurée') -f "$lk", (Format-UiNum ([double]$o.G) '0.00') } })
@@ -950,12 +1251,18 @@ function Get-TargetRecalSummaryText([string]$src, [string]$tgt, [string]$fam) {
     $sg = '+0.0;-0.0;0.0'
     $nb = [string][char]0x00A0
     $parts = @(); $reads = 0; $last = ''; $stale = $false
+    # 12.15 rc2 (C5.2) : relectures d avant la date d oubli du couple non comptees ; entree sans relecture depuis : comme
+    # sans entree, et une ligne qui le dit quand aucune tete n en a
+    $since = Get-TargetRecalSince "$src>$tgt"; $hidden = $false; $nOld = 0
     foreach ($h in 0, 1) {
         $e = Get-TargetRecalEntry $src $tgt $fam $h
         if (-not $e) { continue }
+        $sel = Select-TargetRecalItems $e.Items $since
+        $nOld += [int]$sel.Old
+        if (@($sel.Items).Count -eq 0) { $hidden = $true; continue }
         $pv = ((T 'tête {0} {1} ns') -f "$h", (Format-UiNum ([double]$e.Ns) $sg).Replace('-', [string][char]0x2212)).Replace(' ', $nb)
         $parts += $pv
-        $rd = Get-TargetRecalReads $e
+        $rd = Get-TargetRecalReads $e $sel.Items
         if ([int]$rd.N -gt $reads) { $reads = [int]$rd.N }
         if ([string]$rd.Last -and (-not $last -or (ConvertTo-RecalDate ([string]$rd.Last)) -gt (ConvertTo-RecalDate $last))) { $last = [string]$rd.Last }
         # Courbe croisee qui a servi a l apprendre (XKey ; sans elle, la courbe par tete puis la commune) : absente, d une autre
@@ -965,9 +1272,14 @@ function Get-TargetRecalSummaryText([string]$src, [string]$tgt, [string]$fam) {
         foreach ($ck in $cks) { $cv = Get-DriveCurve "$src>$tgt" $ck; if ($cv -and [string]$cv.Date -ceq [string]$e.XDate) { $ok = $true; break } }
         if (-not $ok -or [string]$e.Calc -cne [string]$script:CalibCalc) { $stale = $true }
     }
-    if ($parts.Count -eq 0) { return '' }
+    $sdt = if ($since) { (ConvertTo-RecalDate $since).ToString('dd/MM/yyyy', [System.Globalization.CultureInfo]::InvariantCulture) } else { '' }
+    if ($parts.Count -eq 0) {
+        if ($hidden) { return ((T "Recalage de la courbe croisée {0} → {1} ({2}) : relectures d'avant le {3} non comptées, aucune relecture depuis.") -f $src, $tgt, (Get-CalibFamilyName $fam), $sdt) }
+        return ''
+    }
     $lt = if ($last) { (ConvertTo-RecalDate $last).ToString('dd/MM/yyyy', [System.Globalization.CultureInfo]::InvariantCulture) } else { '?' }
     $t = (T 'Recalage de la courbe croisée {0} → {1} ({2}) : {3} ; {4} relecture(s), dernière le {5}.') -f $src, $tgt, (Get-CalibFamilyName $fam), ($parts -join ', '), "$reads", $lt
+    if ($nOld -gt 0) { $t += ' ' + ((T "Relectures d'avant le {0} non comptées.") -f $sdt) }
     if ($stale) { $t += ' ' + (T 'Sans effet : courbe croisée recalibrée ou calcul changé depuis.') }
     return $t
 }
@@ -982,7 +1294,8 @@ function Export-TargetRecal {
         $e = $script:TargetRecal[$k]
         if (-not $e) { continue }
         # 12.12 : k de l ecriture relue (regime), absent d une ecriture relue par une 12.11 et non retrouvee
-        $its = @(foreach ($it in @($e.Items | Where-Object { $_ })) { $d = [ordered]@{ writeId = [string]$it.WriteId; date = [string]$it.Date; est = [math]::Round([double]$it.Est, 2); pistes = [int]$it.Tracks; nr = [math]::Max(1, [int]$it.NR); read = [string]$it.Read }; if ($null -ne $it.K) { $d['k'] = [math]::Round([double]$it.K, 3) }; $d })
+        # 12.15 rc2 (C5.7) : marque de la disquette relue, seulement quand elle est connue
+        $its = @(foreach ($it in @($e.Items | Where-Object { $_ })) { $d = [ordered]@{ writeId = [string]$it.WriteId; date = [string]$it.Date; est = [math]::Round([double]$it.Est, 2); pistes = [int]$it.Tracks; nr = [math]::Max(1, [int]$it.NR); read = [string]$it.Read }; if ($null -ne $it.K) { $d['k'] = [math]::Round([double]$it.K, 3) }; if ([string]$it.Brand) { $d['brand'] = [string]$it.Brand }; $d })
         $o[[string]$k] = [ordered]@{ ns = [double]$e.Ns; n = $its.Count; xDate = [string]$e.XDate; xKey = [string]$e.XKey; calc = [string]$e.Calc; rule = [string]$script:TargetRule; at = [string]$e.At; items = $its }
     }
     return $o
@@ -1016,7 +1329,7 @@ function Import-TargetRecal($o, [switch]$Legacy) {
                 if ($null -eq $it) { continue }
                 $est = ConvertTo-FiniteOrNull $it.est
                 if ($null -eq $est -or -not [string]$it.writeId) { continue }
-                $its.Add(@{ WriteId = [string]$it.writeId; Date = [string]$it.date; Est = [double]$est; Tracks = [int]$it.pistes; NR = [math]::Max(1, [int]$it.nr); Read = [string]$it.read; K = (ConvertTo-FiniteOrNull $it.k) })
+                $its.Add(@{ WriteId = [string]$it.writeId; Date = [string]$it.date; Est = [double]$est; Tracks = [int]$it.pistes; NR = [math]::Max(1, [int]$it.nr); Read = [string]$it.read; K = (ConvertTo-FiniteOrNull $it.k); Brand = [string]$it.brand })
             }
             if ($its.Count -eq 0 -or -not [string]$v.xDate) { $bad++; continue }
             $raw[$k] = @{ Items = $its; XDate = [string]$v.xDate; XKey = [string]$v.xKey; Calc = [string]$v.calc; At = [string]$v.at }
@@ -1061,10 +1374,34 @@ function Import-TargetRecal($o, [switch]$Legacy) {
         while ($e.Items.Count -gt $max) { $e.Items.RemoveAt(0) }
         if ($e.Items.Count -eq 0) { continue }
         $arr = $e.Items.ToArray()
-        $script:TargetRecal[$k] = @{ Ns = (Get-TargetRecalNs $arr); N = $arr.Count; Items = $arr; XDate = [string]$e.XDate; XKey = [string]$e.XKey; Calc = [string]$e.Calc; At = [string]$e.At }
+        $script:TargetRecal[$k] = @{ Ns = (Get-TargetRecalNs $arr (Get-TargetRecalSince $k)); N = $arr.Count; Items = $arr; XDate = [string]$e.XDate; XKey = [string]$e.XKey; Calc = [string]$e.Calc; At = [string]$e.At }   # 12.15 rc2 (C5.2) : date d oubli, relue avant (Load-Config)
         $n++
     }
     return @{ N = $n; Bad = $bad; Converted = $conv; Dropped = $drop }
+}
+
+function Export-TargetRecalSince {
+    # 12.15 rc2 (C5.2) : bloc write.targetRecalSince de la configuration : « source>cible » -> date (yyyy-MM-dd HH:mm:ss),
+    # cles triees ; ecrit seulement avec une entree (Save-Config) ; une version anterieure l ignore
+    $o = [ordered]@{}
+    if ($null -eq $script:TargetRecalSince) { return $o }
+    foreach ($k in @($script:TargetRecalSince.Keys | Sort-Object)) { $v = [string]$script:TargetRecalSince[$k]; if ($v) { $o[[string]$k] = $v } }
+    return $o
+}
+
+function Import-TargetRecalSince($o) {
+    # 12.15 rc2 (C5.2) : bloc write.targetRecalSince -> $script:TargetRecalSince (vide d abord) ; cle « source>cible » et
+    # date lisible exigees, entree illisible ignoree et comptee. A relire avant les recalages (Import-TargetRecal). Rend
+    # @{ N ; Bad }
+    $script:TargetRecalSince = @{}
+    $n = 0; $bad = 0
+    if ($null -eq $o -or $o -is [array] -or $o -is [string] -or $o -is [ValueType]) { return @{ N = 0; Bad = 0 } }
+    foreach ($p in @($o.PSObject.Properties)) {
+        $k = [string]$p.Name; $v = [string]$p.Value
+        if (-not (Split-CrossDrive $k) -or (ConvertTo-RecalDate $v) -eq [datetime]::MinValue) { $bad++; continue }
+        $script:TargetRecalSince[$k] = $v; $n++
+    }
+    return @{ N = $n; Bad = $bad }
 }
 
 function Export-LastTargetWrites {
@@ -1074,23 +1411,41 @@ function Export-LastTargetWrites {
     # cible (Complete-TargetWriteMemory), cles triees ; une version anterieure ignore ce bloc. Version finale : kLearn par
     # tete (Test-TargetRecalKLearn), null pour une memoire de la rc8 qui ne l a pas (Get-TargetWriteKLearnWhy decide alors
     # d apres kSrc ; un faux ecrit a sa place la priverait de l apprentissage)
+    # 12.15 rc2 (C5.4, C5.1, C5.7) : memoires plus anciennes du couple (older, meme forme sans older), empreinte (fp, fpTn,
+    # fpCell), marque (brand) et correction des zones par tete (zoneDz) : ecrits seulement quand ils portent une valeur
+    # (ConvertTo-TargetWriteMemCfg) ; une version anterieure lit les memes champs qu avant et ignore ceux-la
     $o = [ordered]@{}
     if ($null -eq $script:LastTargetWrites) { return $o }
     foreach ($k in @($script:LastTargetWrites.Keys | Sort-Object)) {
         $m = $script:LastTargetWrites[$k]
         if (-not $m) { continue }
-        $hs = [ordered]@{}
-        foreach ($lk in @($m.H.Keys | Sort-Object)) {
-            $h = $m.H[$lk]
-            $hs[[string]$lk] = [ordered]@{ phys = [int]$h.Phys; w = [string]$h.W; o = [int]$h.O; oRecal = [double]$h.ORecal; xDate = [string]$h.XDate; xKey = [string]$h.XKey
-                                          k = [double]$h.K; kSrc = [string]$h.KSrc; kMeasured = [bool]$h.KMeasured; kLearn = $(if ($null -ne $h.KLearn) { [bool]$h.KLearn } else { $null })
-                                          zones = @(@($h.Zones) | ForEach-Object { [int]$_ }) }
-        }
-        # 12.14 : mix, pistes dont la precompensation a ete adaptee a leur longueur (Mix), comme prot
-        $o[[string]$k] = [ordered]@{ id = [string]$m.Id; date = [string]$m.Date; at = [string]$m.At; image = [string]$m.Image; prot = @(@($m.Prot) | Where-Object { $_ } | ForEach-Object { [string]$_ }); mix = @(@($m.Mix) | Where-Object { $_ } | ForEach-Object { [string]$_ }); fam = [string]$m.Fam; slow = [bool]$m.Slow
-                                     tracks = [int]$m.Tracks; heads = @(@($m.Heads) | ForEach-Object { [int]$_ }); verdict = [string]$m.Verdict; calc = [string]$m.Calc; rule = $(if ($m.OldRule -eq $true) { '' } else { [string]$script:TargetRule }); h = $hs }
+        $d = ConvertTo-TargetWriteMemCfg $m
+        $ol = @(foreach ($x in @($m.Older)) { if ($x) { ConvertTo-TargetWriteMemCfg $x } })
+        if ($ol.Count -gt 0) { $d['older'] = $ol }
+        $o[[string]$k] = $d
     }
     return $o
+}
+
+function ConvertTo-TargetWriteMemCfg($m) {
+    # Memoire d ecriture (New-TargetWriteMemory) -> objet de la configuration (Export-LastTargetWrites) ; champs de la 12.14
+    # dans le meme ordre, puis ceux de la 12.15 rc2 seulement quand ils portent une valeur
+    $hs = [ordered]@{}
+    foreach ($lk in @($m.H.Keys | Sort-Object)) {
+        $h = $m.H[$lk]
+        $hd = [ordered]@{ phys = [int]$h.Phys; w = [string]$h.W; o = [int]$h.O; oRecal = [double]$h.ORecal; xDate = [string]$h.XDate; xKey = [string]$h.XKey
+                          k = [double]$h.K; kSrc = [string]$h.KSrc; kMeasured = [bool]$h.KMeasured; kLearn = $(if ($null -ne $h.KLearn) { [bool]$h.KLearn } else { $null })
+                          zones = @(@($h.Zones) | ForEach-Object { [int]$_ }) }
+        if ($h.ZoneDz -and $h.ZoneDz.Count -gt 0) { $zd = [ordered]@{}; foreach ($c in @($h.ZoneDz.Keys | ForEach-Object { [int]$_ } | Sort-Object)) { $zd["$c"] = [int]$h.ZoneDz[$c] }; $hd['zoneDz'] = $zd }
+        $hs[[string]$lk] = $hd
+    }
+    # 12.14 : mix, pistes dont la precompensation a ete adaptee a leur longueur (Mix), comme prot
+    $d = [ordered]@{ id = [string]$m.Id; date = [string]$m.Date; at = [string]$m.At; image = [string]$m.Image; prot = @(@($m.Prot) | Where-Object { $_ } | ForEach-Object { [string]$_ }); mix = @(@($m.Mix) | Where-Object { $_ } | ForEach-Object { [string]$_ }); fam = [string]$m.Fam; slow = [bool]$m.Slow
+                     tracks = [int]$m.Tracks; heads = @(@($m.Heads) | ForEach-Object { [int]$_ }); verdict = [string]$m.Verdict; calc = [string]$m.Calc; rule = $(if ($m.OldRule -eq $true) { '' } else { [string]$script:TargetRule }); h = $hs }
+    if ([string]$m.Brand) { $d['brand'] = [string]$m.Brand }
+    $fp = @($m.Fp | Where-Object { $_ } | ForEach-Object { [string]$_ })
+    if ($fp.Count -gt 0 -and [int]$m.FpTn -ge 0) { $d['fp'] = $fp; $d['fpTn'] = [int]$m.FpTn; $d['fpCell'] = [math]::Round([double]$m.FpCell, 1) }
+    return $d
 }
 
 function Import-LastTargetWrites($o, [switch]$Legacy) {
@@ -1099,29 +1454,57 @@ function Import-LastTargetWrites($o, [switch]$Legacy) {
     # KLearn $null ; kSrc absent : KSrc vide, tete qui n apprend pas (Get-TargetWriteKLearnWhy). Rend @{ N ; Bad }
     # 12.12 (rc5) : -Legacy (bloc write.lastTargetWrite d une version anterieure) ou regle autre que la regle courante :
     # OldRule, l ecriture a ete faite sous une autre regle de la courbe ecrite et sa relecture n apprend pas
+    # 12.15 rc2 (C5.4) : memoires plus anciennes (older), lues comme la memoire (ConvertFrom-TargetWriteMemCfg) ; une
+    # illisible est ignoree sans compter (la plus recente reste). Champs de la 12.15 rc2 absents : comme avant
     $script:LastTargetWrites = @{}
     $n = 0; $bad = 0
     if ($null -eq $o -or $o -is [array] -or $o -is [string] -or $o -is [ValueType]) { return @{ N = 0; Bad = 0 } }
+    $mx = 4; if ($null -ne $script:TargetWriteMemMax) { $mx = [math]::Max(1, [int]$script:TargetWriteMemMax) }
     foreach ($p in @($o.PSObject.Properties)) {
         $k = [string]$p.Name; $v = $p.Value
         try {
-            if (-not (Split-CrossDrive $k) -or $null -eq $v -or -not [string]$v.id -or -not [string]$v.at -or -not [string]$v.fam -or $null -eq $v.h) { $bad++; continue }
-            $hs = @{}
-            foreach ($q in @($v.h.PSObject.Properties)) {
-                $h = $q.Value
-                if ([string]$q.Name -notmatch '^[01]$' -or $null -eq $h) { continue }
-                $hs[[string]$q.Name] = @{ Phys = [int]$h.phys; W = [string]$h.w; O = [int]$h.o; ORecal = (Get-ConfigDouble $h.oRecal 0.0); XDate = [string]$h.xDate; XKey = [string]$h.xKey
-                                          K = (Get-ConfigDouble $h.k 1.0); KSrc = [string]$h.kSrc; KMeasured = ($h.kMeasured -eq $true); KLearn = $(if ($null -ne $h.kLearn) { ($h.kLearn -eq $true) } else { $null })
-                                          Zones = [int[]]@(@($h.zones) | Where-Object { $null -ne $_ } | ForEach-Object { [int]$_ }) }
+            if (-not (Split-CrossDrive $k)) { $bad++; continue }
+            $m = ConvertFrom-TargetWriteMemCfg $v ([bool]$Legacy)
+            if (-not $m) { $bad++; continue }
+            $ol = @()
+            if (-not $Legacy -and $null -ne $v.older -and $v.older -is [array]) {
+                foreach ($x in @($v.older)) { if ($ol.Count -ge $mx - 1) { break }; try { $om = ConvertFrom-TargetWriteMemCfg $x $false; if ($om) { $ol += , $om } } catch { } }
             }
-            if ($hs.Count -eq 0) { $bad++; continue }
-            $script:LastTargetWrites[$k] = @{ Id = [string]$v.id; Date = [string]$v.date; At = [string]$v.at; Image = [string]$v.image; Fam = [string]$v.fam; Slow = ($v.slow -eq $true)
-                                              Prot = [string[]]@(@($v.prot) | Where-Object { $null -ne $_ -and [string]$_ -match '^\d+\.[01]$' } | ForEach-Object { [string]$_ })
-                                              Mix = [string[]]@(@($v.mix) | Where-Object { $null -ne $_ -and [string]$_ -match '^\d+\.[01]$' } | ForEach-Object { [string]$_ })
-                                              Tracks = [int]$v.tracks; Heads = [int[]]@(@($v.heads) | Where-Object { $null -ne $_ } | ForEach-Object { [int]$_ }); Verdict = [string]$v.verdict; Calc = [string]$v.calc; H = $hs
-                                              Rule = [string]$v.rule; OldRule = [bool]($Legacy -or [string]$v.rule -cne [string]$script:TargetRule) }
+            $m.Older = $ol
+            $script:LastTargetWrites[$k] = $m
             $n++
         } catch { $bad++ }
     }
     return @{ N = $n; Bad = $bad }
+}
+
+function ConvertFrom-TargetWriteMemCfg($v, [bool]$legacy = $false) {
+    # Objet de la configuration -> memoire d ecriture (Import-LastTargetWrites) ; identifiant, date, famille et une tete au
+    # moins exiges, $null sinon. 12.15 rc2 : brand, fp (6 blocs au moins, sinon pas d empreinte), fpTn, fpCell, zoneDz par
+    # tete ; absents : Brand '', pas d empreinte, ZoneDz vide (zones exclues de l estimation, comme avant)
+    if ($null -eq $v -or $v -is [array] -or $v -is [string] -or $v -is [ValueType]) { return $null }
+    if (-not [string]$v.id -or -not [string]$v.at -or -not [string]$v.fam -or $null -eq $v.h) { return $null }
+    $hs = @{}
+    foreach ($q in @($v.h.PSObject.Properties)) {
+        $h = $q.Value
+        if ([string]$q.Name -notmatch '^[01]$' -or $null -eq $h) { continue }
+        $zd = @{}
+        if ($null -ne $h.zoneDz -and $h.zoneDz -is [System.Management.Automation.PSCustomObject]) {
+            foreach ($zp in @($h.zoneDz.PSObject.Properties)) { $zv = ConvertTo-FiniteOrNull $zp.Value; if ([string]$zp.Name -match '^\d+$' -and $null -ne $zv) { $zd[[int]$zp.Name] = [int][math]::Round([double]$zv) } }
+        }
+        $hs[[string]$q.Name] = @{ Phys = [int]$h.phys; W = [string]$h.w; O = [int]$h.o; ORecal = (Get-ConfigDouble $h.oRecal 0.0); XDate = [string]$h.xDate; XKey = [string]$h.xKey
+                                  K = (Get-ConfigDouble $h.k 1.0); KSrc = [string]$h.kSrc; KMeasured = ($h.kMeasured -eq $true); KLearn = $(if ($null -ne $h.kLearn) { ($h.kLearn -eq $true) } else { $null })
+                                  Zones = [int[]]@(@($h.zones) | Where-Object { $null -ne $_ } | ForEach-Object { [int]$_ }); ZoneDz = $zd }
+    }
+    if ($hs.Count -eq 0) { return $null }
+    $fp = [string[]]@(@($v.fp) | Where-Object { $null -ne $_ -and [string]$_ } | ForEach-Object { [string]$_ })
+    $ftn = -1; if ($null -ne $v.fpTn) { $ftn = [int]$v.fpTn }
+    $fc = Get-ConfigDouble $v.fpCell 0.0
+    $okFp = ($fp.Count -ge 6 -and $ftn -ge 0 -and $fc -gt 0)
+    return @{ Id = [string]$v.id; Date = [string]$v.date; At = [string]$v.at; Image = [string]$v.image; Fam = [string]$v.fam; Slow = ($v.slow -eq $true)
+              Prot = [string[]]@(@($v.prot) | Where-Object { $null -ne $_ -and [string]$_ -match '^\d+\.[01]$' } | ForEach-Object { [string]$_ })
+              Mix = [string[]]@(@($v.mix) | Where-Object { $null -ne $_ -and [string]$_ -match '^\d+\.[01]$' } | ForEach-Object { [string]$_ })
+              Tracks = [int]$v.tracks; Heads = [int[]]@(@($v.heads) | Where-Object { $null -ne $_ } | ForEach-Object { [int]$_ }); Verdict = [string]$v.verdict; Calc = [string]$v.calc; H = $hs
+              Rule = [string]$v.rule; OldRule = [bool]($legacy -or [string]$v.rule -cne [string]$script:TargetRule)
+              Brand = [string]$v.brand; Fp = $(if ($okFp) { $fp } else { $null }); FpTn = $(if ($okFp) { $ftn } else { -1 }); FpCell = $(if ($okFp) { $fc } else { 0.0 }) }
 }

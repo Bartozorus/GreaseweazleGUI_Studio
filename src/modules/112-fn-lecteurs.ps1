@@ -214,7 +214,7 @@ function Edit-DriveData([string]$from, [string]$to, [switch]$Check) {
     $refuse = if ($toConn) { ((T 'La connexion {0} a déjà des données sans nom de lecteur (courbes, lecteur cible, niveaux, mémoire par marque ou facteurs) : le nom ne peut pas être retiré seul.') -f $to) } else { ((T 'Le lecteur {0} a déjà des données (courbes, lecteur cible, niveaux, mémoire par marque ou facteurs) : celles de la connexion {1} ne peuvent pas lui être attribuées.') -f $to, $from) }
     # --- Premier temps : calcul, sans effet -------------------------------------------------------------------------
     $fix = @(); $n = 0; $clash = $false
-    $nCurves = @{}; $nOld = [ordered]@{}; $nOldLv = @{}; $nLv = @{}; $nBr = @(); $nCm = @(); $nTd = @{}; $nLast = @{}; $nRc = @{}; $nLw = @{}
+    $nCurves = @{}; $nOld = [ordered]@{}; $nOldLv = @{}; $nLv = @{}; $nBr = @(); $nCm = @(); $nTd = @{}; $nLast = @{}; $nRc = @{}; $nLw = @{}; $nRs = @{}
     # 12.13 : (11) bloc des recalages d une version anterieure (TargetRecalLegacy, 120 : objet lu du JSON, rendu tel quel
     # a l enregistrement) : memes cles « source>cible|famille_hN », certaines suivies de « + ». Sans cela, un lecteur
     # renomme y restait sous son ancien nom : revenue, la version anterieure ne retrouvait plus ses recalages
@@ -309,6 +309,16 @@ function Edit-DriveData([string]$from, [string]$to, [switch]$Check) {
                 $nLw.Add($nk, $e.Value)
             }
         }
+        # 12.15 rc2 (C5.2) : dates d oubli des relectures, cle « source>cible » comme (10)
+        if ($null -ne $script:TargetRecalSince) {
+            foreach ($e in @($script:TargetRecalSince.GetEnumerator())) {
+                $mk = [string](Get-DriveMovedKey ([string]$e.Key + '|w') $from $to).Key
+                if (-not $mk) { continue }
+                $nk = [string](Split-DriveCurveKey $mk).Drive
+                if ($nRs.Contains($nk)) { $clash = $true }
+                $nRs.Add($nk, $e.Value)
+            }
+        }
         if ($hasLg) {
             foreach ($pp in @($script:TargetRecalLegacy.PSObject.Properties)) {
                 $q = [string]$pp.Name; $plus = ''
@@ -336,6 +346,7 @@ function Edit-DriveData([string]$from, [string]$to, [switch]$Check) {
     $script:DriveLast = $nLast
     if ($null -ne $script:TargetRecal) { $script:TargetRecal = $nRc }
     if ($null -ne $script:LastTargetWrites) { $script:LastTargetWrites = $nLw }
+    if ($null -ne $script:TargetRecalSince) { $script:TargetRecalSince = $nRs }   # 12.15 rc2 (C5.2)
     if ($hasLg) {
         # meme objet, proprietes renommees : les cles ont ete calculees sans conflit au premier temps
         foreach ($pn in @($script:TargetRecalLegacy.PSObject.Properties | ForEach-Object { [string]$_.Name })) { $script:TargetRecalLegacy.PSObject.Properties.Remove($pn) }
@@ -1911,9 +1922,24 @@ function Undo-TargetRecalGesture($s) {
     $sum = Get-TargetRecalSummaryText ([string]$x.Src) ([string]$x.Tgt) $fam
     if (-not $sum) { return $res }
     $txt = ((T "{0}`n`nLes écritures suivantes pour le lecteur {1} reprennent la courbe écrite sans recalage ; la courbe croisée n'est pas modifiée, et les prochaines relectures par le lecteur {1} repartent de zéro.`n`nL'application copie d'abord la configuration dans « {2}.lecteurs-….bak », dans le même dossier.") -f $sum, "$($x.Tgt)", [System.IO.Path]::GetFileName([string]$script:ConfigFile))
-    if (-not (Show-AppConfirm -Title (T 'Lecteurs') -Heading ((T 'Annuler le recalage de la courbe croisée {0} → {1} ?') -f "$($x.Src)", "$($x.Tgt)") -Text $txt -GoText (T 'Annuler le recalage') -GoGlyph 'Delete' -Level 'warn')) { return $res }
+    # 12.15 rc2 (C5.2) : second bouton « Oublier les relectures passees » : relectures du couple gardees (historique) mais
+    # plus comptees (Set-TargetRecalSince, 172), pour toutes les familles du couple
+    $txt += "`n`n" + ((T "Après une réparation ou un réglage du lecteur {0}, oubliez les relectures passées : le recalage repartira des prochaines relectures, et l'historique reste gardé.") -f "$($x.Tgt)")
+    $go = [bool](Show-AppConfirm -Title (T 'Lecteurs') -Heading ((T 'Annuler le recalage de la courbe croisée {0} → {1} ?') -f "$($x.Src)", "$($x.Tgt)") -Text $txt -GoText (T 'Annuler le recalage') -GoGlyph 'Delete' -Level 'warn' -AltText (T 'Oublier les relectures passées'))
+    $forget = (-not $go -and [string]$script:ConfirmChoice -eq 'alt')
+    if (-not $go -and -not $forget) { return $res }
     $pr = Protect-DriveData @([string]$x.Src, [string]$x.Tgt)
     if (-not $pr.Ok) { $res.Error = [string]$pr.Why; Set-DrivesDialogState $s $res.Error $true; return $res }
+    if ($forget) {
+        $st = Set-TargetRecalSince ([string]$x.Src) ([string]$x.Tgt) (Get-Date)
+        $res.Text = (T "Recalage de la courbe croisée {0} → {1} : relectures d'avant le {2} non comptées.") -f "$($x.Src)", "$($x.Tgt)", (ConvertTo-RecalDate $st).ToString('dd/MM/yyyy HH:mm', [System.Globalization.CultureInfo]::InvariantCulture)
+        Append-Log $res.Text
+        [void](Save-Config)
+        $res.Ok = $true
+        Update-DrivesDialogRecal $s
+        Set-DrivesDialogState $s $res.Text $false
+        return $res
+    }
     $n = Remove-TargetRecal ([string]$x.Src) ([string]$x.Tgt) $fam
     $res.Text = (T 'Recalage de la courbe croisée {0} → {1} ({2}) annulé : {3} tête(s).') -f "$($x.Src)", "$($x.Tgt)", (Get-CalibFamilyName $fam), "$n"
     Append-Log $res.Text

@@ -150,6 +150,9 @@ $script:PagesBusy = $false       # 12.12 rc12 : commande gw en cours pour la zon
 $script:AlignBest   = @{}
 $script:AlignPrev   = $null
 $script:AlignDisk   = $null     # 12.15 rc2 (D2) : identite de la premiere mesure de la serie comparable (Set-AlignSeries, 190)
+$script:AlignReread = $null     # 12.15 rc2 (D5) : relecture des pistes en erreur d une mesure, en cours (Start-AlignReread, 190)
+$script:LibStartPending = $false      # 12.15 rc2 (D8-q) : liste de la Bibliotheque a faire au premier affichage de sa page (Invoke-StartDeferred, 130)
+$script:StartProfilePending = $false  # 12.15 rc2 (D8-q) : profil de la derniere image a calculer apres l affichage de la fenetre (Invoke-StartDeferred)
 $script:RsDirMigrated = $false  # 12.15 rc2 (D4) : dossier des restaurations par defaut vide au chargement (Get-RestoreFolderLoaded, 300)
 $script:LastCfgSave = $null     # 12.15 rc2 (D8-g) : fichier et contenu (sans _saved) du dernier enregistrement de la configuration (Save-Config, 120)
 $script:AlignTmp    = $null
@@ -264,6 +267,17 @@ $script:JitterWatch = $script:JitterStdWatch        # jitter (ns) sous lequel un
 # controle de la copie (Test-SrcOverErr). Ni la calibration, ni le controle de surface, ni les courbes n utilisent
 # Get-HealthLevel (CalSurfOocFloor, 560 : borne CRITIQUE de 20, inchangee).
 $script:HealthErrOk = 2
+# 12.15 rc2 (C4b) : piste dont les tours ne peuvent pas etre alignes (StabFallback, Get-TrackMetrics, 190 : Stab est alors
+# l ecart du nombre de flux entre les tours) : jusqu a StabFallbackOk flux d ecart, la stabilite ne compte pas dans son
+# etat (champ StabJ = 0, lu par tous les appels de Get-HealthLevel ; Stab garde sa valeur pour le tableau et le score).
+# Au-dela, la piste est jugee comme avant. Releve des relectures de controle : repli seulement sur une piste tres longue,
+# ecart de 0 a 5 flux sans erreur ni trou. Absent (fonction chargee sans 040) : stabilite toujours comptee
+$script:StabFallbackOk = 6
+# 12.15 rc2 (D5) : mesure unique de l onglet Qualite (ni mesure continue, ni guide de reglage) : de 1 a AlignRereadMax
+# pistes en erreur (critiques ou illisibles, hors pistes sans signal et pistes protegees d un IPF) relues une fois avant le
+# verdict (Start-AlignReread, 190) ; une piste sans erreur a la seconde lecture est « A SURVEILLER », jamais saine.
+# Au-dela : pas de relecture, verdict de la premiere lecture. 0 ou absent : jamais de relecture
+$script:AlignRereadMax = 8
 # 12.11 : poids de l asymetrie dans le score de lecture d une piste (Get-TrackScore, 190 : valeur de toujours, lue aussi
 # par Get-AsymSummary pour la part de l asymetrie dans le score moyen) et part des pistes lisibles, en pourcentage, qui
 # doivent porter le meme signe pour que le resume de l asymetrie le dise (Get-AsymSummary ; lectures gardees du
@@ -420,6 +434,9 @@ $script:TargetRecalCapNs = 32
 $script:TargetRecalMinStepNs = 2
 $script:TargetRecalFirstShare = 0.75
 $script:TargetRecalMaxItems = 5
+# 12.15 rc2 (C5.4, D8-l) : ecritures gardees en memoire pour un couple lecteur qui ecrit > lecteur cible (la plus recente
+# et les plus anciennes d autres disquettes, reconnues a la mesure par l empreinte de la relecture de controle, 172)
+$script:TargetWriteMemMax = 4
 $script:TargetRecalWShare = 0.25
 $script:TargetRecalMinTracks = 60
 $script:TargetRecalMinBlocks = 6
@@ -550,6 +567,34 @@ $script:ScpIdxMinRevNs = 100000000
 $script:ScpStructOn  = $true
 $script:ScpStructTol = 3
 $script:ScpStructMax = 6
+# 12.15 rc2 (B1) : zones de cellule decalee d une piste protegee contre la copie (Get-ScpCellZones, Test-ScpZoneMatch,
+# 190). Tour decoupe en fenetres de ScpCzWin intervalles ; cellule locale d une fenetre = somme des intervalles classes /
+# somme de leurs classes (classes a la cellule du tour, ScpStats.Classes). Zone : au moins ScpCzMinWin fenetres
+# consecutives decalees d au moins ScpCzCore, de meme signe, etendue tant que le decalage reste d au moins ScpCzEdge ;
+# zones d un tour sur plus de ScpCzMaxShare du tour : autre cellule, pas des zones ; zone de la piste retrouvee dans tous
+# les tours (recouvrement ScpCzOverlap, meme signe). Seuils regles hors materiel sur des lectures d originaux proteges et
+# non proteges (aucune fausse detection) ; l amplitude d une meme zone varie d un lecteur a l autre d un point environ,
+# d ou une tolerance plus large entre deux lecteurs. Copie jugee par comparaison a l original : ecart du decalage au
+# plus ScpCzDiffSame (meme lecteur) ou ScpCzDiffCross (lecteurs differents), irregularite de la zone au plus ScpCzDispK
+# fois celle de l original (rapportee a celle du reste de la piste), hors classe a la cellule locale au plus HealthErrOk
+# de plus par tour. Sans ScpCzWin (fonction chargee sans 040) : aucune zone
+$script:ScpCzWin = 512
+$script:ScpCzCore = 0.03
+$script:ScpCzEdge = 0.015
+$script:ScpCzMinWin = 4
+$script:ScpCzOverlap = 0.5
+$script:ScpCzMaxShare = 0.5
+$script:ScpCzDiffSame = 0.01
+$script:ScpCzDiffCross = 0.015
+$script:ScpCzDispK = 1.5
+# 12.15 rc2 (B3c / D8-b) : cylindres d un original de restauration au-dela de la geometrie double densite standard
+# (80 cylindres, 0 a 79) : une piste sans signal a partir de RestoreStdCyls est « non formatee » au bilan (UnfKeys,
+# Complete-RestoreRead, 300), toujours critique pour la garde et le controle de la copie. Absent : aucune
+$script:RestoreStdCyls = 80
+# 12.15 rc2 (B6) : groupe de pistes faibles en fin de tete a la lecture de l original (Get-RestoreEdgeGroup, 300) : au moins
+# RestoreEdgeMin cylindres consecutifs parmi les RestoreEdgeSpan derniers cylindres formates. Absent : aucun conseil
+$script:RestoreEdgeMin = 3
+$script:RestoreEdgeSpan = 10
 # 12.12 rc8 : critere renforce du controle d une ecriture pour un lecteur cible (Get-TargetStrictKeys, 170) : au-dela de
 # ce nombre de pistes saines ou le premier controle compte des erreurs, il ne s applique pas (disquette ou lecteur bruite :
 # les reecrire toutes n y changerait rien). Sur les ecritures relevees a l essai : aucune piste le plus souvent, quelques-unes au plus

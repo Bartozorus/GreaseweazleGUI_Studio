@@ -309,7 +309,7 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Sort-O
 }
 $withJ = @($calls | Where-Object { $_.EndsWith('+IdxJoin') } | Sort-Object)
 $noJ = @($calls | Where-Object { -not $_.EndsWith('+IdxJoin') } | Sort-Object)
-Chk 'W1' (($withJ -join ', ') -ceq '190:Invoke-AlignAnalysis+IdxJoin, 300:Complete-RestoreRead+IdxJoin') "Read-ScpFile -IdxJoin : $($withJ -join ', ') (mesure 190 et original d une restauration 300)"
+Chk 'W1' (($withJ -join ', ') -ceq '190:Complete-AlignReread+IdxJoin, 190:Invoke-AlignAnalysis+IdxJoin, 300:Complete-RestoreRead+IdxJoin') "Read-ScpFile -IdxJoin : $($withJ -join ', ') (mesure 190, 12.15 rc2 (D5) relecture des pistes en erreur de la mesure 190, original d une restauration 300)"
 Chk 'W2' (@($noJ | Where-Object { $_ -like '170:*' }).Count -eq 2 -and @($noJ | Where-Object { $_ -like '185:*' }).Count -eq 2 -and @($noJ | Where-Object { $_ -like '140:*' }).Count -eq 1 -and @($noJ | Where-Object { $_ -like '270:*' }).Count -eq 1 -and @($noJ | Where-Object { $_ -like '300:*' }).Count -eq 0) "sans -IdxJoin : $($noJ -join ', ') (controle apres ecriture 170 x 2, copie d une restauration comprise, detection du format 185 x 2, image a ecrire 140, calibration 270 ; aucun dans 300)"
 # Aucune mention de la regle dans les modules qui ne l appliquent pas (texte brut, commentaires compris)
 $noRule = @()
@@ -357,7 +357,8 @@ Chk 'W6' ($iMet -gt 0 -and $iUndo -gt $iMet -and $iUndo -lt $iLv -and $iLv -lt $
 # comme en 12.14 (critique, garde inchangee) ; 1.0 saine, soit 3/2/0/1, etape 1 « warn ». Index simule (-NoIndexZone) : zone non posee, regle sans
 # effet : 3/1/1/1 comme en 12.14. Original aux seuls raccords (0.0 a 300 us, 0.1 a 80 us avant l index) : 2/2/0/0
 # avec un index reel ; refuse avec un index simule (aucune piste saine)
-foreach ($pair in @(@('300-fn-restauration.ps1', 'Complete-RestoreRead'), @('300-fn-restauration.ps1', 'Set-RestoreRepRules'), @('300-fn-restauration.ps1', 'Get-RestoreKeepCyls'), @('170-fn-controle-ecriture.ps1', 'Test-SrcOverErr'), @('150-fn-pistes-densite.ps1', 'Sort-TrackKeys'))) {
+# 12.15 rc2 : Get-RestoreEdgeGroup (B6), appelee par Complete-RestoreRead (sans RestoreEdgeMin, chargee sans 040 : aucun conseil)
+foreach ($pair in @(@('300-fn-restauration.ps1', 'Complete-RestoreRead'), @('300-fn-restauration.ps1', 'Set-RestoreRepRules'), @('300-fn-restauration.ps1', 'Get-RestoreKeepCyls'), @('300-fn-restauration.ps1', 'Get-RestoreEdgeGroup'), @('170-fn-controle-ecriture.ps1', 'Test-SrcOverErr'), @('150-fn-pistes-densite.ps1', 'Sort-TrackKeys'))) {
     $fd = @((Get-RcAst (Join-Path $mods $pair[0])).FindAll({ param($x) $x -is $tFn -and $x.Name -eq $pair[1] }, $false))
     if ($fd.Count -ne 1) { throw "fonction $($pair[1]) introuvable dans $($pair[0])" }
     $genR = Join-Path $here "gen-raccord-$($pair[1]).ps1"

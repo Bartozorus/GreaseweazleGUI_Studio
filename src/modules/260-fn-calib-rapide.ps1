@@ -946,6 +946,7 @@ function Get-LevelLabel($rec) {
 function Set-LevelFields($recs, [bool]$slow) {
     # Profils decales dans les champs --precomp (tetes physiques en ecriture lente) : pour cette disquette seulement
     $chkWPrecomp.Checked = $true
+    Set-PrecompFieldsOwner                     # 12.15 rc2 (C3) : couple de lecteurs du contexte courant
     $rs = @($recs)
     if ($slow) {
         $r0 = @($rs | Where-Object { $_.Head -eq 0 }); $r1 = @($rs | Where-Object { $_.Head -eq 1 })
@@ -1224,7 +1225,7 @@ function Complete-LevelCalib {
     $issues = $res.Issues; $recs = $res.Recs; $prevRecs = $res.PrevRecs; $verdicts = $res.Verdicts
     if (-not $script:Restore) { [void](Save-Config) }
     # 12.8 (FIX-PISTES-2) : Lbl $null quand le libelle porte l avis de la Bibliotheque (Get-WProfileText)
-    $fieldsPrev = @{ Prof = $cmbWProfile.SelectedIndex; On = $chkWPrecomp.Checked; P0 = $txtWPrecomp.Text; P1 = $txtWPrecomp1.Text; Lbl = (Get-WProfileText) }
+    $fieldsPrev = @{ Prof = $cmbWProfile.SelectedIndex; On = $chkWPrecomp.Checked; P0 = $txtWPrecomp.Text; P1 = $txtWPrecomp1.Text; Lbl = (Get-WProfileText); Owner = (Get-PrecompFieldsOwnerCopy) }   # 12.15 rc2 (C3) : Owner
     # Carte Calibration de l Accueil : profil place dans les champs --precomp seulement si l image de l onglet Ecriture est
     # de la famille calibree (sinon il reste affiche dans la fenetre Courbe, derniere calibration rapide)
     # 12.10 (relecture de la RC) : carte de l Accueil, lecteur cible avec effet sur l image de l onglet (Get-TargetWriteInfo,
@@ -1295,7 +1296,7 @@ function Complete-LevelCalib {
             if (-not $script:Restore) { [void](Save-Config) }
             if ($cmbWProfile.SelectedIndex -ne $fieldsPrev.Prof) { $cmbWProfile.SelectedIndex = $fieldsPrev.Prof }
             Update-PrecompForImage $txtWFile.Text
-            $chkWPrecomp.Checked = $fieldsPrev.On; $txtWPrecomp.Text = $fieldsPrev.P0; $txtWPrecomp1.Text = $fieldsPrev.P1
+            $chkWPrecomp.Checked = $fieldsPrev.On; $txtWPrecomp.Text = $fieldsPrev.P0; $txtWPrecomp1.Text = $fieldsPrev.P1; Restore-PrecompFieldsOwner $fieldsPrev.Owner   # 12.15 rc2 (C3)
             if ($null -ne $fieldsPrev.Lbl) { $lblWProfileInfo.Text = $fieldsPrev.Lbl }
             if ($choice -eq 'disk') {
                 # 12.8 (S3) : mesure complete de cette disquette, sur la reference en place (Start-DiskMeasure) ; la marque choisie

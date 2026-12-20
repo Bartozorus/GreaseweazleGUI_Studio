@@ -365,9 +365,13 @@ $plRef = @{
     W05 = '6a04d07d425ab285/8580e0c719eed7d4'; W06 = '6d55d92b00395b21/42f903eeeb3050be'; W07 = '6d55d92b00395b21/54ccdbaeb3d51156'; W08 = 'a44563feaafaef93/75c5cb21d5795c23'
     W09 = '987bf20fc91b5ea8/72a8a435aff7675d'; W10 = '2fa1cb915576554b/4cac8bbd5a99794b'; W11 = 'f0cb9b7c4d43e004/ab11bfe34801aca8'; W12 = 'c3f776a698bd39b8/45acba1492f3302e'
     W13 = 'a4536535963d9f2e/c6892cfe17a87002'; W14 = '05dbbd27c6d38abe/90659da571963047'; W15 = '9650771b5d762b87/441ec90c93b63b50'; W16 = 'e624a56728551b44/d91545fc0d919c4c'
-    W17 = '631ffd0518b95c25/e3b0c44298fc1c14'; W18 = '1cfe42640f288722/2af5cb3a6a6c2816'; W19 = '00c2c1d301a051bd/14c560e888fadc45'; W20 = '2c592b23d3f7552e/b1fcd512270daf7a'
+    # 12.15 rc2 (C3, adapte a dessein, W18 et W21) : champs --precomp prepares pour un autre couple de lecteurs que celui de
+    # l ecriture (W18 : pour A seul, ecriture A > 0 ; W21 : pour A, ecriture par l autre lecteur du jeu d essai) : profil recalcule avant
+    # l ecriture, une ligne en tete du journal (W18 : commandes identiques ; W21 : etape « profil recalcule » en plus, puis
+    # les commandes avec le profil du lecteur qui ecrit). Releve avec -Before sur la 12.15 rc1 : seules ces lignes changent
+    W17 = '631ffd0518b95c25/e3b0c44298fc1c14'; W18 = '1cfe42640f288722/625c772f0b724c9b'; W19 = '00c2c1d301a051bd/14c560e888fadc45'; W20 = '2c592b23d3f7552e/b1fcd512270daf7a'
     # 12.12 finale (adapte a dessein, S11 et W21) : texte du refus faute de courbe croisee sans « dans le bandeau » (pastille « materiel ») ; commandes identiques
-    W21 = '6540067d6f40bfc7/0c673825a36edf21'
+    W21 = '87a8e6b32fddf296/d7fe81951533a411'
     S29 = 'f7728a08a4f467ef/1668d9ade2f6b50f'; S30 = '6d55d92b00395b21/1f4b7b28e2112e12'; S31 = 'e165044055d3712d/49d2313f53684812'; S32 = '968e88fda3a51d8b/5b814566e5ebaa3e'
     W22 = 'f4bee6cfa440639f/75c5cb21d5795c23'; W23 = '9650771b5d762b87/d91545fc0d919c4c'; W24 = 'e6be3a723ef94bfe/e3b0c44298fc1c14'
 }

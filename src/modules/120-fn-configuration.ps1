@@ -317,6 +317,7 @@ function Set-Defaults {
     $chkWPrecomp.Checked = $true
     $txtWPrecomp.Text = $script:PrecompStd
     $txtWPrecomp1.Text = $script:PrecompStd
+    Set-PrecompFieldsOwner -Unknown            # 12.15 rc2 (C3) : valeurs par defaut, pour aucun couple de lecteurs
     $chkWPostCheck.Checked = $true
     $numWRepair.Value = 3
     $chkWZones.Checked = $true                 # 12.11 rc7 (R16) : correction par zones (lecteur cible) ; 12.12 : decochee par defaut ; 12.13 rc3 : cochee
@@ -724,6 +725,8 @@ function Save-Config {
     if ($null -ne $script:TargetRecalLegacy) { $cfg.write['targetRecal'] = $script:TargetRecalLegacy }
     if ($trCfg.Count -gt 0 -or $null -ne $script:TargetRecalLegacy) { $cfg.write['targetRecal2'] = $trCfg }
     if ($lwCfg.Count -gt 0) { $cfg.write['lastTargetWrite2'] = $lwCfg }
+    $rsCfg = Export-TargetRecalSince   # 12.15 rc2 (C5.2) : dates d oubli des relectures, bloc ignore par une version anterieure
+    if ($rsCfg.Count -gt 0) { $cfg.write['targetRecalSince'] = $rsCfg }
     Export-Settings $cfg
     if ($script:OpOverride) { Set-OpOverrideConfig $cfg }
     # 12.15 rc2 (D8-g) : enregistrement seulement quand le contenu change (environ 90 ecritures par seance sur le partage
@@ -914,6 +917,7 @@ function Load-Config {
     # recalages convertis a la regle unique (Import-TargetRecal -Legacy), une ligne ; memoire d ecriture gardee sans
     # apprentissage (OldRule). Le bloc anterieur des recalages est garde tel quel pour l enregistrement (Save-Config)
     $script:TargetRecalLegacy = Get-Cfg $w 'targetRecal' $null
+    $rsi = Import-TargetRecalSince (Get-Cfg $w 'targetRecalSince' $null)   # 12.15 rc2 (C5.2) : avant les recalages (Get-TargetRecalNs)
     $tr2 = Get-Cfg $w 'targetRecal2' $null
     if ($null -ne $tr2) { $tri = Import-TargetRecal $tr2 }
     else {
@@ -1001,6 +1005,7 @@ function Load-Config {
     if ($script:OldCalib) { $script:OldCalib.P0 = $txtWPrecomp.Text; $script:OldCalib.P1 = $txtWPrecomp1.Text }   # retablis si conservees
     # Champs --precomp remplis par une ancienne calibration : profil d origine (sauf profil manuel, choisi par l utilisateur)
     if ($calPurged -and (Get-Setting 'precompProfile') -ne 'manual') { $txtWPrecomp.Text = $script:PrecompStd; $txtWPrecomp1.Text = $script:PrecompStd }
+    Set-PrecompFieldsOwner -Unknown            # 12.15 rc2 (C3) : champs relus, couple de lecteurs inconnu
     Import-Settings $cfg -Only $lateKeys       # ecriture lente, prechauffages (D6), mesure de la disquette et son mode (S3)
     Update-LegacyLevelMode $cfg                # 12.8.1 : liste « Mesure : » d une configuration 12.8, rapide -> sur l image
     Update-SlowUi

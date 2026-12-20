@@ -122,7 +122,8 @@ foreach ($p in @(
                    'Get-TargetCurvesText', 'Get-TargetWriteInfo', 'Get-WriteImageFamily', 'Get-TargetWriteBlock', 'Test-TargetWriteAllowed', 'Set-TargetDriveLayout',
                    'Update-TargetDriveUi', 'Set-TargetDriveFromUi', 'Start-WriteTabWrite', 'Start-PresetWrite')),
         @('220', @('Get-CurveDate', 'Test-HeadCurvesCurrent', 'Get-FamilyCurves', 'Get-DriveFamilyCurves', 'Get-HeadSpec', 'Set-PrecompFields', 'Get-TargetProfileText',
-                   'Get-WProfileSpec', 'Get-HdProfile', 'Get-HdCommonCurve', 'Set-WProfileText', 'Get-WTargetHead', 'Sync-WTargetHead', 'Update-PrecompForImage')),
+                   'Get-WProfileSpec', 'Get-HdProfile', 'Get-HdCommonCurve', 'Set-WProfileText', 'Get-WTargetHead', 'Sync-WTargetHead', 'Update-PrecompForImage',
+                   'Set-PrecompFieldsOwner', 'Get-PrecompFieldsOwnerCopy', 'Restore-PrecompFieldsOwner', 'Get-PrecompFieldsOwnerChange', 'Get-PrecompOwnerLogText')),   # 12.15 rc2 (C3) : proprietaire des champs
         @('230', @('Get-ImageFamily', 'Get-CalibFamilyName', 'Get-CurveCalc', 'Get-CurveCalcRef', 'Get-CurveCalcText', 'Test-CurveHd', 'Get-Median')),
         @('240', @('Get-DriveCurveKey', 'Split-DriveCurveKey', 'Get-DriveCurve', 'Set-DriveCurve', 'Sync-PrecompCurves', 'Get-DriveCurveKeys', 'Split-CrossDrive', 'Get-CrossCalibTargets')),
         @('260', @('Get-LevelBeforeWriteKind')),
@@ -155,7 +156,10 @@ $parts.Add("function Test-ImageWriteTarget([bool]`$slow) {`r`n    " +
         (Get-TgStmt '140' 'Start-ImageWrite' 'AssignmentStatementAst' '$tgtDrive = '),
         (Get-TgStmt '140' 'Start-ImageWrite' 'IfStatementAst' 'if ($tw.Tgt -and -not $tw.Applies'),
         (Get-TgStmt '140' 'Start-ImageWrite' 'AssignmentStatementAst' '$tc = @($tw.Curves)'),
-        (Get-TgStmt '140' 'Start-ImageWrite' 'IfStatementAst' 'if ($tgtDrive -and $tc.Count -gt 0)'),
+        (Get-TgStmt '140' 'Start-ImageWrite' 'AssignmentStatementAst' '$pAuto = '),
+        (Get-TgStmt '140' 'Start-ImageWrite' 'AssignmentStatementAst' '$pfo = '),
+        (Get-TgStmt '140' 'Start-ImageWrite' 'IfStatementAst' 'if ($pfo) {' 'elseif ($tgtDrive -and $tc.Count -gt 0)'),
+        (Get-TgStmt '140' 'Start-ImageWrite' 'IfStatementAst' 'if ($pAuto -and -not'),
         (Get-TgStmt '140' 'Start-ImageWrite' 'IfStatementAst' 'if ($tgtDrive) {' 'Rep.Target'))) -join "`r`n    ") +
     "`r`n    return @{ TgtDrive = `$tgtDrive; Tw = `$tw }`r`n}")
 # Start-Restore : refus avant la lecture de l original, ligne de journal
@@ -194,6 +198,7 @@ function Reset-Run { $script:Log.Clear(); $script:Msgs.Clear(); $script:N = @{};
 function Start-ImageWrite([switch]$NoWarmup) { Add-N 'ImageWrite'; $script:GwProc = [pscustomobject]@{ HasExited = $false } }
 function Start-LevelBeforeWrite([string]$mode, [switch]$Measure, [switch]$Restore) { Add-N 'LevelBefore' }
 function Confirm-PartialWrite([string]$img, [string]$fmt, [string]$tspec) { Add-N 'Partial'; return $true }
+function Get-AppBusy([switch]$Text) { return '' }   # 12.15 rc2 (C3) : garde « operation en cours » de Set-TargetDriveFromUi, au repos ici
 $script:StubFam = 'std'
 function Update-PrecompForImage([string]$path) { Add-N 'Upd'; $sp = if ($script:StubFam -eq 'long') { $script:PrecompLong } else { $script:PrecompStd }; [void](Set-PrecompFields $sp $script:StubFam) }
 function Update-WriteFactorNote { }
@@ -478,7 +483,13 @@ Reset-Run; $w4 = Test-ImageWriteTarget $true
 Chk 'W4' ($w4.TgtDrive -eq '' -and (Get-N 'Upd') -eq 0 -and -not $script:Rep.Target -and (Get-LogN 'Lecteur cible 0 sans effet sur cette écriture : profil Manuel, champ --precomp transmis tel quel.') -eq 1 -and $txtWPrecomp.Text -eq '0=7') "profil Manuel : ligne « sans effet », champ de l utilisateur garde, pas de Rep.Target"
 $script:TargetDrives = @{}; Set-Ui 0 $true; $script:Rep = @{}
 Reset-Run; $w5 = Test-ImageWriteTarget $true
-Chk 'W5' ($w5.TgtDrive -eq '' -and $script:Log.Count -eq 0 -and (Get-N 'Upd') -eq 0 -and -not $script:Rep.Target) "meme lecteur : aucune ligne, rien recalcule"
+# 12.15 rc2 (C3, adapte a dessein) : les champs portent les courbes croisees A > 0 (posees par Set-PrecompFields pour ce
+# couple) et l ecriture se fait sans lecteur cible : profil recalcule, une ligne (la 12.15 rc1 ecrivait les courbes
+# croisees) ; W5b : ecriture suivante du meme couple : rien
+$w5log = "Précompensation recalculée avant l'écriture : les valeurs affichées avaient été préparées pour le lecteur A pour le lecteur cible 0, et cette écriture est faite par le lecteur A."
+Chk 'W5' ($w5.TgtDrive -eq '' -and $script:Log.Count -eq 1 -and (Get-LogN $w5log) -eq 1 -and (Get-N 'Upd') -eq 1 -and -not $script:Rep.Target) "meme lecteur apres des champs prepares pour le lecteur cible 0 : profil recalcule, une ligne (« $(@($script:Log)[0]) »)"
+Reset-Run; $w5b = Test-ImageWriteTarget $true
+Chk 'W5b' ($w5b.TgtDrive -eq '' -and $script:Log.Count -eq 0 -and (Get-N 'Upd') -eq 0) "ecriture suivante du meme lecteur pour lui-meme : aucune ligne, rien recalcule"
 $v1 = Test-CheckVerdict @{ Target = '0'; TargetSrc = 'A' } 'CONTRÔLE APRÈS ÉCRITURE : 160/160 pistes saines'
 $v2 = Test-CheckVerdict @{ Target = $null } 'CONTRÔLE APRÈS ÉCRITURE : 160/160 pistes saines'
 Chk 'W6' ($v1 -eq 'CONTRÔLE APRÈS ÉCRITURE : 160/160 pistes saines (relu par le lecteur A, pas par le lecteur cible 0)' -and $v2 -eq 'CONTRÔLE APRÈS ÉCRITURE : 160/160 pistes saines') "verdict du controle : « (relu par le lecteur A, pas par le lecteur cible 0) » ; inchange sans lecteur cible"

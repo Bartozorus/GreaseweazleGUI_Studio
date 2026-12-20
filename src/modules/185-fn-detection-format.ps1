@@ -422,7 +422,8 @@ function Step-FmtDetectFlux {
             $t = Read-ScpFile $d.Scp -NoIndexZone:(@($script:FmtDetectArgs | Where-Object { "$_" -match '^--fake-index=' }).Count -gt 0)
             foreach ($tn in @($t.Keys)) {
                 $mm = Get-TrackMetrics $t[$tn]; $d.Tracks++
-                $lv = if ($mm.Bad) { 2 } else { Get-HealthLevel $mm.Ooc $mm.Dr $mm.Stab $mm.J $script:JitterStdOk $script:JitterStdWatch }
+                # 12.15 rc2 (C4b) : stabilite jugee StabJ (Get-TrackMetrics, 190)
+                $lv = if ($mm.Bad) { 2 } else { Get-HealthLevel $mm.Ooc $mm.Dr $(if ($null -ne $mm.StabJ) { $mm.StabJ } else { $mm.Stab }) $mm.J $script:JitterStdOk $script:JitterStdWatch }
                 if ($lv -ge 2) { $d.Crit++ }
             }
         } catch { }
@@ -472,7 +473,7 @@ function Step-FmtDetectProbe {
             $t = Read-ScpFile $d.ProbeScp -NoIndexZone:(@($script:FmtDetectArgs | Where-Object { "$_" -match '^--fake-index=' }).Count -gt 0)
             foreach ($tn in @($t.Keys)) {
                 $mm = Get-TrackMetrics $t[$tn]; $d.ProbeTracks++
-                $lv = if ($mm.Bad) { 2 } else { Get-HealthLevel $mm.Ooc $mm.Dr $mm.Stab $mm.J $script:JitterStdOk $script:JitterStdWatch }
+                $lv = if ($mm.Bad) { 2 } else { Get-HealthLevel $mm.Ooc $mm.Dr $(if ($null -ne $mm.StabJ) { $mm.StabJ } else { $mm.Stab }) $mm.J $script:JitterStdOk $script:JitterStdWatch }   # 12.15 rc2 (C4b)
                 if ($lv -lt 2) { $d.ProbeData++ }
             }
         } catch { }

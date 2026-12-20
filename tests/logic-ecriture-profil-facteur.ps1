@@ -162,7 +162,8 @@ foreach ($p in @(
         @('100', @('New-Group')),
         @('195', @('Get-QualInk', 'Set-WCalVerdict', 'Clear-WCalVerdict')),
         @('220', @('Get-CurveDate', 'Test-HeadCurvesCurrent', 'Get-FamilyCurves', 'Get-DriveFamilyCurves', 'Get-HeadSpec', 'Set-PrecompFields',
-                   'Get-TargetProfileText', 'Get-WProfileSpec', 'Get-HdProfile', 'Get-HdCommonCurve', 'Set-WProfileText', 'Update-PrecompForImage')),
+                   'Get-TargetProfileText', 'Get-WProfileSpec', 'Get-HdProfile', 'Get-HdCommonCurve', 'Set-WProfileText', 'Update-PrecompForImage',
+                   'Set-PrecompFieldsOwner')),   # 12.15 rc2 (C3) : proprietaire des champs, pose par Set-PrecompFields
         @('230', @('Get-ImageFamily', 'Get-CalibFamilyName', 'Get-CurveCalc', 'Get-CurveCalcRef', 'Get-CurveCalcText', 'Test-CurveHd', 'Get-Median',
                    'Test-CurveCalcBefore', 'Get-CurveMaxNs', 'Test-CurveAtMax')),
         @('240', @('Get-DriveCurveKey', 'Split-DriveCurveKey', 'Get-DriveCurve', 'Set-DriveCurve', 'Sync-PrecompCurves', 'Get-DriveCurveKeys', 'Split-CrossDrive', 'Get-CrossCalibTargets',

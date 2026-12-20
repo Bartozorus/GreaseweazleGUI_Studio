@@ -159,6 +159,8 @@ $timer.Add_Tick({
     # continue (Update-DriveLock, 112), avec ou sans lecteur enregistre
     Update-DriveLock
     Update-HwChip     # 12.12 finale : pastille « materiel » du bandeau, redessinee quand un de ses textes change (149)
+    # 12.15 rc2 (D8-q) : profil de la derniere image, puis liste de la Bibliotheque, apres l affichage de la fenetre
+    if ($script:StartProfilePending -or $script:LibStartPending) { Invoke-StartDeferred }
     # Recherche bibliotheque terminee ?
     if ($script:LibAsync -and $script:LibAsync.IsCompleted) { Complete-LibSearch }
     # Indexation en cours / terminee
@@ -259,9 +261,12 @@ $form.Add_Shown({
             $split.SplitterDistance = $script:PendingSplit
         }
     }
-    # Bibliotheque chargee une fois la fenetre visible (racine reseau possible)
-    $form.Cursor = [System.Windows.Forms.Cursors]::WaitCursor
-    try { Update-Library; if ($txtWFile.Text) { Update-PrecompForImage $txtWFile.Text } else { Update-CurveButton '' } } finally { $form.Cursor = [System.Windows.Forms.Cursors]::Default }
+    # 12.15 rc2 (D8-q) : profil de la derniere image et liste de la Bibliotheque (racine reseau possible) faits apres
+    # l affichage de la fenetre, par le minuteur principal (Invoke-StartDeferred, 130) : profil au premier tour, boutons
+    # d ecriture inactifs jusqu a sa fin ; liste au premier affichage de la page de la Bibliotheque
+    $script:LibStartPending = $true
+    $script:StartProfilePending = $true
+    Set-StartProfileButtons
     # Calibrations d un autre calcul : choix de l utilisateur. 12.11 rc3 (R3) : plus de detection des lecteurs ensuite
     Add-UiMark (T "démarrage, calibrations d'un autre calcul")
     Resolve-OldCalibrations

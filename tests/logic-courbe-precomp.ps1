@@ -61,7 +61,8 @@ $want = @('Update-SlowUi', 'Get-WarmMinutesText', 'Get-TargetDrive', 'Set-Target
           'Start-ImageWrite', 'Update-PrecompForImage', 'Set-PrecompFields', 'Get-TargetProfileText', 'Get-WProfileSpec', 'Set-WProfileText',
           'Get-WTargetHead', 'Sync-WTargetHead', 'Get-HdProfile', 'Get-HdCommonCurve', 'Get-HdAutoFields', 'Get-HeadSpec', 'Get-WriteFormatArgs',
           'Test-ImageHighDensity', 'Get-EraseMode', 'Get-EraseFallbackNote', 'Test-ScpDensityUnknown', 'Get-TSpecHeads', 'Get-TSpecExtras', 'Set-TSpecHead',
-          'Test-ScpHighDensity')
+          'Test-ScpHighDensity',
+          'Set-PrecompFieldsOwner', 'Get-PrecompFieldsOwnerChange', 'Get-PrecompOwnerLogText')   # 12.15 rc2 (C3) : proprietaire des champs (Set-PrecompFields, Start-ImageWrite)
 $code = (@($want | ForEach-Object { if (-not $all.ContainsKey($_)) { throw "fonction $_ introuvable" }; $all[$_] }) -join "`r`n`r`n")
 # 12.11 (lot L10) : decisions extraites de Start-WriteTabWrite, Start-LevelBeforeWrite et Start-ImageWrite (140, 260),
 # chargees quand la source les a (une source d avant le lot n en a pas)

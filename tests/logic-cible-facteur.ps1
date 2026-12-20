@@ -1320,9 +1320,16 @@ $cmL = @()
 if ($fnAst.ContainsKey('Start-ContentMeasure')) { $cmL = @(($fnAst['Start-ContentMeasure'].Extent.Text -split "`r?`n") | ForEach-Object { $_.Trim() } | Where-Object { -not $_.StartsWith('#') -and $_ -match '\$twc\b|Get-Target' }) }
 $cmOk = ($cmL.Count -eq 2 -and $cmL[0].StartsWith('$twc = Get-TargetWriteInfo ') -and $cmL[1] -match '^if \(\$twc\.Xfer\) \{ \$cq\.Text \+= ' -and [regex]::Matches($cmL[1], 'Get-Target').Count -eq 0)
 if (-not $cmOk) { $eBad += "Start-ContentMeasure : lecture du lecteur cible hors du texte de la fenetre ($(Get-List $cmL 3))" }
+# 12.15 rc2 (C5.6) : Test-ContentMeasurable lit le lecteur cible et ses courbes croisees pour les seules pistes ecartees de
+# la mesure (union des deux echelles de longueur) : trois lignes, rien d autre (ni commande, ni reference, ni lecteur)
+$tcL = @()
+if ($fnAst.ContainsKey('Test-ContentMeasurable')) { $tcL = @(($fnAst['Test-ContentMeasurable'].Extent.Text -split "`r?`n") | ForEach-Object { $_.Trim() } | Where-Object { -not $_.StartsWith('#') -and $_ -match 'Get-Target' }) }
+$tcOk = ($tcL.Count -eq 3 -and $tcL[0] -ceq '$tgtM = [string](Get-TargetDrive)' -and $tcL[1].StartsWith('$xcv = if ($tgtM) { @(Get-TargetCurves $fam $true) }') -and $tcL[2].StartsWith('$tlx = Get-TrackLenMeasureSkip $img $fam $xcv @(Get-TargetCurves '))
+if (-not $tcOk) { $eBad += "Test-ContentMeasurable : lecture du lecteur cible hors des pistes ecartees ($(Get-List $tcL 3))" }
 foreach ($fn in 'Start-LevelBeforeWrite', 'Get-LevelBeforeWritePlan', 'Get-LevelRef', 'Test-ContentMeasurable', 'Start-ContentMeasure', 'Start-LevelCalib', 'Start-DiskMeasure') {
     foreach ($c in (Get-FkCalls $fn)) {
         if ($fn -eq 'Start-ContentMeasure' -and $c -eq 'Get-TargetWriteInfo' -and $cmOk) { continue }
+        if ($fn -eq 'Test-ContentMeasurable' -and $c -match '^(Get-TargetDrive|Get-TargetCurves)$' -and $tcOk) { continue }
         if ($c -match '^(Get-TargetDrive|Get-TargetWriteInfo|Get-TargetCurves|Get-TargetDFields|Get-TargetTransfer\w*|ABSENTE)$') { $eBad += "$fn : $c" }
     }
 }

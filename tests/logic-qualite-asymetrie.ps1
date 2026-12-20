@@ -165,6 +165,15 @@ $Wt = Get-TestRoot $Wt
 #           JoinDrop, JoinMaxNs, JoinFarNs ; la regle elle-meme : logic-qualite-raccord) : vraie Invoke-AlignAnalysis, qui
 #           demande -IdxJoin a la lecture ; une ligne au journal (pistes, plus long trou, distance a l index), texte
 #           courant ; mesure continue : premiere passe seulement ; aucune ligne sans trou ecarte ;
+#  RR1 a RR10 12.15 rc2 (D5) : relecture des pistes en erreur d une mesure unique avant le verdict, dans la vraie
+#           Invoke-AlignAnalysis (chaine, Start-Gw et fin de commande simules ; vraies Start-AlignReread,
+#           Invoke-AlignRereadStep, Complete-AlignReread, Stop-AlignReread, Get-EraseTSpecs) : piste critique saine a la
+#           seconde lecture « A SURVEILLER » avec sa raison, metriques de la premiere lecture, jamais saine, hors des pistes
+#           saines du recalage ; critique deux fois : « SUPPORT CRITIQUE » ; piste illisible puis saine ; piste en erreur du
+#           fichier de relecture non demandee ignoree ; 8 pistes relues, 9 non ; mesure continue, guide, fonction coupee :
+#           aucune relecture ; « Arreter », code de gw non nul (commande suivante sautee), gw non lance : verdict de la
+#           premiere lecture et sa ligne ; (C4b) lignes de la stabilite non comptee de la mesure et du controle (vraie
+#           Invoke-WriteCheckAnalysis), piste en repli d ecart 9 jugee comme avant ;
 #  Q0 a Q7  equivalence avec la 12.10, avec -Before <racine d une copie de la source de la 12.10> (aucune dans le depot ;
 #           sans elle, une ligne « saute ») : les memes pistes factices passent par les fonctions des deux versions,
 #           chacune chargee dans sa portee. Q1 mesure, deux passes (lignes du tableau au signe pres, derniere mesure,
@@ -234,7 +243,7 @@ $kOld2 = "corrigée du biais de lecture du lecteur sur {0} piste(s), d'après le
 $fnCommon = @{
     '110-fn-coeur-gw.ps1'           = @('Get-LogColor')
     '150-fn-pistes-densite.ps1'     = @('Get-TrackKeyOrder', 'Sort-TrackKeys', 'Format-TrackList', 'Get-TSpecExtras', 'Get-TrackGroups', 'Format-EraseTracks')
-    '170-fn-controle-ecriture.ps1'  = @('Test-RepFakeIndex', 'Set-CopyUnstable', 'Merge-RepRetries', 'Add-RepReads', 'Get-TargetStrictKeys', 'Invoke-WriteCheckAnalysis', 'Show-WriteCheckTable', 'Update-RepPartial')
+    '170-fn-controle-ecriture.ps1'  = @('Test-RepFakeIndex', 'Set-CopyUnstable', 'Merge-RepRetries', 'Add-RepReads', 'Get-TargetStrictKeys', 'Invoke-WriteCheckAnalysis', 'Show-WriteCheckTable', 'Update-RepPartial', 'Set-RepZoneVerdicts')   # 12.15 rc2 (B1) : Set-RepZoneVerdicts, sans effet sans Rep.ZoneRef
     '190-fn-qualite-alignement.ps1' = @('Get-AlLevel', 'Get-HealthLevel', 'Get-JitterRedBound', 'Update-QualityTip', 'Get-TrackMetrics', 'Get-TrackScore', 'New-AlignRow', 'Get-AlignTableExport', 'Get-UnstableClusters', 'Invoke-AlignAnalysis')
     '195-fn-qualite-affichage.ps1'  = @('Get-QualSf', 'Get-QualityCardModel', 'Get-QualStateTitle', 'Get-QualStaleText', 'Get-QualLevelColor', 'Get-QualInk', 'Get-QualDimInk', 'Get-AlName')
     '230-fn-calib-courbe.ps1'       = @('Format-CylList', 'Get-Median')
@@ -249,7 +258,8 @@ $fnNew = @('Get-AsymSign', 'Format-AsymCell', 'Get-AsymSummary', 'Get-AsymSummar
            'Get-ScoreVerdict', 'Get-ScoreWorstLabel', 'Get-ScoreCountText',   # 12.12 finale : verdict sur la pire piste
            'Test-AsymNA',
            'Get-ScpIdxJoinText',                                       # 12.14 (version finale) : trous du raccord (serie RJ)
-           'Get-AlignDiskId', 'Test-AlignSameDisk', 'Set-AlignSeries')  # 12.15 rc2 (D2) : serie comparable (cas V5)                                              # 12.14 rc2 : asymetrie non mesuree (serie NA)
+           'Get-AlignDiskId', 'Test-AlignSameDisk', 'Set-AlignSeries',  # 12.15 rc2 (D2) : serie comparable (cas V5)
+           'Get-AlignRereadKeys', 'Get-AlignRereadCmds', 'Start-AlignReread', 'Invoke-AlignRereadStep', 'Complete-AlignReread', 'Stop-AlignReread')   # 12.15 rc2 (D5) : serie RR                                              # 12.14 rc2 : asymetrie non mesuree (serie NA)
 $fnOld = @('Get-AsymRefTable', 'Get-AsymRefs', 'Set-TrackAsymRef')
 $asgCommon = @('$script:HealthErrOk', '$script:JitterStdOk', '$script:JitterStdWatch', '$script:ScpStructMax')
 # 12.11 rc7 (R16) : AsymExpGain (2) remplace par AsymExpGainFallback (1,7) ; constantes de la correction par zones
@@ -312,7 +322,10 @@ $fnR = @('Invoke-TargetRecalOffer', 'Get-TargetWriteMemoryFor', 'Complete-Target
          'Get-TargetWriteHowPhrase',   # 12.11 (version finale) : geste de mesure du conseil des zones
          'Get-TargetWriteProt', 'Get-TargetReadFamily', 'ConvertTo-RecalDate',   # 12.13 (version finale) : pistes protegees d un IPF a la mesure (TE18)
          'Get-TargetWriteMix',        # 12.14 : pistes a la precompensation adaptee a leur longueur (TE20)
-         'Get-TargetWriteZoneCyls', 'Get-TargetWriteNoLearn', 'Get-TargetWriteKLearnWhy', 'Get-TargetWriteLearnHowText')   # 12.14 rc2 : fin de la memoire d une ecriture pour un lecteur cible (NA10)
+         'Get-TargetWriteZoneCyls', 'Get-TargetWriteNoLearn', 'Get-TargetWriteKLearnWhy', 'Get-TargetWriteLearnHowText',   # 12.14 rc2 : fin de la memoire d une ecriture pour un lecteur cible (NA10)
+         'Get-TargetWriteZoneDz', 'Get-TargetWriteOlder', 'Test-TargetWriteFpSame', 'Update-TargetWriteFp', 'Test-TargetWriteSameDisk',   # 12.15 rc2 (C5.1, C5.4) : memoire et empreinte
+         'Get-ReadOffset', 'Get-ReadOffsetText', 'Get-TargetReadGain',   # 12.15 rc2 (C5.3) : decalage corrigible de la mesure (Invoke-AlignAnalysis)
+         'Get-ReadGainText')   # 12.15 rc2 (C5.8 n 59) : gain de lecture par tete (Res.GainText, en-tete de l export)
 # 12.11 (relecture de la version finale) : colonnes des nombres a leur plus longue case (195), appelee par les vraies
 # Invoke-AlignAnalysis et Show-WriteCheckTable ; sans $script:AlColMin (largeurs de 530), sans effet (cas Y9)
 $fnW = @('Set-AlNumColumnWidths')
@@ -532,6 +545,10 @@ $log = @($script:RLog); $iScore = -1; $iAsym = -1
 for ($i = 0; $i -lt $log.Count; $i++) { if ($log[$i].StartsWith('Mesure : score ')) { $iScore = $i }; if ($log[$i] -ceq "Mesure : $expJ1") { $iAsym = $i } }
 $wJ1 = [math]::Round([double](@($script:AlignLast.Values | ForEach-Object { [double]$_.Score }) | Measure-Object -Maximum).Maximum, 0)
 $cells = @(@($lvAl.Items) | ForEach-Object { [string]$_.SubItems[8].Text } | Sort-Object -Unique)
+# 12.15 rc2 (C5.3) : decalage corrigible de chaque tete, a part de la phrase de l asymetrie (resultat et journal : une ligne
+# juste apres elle), signe + (ecarts 3T et 4T positifs), score inchange
+$iOff = -1; for ($i = 0; $i -lt $log.Count; $i++) { if ($log[$i].StartsWith('Mesure : Décalage corrigible : tête 0 +')) { $iOff = $i } }
+Chk 'J1o' ([string]$script:LastRes.OffsetText -and ([string]$script:LastRes.OffsetText).StartsWith('Décalage corrigible : tête 0 +') -and ([string]$script:LastRes.OffsetText).EndsWith(' ns (signe + : précompensation trop forte).') -and $iAsym -ge 0 -and $iOff -eq $iAsym + 1 -and @($log | Where-Object { $_ -like 'Mesure : Décalage corrigible*' }).Count -eq 1 -and -not ([string]$script:LastRes.AsymText).Contains('Décalage') -and $script:LastRes.Avg -eq 129 -and ([string]$script:LastRes.GainText).StartsWith('tête 0 : ') -and ([string]$script:LastRes.GainText).Contains(' ; tête 1 : ')) "decalage corrigible a part : « $($script:LastRes.OffsetText) », ligne $iOff juste apres celle de l asymetrie ($iAsym), score moyen inchange ; gain de lecture « $($script:LastRes.GainText) »"
 Chk 'J1' ($script:LastRes.AsymText -ceq $expJ1 -and $iScore -ge 0 -and $iAsym -eq $iScore + 1 -and @(Get-AsymLines).Count -eq 1 -and $script:LastRes.Avg -eq 129 -and $script:LastRes.Score -eq $wJ1 -and ($cells -join ' ') -ceq '+0,036' -and @($script:RLog | Where-Object { $_ -like 'Mesure : zone instable*' }).Count -eq 1) "mesure de 12 pistes positives, dont une a zone instable : phrase dans le resultat, une ligne au journal juste apres le score moyen ($($script:LastRes.Score)) ; cases « $($cells -join ' ') »"
 Reset-State; $script:AlignLoop = $true; $script:QualView.Pass = 1
 $script:FakeScp[$script:AlignTmp] = Get-TrackSet 12 1.511 2.025
@@ -3598,6 +3615,120 @@ Reset-State
 $script:FakeScp[$script:AlignTmp] = Get-TrackSet 4 1.511 2.025
 $null = Invoke-AlignAnalysis; $rjN = @(Get-RjLines).Count
 Chk 'RJ3' ($rjN -eq 0) "pistes sans trou ecarte (Post absent) : $rjN ligne (0)"
+
+# ---------------------------------------------------------------- RR : 12.15 rc2 (D5, C4b)
+'--- RR : relecture des pistes en erreur avant le verdict (12.15 rc2, D5) ; stabilite non comptee au journal (C4b)'
+$pRr = @()
+foreach ($pm in @(@('150-fn-pistes-densite.ps1', @('Get-EraseTSpecs')), @('276-fn-contenu-mesure.ps1', @('Format-CylRanges')))) {
+    foreach ($fd in @((Get-Ast (Join-Path $mods $pm[0])).FindAll({ param($x) $x -is $tFn }, $false))) { if (@($pm[1]) -contains $fd.Name) { $pRr += $fd.Extent.Text } }
+}
+if ($pRr.Count -ne 2) { throw 'Get-EraseTSpecs ou Format-CylRanges introuvable' }
+$gRr = Join-Path $here 'gen-relecture.ps1'
+[System.IO.File]::WriteAllText($gRr, (($pRr -join "`r`n`r`n") + "`r`n"), $utf8Bom); . $gRr
+$script:Chain = New-Object 'System.Collections.Generic.Queue[scriptblock]'
+function Invoke-NextChainStep { if ($script:Chain.Count -gt 0) { $stp = $script:Chain.Dequeue(); & $stp } }
+$script:RrGw = New-Object System.Collections.Generic.List[string]; $script:RrLaunch = $true; $script:RrAmk = $null
+function Start-Gw([string[]]$gwArgs, [switch]$Soft) {
+    $script:RrGw.Add(((@($gwArgs) | ForEach-Object { if ("$_" -like '"*.scp"') { Split-Path -Leaf "$_".Trim('"') } else { "$_" } }) -join ' ') + $(if ($Soft) { ' (soft)' } else { '' }))
+    $script:GwProc = $(if ($script:RrLaunch) { 'gw factice' } else { $null })
+}
+function Complete-RrGw([int]$code) { $script:GwProc = $null; $script:GwLastCode = $code; Invoke-NextChainStep }
+function Invoke-TargetRecalOffer($res, $amk) { $script:RrAmk = $amk; return $null }
+function New-RrCrit { return ,@((New-Rev 57.0 1.511 2.025 25.0), (New-Rev 57.0 1.511 2.025 25.0), (New-Rev 57.0 1.511 2.025 25.0)) }
+function Start-RrMeasure($tracks, [string]$lang = 'fr') {
+    Reset-State; $script:Lang = $lang; $script:RrGw.Clear(); $script:Chain.Clear(); $script:AlignReread = $null; $script:RrAmk = $null; $script:GwProc = $null; $script:GwLastCode = 0
+    $script:FakeScp = @{}; $script:FakeScp[$script:AlignTmp] = $tracks
+    $null = Invoke-AlignAnalysis
+}
+function Get-RrRow([string]$k) { return @(@($lvAl.Items) | Where-Object { [string]$_.Text -ceq $k })[0] }
+$script:AlignArgs = @('read', '--drive=0', '--revs=3', '--tracks=c=0-9:h=0-1', '"mesure.scp"')
+$script:AlignRereadMax = 8
+$fR1 = Join-Path $script:TempDir 'align-relecture-1.scp'
+$kRrW = 'À SURVEILLER, erreurs à la première lecture seulement'
+# RR1 : une piste critique (3.1, 25 erreurs par tour), saine a la seconde lecture ; le fichier de relecture porte aussi
+# 4.1 en erreur, que la relecture ne demandait pas : ignoree
+$tR = Get-TrackSet 20 1.511 2.025; $tR[7] = New-RrCrit
+Start-RrMeasure $tR
+$a1 = ($null -eq $script:LastRes -and (@($script:RrGw) -join ' | ') -ceq 'read --drive=0 --revs=3 --tracks=c=3:h=1 align-relecture-1.scp (soft)' -and $script:Chain.Count -eq 1 -and (@($script:RLog) -ccontains 'Mesure : 1 piste(s) en erreur (3.1) ; nouvelle lecture de ces pistes seulement avant le verdict (quelques secondes).'))
+$script:FakeScp[$fR1] = @{ 7 = (New-Track 1.511 2.025); 9 = (New-RrCrit) }
+Complete-RrGw 0
+$r1 = $script:LastRes; $row1 = Get-RrRow '3.1'
+$a1b = ($r1 -and [int]$r1.Health -eq 1 -and (@($r1.WatchKeys) -join ' ') -ceq '3.1' -and @($r1.CritKeys).Count -eq 0 -and (@($r1.RereadKeys) -join ' ') -ceq '3.1' -and $row1 -and [string]$row1.SubItems[1].Text -ceq $kRrW -and $lvAl.Columns[1].Width -gt 222)
+$a1c = ([int]$script:AlignLast['3.1'].Err -eq 25 -and [int]$script:RrAmk['3.1'].Level -eq 1 -and [bool]$script:RrAmk['3.1'].Reread -and [int]$script:RrAmk['4.1'].Level -eq 0 -and $null -eq $script:AlignReread -and (@($script:RLog) -ccontains 'Mesure : nouvelle lecture : 0 piste(s) toujours en erreur (aucune) ; 1 piste(s) sans erreur cette fois (3.1), classée(s) « à surveiller ».'))
+Chk 'RR1' ($a1 -and $a1b -and $a1c) "une piste critique saine a la seconde lecture : relecture de c=3:h=1 seule, verdict reporte ($a1) ; « A SURVEILLER » avec sa raison, jamais saine, largeur de la colonne $($lvAl.Columns[1].Width) ($a1b) ; erreurs de la premiere lecture affichees, niveau 1 dans les pistes passees au recalage, 4.1 du fichier ignoree, journal ($a1c)"
+# RR2 : critique aux deux lectures
+Start-RrMeasure $tR
+$script:FakeScp[$fR1] = @{ 7 = (New-RrCrit) }
+Complete-RrGw 0
+$r2 = $script:LastRes
+Chk 'RR2' ($r2 -and [int]$r2.Health -eq 2 -and ([string]$r2.HealthText).StartsWith('SUPPORT CRITIQUE') -and (@($r2.CritKeys) -join ' ') -ceq '3.1' -and (@($script:RLog) -ccontains 'Mesure : nouvelle lecture : 1 piste(s) toujours en erreur (3.1) ; 0 piste(s) sans erreur cette fois (aucune), classée(s) « à surveiller ».')) "critique aux deux lectures : $(if ($r2) { $r2.HealthText })"
+# RR3 : piste illisible a la premiere lecture (jitter NaN), saine a la seconde : metriques de la seconde, « A SURVEILLER »
+$tI = Get-TrackSet 20 1.511 2.025; $tI[7] = @((New-Rev ([double]::NaN) 1.511 2.025), (New-Rev 57.0 1.511 2.025), (New-Rev 57.0 1.511 2.025))
+Start-RrMeasure $tI
+$script:FakeScp[$fR1] = @{ 7 = (New-Track 1.511 2.025) }
+Complete-RrGw 0
+$r3 = $script:LastRes; $row3 = Get-RrRow '3.1'
+Chk 'RR3' ($r3 -and [int]$r3.Health -eq 1 -and [int]$r3.Bad -eq 0 -and $row3 -and [string]$row3.SubItems[1].Text -ceq $kRrW -and [int]$script:RrAmk['3.1'].Level -eq 1 -and -not $script:RrAmk['3.1'].Bad) "illisible puis saine : etat $(if ($r3) { $r3.Health }) (1), case « $(if ($row3) { $row3.SubItems[1].Text }) »"
+# RR4 : 8 pistes en erreur (cylindres 0 a 3, deux tetes) : relues en une commande ; 9 : pas de relecture
+$t8 = Get-TrackSet 20 1.511 2.025; foreach ($i in 0..7) { $t8[$i] = New-RrCrit }
+Start-RrMeasure $t8
+$c4 = (@($script:RrGw) -join ' | ')
+$a4 = ($null -eq $script:LastRes -and $c4 -ceq 'read --drive=0 --revs=3 --tracks=c=0-3:h=0-1 align-relecture-1.scp (soft)')
+$t9 = Get-TrackSet 20 1.511 2.025; foreach ($i in 0..8) { $t9[$i] = New-RrCrit }
+Start-RrMeasure $t9
+$a4b = ($script:LastRes -and [int]$script:LastRes.Health -eq 2 -and $script:RrGw.Count -eq 0 -and $script:Chain.Count -eq 0 -and (@($script:RLog) -ccontains 'Mesure : 9 pistes en erreur, plus que les 8 relues au plus : pas de nouvelle lecture.'))
+Chk 'RR4' ($a4 -and $a4b) "8 pistes en erreur : $c4 ($a4) ; 9 : verdict de la premiere lecture, aucune commande, ligne au journal ($a4b)"
+# RR5 : mesure continue, guide de reglage, fonction coupee : aucune relecture
+$script:AlignLoop = $true; $script:QualView.Pass = 1
+$script:RrGw.Clear(); $script:Chain.Clear(); $script:AlignReread = $null; $script:FakeScp[$script:AlignTmp] = $tR; $script:LastRes = $null
+$null = Invoke-AlignAnalysis; $b5a = ($script:LastRes -and $script:RrGw.Count -eq 0)
+Reset-State; $chkAlGuide = [pscustomobject]@{ Checked = $true }
+$script:RrGw.Clear(); $script:FakeScp[$script:AlignTmp] = $tR
+$null = Invoke-AlignAnalysis; $b5b = ($script:LastRes -and $script:RrGw.Count -eq 0); $chkAlGuide = $null
+$script:AlignRereadMax = 0
+Start-RrMeasure $tR; $b5c = ($script:LastRes -and $script:RrGw.Count -eq 0 -and [int]$script:LastRes.Health -eq 2)
+$script:AlignRereadMax = 8
+Chk 'RR5' ($b5a -and $b5b -and $b5c) "aucune relecture : mesure continue ($b5a), guide de reglage ($b5b), AlignRereadMax 0 ($b5c)"
+# RR6 : « Arreter » pendant la relecture (le bouton du bas a deja vide la chaine)
+Start-RrMeasure $tR
+$script:Chain.Clear(); Stop-AlignReread
+$r6 = $script:LastRes
+Chk 'RR6' ($r6 -and [int]$r6.Health -eq 2 -and $null -eq $script:AlignReread -and (@($script:RLog) -ccontains 'Mesure : nouvelle lecture des pistes en erreur interrompue ; verdict de la première lecture.')) "arret : verdict de la premiere lecture ($(if ($r6) { $r6.HealthText }))"
+# RR7 : code de gw non nul sur la premiere de deux commandes (seconde sautee) ; gw non lance
+$t7 = Get-TrackSet 20 1.511 2.025; $t7[7] = New-RrCrit; $t7[10] = New-RrCrit; $t7[11] = New-RrCrit
+Start-RrMeasure $t7
+$c7 = (@($script:RrGw) -join ' | ')
+$script:FakeScp[$fR1] = @{ 10 = (New-Track 1.511 2.025); 11 = (New-Track 1.511 2.025) }
+Complete-RrGw 1
+$r7 = $script:LastRes
+$a7 = ($c7 -ceq 'read --drive=0 --revs=3 --tracks=c=5:h=0-1 align-relecture-1.scp (soft)' -and $script:RrGw.Count -eq 1 -and $r7 -and [int]$r7.Health -eq 2 -and (@($r7.CritKeys) -join ' ') -ceq '3.1 5.0 5.1' -and (@($script:RLog) -ccontains 'Mesure : nouvelle lecture des pistes en erreur impossible (gw a retourné le code 1) ; verdict de la première lecture.'))
+$script:RrLaunch = $false
+Start-RrMeasure $tR
+$r7b = $script:LastRes; $script:RrLaunch = $true
+$a7b = ($r7b -and [int]$r7b.Health -eq 2 -and $null -eq $script:AlignReread -and (@($script:RLog) -ccontains "Mesure : nouvelle lecture des pistes en erreur impossible (gw n'a pas pu être lancé) ; verdict de la première lecture."))
+Chk 'RR7' ($a7 -and $a7b) "gw en echec (code 1) : commande suivante non lancee, verdict de la premiere lecture ($a7 ; $c7) ; gw non lance : de meme ($a7b)"
+# RR8 : textes anglais des lignes
+Start-RrMeasure $tR 'en'
+$script:FakeScp[$fR1] = @{ 7 = (New-Track 1.511 2.025) }
+Complete-RrGw 0
+$row8 = Get-RrRow '3.1'; $script:Lang = 'fr'
+Chk 'RR8' ((@($script:RLog) -ccontains 'Measurement: 1 track(s) in error (3.1); these tracks only are read again before the verdict (a few seconds).') -and (@($script:RLog) -ccontains 'Measurement: second read: 0 track(s) still in error (none); 1 track(s) without error this time (3.1), marked "to watch".') -and $row8 -and [string]$row8.SubItems[1].Text -ceq 'TO WATCH, errors on the first read only') "anglais : journal et case « $(if ($row8) { $row8.SubItems[1].Text }) »"
+# RR9 : (C4b) mesure : piste aux tours non alignes, ecart de 5 flux : SAINE, ligne de la stabilite non comptee ; ecart de 9 :
+# ligne d avant, « a surveiller »
+$script:StabFallbackOk = 6
+function New-RrFb([int]$d) { $rv = @((New-Rev 57.0 1.511 2.025 0 0 1888.0 40000), (New-Rev 57.0 1.511 2.025 0 0 1888.0 (40000 + $d)), (New-Rev 57.0 1.511 2.025 0 0 1888.0 40001)); $rv[0] | Add-Member -NotePropertyName Post -NotePropertyValue @{ ZoneOoc = 0; ZoneFarNs = 0; StabAl = -1; Tried = $true }; return ,$rv }
+$t9a = Get-TrackSet 20 1.511 2.025; $t9a[1] = New-RrFb 5; $t9a[3] = New-RrFb 9
+Start-RrMeasure $t9a
+$r9 = $script:LastRes
+$a9 = ($r9 -and (@($r9.WatchKeys) -join ' ') -ceq '1.1' -and (@($script:RLog) -ccontains "Mesure : stabilité non comptée dans l'état de 1 piste(s) dont les tours ne peuvent pas être alignés (écart de 5 flux au plus entre les tours) : 0.1.") -and (@($script:RLog) -ccontains "Mesure : stabilité de 1 piste(s) jugée sur l'écart du nombre de flux entre les tours, faute de repère commun pour les aligner : 1.1."))
+Chk 'RR9' $a9 "mesure : 0.1 (ecart 5) saine et citee comme stabilite non comptee ; 1.1 (ecart 9) a surveiller, ligne d avant ; pistes a surveiller : $(if ($r9) { @($r9.WatchKeys) -join ' ' })"
+# RR10 : (C4b) controle apres ecriture (vraie Invoke-WriteCheckAnalysis) : meme piste relue, saine, une ligne
+$r10 = New-ZRep $zFlat @() @{ Target = $null; TargetSrc = $null; AsymExcess = $null; AsymGain = $null; ZoneFix = $null }
+$script:FakeScp[@($r10.Scps)[0]][1] = New-RrFb 5
+$null = Invoke-WriteCheckAnalysis
+$a10 = ([int]$r10.State['0.1'].Level -eq 0 -and -not (@($r10.Weak) -contains '0.1') -and (@($script:RLog) -ccontains "Contrôle après écriture : stabilité non comptée dans l'état de 1 piste(s) dont les tours ne peuvent pas être alignés (écart de 5 flux au plus entre les tours) : 0.1.") -and -not (@($script:RLog) | Where-Object { $_ -like "Contrôle après écriture : stabilité de * jugée sur l'écart*" }))
+Chk 'RR10' $a10 "controle : 0.1 en repli (ecart 5) saine, non reecrite, une ligne ; niveau $([int]$r10.State['0.1'].Level)"
+$script:StabFallbackOk = $null; $script:AlignRereadMax = $null; $script:GwProc = $null; $script:Rep = $null
 
 $lvAl.Dispose(); $tip.Dispose(); $bold.Dispose()
 $nk = ''; if ($script:Fail) { $nk = ' ; non conformes : ' + (@($script:FailIds) -join ', ') }

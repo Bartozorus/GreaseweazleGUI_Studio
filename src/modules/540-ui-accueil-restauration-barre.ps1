@@ -484,6 +484,8 @@ $btnStop.Add_Click({
     # la barre de boutons au repos : Set-Busy plus bas ; corrections de relecture : ni la barre d etat (« ... en cours ») :
     # Stop-Progress avec le code de la commande sans port, comme a la fin d un gw arrete
     $portWait = $script:GwPortRetry; $script:GwPortRetry = $null
+    # 12.15 rc2 (D5) : relecture des pistes en erreur d une mesure unique en cours (Start-AlignReread, 190)
+    $rrStop = [bool]($script:AlignReread -and $script:QualView.State -eq 'run' -and $script:QualView.Kind -eq 'measure')
     if ($script:GwProc -or ($busy -and $busy -ne 'quality')) {
         if ($script:GwProc -and -not $script:GwProc.HasExited) {
             try { $script:GwProc.Kill($true) } catch { try { $script:GwProc.Kill() } catch { } }
@@ -507,6 +509,9 @@ $btnStop.Add_Click({
         # passes faites d une calibration complete ou croisee pour la reprise
         if ($script:Cal) { $script:Cal.StopBy = 'user'; Stop-PrecompCalib }
         Append-Log (T '*** Interrompu par l''utilisateur ***')
+        # 12.15 rc2 (D5) : arret pendant la relecture des pistes en erreur : verdict de la premiere lecture (Stop-AlignReread,
+        # 190), resultat affiche au lieu d un resultat perime
+        if ($rrStop) { try { Stop-AlignReread } catch { Append-Log ((T "ERREUR étape : {0}") -f "$($_.Exception.Message)") } }
         # 12.8 (lot 3a) : mesure de qualite interrompue : resultat affiche perime (le controle l est par Stop-WriteCheck)
         if ($script:QualView.State -eq 'run') { Set-QualityStale $(if ($script:QualView.Kind -eq 'check') { 'checkabort' } else { 'stop' }) }
     }

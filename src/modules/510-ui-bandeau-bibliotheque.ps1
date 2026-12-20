@@ -399,5 +399,6 @@ $tabL.Controls.AddRange(@($splLibV, $splLibH, $pnlLibRoot, $txtLibFilter, $btnLi
 # 12.12 (lot B) : toute la page est placee d apres sa taille (Update-LibLayout, 130), sans ancrage
 $tabL.Add_Resize({ Update-LibLayout })
 # 12.8 (lot 4b) : liste de reference enregistree, lue a la premiere ouverture de l onglet (etat affiche a cote du bouton)
-$tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabL) { [void](Get-LibDat) } })
+# 12.15 rc2 (D8-q) : liste de la Bibliotheque faite au premier affichage de sa page apres le demarrage (Invoke-StartDeferred, 130)
+$tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabL) { [void](Get-LibDat); if ($script:LibStartPending -and $script:UiReady) { Update-Library } } })
 

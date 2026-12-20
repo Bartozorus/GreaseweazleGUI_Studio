@@ -40,9 +40,10 @@ function Read-ScpFile([string]$path, [int]$cellsPerRev = 0, [switch]$Finger, [sw
     return $tracks
 }
 
-function Read-ScpTrackFlux([string]$path, [int]$tn) {
-    # Flux brut de chaque tour d une piste d un SCP (sonde de la restauration en flux)
-    $d = [System.IO.File]::ReadAllBytes($path)
+function Read-ScpTrackFlux([string]$path, [int]$tn, [byte[]]$data = $null) {
+    # Flux brut de chaque tour d une piste d un SCP (sonde de la restauration en flux). 12.15 rc2 (B1) : $data, octets du
+    # fichier deja lus par l appelant (zones des pistes d un original : une seule lecture du fichier) ; sans lui, comme avant
+    if ($null -ne $data) { $d = $data } else { $d = [System.IO.File]::ReadAllBytes($path) }
     if ([System.Text.Encoding]::ASCII.GetString($d, 0, 3) -ne 'SCP') { throw (T 'Fichier SCP invalide') }
     $revs = $d[5]; $res = ($d[11] + 1) * 25
     $fl = New-Object 'System.Collections.Generic.List[int[]]'
@@ -55,6 +56,241 @@ function Read-ScpTrackFlux([string]$path, [int]$tn) {
         $fl.Add([ScpStats]::Decode($d, [int]($o + $doff), [int]$ln, $res))
     }
     return ,$fl
+}
+
+# --- 12.15 rc2 (B1) : zones de cellule decalee d une piste protegee -----------------------------------------------------
+# Constat des essais de la 12.15 : une protection contre la copie ecrit des zones de la piste a une cellule decalee de
+# quelques pour cent (une plus courte, une plus longue). Classes a la cellule de la piste, leurs intervalles sortent de leur
+# classe : la piste etait « hors norme » ou « critique » selon le lecteur qui lisait l original, et la copie, qui reproduit
+# ces zones, etait jugee faible. Ces fonctions trouvent les zones sans decodeur et sans nouveau C# (ScpStats.Classes et
+# ScpStats.Analyze de 030 sur des segments du flux), puis comparent les zones de la copie a celles de l original
+# (constantes ScpCz*, 040). Utilisees par la restauration en copie de flux seulement : lecture de l original
+# (Complete-RestoreRead, 300) et controle de la copie (Set-RepZoneVerdicts, 170).
+function Get-ScpCzWindows([int[]]$f, [double]$cell) {
+    # Decalage de la cellule locale de chaque fenetre de ScpCzWin intervalles d un tour (fenetres commencant avant
+    # n - ScpCzWin / 2 ; la derniere peut etre plus courte) : cellule locale = somme des intervalles classes / somme de leurs
+    # classes (ScpStats.Classes a la cellule du tour) ; Off = cellule locale / cellule du tour - 1, 0 pour une fenetre sans
+    # intervalle classe. Rend @{ Off ; I0 (premier intervalle) ; Len ; T0 ; T1 (debut et fin en ns depuis l index) },
+    # tableaux de meme longueur. Boucle PowerShell sur les fenetres et sur les seuls intervalles hors classe, sommes en code
+    # natif (Linq)
+    $w = [int]$script:ScpCzWin; $n = $f.Length
+    $s = [ScpStats]::Classes($f, $cell)
+    $off = [System.Collections.Generic.List[double]]::new(); $i0 = [System.Collections.Generic.List[int]]::new(); $ln = [System.Collections.Generic.List[int]]::new()
+    $t0 = [System.Collections.Generic.List[double]]::new(); $t1 = [System.Collections.Generic.List[double]]::new()
+    $t = [double]0; $half = [int][math]::Floor($w / 2)
+    for ($a = 0; $a -lt $n - $half; $a += $w) {
+        $len = [math]::Min($w, $n - $a)
+        $sub = $s.Substring($a, $len)
+        $tot = [double][System.Linq.Enumerable]::Sum([System.ArraySegment[int]]::new($f, $a, $len))
+        $sk = 2 * ($len - $sub.Replace('2', '').Length) + 3 * ($len - $sub.Replace('3', '').Length) + 4 * ($len - $sub.Replace('4', '').Length) + 5 * ($len - $sub.Replace('5', '').Length)
+        $sx = [double]0
+        $p = $sub.IndexOf('x', [System.StringComparison]::Ordinal)
+        while ($p -ge 0) { $sx += $f[$a + $p]; $p = $sub.IndexOf('x', $p + 1, [System.StringComparison]::Ordinal) }
+        $o = 0.0
+        if ($sk -gt 0 -and $cell -gt 0) { $o = (($tot - $sx) / $sk) / $cell - 1 }
+        $off.Add($o); $i0.Add($a); $ln.Add($len); $t0.Add($t); $t += $tot; $t1.Add($t)
+    }
+    return @{ Off = $off.ToArray(); I0 = $i0.ToArray(); Len = $ln.ToArray(); T0 = $t0.ToArray(); T1 = $t1.ToArray() }
+}
+
+function Get-ScpCzRevZones($win, [double]$revNs) {
+    # Zones d un tour (fenetres de Get-ScpCzWindows) : au moins ScpCzMinWin fenetres consecutives decalees d au moins
+    # ScpCzCore, de meme signe (coeur), etendues de part et d autre tant que le decalage reste d au moins ScpCzEdge, du meme
+    # signe. Chaque zone : @{ A ; B (fenetres, B non comprise) ; Off (decalage moyen du coeur, pondere par le nombre
+    # d intervalles) ; T0 ; T1 (en ms depuis l index) ; I0 ; I1 (intervalles, I1 non compris) }. $null si les zones couvrent
+    # plus de ScpCzMaxShare du tour (toute la piste a une autre cellule : pas des zones)
+    $core = [double]$script:ScpCzCore; $edge = [double]$script:ScpCzEdge; $mw = [int]$script:ScpCzMinWin
+    $o = $win.Off; $n = $o.Length; $zs = @(); $i = 0; $cov = 0.0
+    while ($i -lt $n) {
+        if ([math]::Abs($o[$i]) -lt $core) { $i++; continue }
+        $sg = [math]::Sign($o[$i]); $j = $i
+        while ($j -lt $n -and [math]::Abs($o[$j]) -ge $core -and [math]::Sign($o[$j]) -eq $sg) { $j++ }
+        if ($j - $i -lt $mw) { $i = $j; continue }
+        $a = $i; $b = $j
+        while ($a -gt 0 -and [math]::Abs($o[$a - 1]) -ge $edge -and [math]::Sign($o[$a - 1]) -eq $sg) { $a-- }
+        while ($b -lt $n -and [math]::Abs($o[$b]) -ge $edge -and [math]::Sign($o[$b]) -eq $sg) { $b++ }
+        $sw = 0.0; $sn = 0
+        for ($q = $i; $q -lt $j; $q++) { $sw += $o[$q] * $win.Len[$q]; $sn += $win.Len[$q] }
+        $zs += @{ A = $a; B = $b; Off = $sw / $sn; T0 = $win.T0[$a] / 1e6; T1 = $win.T1[$b - 1] / 1e6; I0 = $win.I0[$a]; I1 = $win.I0[$b - 1] + $win.Len[$b - 1] }
+        $cov += $win.T1[$b - 1] - $win.T0[$a]
+        $i = $b
+    }
+    if ($cov -gt [double]$script:ScpCzMaxShare * $revNs) { return $null }
+    return ,@($zs)
+}
+
+function Get-ScpCzOverlap($a, $b) {
+    # Recouvrement de deux zones (T0, T1 en ms) rapporte a la plus courte des deux ; 0 si elles ne se touchent pas
+    $x = [math]::Min([double]$a.T1, [double]$b.T1) - [math]::Max([double]$a.T0, [double]$b.T0)
+    if ($x -le 0) { return 0.0 }
+    $d = [math]::Min([double]$a.T1 - [double]$a.T0, [double]$b.T1 - [double]$b.T0)
+    if ($d -le 0) { return 0.0 }
+    return $x / $d
+}
+
+function Get-ScpCellZones($revs, $cells = $null) {
+    # Zones de cellule decalee d une piste. $revs : flux de chaque tour (int[]) ; $cells : cellule de chaque tour (ScpRev.Cell
+    # de Read-ScpFile), sinon mesuree ici (ScpStats.Analyze). Rend @{ Ok ; Zones ; PerRev ; OutDisp ; OutOoc ; NRev } :
+    #  Ok : faux si un tour a une cellule hors de 1 700 a 2 300 ns (haute densite, piste illisible) ou des zones sur plus de
+    #       ScpCzMaxShare du tour, ou sans ScpCzWin (fonction chargee sans 040) ;
+    #  PerRev : zones de chaque tour (Get-ScpCzRevZones) ; tour 0 sans zone : rien d autre n est calcule (cout : les autres
+    #       tours ne sont balayes que pour une piste candidate), PerRev ne porte alors que le tour 0 ;
+    #  Zones : zones du tour 0 retrouvees dans tous les tours (recouvrement ScpCzOverlap, meme signe), mesurees par
+    #       ScpStats.Analyze sur le segment de chaque tour : T0, T1 (ms, moyennes), Off (decalage moyen), Disp (jitter des
+    #       intervalles de 2 cellules / cellule, a la cellule locale de la zone), Ooc (hors classe a la cellule locale, par
+    #       tour), OocMax (le plus grand d un tour), OocT (hors classe du segment a la cellule du tour, par tour : ce que la
+    #       piste compte dans la zone) ;
+    #  OutDisp, OutOoc : meme mesure hors des zones, des fenetres voisines d une zone et des fenetres des bouts du tour
+    #       (dispersion, hors classe a la cellule du tour par tour), sur les pistes a zones seulement.
+    $res = @{ Ok = $false; Zones = @(); PerRev = @(); OutDisp = [double]::NaN; OutOoc = 0.0; NRev = 0 }
+    $fl = @($revs)
+    if ([int]$script:ScpCzWin -le 0 -or $fl.Count -eq 0) { return $res }
+    $cs = @(); if ($null -ne $cells) { $cs = @($cells) }
+    $nr = $fl.Count; $res.NRev = $nr
+    $per = New-Object object[] $nr; $cl = [double[]]::new($nr)
+    for ($r = 0; $r -lt $nr; $r++) {
+        $f = [int[]]$fl[$r]
+        if ($r -lt $cs.Count) { $c = [double]$cs[$r] } else { $c = [double]([ScpStats]::Analyze($f, 0).Cell) }
+        if ([double]::IsNaN($c) -or $c -lt 1700 -or $c -gt 2300) { return $res }
+        $cl[$r] = $c
+        $win = Get-ScpCzWindows $f $c
+        $tot = 0.0; if ($win.T1.Length -gt 0) { $tot = [double]$win.T1[$win.T1.Length - 1] }
+        $zs = Get-ScpCzRevZones $win $tot
+        if ($null -eq $zs) { return $res }
+        $per[$r] = @{ Win = $win; Zones = @($zs) }
+        if ($r -eq 0 -and @($zs).Count -eq 0) { $res.Ok = $true; $res.PerRev = @(, @()); return $res }
+    }
+    $res.Ok = $true
+    $res.PerRev = @(foreach ($p in $per) { , @($p.Zones) })
+    $ov = [double]$script:ScpCzOverlap
+    $groups = @()
+    foreach ($z in @($per[0].Zones)) {
+        $ms = @($z); $all = $true
+        for ($r = 1; $r -lt $nr; $r++) {
+            $hit = $null
+            foreach ($y in @($per[$r].Zones)) { if ((Get-ScpCzOverlap $y $z) -ge $ov -and [math]::Sign([double]$y.Off) -eq [math]::Sign([double]$z.Off)) { $hit = $y; break } }
+            if ($null -eq $hit) { $all = $false; break }
+            $ms += $hit
+        }
+        if ($all) { $groups += , @($ms) }
+    }
+    if ($groups.Count -eq 0) { return $res }
+    $zones = @()
+    foreach ($g in $groups) {
+        $sOff = 0.0; $sT0 = 0.0; $sT1 = 0.0; $sD = 0.0; $nD = 0; $sO = 0.0; $mO = 0; $sOT = 0.0
+        for ($r = 0; $r -lt $nr; $r++) {
+            $m = $g[$r]; $f = [int[]]$fl[$r]
+            $seg = [int[]]::new([int]$m.I1 - [int]$m.I0); [Array]::Copy($f, [int]$m.I0, $seg, 0, $seg.Length)
+            $a = [ScpStats]::Analyze($seg, 0)
+            $at = [ScpStats]::Analyze($seg, [double]($cl[$r] * 1000), 1000)
+            $sOff += [double]$m.Off; $sT0 += [double]$m.T0; $sT1 += [double]$m.T1
+            if (-not [double]::IsNaN($a.Jitter) -and $a.Cell -gt 0) { $sD += $a.Jitter / $a.Cell; $nD++ }
+            $sO += $a.OutOfClass; if ($a.OutOfClass -gt $mO) { $mO = [int]$a.OutOfClass }; $sOT += $at.OutOfClass
+        }
+        $zones += @{ T0 = $sT0 / $nr; T1 = $sT1 / $nr; Off = $sOff / $nr; Disp = $(if ($nD -gt 0) { $sD / $nD } else { [double]::NaN }); Ooc = $sO / $nr; OocMax = $mO; OocT = $sOT / $nr }
+    }
+    $res.Zones = $zones
+    # Hors des zones : fenetres des bouts du tour et fenetres voisines d une zone ecartees
+    $sOD = 0.0; $nOD = 0; $sOO = 0.0
+    for ($r = 0; $r -lt $nr; $r++) {
+        $win = $per[$r].Win; $nw = $win.Off.Length; $f = [int[]]$fl[$r]
+        $skip = [bool[]]::new($nw)
+        if ($nw -gt 0) { $skip[0] = $true; $skip[$nw - 1] = $true }
+        foreach ($g in $groups) { $m = $g[$r]; for ($q = [math]::Max(0, [int]$m.A - 1); $q -le [math]::Min($nw - 1, [int]$m.B); $q++) { $skip[$q] = $true } }
+        $len = 0; for ($q = 0; $q -lt $nw; $q++) { if (-not $skip[$q]) { $len += $win.Len[$q] } }
+        if ($len -le 0) { continue }
+        $seg = [int[]]::new($len); $at = 0
+        for ($q = 0; $q -lt $nw; $q++) { if (-not $skip[$q]) { [Array]::Copy($f, $win.I0[$q], $seg, $at, $win.Len[$q]); $at += $win.Len[$q] } }
+        $a = [ScpStats]::Analyze($seg, 0)
+        if (-not [double]::IsNaN($a.Jitter) -and $a.Cell -gt 0) { $sOD += $a.Jitter / $a.Cell; $nOD++ }
+        $sOO += [ScpStats]::Analyze($seg, [double]($cl[$r] * 1000), 1000).OutOfClass
+    }
+    if ($nOD -gt 0) { $res.OutDisp = $sOD / $nOD }
+    $res.OutOoc = $sOO / $nr
+    return $res
+}
+
+function Get-ScpZoneTrackOoc($m, $cz) {
+    # Hors classe par tour d une piste a zones (Get-TrackMetrics $m, Get-ScpCellZones $cz) : ceux de la piste hors des zones
+    # (Ooc de la piste moins les hors classe des zones a la cellule de la piste, jamais negatif) plus ceux des zones a leur
+    # cellule locale. Piste sans zone : Ooc de la piste
+    if (-not $cz -or @($cz.Zones).Count -eq 0) { return [double]$m.Ooc }
+    $zt = 0.0; $zl = 0.0
+    foreach ($z in @($cz.Zones)) { $zt += [double]$z.OocT; $zl += [double]$z.Ooc }
+    return [math]::Max(0.0, [double]$m.Ooc - $zt) + $zl
+}
+
+function Get-ScpZoneTrackJ($m, $cz) {
+    # Jitter juge d une piste a zones (Get-TrackMetrics $m, Get-ScpCellZones $cz), comme ses hors classe
+    # (Get-ScpZoneTrackOoc) : la plus grande dispersion, hors des zones (OutDisp) ou dans une zone a sa cellule locale
+    # (Disp), rapportee a la cellule de la piste ; jamais plus que le jitter mesure de la piste (J), que les intervalles des
+    # zones, a quelques % de la cellule de la piste, gonflent sans defaut du support. Piste sans zone, sans mesure hors des
+    # zones ou sans cellule : J
+    if (-not $cz -or @($cz.Zones).Count -eq 0) { return [double]$m.J }
+    $d = [double]$cz.OutDisp
+    if ([double]::IsNaN($d)) { return [double]$m.J }
+    foreach ($z in @($cz.Zones)) { $zd = [double]$z.Disp; if (-not [double]::IsNaN($zd) -and $zd -gt $d) { $d = $zd } }
+    $c = [double]$m.Cell
+    if (-not ($c -gt 0)) { return [double]$m.J }
+    return [math]::Min([double]$m.J, $d * $c)
+}
+
+function Test-ScpZoneMatch($ref, $copy, [bool]$sameDrive) {
+    # Copie d une piste a zones jugee par comparaison a l original ($ref, $copy : Get-ScpCellZones). Echec si : la copie
+    # n est pas mesurable ; une zone de l original manque dans un tour de la copie, ou parmi ses zones reproductibles ; la
+    # copie a une zone qui ne recouvre aucune zone de l original ; le decalage d une zone s ecarte de plus de ScpCzDiffSame
+    # (meme lecteur pour l original et la copie) ou ScpCzDiffCross (deux lecteurs : l amplitude d une zone change d un
+    # lecteur a l autre) ; la dispersion d une zone croit plus que ScpCzDispK fois celle du reste de la piste (au moins 1) ;
+    # un tour de la copie compte dans une zone plus de HealthErrOk hors classe de plus que l original (cellule locale).
+    # Rend @{ Ok ; Why (textes) ; MaxDiff (plus grand ecart de decalage, en points) ; Same }. La regle ne juge que les
+    # zones : le reste de la piste reste juge par les regles ordinaires (Set-RepZoneVerdicts, 170)
+    $why = New-Object System.Collections.Generic.List[string]
+    $res = @{ Ok = $false; Why = @(); MaxDiff = 0.0; Same = $sameDrive }
+    if (-not $copy -or -not $copy.Ok) { $why.Add((T 'zones non mesurables sur la copie')); $res.Why = @($why); return $res }
+    $ov = [double]$script:ScpCzOverlap
+    $tol = if ($sameDrive) { [double]$script:ScpCzDiffSame } else { [double]$script:ScpCzDiffCross }
+    $pairs = @()
+    foreach ($zo in @($ref.Zones)) {
+        $inAll = $true
+        foreach ($zs in @($copy.PerRev)) {
+            $hit = $false
+            foreach ($y in @($zs)) { if ((Get-ScpCzOverlap $y $zo) -ge $ov -and [math]::Sign([double]$y.Off) -eq [math]::Sign([double]$zo.Off)) { $hit = $true; break } }
+            if (-not $hit) { $inAll = $false; break }
+        }
+        $zc = $null
+        foreach ($y in @($copy.Zones)) { if ((Get-ScpCzOverlap $y $zo) -ge $ov -and [math]::Sign([double]$y.Off) -eq [math]::Sign([double]$zo.Off)) { $zc = $y; break } }
+        if (-not $inAll -or $null -eq $zc) { $why.Add(((T 'zone absente de {0} à {1} ms') -f "$([math]::Round([double]$zo.T0))", "$([math]::Round([double]$zo.T1))")) }
+        else { $pairs += , @($zo, $zc) }
+    }
+    $seen = @{}
+    foreach ($zs in @($copy.PerRev)) {
+        foreach ($y in @($zs)) {
+            $any = $false
+            foreach ($zo in @($ref.Zones)) { if ((Get-ScpCzOverlap $y $zo) -ge $ov) { $any = $true; break } }
+            if ($any) { continue }
+            $t = (T 'zone en plus de {0} à {1} ms') -f "$([math]::Round([double]$y.T0))", "$([math]::Round([double]$y.T1))"
+            if (-not $seen.ContainsKey($t)) { $seen[$t] = $true; $why.Add($t) }
+        }
+    }
+    if ($why.Count -eq 0) {
+        $rh = 1.0
+        if ([double]$ref.OutDisp -gt 0 -and -not [double]::IsNaN([double]$copy.OutDisp)) { $rh = [double]$copy.OutDisp / [double]$ref.OutDisp }
+        $mx = 0.0
+        foreach ($pr in $pairs) {
+            $zo = $pr[0]; $zc = $pr[1]
+            $lab0 = "$([math]::Round([double]$zo.T0))"; $lab1 = "$([math]::Round([double]$zo.T1))"
+            $d = [math]::Abs([double]$zc.Off - [double]$zo.Off)
+            if ($d -gt $mx) { $mx = $d }
+            if ($d -gt $tol + 1e-9) { $why.Add(((T 'vitesse de la zone de {0} à {1} ms écartée de {2} point(s)') -f $lab0, $lab1, (Format-UiNum (100 * $d) '0.00'))) }
+            $dz = [double]$zo.Disp; $dc = [double]$zc.Disp
+            if (-not [double]::IsNaN($dz) -and $dz -gt 0 -and ([double]::IsNaN($dc) -or $dc / $dz -gt [double]$script:ScpCzDispK * [math]::Max(1.0, $rh))) { $why.Add(((T "zone de {0} à {1} ms plus irrégulière que sur l'original") -f $lab0, $lab1)) }
+            if ([double]$zc.OocMax -gt [double]$zo.Ooc + [double]$script:HealthErrOk) { $why.Add(((T 'erreurs en plus dans la zone de {0} à {1} ms') -f $lab0, $lab1)) }
+        }
+        $res.MaxDiff = 100 * $mx
+    }
+    $res.Why = @($why)
+    $res.Ok = ($why.Count -eq 0)
+    return $res
 }
 
 # --- 12.8.2 (S10 a S12) : premier intervalle, zone de l index, stabilite sur tours alignes ----------------------------
@@ -619,6 +855,7 @@ function Start-AlignCycle {
     $cspec = ($cyls -join ',')
     $hspec = if ($cmbAlHead.Text -eq '0+1') { '0-1' } else { $cmbAlHead.Text }
     $script:AlignArgs = @('read') + (Get-CommonArgs) + @("--revs=$($numAlRevs.Value)", "--tracks=c=${cspec}:h=$hspec", "`"$($script:AlignTmp)`"")
+    $script:AlignReread = $null           # 12.15 rc2 (D5) : relecture d une mesure precedente oubliee
     # 12.8 (lot 3a) : resultat precedent grise et marque « en cours » jusqu a la fin de l analyse (D16)
     Set-QualityPending 'measure' @{ Drive = [string]$cmbDrive.Text; Heads = [string]$cmbAlHead.Text; Revs = [int]$numAlRevs.Value; NCyl = $cyls.Count }
     $script:Chain.Clear()
@@ -902,7 +1139,7 @@ function Get-TrackMetrics($st) {
     # 12.14 : JoinDrop, JoinMaxNs, JoinFarNs : trous du raccord d ecriture ecartes (Read-ScpFile -IdxJoin ; 0 sans lui)
     $m = @{ Bad = $false; Missing = $false; J = 0.0; R3 = 0.0; R4 = 0.0; Ooc = 0.0; Dr = 0.0; Cell = 0.0; Stab = 0.0; Asym = 0.0; AsymNA = $false; NoSignal = $false; Score = 9999; Level = 2
             Weak = $false; ShortUnstable = $false; Blocks = 0; Unstable = 0; MaxRun = 0; RunPos = -1; ZoneOoc = 0; ZoneFarNs = 0; StabAligned = $false; StabFallback = $false; StructOoc = 0; StructOver = 0
-            JoinDrop = 0; JoinMaxNs = 0; JoinFarNs = 0 }
+            JoinDrop = 0; JoinMaxNs = 0; JoinFarNs = 0; StabJ = 0.0 }
     $list = @($st)
     if ($list.Count -eq 0) { $m.Bad = $true; return $m }
     foreach ($x in $list) { if ([double]::IsNaN($x.Jitter)) { $m.Bad = $true } }
@@ -942,7 +1179,12 @@ function Get-TrackMetrics($st) {
     }
     $m.Asym = $(if ($m.AsymNA) { 0.0 } else { [math]::Abs($m.R3 - 1.5) + [math]::Abs($m.R4 - 2.0) })   # 12.14 rc2 : non mesuree, 0
     $m.Score = Get-TrackScore $m
-    $m.Level = Get-HealthLevel $m.Ooc $m.Dr $m.Stab $m.J
+    # 12.15 rc2 (C4b) : stabilite jugee, StabJ (passee a tous les appels de Get-HealthLevel) : 0 quand les tours ne
+    # s alignent pas (StabFallback) et que l ecart du nombre de flux reste d au plus StabFallbackOk (040), sinon Stab.
+    # Erreurs, trous et jitter juges comme avant ; Stab garde sa valeur (tableau, score). Sans StabFallbackOk : Stab
+    $m.StabJ = [double]$m.Stab
+    if ($m.StabFallback -and $null -ne $script:StabFallbackOk -and [double]$m.Stab -le [double]$script:StabFallbackOk) { $m.StabJ = 0.0 }
+    $m.Level = Get-HealthLevel $m.Ooc $m.Dr $m.StabJ $m.J
     # Stabilite d un tour a l autre (Read-ScpFile, premier tour) : blocs de 32 intervalles absents d au moins deux autres
     # tours. Weak : au moins 3 blocs consecutifs (une dizaine d octets), au plus le quart de la piste = bits faibles d une
     # protection probable, ou defaut localise ; non reproductible par une copie, qui n ecrit qu un tour. ShortUnstable :
@@ -1124,9 +1366,9 @@ function Get-TargetMeasureWarn($plan, $s, $tracks) {
     $parts = @()
     $skip = @{}
     try {
-        $wp = Get-TargetWriteProt ([string]$plan.Src) $tracks
+        $wp = Get-TargetWriteProt ([string]$plan.Src) $tracks ([string]$script:AlignTmp)   # 12.15 rc2 (D8-l) : disquette reconnue
         if ($wp -and $wp.Prot) { foreach ($k in @($wp.Prot.Keys)) { $skip[[string]$k] = $true } }
-        $wx = Get-TargetWriteMix ([string]$plan.Src) $tracks
+        $wx = Get-TargetWriteMix ([string]$plan.Src) $tracks ([string]$script:AlignTmp)
         if ($wx) { foreach ($k in @($wx.Keys)) { $skip[[string]$k] = $true } }
     } catch { $skip = @{} }
     if ($s -and [int]$s.NExp -gt 0 -and [string]$s.Judge -ceq 'off') { $parts += (T " ; pour le lecteur cible {0} : asymétrie éloignée de l'attendu sur une disquette dont le facteur n'a pas été mesuré, sa lecture par le lecteur {0} n'est pas assurée  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas") -f $tgt }
@@ -1428,6 +1670,9 @@ function Get-AlignTableExport {
     if ($r -and $r.HealthText) { $head.Add(@((T 'État du support'), [string]$r.HealthText)) }
     if ($r -and $r.ScoreText) { $head.Add(@((T 'Score'), [string]$r.ScoreText)) }
     if ($script:AlignRefLabel) { $head.Add(@((T 'Référence'), [string]$script:AlignRefLabel)) }
+    # 12.15 rc2 (C5.8 n 59) : gain de lecture de chaque tete (Get-ReadGainText, 172), celui qui convertit l asymetrie
+    # relue en ns du decalage corrigible ; ligne absente sans lui (controle, mesure d avant)
+    if ($r -and $r.GainText) { $head.Add(@((T 'Gain de lecture'), [string]$r.GainText)) }
     $cols = @((T 'Piste'), (T 'État'), (T 'Erreurs/tour'), (T 'Trous/tour'), (T 'Stabilité'), (T 'Jitter ns'), 'Score', (T 'vs réf'), 'Asym.', (T 'Écart 3T'), (T 'Écart 4T'), (T 'Cellule ns'))
     # 12.11 rc4 (R10) : tableau d un controle apres une ecriture pour un lecteur cible (une piste au moins porte une
     # asymetrie attendue, Set-TrackAsymExpected) : deux colonnes de plus, en fin de ligne pour ne deplacer aucune des
@@ -1617,6 +1862,141 @@ function Set-AlignSeries($cur, [string]$path) {
     return $true
 }
 
+function Get-AlignRereadKeys($amk, $prot = $null) {
+    # 12.15 rc2 (D5) : pistes en erreur d une mesure (cles « c.h », dans l ordre des pistes) : illisibles ou de niveau 2
+    # (Get-TrackMetrics), comme le verdict de Invoke-AlignAnalysis ; jamais une piste sans signal ni une piste protegee
+    # d un IPF ($prot : cle -> vrai), que la mesure ne juge pas
+    $out = @()
+    foreach ($k in (Sort-TrackKeys @($amk.Keys))) {   # tableau protege par la virgule : pas de @() autour de l appel
+        $m = $amk[$k]
+        if (-not $m) { continue }
+        if ($prot -and $prot.ContainsKey([string]$k)) { continue }
+        if ($m.NoSignal -and -not $m.Bad) { continue }
+        if ($m.Bad -or [int]$m.Level -ge 2) { $out += [string]$k }
+    }
+    return ,@($out)
+}
+
+function Get-AlignRereadCmds($keys, [string[]]$measureArgs, [string]$dir) {
+    # 12.15 rc2 (D5) : commandes gw read de la relecture des pistes $keys (« c.h »), groupees par Get-EraseTSpecs (150 : une
+    # commande par groupe de tetes, aucune piste en trop) ; lecteur, port et nombre de tours repris de la commande de la
+    # mesure ($measureArgs : $script:AlignArgs, Start-AlignCycle) ; un fichier par commande dans $dir.
+    # Rend @{ Cmds = tableau de string[] ; Files = string[] }
+    $keep = @(@($measureArgs) | Where-Object { "$_" -match '^--(drive|device|revs)=' })
+    $cmds = @(); $files = @(); $i = 0
+    foreach ($ts in (Get-EraseTSpecs $keys)) {   # tableau protege par la virgule : pas de @() autour de l appel
+        $i++
+        $f = Join-Path $dir ('align-relecture-{0}.scp' -f $i)
+        $files += $f
+        $cmds += , ([string[]](@('read') + $keep + @("--tracks=$ts", "`"$f`"")))
+    }
+    return @{ Cmds = $cmds; Files = [string[]]$files }
+}
+
+function Start-AlignReread($amk, $prot = $null) {
+    # 12.15 rc2 (D5) : premiere analyse d une mesure unique de l onglet Qualite (Invoke-AlignAnalysis) : pistes en erreur
+    # (Get-AlignRereadKeys) relues une fois avant le verdict. Rend $true quand la relecture est lancee : la chaine relit
+    # ces pistes (Invoke-AlignRereadStep, une commande gw read par groupe de tetes), puis rappelle Invoke-AlignAnalysis,
+    # qui la complete (Complete-AlignReread). Rend $false, sans rien lancer : fonction coupee (AlignRereadMax 0 ou
+    # absent), mesure continue, guide de reglage, aucune piste en erreur, ou plus de AlignRereadMax pistes (une ligne au
+    # journal). Jamais appelee par une ecriture, un controle apres ecriture ou une restauration (170, 300 : autres analyses)
+    if ([int]$script:AlignRereadMax -le 0 -or $script:AlignLoop -or ($chkAlGuide -and $chkAlGuide.Checked)) { return $false }
+    $keys = Get-AlignRereadKeys $amk $prot; $keys = @($keys)   # tableau protege par la virgule : pas de @() autour de l appel
+    if ($keys.Count -eq 0) { return $false }
+    if ($keys.Count -gt [int]$script:AlignRereadMax) {
+        Append-Log ((T 'Mesure : {0} pistes en erreur, plus que les {1} relues au plus : pas de nouvelle lecture.') -f "$($keys.Count)", "$([int]$script:AlignRereadMax)")
+        return $false
+    }
+    $plan = Get-AlignRereadCmds $keys ([string[]]@($script:AlignArgs)) ([string]$script:TempDir)
+    foreach ($f in @($plan.Files)) { try { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } } catch { } }
+    $script:AlignReread = @{ Keys = $keys; Cmds = @($plan.Cmds); Files = @($plan.Files); Step = 0; Fault = ''; Stopped = $false }
+    Append-Log ((T 'Mesure : {0} piste(s) en erreur ({1}) ; nouvelle lecture de ces pistes seulement avant le verdict (quelques secondes).') -f "$($keys.Count)", "$(Format-TrackList $keys)")
+    $script:Chain.Clear()
+    foreach ($c in @($plan.Cmds)) { $script:Chain.Enqueue({ Invoke-AlignRereadStep }) }
+    $script:Chain.Enqueue({ Invoke-AlignAnalysis })
+    Invoke-NextChainStep
+    return $true
+}
+
+function Invoke-AlignRereadStep {
+    # 12.15 rc2 (D5) : etape de la chaine de la relecture : bilan de la commande gw precedente (code retour, $script:GwLastCode,
+    # 600), puis commande suivante, lancee par Start-Gw -Soft (un code retour non nul n arrete pas la chaine : l analyse,
+    # derniere etape, garde alors le verdict de la premiere lecture). Apres un echec, les commandes restantes sont sautees.
+    # gw non lance : analyse aussitot, avec la cause
+    $rr = $script:AlignReread
+    if (-not $rr) { Invoke-NextChainStep; return }
+    if ([int]$rr.Step -gt 0 -and -not $rr.Fault -and [int]$script:GwLastCode -ne 0) { $rr.Fault = (T 'gw a retourné le code {0}') -f "$([int]$script:GwLastCode)" }
+    if ($rr.Fault) { Invoke-NextChainStep; return }
+    $cmd = [string[]]@($rr.Cmds[[int]$rr.Step]); $rr.Step = 1 + [int]$rr.Step
+    Start-Gw $cmd -Soft
+    if (-not $script:GwProc) {
+        $rr.Fault = (T 'gw n''a pas pu être lancé')
+        $script:Chain.Clear()
+        Invoke-AlignAnalysis
+        return
+    }
+    # Barre d etat : Start-Gw -Soft annonce « Prechauffage » ; nom de l etape a sa place, repris par Stop-Progress
+    $script:ProgOp = (T 'Nouvelle lecture des pistes en erreur')
+    if ($stOp) { $stOp.Text = ((T '{0} en cours...') -f "$($script:ProgOp)") }
+}
+
+function Complete-AlignReread($rr, $amk) {
+    # 12.15 rc2 (D5) : fin de la relecture des pistes en erreur ($rr : etat de Start-AlignReread), appelee par
+    # Invoke-AlignAnalysis avec les metriques de la premiere lecture ($amk, cle « c.h » ; modifiees ici). Piste en erreur
+    # aux deux lectures, ou absente de la relecture : inchangee. Piste sans erreur a la seconde lecture : niveau 1
+    # (« A SURVEILLER », jamais saine) et cle Reread ; ses metriques restent celles de la premiere lecture, sauf une piste
+    # illisible a la premiere, qui prend celles de la seconde (niveau 1 au moins). Seules les pistes relues pour cela
+    # comptent : toute autre piste des fichiers est ignoree. Arret, echec de gw ou fichier illisible : rien ne change
+    # (verdict de la premiere lecture), une ligne au journal. Rend @{ Still ; Cleared ; Fault }
+    $out = @{ Still = @(); Cleared = @(); Fault = '' }
+    if (-not $rr) { return $out }
+    if ($rr.Stopped) {
+        $out.Fault = 'stop'
+        Append-Log (T 'Mesure : nouvelle lecture des pistes en erreur interrompue ; verdict de la première lecture.')
+        return $out
+    }
+    $why = [string]$rr.Fault
+    if (-not $why -and [int]$rr.Step -gt 0 -and [int]$script:GwLastCode -ne 0) { $why = (T 'gw a retourné le code {0}') -f "$([int]$script:GwLastCode)" }
+    $want = @{}; foreach ($k in @($rr.Keys)) { $want[[string]$k] = $true }
+    $m2 = @{}
+    if (-not $why) {
+        foreach ($f in @($rr.Files)) {
+            $t = $null
+            try { $t = Read-ScpFile $f -IdxJoin } catch { $why = "$($_.Exception.Message)"; break }
+            foreach ($tn in @($t.Keys)) {
+                $k = "$([math]::Floor([int]$tn / 2)).$([int]$tn % 2)"
+                if ($want.ContainsKey($k)) { $m2[$k] = Get-TrackMetrics $t[$tn] }
+            }
+        }
+    }
+    if ($why) {
+        $out.Fault = $why
+        Append-Log ((T 'Mesure : nouvelle lecture des pistes en erreur impossible ({0}) ; verdict de la première lecture.') -f "$why")
+        return $out
+    }
+    foreach ($k in @($rr.Keys)) {
+        $k = [string]$k; $b = $m2[$k]
+        if ($b -and -not $b.Bad -and -not $b.NoSignal -and [int]$b.Level -lt 2) {
+            $a = $amk[$k]
+            if (-not $a -or $a.Bad) { $a = $b; $amk[$k] = $b; if ([int]$a.Level -lt 1) { $a.Level = 1 } } else { $a.Level = 1 }
+            $a.Reread = $true
+            $out.Cleared += $k
+        } else { $out.Still += $k }
+    }
+    $sl = if ($out.Still.Count -gt 0) { Format-TrackList $out.Still } else { (T 'aucune') }
+    $cl = if ($out.Cleared.Count -gt 0) { Format-TrackList $out.Cleared } else { (T 'aucune') }
+    Append-Log ((T 'Mesure : nouvelle lecture : {0} piste(s) toujours en erreur ({1}) ; {2} piste(s) sans erreur cette fois ({3}), classée(s) « à surveiller ».') -f "$($out.Still.Count)", $sl, "$($out.Cleared.Count)", $cl)
+    return $out
+}
+
+function Stop-AlignReread {
+    # 12.15 rc2 (D5) : « Arreter » pendant la relecture des pistes en erreur (bouton du bas, 540, apres l arret de gw et de
+    # la chaine) : analyse de la premiere lecture, verdict de la premiere lecture et une ligne au journal
+    if (-not $script:AlignReread) { return }
+    $script:AlignReread.Stopped = $true
+    Invoke-AlignAnalysis
+}
+
 function Invoke-AlignAnalysis {
     if ($null -ne $script:UiMarks) { Add-UiMark (T 'analyse de la mesure de qualité') }
     # 12.8 (lot 3a) : analyse impossible : resultat affiche declare perime (ou carte vide avec la raison)
@@ -1632,7 +2012,7 @@ function Invoke-AlignAnalysis {
     $naL = @()                                            # 12.14 rc2 : pistes lisibles a asymetrie non mesuree (journal)
     $nsL = @()                                            # 12.14 rc2 : pistes sans signal (cle NoSignal), non jugees
     $res = @{ Kind = 'measure'; Score = $null; Lvl = 3; Count = 0; Bad = 0; Health = 0; NTracks = 0; WatchKeys = @(); CritKeys = @(); Avg = $null; Worst = ''; WorstWeak = $false; NAt = $null
-              HealthText = ''; ScoreText = ''; Prev = $null; Best = $null; RefAvg = $null; AsymText = '' }
+              HealthText = ''; ScoreText = ''; Prev = $null; Best = $null; RefAvg = $null; AsymText = ''; OffsetText = ''; GainText = '' }
     # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : metriques de toutes les pistes d abord ($amk, cle
     # 'cylindre.tete' : aussi pour le recalage, 172), d ou la famille de la disquette ; mesure jugee pour le lecteur cible
     # du lecteur qui mesure (case « Juger pour le lecteur cible », hors mode reglage du lecteur : Get-TargetMeasurePlan,
@@ -1643,7 +2023,14 @@ function Invoke-AlignAnalysis {
     # 12.13 (version finale) : pistes protegees contre la copie de l image IPF de la derniere ecriture pour ce lecteur
     # (Get-TargetWriteProt, 172) : ni etat du support, ni zone instable, ni pire piste ; etat « NON JUGÉE »
     # (New-AlignRow -Prot) ; le score moyen les garde, comme le controle d une ecriture (Show-WriteCheckTable, 170)
-    $ipfM = $null; try { $ipfM = Get-TargetWriteProt $drvM $amk } catch { $ipfM = $null }
+    # 12.15 rc2 (D8-l) : SCP de la mesure : memoire de la disquette reconnue par son empreinte (Get-TargetWriteMemoryFor)
+    $ipfM = $null; try { $ipfM = Get-TargetWriteProt $drvM $amk ([string]$script:AlignTmp) } catch { $ipfM = $null }
+    # 12.15 rc2 (D5) : mesure unique : pistes en erreur relues une fois avant le verdict. Premiere analyse : relecture
+    # lancee, analyse reportee (Start-AlignReread) ; seconde : relecture completee sur $amk (Complete-AlignReread), avant
+    # tout jugement (etat, pire piste, lecteur cible, recalage)
+    $rrOut = $null
+    if ($script:AlignReread) { $rrRun = $script:AlignReread; $script:AlignReread = $null; $rrOut = Complete-AlignReread $rrRun $amk }
+    elseif (Start-AlignReread $amk $(if ($ipfM) { $ipfM.Prot } else { $null })) { return }
     $protL = @()
     $tj = $null
     if ($chkAlTarget -and $chkAlTarget.Checked -and -not ($chkAlGuide -and $chkAlGuide.Checked)) { $tj = Get-TargetMeasurePlan $drvM $amk }
@@ -1658,11 +2045,16 @@ function Invoke-AlignAnalysis {
     # 12.8 (lot 3b) : icone d etat de 16 px devant le texte ; 12.13 (version finale) : plus large avec une piste protegee
     # d un IPF (« NON JUGÉE (zone instable), protégée (IPF) »), comme Show-WriteCheckTable (170)
     $lvAl.Columns[1].Width = $(if ($ipfM) { 302 } else { 222 })
+    # 12.15 rc2 (D5) : piste sans erreur a la seconde lecture : etat suivi de sa raison, colonne a la largeur du texte
+    if ($rrOut -and @($rrOut.Cleared).Count -gt 0) {
+        try { $wRr = [System.Windows.Forms.TextRenderer]::MeasureText(((T 'À SURVEILLER') + (T ', erreurs à la première lecture seulement')), $bold).Width + 44; if ($wRr -gt $lvAl.Columns[1].Width) { $lvAl.Columns[1].Width = $wRr } } catch { }
+    }
     Set-AlExpColumns ($nExp -gt 0)                        # 12.11 rc6 (R14) : colonnes « Attendue » et « Ecart » d un jugement pour le lecteur cible seulement
     $lvAl.BeginUpdate()
     try {
         $lvAl.Items.Clear()
         $total = 0.0; $count = 0; $zo = 0; $zt = 0; $zf = 0; $fb = @(); $so = 0; $sot = 0; $sov = @(); $soL = @()   # 12.10 (S13) : so / sot / sov ; 12.15 rc2 : soL
+        $fbN = @(); $fbM = 0.0   # 12.15 rc2 (C4b) : pistes en repli dont la stabilite n est pas comptee (StabJ < Stab), plus grand ecart
         $jn = 0; $jt = @(); $jm = 0; $jf = 0                 # 12.14 : trous du raccord ecartes, pistes, plus long, plus lointain
         $scItems = @()                                # 12.12 : scores des pistes lisibles, verdict sur la pire (Get-ScoreVerdict)
         $ams = New-Object System.Collections.Generic.List[object]     # 12.11 : metriques des pistes, pour le resume de l asymetrie
@@ -1684,9 +2076,12 @@ function Invoke-AlignAnalysis {
             if ($m.JoinDrop -gt 0) { $jn += [int]$m.JoinDrop; $jt += $lab; if ($m.JoinMaxNs -gt $jm) { $jm = [int]$m.JoinMaxNs }; if ($m.JoinFarNs -gt $jf) { $jf = [int]$m.JoinFarNs } }
             if ($m.StructOoc -gt 0) { $so += $m.StructOoc; $sot++; $soL += $lab }   # 12.15 rc2 (D8-f) : pistes nommees au journal
             if ($m.StructOver -gt 0) { $sov += $lab }
-            if ($m.StabFallback) { $fb += $lab }
+            if ($m.StabFallback) {
+                if ($null -ne $m.StabJ -and [double]$m.StabJ -lt [double]$m.Stab) { $fbN += $lab; if ([double]$m.Stab -gt $fbM) { $fbM = [double]$m.Stab } } else { $fb += $lab }
+            }
             $mk = ''
             if ($pr) { $protL += $lab; $mk = (T ', protégée (IPF)') }
+            if ($m.Reread) { $mk = (T ', erreurs à la première lecture seulement') }   # 12.15 rc2 (D5) : Complete-AlignReread
             if ($m.Bad) {
                 $row = New-AlignRow $lab $m $mk '-' -1 -Prot:$pr; if ($nExp -gt 0) { $row = Add-AlExpCells $row $m }; [void]$lvAl.Items.Add($row)
                 $last[$key] = @{ Score = 9999; Jitter = 0; Asym = 0; Err = 0; Stab = 0; Cell = 0 }
@@ -1727,6 +2122,16 @@ function Invoke-AlignAnalysis {
         $asum = Get-AsymSummary $ams
         $asymFor = if ($nExp -gt 0) { @{ Target = [string]$tj.Tgt; Src = $drvM } } else { $null }
         $res.AsymText = Get-AsymSummaryText $asum -For $asymFor
+        # 12.15 rc2 (C5.3) : decalage de precompensation corrigible de chaque tete, en ns, a part de la forme (score inchange)
+        try {
+            $ofSkip = @{}
+            if ($ipfM -and $ipfM.Prot) { foreach ($q in @($ipfM.Prot.Keys)) { $ofSkip[[string]$q] = $true } }
+            try { $ofMx = Get-TargetWriteMix $drvM $amk ([string]$script:AlignTmp); foreach ($q in @($ofMx.Keys)) { $ofSkip[[string]$q] = $true } } catch { }
+            $ofR = Get-ReadOffset $amk $drvM $ofSkip
+            $res.OffsetText = Get-ReadOffsetText $ofR
+            # cloture de l etape 2 (C5.8 n 59) : gain par tete, en-tete de l export ; une erreur ici laisse le decalage
+            try { $res.GainText = Get-ReadGainText $ofR } catch { $res.GainText = '' }
+        } catch { $res.OffsetText = ''; $res.GainText = '' }
         $tgW = $null
         if ($asymFor) {
             $res.AsymFor = $asymFor
@@ -1739,6 +2144,7 @@ function Invoke-AlignAnalysis {
         # 12.14 rc2 : pistes sans signal trop nombreuses pour une fin de disquette non formatee (seuils NoSignalMax*, 040)
         $nsMany = [bool]($nsL.Count -gt 0 -and ($nsL.Count -gt [int]$script:NoSignalMaxTracks -or [double]$nsL.Count -gt [double]$script:NoSignalMaxShare * $tracks.Count))
         $res.NTracks = $nTracks; $res.WatchKeys = @($watch); $res.CritKeys = @($critK); $res.Bad = $nBad
+        if ($rrOut) { $res.RereadKeys = @($rrOut.Cleared); $res.RereadStill = @($rrOut.Still) }   # 12.15 rc2 (D5)
         $res.NoSigTooMany = $nsMany   # 12.14 : trop de pistes sans signal, quel que soit l etat (suffixe de la carte, 195)
         if ($crit.Count -gt 0) {
             $res.Health = 2; $res.HealthText = ((T "SUPPORT CRITIQUE  -  {0} piste(s) en erreur : {1}   ->  dump flux immédiat conseillé") -f "$($crit.Count)", "$($crit -join ', ')")
@@ -1798,6 +2204,7 @@ function Invoke-AlignAnalysis {
             # 12.14 : trous du raccord d ecriture d un duplicateur, non comptes (texte courant au journal)
             if ($jn -gt 0) { Append-Log ((T "Mesure : {0}") -f (Get-ScpIdxJoinText $jn $jt $jm $jf)) }
             if ($fb.Count -gt 0) { Append-Log ((T "Mesure : stabilité de {0} piste(s) jugée sur l'écart du nombre de flux entre les tours, faute de repère commun pour les aligner : {1}.") -f "$($fb.Count)", "$($fb -join ', ')") }
+            if ($fbN.Count -gt 0) { Append-Log ((T "Mesure : stabilité non comptée dans l'état de {0} piste(s) dont les tours ne peuvent pas être alignés (écart de {1} flux au plus entre les tours) : {2}.") -f "$($fbN.Count)", "$([int]$fbM)", "$(Format-TrackList $fbN)") }   # 12.15 rc2 (C4b)
             # 12.10 (S13) : raccord d ecriture d une longue piste, protection a intervalles fixes, petit defaut fixe du
             # support ; pistes au-dela du plafond ScpStructMax par tour : tout compte, liste a part
             if ($so -gt 0) { Append-Log ((T "Mesure : {0} intervalle(s) hors classe reproductibles d'un tour à l'autre à la même position, sur {1} piste(s) ({3}), non compté(s) : raccord d'écriture d'une longue piste ou protection ; un petit défaut fixe du support (jusqu'à {2} intervalles par tour) y passerait aussi.") -f "$so", "$sot", "$($script:ScpStructMax)", "$(Format-TrackList $soL 12)") }
@@ -1846,6 +2253,8 @@ function Invoke-AlignAnalysis {
             Append-Log ((T "Mesure : score {0} ({1}), {2} ; {3} ; score moyen {4}{5}") -f "$($sv.Score)", "$($script:AlNames[$sv.Lvl])", $wl, $ct, "$avg", "$trend")
             # 12.11 : phrase de l asymetrie ; mesure continue : a la premiere passe seulement, comme les lignes du raccord
             if ($res.AsymText -and (-not $script:AlignLoop -or [int]$script:QualView.Pass -le 1)) { Append-Log ((T "Mesure : {0}") -f $res.AsymText) }
+            # 12.15 rc2 (C5.3) : decalage corrigible, ligne a part de celle de la forme (asymetrie), une fois par serie continue
+            if ($res.OffsetText -and (-not $script:AlignLoop -or [int]$script:QualView.Pass -le 1)) { Append-Log ((T "Mesure : {0}") -f $res.OffsetText) }
             Update-AlignGuide $avg
             $bn = if ($weakL.Count -gt 0) { ((T "Zone instable d'un tour à l'autre (protection contre la copie ou défaut du support) : {0}") -f "$($weakL -join ', ')") + $(if ($clu.Count -gt 0) { (T " ; cylindres voisins {0} : défaut du support probable") -f "$($clu -join ', ')" } else { '' }) } else { '' }
             Set-UnstableBanner @($bn)
@@ -1858,7 +2267,7 @@ function Invoke-AlignAnalysis {
     Set-QualityResult $res                                # 12.8 (lot 3a) : carte et tableau en couleurs (12.9 : sans graphique)
     # 12.11 rc8 (R17) : relecture par le lecteur cible d une ecriture gardee en memoire pour lui : recalage de la courbe
     # croisee propose (confirmation) ou refus dit au journal (Invoke-TargetRecalOffer, 172) ; rien pour une autre mesure
-    [void](Invoke-TargetRecalOffer $res $amk)
+    [void](Invoke-TargetRecalOffer $res $amk ([string]$script:AlignTmp))   # 12.15 rc2 (C5.4, D8-l) : disquette reconnue
 
     if ($script:AlignLoop) { $script:AlignNextAt = (Get-Date).AddSeconds([int]$numAlPause.Value) }
 }

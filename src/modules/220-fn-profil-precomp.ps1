@@ -190,7 +190,9 @@ function Set-PrecompFields([string]$spec, [string]$fam) {
     # croisee ; ecriture rapide avec des courbes croisees par tete seulement : complement qui le dit (Get-TargetWriteInfo).
     # Finalisation 12.10 : courbes croisees dans les champs : aucun complement, la courbe croisee est nommee entre les
     # parentheses du libelle a la place du profil propre du lecteur source (Get-WProfileSpec, Get-TargetProfileText)
+    # 12.15 rc2 (C3) : couple de lecteurs pour lequel les champs sont remplis (Set-PrecompFieldsOwner), toutes branches
     $chkWPrecomp.Checked = $true
+    Set-PrecompFieldsOwner
     $tgt = Get-TargetDrive
     # 12.10 (relecture de la RC) : refus du lecteur cible annonce en tete du libelle par Sync-WTargetHead, d apres le refus
     # de l ecriture elle-meme (Get-TargetWriteInfo, 140), et non plus par un complement rendu ici, qui pouvait annoncer un
@@ -213,6 +215,53 @@ function Set-PrecompFields([string]$spec, [string]$fam) {
     if (-not $chkWSlow.Checked) { return '' }
     if ((Get-HeadSpec $fam 0) -and (Get-HeadSpec $fam 1)) { return (T ' ; écriture lente : courbes par tête antérieures au profil commun, profil commun pour les deux têtes') }
     return (T ' ; écriture lente : même profil pour les deux têtes (aucune calibration par tête pour cette famille)')
+}
+
+function Set-PrecompFieldsOwner([switch]$Unknown) {
+    # 12.15 rc2 (C3) : couple de lecteurs pour lequel les champs --precomp ont ete remplis ($script:PrecompFieldsOwner,
+    # 560) : lecteur du bandeau (Src) et lecteur cible de ses ecritures (Tgt : Get-TargetDrive, '' sans lecteur cible).
+    # Pose par les fonctions qui remplissent les champs d apres une courbe choisie pour ce couple (Set-PrecompFields, branche
+    # haute densite non calibrable d Update-PrecompForImage, Set-LevelFields), copie et retabli avec les champs
+    # (Get-CalibSnapshot, Restore-CalibState, champs d avant une calibration rapide ou une mesure complete). -Unknown :
+    # champs qui ne viennent pas d une courbe choisie pour un couple (valeurs par defaut, configuration relue, calibrations
+    # d un autre calcul conservees, profil Manuel d une restauration) : a l ecriture, garde de la 12.15 rc1 seule
+    # (Start-ImageWrite, 140). Liste des fonctions qui ecrivent les champs controlee par l essai C3-j (logic-recalage-rc2)
+    if ($Unknown) { $script:PrecompFieldsOwner = @{ Src = ''; Tgt = ''; Known = $false }; return }
+    $src = ''; try { $src = [string]$cmbDrive.Text } catch { $src = '' }
+    $tgt = ''; try { $tgt = [string](Get-TargetDrive) } catch { $tgt = '' }
+    $script:PrecompFieldsOwner = @{ Src = $src; Tgt = $tgt; Known = $true }
+}
+
+function Get-PrecompFieldsOwnerCopy {
+    # 12.15 rc2 (C3) : copie du proprietaire des champs (Set-PrecompFieldsOwner), gardee avec les champs pour les retablir
+    $o = $script:PrecompFieldsOwner
+    if (-not $o) { return @{ Src = ''; Tgt = ''; Known = $false } }
+    return @{ Src = [string]$o.Src; Tgt = [string]$o.Tgt; Known = [bool]$o.Known }
+}
+
+function Restore-PrecompFieldsOwner($o) {
+    # 12.15 rc2 (C3) : proprietaire des champs retabli avec eux ($o : Get-PrecompFieldsOwnerCopy ; $null : inconnu)
+    if ($o -and $o.Known) { $script:PrecompFieldsOwner = @{ Src = [string]$o.Src; Tgt = [string]$o.Tgt; Known = $true } }
+    else { Set-PrecompFieldsOwner -Unknown }
+}
+
+function Get-PrecompFieldsOwnerChange {
+    # 12.15 rc2 (C3) : champs remplis pour un autre couple de lecteurs que celui de l ecriture qui commence (lecteur du
+    # bandeau et son lecteur cible, Get-TargetDrive) : @{ Src ; Tgt (couple des champs) ; NewSrc ; NewTgt } ; $null quand
+    # le proprietaire est inconnu (garde de la 12.15 rc1 seule) ou que le couple est le meme (cas ordinaire : rien ne
+    # change). Comparaison exacte des noms (un lecteur renomme depuis : un recalcul, qui redonne les memes champs)
+    $o = $script:PrecompFieldsOwner
+    if (-not $o -or -not $o.Known) { return $null }
+    $src = [string]$cmbDrive.Text; $tgt = [string](Get-TargetDrive)
+    if ([string]$o.Src -ceq $src -and [string]$o.Tgt -ceq $tgt) { return $null }
+    return @{ Src = [string]$o.Src; Tgt = [string]$o.Tgt; NewSrc = $src; NewTgt = $tgt }
+}
+
+function Get-PrecompOwnerLogText($ch) {
+    # 12.15 rc2 (C3) : ligne de journal du recalcul des champs avant une ecriture ($ch : Get-PrecompFieldsOwnerChange)
+    $a = if ([string]$ch.Tgt) { (T ' pour le lecteur cible {0}') -f [string]$ch.Tgt } else { '' }
+    $b = if ([string]$ch.NewTgt) { (T ' pour le lecteur cible {0}') -f [string]$ch.NewTgt } else { '' }
+    return ((T "Précompensation recalculée avant l'écriture : les valeurs affichées avaient été préparées pour le lecteur {0}{1}, et cette écriture est faite par le lecteur {2}{3}.") -f [string]$ch.Src, $a, [string]$ch.NewSrc, $b)
 }
 
 function Get-TargetProfileText([string]$fam) {
@@ -385,6 +434,7 @@ function Update-PrecompForImage([string]$path) {
             $hf = Get-ImageFamily $path $cmbWFmt.Text
             $def = if ($hf -eq 'long') { $script:PrecompLongDefault } else { $script:PrecompStdDefault }
             $chkWPrecomp.Checked = $true; $txtWPrecomp.Text = $def; $txtWPrecomp1.Text = $def
+            Set-PrecompFieldsOwner                      # 12.15 rc2 (C3) : profil d origine de la famille, pour ce couple
             # 12.10 (relecture de la RC) : lecteur cible : refus de l ecriture (Get-TargetWriteInfo, 140, refuse toute image
             # haute densite en Auto) annonce en tete du libelle comme pour la haute densite calibrable (Sync-WTargetHead)
             $lblWProfileInfo.Text = ((T "Auto : image haute densité ({0}) -> profil d'origine {1} ({2}) : calibration non disponible pour cette image") -f "$hd", (Get-CalibFamilyName $hf), "$def") + $fxNote
