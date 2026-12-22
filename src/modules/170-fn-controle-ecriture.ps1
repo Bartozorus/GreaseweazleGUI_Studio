@@ -513,8 +513,8 @@ function Invoke-WriteCheckAnalysis {
     # pour cela sans point de fin d ecriture, retirees des reecritures (Get-SlipNoRewrite) ; elles restent critiques
     $noRew = @()
     if ($cOrig -and $rep.Content -and $rep.Content.SlipOnly -and $rep.Content.SlipOnly.Count -gt 0) { $noRew = @(Get-SlipNoRewrite $rep $weak); if ($noRew.Count -gt 0) { $weak = Sort-TrackKeys @(@($weak) | Where-Object { $noRew -notcontains [string]$_ }) } }
-    $lw = if ($watch.Count -gt 0) { " : $(Format-TrackList $watch)" } else { '' }
-    $lc = if ($crit.Count -gt 0) { " : $(Format-TrackList $crit)" } else { '' }
+    $lw = if ($watch.Count -gt 0) { (T ' : ') + (Format-TrackList $watch) } else { '' }
+    $lc = if ($crit.Count -gt 0) { (T ' : ') + (Format-TrackList $crit) } else { '' }
     if ($rep.Round -eq 0) {
         $rep.Measured = $expected.Count
         Append-Log ((T "Contrôle complet : {0} piste(s) mesurée(s), {1} saine(s), {2} à surveiller{3}, {4} critique(s) ou illisible(s){5}.") -f "$($expected.Count)", "$healthy", "$($watch.Count)", "$lw", "$($crit.Count)", "$lc")

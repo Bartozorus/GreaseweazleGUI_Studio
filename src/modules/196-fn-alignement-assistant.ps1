@@ -358,7 +358,7 @@ function Get-AlignAssistLogLine($res) {
         default  { ((T "Assistant d'alignement, contrôle du capteur n° {0}") -f "$([int]$res.Cycle)") }
     }
     $det = @($res.Rows | ForEach-Object { "$([int]$_.Cyl).$([int]$_.Head)>" + $(if ($_.Id -and $null -ne $_.Id.Cyl) { "$([int]$_.Id.Cyl)" } else { $dash }) }) -join ' '
-    $line = "$head : $([string]$res.Text)"
+    $line = $head + (T ' : ') + [string]$res.Text
     if ($res.Fault) { $line += " ($([string]$res.Fault.Text))" } elseif ($det) { $line += " [$det]" }
     return $line
 }

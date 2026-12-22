@@ -535,7 +535,7 @@ function Get-QualityCardModel($v) {
     }
     # Infobulle : etat d affichage, textes complets du resultat (listes de pistes), puis les deux definitions
     $tips = @()
-    if ($m.Chip) { $tips += ($m.Chip + ' : ' + $m.Line2) } elseif ($v.State -eq 'empty' -and $m.Line2) { $tips += $m.Line2 }
+    if ($m.Chip) { $tips += ($m.Chip + (T ' : ') + $m.Line2) } elseif ($v.State -eq 'empty' -and $m.Line2) { $tips += $m.Line2 }
     if ($prevTip) { $tips += $prevTip }
     if ($show -eq $true -and $fullL2) { $tips += $fullL2 }
     if ($r -and $null -ne $show) { if ($r.HealthText) { $tips += [string]$r.HealthText }; if ($r.ScoreText) { $tips += [string]$r.ScoreText }; if ($r.AsymText) { $tips += [string]$r.AsymText }; if ($r.OffsetText) { $tips += [string]$r.OffsetText } }   # 12.11 : AsymText, resume de l asymetrie (Get-AsymSummaryText, 190) ; 12.15 rc2 (C5.3) : OffsetText, decalage corrigible, a part

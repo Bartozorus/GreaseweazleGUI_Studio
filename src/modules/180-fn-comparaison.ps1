@@ -144,7 +144,7 @@ function Complete-CompareRefDecode {
     if (-not $a) { return }
     $sel = Select-RefDecodeFormat $a.Results
     if (-not $sel.Format) { Stop-CompareAuto ((T "format de la référence non reconnu ({0}) : choisissez le format de décodage dans la liste.") -f ($a.RefWhy + (T ' ; ') + $sel.Text)); return }
-    $a.RefWhy = $a.RefWhy + ' : ' + $sel.Text
+    $a.RefWhy = $a.RefWhy + (T ' : ') + $sel.Text
     Append-Log ((T "Comparaison : format de la référence {0} ({1}).") -f $sel.Format, $a.RefWhy)
     Start-CompareWith $sel.Format
 }

@@ -612,7 +612,7 @@ function Complete-DiskMeasure($cal, $issues, $kinds, [string]$surfIssue) {
                 elseif ($r.CalSwap) { (T "faite sur une disquette sacrifiée ({0})") -f "$($r.Calib)" } else { '' }
         $lt = (T "courbe mesurée sur la destination (mesure complète de cette disquette, {0} passe(s))") -f "$($cal.PassesDone)"
         if ($issues.Count -gt 0) { $lt += (T ' ; ') + ($issues -join (T ' ; ')) }
-        $r.Level = @{ State = $(if ($issues.Count -gt 0 -or $surfIssue -or ($r.CalibUsed -and $r.CalibUsed.Notes.Count -gt 0)) { 'warn' } else { 'ok' }); Text = $(if ($base) { "$base ; $lt" } else { $lt }); Report = $lt }
+        $r.Level = @{ State = $(if ($issues.Count -gt 0 -or $surfIssue -or ($r.CalibUsed -and $r.CalibUsed.Notes.Count -gt 0)) { 'warn' } else { 'ok' }); Text = $(if ($base) { $base + (T ' ; ') + $lt } else { $lt }); Report = $lt }
     }
     if ($toWrite) {
         $script:AfterCalib = ''

@@ -90,6 +90,7 @@ $want = [ordered]@{
     '172' = @('Export-TargetRecal', 'Export-LastTargetWrites', 'Import-TargetRecal', 'Import-LastTargetWrites', 'Get-TargetRecalNs',
               'Get-TargetRuleShift', 'Get-TargetRecalItemK', 'ConvertTo-RecalDate', 'Get-TargetRecalKey', 'Remove-TargetRecal',
               'Export-TargetRecalSince', 'Import-TargetRecalSince', 'Get-TargetRecalSince', 'Select-TargetRecalItems', 'ConvertTo-TargetWriteMemCfg', 'ConvertFrom-TargetWriteMemCfg')   # 12.15 rc2 (C5.2, C5.4)
+    '190' = @('ConvertTo-AlignRefLabel')   # 12.15 (etape 9) : etiquette de la reference relue par Load-Config
     '220' = @('Get-CurveDate', 'Get-DriveFamilyCurves', 'Set-PrecompFieldsOwner')   # 12.15 rc2 (C3) : proprietaire des champs (Set-Defaults, Load-Config)
     '230' = @('Set-PrecompBound', 'Test-CurveHd', 'Get-CalibFamilyName', 'Get-Median', 'Get-SpecValue', 'Get-CurveCalc', 'Get-CurveCalcRef', 'Test-CurveCalcOk', 'Get-CurveCalcText', 'ConvertTo-CurveConfig', 'ConvertTo-LevelConfig', 'ConvertTo-LevelBrandConfig',
               'ConvertFrom-LevelBrandConfig', 'ConvertFrom-LevelConfig', 'ConvertFrom-CurveConfig')
@@ -1131,6 +1132,12 @@ function Get-LnLeaves($o, [string]$p, $acc) {
     $t = if ($null -eq $o) { 'null' } else { $o.GetType().Name }
     $acc[$p] = $t + ':' + [string]$o
 }
+function Get-LnShiftSorted($o) {
+    # write.levelShifts : liste sans ordre garanti (enumeration d une table, ordre change d un lancement a l autre sous
+    # PowerShell 7) : comparee triee
+    if ($o.write -and $o.write.levelShifts) { $o.write.levelShifts = @($o.write.levelShifts | Sort-Object { $_ | ConvertTo-Json -Compress -Depth 6 }) }
+    return $o
+}
 Start-LnCase 'c2v'
 [void](Add-NamedDrive 'Sony MPF920' 'A' 'A'); $script:DriveLast = @{ 'A' = 'Sony MPF920' }
 Set-Setting 'eraseHfreqPasses' 4; Set-Setting 'fluxSplice' $false; Set-Setting 'restoreRegular' $true
@@ -1145,11 +1152,11 @@ foreach ($sh in @($shapes.Keys)) {
     $o = $txtV | ConvertFrom-Json
     foreach ($pk in @($shapes[$sh])) { $sp = $pk.Split('.'); $sec = Get-LnProp $o $sp[0]; if ($null -eq $sec -or $null -eq $sec.PSObject.Properties[$sp[1]]) { $e2v += "$sh : cle $pk absente du fichier de la rc2" } else { $sec.PSObject.Properties.Remove($sp[1]) } }
     [System.IO.File]::WriteAllText($cfgV, ($o | ConvertTo-Json -Depth 12), $utf8)
-    $old = @{}; Get-LnLeaves ($o) '' $old; $old.Remove('._saved')
+    $old = @{}; Get-LnLeaves (Get-LnShiftSorted $o) '' $old; $old.Remove('._saved')
     Clear-LnMemory; Reset-Settings; $l = [bool](Load-Config); Sync-PrecompCurves
     $v = @{ P = [int](Get-Setting 'eraseHfreqPasses'); S = [bool](Get-Setting 'fluxSplice'); R = [bool](Get-Setting 'restoreRegular') }
     Step-LnClock 5; $sv = [bool](Save-Config)
-    $new = @{}; Get-LnLeaves (Read-LnJson $cfgV) '' $new
+    $new = @{}; Get-LnLeaves (Get-LnShiftSorted (Read-LnJson $cfgV)) '' $new
     $lost = @(@($old.Keys) | Where-Object { -not $new.ContainsKey($_) -or [string]$new[$_] -cne [string]$old[$_] } | Sort-Object)
     $want = if ($sh -eq 'rc2') { '4/False/True' } elseif ($sh -eq 'rc1') { '4/True/False' } else { '8/True/False' }
     $got = "$($v.P)/$($v.S)/$($v.R)"
@@ -1632,10 +1639,13 @@ $m8p = @(if ($m8r) { $m8r.PSObject.Properties | Sort-Object Name | ForEach-Objec
 $script:AlignRef = $null
 [void](Load-Config)
 $m8l = @(if ($script:AlignRef) { $script:AlignRef.Keys | Sort-Object | ForEach-Object { "$_=$([double]$script:AlignRef[$_].Score)" } })
+# Etape 9 : la meme configuration relue dans l interface anglaise : etiquette et libelle en anglais
+$m8f = [string]$script:AlignRefLabel; $script:Lang = 'en'; [void](Load-Config); $m8e = [string]$script:AlignRefLabel; $m8t = [string]$lblAlRef.Text; $script:Lang = 'fr'
 Reset-LnWorld 'm8-sans-reference'
 $script:AlignRef = $null
 $m8s0 = [bool](Save-Config)
 $m8j0 = [System.IO.File]::ReadAllText($script:ConfigFile) | ConvertFrom-Json
+Chk 'M8b' ($m8f -ceq 'lecteur ALPHA, tête 0+1, 11/12 10:00' -and $m8e -ceq 'drive ALPHA, head 0+1, 11/12 10:00' -and $m8t.Contains($m8e) -and -not $m8t.Contains('lecteur')) "etiquette relue en francais « $m8f », en anglais « $m8e », libelle « $m8t »"
 Chk 'M8' ($m8s -and ($m8p -join ' ') -ceq '0.0=129 1.1=9999' -and ($m8l -join ' ') -ceq '0.0=129 1.1=9999' -and $m8s0 -and $null -eq $m8j0.align.reference) "reference avec NaN et infini : bloc ecrit « $($m8p -join ' ') » (0.0=129 1.1=9999), relu « $($m8l -join ' ') » ; sans reference : bloc $(if ($null -eq $m8j0.align.reference) { 'nul' } else { 'present' })"
 $script:AlignRef = $null; $script:AlignRefLabel = ''
 

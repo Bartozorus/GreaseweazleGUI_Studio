@@ -53,7 +53,7 @@ $d190 = Get-ExFnDefs (Join-Path $mods '190-fn-qualite-alignement.ps1')
 $d195 = Get-ExFnDefs (Join-Path $mods '195-fn-qualite-affichage.ps1')
 $d230 = Get-ExFnDefs (Join-Path $mods '230-fn-calib-courbe.ps1')
 $d010 = Get-ExFnDefs (Join-Path $mods '010-i18n.ps1')
-foreach ($p in @(@($d190, '190', @('New-AlignRow', 'New-AlignLastInfo', 'Get-AlignRefLabel', 'Get-AlLevel', 'Get-AlignTableExport', 'Format-CsvField', 'ConvertTo-AlignTableText', 'Get-AlignTableSep', 'Export-AlignTable', 'Get-AsymSign', 'Format-AsymCell', 'Get-AsymSummary', 'Get-AsymSummaryText', 'Test-AsymNA')),
+foreach ($p in @(@($d190, '190', @('New-AlignRow', 'New-AlignLastInfo', 'Get-AlignRefLabel', 'ConvertTo-AlignRefLabel', 'Get-AlLevel', 'Get-AlignTableExport', 'Format-CsvField', 'ConvertTo-AlignTableText', 'Get-AlignTableSep', 'Export-AlignTable', 'Get-AsymSign', 'Format-AsymCell', 'Get-AsymSummary', 'Get-AsymSummaryText', 'Test-AsymNA')),
                  @($d195, '195', @('Get-QualStaleText')), @($d230, '230', @('Get-Median')), @($d010, '010', @('Format-UiNum')))) {
     foreach ($n in $p[2]) {
         if (-not $p[0].ContainsKey($n)) { throw "fonction $n introuvable dans $($p[1]) (correctif pas encore applique ?)" }
@@ -248,6 +248,21 @@ Chk 'I2' ($script:AlignRefLabel -ceq 'lecteur Sony (A), tête 0+1, 15/11 18:48' 
 $s170 = [System.IO.File]::ReadAllText((Join-Path $mods '170-fn-controle-ecriture.ps1')); $s190 = [System.IO.File]::ReadAllText((Join-Path $mods '190-fn-qualite-alignement.ps1'))
 $rxL = '\$script:AlignLast = \$last\r?\n\s*\$script:AlignLastInfo = New-AlignLastInfo \$last '
 Chk 'I3' ([regex]::Matches($s170, '\$script:AlignLast = ').Count -eq 1 -and [regex]::IsMatch($s170, $rxL) -and [regex]::Matches($s190, '\$script:AlignLast = ').Count -eq 1 -and [regex]::IsMatch($s190, $rxL) -and $s530.Contains('$script:AlignLast = $null; $script:AlignLastInfo = $null')) 'controle apres ecriture (170) et mesure (190) : AlignLastInfo pose avec AlignLast ; Reinitialiser (530) l efface'
+
+# I4 (12.15, etape 9) : etiquette relue de la configuration (vraie ConvertTo-AlignRefLabel) dans la langue de l interface :
+# francais -> anglais, anglais -> francais, meme langue inchangee, nom de lecteur qui contient « , tête », autre texte
+# inchange. rc2 : etiquette gardee en francais dans l interface anglaise
+$k4 = 'lecteur {0}, tête {1}, {2}'; $i18n4 = $script:I18n
+$script:I18n = @{}; foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '01*-i18n*.ps1' -File | Sort-Object Name)) { . $f.FullName }
+$en4 = [string]$script:I18n[$k4]
+function T([string]$s) { return $s }
+$f4 = @('drive ALPHA (A), head 0+1, 15/11 18:48', 'lecteur ALPHA (A), tête 0+1, 15/11 18:48', 'ancienne étiquette', '' | ForEach-Object { ConvertTo-AlignRefLabel $_ })
+function T([string]$s) { if ($script:I18n.ContainsKey($s)) { return $script:I18n[$s] }; return $s }
+$e4 = @('lecteur ALPHA (A), tête 0+1, 15/11 18:48', 'drive ALPHA (A), head 0+1, 15/11 18:48', 'lecteur BETA, tête neuve, tête 1, 02/01 09:05', 'ancienne étiquette' | ForEach-Object { ConvertTo-AlignRefLabel $_ })
+function T([string]$s) { return $s }
+$script:I18n = $i18n4; $script:Lang = 'fr'
+Chk 'I4' ($en4 -ceq 'drive {0}, head {1}, {2}' -and ($f4 -join '|') -ceq 'lecteur ALPHA (A), tête 0+1, 15/11 18:48|lecteur ALPHA (A), tête 0+1, 15/11 18:48|ancienne étiquette|' -and
+          ($e4 -join '|') -ceq 'drive ALPHA (A), head 0+1, 15/11 18:48|drive ALPHA (A), head 0+1, 15/11 18:48|drive BETA, tête neuve, head 1, 02/01 09:05|ancienne étiquette') "etiquette relue : en francais « $($f4 -join ' | ') » ; en anglais « $($e4 -join ' | ') »"
 
 # ================================================================ J. 12.14 rc2 : piste a asymetrie non mesuree
 # Piste lisible presque sans intervalle de 3 ou de 4 cellules : ses metriques portent AsymNA, des rapports NaN et une

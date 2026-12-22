@@ -1039,7 +1039,7 @@ function Load-Config {
     if ($ref) {
         $script:AlignRef = @{}
         foreach ($prop in $ref.PSObject.Properties) { $script:AlignRef[[string]$prop.Name] = @{ Score = [double]$prop.Value } }
-        $script:AlignRefLabel = [string](Get-Cfg $al 'referenceLabel' '')
+        $script:AlignRefLabel = ConvertTo-AlignRefLabel ([string](Get-Cfg $al 'referenceLabel' ''))   # 12.15 (etape 9) : dans la langue de l interface
         $lblAlRef.Text = ((T "Référence : {0} ({1} piste(s))") -f "$($script:AlignRefLabel)", "$($script:AlignRef.Count)")
     }
     Set-Combo $cmbAlHead (Get-Cfg $al 'head' '0+1')

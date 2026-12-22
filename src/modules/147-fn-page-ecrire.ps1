@@ -707,6 +707,39 @@ function Update-WrPage {
     } finally { $tabWr.ResumeLayout() }
 }
 
+function Get-WrLineWidth([int]$max) {
+    # 12.15 (etape 9) : largeur d une ligne de « Ce qui va se passer » (section 3 ou suivi de l ecriture) : $max, moins quand
+    # la page est plus etroite que ses cadres de 812 px (taille minimale de la fenetre) : la ligne reste lisible sans
+    # defilement horizontal. Marges : bord du cadre 12 px, texte 16 px, 12 px a droite, barre de defilement verticale
+    return [int][math]::Max(420, [math]::Min($max, [int]$tabWr.Width - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth - 40))
+}
+
+function Set-WrLineSize($l, [int]$w, [int]$min) {
+    # Etiquette d une ligne a la largeur $w : $min px de haut quand son texte tient sur une ligne, sinon la hauteur que le
+    # libelle demande a cette largeur ; rend sa hauteur
+    $h = if ($l.PreferredWidth -le $w) { $min } else { [math]::Max($min, [int]$l.GetPreferredSize((New-Object System.Drawing.Size($w, 0))).Height) }
+    if ($l.Width -ne $w -or $l.Height -ne $h) { $l.Size = New-Object System.Drawing.Size($w, $h) }
+    return $h
+}
+
+function Set-WrPlanLayout {
+    # 12.15 (etape 9) : place des lignes montrees de « Ce qui va se passer » ($script:WrPlanShown, pose par
+    # Update-WrFormView), hauteur du cadre, boutons et consigne sous lui. Une ligne trop longue (lecteur cible aux noms
+    # longs) passe sur plusieurs lignes ; avant : 786 x 18 px fixes, fin de la ligne cachee. Consigne : largeur bornee aussi
+    # a la partie visible de la page, 42 px de haut ou la hauteur de son texte
+    $w = Get-WrLineWidth 786
+    $y = 30
+    for ($i = 0; $i -lt [int]$script:WrPlanShown; $i++) {
+        $l = $script:WrPlanLabels[$i]
+        $l.Top = $y
+        $y += Set-WrLineSize $l $w 18
+    }
+    $pnlWr3.Height = [math]::Max(48, $y) + 6
+    $t = $pnlWr3.Bottom + 12
+    foreach ($c in @($btnWrGo, $btnWrCancel, $lblWrHint)) { $c.Top = $t }
+    [void](Set-WrLineSize $lblWrHint ([math]::Max(200, [math]::Min(378, $pnlWr3.Left + $w + 26 - $lblWrHint.Left))) 42)
+}
+
 function Update-WrFormView {
     # Vue des choix : listes, ligne du lecteur, cartes (choisie, durees), « Ce qui va se passer », bouton et consigne.
     # rc10 : puce neutre devant chaque ligne (la coche est celle d une etape faite, dans le suivi de l ecriture)
@@ -737,10 +770,7 @@ function Update-WrFormView {
             $tip.SetToolTip($l, $t)
         } elseif ($l.Visible) { $l.Visible = $false }
     }
-    $n = [math]::Min($lines.Count, $max)
-    $pnlWr3.Height = 30 + 18 * [math]::Max(1, $n) + 6
-    $y = $pnlWr3.Bottom + 12
-    foreach ($c in @($btnWrGo, $btnWrCancel, $lblWrHint)) { $c.Top = $y }
+    $script:WrPlanShown = [math]::Min($lines.Count, $max)
     # 12.15 rc2 (D8-q) : inactif aussi tant que le profil de la derniere image n est pas calcule au demarrage (130)
     $ok = [bool]($p -and -not $p.Refuse -and -not ($script:GwProc -and -not $script:GwProc.HasExited) -and -not $script:StartProfilePending)
     Set-PrimaryEnabled $btnWrGo $ok 'Save'
@@ -750,6 +780,7 @@ function Update-WrFormView {
         $lblWrHint.Text = if ($hd) { (T 'Insérez une disquette haute densité dans le lecteur, protection en écriture levée.') } else { (T 'Insérez une disquette double densité dans le lecteur, protection en écriture levée.') }
         $lblWrHint.ForeColor = $script:Theme.Muted
     }
+    Set-WrPlanLayout   # apres le texte de la consigne, dont la hauteur depend
 }
 
 function Update-WrRunView {
@@ -761,12 +792,13 @@ function Update-WrRunView {
     # Ecriture (ecriture, calibration, mesure, controle), repris des qu il change apres le lancement (Run.Text0 : texte
     # d avant ; l onglet n est pas affiche, la visibilite de ses controles ne se lit pas). Puis la barre (pendant
     # l ecriture ou une calibration : WriteProg, Cal), la duree ecoulee, le bouton « Arreter » (rc12 : actif aussi entre
-    # deux commandes gw tant que l operation continue, Invoke-WrStop) ; hauteurs posees ici
+    # deux commandes gw tant que l operation continue, Invoke-WrStop) ; hauteurs posees ici. 12.15 (etape 9) : une ligne trop
+    # longue passe sur plusieurs lignes, comme avant l ecriture (Set-WrLineSize)
     $r = $script:WrRun
     $t0 = if ($r) { [string]$r.Text0 } else { '' }
     $t = if ([string]$lblWCal.Text -and [string]$lblWCal.Text -cne $t0) { [string]$lblWCal.Text } else { (T "Préparation de l'écriture…") }
     $steps = if ($r -and $r.Steps) { @($r.Steps) } else { @() }
-    $y = 40; $dy = -1
+    $y = 40; $dy = -1; $lw = Get-WrLineWidth 782
     for ($i = 0; $i -lt @($script:WrStepLabels).Count; $i++) {
         $l = $script:WrStepLabels[$i]
         if ($i -ge $steps.Count) { $l.Visible = $false; continue }
@@ -777,7 +809,7 @@ function Update-WrRunView {
         $fn = if ($v.Bold) { $script:WrFontStep } else { $script:WrFontStepN }
         if (-not [object]::ReferenceEquals($l.Font, $fn)) { $l.Font = $fn }
         $l.Visible = $true
-        $y += 20
+        $y += Set-WrLineSize $l $lw 20
         if ($v.Bold -and $dy -lt 0) { $dy = $y; $y += 20 }
     }
     if ($dy -lt 0) { $dy = $y; $y += 20 }

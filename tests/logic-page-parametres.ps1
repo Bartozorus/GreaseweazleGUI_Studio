@@ -20,7 +20,8 @@ $Wt = Get-TestRoot $Wt
 #  E9  12.15 : « Passes d'effacement avant une ecriture soignee » (reglage eraseHfreqPasses) : theme Ecriture, compteur
 #      de 1 a 16 a 8 par defaut, trouve par la recherche, « modifie » hors de 8, valeurs bornees, retour au defaut.
 #  E11 12.15 rc2 (etape 7) : tailles minimale et par defaut de la fenetre, francais et anglais : titres entiers (sur
-#      plusieurs lignes au besoin), descriptions a la hauteur que demande leur libelle.
+#      plusieurs lignes au besoin), descriptions a la hauteur que demande leur libelle ; etape 9 : case a gauche du lien
+#      « modifie », titre entier.
 # Instructions reelles de 540 (de la creation de la page a son choix de categorie), fonctions reelles de 148 et 120 ;
 # controles des onglets remplaces par de vrais controles jamais affiches. Non couvert : rendu a l ecran.
 function Chk([string]$id, [bool]$ok, [string]$d) {
@@ -294,9 +295,9 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '01*-i18n*.ps1' -File 
 function T([string]$s) { return $s }
 $en11 = $script:I18n
 $fontSave = $pnlSetRows.Font; $pnlSetRows.Font = New-Object System.Drawing.Font('Segoe UI', 9.75)
-$e11 = @(); $n11 = 0; $tall = @()
+$e11 = @(); $n11 = 0; $tall = @(); $tallC = @()
 foreach ($lg in 'fr', 'en') {
-    if ($lg -eq 'en') { foreach ($r in $rows) { $r.DescFr = [string]$r.Desc; $tE = $en11[[string]$r.Title]; $dE = $en11[[string]$r.Desc]; if ($tE) { $r.Lbl.Text = $tE }; if ($dE) { $r.LblD.Text = $dE; $r.Desc = $dE } } }
+    if ($lg -eq 'en') { foreach ($r in $rows) { $r.DescFr = [string]$r.Desc; $tE = $en11[[string]$r.Title]; $dE = $en11[[string]$r.Desc]; if ($tE) { $r.Lbl.Text = $tE }; if ($dE) { $r.LblD.Text = $dE; $r.Desc = $dE }; if ($r.Mod) { $r.Mod.Text = [string]$en11['modifié'] } } }
     foreach ($size in @(@(783, 465), @(835, 584))) {
         $tabSet.Size = New-Object System.Drawing.Size($size[0], $size[1])
         for ($cx = 0; $cx -lt 8; $cx++) {
@@ -309,6 +310,17 @@ foreach ($lg in 'fr', 'en') {
                     if ($r.Lbl.PreferredWidth -gt $r.Lbl.Width -and $r.Lbl.Height -lt $need) { $e11 += "$w titre coupe ($($r.Lbl.PreferredWidth) px pour $($r.Lbl.Width), hauteur $($r.Lbl.Height) pour $need)" }
                     if ($r.Lbl.PreferredWidth -gt $r.Lbl.Width) { $tall += $w }
                     if ($r.LblD.Top -lt $r.Lbl.Bottom) { $e11 += "$w description sur le titre" }
+                } else {
+                    # Etape 9 : case (AutoSize) : bord droit avant le lien « modifie », hauteur de son titre a cette
+                    # largeur, description dessous. rc2 : « Adapter la precompensation a la longueur de chaque piste
+                    # (images IPF) » passait de 16 px sur le lien a la taille minimale
+                    $cb = $r.Ctl; $cb.PerformLayout()
+                    if ($cb.Right -gt $r.Mod.Left - 8) { $e11 += "$w case sur le lien ($($cb.Right) px pour $($r.Mod.Left - 8))" }
+                    $cn = [System.Windows.Forms.TextRenderer]::MeasureText($cb.Text, $cb.Font, (New-Object System.Drawing.Size(($cb.Width - 18), 0)), ([System.Windows.Forms.TextFormatFlags]::WordBreak -bor [System.Windows.Forms.TextFormatFlags]::NoPrefix)).Height
+                    if (-not $cb.AutoSize -and $cb.Height -lt $cn) { $e11 += "$w case trop basse ($($cb.Height) px pour $cn)" }
+                    if ($cb.Height -lt 1.5 * $cb.Font.Height + 6 -and $cb.Width -lt $cb.GetPreferredSize([System.Drawing.Size]::Empty).Width) { $e11 += "$w case coupee ($($cb.Width) px)" }
+                    if ($r.LblD.Top -lt $cb.Bottom) { $e11 += "$w description sur la case" }
+                    if ($cb.Height -gt 1.5 * $cb.Font.Height + 6) { $tallC += $w }
                 }
                 $dn = $r.LblD.GetPreferredSize((New-Object System.Drawing.Size($r.LblD.Width, 0))).Height
                 if ($r.LblD.Height -lt $dn) { $e11 += "$w description coupee ($($r.LblD.Height) px pour $dn)" }
@@ -319,11 +331,12 @@ foreach ($lg in 'fr', 'en') {
         }
     }
 }
-foreach ($r in $rows) { $r.Lbl.Text = [string]$r.Title; $r.Desc = [string]$r.DescFr; $r.LblD.Text = [string]$r.DescFr; $r.Remove('DescFr') }
+$tallMin = @(@('fr', 'en') | Where-Object { $lx = $_; @($tallC | Where-Object { $_.StartsWith("$lx 783x465") }).Count -ge 1 })   # case sur plusieurs lignes dans chaque langue
+foreach ($r in $rows) { if ($r.Mod) { $r.Mod.Text = 'modifié' }; $r.Lbl.Text = [string]$r.Title; $r.Desc = [string]$r.DescFr; $r.LblD.Text = [string]$r.DescFr; $r.Remove('DescFr') }
 $pnlSetRows.Font = $fontSave
 $script:I18n = $i18nSave
 $tabSet.Size = New-Object System.Drawing.Size(852, 346); $lstSetCat.SelectedIndex = 1; Show-SetRows
-Chk 'E11' ($e11.Count -eq 0 -and $tall.Count -ge 1) "$n11 lignes placees (huit categories, deux tailles, deux langues) ; titres sur plusieurs lignes : $(if ($tall.Count) { ($tall | Select-Object -First 3) -join ' ; ' } else { 'aucun' }) ; ecarts : $(if ($e11.Count) { ($e11 | Select-Object -First 6) -join ' ; ' } else { 'aucun' })"
+Chk 'E11' ($e11.Count -eq 0 -and $tall.Count -ge 1 -and $tallMin.Count -eq 2 -and [string]$en11['modifié'] -ceq 'modified') "$n11 lignes placees (huit categories, deux tailles, deux langues) ; cases sur plusieurs lignes : $(if ($tallC.Count) { $tallC -join ' ; ' } else { 'aucune' }) ; titres sur plusieurs lignes : $(if ($tall.Count) { ($tall | Select-Object -First 3) -join ' ; ' } else { 'aucun' }) ; ecarts : $(if ($e11.Count) { ($e11 | Select-Object -First 6) -join ' ; ' } else { 'aucun' })"
 
 $nk = if ($script:Fail) { ' ; non conformes : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-page-parametres : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

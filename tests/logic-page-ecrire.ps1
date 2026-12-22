@@ -31,6 +31,7 @@ $Wt = Get-TestRoot $Wt
 #      n avancent que vers l avant, verification de gw liee a l ecriture, lignes en trop retirees. rc11 (essai du
 #      30/11/2026) : une seule etape en cours a la fois, lignes d information en puce, relecture puis comparaison puis
 #      reecritures, resultat de la mesure (Get-WrMeasureDone), mesure non faite non cochee.
+#  X3  12.15 (etape 9) : ligne du lecteur cible aux noms longs entiere, avant et pendant l ecriture, a deux tailles de page
 #  X2  rc10 : rendu du suivi (Update-WrRunView) sur de vrais controles : textes, gras, detail sous l etape en cours,
 #      hauteurs.
 #  E1  rc10 : Export-WrReport : journal et tableau des pistes, meme date et heure, ligne de journal ; sans tableau.
@@ -512,6 +513,75 @@ $x2 = [ordered]@{
 $x2Bad = @($x2.Keys | Where-Object { -not $x2[$_] })
 Chk 'X2' ($x2Bad.Count -eq 0) "rendu du suivi : $(@($x2.Keys) -join ' ; ') ; ecarts : $(if ($x2Bad.Count) { $x2Bad -join ', ' } else { 'aucun' })"
 $script:WrRun = $null; $script:WriteProg = $null; $script:Rep = $null
+
+# X3 (12.15, etape 9) : vraies Update-WrFormView et Update-WrRunView : ligne du lecteur cible aux noms de 24 caracteres
+# (DriveNameMax), en francais et en anglais, page de 852 px (taille par defaut) et de 783 px (taille minimale) : texte
+# entier (hauteur demandee a la largeur posee), dans la partie visible de la page, lignes suivantes, cadre, boutons et
+# consigne sous elle ; plan court ensuite : 18 px par ligne et cadre d avant ; vrai gestionnaire de 522 : page elargie,
+# lignes replacees. rc2 : 786 x 18 px fixes, texte de 864 px coupe au bord droit
+function Update-WrDrives { }
+function Get-WrDriveLine { return @{ Text = 'ligne'; Ink = 'text' } }
+function Get-WritePlanCached { return $script:PePlan }
+function Set-PrimaryEnabled($btn, [bool]$on, [string]$glyph = '') { $btn.Enabled = $on }
+$tabW3 = $tabWr; $tabWr = New-Object System.Windows.Forms.TabPage; $tabWr.Font = New-Object System.Drawing.Font('Segoe UI', 9.75)
+$lblWrLine = New-Object System.Windows.Forms.Label; $script:WrCards = @(); $script:WrNote = ''; $script:GwProc = $null; $script:WrMode = 'slow'
+$pnlWr3 = New-Object System.Windows.Forms.Panel; $pnlWr3.Location = '12,276'; $pnlWr3.Size = '812,154'
+$btnWrGo = New-Object System.Windows.Forms.Button; $btnWrCancel = New-Object System.Windows.Forms.Button; $lblWrHint = New-Object System.Windows.Forms.Label
+$lblWrHint.Location = '446,436'; $lblWrHint.Size = '378,42'; $lblWrHint.UseMnemonic = $false; $lblWrHint.AutoEllipsis = $true
+$script:WrPlanLabels = @(); for ($i = 0; $i -lt 8; $i++) { $l = New-Object System.Windows.Forms.Label; $l.Size = '786,18'; $l.AutoEllipsis = $true; $l.UseMnemonic = $false; $pnlWr3.Controls.Add($l); $script:WrPlanLabels += $l }
+$tabWr.Controls.AddRange([System.Windows.Forms.Control[]]@($pnlWr3, $btnWrGo, $btnWrCancel, $lblWrHint, $pnlWrRun))
+$hs3 = @($a522.EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$tabWr.Add_SizeChanged(') })
+if ($hs3.Count -eq 1) { $genH = Join-Path $here 'gen-taille-page.ps1'; [System.IO.File]::WriteAllText($genH, $hs3[0].Extent.Text, (New-Object System.Text.UTF8Encoding($true))); . $genH; Remove-Item -LiteralPath $genH -Force }
+$x3Bad = @(); $x3Info = @(); $view0 = $script:WrView
+$nA = 'ALPHA atelier du fond 01'; $nB = 'BETA atelier du fond 002'
+if ($hs3.Count -ne 1) { $x3Bad += 'gestionnaire de la taille de la page introuvable dans 522' }
+foreach ($lg in 'fr', 'en') {
+    $script:Lang = $lg
+    $long = (T 'pour le lecteur cible {0} : courbe de cette disquette × facteur par cylindre de la calibration croisée {1} → {0}') -f $nB, $nA
+    if ($lg -eq 'en' -and $long -clike 'pour le*') { $x3Bad += 'ligne non traduite' }
+    foreach ($pw in 852, 783) {
+        $script:WrView = 'form'; $tabWr.Size = New-Object System.Drawing.Size($pw, 480)
+        $script:PePlan = @{ Refuse = ''; Segs = @(@{ T = 'effacement'; K = 'erase' }, @{ T = $long; K = 'target'; Crit = $true }, @{ T = 'page de plus'; K = 'adv' }) }
+        Update-WrFormView
+        $vis = $pw - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth
+        $prev = 30; $two = 0
+        for ($i = 0; $i -lt 4; $i++) {
+            $l = $script:WrPlanLabels[$i]; $need = $(if ($l.PreferredWidth -le $l.Width) { 18 } else { $l.GetPreferredSize((New-Object System.Drawing.Size($l.Width, 0))).Height })
+            if ($l.Top -ne $prev) { $x3Bad += "$lg $pw : ligne $i a $($l.Top) px pour $prev" }
+            if ($l.Height -lt $need) { $x3Bad += "$lg $pw : ligne $i coupee ($($l.Height) px pour $need)" }
+            if ($pnlWr3.Left + $l.Right -gt $vis) { $x3Bad += "$lg $pw : ligne $i hors de la page visible ($($pnlWr3.Left + $l.Right) px pour $vis)" }
+            if ($l.Height -gt 18) { $two++; if (-not $l.Text.Contains($nA)) { $x3Bad += "$lg $pw : ligne courte agrandie" } }
+            $prev = $l.Bottom
+        }
+        if ($two -ne 1) { $x3Bad += "$lg $pw : $two ligne(s) sur plusieurs lignes (1 attendue)" }
+        if ($pnlWr3.Height -ne $prev + 6 -or $btnWrGo.Top -ne $pnlWr3.Bottom + 12 -or $lblWrHint.Top -ne $btnWrGo.Top -or $btnWrCancel.Top -ne $btnWrGo.Top) { $x3Bad += "$lg $pw : cadre ou boutons" }
+        # Consigne a droite du bouton : entiere et dans la partie visible (cloture de l etape 9 ; avant : 378 px fixes, fin
+        # cachee a la taille minimale en anglais), puis avec un avis plus long que ses deux lignes
+        foreach ($note in '', ('Avis de la page, plus long que deux lignes de la consigne. ' * 3).Trim()) {
+            $script:WrNote = $note; Update-WrFormView
+            $need = $lblWrHint.GetPreferredSize((New-Object System.Drawing.Size($lblWrHint.Width, 0))).Height
+            if (-not $lblWrHint.Text -or $lblWrHint.Right -gt $vis -or $lblWrHint.Height -lt $need) { $x3Bad += "$lg $pw : consigne (bord droit $($lblWrHint.Right) px pour $vis, hauteur $($lblWrHint.Height) pour $need)" }
+            if (-not $note -and $lblWrHint.Height -ne 42) { $x3Bad += "$lg $pw : consigne de $($lblWrHint.Height) px de haut (42 attendus)" }
+            if ($note -and $lblWrHint.Height -le 42) { $x3Bad += "$lg $pw : avis trop court pour l essai" }
+        }
+        $script:WrNote = ''; Update-WrFormView
+        if ($lblWrHint.Width -ne $(if ($pw -eq 852) { 378 } else { 318 }) -and [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth -eq 17) { $x3Bad += "$lg $pw : consigne de $($lblWrHint.Width) px de large" }
+        $x3Info += "$lg $pw px : $($script:WrPlanLabels[1].Width) x $($script:WrPlanLabels[1].Height), consigne $($lblWrHint.Width) x $($lblWrHint.Height)"
+        # Meme ligne pendant l ecriture
+        $script:WrRun = @{ Start = (Get-Date); Text0 = ''; Steps = @(@{ K = 'target'; T = $long; Ink = 'warn'; State = 'todo' }, @{ K = 'replace'; T = 'Fin.'; Ink = 'text'; State = 'todo' }) }
+        Update-WrRunView
+        $l = $script:WrStepLabels[0]; $need = $l.GetPreferredSize((New-Object System.Drawing.Size($l.Width, 0))).Height
+        if (-not $l.Text.Contains($nA) -or $l.Height -lt $need -or $l.Height -lt 30 -or $script:WrStepLabels[1].Top -ne $l.Bottom -or $script:WrStepLabels[1].Height -ne 20) { $x3Bad += "$lg $pw : suivi de l ecriture ($($l.Height) px pour $need, suivante a $($script:WrStepLabels[1].Top))" }
+    }
+}
+$script:Lang = 'fr'; $script:WrRun = $null
+# Page elargie sans mise a jour du plan : le gestionnaire de 522 replace les lignes
+$w0 = $script:WrPlanLabels[1].Width; $tabWr.Size = New-Object System.Drawing.Size(852, 480); $w1 = $script:WrPlanLabels[1].Width
+if (-not ($w0 -lt 786 -and $w1 -eq 786)) { $x3Bad += "page elargie : largeur $w0 puis $w1 px" }
+$script:PePlan = @{ Refuse = ''; Segs = @(@{ T = 'effacement'; K = 'erase' }) }; Update-WrFormView
+if ($pnlWr3.Height -ne 72 -or $script:WrPlanLabels[1].Top -ne 48 -or $script:WrPlanLabels[1].Height -ne 18) { $x3Bad += "plan court : cadre de $($pnlWr3.Height) px (72 attendus)" }
+Chk 'X3' ($x3Bad.Count -eq 0) "ligne du lecteur cible aux noms longs, avant et pendant l ecriture : $($x3Info -join ' ; ') ; ecarts : $(if ($x3Bad.Count) { $x3Bad -join ' ; ' } else { 'aucun' })"
+$tabWr = $tabW3; $script:WrView = $view0; $script:WrPlanLabels = $null; $script:WrPlanShown = 0; $script:WrRun = $null
 
 # =====================================================================================================================
 '--- E : export du rapport (rc10)'

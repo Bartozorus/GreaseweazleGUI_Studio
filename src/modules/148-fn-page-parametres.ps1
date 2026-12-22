@@ -243,7 +243,7 @@ function Show-SetRows {
 
 function Update-SetLayout {
     # Place de la page : recherche et « Retablir » en haut, categories a gauche (188 px), colonne des reglages a droite
-    # (defilante) ; lignes empilees, hauteur de chacune selon sa description (retour a la ligne)
+    # (defilante) ; lignes empilees, hauteur de chacune selon son titre et sa description (retour a la ligne)
     if (-not $tabSet -or -not $pnlSetRows -or -not $lstSetCat) { return }
     $W = [math]::Max(600, [int]$tabSet.ClientSize.Width); $H = [math]::Max(260, [int]$tabSet.ClientSize.Height)
     $txtSetSearch.SetBounds(14, 12, 318, 24)
@@ -265,6 +265,18 @@ function Update-SetLayout {
         if ($r.Kind -eq 'chk') {
             $r.Ctl.Location = New-Object System.Drawing.Point(12, 10)
             $r.Mod.Location = New-Object System.Drawing.Point(($bw - 12 - $r.Mod.PreferredWidth), 12)
+            # 12.15 (etape 9) : titre de la case borne a la place laissee par le lien « modifie » : au-dela, sur plusieurs
+            # lignes ; avant, la case passait de 3 a 16 px sur le lien a la taille minimale. Hauteur mesuree sur le texte :
+            # celle que la case demande (GetPreferredSize) reste d une ligne meme quand son texte revient a la ligne
+            $cw = [math]::Max(60, $r.Mod.Left - 8 - 12)
+            $pf = $r.Ctl.GetPreferredSize([System.Drawing.Size]::Empty)
+            if ($pf.Width -gt $cw) {
+                $mk = $pf.Width - [System.Windows.Forms.TextRenderer]::MeasureText([string]$r.Ctl.Text, $r.Ctl.Font, [System.Drawing.Size]::Empty, [System.Windows.Forms.TextFormatFlags]::NoPrefix).Width   # case et marges
+                $th = [System.Windows.Forms.TextRenderer]::MeasureText([string]$r.Ctl.Text, $r.Ctl.Font, (New-Object System.Drawing.Size(($cw - [math]::Max(18, $mk)), 0)), $one).Height
+                $r.Ctl.AutoSize = $false; $r.Ctl.Size = New-Object System.Drawing.Size($cw, ($th + 6))
+                $r.Ctl.CheckAlign = 'TopLeft'; $r.Ctl.TextAlign = 'TopLeft'
+            } elseif (-not $r.Ctl.AutoSize) { $r.Ctl.AutoSize = $true; $r.Ctl.CheckAlign = 'MiddleLeft'; $r.Ctl.TextAlign = 'MiddleLeft' }
+            $dy = [math]::Max(38, $r.Ctl.Bottom + 5)
             $dx = 30
         } else {
             $r.Ctl.Location = New-Object System.Drawing.Point($ctlX, 7)
@@ -279,7 +291,6 @@ function Update-SetLayout {
             $dy = 16 + $th
             $dx = 12
         }
-        if ($r.Kind -eq 'chk') { $dy = 38 }
         $dw = [math]::Max(80, $bw - $dx - 12)
         # 12.15 rc2 (etape 7, rendu) : hauteur que le libelle demande pour son texte (GetPreferredSize, meme mise en forme
         # que son dessin) ; TextRenderer.MeasureText donnait 6 a 8 px de moins : derniere ligne coupee d une description

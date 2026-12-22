@@ -52,6 +52,10 @@ Une partie de ces changements n'a pas été essayée sur le matériel, ou repose
 - **Profil Auto d'une image IPF.** La longueur de piste qui sert à détecter le profil est la vraie médiane des pistes, aussi pour un nombre impair de pistes formatées.
 - **Textes de la restauration.** Le journal n'annonce plus « 3 passes de réécriture et 10 essais » : il donne les valeurs appliquées. Une image flux écrite telle quelle n'est plus présentée comme une image non calibrable en double densité.
 - **Textes coupés au bord droit.** Format détecté et résultat de l'onglet « Comparaison », mentions rouges du graphique de comparaison des calibrations, liste des lecteurs de la page « Lecteurs ». Cette liste est plus large ; à la taille par défaut de la fenêtre ou plus étroite, un en-tête de connexion trop long est affiché sans la nappe, que la fiche du lecteur donne toujours.
+- **Page « Écrire » : noms de lecteurs longs.** Dans « Ce qui va se passer », la ligne du lecteur cible était coupée à droite. Elle passe maintenant sur plusieurs lignes, avant et pendant l'écriture. Dans une petite fenêtre, la consigne à droite du bouton d'écriture reste entière elle aussi.
+- **Page « Restauration » : calibration du lecteur.** Le cadre « 2. Calibration du lecteur » s'agrandit pour montrer tout son texte, dont la fin était cachée quand un lecteur cible est choisi.
+- **Page « Paramètres » dans une petite fenêtre.** Le titre du réglage « Adapter la précompensation à la longueur de chaque piste (images IPF) » ne recouvre plus le lien « modifié ».
+- **Interface en anglais.** La référence de l'onglet « Qualité », fixée quand l'interface était en français, s'affiche en anglais, et inversement. Les phrases en anglais n'ont plus d'espace avant les deux-points et les points-virgules (« RESTORE FAILED: ») ; les intitulés alignés en colonne des rapports et du journal gardent la leur.
 
 ### À savoir pour la mise à jour
 

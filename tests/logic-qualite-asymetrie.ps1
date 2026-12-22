@@ -2253,7 +2253,7 @@ $w3 = Get-TargetMeasureWarn @{ On = $false; Tgt = 'Atelier 2' } @{ NExp = 10; Ju
 $w4 = Get-TargetMeasureWarn $planM @{ NExp = 10; Judge = 'near' } $tkW
 $script:Lang = 'en'; $w5 = Get-TargetMeasureWarn $planM @{ NExp = 10; Judge = 'off' } @{ '0.0' = @{ Level = 0; Ooc = 0.0 } }; $script:Lang = 'fr'
 $m2 = ($w1.Warn -and $w1.Text -ceq (($kAsymW -f 'Atelier 2') + ($kErrW -f 'Atelier 2', '2', $lstW)) -and (@($w1.Keys) -join ',') -ceq '0.0,10.1' -and -not $w2.Warn -and $w2.Text -ceq '' -and
-       -not $w3.Warn -and $w3.Text -ceq '' -and $w4.Warn -and $w4.Text -ceq ($kErrW -f 'Atelier 2', '2', $lstW) -and $w5.Warn -and $w5.Text.StartsWith(' ; for target drive Atelier 2') -and -not $w5.Text.Contains('é'))
+       -not $w3.Warn -and $w3.Text -ceq '' -and $w4.Warn -and $w4.Text -ceq ($kErrW -f 'Atelier 2', '2', $lstW) -and $w5.Warn -and $w5.Text.StartsWith('; for target drive Atelier 2') -and -not $w5.Text.Contains('é'))
 Chk 'M2' $m2 "avis : asymetrie eloignee et pistes saines en erreur ($lstW ; ni a surveiller, ni zone instable, ni illisible) ; proche sans piste en erreur : rien ; plan inactif : rien ; anglais : « $(Get-Short $w5.Text 60) »"
 # M3 : vraie Invoke-AlignAnalysis, plan fourni par un bouchon de Get-TargetMeasurePlan (exces de 60 ns, gain 2), dix
 # pistes de X7 dont une saine en erreur (c4 tete 1, une erreur par tour)

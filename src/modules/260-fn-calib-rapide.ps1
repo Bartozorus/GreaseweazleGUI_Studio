@@ -1274,7 +1274,7 @@ function Complete-LevelCalib {
         $lt = (T "niveau mesuré sur la destination : {0} ({1} passe(s))") -f "$lvlTxt", "$($cal.PassesDone)"
         if ($shapeTxt -eq (T 'approximative')) { $lt += (T ' ; ') + ((T "forme {0}") -f "$shapeTxt") }
         if ($issues.Count -gt 0) { $lt += (T ' ; ') + ($issues -join (T ' ; ')) }
-        $r.Level = @{ State = $(if ($issues.Count -gt 0 -or $cn -or ($r.CalibUsed -and $r.CalibUsed.Notes.Count -gt 0)) { 'warn' } else { 'ok' }); Text = $(if ($base) { "$base ; $lt" } else { $lt }); Report = $lt }
+        $r.Level = @{ State = $(if ($issues.Count -gt 0 -or $cn -or ($r.CalibUsed -and $r.CalibUsed.Notes.Count -gt 0)) { 'warn' } else { 'ok' }); Text = $(if ($base) { $base + (T ' ; ') + $lt } else { $lt }); Report = $lt }
     }
     $brandName = [string]$cal.Brand; $brandExplicit = $false
     if ($issues.Count -gt 0) {

@@ -229,9 +229,9 @@ function Get-ContentZoneText($z) {
     # zone des premiers cylindres, a la precompensation attendue de quelques ns, donnait des valeurs sans portee
     # (-1,04 ; 5,84)
     $k = ConvertTo-FiniteOrNull $z.K; $se = ConvertTo-FiniteOrNull $z.Se
-    if ($null -eq $k -or $null -eq $se) { return "c$($z.Cyl) : $(T 'non déterminé')" }
-    if ([double]$se -ge [double]$script:ContentZoneSeMax) { return "c$($z.Cyl) : $((T 'non déterminé (± {0})') -f (Format-ContentNum $se '0.00'))" }
-    return "c$($z.Cyl) : $(Format-ContentNum $k '0.00') ± $(Format-ContentNum $se '0.00')"
+    if ($null -eq $k -or $null -eq $se) { return "c$($z.Cyl)" + (T ' : ') + (T 'non déterminé') }
+    if ([double]$se -ge [double]$script:ContentZoneSeMax) { return "c$($z.Cyl)" + (T ' : ') + ((T 'non déterminé (± {0})') -f (Format-ContentNum $se '0.00')) }
+    return "c$($z.Cyl)" + (T ' : ') + "$(Format-ContentNum $k '0.00') ± $(Format-ContentNum $se '0.00')"
 }
 
 function Get-ContentOtherHeadText($o) {

@@ -28,6 +28,13 @@ $Wt = Get-TestRoot $Wt
 #  TR10 D8-p : infobulle de la recherche de la Bibliotheque (instruction reelle de 510) : exemples fabriques en francais
 #      et en anglais (tables 010 et 011). La recherche des titres reels retires se fait hors du depot (la liste des
 #      titres n est ecrite ni ici ni sous forme d empreinte).
+#  TR11 etape 9 : cadre « 2. Calibration du lecteur » de la restauration (instructions reelles de 540, vraie
+#      Update-RsCalib de 300) : phrases du lecteur cible avec des noms de 24 caracteres entieres, cadre 3 et bouton de
+#      lancement sous lui ; texte court : places d avant ;
+#  TR12 etape 9 : toute la table de traduction : aucune espace avant « : », « ; », « ! » ou « ? » dans une entree
+#      anglaise, hors colonne d intitules alignes d un rapport (« : » en 11e ou 13e position de la ligne) ;
+#  TR13 etape 9 : separateurs ecrits hors d une phrase : aucun « : » ni « ; » precede d une espace hors de T() dans les
+#      modules (hors expressions de reconnaissance du journal, 110) ; « RESTORE FAILED: » par les instructions reelles.
 # Fonctions reelles extraites par l arbre syntaxique ; bouchons pour le reste ; donnees fabriquees (lecteurs ALPHA et
 # BETA). Aucun gw, aucune fenetre affichee. Non couvert : le rendu a l ecran (fenetre ouverte), le minuteur execute en
 # entier, la page « Lecteurs » (logic-lecteurs-bandeau, G11 et G12).
@@ -55,7 +62,7 @@ function Get-TrAst([string]$px) {
     return $a
 }
 $fns = @{}; $asts = @{}
-foreach ($m in '040', '110', '120', '140', '142', '150', '160', '170', '180', '195', '230', '270', '274', '300', '510', '530', '600') {
+foreach ($m in '040', '100', '110', '120', '140', '142', '150', '160', '170', '180', '195', '230', '270', '274', '300', '510', '530', '540', '600') {
     $asts[$m] = Get-TrAst $m
     foreach ($fd in $asts[$m].FindAll({ param($x) $x -is $tFn }, $true)) { $fns[$fd.Name] = $fd }
 }
@@ -64,7 +71,7 @@ function Get-FnText([string]$n) { if (-not $fns.ContainsKey($n)) { return '' }; 
 $set040 = @($asts['040'].FindAll({ param($x) $x -is $tAsg -and @('$script:SettingDefs', '$script:GwSilentWarnSec') -ccontains $x.Left.Extent.Text }, $true) | ForEach-Object { $_.Extent.Text })
 $load = @('ConvertTo-SettingValue', 'Get-Setting', 'Get-WriteErasePasses', 'Get-TSpecExtras', 'Set-WritePreset', 'Get-WriteFactorPlan', 'Test-FluxImage',
           'Test-RawFluxWrite', 'Get-WriteHeadSpecs', 'Limit-WriteFactor', 'Get-AsymGainSrc', 'Get-AsymGainText', 'Get-TrackLenValuesText', 'Format-CalDuration',
-          'Start-WriteWarmup', 'Start-CalibWarmup', 'Test-GwSilence', 'Read-GwOutput', 'Update-AlTargetUi', 'Get-CurveHeaderLayout')
+          'Start-WriteWarmup', 'Start-CalibWarmup', 'Test-GwSilence', 'Read-GwOutput', 'Update-AlTargetUi', 'Get-CurveHeaderLayout', 'New-Group', 'Update-RsCalib')
 $miss = @($load | Where-Object { -not $fns.ContainsKey($_) })
 $gen = Join-Path $here 'gen-textes-rc2.ps1'
 [System.IO.File]::WriteAllText($gen, ((@($set040) + @($load | Where-Object { $fns.ContainsKey($_) } | ForEach-Object { $fns[$_].Extent.Text })) -join "`r`n`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding($true)))
@@ -340,6 +347,84 @@ $tr10['510 : une infobulle de la recherche'] = ($tt510.Count -eq 1 -and $help.Le
 $tr10['francais : exemples fabriques'] = ($helpF -ceq $help -and $helpF.Contains('(ex. : pirate 2 fr)') -and $helpF.Contains("tom quest trouve TomsQuest et Tom's Quest, toms ne trouve pas Tom's."))
 $tr10['anglais : traduite, memes exemples'] = ($helpE -cne $help -and $helpE.StartsWith('Search on file names: several words = all required (e.g. pirate 2 fr).') -and $helpE.Contains("tom quest finds TomsQuest and Tom's Quest, toms does not find Tom's."))
 Chk 'TR10' ((Get-Bad $tr10) -ceq 'aucun') "$(@($tr10.Keys) -join ' ; ') ; ecarts : $(Get-Bad $tr10) ; « $(if ($helpE) { ($helpE -split "`n")[0] }) »"
+
+# =====================================================================================================================
+'--- TR11 : cadre de la calibration du lecteur, page de restauration (etape 9)'
+$cmbDrive = [pscustomobject]@{ Text = 'ALPHA' }
+function Get-TargetDrive([string]$d) { return 'BETA' }
+function Get-RestoreFormat { return 'auto' }
+function Get-RestorePlan([string]$a, [string]$b, [string]$c) { return @{ Kind = 'target' } }
+function Get-RsCurveSet { return ,@(1) }
+function Update-RsRules { }
+function Get-RsCalibText { return $script:TrCal }
+$tip = New-Object System.Windows.Forms.ToolTip
+$own = @('$grpRsCal', '$lblRsCal', '$btnRsCurve', '$grpRsDir', '$btnRsStart')
+$prop = @('Location', 'Size', 'AutoEllipsis', 'Anchor', 'AutoSize')
+$ui540 = @($asts['540'].EndBlock.Statements | Where-Object { $_ -is $tAsg } | Where-Object { $lx = $_.Left.Extent.Text; $o = @($lx -split '\.'); $own -ccontains $o[0] -and ($o.Count -eq 1 -or $prop -ccontains $o[1]) } | ForEach-Object { $_.Extent.Text })
+$ui540 += '$grpRsCal.Controls.AddRange(@($lblRsCal, $btnRsCurve))'
+$gen540 = Join-Path $here 'gen-textes-rc2-540.ps1'
+[System.IO.File]::WriteAllText($gen540, (($ui540 -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($true)))
+. $gen540
+$pg = New-Object System.Windows.Forms.Panel; $pg.Font = New-Object System.Drawing.Font('Segoe UI', 9.75); $pg.Size = '835,900'
+$pg.Controls.AddRange([System.Windows.Forms.Control[]]@($grpRsCal, $grpRsDir, $btnRsStart))
+$b11 = @(); $i11 = @(); $nA = 'ALPHA atelier du fond 01'; $nB = 'BETA atelier du fond 002'
+$geo = { "$($lblRsCal.Height) $($grpRsCal.Height) $($grpRsDir.Top) $($btnRsStart.Top)" }
+foreach ($lg in 'fr', 'en') {
+    $script:Lang = $lg
+    $fam = ((T "{0} : {1}.") -f (T 'Double densité'), ((@((T 'par tête'), '15/11/2026', ((T 'lecteur {0}') -f $nA), (T 'non convergée'))) -join ', ')) + ' ' + ((T "{0} : aucune courbe.") -f (T 'Haute densité'))
+    foreach ($t in @((((T "Lecteur cible {0} : courbe croisée {1} → {0} ({2}), à la place de celle du lecteur {1}, sans calibration.") -f $nB, $nA, ((T 'par tête') + ', 16/11/2026')) + ' ' + $fam),
+                     (((T "Lecteur cible {0} : aucune courbe croisée standard {1} → {0}, la restauration sera refusée au lancement.") -f $nB, $nA) + ' ' + $fam))) {
+        $script:TrCal = $t; Update-RsCalib
+        $need = $lblRsCal.GetPreferredSize((New-Object System.Drawing.Size($lblRsCal.Width, 0))).Height
+        $i11 += "$lg $need px"
+        if ($need -le 54) { $b11 += "$lg texte trop court pour l essai ($need px)" }
+        if ($lblRsCal.Text -cne $t -or $lblRsCal.Height -lt $need) { $b11 += "$lg coupe : $($lblRsCal.Height) px pour $need" }
+        if ($grpRsCal.Height -lt $lblRsCal.Bottom + 4 -or $grpRsDir.Top -lt $grpRsCal.Bottom -or $btnRsStart.Top -lt $grpRsDir.Bottom) { $b11 += "$lg cadres : $(& $geo)" }
+    }
+    $script:TrCal = (T "{0} : aucune courbe.") -f (T 'Double densité'); Update-RsCalib
+    if ((& $geo) -cne '54 80 210 300') { $b11 += "$lg texte court : $(& $geo) (54 80 210 300 attendus)" }
+}
+$script:Lang = 'fr'
+Chk 'TR11' ($b11.Count -eq 0) "hauteurs demandees : $($i11 -join ', ') ; texte court : $(& $geo) ; ecarts : $(if ($b11.Count) { $b11 -join ' ; ' } else { 'aucun' })"
+$tip.Dispose(); $pg.Dispose()
+
+# =====================================================================================================================
+'--- TR12 / TR13 : ponctuation anglaise (etape 9)'
+# Intitules alignes, liste fermee : comparaison (« : » en 11e position), rapport de la restauration et lignes de demarrage
+# (en 13e). Un intitule nouveau s ajoute ici ; un texte ordinaire dont le titre a la meme longueur est vu
+$rxCol = New-Object regex('^(?:(?=.{10}: )(?:Reference|Format|Size|SHA1 disk|SHA1 ref|Disk|Detection) +: |(?=.{12}: )(?:Folder|gw\.exe|Config|Incomplete|Detection|Drive|Unstable|Preserved|Date|Disk|Mode|Original|Read-back|Rules|Verdict|Report|Level|Head end|Zones|Write end|Extraction|Index) +: )'); $rxSp = New-Object regex('[\s\u00A0\u202F][:;!?]')
+function Get-TrSpaced([string]$v) { return @(@($v -split '\r?\n') | Where-Object { $rxSp.IsMatch($rxCol.Replace($_, '')) }) }
+$b12 = @(); $n12 = 0
+foreach ($k in $script:I18n.Keys) { $n12++; if (@(Get-TrSpaced ([string]$script:I18n[$k])).Count -gt 0) { $b12 += [string]$script:I18n[$k] } }
+$c12 = [ordered]@{
+    'texte a la francaise vu' = (@(Get-TrSpaced 'RESTORE FAILED : x').Count -eq 1 -and @(Get-TrSpaced ' ; content').Count -eq 1 -and @(Get-TrSpaced "ok`r`nDone !").Count -eq 1 -and @(Get-TrSpaced 'DISK ERASED : x').Count -eq 1 -and @(Get-TrSpaced 'Disk full : x').Count -eq 1)
+    'deuxieme deux-points d une ligne alignee vu' = (@(Get-TrSpaced 'Rules       : a : b').Count -eq 1 -and @(Get-TrSpaced 'Write end  : a').Count -eq 1)
+    'intitule aligne et texte anglais admis' = (@(Get-TrSpaced 'Rules       : a: b; c').Count -eq 0 -and @(Get-TrSpaced 'Reference : a').Count -eq 0)
+}
+Chk 'TR12' ($n12 -gt 3000 -and $b12.Count -eq 0 -and (Get-Bad $c12) -ceq 'aucun') "$n12 entrees anglaises ; espace avant une ponctuation : $(if ($b12.Count) { "$($b12.Count) : " + (@($b12 | Select-Object -First 8 | ForEach-Object { '« ' + $_.Substring(0, [math]::Min(60, $_.Length)) + ' »' }) -join ' ; ') } else { 'aucune' }) ; controle du controle : $(Get-Bad $c12)"
+$tStr = [System.Management.Automation.Language.StringConstantExpressionAst]; $tExp = [System.Management.Automation.Language.ExpandableStringExpressionAst]
+$tCmd = [System.Management.Automation.Language.CommandAst]
+$b13 = @(); $n13 = 0
+foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-Object { $_.Name -match '^[1-6]\d\d-' -and $_.Name -notlike '110-*' } | Sort-Object Name)) {
+    $a = Get-TrAst $f.Name.Substring(0, 3)
+    foreach ($s in $a.FindAll({ param($x) $x -is $tStr -or $x -is $tExp }, $true)) {
+        $n13++
+        $tx = [string]$s.Value   # texte propre d une chaine a variables : sans ses expressions (leurs chaines sont vues a part)
+        if ($s -is $tExp) { foreach ($ne in $s.NestedExpressions) { $tx = $tx.Replace([string]$ne.Extent.Text, '$') } }
+        if ($tx -cnotmatch '(^|[^\s]) [:;!?]( |$)') { continue }
+        if ($s.Parent -is $tCmd -and $s.Parent.GetCommandName() -ceq 'T') { continue }
+        $b13 += "$($f.Name.Substring(0, 3)):$($s.Extent.StartLineNumber)"
+    }
+}
+$vd = @($asts['300'].FindAll({ param($x) $x -is $tAsg -and $x.Left.Extent.Text -ceq '$verdict' -and $x.Right.Extent.Text.StartsWith("(T 'RESTAURATION ÉCHOUÉE')") }, $true) | ForEach-Object { $_.Extent.Text })
+$genVd = Join-Path $here 'gen-textes-rc2-verdict.ps1'
+$v13 = @(); $why = 'raison'; $reasons = @('un', 'deux')
+foreach ($x in $vd) {
+    [System.IO.File]::WriteAllText($genVd, $x, (New-Object System.Text.UTF8Encoding($true)))
+    foreach ($lg in 'fr', 'en') { $script:Lang = $lg; . $genVd; $v13 += $verdict }
+}
+$script:Lang = 'fr'
+Chk 'TR13' ($n13 -gt 5000 -and $b13.Count -eq 0 -and ($v13 -join '|') -ceq 'RESTAURATION ÉCHOUÉE : un ; deux|RESTORE FAILED: un; deux|RESTAURATION ÉCHOUÉE : raison|RESTORE FAILED: raison') "$n13 chaines des modules ; ponctuation francaise hors de T() : $(if ($b13.Count) { $b13 -join ', ' } else { 'aucune' }) ; verdicts : $($v13 -join ' | ')"
 
 $nk = if ($script:Fail) { " ; NON CONFORMES : $($script:FailIds -join ', ')" } else { '' }
 "=== bilan logic-textes-rc2 : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

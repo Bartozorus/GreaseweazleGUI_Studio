@@ -213,6 +213,14 @@ function Update-RsCalib {
     if ($note) { $tt += "`n`n" + $note }
     if ($lblRsCal.Text -ne $t) { $lblRsCal.Text = $t }
     if ([string]$tip.GetToolTip($lblRsCal) -ne $tt) { $tip.SetToolTip($lblRsCal, $tt) }
+    # 12.15 (etape 9) : cadre a la hauteur du texte (54 px au moins, trois lignes), cadre 3 et bouton de lancement places
+    # sous lui ; avant : 54 px fixes, fin du texte cachee des qu un lecteur cible est choisi ou que les noms sont longs
+    if ($grpRsCal -and $grpRsDir -and $btnRsStart) {
+        $lblRsCal.Height = [math]::Max(54, [int]$lblRsCal.GetPreferredSize((New-Object System.Drawing.Size($lblRsCal.Width, 0))).Height)
+        $grpRsCal.Height = $lblRsCal.Bottom + 6
+        $grpRsDir.Top = $grpRsCal.Bottom + 4
+        $btnRsStart.Top = $grpRsDir.Bottom + 8
+    }
     # 12.10 (relecture de la RC) : courbes du bouton (Get-RsCurveSet, celles du clic) : courbe croisee ecrite pour un
     # lecteur cible avec effet ; avant : courbes du lecteur seulement, bouton grise sans elles
     $btnRsCurve.Enabled = (Get-RsCurveSet).Count -gt 0
@@ -1237,7 +1245,7 @@ function Set-RsCalibDone {
          elseif ($r.Calib) { (T "faite ({0})") -f "$($r.Calib)" } else { '' }
     if ($am.Count -gt 0) {
         $ct = (T "courbe au plafond de {0} ns de son calcul") -f "$(Get-CurveMaxNs $am[0])"
-        $d = if ($d) { "$d ; $ct" } else { $ct }
+        $d = if ($d) { $d + (T ' ; ') + $ct } else { $ct }
     }
     Set-RsStep 4 $(if ($nc.Count -gt 0 -or $am.Count -gt 0) { 'warn' } else { 'ok' }) $d
 }
@@ -1420,7 +1428,7 @@ function Write-RestoreReport([bool]$ok, [string]$verdict) {
     $marks = @{ pending = '[ ]'; run = '[>]'; ok = '[OK]'; fail = '[ECHEC]'; skip = '[-]'; warn = '[!]' }
     for ($i = 0; $i -lt $script:RsStepNames.Count; $i++) {
         $s = if ($r.Steps.ContainsKey($i)) { $r.Steps[$i] } else { @{ State = 'pending'; Detail = '' } }
-        $L.Add(("  {0,-7} {1}{2}" -f $marks[$s.State], $script:RsStepNames[$i], $(if ($s.Detail) { ' : ' + $s.Detail } else { '' })))
+        $L.Add(("  {0,-7} {1}{2}" -f $marks[$s.State], $script:RsStepNames[$i], $(if ($s.Detail) { (T ' : ') + $s.Detail } else { '' })))
     }
     if ($script:LastCheck) { $L.Add(''); $L.Add($script:LastCheck.Text) }
     $L.Add('')
@@ -1543,7 +1551,7 @@ function Finish-Restore {
         if ($nZone -gt 0 -and $r.Mode -eq 'flux') { $detail += ((T " {0} piste(s) à zones de vitesse décalée (protection contre la copie probable) : la copie reproduit ces zones, mesurées par le lecteur {1}. L'application ne peut pas vérifier que la protection fonctionnera.") -f "$nZone", "$($r.Drive)") }
         elseif ($nZone -gt 0) { $detail += ((T " {0} piste(s) à zones de vitesse décalée (protection contre la copie probable) : la copie reproduit ces zones, mesurées par le lecteur {1}. L'application ne peut pas vérifier que la protection fonctionnera : essayez la copie sur la machine d'origine.") -f "$nZone", "$($r.Drive)") }
     } else {
-        $verdict = (T 'RESTAURATION ÉCHOUÉE') + ' : ' + ($reasons -join (T ' ; '))
+        $verdict = (T 'RESTAURATION ÉCHOUÉE') + (T ' : ') + ($reasons -join (T ' ; '))
         $detail = (T 'Essayez une autre disquette de destination ; si le problème persiste, nettoyez les têtes du lecteur. Le détail est dans le rapport.')
         # Cloture de l etape 4 (A3) : echec du seul fait de pistes decalees pres de l index ((b) seule, sans point de fin
         # d ecriture) : une autre disquette n y change rien
@@ -1637,7 +1645,7 @@ function Fail-Restore([int]$step, [string]$why) {
     if ($script:FmtDetect -and $script:FmtDetect.Owner -eq 'restore') { $script:FmtDetect = $null }   # FIX2 : detection interrompue (erreur gw)
     Stop-WriteWarmup
     if ($step -ge 0) { Set-RsStep $step 'fail' $why }
-    $verdict = (T 'RESTAURATION ÉCHOUÉE') + ' : ' + $why
+    $verdict = (T 'RESTAURATION ÉCHOUÉE') + (T ' : ') + $why
     Append-Log $verdict
     $lostTxt = ''
     if (@($lost).Count -gt 0) {

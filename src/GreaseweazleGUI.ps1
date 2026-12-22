@@ -2271,11 +2271,11 @@ $script:I18n["Vérification du contenu : non faite, {0}. La vérification de gw 
 $script:I18n[" Sur {0} piste(s), une différence déclenche une réécriture ; sur les {1} autre(s) (pistes particulières de l'image), elle est seulement signalée."] = ' On {0} track(s), a difference triggers a rewrite; on the {1} other(s) (special tracks of the image), it is only reported.'
 $script:I18n["Vérification du contenu : {0} piste(s) comparée(s) au flux que gw tire de l'image, aucune différence{1}."] = 'Content verification: {0} track(s) compared with the flux gw derives from the image, no difference{1}.'
 $script:I18n["Vérification du contenu : {0} piste(s) comparée(s) au flux que gw tire de l'image, {1} différente(s) : {2}{3}."] = 'Content verification: {0} track(s) compared with the flux gw derives from the image, {1} different: {2}{3}.'
-$script:I18n[" ; contenu non vérifié ({0}), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"] = ' ; content not verified ({0}), although the gw verification was not requested  ->  write the image again: the gw verification will be kept'
+$script:I18n[" ; contenu non vérifié ({0}), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"] = '; content not verified ({0}), although the gw verification was not requested  ->  write the image again: the gw verification will be kept'
 $script:I18n['contenu de la disquette non vérifié'] = 'content of the disk not verified'
-$script:I18n[" ; {0} piste(s) illisible(s), contenu différent de l'image : {1}  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette"] = ' ; {0} unreadable track(s), content different from the image: {1}  ->  do not use this disk as it is, write the image to another disk'
+$script:I18n[" ; {0} piste(s) illisible(s), contenu différent de l'image : {1}  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette"] = '; {0} unreadable track(s), content different from the image: {1}  ->  do not use this disk as it is, write the image to another disk'
 $script:I18n['{0} piste(s) illisible(s) : {1}'] = '{0} unreadable track(s): {1}'
-$script:I18n[" ; contenu non vérifié sur {0} piste(s) : {1}, alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"] = ' ; content not verified on {0} track(s): {1}, although the gw verification was not requested  ->  write the image again: the gw verification will be kept'
+$script:I18n[" ; contenu non vérifié sur {0} piste(s) : {1}, alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"] = '; content not verified on {0} track(s): {1}, although the gw verification was not requested  ->  write the image again: the gw verification will be kept'
 $script:I18n['contenu non vérifié sur {0} piste(s)'] = 'content not verified on {0} track(s)'
 $script:I18n[", illisible : contenu différent de l'image"] = ', unreadable: content different from the image'
 $script:I18n[', contenu non vérifié'] = ', content not verified'
@@ -2284,9 +2284,9 @@ $script:I18n["contenu vérifié par l'application"] = 'content verified by the a
 $script:I18n["Vérification du contenu par l'application : chaque piste relue par le contrôle est comparée à l'image ; une piste différente est réécrite, puis relue et comparée de nouveau ; encore différente après la dernière passe, elle est déclarée illisible. gw ne vérifie pas l'écriture (--no-verify) : sa vérification, qui réessaie jusqu'à une lecture réussie, accepterait une piste qui ne se relit pas de façon fiable."] = 'Content verification by the application: each track read back by the check is compared with the image; a differing track is rewritten, then read back and compared again; still different after the last pass, it is declared unreadable. gw does not verify the write (--no-verify): its verification, which retries until one read succeeds, would accept a track that does not read back reliably.'
 $script:I18n["Sans objet pour cette écriture : gw ne vérifie pas, le contrôle réécrit lui-même les pistes dont le contenu diffère de l'image."] = 'Not applicable to this write: gw does not verify, the check itself rewrites the tracks whose content differs from the image.'
 $script:I18n["Sans objet pour cette écriture : le contrôle de toutes les pistes compare le contenu de chaque piste à l'image et réécrit celles qui diffèrent."] = 'Not applicable to this write: the check of all tracks compares the content of each track with the image and rewrites those that differ.'
-$script:I18n[" ; contenu différent de l'image sur {0} piste(s) sur {1} : la comparaison de l'application ne convient sans doute pas à cette image  ->  réécrivez l'image : la vérification de gw sera gardée et la comparaison ne décidera plus pour elle"] = ' ; content different from the image on {0} track(s) out of {1}: the comparison by the application probably does not suit this image  ->  write the image again: the gw verification will be kept and the comparison will no longer decide for it'
+$script:I18n[" ; contenu différent de l'image sur {0} piste(s) sur {1} : la comparaison de l'application ne convient sans doute pas à cette image  ->  réécrivez l'image : la vérification de gw sera gardée et la comparaison ne décidera plus pour elle"] = '; content different from the image on {0} track(s) out of {1}: the comparison by the application probably does not suit this image  ->  write the image again: the gw verification will be kept and the comparison will no longer decide for it'
 $script:I18n["contenu différent de l'image sur {0} piste(s) sur {1}"] = 'content different from the image on {0} track(s) out of {1}'
-$script:I18n[" ; contenu non vérifié (comparaison non lancée), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"] = ' ; content not verified (comparison not started), although the gw verification was not requested  ->  write the image again: the gw verification will be kept'
+$script:I18n[" ; contenu non vérifié (comparaison non lancée), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée"] = '; content not verified (comparison not started), although the gw verification was not requested  ->  write the image again: the gw verification will be kept'
 $script:I18n["Contrôle interrompu : le contenu de {0} piste(s) diffère encore de l'image : {1}. Réécrivez l'image."] = 'Check interrupted: the content of {0} track(s) still differs from the image: {1}. Write the image again.'
 # rc9 : page « Ecrire » (147, 522), bouton « Ecrire sur disquette » de la Bibliotheque (510)
 $script:I18n['Écrire'] = 'Write'
@@ -2394,7 +2394,7 @@ $script:I18n['Écrire sur disquette'] = 'Write to disk'
 $script:I18n['Ouvre la page d''écriture de l''image sélectionnée : lecteurs, façon d''écrire (rapide, soignée ou sur mesure), ce qui va se passer, puis ÉCRIRE LA DISQUETTE.'] = 'Opens the write page of the selected image: drives, way of writing (fast, careful or custom), what will happen, then WRITE THE DISK.'
 $script:I18n['k au-delà de 3'] = 'k beyond 3'
 $script:I18n['k ≈ {0}'] = 'k ≈ {0}'
-$script:I18n[" ; pour le lecteur cible {0} : asymétrie éloignée de l'attendu sur une disquette dont le facteur n'a pas été mesuré, sa lecture par le lecteur {0} n'est pas assurée  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas"] = ' ; for target drive {0}: asymmetry far from the expected one on a disk whose factor was not measured, reading by drive {0} is not assured  ->  prefer another disk for a drive the application will not read back'
+$script:I18n[" ; pour le lecteur cible {0} : asymétrie éloignée de l'attendu sur une disquette dont le facteur n'a pas été mesuré, sa lecture par le lecteur {0} n'est pas assurée  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas"] = '; for target drive {0}: asymmetry far from the expected one on a disk whose factor was not measured, reading by drive {0} is not assured  ->  prefer another disk for a drive the application will not read back'
 $script:I18n['Calibration du lecteur…'] = 'Calibrating the drive…'
 $script:I18n['Lecteur calibré.'] = 'Drive calibrated.'
 $script:I18n['Mesure de la disquette…'] = 'Measuring the disk…'
@@ -2816,15 +2816,15 @@ $script:I18n["Contrôle de la copie : contenu comparé à l'original sur {0} pis
 $script:I18n["Contrôle de la copie : contenu comparé à l'original sur {0} piste(s), à travers l'index compris. Différent sur {1} piste(s) : {2}."] = 'Copy check: content compared with the original on {0} track(s), across the index included. Different on {1} track(s): {2}.'
 $script:I18n["Contrôle de la copie : {0} piste(s) non comparée(s) à l'original (contenu qui change d'une lecture à l'autre sur l'original, piste ignorée, ou sans repère commun avec l'original) : {1}."] = 'Copy check: {0} track(s) not compared with the original (content that changes from one read to the next on the original, ignored track, or no common marker with the original): {1}.'
 $script:I18n["Contrôle de la copie : comparaison du contenu à l'original non faite, {0}."] = 'Copy check: comparison of the content with the original not done, {0}.'
-$script:I18n[" ; {0} piste(s) au contenu différent de l'original : {1}"] = ' ; {0} track(s) with content different from the original: {1}'
+$script:I18n[" ; {0} piste(s) au contenu différent de l'original : {1}"] = '; {0} track(s) with content different from the original: {1}'
 $script:I18n["{0} piste(s) au contenu différent de l'original après {1} réécriture(s) : {2}"] = '{0} track(s) with content different from the original after {1} rewrite(s): {2}'
 $script:I18n["Contrôle de la copie : {0} intervalle(s) au raccord du duplicateur, recopié depuis l'original à la même place dans les données, non compté(s), sur {1} piste(s) : {2}."] = 'Copy check: {0} interval(s) at the duplicator splice, copied from the original at the same place in the data, not counted, on {1} track(s): {2}.'
 $script:I18n["Contrôle de la copie : raccord du duplicateur compté sur {0} piste(s) ({1}) : leur contenu diffère de l'original, ou leur position n'a pas pu être calée sur l'original."] = 'Copy check: duplicator splice counted on {0} track(s) ({1}): their content differs from the original, or their position could not be aligned on the original.'
 $script:I18n["CONTRÔLE APRÈS ÉCRITURE : {0} piste(s) encore faible(s) après {1} passe(s) de réécriture : {2}"] = 'POST-WRITE CHECK: {0} track(s) still weak after {1} rewrite pass(es): {2}'
 $script:I18n["Restauration : sur {0} piste(s) ({1}), l'index tombe au milieu de données et Studio n'y trouve pas d'espace vide sûr. Leur écriture finira à l'index, comme avant : si la vitesse du lecteur diffère de celle de l'original, ces données peuvent être décalées. Le contrôle les compare à l'original."] = 'Restore: on {0} track(s) ({1}), the index falls in the middle of data and Studio finds no safe empty space there. Their write will end at the index, as before: if the drive speed differs from that of the original, this data may be shifted. The check compares them with the original.'
 $script:I18n["Restauration : sur {0} piste(s) ({1}), l'index tombe au milieu de données. Leur écriture finira à l'index : si la vitesse du lecteur diffère de celle de l'original, ces données peuvent être décalées. Le contrôle les compare à l'original."] = 'Restore: on {0} track(s) ({1}), the index falls in the middle of data. Their write will end at the index: if the drive speed differs from that of the original, this data may be shifted. The check compares them with the original.'
-$script:I18n["Fin d'écriture : placée dans un espace vide sur {0} piste(s) ({1}) ; à l'index sur {2} piste(s) dont l'index tombe dans des données ({3})."] = 'Write end  : placed in an empty space on {0} track(s) ({1}); at the index on {2} track(s) whose index falls in data ({3}).'
-$script:I18n["Fin d'écriture : à l'index sur {0} piste(s) dont l'index tombe dans des données ({1})."] = 'Write end  : at the index on {0} track(s) whose index falls in data ({1}).'
+$script:I18n["Fin d'écriture : placée dans un espace vide sur {0} piste(s) ({1}) ; à l'index sur {2} piste(s) dont l'index tombe dans des données ({3})."] = 'Write end   : placed in an empty space on {0} track(s) ({1}); at the index on {2} track(s) whose index falls in data ({3}).'
+$script:I18n["Fin d'écriture : à l'index sur {0} piste(s) dont l'index tombe dans des données ({1})."] = 'Write end   : at the index on {0} track(s) whose index falls in data ({1}).'
 $script:I18n["Règles      : lecture {0} tours ; copie exacte du flux, écrite telle quelle par gw (ni précompensation, ni vérification gw), sans calibration du lecteur ni mesure de la destination ; écriture tête par tête, effacement avant l'écriture ; contrôle de toutes les pistes, {1} passes de réécriture au plus ; contenu de chaque piste comparé à celui de l'original, autour de l'index compris ; pas de décodage des secteurs."] = 'Rules       : read {0} revolutions; exact flux copy, written as is by gw (no precompensation, no gw verification), without drive calibration or destination measurement; head-by-head write, erase before writing; check of all tracks, up to {1} rewrite passes; content of each track compared with that of the original, around the index included; no sector decoding.'
 $script:I18n['zones de vitesse décalée'] = 'shifted-speed zones'
 $script:I18n["raccord d'écriture près de l'index"] = 'write splice near the index'
@@ -2850,7 +2850,7 @@ $script:I18n["contenu de {0} piste(s) comparé à l'original, aucune différence
 $script:I18n["aucune piste comparable à l'original"] = 'no track comparable with the original'
 $script:I18n['comparaison du contenu non faite, {0}'] = 'content comparison not done, {0}'
 $script:I18n['comparaison du contenu non faite pour cette copie'] = 'content comparison not done for this copy'
-$script:I18n["Fin d'écriture : placée dans un espace vide sur {0} piste(s) ({1})."] = 'Write end  : placed in an empty space on {0} track(s) ({1}).'
+$script:I18n["Fin d'écriture : placée dans un espace vide sur {0} piste(s) ({1})."] = 'Write end   : placed in an empty space on {0} track(s) ({1}).'
 $script:I18n["Les données de {0} piste(s) ({1}) sont décalées près de l'index par rapport à l'original : l'écriture y finit à l'index, au milieu des données, et la vitesse du lecteur diffère de celle de l'original. Une autre disquette de destination n'y changerait rien."] = 'The data of {0} track(s) ({1}) are shifted near the index compared with the original: the write ends there at the index, in the middle of data, and the speed of the drive differs from that of the original. Another destination disk would not change this.'
 # 12.15 rc2, etape 5 (A1, A5, B4, B5, D6) : fichier ecrit d une copie de flux, effacements de la restauration, durees
 $script:I18n['Préparation du flux de la copie…'] = 'Preparing the flux of the copy…'
@@ -2891,6 +2891,9 @@ $script:I18n["Contrôle de la copie : {0} autre(s) piste(s) au contenu différen
 $script:I18n['Pistes à revoir : {0} : essayez une autre disquette de destination ; si le problème persiste, nettoyez les têtes du lecteur.'] = 'Tracks to review: {0}: try another destination disk; if the problem persists, clean the drive heads.'
 $script:I18n["Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3}, ou au-delà pour {5} piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles ({6}) : même progression qu'entre les deux familles, jusqu'à la plus grande longueur essayée ; {4}."] = 'Precompensation adapted to the length of {0} track(s): {1}. These tracks do not have the length of the other tracks of the image ({2}) and receive the precompensation of their length, between that of the {2} family and that of the {3} family, or beyond it for {5} track(s) exceeding the length of the other tracks by more than the length gap between both families ({6}): same progression as between both families, up to the greatest length tried; {4}.'
 $script:I18n["Le flux a été recopié. Toutes les pistes de la copie sont saines ; {0} piste(s), comparée(s) seulement autour de l'index, y ont le contenu de l'original."] = 'The flux was copied. All tracks of the copy are healthy; {0} track(s), compared only around the index, have the content of the original there.'
+# 12.15 (etape 9) : separateur « titre : valeur » ecrit hors d une phrase (170, 180, 190, 195, 196, 276, 300) : avant, espace a
+# la francaise aussi en anglais (« RESTORE FAILED : »)
+$script:I18n[' : '] = ': '
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -11552,7 +11555,7 @@ function Load-Config {
     if ($ref) {
         $script:AlignRef = @{}
         foreach ($prop in $ref.PSObject.Properties) { $script:AlignRef[[string]$prop.Name] = @{ Score = [double]$prop.Value } }
-        $script:AlignRefLabel = [string](Get-Cfg $al 'referenceLabel' '')
+        $script:AlignRefLabel = ConvertTo-AlignRefLabel ([string](Get-Cfg $al 'referenceLabel' ''))   # 12.15 (etape 9) : dans la langue de l interface
         $lblAlRef.Text = ((T "Référence : {0} ({1} piste(s))") -f "$($script:AlignRefLabel)", "$($script:AlignRef.Count)")
     }
     Set-Combo $cmbAlHead (Get-Cfg $al 'head' '0+1')
@@ -19284,6 +19287,39 @@ function Update-WrPage {
     } finally { $tabWr.ResumeLayout() }
 }
 
+function Get-WrLineWidth([int]$max) {
+    # 12.15 (etape 9) : largeur d une ligne de « Ce qui va se passer » (section 3 ou suivi de l ecriture) : $max, moins quand
+    # la page est plus etroite que ses cadres de 812 px (taille minimale de la fenetre) : la ligne reste lisible sans
+    # defilement horizontal. Marges : bord du cadre 12 px, texte 16 px, 12 px a droite, barre de defilement verticale
+    return [int][math]::Max(420, [math]::Min($max, [int]$tabWr.Width - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth - 40))
+}
+
+function Set-WrLineSize($l, [int]$w, [int]$min) {
+    # Etiquette d une ligne a la largeur $w : $min px de haut quand son texte tient sur une ligne, sinon la hauteur que le
+    # libelle demande a cette largeur ; rend sa hauteur
+    $h = if ($l.PreferredWidth -le $w) { $min } else { [math]::Max($min, [int]$l.GetPreferredSize((New-Object System.Drawing.Size($w, 0))).Height) }
+    if ($l.Width -ne $w -or $l.Height -ne $h) { $l.Size = New-Object System.Drawing.Size($w, $h) }
+    return $h
+}
+
+function Set-WrPlanLayout {
+    # 12.15 (etape 9) : place des lignes montrees de « Ce qui va se passer » ($script:WrPlanShown, pose par
+    # Update-WrFormView), hauteur du cadre, boutons et consigne sous lui. Une ligne trop longue (lecteur cible aux noms
+    # longs) passe sur plusieurs lignes ; avant : 786 x 18 px fixes, fin de la ligne cachee. Consigne : largeur bornee aussi
+    # a la partie visible de la page, 42 px de haut ou la hauteur de son texte
+    $w = Get-WrLineWidth 786
+    $y = 30
+    for ($i = 0; $i -lt [int]$script:WrPlanShown; $i++) {
+        $l = $script:WrPlanLabels[$i]
+        $l.Top = $y
+        $y += Set-WrLineSize $l $w 18
+    }
+    $pnlWr3.Height = [math]::Max(48, $y) + 6
+    $t = $pnlWr3.Bottom + 12
+    foreach ($c in @($btnWrGo, $btnWrCancel, $lblWrHint)) { $c.Top = $t }
+    [void](Set-WrLineSize $lblWrHint ([math]::Max(200, [math]::Min(378, $pnlWr3.Left + $w + 26 - $lblWrHint.Left))) 42)
+}
+
 function Update-WrFormView {
     # Vue des choix : listes, ligne du lecteur, cartes (choisie, durees), « Ce qui va se passer », bouton et consigne.
     # rc10 : puce neutre devant chaque ligne (la coche est celle d une etape faite, dans le suivi de l ecriture)
@@ -19314,10 +19350,7 @@ function Update-WrFormView {
             $tip.SetToolTip($l, $t)
         } elseif ($l.Visible) { $l.Visible = $false }
     }
-    $n = [math]::Min($lines.Count, $max)
-    $pnlWr3.Height = 30 + 18 * [math]::Max(1, $n) + 6
-    $y = $pnlWr3.Bottom + 12
-    foreach ($c in @($btnWrGo, $btnWrCancel, $lblWrHint)) { $c.Top = $y }
+    $script:WrPlanShown = [math]::Min($lines.Count, $max)
     # 12.15 rc2 (D8-q) : inactif aussi tant que le profil de la derniere image n est pas calcule au demarrage (130)
     $ok = [bool]($p -and -not $p.Refuse -and -not ($script:GwProc -and -not $script:GwProc.HasExited) -and -not $script:StartProfilePending)
     Set-PrimaryEnabled $btnWrGo $ok 'Save'
@@ -19327,6 +19360,7 @@ function Update-WrFormView {
         $lblWrHint.Text = if ($hd) { (T 'Insérez une disquette haute densité dans le lecteur, protection en écriture levée.') } else { (T 'Insérez une disquette double densité dans le lecteur, protection en écriture levée.') }
         $lblWrHint.ForeColor = $script:Theme.Muted
     }
+    Set-WrPlanLayout   # apres le texte de la consigne, dont la hauteur depend
 }
 
 function Update-WrRunView {
@@ -19338,12 +19372,13 @@ function Update-WrRunView {
     # Ecriture (ecriture, calibration, mesure, controle), repris des qu il change apres le lancement (Run.Text0 : texte
     # d avant ; l onglet n est pas affiche, la visibilite de ses controles ne se lit pas). Puis la barre (pendant
     # l ecriture ou une calibration : WriteProg, Cal), la duree ecoulee, le bouton « Arreter » (rc12 : actif aussi entre
-    # deux commandes gw tant que l operation continue, Invoke-WrStop) ; hauteurs posees ici
+    # deux commandes gw tant que l operation continue, Invoke-WrStop) ; hauteurs posees ici. 12.15 (etape 9) : une ligne trop
+    # longue passe sur plusieurs lignes, comme avant l ecriture (Set-WrLineSize)
     $r = $script:WrRun
     $t0 = if ($r) { [string]$r.Text0 } else { '' }
     $t = if ([string]$lblWCal.Text -and [string]$lblWCal.Text -cne $t0) { [string]$lblWCal.Text } else { (T "Préparation de l'écriture…") }
     $steps = if ($r -and $r.Steps) { @($r.Steps) } else { @() }
-    $y = 40; $dy = -1
+    $y = 40; $dy = -1; $lw = Get-WrLineWidth 782
     for ($i = 0; $i -lt @($script:WrStepLabels).Count; $i++) {
         $l = $script:WrStepLabels[$i]
         if ($i -ge $steps.Count) { $l.Visible = $false; continue }
@@ -19354,7 +19389,7 @@ function Update-WrRunView {
         $fn = if ($v.Bold) { $script:WrFontStep } else { $script:WrFontStepN }
         if (-not [object]::ReferenceEquals($l.Font, $fn)) { $l.Font = $fn }
         $l.Visible = $true
-        $y += 20
+        $y += Set-WrLineSize $l $lw 20
         if ($v.Bold -and $dy -lt 0) { $dy = $y; $y += 20 }
     }
     if ($dy -lt 0) { $dy = $y; $y += 20 }
@@ -19729,7 +19764,7 @@ function Show-SetRows {
 
 function Update-SetLayout {
     # Place de la page : recherche et « Retablir » en haut, categories a gauche (188 px), colonne des reglages a droite
-    # (defilante) ; lignes empilees, hauteur de chacune selon sa description (retour a la ligne)
+    # (defilante) ; lignes empilees, hauteur de chacune selon son titre et sa description (retour a la ligne)
     if (-not $tabSet -or -not $pnlSetRows -or -not $lstSetCat) { return }
     $W = [math]::Max(600, [int]$tabSet.ClientSize.Width); $H = [math]::Max(260, [int]$tabSet.ClientSize.Height)
     $txtSetSearch.SetBounds(14, 12, 318, 24)
@@ -19751,6 +19786,18 @@ function Update-SetLayout {
         if ($r.Kind -eq 'chk') {
             $r.Ctl.Location = New-Object System.Drawing.Point(12, 10)
             $r.Mod.Location = New-Object System.Drawing.Point(($bw - 12 - $r.Mod.PreferredWidth), 12)
+            # 12.15 (etape 9) : titre de la case borne a la place laissee par le lien « modifie » : au-dela, sur plusieurs
+            # lignes ; avant, la case passait de 3 a 16 px sur le lien a la taille minimale. Hauteur mesuree sur le texte :
+            # celle que la case demande (GetPreferredSize) reste d une ligne meme quand son texte revient a la ligne
+            $cw = [math]::Max(60, $r.Mod.Left - 8 - 12)
+            $pf = $r.Ctl.GetPreferredSize([System.Drawing.Size]::Empty)
+            if ($pf.Width -gt $cw) {
+                $mk = $pf.Width - [System.Windows.Forms.TextRenderer]::MeasureText([string]$r.Ctl.Text, $r.Ctl.Font, [System.Drawing.Size]::Empty, [System.Windows.Forms.TextFormatFlags]::NoPrefix).Width   # case et marges
+                $th = [System.Windows.Forms.TextRenderer]::MeasureText([string]$r.Ctl.Text, $r.Ctl.Font, (New-Object System.Drawing.Size(($cw - [math]::Max(18, $mk)), 0)), $one).Height
+                $r.Ctl.AutoSize = $false; $r.Ctl.Size = New-Object System.Drawing.Size($cw, ($th + 6))
+                $r.Ctl.CheckAlign = 'TopLeft'; $r.Ctl.TextAlign = 'TopLeft'
+            } elseif (-not $r.Ctl.AutoSize) { $r.Ctl.AutoSize = $true; $r.Ctl.CheckAlign = 'MiddleLeft'; $r.Ctl.TextAlign = 'MiddleLeft' }
+            $dy = [math]::Max(38, $r.Ctl.Bottom + 5)
             $dx = 30
         } else {
             $r.Ctl.Location = New-Object System.Drawing.Point($ctlX, 7)
@@ -19765,7 +19812,6 @@ function Update-SetLayout {
             $dy = 16 + $th
             $dx = 12
         }
-        if ($r.Kind -eq 'chk') { $dy = 38 }
         $dw = [math]::Max(80, $bw - $dx - 12)
         # 12.15 rc2 (etape 7, rendu) : hauteur que le libelle demande pour son texte (GetPreferredSize, meme mise en forme
         # que son dessin) ; TextRenderer.MeasureText donnait 6 a 8 px de moins : derniere ligne coupee d une description
@@ -21721,8 +21767,8 @@ function Invoke-WriteCheckAnalysis {
     # pour cela sans point de fin d ecriture, retirees des reecritures (Get-SlipNoRewrite) ; elles restent critiques
     $noRew = @()
     if ($cOrig -and $rep.Content -and $rep.Content.SlipOnly -and $rep.Content.SlipOnly.Count -gt 0) { $noRew = @(Get-SlipNoRewrite $rep $weak); if ($noRew.Count -gt 0) { $weak = Sort-TrackKeys @(@($weak) | Where-Object { $noRew -notcontains [string]$_ }) } }
-    $lw = if ($watch.Count -gt 0) { " : $(Format-TrackList $watch)" } else { '' }
-    $lc = if ($crit.Count -gt 0) { " : $(Format-TrackList $crit)" } else { '' }
+    $lw = if ($watch.Count -gt 0) { (T ' : ') + (Format-TrackList $watch) } else { '' }
+    $lc = if ($crit.Count -gt 0) { (T ' : ') + (Format-TrackList $crit) } else { '' }
     if ($rep.Round -eq 0) {
         $rep.Measured = $expected.Count
         Append-Log ((T "Contrôle complet : {0} piste(s) mesurée(s), {1} saine(s), {2} à surveiller{3}, {4} critique(s) ou illisible(s){5}.") -f "$($expected.Count)", "$healthy", "$($watch.Count)", "$lw", "$($crit.Count)", "$lc")
@@ -25444,7 +25490,7 @@ function Complete-CompareRefDecode {
     if (-not $a) { return }
     $sel = Select-RefDecodeFormat $a.Results
     if (-not $sel.Format) { Stop-CompareAuto ((T "format de la référence non reconnu ({0}) : choisissez le format de décodage dans la liste.") -f ($a.RefWhy + (T ' ; ') + $sel.Text)); return }
-    $a.RefWhy = $a.RefWhy + ' : ' + $sel.Text
+    $a.RefWhy = $a.RefWhy + (T ' : ') + $sel.Text
     Append-Log ((T "Comparaison : format de la référence {0} ({1}).") -f $sel.Format, $a.RefWhy)
     Start-CompareWith $sel.Format
 }
@@ -28017,7 +28063,7 @@ function Get-AlignTableExport {
     if ($v.State -eq 'stale') {
         $kind = (($kind + ' ' + (T '(périmé)')).Trim())
         $why = Get-QualStaleText ([string]$v.Reason) $at
-        if ($why) { $kind += " : $why" }
+        if ($why) { $kind += (T ' : ') + $why }
     }
     $head.Add(@((T 'Résultat'), $kind))
     $head.Add(@((T 'Heure du résultat'), $at))
@@ -28156,6 +28202,20 @@ function Get-AlignRefLabel($info) {
     # du bandeau, de la liste « Tetes » et de l heure du clic ; sans elle (defensif) : ces trois-la, comme avant
     if (-not $info) { $info = @{ Drive = [string]$cmbDrive.Text; Heads = [string]$cmbAlHead.Text; At = (Get-Date) } }
     return ((T "lecteur {0}, tête {1}, {2}") -f "$($info.Drive)", "$($info.Heads)", "$(Get-Date -Date $info.At -Format 'dd/MM HH:mm')")
+}
+
+function ConvertTo-AlignRefLabel([string]$label) {
+    # 12.15 (etape 9) : etiquette de la reference relue de la configuration (Load-Config, 120), dans la langue de
+    # l interface. Elle y est enregistree en texte, dans la langue du jour ou la reference a ete fixee (Get-AlignRefLabel) ;
+    # reconnue dans l une ou l autre langue, elle est refaite avec les memes lecteur, tetes et date. Autre texte : inchange
+    $k = "lecteur {0}, tête {1}, {2}"
+    foreach ($m in @($k, [string]$script:I18n[$k])) {
+        if (-not $m) { continue }
+        $rx = '^' + [regex]::Escape($m).Replace('\{0}', '(.*)').Replace('\{1}', '([^,]*)').Replace('\{2}', '([^,]+)') + '$'
+        $h = [regex]::Match($label, $rx)
+        if ($h.Success) { return ((T $k) -f $h.Groups[1].Value, $h.Groups[2].Value, $h.Groups[3].Value) }
+    }
+    return $label
 }
 
 function Get-AlignDiskId($tracks, [string]$path, [string]$drive, $metrics = $null, $skip = $null) {
@@ -29516,7 +29576,7 @@ function Get-QualityCardModel($v) {
     }
     # Infobulle : etat d affichage, textes complets du resultat (listes de pistes), puis les deux definitions
     $tips = @()
-    if ($m.Chip) { $tips += ($m.Chip + ' : ' + $m.Line2) } elseif ($v.State -eq 'empty' -and $m.Line2) { $tips += $m.Line2 }
+    if ($m.Chip) { $tips += ($m.Chip + (T ' : ') + $m.Line2) } elseif ($v.State -eq 'empty' -and $m.Line2) { $tips += $m.Line2 }
     if ($prevTip) { $tips += $prevTip }
     if ($show -eq $true -and $fullL2) { $tips += $fullL2 }
     if ($r -and $null -ne $show) { if ($r.HealthText) { $tips += [string]$r.HealthText }; if ($r.ScoreText) { $tips += [string]$r.ScoreText }; if ($r.AsymText) { $tips += [string]$r.AsymText }; if ($r.OffsetText) { $tips += [string]$r.OffsetText } }   # 12.11 : AsymText, resume de l asymetrie (Get-AsymSummaryText, 190) ; 12.15 rc2 (C5.3) : OffsetText, decalage corrigible, a part
@@ -30132,7 +30192,7 @@ function Get-AlignAssistLogLine($res) {
         default  { ((T "Assistant d'alignement, contrôle du capteur n° {0}") -f "$([int]$res.Cycle)") }
     }
     $det = @($res.Rows | ForEach-Object { "$([int]$_.Cyl).$([int]$_.Head)>" + $(if ($_.Id -and $null -ne $_.Id.Cyl) { "$([int]$_.Id.Cyl)" } else { $dash }) }) -join ' '
-    $line = "$head : $([string]$res.Text)"
+    $line = $head + (T ' : ') + [string]$res.Text
     if ($res.Fault) { $line += " ($([string]$res.Fault.Text))" } elseif ($det) { $line += " [$det]" }
     return $line
 }
@@ -37574,7 +37634,7 @@ function Complete-LevelCalib {
         $lt = (T "niveau mesuré sur la destination : {0} ({1} passe(s))") -f "$lvlTxt", "$($cal.PassesDone)"
         if ($shapeTxt -eq (T 'approximative')) { $lt += (T ' ; ') + ((T "forme {0}") -f "$shapeTxt") }
         if ($issues.Count -gt 0) { $lt += (T ' ; ') + ($issues -join (T ' ; ')) }
-        $r.Level = @{ State = $(if ($issues.Count -gt 0 -or $cn -or ($r.CalibUsed -and $r.CalibUsed.Notes.Count -gt 0)) { 'warn' } else { 'ok' }); Text = $(if ($base) { "$base ; $lt" } else { $lt }); Report = $lt }
+        $r.Level = @{ State = $(if ($issues.Count -gt 0 -or $cn -or ($r.CalibUsed -and $r.CalibUsed.Notes.Count -gt 0)) { 'warn' } else { 'ok' }); Text = $(if ($base) { $base + (T ' ; ') + $lt } else { $lt }); Report = $lt }
     }
     $brandName = [string]$cal.Brand; $brandExplicit = $false
     if ($issues.Count -gt 0) {
@@ -40148,7 +40208,7 @@ function Complete-DiskMeasure($cal, $issues, $kinds, [string]$surfIssue) {
                 elseif ($r.CalSwap) { (T "faite sur une disquette sacrifiée ({0})") -f "$($r.Calib)" } else { '' }
         $lt = (T "courbe mesurée sur la destination (mesure complète de cette disquette, {0} passe(s))") -f "$($cal.PassesDone)"
         if ($issues.Count -gt 0) { $lt += (T ' ; ') + ($issues -join (T ' ; ')) }
-        $r.Level = @{ State = $(if ($issues.Count -gt 0 -or $surfIssue -or ($r.CalibUsed -and $r.CalibUsed.Notes.Count -gt 0)) { 'warn' } else { 'ok' }); Text = $(if ($base) { "$base ; $lt" } else { $lt }); Report = $lt }
+        $r.Level = @{ State = $(if ($issues.Count -gt 0 -or $surfIssue -or ($r.CalibUsed -and $r.CalibUsed.Notes.Count -gt 0)) { 'warn' } else { 'ok' }); Text = $(if ($base) { $base + (T ' ; ') + $lt } else { $lt }); Report = $lt }
     }
     if ($toWrite) {
         $script:AfterCalib = ''
@@ -43662,9 +43722,9 @@ function Get-ContentZoneText($z) {
     # zone des premiers cylindres, a la precompensation attendue de quelques ns, donnait des valeurs sans portee
     # (-1,04 ; 5,84)
     $k = ConvertTo-FiniteOrNull $z.K; $se = ConvertTo-FiniteOrNull $z.Se
-    if ($null -eq $k -or $null -eq $se) { return "c$($z.Cyl) : $(T 'non déterminé')" }
-    if ([double]$se -ge [double]$script:ContentZoneSeMax) { return "c$($z.Cyl) : $((T 'non déterminé (± {0})') -f (Format-ContentNum $se '0.00'))" }
-    return "c$($z.Cyl) : $(Format-ContentNum $k '0.00') ± $(Format-ContentNum $se '0.00')"
+    if ($null -eq $k -or $null -eq $se) { return "c$($z.Cyl)" + (T ' : ') + (T 'non déterminé') }
+    if ([double]$se -ge [double]$script:ContentZoneSeMax) { return "c$($z.Cyl)" + (T ' : ') + ((T 'non déterminé (± {0})') -f (Format-ContentNum $se '0.00')) }
+    return "c$($z.Cyl)" + (T ' : ') + "$(Format-ContentNum $k '0.00') ± $(Format-ContentNum $se '0.00')"
 }
 
 function Get-ContentOtherHeadText($o) {
@@ -45076,6 +45136,14 @@ function Update-RsCalib {
     if ($note) { $tt += "`n`n" + $note }
     if ($lblRsCal.Text -ne $t) { $lblRsCal.Text = $t }
     if ([string]$tip.GetToolTip($lblRsCal) -ne $tt) { $tip.SetToolTip($lblRsCal, $tt) }
+    # 12.15 (etape 9) : cadre a la hauteur du texte (54 px au moins, trois lignes), cadre 3 et bouton de lancement places
+    # sous lui ; avant : 54 px fixes, fin du texte cachee des qu un lecteur cible est choisi ou que les noms sont longs
+    if ($grpRsCal -and $grpRsDir -and $btnRsStart) {
+        $lblRsCal.Height = [math]::Max(54, [int]$lblRsCal.GetPreferredSize((New-Object System.Drawing.Size($lblRsCal.Width, 0))).Height)
+        $grpRsCal.Height = $lblRsCal.Bottom + 6
+        $grpRsDir.Top = $grpRsCal.Bottom + 4
+        $btnRsStart.Top = $grpRsDir.Bottom + 8
+    }
     # 12.10 (relecture de la RC) : courbes du bouton (Get-RsCurveSet, celles du clic) : courbe croisee ecrite pour un
     # lecteur cible avec effet ; avant : courbes du lecteur seulement, bouton grise sans elles
     $btnRsCurve.Enabled = (Get-RsCurveSet).Count -gt 0
@@ -46100,7 +46168,7 @@ function Set-RsCalibDone {
          elseif ($r.Calib) { (T "faite ({0})") -f "$($r.Calib)" } else { '' }
     if ($am.Count -gt 0) {
         $ct = (T "courbe au plafond de {0} ns de son calcul") -f "$(Get-CurveMaxNs $am[0])"
-        $d = if ($d) { "$d ; $ct" } else { $ct }
+        $d = if ($d) { $d + (T ' ; ') + $ct } else { $ct }
     }
     Set-RsStep 4 $(if ($nc.Count -gt 0 -or $am.Count -gt 0) { 'warn' } else { 'ok' }) $d
 }
@@ -46283,7 +46351,7 @@ function Write-RestoreReport([bool]$ok, [string]$verdict) {
     $marks = @{ pending = '[ ]'; run = '[>]'; ok = '[OK]'; fail = '[ECHEC]'; skip = '[-]'; warn = '[!]' }
     for ($i = 0; $i -lt $script:RsStepNames.Count; $i++) {
         $s = if ($r.Steps.ContainsKey($i)) { $r.Steps[$i] } else { @{ State = 'pending'; Detail = '' } }
-        $L.Add(("  {0,-7} {1}{2}" -f $marks[$s.State], $script:RsStepNames[$i], $(if ($s.Detail) { ' : ' + $s.Detail } else { '' })))
+        $L.Add(("  {0,-7} {1}{2}" -f $marks[$s.State], $script:RsStepNames[$i], $(if ($s.Detail) { (T ' : ') + $s.Detail } else { '' })))
     }
     if ($script:LastCheck) { $L.Add(''); $L.Add($script:LastCheck.Text) }
     $L.Add('')
@@ -46406,7 +46474,7 @@ function Finish-Restore {
         if ($nZone -gt 0 -and $r.Mode -eq 'flux') { $detail += ((T " {0} piste(s) à zones de vitesse décalée (protection contre la copie probable) : la copie reproduit ces zones, mesurées par le lecteur {1}. L'application ne peut pas vérifier que la protection fonctionnera.") -f "$nZone", "$($r.Drive)") }
         elseif ($nZone -gt 0) { $detail += ((T " {0} piste(s) à zones de vitesse décalée (protection contre la copie probable) : la copie reproduit ces zones, mesurées par le lecteur {1}. L'application ne peut pas vérifier que la protection fonctionnera : essayez la copie sur la machine d'origine.") -f "$nZone", "$($r.Drive)") }
     } else {
-        $verdict = (T 'RESTAURATION ÉCHOUÉE') + ' : ' + ($reasons -join (T ' ; '))
+        $verdict = (T 'RESTAURATION ÉCHOUÉE') + (T ' : ') + ($reasons -join (T ' ; '))
         $detail = (T 'Essayez une autre disquette de destination ; si le problème persiste, nettoyez les têtes du lecteur. Le détail est dans le rapport.')
         # Cloture de l etape 4 (A3) : echec du seul fait de pistes decalees pres de l index ((b) seule, sans point de fin
         # d ecriture) : une autre disquette n y change rien
@@ -46500,7 +46568,7 @@ function Fail-Restore([int]$step, [string]$why) {
     if ($script:FmtDetect -and $script:FmtDetect.Owner -eq 'restore') { $script:FmtDetect = $null }   # FIX2 : detection interrompue (erreur gw)
     Stop-WriteWarmup
     if ($step -ge 0) { Set-RsStep $step 'fail' $why }
-    $verdict = (T 'RESTAURATION ÉCHOUÉE') + ' : ' + $why
+    $verdict = (T 'RESTAURATION ÉCHOUÉE') + (T ' : ') + $why
     Append-Log $verdict
     $lostTxt = ''
     if (@($lost).Count -gt 0) {
@@ -47654,7 +47722,8 @@ $pnlWr3.Name = 'pnlWr3'
 $lblWr3 = New-WrLabel (T '3 · Ce qui va se passer') '12,6' $script:WrFontHead
 $lblWr3.ForeColor = $script:Theme.Accent2
 $pnlWr3.Controls.Add($lblWr3)
-# 12.12 rc11 : huit lignes au plus ; le suivi de l ecriture montre les memes (Select-WrLines, 147)
+# 12.12 rc11 : huit lignes au plus ; le suivi de l ecriture montre les memes (Select-WrLines, 147). 12.15 (etape 9) : largeur,
+# hauteur et place posees par Set-WrPlanLayout (147), refaites quand la page change de taille
 $script:WrPlanLabels = @()
 for ($i = 0; $i -lt 8; $i++) {
     $l = New-Object System.Windows.Forms.Label
@@ -47758,6 +47827,7 @@ $script:WrRunCtl = @($pnlWrRun, $btnWrStop)
 $script:WrResCtl = @($pnlWrBanner) + @($script:WrTiles) + @($pnlWrMap, $pnlWrAdvice, $btnWrPrimary, $btnWrDetail, $btnWrExport, $btnWrLib, $lblWrFoot)
 foreach ($c in @($script:WrRunCtl) + @($script:WrResCtl)) { $c.Visible = $false }
 $tabWr.Controls.AddRange(@($script:WrFormCtl) + @($script:WrChoiceCtl) + @($script:WrRunCtl) + @($script:WrResCtl))
+$tabWr.Add_SizeChanged({ if ([string]$script:WrView -eq 'form' -and $script:WrPlanShown) { Set-WrPlanLayout } })
 Set-Btn $btnWrDrives 'Usb'
 Set-Btn $script:WrOptBtn 'Setting'
 Set-Btn $btnWrGo 'Save' 'primary'

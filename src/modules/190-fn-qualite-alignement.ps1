@@ -1812,7 +1812,7 @@ function Get-AlignTableExport {
     if ($v.State -eq 'stale') {
         $kind = (($kind + ' ' + (T '(périmé)')).Trim())
         $why = Get-QualStaleText ([string]$v.Reason) $at
-        if ($why) { $kind += " : $why" }
+        if ($why) { $kind += (T ' : ') + $why }
     }
     $head.Add(@((T 'Résultat'), $kind))
     $head.Add(@((T 'Heure du résultat'), $at))
@@ -1951,6 +1951,20 @@ function Get-AlignRefLabel($info) {
     # du bandeau, de la liste « Tetes » et de l heure du clic ; sans elle (defensif) : ces trois-la, comme avant
     if (-not $info) { $info = @{ Drive = [string]$cmbDrive.Text; Heads = [string]$cmbAlHead.Text; At = (Get-Date) } }
     return ((T "lecteur {0}, tête {1}, {2}") -f "$($info.Drive)", "$($info.Heads)", "$(Get-Date -Date $info.At -Format 'dd/MM HH:mm')")
+}
+
+function ConvertTo-AlignRefLabel([string]$label) {
+    # 12.15 (etape 9) : etiquette de la reference relue de la configuration (Load-Config, 120), dans la langue de
+    # l interface. Elle y est enregistree en texte, dans la langue du jour ou la reference a ete fixee (Get-AlignRefLabel) ;
+    # reconnue dans l une ou l autre langue, elle est refaite avec les memes lecteur, tetes et date. Autre texte : inchange
+    $k = "lecteur {0}, tête {1}, {2}"
+    foreach ($m in @($k, [string]$script:I18n[$k])) {
+        if (-not $m) { continue }
+        $rx = '^' + [regex]::Escape($m).Replace('\{0}', '(.*)').Replace('\{1}', '([^,]*)').Replace('\{2}', '([^,]+)') + '$'
+        $h = [regex]::Match($label, $rx)
+        if ($h.Success) { return ((T $k) -f $h.Groups[1].Value, $h.Groups[2].Value, $h.Groups[3].Value) }
+    }
+    return $label
 }
 
 function Get-AlignDiskId($tracks, [string]$path, [string]$drive, $metrics = $null, $skip = $null) {

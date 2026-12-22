@@ -136,7 +136,8 @@ $pnlWr3.Name = 'pnlWr3'
 $lblWr3 = New-WrLabel (T '3 · Ce qui va se passer') '12,6' $script:WrFontHead
 $lblWr3.ForeColor = $script:Theme.Accent2
 $pnlWr3.Controls.Add($lblWr3)
-# 12.12 rc11 : huit lignes au plus ; le suivi de l ecriture montre les memes (Select-WrLines, 147)
+# 12.12 rc11 : huit lignes au plus ; le suivi de l ecriture montre les memes (Select-WrLines, 147). 12.15 (etape 9) : largeur,
+# hauteur et place posees par Set-WrPlanLayout (147), refaites quand la page change de taille
 $script:WrPlanLabels = @()
 for ($i = 0; $i -lt 8; $i++) {
     $l = New-Object System.Windows.Forms.Label
@@ -240,6 +241,7 @@ $script:WrRunCtl = @($pnlWrRun, $btnWrStop)
 $script:WrResCtl = @($pnlWrBanner) + @($script:WrTiles) + @($pnlWrMap, $pnlWrAdvice, $btnWrPrimary, $btnWrDetail, $btnWrExport, $btnWrLib, $lblWrFoot)
 foreach ($c in @($script:WrRunCtl) + @($script:WrResCtl)) { $c.Visible = $false }
 $tabWr.Controls.AddRange(@($script:WrFormCtl) + @($script:WrChoiceCtl) + @($script:WrRunCtl) + @($script:WrResCtl))
+$tabWr.Add_SizeChanged({ if ([string]$script:WrView -eq 'form' -and $script:WrPlanShown) { Set-WrPlanLayout } })
 Set-Btn $btnWrDrives 'Usb'
 Set-Btn $script:WrOptBtn 'Setting'
 Set-Btn $btnWrGo 'Save' 'primary'
