@@ -322,8 +322,9 @@ $eoAdvBox = @($eoAdv + @('txtWPrecomp', 'txtWPrecomp1', 'lblWPrecomp1', 'lblWRep
 # d effacement de l ecriture soignee ajoutee : 060245da3155cf99 devient 8d83ddaeb35beb99
 # 12.15 rc2 (etape 7, adapte a dessein) : meme infobulle, restauration aussi effacee en N passes (B5), sauf sur l original,
 # et nom du reglage de la rc2 : 8d83ddaeb35beb99 devient d08a2e91b2de06ed
+# 12.15 rc3 (adapte a dessein) : texte de la rc1 repris (une restauration n efface qu une fois) : 8d83ddaeb35beb99 de nouveau
 $eoS2Ref = @(
-    '01c072a1c29125c7', '02195b377e0acfb8', '05747bbd10720c85', 'd08a2e91b2de06ed', '06a1300a283e3dc2', '06dfdcfd1de104ee', '09634c241a54bb89', '0aac5a9968a07ab7',
+    '01c072a1c29125c7', '02195b377e0acfb8', '05747bbd10720c85', '8d83ddaeb35beb99', '06a1300a283e3dc2', '06dfdcfd1de104ee', '09634c241a54bb89', '0aac5a9968a07ab7',
     '0bc5254e1262d859', '0c529a33f4fc7961', '0ddba44c89049bfb', '1313cf5ef60342be', '1459bd09170b53e6', '1a10b06a97740961', '1c09ca9f19d03288', '1c818c45c7beab6a',
     '1cdf33f12e20cedd', '20155d0491d09cba', '21f74b31c1e9e140', '2477718203645d84', '2812637fc71bd142', '86dbdd9c7b1c2605', '2b86eca4042223df', '2b98bf0d7432a3df',
     '2c93cf7708371bb6', '2cbffe4478eeb7af', '2e45957441cc9a96', '2ea8fa5ff9a86f8d', '2f39350e3e3685a4', '3055aa222e7601b2', '3276c0a7137fc461', '3428463f7863bfed',

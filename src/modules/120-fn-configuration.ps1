@@ -148,6 +148,7 @@ function Update-SettingDependents([string]$k) {
         'levelBeforeWriteMode' { Update-SlowUi; Update-RsRules }      # 12.8 (S3) : liste active, texte de la case de la mesure ; 12.10 (relecture de la RC) : regles de la restauration (mesure complete)
         'drive'            { Update-RsDrive }
         'restoreFormat'    { Update-RsFmtFound; Update-RsCalib }   # 12.10 (relecture de la RC) : regles et infobulle selon le lecteur cible
+        'restoreRegular'   { Update-RsCalib }                      # 12.15 rc3 : regles, infobulle et bouton « Courbe » de la page Restauration
         'compareFormat'    { Update-CmpFmtFound }
         'libDat'           { Reset-LibDat }
     }

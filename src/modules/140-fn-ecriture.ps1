@@ -452,7 +452,10 @@ function Start-ImageWrite([switch]$NoWarmup) {
     # 12.11 (L10) : profils --precomp transmis decides par Get-WriteSpecPlan (flux ecrit tel quel, FM, GCR, profil Manuel),
     # dont la ligne « Ce qui va se passer » tire aussi le controle impose ; memes lignes de journal, dans le meme ordre
     $sp = Get-WriteSpecPlan $txtWFile.Text $cmbWFmt.Text ([bool]$slow) $ie
-    if ($sp.Flux) { Append-Log ((T "Image flux {0} écrite telle quelle (sans --format) : gw n'applique pas la précompensation à un flux, --precomp n'est pas transmis.") -f "$([System.IO.Path]::GetFileName($txtWFile.Text))") }
+    # 12.15 rc3 : flux regularise demande (Restore.Regular) : ligne ecrite apres la preparation du fichier, qui seule dit si
+    # des pistes l ont ete (plus bas)
+    $regAsk = [bool]($script:Restore -and $script:Restore.Regular)
+    if ($sp.Flux -and -not $regAsk) { Append-Log ((T "Image flux {0} écrite telle quelle (sans --format) : gw n'applique pas la précompensation à un flux, --precomp n'est pas transmis.") -f "$([System.IO.Path]::GetFileName($txtWFile.Text))") }
     $nt = @($sp.Nt)
     if ($nt.Count -gt 0) { Append-Log ((T "Profil manuel sur une image en codage {0} : --precomp {1} est transmis tel quel ; sans type=fm ou type=gcr, gw y applique la règle du MFM.") -f "$($ie.Name)", "$($nt -join ' / ')") }
     if ($sp.NonMfm) { Append-Log ((T "Image {0} en codage {1} ({2}) : écrite sans précompensation, --precomp n'est pas transmis. La précompensation de gw et la courbe du lecteur ne valent que pour le MFM.") -f "$([System.IO.Path]::GetFileName($txtWFile.Text))", "$($ie.Name)", "$($ie.Src)") }
@@ -465,7 +468,14 @@ function Start-ImageWrite([switch]$NoWarmup) {
     # Cloture de l etape 5 (B4) : flux regularise demande (Restore.Regular, Start-RestoreWrite, 300) mais non fait par
     # Invoke-FluxWritePrep (famille autre que standard, aucune piste regularisee, erreur) : Restore.Regular faux, pour
     # la ligne du facteur (Get-WriteFactorPlan, B3b) et le rapport : le fichier ecrit est brut
-    if ($script:Restore -and $script:Restore.Regular -and -not ($script:FluxWrite -and $script:FluxWrite.Regular)) { $script:Restore.Regular = $false }
+    # 12.15 rc3 : RegNo ('none'), lu par le rapport (Write-RestoreReport), et une ligne de journal
+    if ($script:Restore -and $script:Restore.Regular -and -not ($script:FluxWrite -and $script:FluxWrite.Regular)) { $script:Restore.Regular = $false; $script:Restore.RegNo = 'none'; Append-Log (T "Restauration : aucune piste régularisée : le flux est écrit tel quel, sans précompensation.") }
+    if ($regAsk -and $sp.Flux) {
+        $fxn = [System.IO.Path]::GetFileName($txtWFile.Text)
+        if (-not $script:Restore.Regular) { Append-Log ((T "Image flux {0} écrite telle quelle (sans --format) : gw n'applique pas la précompensation à un flux, --precomp n'est pas transmis.") -f "$fxn") }
+        elseif ($script:FluxWrite.Prec) { Append-Log ((T "Image flux {0} : gw n'applique pas la précompensation à un flux, --precomp n'est pas transmis ; l'application l'a mise elle-même dans les pistes régularisées.") -f "$fxn") }
+        else { Append-Log ((T "Image flux {0} : gw n'applique pas la précompensation à un flux, --precomp n'est pas transmis.") -f "$fxn") }
+    }
     if ($script:Restore -and $script:Restore.Read -and $script:Restore.Read.Splice) { Update-RestoreSpliceWarn $script:Restore }
     # 12.8.1 (spec-1281 § A.10, decisions du 25/10/2026) : facteur de precompensation de cette ecriture
     # (Get-WriteFactorPlan : k mesure sur l image, sinon k du lecteur ; 12.10 : facteur 1 pour un lecteur cible), applique aux
@@ -524,9 +534,8 @@ function Start-ImageWrite([switch]$NoWarmup) {
     # effacees)
     $perHead = ($slow -and $script:Restore -and $script:Restore.OnOriginal -and @($eraseCmds).Count -gt 0)
     # 12.15 : ecriture lente (« Soignee ») : N effacements complets et successifs, les memes commandes mises N fois dans la
-    # file (Get-WriteErasePasses, 150 : reglage eraseHfreqPasses ; 1 en ecriture rapide et sur une disquette identique a
-    # l original ; 12.15 rc2, B5 : le reglage aussi en restauration vers une autre disquette ; 1 passe : file et journal
-    # de la 12.14). ErasePass : ligne « passe k sur N » au lancement de chaque passe (Invoke-WriteQueueNext, 160) ;
+    # file (Get-WriteErasePasses, 150 : reglage eraseHfreqPasses ; 1 en ecriture rapide et en restauration ; 1 passe :
+    # file et journal de la 12.14). ErasePass : ligne « passe k sur N » au lancement de chaque passe (Invoke-WriteQueueNext, 160) ;
     # arret et echec d une passe : ceux d un effacement (file videe, 600). EraseLog, pistes de la ligne de journal et
     # memoire du lecteur cible : celles d une passe
     $np = if ($perHead) { 1 } else { [int](Get-WriteErasePasses ([bool]$slow)) }
@@ -538,8 +547,6 @@ function Start-ImageWrite([switch]$NoWarmup) {
         }
         else { Append-Log ((T "Effacement haute fréquence avant l'écriture (disquette double densité, lecteur {0}) : pistes {1}, puis écriture sans pré-effacement.") -f "$($cmbDrive.Text)", (Format-EraseTracks $eraseCmds)) }
         if ($perHead) { Append-Log (T "Écriture sur une disquette identique à l'original : chaque tête est effacée juste avant son écriture.") }
-        # 12.15 rc2 (B5) : la restauration suit le meme nombre d effacements (Get-WriteErasePasses : reglage eraseHfreqPasses ;
-        # un seul sur une disquette identique a l original) ; la ligne ci-dessus le dit (« en N passes »)
     }
     if ($slow) {
         # Ecriture lente : tete 0 sur tout le disque, puis tete 1 (gw applique --precomp par cylindre seulement).
@@ -555,6 +562,8 @@ function Start-ImageWrite([switch]$NoWarmup) {
             $script:WriteQueue.Enqueue([string[]]($cmd + @("--tracks=$(Set-TSpecHead $userTs $h)", "`"$wImg`"")))
         }
         $none = (T 'aucune')
+        # 12.15 rc3 : precompensation deja dans les pistes regularisees : « aucune » ne vaut que pour gw
+        if ($regAsk -and $script:Restore.Regular -and $script:FluxWrite.Prec) { $none = (T 'aucune transmise à gw (déjà mise dans les pistes régularisées)') }
         Append-Log ((T "Écriture lente : {0} commande(s) gw write, tête 0 puis tête 1 ; precomp tête 0 : {1} ; tête 1 : {2}") -f "$($heads.Count)", "$(if ($headPc[0]) { $headPc[0] } else { $none })", "$(if ($headPc[1]) { $headPc[1] } else { $none })")
     }
     # Prechauffage de l ecriture lente (Start-WriteWarmup) : un cylindre sur 10 des pistes ecrites, tetes ecrites
@@ -1170,7 +1179,8 @@ function Invoke-FluxWritePrep([string]$img, [string]$fmt, $opts, [string]$userTs
     # (Test-FluxWriteOpts). Point de fin d ecriture de chaque piste pris sur l original (Get-FluxSplicePlan, 190), fichier
     # derive ecrit par New-FluxWriteImage (192). $script:FluxWrite = @{ Src ; Path ; Splice (bloc WRSP ecrit) ; Points
     # (pistes ecrites avec un point) ; Zeroed (point retire par la garde du flux regularise : fin a l index) ; Regular ;
-    # Reg ; NoFollow (pistes ou gw n a pas suivi le point, Test-FluxWriteGwSplice, 170) }. Rend le chemin que gw ecrit, et
+    # Reg ; Raw (flux regularise : pistes recopiees telles quelles) ; Prec (precompensation d une courbe du lecteur mise dans
+    # les pistes regularisees) ; NoFollow (pistes ou gw n a pas suivi le point, Test-FluxWriteGwSplice, 170) }. Rend le chemin que gw ecrit, et
     # que les reecritures du controle reprennent (Rep.WriteImage) : le fichier derive, sinon l original (chemin de la rc1,
     # aucun fichier) : autre image, reglages decoches, options exclues, bloc d extension deja present (image ecrite telle
     # quelle, une ligne), aucun point et aucune piste regularisee, erreur (une ligne : l original est ecrit)
@@ -1213,9 +1223,10 @@ function Invoke-FluxWritePrep([string]$img, [string]$fmt, $opts, [string]$userTs
             return $img
         }
         $pts = Sort-TrackKeys @($b.Points); $zer = Sort-TrackKeys @($b.Zeroed)
-        $script:FluxWrite = @{ Src = $img; Path = [string]$b.Path; Splice = ($pts.Count -gt 0); Points = @($pts); Zeroed = @($zer); Regular = ($reg -and @($b.Reg).Count -gt 0); Reg = @($b.Reg); NoFollow = @() }
+        $script:FluxWrite = @{ Src = $img; Path = [string]$b.Path; Splice = ($pts.Count -gt 0); Points = @($pts); Zeroed = @($zer); Regular = ($reg -and @($b.Reg).Count -gt 0); Reg = @($b.Reg); NoFollow = @(); Raw = @(); Prec = $false }
         if ($reg) {
             $raw = Sort-TrackKeys @(@($b.Kept) + @($b.Guard.Keys) | Select-Object -Unique)
+            $script:FluxWrite.Raw = @($raw); $script:FluxWrite.Prec = ($prec.Count -gt 0)
             Append-Log ((T "Restauration : flux préparé pour l'écriture : {0} piste(s) régularisée(s) (intervalles ramenés à leur longueur exacte, contenu et vitesse des zones gardés), {1} piste(s) recopiée(s) telles quelles (protection, zone instable ou raccord : {2}).") -f "$(@($b.Reg).Count)", "$($raw.Count)", "$(if ($raw.Count) { Format-TrackList $raw } else { T 'aucune' })")
             $gk = Sort-TrackKeys @($b.Guard.Keys)
             if ($gk.Count -gt 0) { Append-Log ((T "Restauration : {0} piste(s) recopiée(s) telles quelles par une garde de la régularisation (suite des classes ou durée du tour changée, intervalle trop long, cellule hors double densité) : {1}.") -f "$($gk.Count)", "$(Format-TrackList $gk)") }
@@ -1841,7 +1852,9 @@ function Get-TargetWriteInfo([string]$img, [string]$fmt, [bool]$slow) {
     if ($cmbWProfile.SelectedIndex -eq 3) { $r.Why = (T 'profil Manuel, champ --precomp transmis tel quel'); return $r }
     if (-not $chkWPrecomp.Checked) { $r.Why = (T 'précompensation désactivée'); return $r }
     if (-not $img -or -not (Test-Path -LiteralPath $img)) { return $r }
-    if (Test-RawFluxWrite $img $fmt) { $r.Why = (T 'image flux écrite telle quelle, sans précompensation'); return $r }
+    # 12.15 rc3 : copie de flux regularisee par l application (Restore.Regular) : elle peut recevoir la courbe du lecteur qui
+    # ecrit, jamais la courbe croisee
+    if (Test-RawFluxWrite $img $fmt) { $r.Why = $(if ($script:Restore -and $script:Restore.Regular) { (T "une copie de flux n'utilise pas la courbe croisée") } else { (T 'image flux écrite telle quelle, sans précompensation') }); return $r }
     $ie = Get-ImageEncoding $img $fmt
     if ($ie.NonMfm) { $r.Why = (T 'image en codage {0}, écrite sans précompensation') -f "$($ie.Name)"; return $r }
     $r.Applies = $true

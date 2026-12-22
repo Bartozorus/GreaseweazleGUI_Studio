@@ -179,7 +179,7 @@ function Get-WrModeMinutes([string]$mode) {
     # 12.15 rc2 (D6) : la « Soignee » compte aussi une passe de reecriture sur WrRewriteShare des pistes (effacement en
     # double densite, ecriture, relecture de 3 tours) et, quand elle precede l ecriture (Test-WrModeMeasure), la mesure sur
     # l image (Get-ContentMeasureMinutes, 276 : 40 cylindres, 80 pistes, 3 passes, sans prechauffage : celui de
-    # l ecriture la precede et l ecriture qui suit le saute) ; effacement en N passes en restauration aussi (B5)
+    # l ecriture la precede et l ecriture qui suit le saute)
     $img = [string]$txtWFile.Text; $fmt = [string]$cmbWFmt.Text
     if (@('fast', 'slow') -notcontains $mode -or -not $img) { return $null }
     $n = 160

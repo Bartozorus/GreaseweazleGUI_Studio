@@ -392,7 +392,7 @@ $tip.Dispose(); $pg.Dispose()
 '--- TR12 / TR13 : ponctuation anglaise (etape 9)'
 # Intitules alignes, liste fermee : comparaison (« : » en 11e position), rapport de la restauration et lignes de demarrage
 # (en 13e). Un intitule nouveau s ajoute ici ; un texte ordinaire dont le titre a la meme longueur est vu
-$rxCol = New-Object regex('^(?:(?=.{10}: )(?:Reference|Format|Size|SHA1 disk|SHA1 ref|Disk|Detection) +: |(?=.{12}: )(?:Folder|gw\.exe|Config|Incomplete|Detection|Drive|Unstable|Preserved|Date|Disk|Mode|Original|Read-back|Rules|Verdict|Report|Level|Head end|Zones|Write end|Extraction|Index) +: )'); $rxSp = New-Object regex('[\s\u00A0\u202F][:;!?]')
+$rxCol = New-Object regex('^(?:(?=.{10}: )(?:Reference|Format|Size|SHA1 disk|SHA1 ref|Disk|Detection) +: |(?=.{12}: )(?:Folder|gw\.exe|Config|Incomplete|Detection|Drive|Unstable|Preserved|Date|Disk|Mode|Original|Read-back|Rules|Verdict|Report|Level|Head end|Zones|Write end|Extraction|Index|Flux) +: )'); $rxSp = New-Object regex('[\s\u00A0\u202F][:;!?]')
 function Get-TrSpaced([string]$v) { return @(@($v -split '\r?\n') | Where-Object { $rxSp.IsMatch($rxCol.Replace($_, '')) }) }
 $b12 = @(); $n12 = 0
 foreach ($k in $script:I18n.Keys) { $n12++; if (@(Get-TrSpaced ([string]$script:I18n[$k])).Count -gt 0) { $b12 += [string]$script:I18n[$k] } }

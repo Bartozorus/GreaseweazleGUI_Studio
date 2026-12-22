@@ -25,7 +25,7 @@ $Wt = Get-TestRoot $Wt
 #      present, SCP sans point ; fichier derive avec un plan : chemin rendu, FluxWrite, journal, rien a cote de l image de
 #      l onglet ; restauration regularisee : fichier a cote de l original, pistes gardees, ligne sans courbe.
 #  F14 B3b : ligne du facteur non applique effacee quand le flux est regularise.
-#  F15 B5 : Get-WriteErasePasses (soignee, rapide, restauration, original).
+#  F15 Get-WriteErasePasses (soignee, rapide, restauration, original) ; 12.15 rc3 : restauration, 1 (attendu change).
 #  F16 D6 : Format-CalDuration ; duree du rapport avant les lignes « Fin d ecriture » ; mesure sur l image comptee.
 #  F17 Read-GwOutput : ligne « Writing Track » lue (Write all, Terminate at index, autre).
 #  F18 Test-FluxWriteGwSplice : pistes ou gw n a pas suivi le point.
@@ -467,7 +467,7 @@ $script:Restore = @{ Mode = 'flux'; OnOriginal = $false; Orig = $f13r; Read = @{
 $script:Settings['restoreRegular'] = $true; $script:DriveCurves = @{}
 $c13r = Invoke-Fe13 $f13r '' @('write') ''
 $want13r = Join-Path $img 'orig13 - écriture.scp'
-if ([string]$c13r.R -cne $want13r -or -not (Test-Path -LiteralPath $want13r) -or -not $c13r.FW.Regular -or $c13r.FW.Splice -or (@($c13r.FW.Reg | Sort-Object) -join ',') -cne '0.0,0.1') { $e13 += "restauration : $($c13r.R) ; regularisees $(@($c13r.FW.Reg) -join ',')" }
+if ([string]$c13r.R -cne $want13r -or -not (Test-Path -LiteralPath $want13r) -or -not $c13r.FW.Regular -or $c13r.FW.Splice -or (@($c13r.FW.Reg | Sort-Object) -join ',') -cne '0.0,0.1' -or (@($c13r.FW.Raw) -join ',') -cne '1.0,1.1' -or $c13r.FW.Prec) { $e13 += "restauration : $($c13r.R) ; regularisees $(@($c13r.FW.Reg) -join ',')" }
 if (@($c13r.Log | Where-Object { $_ -ceq 'Restauration : aucune courbe de précompensation du lecteur A : flux régularisé écrit sans précompensation.' }).Count -ne 1 -or @($c13r.Log | Where-Object { $_ -like 'Restauration : flux préparé pour l''écriture : 2 piste(s) régularisée(s)*, 2 piste(s) recopiée(s) telles quelles (protection, zone instable ou raccord : 1.0, 1.1).' }).Count -ne 1 -or @($c13r.Log | Where-Object { $_ -like "Écriture du flux : fichier écrit : *orig13 - écriture.scp. L'original n'est pas modifié." }).Count -ne 1) { $e13 += "journal de la restauration : $(Get-List $c13r.Log)" }
 # Original reconnu : aucune regularisation, aucun fichier (aucun point)
 $script:Restore.OnOriginal = $true; Remove-Item -LiteralPath $want13r -Force
@@ -490,7 +490,7 @@ $g15 = @("$(Get-WriteErasePasses $true)", "$(Get-WriteErasePasses $false)")
 $script:Restore = @{ OnOriginal = $false }; $g15 += "$(Get-WriteErasePasses $true)"; $g15 += "$(Get-WriteErasePasses $false)"
 $script:Restore = @{ OnOriginal = $true }; $g15 += "$(Get-WriteErasePasses $true)"
 $script:Restore = $null; $script:Settings['eraseHfreqPasses'] = 8; $g15 += "$(Get-WriteErasePasses $true)"
-Chk 'F15' (($g15 -join '/') -ceq '16/1/16/1/1/8') "passes d effacement (soignee, rapide, restauration soignee, restauration rapide, restauration sur l original, defaut) : $($g15 -join '/') (attendu 16/1/16/1/1/8)"
+Chk 'F15' (($g15 -join '/') -ceq '16/1/1/1/1/8') "passes d effacement (soignee, rapide, restauration soignee, restauration rapide, restauration sur l original, defaut) : $($g15 -join '/') (attendu 16/1/1/1/1/8)"
 
 # =====================================================================================================================
 '--- F16 : durees (D6)'
@@ -499,7 +499,7 @@ foreach ($c in @(@(954, '15 min 54 s'), @(59.4, '59 s'), @(779.6, '13 min 00 s')
 $wr = [string]$fnAst['Write-RestoreReport'].Extent.Text
 $iD = $wr.IndexOf('(T "Date        : {0}, durée {1}") -f (Get-Date -Format ''dd/MM/yyyy HH:mm''), (Format-CalDuration'); $iF = $wr.IndexOf("Fin d'écriture")
 if ($iD -lt 0 -or $iF -lt 0 -or $iD -gt $iF -or $wr.Contains('durée {1} min"')) { $e16 += "rapport : $iD / $iF" }
-if (-not $script:I18n.ContainsKey('Date        : {0}, durée {1}')) { $e16 += 'cle anglaise de la date' }
+if (-not $script:I18n.ContainsKey('Date        : {0}, durée {1}') -or -not $script:I18n.ContainsKey("Date        : {0}, durée {1} (dont {2} d'attente du changement de disquette)")) { $e16 += 'cle anglaise de la date' }
 # Mesure sur l image comptee dans la duree de la soignee (Test-WrModeMeasure) : bouchons de la decision
 $txtWFile = New-Object System.Windows.Forms.TextBox; $txtWFile.Text = $f13a
 $cmbWFmt = New-Object System.Windows.Forms.ComboBox; $chkWWarm = $null; $numWWarmMin = $null
@@ -581,7 +581,7 @@ $e19 = @()
 if ($n1.Count -ne 0 -or (@($n2) -join ',') -cne '10.0' -or (@($n3) -join ',') -cne '10.0' -or $cnt -cne '10.0=1' -or $n4.Count -ne 0) { $e19 += "appels : '$(@($n1) -join ',')' '$(@($n2) -join ',')' '$(@($n3) -join ',')' compteur $cnt ; erreur : '$(@($n4) -join ',')'" }
 # Cloture de l etape 5 (attendu change : 2 lignes -> 3) : les autres pistes differentes (11.0, 12.0), reecrites a la passe
 # suivante, sont citees dans une ligne a part
-if ($lines.Count -ne 3 -or $lines[0].Contains('seront réécrites') -or -not $lines[1].StartsWith("Contrôle de la copie : 1 piste(s) seulement décalée(s) près de l'index, écrite(s) sans point de fin d'écriture et déjà réécrite(s) une fois pour cela : 10.0.") -or
+if ($lines.Count -ne 3 -or $lines[0].Contains('seront réécrites') -or $lines[1] -cne "Contrôle de la copie : 1 piste(s) seulement décalée(s) près de l'index, écrite(s) sans point de fin d'écriture et déjà réécrite(s) une fois pour cela : 10.0. L'écriture y finit à l'index, au milieu des données : une nouvelle réécriture risque de les décaler encore. Elles ne sont plus réécrites pour ce décalage." -or   # 12.15 rc3 : ligne entiere
     $lines[2] -cne "Contrôle de la copie : 2 autre(s) piste(s) au contenu différent de l'original seront réécrites : 11.0, 12.0.") { $e19 += "lignes : $(Get-List $lines)" }
 if ($lines0.Count -ne 1 -or -not $lines0[0].Contains('seront réécrites')) { $e19 += "sans piste arretee : $(Get-List $lines0)" }
 Chk 'F19' ($e19.Count -eq 0) "decalee seule, sans point : reecrite une fois (compteur $cnt) puis plus ; decalee et faible par ailleurs, decalee avec un point, piste en erreur : reecritures gardees ; journal : plus de « seront réécrites » et une ligne qui la cite ; ecarts : $(Get-List $e19)"
@@ -652,7 +652,7 @@ $want23 = Join-Path $img 'orig13 - écriture.scp'
 if (Test-Path -LiteralPath $want23) { Remove-Item -LiteralPath $want23 -Force }
 $script:Restore = @{ Mode = 'flux'; Regular = $true; OnOriginal = $false; Orig = $f13r; Read = @{ ZoneKeys = @{ '0.0' = $true; '0.1' = $true; '1.0' = $true }; CritKeys = @{ '1.1' = $true } } }
 $c23a = Invoke-Fe13 $f13r '' @('write') ''; Invoke-FeRegReset
-$g23a = [bool]$script:Restore.Regular; $l23a = (Invoke-FeB3b @{ Line = $ln } $f13r '').Line
+$g23a = [bool]$script:Restore.Regular; $n23a = [string]$script:Restore.RegNo; $l23a = (Invoke-FeB3b @{ Line = $ln } $f13r '').Line
 if (Test-Path -LiteralPath $want23) { Remove-Item -LiteralPath $want23 -Force }
 $script:Restore = @{ Mode = 'flux'; Regular = $true; OnOriginal = $false; Orig = $f13r; Read = @{ ZoneKeys = @{ '1.0' = $true }; CritKeys = @{ '1.1' = $true } } }
 $c23b = Invoke-Fe13 $f13r '' @('write') ''; Invoke-FeRegReset
@@ -661,7 +661,7 @@ if (Test-Path -LiteralPath $want23) { Remove-Item -LiteralPath $want23 -Force }
 $script:Restore = $null; $script:FluxWrite = $null; $n23 = $true; try { Invoke-FeRegReset } catch { $n23 = $false }
 $script:Settings['restoreRegular'] = $false
 Set-Item -Path function:Get-FluxSplicePlan -Value $realPlan23
-if ($g23a -or $l23a -cne $ln -or ($c23a.FW -and $c23a.FW.Regular)) { $e23 += "rien de regularise : Regular $g23a, ligne « $l23a »" }
+if ($g23a -or $n23a -cne 'none' -or $l23a -cne $ln -or ($c23a.FW -and $c23a.FW.Regular)) { $e23 += "rien de regularise : Regular $g23a, ligne « $l23a »" }
 if (-not $g23b -or $l23b -cne '' -or -not ($c23b.FW -and $c23b.FW.Regular)) { $e23 += "regularise : Regular $g23b, ligne « $l23b »" }
 if (-not $n23) { $e23 += 'hors restauration : erreur' }
 Chk 'F23' ($e23.Count -eq 0) "toutes les pistes gardees brutes : Restore.Regular $g23a, ligne du facteur gardee ($($l23a -ceq $ln)) ; pistes regularisees : $g23b, ligne effacee ($($l23b -ceq '')) ; hors restauration sans erreur ($n23) ; ecarts : $(Get-List $e23)"

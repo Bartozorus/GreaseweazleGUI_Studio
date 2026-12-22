@@ -12,7 +12,8 @@ $Wt = Get-TestRoot $Wt
 #      journal : la ligne de l effacement dit « en 8 passes », le reste inchange ; vidage de la file par la vraie
 #      Invoke-WriteQueueNext : 8 lignes « passe k sur 8 », dans l ordre, chacune juste avant la premiere commande de sa
 #      passe ; trois commandes par passe (bloc synthetique) : une ligne par passe, pas par commande ; texte de l etape.
-#  E3r 12.15 rc2 (B5) : restauration lente sur une autre disquette : N passes du reglage ; sur l original : une.
+#  E3r 12.15 rc3 : restauration lente sur une autre disquette : une seule passe, quel que soit le reglage (la rc2 suivait le
+#      reglage) ; sur l original : une.
 #  E3  inchanges avec le reglage a 8 : ecriture rapide, restauration (sur l original, et rapide), ecriture lente sans
 #      effacement et haute densite (pre-effacement) : file et journal ceux de N = 1, aucune passe comptee.
 #  E4  configuration : cle absente, 0, 17, 40, 2,6, « abc », booleen, tableau, -3 ; export puis relecture.
@@ -351,9 +352,8 @@ Chk 'E2b' ($b.Count -eq 0) "vraie Invoke-WriteQueueNext : 8 lignes « passe k su
 # =====================================================================================================================
 '--- E3 : cas inchanges avec le reglage a 8'
 $e3 = @()
-# 12.15 rc2 (B5) : la restauration sur une autre disquette, en ecriture lente, suit le reglage (cas E3r) ; sur l original
-# et en rapide, une passe : file et journal du reglage a 1
-foreach ($id in @('rapide', 'rapide-c', 'restau-orig', 'restau-rapide', 'lente-sans', 'lente-hd')) {
+# 12.15 rc3 : restauration, sur l original ou sur une autre disquette : file et journal du reglage a 1, comme en rc1
+foreach ($id in @('rapide', 'rapide-c', 'restau-orig', 'restau-autre', 'restau-rapide', 'lente-sans', 'lente-hd')) {
     $r1 = Invoke-EpWrite $id 1
     $r8 = Invoke-EpWrite $id 8
     if ($r1.Err -or $r8.Err) { $e3 += "$id : erreur $($r1.Err)$($r8.Err)"; continue }
@@ -364,20 +364,22 @@ foreach ($id in @('rapide', 'rapide-c', 'restau-orig', 'restau-rapide', 'lente-s
     if ($id -like 'rapide*' -and $ne -lt 1) { $e3 += "$id : l ecriture rapide n efface plus" }
     if ($id -like 'lente-*' -and $ne -ne 0) { $e3 += "$id : effacement haute frequence inattendu" }
 }
-Chk 'E3' ($e3.Count -eq 0) "reglage a 8 : ecriture rapide (une passe, comme avant), restauration (sur l original : tete par tete ; autre disquette en rapide ; en lente : cas E3r), lente sans effacement, haute densite (pre-effacement) : file, chaine et journal ceux du reglage a 1 ; ecarts : $(Get-List $e3)"
+Chk 'E3' ($e3.Count -eq 0) "reglage a 8 : ecriture rapide (une passe, comme avant), restauration (sur l original : tete par tete ; autre disquette, en lente et en rapide), lente sans effacement, haute densite (pre-effacement) : file, chaine et journal ceux du reglage a 1 ; ecarts : $(Get-List $e3)"
 
-# 12.15 rc2 (B5) : restauration lente sur une autre disquette : N effacements du reglage, ligne de journal
+# 12.15 rc3 (attendu inverse de celui de la rc2) : restauration lente sur une autre disquette : un seul effacement avec le
+# reglage a 8, ligne de journal sans « passes », alors que la meme ecriture lente hors restauration en fait 8
 $e3r = @()
 $rr1 = Invoke-EpWrite 'restau-autre' 1; $rr8 = Invoke-EpWrite 'restau-autre' 8; $ro8 = Invoke-EpWrite 'restau-orig' 8
+$rl8 = Invoke-EpWrite 'lente' 8; $el8 = @($rl8.Q | Where-Object { $_.StartsWith('erase ') })
 $er1 = @($rr1.Q | Where-Object { $_.StartsWith('erase ') }); $er8 = @($rr8.Q | Where-Object { $_.StartsWith('erase ') })
 if ($rr1.Err -or $rr8.Err -or $ro8.Err) { $e3r += "erreur $($rr1.Err)$($rr8.Err)$($ro8.Err)" }
-if ($er1.Count -lt 1 -or $er8.Count -ne 8 * $er1.Count) { $e3r += "effacements : $($er1.Count) puis $($er8.Count)" }
-if (-not (Test-EpSame @($rr8.Q | Where-Object { -not $_.StartsWith('erase ') }) @($rr1.Q | Where-Object { -not $_.StartsWith('erase ') }))) { $e3r += 'ecritures differentes' }
-if (-not $rr8.EP -or $rr8.EP.N -ne 8) { $e3r += 'ErasePass absent' }
+if ($er1.Count -lt 1 -or $er8.Count -ne $er1.Count -or $el8.Count -ne 8 * $er1.Count) { $e3r += "effacements : $($er1.Count) puis $($er8.Count), hors restauration $($el8.Count)" }
+if (-not (Test-EpSame $rr8.Q $rr1.Q)) { $e3r += 'files differentes' }
+if ($null -ne $rr8.EP) { $e3r += 'passes comptees' }
 $lr1 = @($rr1.Log | Where-Object { $_ -like 'Effacement haute fréquence avant l''écriture*' }); $lr8 = @($rr8.Log | Where-Object { $_ -like 'Effacement haute fréquence avant l''écriture*' })
 $lo8 = @($ro8.Log | Where-Object { $_ -like 'Effacement haute fréquence avant l''écriture*' })
-if ($lr1.Count -ne 1 -or $lr1[0].Contains(' passes') -or $lr8.Count -ne 1 -or -not $lr8[0].Contains(', en 8 passes, ') -or $lo8.Count -ne 1 -or $lo8[0].Contains(' passes')) { $e3r += "journal : $(Get-List (@($lr1) + @($lr8) + @($lo8)))" }
-Chk 'E3r' ($e3r.Count -eq 0) "restauration lente sur une autre disquette, reglage a 8 : 8 blocs d effacement ($($er8.Count) commandes contre $($er1.Count) avec 1), memes ecritures, ligne de l effacement « en 8 passes » ; sur l original : une passe ; ecarts : $(Get-List $e3r)"
+if ($lr1.Count -ne 1 -or $lr1[0].Contains(' passes') -or $lr8.Count -ne 1 -or $lr8[0].Contains(' passes') -or $lo8.Count -ne 1 -or $lo8[0].Contains(' passes')) { $e3r += "journal : $(Get-List (@($lr1) + @($lr8) + @($lo8)))" }
+Chk 'E3r' ($e3r.Count -eq 0) "restauration lente sur une autre disquette, reglage a 8 : un seul bloc d effacement ($($er8.Count) commande(s), comme avec 1 ; $($el8.Count) hors restauration), memes commandes, ligne de l effacement sans « passes » ; sur l original : une passe ; ecarts : $(Get-List $e3r)"
 
 # =====================================================================================================================
 '--- E4 : configuration'
@@ -403,9 +405,9 @@ $g4 = "$(Get-WriteErasePasses $true)/$(Get-WriteErasePasses $false)"
 $script:Restore = @{ OnOriginal = $false }; $g4 += "/$(Get-WriteErasePasses $true)"; $script:Restore = $null
 $script:Restore = @{ OnOriginal = $true }; $g4 += "/$(Get-WriteErasePasses $true)"
 $script:Restore = @{ OnOriginal = $false }; $g4 += "/$(Get-WriteErasePasses $false)"; $script:Restore = $null
-if ($g4 -cne '6/1/6/1/1') { $e4 += "Get-WriteErasePasses lente/rapide/restauration lente/restauration sur l original/restauration rapide : $g4" }
+if ($g4 -cne '6/1/1/1/1') { $e4 += "Get-WriteErasePasses lente/rapide/restauration lente/restauration sur l original/restauration rapide : $g4" }
 Set-Setting 'eraseHfreqPasses' 8
-Chk 'E4' ($e4.Count -eq 0) "valeur bornee de 1 a 16, arrondie, illisible ou absente : 8 ; cle write.eraseHfreqPasses exportee puis relue, cle absente : 8, 99 : 16 ; lente et restauration lente : reglage ; rapide et restauration sur l original : 1 ; ecarts : $(Get-List $e4)"
+Chk 'E4' ($e4.Count -eq 0) "valeur bornee de 1 a 16, arrondie, illisible ou absente : 8 ; cle write.eraseHfreqPasses exportee puis relue, cle absente : 8, 99 : 16 ; lente : reglage ; rapide et restauration (autre disquette, original) : 1 ; ecarts : $(Get-List $e4)"
 
 # =====================================================================================================================
 '--- E5, E6 : arret et echec entre deux passes'
@@ -473,13 +475,13 @@ foreach ($lang in 'fr', 'en') {
     $script:Lang = $lang
     $one = T 'effacement haute fréquence des pistes'
     $many = (T 'effacement haute fréquence des pistes, {0} passes') -f '8'
-    # 12.15 rc2 (B5) : restauration sur une autre disquette : les passes du reglage ; sur l original : une seule
-    $got = [ordered]@{ 'lente 8' = @((Get-EpEraseSeg 'lente' 8), $many); 'lente 1' = @((Get-EpEraseSeg 'lente' 1), $one); 'rapide 8' = @((Get-EpEraseSeg 'rapide' 8), $one); 'restauration 8' = @((Get-EpEraseSeg 'restau-autre' 8), $many); 'restauration original 8' = @((Get-EpEraseSeg 'restau-orig' 8), $one) }
+    # 12.15 rc3 : restauration, sur l original ou une autre disquette : une seule
+    $got = [ordered]@{ 'lente 8' = @((Get-EpEraseSeg 'lente' 8), $many); 'lente 1' = @((Get-EpEraseSeg 'lente' 1), $one); 'rapide 8' = @((Get-EpEraseSeg 'rapide' 8), $one); 'restauration 8' = @((Get-EpEraseSeg 'restau-autre' 8), $one); 'restauration original 8' = @((Get-EpEraseSeg 'restau-orig' 8), $one) }
     foreach ($k in @($got.Keys)) { if ($got[$k][0] -cne $got[$k][1]) { $e8 += "$lang $k : « $($got[$k][0]) »" } }
 }
 $script:Lang = 'fr'
 $en8 = $script:I18n['effacement haute fréquence des pistes, {0} passes']
-Chk 'E8' ($e8.Count -eq 0 -and $en8 -ceq 'high-frequency erase of the tracks, {0} passes') "segment de l effacement : « effacement haute fréquence des pistes, 8 passes » en lente (anglais « $($en8 -f 8) »), texte de la 12.14 avec 1 passe, en rapide et en restauration sur l original ; restauration sur une autre disquette : 8 passes ; ecarts : $(Get-List $e8)"
+Chk 'E8' ($e8.Count -eq 0 -and $en8 -ceq 'high-frequency erase of the tracks, {0} passes') "segment de l effacement : « effacement haute fréquence des pistes, 8 passes » en lente (anglais « $($en8 -f 8) »), texte de la 12.14 avec 1 passe, en rapide et en restauration (original, autre disquette) ; ecarts : $(Get-List $e8)"
 
 # =====================================================================================================================
 '--- I, D : textes, CHANGELOG, README des tests'
@@ -499,15 +501,14 @@ $sec = ''; $mm = [regex]::Match($ch, '(?s)## \[12\.15\].*?(?=\n## \[)'); if ($mm
 $trd = [System.IO.File]::ReadAllText((Join-Path $Wt 'tests\README.md'), [System.Text.Encoding]::UTF8)
 $d1 = [ordered]@{
     'section 12.15 en tete' = ($mm.Success -and $ch.IndexOf('## [12.15]') -lt $ch.IndexOf('## [12.14]'))
-    # 12.15 rc2 (etape 6) : libelle du reglage etendu a la restauration ; deroule essaye dans Studio sur la rc1, effet
-    # des passes en restauration non mesure
-    'reglage nomme' = $sec.Contains("« Passes d'effacement avant une écriture soignée ou une restauration »")
-    'essai materiel mince' = ($sec.Contains('une seule disquette') -and $sec.Contains("l'effet de ces passes n'a pas été mesuré"))
+    # 12.15 rc3 : libelle de la rc1 ; restauration : un seul effacement, gain mesure insuffisant dit (jamais « aucun effet »)
+    'reglage nomme' = ($sec.Contains("« Passes d'effacement avant une écriture soignée »") -and -not $sec.Contains('soignée ou une restauration'))
+    'essai materiel mince' = ($sec.Contains('une seule disquette') -and $sec.Contains('pas de gain suffisant mesuré sur une copie de flux') -and -not $sec.Contains('aucun effet mesuré'))
     'duree' = $sec.Contains('5 minutes')
     'pas de --revs' = (-not $sec.Contains('--revs'))
     'README des tests' = $trd.Contains('| `logic-effacement-passes` |')
 }
-Chk 'D1' (@($d1.Keys | Where-Object { -not $d1[$_] }).Count -eq 0) "CHANGELOG 12.15 (en tete, reglage nomme, essai materiel d une seule disquette, effet en restauration non mesure, duree, aucun detail interne) ; README des tests ; ecarts : $(Get-List @($d1.Keys | Where-Object { -not $d1[$_] }))"
+Chk 'D1' (@($d1.Keys | Where-Object { -not $d1[$_] }).Count -eq 0) "CHANGELOG 12.15 (en tete, reglage nomme, essai materiel d une seule disquette, restauration a un seul effacement, duree, aucun detail interne) ; README des tests ; ecarts : $(Get-List @($d1.Keys | Where-Object { -not $d1[$_] }))"
 
 $nk = ''; if ($script:Fail) { $nk = ' ; non conformes : ' + (@($script:FailIds) -join ', ') }
 "=== bilan logic-effacement-passes : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

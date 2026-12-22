@@ -523,6 +523,27 @@ function Get-ScpJoinRef($fl, $edges) {
     return ,$out
 }
 
+function Get-ScpJoinFreeShift($an, $ranges) {
+    # 12.15 rc3 (A4) : decalage du raccord recopie quand celui du contenu n a pas pu etre mesure ($jref.Free,
+    # Get-ScpJoinTol). $an : intervalles 'x' de la zone de l index du tour (Get-ScpZoneAnoms) ; $ranges : plages du raccord
+    # de l original. Essais : debut de chaque intervalle pose sur le debut de chaque plage, ScpIdxJoinFreeNs de decalage au
+    # plus ; retenu : celui qui met le plus d intervalles dans une plage (a ScpIdxJoinTolAlignNs pres), le plus petit a
+    # egalite. $null : aucun intervalle assez pres
+    $mx = [double]$script:ScpIdxJoinFreeNs; $tol = [double]$script:ScpIdxJoinTolAlignNs
+    $sp = @(foreach ($x in $an) { , (Get-ScpAnomSpan $x) })
+    $best = $null; $bn = 0
+    foreach ($s in $sp) {
+        foreach ($g in @($ranges)) {
+            $d = [double]$s[0] - [double]$g[0]
+            if ([math]::Abs($d) -gt $mx) { continue }
+            $n = 0
+            foreach ($t in $sp) { foreach ($h in @($ranges)) { if ([double]$t[0] - $d -ge [double]$h[0] - $tol -and [double]$t[1] - $d -le [double]$h[1] + $tol) { $n++; break } } }
+            if ($n -gt $bn -or ($n -eq $bn -and $n -gt 0 -and [math]::Abs($d) -lt [math]::Abs($best))) { $bn = $n; $best = $d }
+        }
+    }
+    return $best
+}
+
 function Get-ScpJoinTol($f, $e, [int]$first, $jref) {
     # 12.15 rc2 (A4) : tour relu d une COPIE de restauration de flux. $jref : @{ Ranges (Get-ScpJoinRef) ; ShiftNs
     # (decalage du contenu de la copie sur l original, en ns : position sur la copie = position sur l original +
@@ -530,9 +551,13 @@ function Get-ScpJoinTol($f, $e, [int]$first, $jref) {
     # dans une plage a ScpIdxJoinTolAlignNs pres. Gardes : ScpIdxClusterMax hors classe au plus, un trou au plus, d au plus
     # ScpIdxJoinMaxNs ; sinon rien n est tolere dans ce tour (Ok faux). Sans ShiftNs : $null (aucune tolerance). Rend $null
     # sans intervalle a la position du raccord, sinon @{ Ok ; Idx (indices des hors classe toleres) ; Ooc ; Dr }
-    if ($null -eq $jref -or $null -eq $jref.ShiftNs -or $null -eq $jref.Ranges) { return $null }
-    $tol = [double]$script:ScpIdxJoinTolAlignNs; $dz = [double]$jref.ShiftNs
+    # 12.15 rc3 (A4) : $jref.Free sans ShiftNs (contenu deja prouve identique, Set-ContentJoinTolGuard, 170) : decalage du tour
+    # d apres la grappe elle-meme (Get-ScpJoinFreeShift) ; memes gardes ensuite
+    if ($null -eq $jref -or $null -eq $jref.Ranges -or ($null -eq $jref.ShiftNs -and -not $jref.Free)) { return $null }
     $an = Get-ScpZoneAnoms $f ([string]$e[0]) ([string]$e[1]) ([int]$e[2]) $first
+    $dz = $jref.ShiftNs
+    if ($null -eq $dz) { $dz = Get-ScpJoinFreeShift $an $jref.Ranges; if ($null -eq $dz) { return $null } }
+    $tol = [double]$script:ScpIdxJoinTolAlignNs; $dz = [double]$dz
     $idx = New-Object 'System.Collections.Generic.HashSet[int]'; $no = 0; $nd = 0; $dm = 0.0
     foreach ($x in $an) {
         $sp = Get-ScpAnomSpan $x

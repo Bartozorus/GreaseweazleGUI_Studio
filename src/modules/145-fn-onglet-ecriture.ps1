@@ -226,7 +226,7 @@ function Get-WritePlan {
     # Image flux ecrite telle quelle (Test-RawFluxWrite, 140) : gw ne verifie que les pistes MasterTrack (tools/write.py),
     # jamais un flux brut, quels que soient la case « Sans verification » et le champ « Essais » : la ligne le dit
     $vraw = (-not $r.Verify.NoVerify -and (Test-RawFluxWrite $img $fmt))
-    $vseg = if ($vraw) { (T 'sans vérification gw (image flux écrite telle quelle)') } else { Get-WriteVerifyText $r.Verify 'seg' }
+    $vseg = if ($vraw -and $script:Restore -and $script:Restore.Regular) { (T 'sans vérification gw (image flux)') } elseif ($vraw) { (T 'sans vérification gw (image flux écrite telle quelle)') } else { Get-WriteVerifyText $r.Verify 'seg' }
     # rc10 : verification faite au controle (contenu compare par l application) ou pendant l ecriture (gw) ; sans objet
     # sans aucune des deux
     [void]$sg.Add(@{ T = $vseg; Crit = $false; K = 'verify'; Skip = ($vraw -or ([bool]$r.Verify.NoVerify -and -not [bool]$r.Verify.ByCheck)); Tie = $(if ($r.Verify.ByCheck) { 'check' } else { 'heads' }) })

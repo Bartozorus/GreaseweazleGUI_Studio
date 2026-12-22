@@ -241,7 +241,7 @@ Chk 'E7' ($bar.Count -eq 1 -and $bar[0].Contains('Invoke-SettingsReset') -and -n
 
 '--- E9 : passes d effacement avant une ecriture soignee (12.15)'
 $r9 = @($rows | Where-Object { $_.Src -is [string] -and $_.Src -ceq 'eraseHfreqPasses' })
-$t9 = "Passes d'effacement avant une écriture soignée ou une restauration"   # 12.15 rc2 (B5) : la restauration les suit aussi
+$t9 = "Passes d'effacement avant une écriture soignée"   # 12.15 rc3 : titre de la rc1 (une restauration n efface qu une fois)
 $lstSetCat.SelectedIndex = 1; Show-SetRows
 $g1 = ($r9.Count -eq 1 -and $r9[0].Cat -ceq 'write' -and $r9[0].Kind -ceq 'num' -and [string]$r9[0].Title -ceq $t9 -and [int]$r9[0].Ctl.Minimum -eq 1 -and [int]$r9[0].Ctl.Maximum -eq 16 -and [int]$r9[0].Ctl.Value -eq 8 -and -not $r9[0].IsMod)
 $txtSetSearch.Text = 'passes effacement'; $f1 = @($script:SetShown | ForEach-Object { [string]$_.Title })
@@ -296,6 +296,9 @@ function T([string]$s) { return $s }
 $en11 = $script:I18n
 $fontSave = $pnlSetRows.Font; $pnlSetRows.Font = New-Object System.Drawing.Font('Segoe UI', 9.75)
 $e11 = @(); $n11 = 0; $tall = @(); $tallC = @()
+# 12.15 rc3 : plus aucun titre reel sur deux lignes en francais (titre des passes d effacement raccourci) : titre d essai long
+# sur cette ligne, en francais ; le titre anglais le remplace ensuite, et le titre reel est remis apres la boucle
+$r9[0].Lbl.Text = "Titre d'essai assez long pour ne pas tenir sur une seule ligne à la taille minimale de la fenêtre"
 foreach ($lg in 'fr', 'en') {
     if ($lg -eq 'en') { foreach ($r in $rows) { $r.DescFr = [string]$r.Desc; $tE = $en11[[string]$r.Title]; $dE = $en11[[string]$r.Desc]; if ($tE) { $r.Lbl.Text = $tE }; if ($dE) { $r.LblD.Text = $dE; $r.Desc = $dE }; if ($r.Mod) { $r.Mod.Text = [string]$en11['modifié'] } } }
     foreach ($size in @(@(783, 465), @(835, 584))) {

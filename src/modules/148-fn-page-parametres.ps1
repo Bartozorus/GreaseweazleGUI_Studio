@@ -283,8 +283,8 @@ function Update-SetLayout {
             $r.Mod.Location = New-Object System.Drawing.Point(($ctlX - 10 - $r.Mod.PreferredWidth), 12)
             $lw = [math]::Max(60, $r.Mod.Left - 8 - 12)
             if ($r.Val) { $r.Val.Location = New-Object System.Drawing.Point([math]::Max(12, $ctlX - 12 - $r.Val.PreferredWidth), 13); $lw = [math]::Max(60, $r.Val.Left - 8 - 12) }
-            # 12.15 rc2 (etape 7, rendu) : titre plus large que sa place (« Passes d'effacement avant une ecriture soignee ou
-            # une restauration » a la taille minimale de la fenetre) : sur deux lignes ou plus au lieu d etre coupe
+            # 12.15 rc2 (etape 7, rendu) : titre plus large que sa place (titre long a la taille minimale de la fenetre) :
+            # sur deux lignes ou plus au lieu d etre coupe
             $th = 22
             if ($r.Lbl.PreferredWidth -gt $lw) { $th = [math]::Max(22, [int]$r.Lbl.GetPreferredSize((New-Object System.Drawing.Size($lw, 0))).Height) }
             $r.Lbl.SetBounds(12, 11, $lw, $th)

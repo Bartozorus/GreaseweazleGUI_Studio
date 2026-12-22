@@ -49,6 +49,7 @@ function New-WriteCheck([string[]]$base, [string]$image, [string]$userTSpec, [in
         # 12.15 rc2 (A3, A4) : restauration en copie de flux (Set-RestoreRepRules, 300) : SpliceRef, original auquel le contenu
         # de la copie est compare (Start-ContentRef) ; JoinRef, plages du raccord de l original (tolerance, Read-ScpFile)
         SpliceRef = $null; JoinRef = $null
+        Unf = $null                                            # 12.15 rc3 : pistes non formatees de l original (Set-RestoreRepRules, 300)
     }
     # Une mesure continue de l onglet Qualite ecraserait le resultat du controle : elle est arretee
     $script:AlignLoop = $false; $script:AlignNextAt = $null; $script:AlLastMove = 0
@@ -89,6 +90,40 @@ function Test-SrcOverErr($m) {
     # d origine, qu une reecriture ne peut pas corriger. Le controle de la copie l ignore comme une piste critique : ni
     # reecrite, ni comptee faible. Piste illisible : non (deja critique).
     return ($null -ne $m -and -not $m.Bad -and [double]$m.Ooc -gt $script:HealthErrOk)
+}
+
+function Test-RepIgnored($rep, [string]$k) {
+    # 12.15 rc3 (A3) : piste que le controle ne compte pas (Rep.Ignore). Exception : piste hors norme de la source
+    # (Rep.SrcOver) dont le contenu differe de l original (State[k].Content 'diff', copie d une restauration) : comptee et
+    # reecrite comme une autre piste differente ; ses propres hors classe ne la font jamais reecrire
+    if (-not $rep.Ignore -or -not $rep.Ignore.ContainsKey($k)) { return $false }
+    $m = $rep.State[$k]
+    return (-not ($m -and [string]$m.Content -ceq 'diff' -and $rep.SrcOver -and $rep.SrcOver.ContainsKey($k)))
+}
+
+function Get-RepUncompared($rep, $keys) {
+    # 12.15 rc3 (A3) : copie d une restauration en copie de flux (Rep.SpliceRef) : pistes de $keys que le controle n a pas pu
+    # comparer a l original (ni (a) ni (b)) alors que leur mesure les ferait compter saines : un decalage n y serait pas
+    # vu, elles ne sont pas comptees comme saines et sont citees a part. Piste hors norme de l original (Rep.SrcOver) :
+    # citee quel que soit son niveau. Hors compte ici : piste non formatee (Rep.Unf), illisible, faible, non jugee, et
+    # piste a zones dont les zones sont reproduites (jugee par elles). Comparaison non faite pour toute la copie (options,
+    # original illisible) : seulement les pistes hors norme. Rend les pistes triees
+    $out = @()
+    if (-not $rep -or -not $rep.SpliceRef) { return $out }
+    $c = $rep.Content; $done = [bool]($c -and $c.Orig -and -not $c.Why)
+    foreach ($k0 in @($keys)) {
+        $k = [string]$k0; $m = $rep.State[$k]
+        if (-not $m -or $m.Bad -or $m.Missing -or ($rep.Unf -and $rep.Unf.ContainsKey($k))) { continue }
+        $ov = [bool]($rep.SrcOver -and $rep.SrcOver.ContainsKey($k))
+        if ($done) {
+            if ($c.Done.ContainsKey($k) -or $c.Slip.ContainsKey($k)) { continue }
+            if ($rep.ZoneRes -and $rep.ZoneRes.ContainsKey($k) -and $rep.ZoneRes[$k].Ok) { continue }
+        } elseif (-not $ov) { continue }
+        if (-not $ov -and ([int]$m.Level -ge 1 -or $m.Unjudged -or ($m.Weak -and (Test-RepIgnored $rep $k)))) { continue }
+        $out += $k
+    }
+    $s = Sort-TrackKeys $out
+    return @($s)
 }
 
 function Set-WriteIpfIgnore($rep, [string]$image) {
@@ -461,10 +496,13 @@ function Invoke-WriteCheckAnalysis {
     if ($cOrig) {
         if ($rep.Round -ge $rep.Max) { foreach ($l in @(Get-ContentSpliceLines $rep $expected $cdiff $false)) { Append-Log $l } } else { $cPend = $true }
     } elseif ($cdiff.Count -gt 0) { Append-Log ((T "Vérification du contenu : le contenu de {0} piste(s) diffère de l'image, piste(s) traitée(s) comme illisible(s) : {1} (blocs différents : {2})") -f "$($cdiff.Count)", "$(Format-TrackList $cdiff)", (Get-ContentDiffCounts $rep $cdiff)) }
+    # 12.15 rc3 (A3) : pistes non comparees a l original et pistes non formatees : jamais comptees saines, citees a part
+    $unc = @(Get-RepUncompared $rep $expected)
+    $unf = @($expected | Where-Object { $rep.Unf -and $rep.Unf.ContainsKey([string]$_) })
     foreach ($k in $expected) {
         $m = $rep.State[$k]
         if ($m.Bad -or $m.Level -ge 2) { $crit += $k } elseif ($m.Level -eq 1) { $watch += $k }
-        elseif (-not $m.Unjudged -and -not ($m.Weak -and $rep.Ignore -and $rep.Ignore.ContainsKey($k)) -and -not ($rep.IpfProt -and $rep.IpfProt.ContainsKey($k))) { $healthy++ }   # 12.13 rc7 : piste protegee d un IPF, jamais saine (non jugee)
+        elseif ($unc -notcontains $k -and $unf -notcontains $k -and -not $m.Unjudged -and -not ($m.Weak -and $rep.Ignore -and $rep.Ignore.ContainsKey($k)) -and -not ($rep.IpfProt -and $rep.IpfProt.ContainsKey($k))) { $healthy++ }   # 12.13 rc7 : piste protegee d un IPF, jamais saine (non jugee)
     }
     $unjK = @($expected | Where-Object { $rep.State[$_].Unjudged -and -not $rep.State[$_].Bad -and $rep.State[$_].Level -lt 1 })
     if ($unjK.Count -gt 0 -and $rep.Round -eq 0) { Append-Log ((T "Contrôle : zone instable sur {0} piste(s) non jugée(s) ({1}) : la source peut en contenir (protection) sans que l'application puisse le vérifier. Ni réécrites ni comptées comme saines.") -f "$($unjK.Count)", "$(Format-TrackList $unjK)") }
@@ -493,6 +531,9 @@ function Invoke-WriteCheckAnalysis {
     if ($fb.Count -gt 0) { Append-Log ((T "Contrôle après écriture : stabilité de {0} piste(s) jugée sur l'écart du nombre de flux entre les tours, faute de repère commun pour les aligner : {1}.") -f "$($fb.Count)", "$(Format-TrackList $fb)") }
     if ($fbN.Count -gt 0) { Append-Log ((T "Contrôle après écriture : stabilité non comptée dans l'état de {0} piste(s) dont les tours ne peuvent pas être alignés (écart de {1} flux au plus entre les tours) : {2}.") -f "$($fbN.Count)", "$([int]$fbM)", "$(Format-TrackList $fbN)") }   # 12.15 rc2 (C4b)
     if ($fake -and $rep.Round -eq 0) { Append-Log (T "Contrôle après écriture : index simulé (--fake-index), la zone de l'index est comptée comme le reste de la piste.") }
+    if ($unf.Count -gt 0 -and $rep.Round -eq 0) { Append-Log ((T "Contrôle : {0} piste(s) non formatée(s) sur l'original, non comptée(s) : {1}") -f "$($unf.Count)", "$(Format-TrackList $unf)") }
+    if ($unc.Count -gt 0 -and $rep.Round -eq 0 -and (-not $rep.Content -or -not $rep.Content.Orig -or $rep.Content.Why)) { Append-Log ((T "Contrôle : copie non comparée à l'original (un décalage n'y serait pas vu) ; {0} piste(s) déjà hors norme dans l'original, non comptée(s) comme saine(s) : {1}.") -f "$($unc.Count)", "$(Format-TrackList $unc)") }
+    elseif ($unc.Count -gt 0 -and $rep.Round -eq 0) { Append-Log ((T "Contrôle : {0} piste(s) non comparée(s) à l'original, non comptée(s) comme saine(s) : {1}. Un décalage n'y serait pas vu.") -f "$($unc.Count)", "$(Format-TrackList $unc)") }
     if ($rep.Ignore) {
         # Restauration d un flux ou image SCP : pistes deja critiques ou non reproductibles (zone instable), non comptees.
         # 12.8.2 (decision du 27/10/2026) : pistes deja hors norme par leurs erreurs dans la source (Rep.SrcOver, aussi dans
@@ -501,12 +542,13 @@ function Invoke-WriteCheckAnalysis {
         # etat (non jugees), au premier controle
         $ipf = @($expected | Where-Object { $rep.IpfProt -and $rep.IpfProt.ContainsKey($_) })
         if ($ipf.Count -gt 0 -and $rep.Round -eq 0) { Append-Log ((T "Contrôle : {0} piste(s) protégée(s) contre la copie dans l'image IPF (densité non standard), non jugée(s) : ni réécrite(s) ni comptée(s) : {1}. Seul le logiciel lancé sur sa machine dit si la protection fonctionne.") -f "$($ipf.Count)", "$(Format-TrackList $ipf)") }
-        $ign = @(@($watch) + @($crit) | Where-Object { $rep.Ignore.ContainsKey($_) -and -not ($rep.IpfProt -and $rep.IpfProt.ContainsKey($_)) })
+        # 12.15 rc3 (A3) : piste hors norme au contenu different de l original : gardee parmi les critiques (Test-RepIgnored)
+        $ign = @(@($watch) + @($crit) | Where-Object { (Test-RepIgnored $rep $_) -and -not ($rep.IpfProt -and $rep.IpfProt.ContainsKey($_)) -and $unf -notcontains $_ -and $unc -notcontains $_ })
         $ovr = @($ign | Where-Object { $rep.SrcOver -and $rep.SrcOver.ContainsKey($_) })
         $ign = @($ign | Where-Object { -not ($rep.SrcOver -and $rep.SrcOver.ContainsKey($_)) })
         if ($ign.Count -gt 0 -and $rep.Round -eq 0) { Append-Log ((T "Contrôle : {0} piste(s) non reproductible(s) ou déjà critique(s) dans la source, non comptée(s) : {1}") -f "$($ign.Count)", "$(Format-TrackList $ign)") }
         if ($ovr.Count -gt 0 -and $rep.Round -eq 0) { Append-Log ((T "Contrôle : {0} piste(s) déjà hors norme dans l'original, non réécrite(s) : {1}") -f "$($ovr.Count)", "$(Format-TrackList (Sort-TrackKeys $ovr))") }
-        $watch = @($watch | Where-Object { -not $rep.Ignore.ContainsKey($_) }); $crit = @($crit | Where-Object { -not $rep.Ignore.ContainsKey($_) })
+        $watch = @($watch | Where-Object { -not (Test-RepIgnored $rep $_) }); $crit = @($crit | Where-Object { -not (Test-RepIgnored $rep $_) })
     }
     $weak = Sort-TrackKeys (@($watch) + @($crit))
     # 12.15 rc2 (etape 5) : copie d une restauration : pistes seulement decalees pres de l index, deja reecrites une fois
@@ -639,6 +681,10 @@ function Set-ContentJoinTolGuard($rep, $expected, $tracks, $src, [bool]$fake, $n
     # comparaison impossible) son fichier est relu sans la tolerance et sa mesure refaite. Journal : intervalles toleres et
     # leurs pistes ; pistes au raccord compte (relues, et pistes du raccord de l original sans decalage mesure, $noShift,
     # restees faibles)
+    # 12.15 rc3 (A4) : piste de $noShift restee faible dont le contenu est celui de l original par (a) et par (b) : fichier
+    # relu avec une tolerance calee sur la grappe elle-meme (Read-ScpFile -JoinRef, Free : Get-ScpJoinFreeShift, 190), mesure
+    # refaite si un intervalle a ete tolere ; ligne a part. Pistes au raccord encore compte : une ligne par raison (contenu
+    # different, contenu non compare, position non calee)
     $c = $rep.Content
     $nTol = 0; $kTol = @(); $back = @{}; $kBack = @()
     foreach ($k in @($expected)) {
@@ -668,12 +714,43 @@ function Set-ContentJoinTolGuard($rep, $expected, $tracks, $src, [bool]$fake, $n
             $kBack += $k
         }
     }
+    $why = @{}   # 12.15 rc3 (A4) : piste -> 'diff', 'nc' (non comparee) ou 'same'
+    $stOf = { param($k)
+        $a = ($rep.ZoneRef -and $rep.ZoneRef.ContainsKey($k)); $b = $c.Slip.ContainsKey($k)
+        if (($c.Done.ContainsKey($k) -and [int]$c.Done[$k] -gt 0) -or ($b -and [int]$c.Slip[$k] -gt 0)) { return 'diff' }
+        if (-not $c.Why -and $b -and ($a -or $c.Done.ContainsKey($k))) { return 'same' }
+        return 'nc'
+    }
+    $free = @{}; $nFree = 0; $kFree = @()
     foreach ($tn in @($noShift.Keys)) {
         $k = "$([math]::Floor([int]$tn / 2)).$([int]$tn % 2)"
-        if (@($expected) -contains $k -and $rep.State[$k] -and [int]$rep.State[$k].Level -ge 1 -and $kBack -notcontains $k) { $kBack += $k }
+        if (@($expected) -notcontains $k -or -not $rep.State[$k] -or [int]$rep.State[$k].Level -lt 1 -or $kBack -contains $k) { continue }
+        $kBack += $k
+        if ((& $stOf $k) -ceq 'same' -and $rep.JoinRef -and $rep.JoinRef.ContainsKey([int]$tn)) {
+            $f = [string]$src[[int]$tn]; if (-not $free.ContainsKey($f)) { $free[$f] = @{} }
+            $free[$f][[int]$tn] = @{ Ranges = $rep.JoinRef[[int]$tn]; ShiftNs = $null; Free = $true }
+        }
     }
+    foreach ($f in @($free.Keys)) {
+        $t3 = $null; try { $t3 = Read-ScpFile $f -NoIndexZone:$fake -JoinRef $free[$f] } catch { continue }   # mesure d avant gardee
+        foreach ($tn in @($free[$f].Keys)) {
+            if (-not $t3.ContainsKey([int]$tn)) { continue }
+            $k = "$([math]::Floor([int]$tn / 2)).$([int]$tn % 2)"
+            $pp = @($t3[[int]$tn])[0].PSObject.Properties['Post']
+            if (-not ($pp -and $pp.Value -and [int]$pp.Value.JoinTol -gt 0)) { continue }
+            $tracks[[int]$tn] = $t3[[int]$tn]
+            $m = Get-TrackMetrics $t3[[int]$tn]; Set-CopyUnstable $rep $k $m; $rep.State[$k] = $m
+            $nFree += [int]$pp.Value.JoinTol; $kFree += $k
+            $kBack = @($kBack | Where-Object { $_ -cne $k })
+        }
+    }
+    foreach ($k in $kBack) { $why[$k] = (& $stOf $k) }
     if ($nTol -gt 0) { Append-Log ((T "Contrôle de la copie : {0} intervalle(s) au raccord du duplicateur, recopié depuis l'original à la même place dans les données, non compté(s), sur {1} piste(s) : {2}.") -f "$nTol", "$($kTol.Count)", "$(Format-TrackList (Sort-TrackKeys $kTol))") }
-    if ($kBack.Count -gt 0) { Append-Log ((T "Contrôle de la copie : raccord du duplicateur compté sur {0} piste(s) ({1}) : leur contenu diffère de l'original, ou leur position n'a pas pu être calée sur l'original.") -f "$($kBack.Count)", "$(Format-TrackList (Sort-TrackKeys $kBack))") }
+    if ($nFree -gt 0) { Append-Log ((T "Contrôle de la copie : {0} intervalle(s) au raccord du duplicateur, recopié depuis l'original, non compté(s), sur {1} piste(s) : {2}. Leur contenu est celui de l'original, sans repère pour mesurer la position exacte du raccord.") -f "$nFree", "$($kFree.Count)", "$(Format-TrackList (Sort-TrackKeys $kFree))") }
+    $kD = @($kBack | Where-Object { $why[$_] -ceq 'diff' }); $kN = @($kBack | Where-Object { $why[$_] -ceq 'nc' }); $kS = @($kBack | Where-Object { $why[$_] -ceq 'same' })
+    if ($kD.Count -gt 0) { Append-Log ((T "Contrôle de la copie : raccord du duplicateur compté sur {0} piste(s) ({1}) : leur contenu diffère de l'original.") -f "$($kD.Count)", "$(Format-TrackList (Sort-TrackKeys $kD))") }
+    if ($kN.Count -gt 0) { Append-Log ((T "Contrôle de la copie : raccord du duplicateur compté sur {0} piste(s) ({1}) : leur contenu n'a pas pu être comparé à l'original.") -f "$($kN.Count)", "$(Format-TrackList (Sort-TrackKeys $kN))") }
+    if ($kS.Count -gt 0) { Append-Log ((T "Contrôle de la copie : raccord du duplicateur compté sur {0} piste(s) ({1}) : leur position n'a pas pu être calée sur l'original.") -f "$($kS.Count)", "$(Format-TrackList (Sort-TrackKeys $kS))") }
 }
 
 function Test-ContentRefApplies([string]$image, [string]$eraseMode, $base, [string]$userTSpec) {
@@ -878,7 +955,7 @@ function Start-ContentRef($rep) {
             # (constat, Set-ContentVerdicts) ; WinRaw : compte brut de (a) de ces pistes (cloture de l etape 5)
             $wn = @{}; if ($rep.SpliceWin) { $wn = $rep.SpliceWin.Clone() }
             $rep.Content = @{ Path = ''; Proc = $null; Why = ''; Ref = $null; Done = @{}; Skip = @{}; Sure = @{}; Guard = @{}; Unsure = @{}; By = $false; Gap = @{}
-                              Orig = [string]$rep.SpliceRef; Slip = @{}; Shift = @{}; Excl = @{}; Win = $wn; WinOnly = @{}; WinRaw = @{}; OrigUnst = @{}; SpCache = @{}; Pass = @{} }
+                              Orig = [string]$rep.SpliceRef; Slip = @{}; Shift = @{}; Excl = @{}; Win = $wn; WinOnly = @{}; WinRaw = @{}; OvRaw = @{}; OrigUnst = @{}; SpCache = @{}; Pass = @{} }
         }
         return
     }
@@ -962,11 +1039,24 @@ function Get-FluxSegments([int[]]$f, [double]$durNs, [double]$zoneNs, $win = $nu
     # 12.13 : segments d un tour a comparer, dans l ordre du tour. Sans fenetre : le tour sans la zone de l index
     # (Get-FluxTrimmed). Avec $win (@{ F0 ; F1 }, fractions du tour, Get-ContentGapWindows) : la meme coupe, et la
     # fenetre retiree : deux segments, un seul quand elle passe sur l index (F0 > F1)
+    # 12.15 rc3 (A3) : $win tableau de fenetres triees (Get-ContentOverWins) : un segment avant chacune et un apres la
+    # derniere, vides compris (meme nombre de segments pour tous les tours)
     $out = New-Object 'System.Collections.Generic.List[int[]]'
     if ($null -eq $win) { $out.Add((Get-FluxTrimmed $f $durNs $zoneNs)); return , $out }
     $n = if ($null -eq $f) { 0 } else { $f.Length }
     $cut = if ($durNs -gt 0 -and $n -gt 0) { [int][math]::Ceiling($n * $zoneNs / $durNs) } else { 0 }
     $lo = [math]::Min($cut, $n); $hi = [math]::Max($lo, $n - $cut)
+    if ($win -is [array]) {
+        $a = $lo
+        foreach ($w in @(@($win) + @{ F0 = 2.0; F1 = 2.0 })) {
+            $b = [math]::Max($lo, [math]::Min($hi, [int](Get-FluxIndexAt $f ([double]$w.F0 * $durNs))))
+            $s = New-Object 'int[]' ([math]::Max(0, $b - $a))
+            if ($s.Length -gt 0) { [array]::Copy($f, $a, $s, 0, $s.Length) }
+            $out.Add($s)
+            $a = [math]::Max($lo, [math]::Min($hi, [int](Get-FluxIndexAt $f ([double]$w.F1 * $durNs))))
+        }
+        return , $out
+    }
     $i0 = [math]::Max($lo, [math]::Min($hi, [int](Get-FluxIndexAt $f ([double]$win.F0 * $durNs))))
     $i1 = [math]::Max($lo, [math]::Min($hi, [int](Get-FluxIndexAt $f ([double]$win.F1 * $durNs))))
     $from = @($lo, $i1); $to = @($i0, $hi)
@@ -985,6 +1075,7 @@ function Get-ContentEdgeWin($win, [double]$edgeNs, [double]$durNs) {
     if ($null -eq $win) { return $null }
     if (-not ($durNs -gt 0) -or -not ($edgeNs -gt 0)) { return $win }
     $e = $edgeNs / $durNs
+    if ($win -is [array]) { return , @(foreach ($w in $win) { @{ F0 = [math]::Max(0.0, [double]$w.F0 - $e); F1 = [math]::Min(1.0, [double]$w.F1 + $e) } }) }   # 12.15 rc3 (A3)
     return @{ F0 = [math]::Max(0.0, [double]$win.F0 - $e); F1 = [math]::Min(1.0, [double]$win.F1 + $e) }
 }
 
@@ -1034,6 +1125,130 @@ function Compare-TrackContent($ref, $revs, [double]$cell, [double]$zoneNs, $win 
     return @{ Blocks = $nb; AB = $ab; BA = $ba; Miss = [math]::Max($ab, $ba) }
 }
 
+function Test-SnapPlace([string]$ca, [string]$cf, [int[]]$f, [double]$cell, [int]$p, [int]$c, [int]$s, [int]$e, [int]$k) {
+    # 12.15 rc3 (A2) : l original (classes $ca, rangs $s a $e exclu) a-t-il la classe $k partout ou se trouve le contexte de
+    # l intervalle $p de la copie (classes $cf, $c intervalles de chaque cote) ? 1 : oui, a chaque endroit trouve ; 0 : une
+    # autre classe a l un d eux ; -1 : contexte introuvable. Contexte : morceaux sans hors classe, compares tels quels (le plus
+    # long sert a chercher) ; un voisin hors classe de la copie : sa classe la plus proche, ou hors classe, sur l original
+    $o0 = $p - $c; $n = 2 * $c + 1; $o1 = $o0 + $n; $xs = @(); $near = @(); $rs = @(); $rl = @(); $m = -1; $b = $o0
+    while ($b -lt $o1) {
+        $q = $cf.IndexOf([char]'x', $b, $o1 - $b); $z = $(if ($q -ge 0) { $q } else { $o1 })
+        if ($z -gt $b) { $rs += $b; $rl += ($z - $b); if ($m -lt 0 -or ($z - $b) -gt $rl[$m]) { $m = $rs.Count - 1 } }
+        if ($q -ge 0 -and $q -ne $p) { $g = [int][math]::Round($f[$q] / $cell); $xs += $q; $near += $(if ($f[$q] -lt 20000 -and $g -ge 2 -and $g -le 5) { "$g" } else { 'x' }) }
+        $b = $z + 1
+    }
+    if ($m -lt 0) { return -1 }
+    $key = $cf.Substring($rs[$m], $rl[$m]); $d = $rs[$m] - $o0; $last = $e - $n + $d; $r = -1; $j = $s + $d
+    while ($j -le $last) {
+        $j = $ca.IndexOf($key, $j, $last - $j + $key.Length, [System.StringComparison]::Ordinal)
+        if ($j -lt 0) { break }
+        $t = $j - $rs[$m]; $ok = $true   # rang de l original = rang de la copie + $t
+        for ($i = 0; $i -lt $rs.Count -and $ok; $i++) { if ($i -ne $m -and [string]::CompareOrdinal($ca, $rs[$i] + $t, $cf, $rs[$i], $rl[$i]) -ne 0) { $ok = $false } }
+        for ($i = 0; $i -lt $xs.Count -and $ok; $i++) { $g = [string]$ca[$xs[$i] + $t]; if ($g -cne 'x' -and $g -cne $near[$i]) { $ok = $false } }
+        if ($ok) { if ([string]$ca[$p + $t] -cne "$k") { return 0 }; $r = 1 }
+        $j++
+    }
+    return $r
+}
+
+function Get-SnappedFlux([int[]]$a, [int[]]$f, [double]$cell, [int]$off = 0) {
+    # 12.15 rc3 (A2) : tour $f de la copie dont chaque intervalle hors classe (pas un trou) est ramene a sa classe la plus
+    # proche k (2 a 5 cellules) quand c est la classe de l original $a au meme endroit : ContentSpliceSnapCtx intervalles de
+    # chaque cote identiques dans l original (un voisin lui-meme hors classe : sa classe la plus proche, ou hors classe), a
+    # ContentSpliceSnapWin intervalles au plus de la place attendue (rang dans $f + $off), et k a chaque endroit trouve. Une
+    # autre classe, un autre motif, ou un hors classe de l original : intervalle laisse tel quel. Laisse aussi quand les
+    # ecarts a leur classe, sommes sur lui et ses 2 voisins de chaque cote, atteignent ContentSpliceSnapSum cellule : du
+    # temps manque ou s ajoute (glissement au raccord d ecriture, reparti sur 2 intervalles). Meme limite (cloture) pour les
+    # ecarts des intervalles hors classe a ContentSpliceSnapCtx rangs au plus de lui : glissement reparti sur des intervalles
+    # plus eloignes. $null si rien n est ramene, ou si le tour a plus de ContentSpliceSnapMax hors classe
+    if ($null -eq $a -or $null -eq $f -or -not ($cell -gt 0)) { return $null }
+    $cx = [int]$script:ContentSpliceSnapCtx; $w = [int]$script:ContentSpliceSnapWin
+    $cf = [ScpStats]::Classes($f, $cell); $xs = New-Object 'System.Collections.Generic.List[int]'
+    $p = $cf.IndexOf([char]'x')
+    while ($p -ge 0) {
+        $xs.Add($p); if ($xs.Count -gt [int]$script:ContentSpliceSnapMax) { return $null }
+        $p = $cf.IndexOf([char]'x', $p + 1)
+    }
+    if ($xs.Count -eq 0) { return $null }
+    $ca = [ScpStats]::Classes($a, $cell); $out = $null
+    $dv = [double[]]::new($xs.Count)   # ecart de chaque hors classe a sa classe la plus proche, en cellules
+    for ($i = 0; $i -lt $xs.Count; $i++) { $v = $f[$xs[$i]] / $cell; $dv[$i] = $v - [math]::Max(2, [math]::Min(5, [math]::Round($v))) }
+    for ($h = 0; $h -lt $xs.Count; $h++) {
+        $p = $xs[$h]
+        $k = [int][math]::Round($f[$p] / $cell)
+        if ($f[$p] -ge 20000 -or $k -lt 2 -or $k -gt 5 -or $p -lt $cx -or $p + $cx -ge $f.Length) { continue }
+        $sm = 0.0; for ($i = $p - 2; $i -le $p + 2; $i++) { $v = $f[$i] / $cell; $sm += $v - [math]::Max(2, [math]::Min(5, [math]::Round($v))) }
+        if ([math]::Abs($sm) -ge [double]$script:ContentSpliceSnapSum) { continue }
+        $sm = $dv[$h]
+        for ($i = $h - 1; $i -ge 0 -and $p - $xs[$i] -le $cx; $i--) { $sm += $dv[$i] }
+        for ($i = $h + 1; $i -lt $xs.Count -and $xs[$i] - $p -le $cx; $i++) { $sm += $dv[$i] }
+        if ([math]::Abs($sm) -ge [double]$script:ContentSpliceSnapSum) { continue }
+        # motif periodique (remplissage) : trouve a plusieurs endroits, de classes differentes : contexte double, 2 fois au plus
+        $r = -1
+        foreach ($c in $cx, (2 * $cx), (4 * $cx)) {
+            if ($p -lt $c -or $p + $c -ge $f.Length) { break }
+            $s = [math]::Max(0, $p + $off - $c - $w); $e = [math]::Min($ca.Length, $p + $off + $c + 1 + $w)
+            if ($e - $s -le 2 * $c) { break }
+            $r = Test-SnapPlace $ca $cf $f $cell $p $c $s $e $k
+            if ($r -ne 0) { break }
+        }
+        if ($r -ne 1) { continue }
+        if ($null -eq $out) { $out = [int[]]$f.Clone() }
+        $out[$p] = [int]($k * $cell)
+    }
+    return , $out
+}
+
+function Get-ContentOverWins($ro, [double]$cell, $win = $null) {
+    # 12.15 rc3 (A3) : piste hors norme de l original : fenetres ecartees de (a), triees et disjointes (@{ F0 ; F1 },
+    # fractions du tour) : ContentSpliceWrspMarginNs autour de chaque intervalle hors classe ou trou de chaque tour de
+    # l original (ce qui y est irregulier ne se compare pas), et la fenetre du point de fin d ecriture $win. $null : plus de
+    # ContentSpliceSnapMax hors classe dans un tour (aucune partie comparable)
+    $mg = [double]$script:ContentSpliceWrspMarginNs; $l = @()
+    if ($null -ne $win) { $l += , @([double]$win.F0, [double]$win.F1) }
+    foreach ($rv in $ro) {
+        $f = [int[]]$rv.Flux; $d = [double]$rv.DurNs; if (-not ($d -gt 0)) { continue }
+        $cs = [ScpStats]::Classes($f, $cell); $p = $cs.IndexOf([char]'x'); $last = 0; $t = 0.0; $n = 0
+        while ($p -ge 0) {
+            $n++; if ($n -gt [int]$script:ContentSpliceSnapMax) { return $null }
+            if ($p -gt $last) { $t += [double][System.Linq.Enumerable]::Sum([System.ArraySegment[int]]::new($f, $last, $p - $last)) }
+            $last = $p
+            $l += , @([math]::Max(0.0, ($t - $mg) / $d), [math]::Min(1.0, ($t + $f[$p] + $mg) / $d))
+            $p = $cs.IndexOf([char]'x', $p + 1)
+        }
+    }
+    $out = @(); $c0 = -1.0; $c1 = -1.0
+    foreach ($x in @($l | Sort-Object { [double]$_[0] })) {
+        if ($c0 -ge 0 -and [double]$x[0] -le $c1) { if ([double]$x[1] -gt $c1) { $c1 = [double]$x[1] } }
+        else { if ($c0 -ge 0) { $out += @{ F0 = $c0; F1 = $c1 } }; $c0 = [double]$x[0]; $c1 = [double]$x[1] }
+    }
+    if ($c0 -ge 0) { $out += @{ F0 = $c0; F1 = $c1 } }
+    return , $out
+}
+
+function Compare-ContentRefs($ro, $revs, [double]$cell, $win = $null, [double]$edgeNs = 0) {
+    # (a) de la copie d une restauration : Compare-TrackContent contre le tour 0 de l original, puis contre son tour 1 (s il
+    # existe) quand le tour 0 donne une difference ; le plus petit compte. 12.15 rc3 (A2) : difference restante : memes
+    # comparaisons, intervalles de la copie juste hors de leur classe ramenes a celle de l original (Get-SnappedFlux) ; le
+    # compte ne peut que baisser. Aussi pour le constat d une image en flux (Add-ContentCheck)
+    $zn = [double]$script:ContentCheckZoneNs
+    $r = Compare-TrackContent $ro[0] $revs $cell $zn $win $edgeNs
+    if ($null -eq $r -or [int]$r.Miss -eq 0) { return $r }
+    if ($ro.Count -gt 1) {
+        $r2 = Compare-TrackContent $ro[1] $revs $cell $zn $win $edgeNs
+        if ($r2 -and [int]$r2.Miss -lt [int]$r.Miss) { $r = $r2 }
+    }
+    foreach ($i in 0, 1) {
+        if ([int]$r.Miss -eq 0 -or $i -ge $ro.Count) { break }
+        $any = $false
+        $sn = @(foreach ($rv in $revs) { $g = Get-SnappedFlux ([int[]]$ro[$i].Flux) ([int[]]$rv.Flux) $cell; if ($null -ne $g) { $any = $true; @{ Flux = $g; DurNs = [double]$rv.DurNs } } else { $rv } })
+        if (-not $any) { continue }
+        $x = Compare-TrackContent $ro[$i] $sn $cell $zn $win $edgeNs
+        if ($x -and [int]$x.Miss -lt [int]$r.Miss) { $r = $x }
+    }
+    return $r
+}
+
 function Add-ContentCheck($rep, $expected) {
     # Apres l analyse d une passe du controle : pistes attendues de cette passe ($expected) relues dans ses fichiers
     # (Rep.Scps), comparees a la reference (Compare-TrackContent ; second tour de la reference essaye quand le premier
@@ -1063,10 +1278,15 @@ function Add-ContentCheck($rep, $expected) {
                     if (-not (Test-RefIndexGap $rt[0] ([double]$script:ContentSureGapNs))) { $c.Sure.Remove($k); $c.Unsure[$k] = $true }
                 }
                 $gw = $null; if ($c.Gap -and $c.Gap.ContainsKey($k)) { $gw = $c.Gap[$k] }   # 12.13 : blanc de piste d un IPF
-                $r = Compare-TrackContent $rt[0] $rd.Tracks[$tn] ([double]$m.Cell) ([double]$script:ContentCheckZoneNs) $gw
-                if ($r -and [int]$r.Miss -gt 0 -and $rt.Count -gt 1) {
-                    $r2 = Compare-TrackContent $rt[1] $rd.Tracks[$tn] ([double]$m.Cell) ([double]$script:ContentCheckZoneNs) $gw
-                    if ($r2 -and [int]$r2.Miss -lt [int]$r.Miss) { $r = $r2 }
+                # 12.15 rc3 : image sans aucune piste sure (flux) : simple constat, sans les intervalles juste hors de leur
+                # classe (Compare-ContentRefs) ; image dont la comparaison decide pour des pistes : comparaison inchangee
+                if (-not $c.Sure -or ($c.Sure.Count -eq 0 -and $c.Unsure.Count -eq 0)) { $r = Compare-ContentRefs $rt $rd.Tracks[$tn] ([double]$m.Cell) $gw }
+                else {
+                    $r = Compare-TrackContent $rt[0] $rd.Tracks[$tn] ([double]$m.Cell) ([double]$script:ContentCheckZoneNs) $gw
+                    if ($r -and [int]$r.Miss -gt 0 -and $rt.Count -gt 1) {
+                        $r2 = Compare-TrackContent $rt[1] $rd.Tracks[$tn] ([double]$m.Cell) ([double]$script:ContentCheckZoneNs) $gw
+                        if ($r2 -and [int]$r2.Miss -lt [int]$r.Miss) { $r = $r2 }
+                    }
                 }
                 if ($null -eq $r) { $c.Skip[$k] = $true } else { $c.Done[$k] = [int]$r.Miss }
             }
@@ -1137,6 +1357,31 @@ function Get-SpliceJoinShiftNs($orig, $revs, [double]$cell = 0) {
     return $v[[int][math]::Floor(($v.Count - 1) / 2)]
 }
 
+function Get-SpliceCell([int[]]$f) {
+    # 12.15 rc3 (A2) : cellule du tour comme ScpSplice.MedianCell (030) : mediane des intervalles de 3 000 a 5 000 ns divisee
+    # par 2 ; 0 sous 100 intervalles
+    $t = [int[]]@($f -ge 3000 -le 5000)
+    if ($t.Length -lt 100) { return 0.0 }
+    [array]::Sort($t); $n = $t.Length; $h = [int][math]::Floor($n / 2)
+    if ($n % 2 -eq 1) { return $t[$h] / 2.0 }
+    return ($t[$h - 1] + [double]$t[$h]) / 4.0
+}
+
+function Get-SpliceSnapPair([int[]]$o0, [int[]]$o1, [int[]]$c0, [int[]]$c1, [double]$cell) {
+    # 12.15 rc3 (A2) : paire de tours de la copie ($c0, $c1) dont les intervalles juste hors de leur classe, pres de l index,
+    # sont ramenes a celle de l original ($o0, $o1) au meme endroit (Get-SnappedFlux), rangs comptes depuis l index. 4 000
+    # intervalles de chaque cote (la fenetre de (b) : 9 ms cote copie). $null si rien n est ramene
+    $nO = [math]::Min(4000, $o0.Length); $nC = [math]::Min(4000, $c0.Length); $mO = [math]::Min(4000, $o1.Length); $mC = [math]::Min(4000, $c1.Length)
+    $a = [int[]]::new($nO + $mO); [array]::Copy($o0, $o0.Length - $nO, $a, 0, $nO); [array]::Copy($o1, 0, $a, $nO, $mO)
+    $f = [int[]]::new($nC + $mC); [array]::Copy($c0, $c0.Length - $nC, $f, 0, $nC); [array]::Copy($c1, 0, $f, $nC, $mC)
+    $g = Get-SnappedFlux $a $f $cell ($nO - $nC)
+    if ($null -eq $g) { return $null }
+    $d0 = [int[]]$c0.Clone(); [array]::Copy($g, 0, $d0, $c0.Length - $nC, $nC)
+    $d1 = [int[]]$c1.Clone(); [array]::Copy($g, $nC, $d1, 0, $mC)
+    $l = New-Object 'System.Collections.Generic.List[int[]]'; $l.Add($d0); $l.Add($d1)
+    return , $l
+}
+
 function Compare-TrackSplice($orig, $revs, [double]$cell = 0) {
     # 12.15 rc2 (A3) : copie comparee a l original a travers l index ((b) : ScpStats.SpliceDiff, 030, fenetre
     # ContentSpliceWinNs, calage sur ContentSpliceMinAnchors bloc(s) unique(s)). $orig, $revs : tours @{ Flux ; DurNs } de
@@ -1161,18 +1406,51 @@ function Compare-TrackSplice($orig, $revs, [double]$cell = 0) {
         if ($null -eq $best -or [int]$x.DataMiss -lt [int]$best.DataMiss) { $best = $x; $bp = $p }
     }
     if ($null -eq $best) { return $null }
-    $d = Get-SpliceShiftNs $o[[int]$best.RefRev] $bp[0] $bp[1] ([int]$best.Shift) $win
-    return @{ DataMiss = [int]$best.DataMiss; Shift = [int]$best.Shift; ShiftNs = $d; RefRev = [int]$best.RefRev; Pairs = $np }
+    $rr = [int]$best.RefRev
+    # 12.15 rc3 (A2) : difference : memes paires, intervalles de la copie juste hors de leur classe ramenes a celle de
+    # l original (Get-SpliceSnapPair) ; cellules de la premiere comparaison. Le compte ne peut que baisser
+    if ([int]$best.DataMiss -gt 0) {
+        $clO = Get-SpliceCell $o[0]
+        for ($r = 0; $r -lt $cv.Count - 1 -and [int]$best.DataMiss -gt 0; $r++) {
+            $c0 = [int[]]$cv[$r].Flux; $c1 = [int[]]$cv[$r + 1].Flux
+            $cl = $cell; if (-not ($cl -gt 0)) { $cl = Get-SpliceCell $c0 }
+            if (-not ($cl -gt 0)) { continue }
+            for ($i = 0; $i -lt [math]::Min(2, $o.Count - 1) -and [int]$best.DataMiss -gt 0; $i++) {
+                $sp = Get-SpliceSnapPair $o[$i] $o[$i + 1] $c0 $c1 $cl
+                if ($null -eq $sp) { continue }
+                $oi = New-Object 'System.Collections.Generic.List[int[]]'; $oi.Add($o[$i]); $oi.Add($o[$i + 1])
+                $x = [ScpStats]::SpliceDiff($oi, $sp, $cl, $clO, $win, $ma)
+                if ($null -eq $x -or [int]$x.DataMiss -ge [int]$best.DataMiss) { continue }
+                $best = $x; $rr = $i; $bp = New-Object 'System.Collections.Generic.List[int[]]'; $bp.Add($c0); $bp.Add($c1)
+            }
+        }
+    }
+    $d = Get-SpliceShiftNs $o[$rr] $bp[0] $bp[1] ([int]$best.Shift) $win
+    return @{ DataMiss = [int]$best.DataMiss; Shift = [int]$best.Shift; ShiftNs = $d; RefRev = $rr; Pairs = $np }
+}
+
+function Test-ContentOrigIndexSame($ro) {
+    # 12.15 rc3 (A3) : l original se relit-il pareil a travers l index ? Ses deux premiers tours contre les suivants
+    # (Compare-TrackSplice), 3 tours au moins. Demande pour une piste hors norme qui change d un tour a l autre ou contient
+    # une courte zone instable : (b) seule la compare, et seulement si l original y est le meme a chaque tour
+    $l = New-Object 'System.Collections.Generic.List[object]'; foreach ($x in $ro) { $l.Add($x) }
+    if ($l.Count -lt 3) { return $false }
+    $a = New-Object 'System.Collections.Generic.List[object]'; $a.Add($l[0]); $a.Add($l[1])
+    $b = New-Object 'System.Collections.Generic.List[object]'
+    for ($i = $(if ($l.Count -ge 4) { 2 } else { 1 }); $i -lt $l.Count; $i++) { $b.Add($l[$i]) }
+    $s = Compare-TrackSplice $a $b
+    return [bool]($null -ne $s -and [int]$s.DataMiss -eq 0)
 }
 
 function Get-ContentSpliceExcl($rep, [string]$k) {
     # 12.15 rc2 (A3) : raison pour laquelle la piste $k de la copie n est pas comparee a l original : 'ign' (ignoree :
-    # deja critique, a zone instable ou hors norme sur l original, Rep.Ignore), 'nojudge' (non jugee, Rep.NoJudge), 'weak'
-    # (Rep.SrcWeak), 'over' (Rep.SrcOver) ; '' : comparee
+    # deja critique ou a zone instable sur l original, Rep.Ignore), 'nojudge' (non jugee, Rep.NoJudge), 'weak'
+    # (Rep.SrcWeak) ; '' : comparee. 12.15 rc3 : piste hors norme de l original (Rep.SrcOver), comparee quand meme :
+    # ecartee, elle etait comptee saine alors que ses donnees pouvaient etre decalees (essai du 22/12/2026)
+    if ($rep.SrcOver -and $rep.SrcOver.ContainsKey($k)) { return '' }
     if ($rep.Ignore -and $rep.Ignore.ContainsKey($k)) { return 'ign' }
     if ($rep.NoJudge -and $rep.NoJudge.ContainsKey($k)) { return 'nojudge' }
     if ($rep.SrcWeak -and $rep.SrcWeak.ContainsKey($k)) { return 'weak' }
-    if ($rep.SrcOver -and $rep.SrcOver.ContainsKey($k)) { return 'over' }
     return ''
 }
 
@@ -1227,7 +1505,12 @@ function Add-ContentSpliceCheck($rep, $expected) {
     # (Rep.Content.SpCache : deja calculee pour la tolerance du raccord). Pistes exclues (Get-ContentSpliceExcl, original
     # instable : Test-ContentOrigUnstable) : Rep.Content.Excl. Piste absente de l original ou non comparable : Skip. Toute
     # erreur arrete la comparaison (Rep.Content.Why), jamais le controle
+    # 12.15 rc3 (A3) : piste hors norme de l original (Rep.SrcOver) : (a) refaite, si elle differe, sans les abords de ses
+    # hors classe (Get-ContentOverWins) ; original instable ou non juge : (b) seule, si l original y est stable
+    # (Test-ContentOrigIndexSame), sinon exclue. Difference vue seulement pres de ses hors classe (compte brut non nul, compte
+    # retenu nul) : Rep.Content.OvRaw = compte brut, piste citee avec cette reserve partout (journal, bilan, ecran de fin)
     $c = $rep.Content
+    if (-not $c.OvRaw) { $c.OvRaw = @{} }
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         $ref = Get-ContentRef $rep
@@ -1243,13 +1526,17 @@ function Add-ContentSpliceCheck($rep, $expected) {
                 $c.Done.Remove($k); $c.Skip.Remove($k); $c.Slip.Remove($k); $c.Shift.Remove($k); $c.Excl.Remove($k)
                 if ($c.WinOnly) { $c.WinOnly.Remove($k) }
                 if ($c.WinRaw) { $c.WinRaw.Remove($k) }
+                $c.OvRaw.Remove($k)
                 $why = Get-ContentSpliceExcl $rep $k
                 if ($why) { $c.Excl[$k] = $why; continue }
                 $ro = $ref.Tracks[[int]$tn]
                 if ($null -eq $ro -or $ro.Count -lt 2 -or -not $m -or $m.Missing) { $c.Skip[$k] = $true; continue }
-                if (Test-ContentOrigUnstable $c ([int]$tn) $ro ([double]$m.Cell)) { $c.Excl[$k] = 'unst'; continue }
+                $ovk = [bool]($rep.SrcOver -and $rep.SrcOver.ContainsKey($k))
+                $ovU = $ovk -and (($rep.NoJudge -and $rep.NoJudge.ContainsKey($k)) -or (Test-ContentOrigUnstable $c ([int]$tn) $ro ([double]$m.Cell)))
+                if ($ovU -and -not (Test-ContentOrigIndexSame $ro)) { $c.Excl[$k] = 'unst'; continue }
+                if (-not $ovk -and (Test-ContentOrigUnstable $c ([int]$tn) $ro ([double]$m.Cell))) { $c.Excl[$k] = 'unst'; continue }
                 $zk = [bool]($rep.ZoneRef -and $rep.ZoneRef.ContainsKey($k))
-                if (-not $zk) {
+                if (-not $zk -and -not $ovU) {
                     # Cloture de l etape 4 : piste ecrite avec un point de fin d ecriture : fenetre en ns depuis l index
                     # (Get-ContentSpliceWin) rapportee a la duree du tour 1 de l original, ou le point a ete pris
                     $win = $null
@@ -1257,23 +1544,19 @@ function Add-ContentSpliceCheck($rep, $expected) {
                         $wd = [double]$ro[1].DurNs
                         if ($wd -gt 0) { $win = @{ F0 = [math]::Max(0.0, [double]$c.Win[$k].Ns0 / $wd); F1 = [math]::Min(1.0, [double]$c.Win[$k].Ns1 / $wd) } }
                     }
-                    $r = Compare-TrackContent $ro[0] $rd.Tracks[$tn] ([double]$m.Cell) ([double]$script:ContentCheckZoneNs) $win
-                    if ($r -and [int]$r.Miss -gt 0) {
-                        $r2 = Compare-TrackContent $ro[1] $rd.Tracks[$tn] ([double]$m.Cell) ([double]$script:ContentCheckZoneNs) $win
-                        if ($r2 -and [int]$r2.Miss -lt [int]$r.Miss) { $r = $r2 }
+                    $r = Compare-ContentRefs $ro $rd.Tracks[$tn] ([double]$m.Cell) $win
+                    if ($ovk -and $null -ne $r -and [int]$r.Miss -gt 0) {
+                        $ow = Get-ContentOverWins $ro ([double]$m.Cell) $win; $nRaw = [int]$r.Miss
+                        if ($null -eq $ow) { $r = $null } else { $r = Compare-ContentRefs $ro $rd.Tracks[$tn] ([double]$m.Cell) $ow ([double]$script:ContentSpliceEdgeNs) }
+                        if ($null -ne $r -and [int]$r.Miss -eq 0) { $c.OvRaw[$k] = $nRaw }
                     }
                     # Cloture de l etape 5 : piste ecrite avec un point : blocs de (a) refaits avec des bords tolerants au
                     # decalage du contenu de la copie (ContentSpliceEdgeNs, Compare-TrackContent) ; Done = ce compte (une
                     # difference a l interieur des parties comparees rend la piste differente, Set-ContentVerdicts) ;
                     # WinRaw = compte brut, pour la ligne de constat (Rep.Content.WinOnly). Comparaison tolerante
                     # impossible : compte brut garde
-                    if ($null -ne $win -and $null -ne $r -and [int]$r.Miss -gt 0) {
-                        $eg = [double]$script:ContentSpliceEdgeNs
-                        $e1 = Compare-TrackContent $ro[0] $rd.Tracks[$tn] ([double]$m.Cell) ([double]$script:ContentCheckZoneNs) $win $eg
-                        if ($e1 -and [int]$e1.Miss -gt 0) {
-                            $e2 = Compare-TrackContent $ro[1] $rd.Tracks[$tn] ([double]$m.Cell) ([double]$script:ContentCheckZoneNs) $win $eg
-                            if ($e2 -and [int]$e2.Miss -lt [int]$e1.Miss) { $e1 = $e2 }
-                        }
+                    if (-not $ovk -and $null -ne $win -and $null -ne $r -and [int]$r.Miss -gt 0) {
+                        $e1 = Compare-ContentRefs $ro $rd.Tracks[$tn] ([double]$m.Cell) $win ([double]$script:ContentSpliceEdgeNs)
                         if ($c.WinRaw) { $c.WinRaw[$k] = [int]$r.Miss }
                         if ($null -ne $e1) { $r = $e1 }
                     }
@@ -1293,7 +1576,8 @@ function Add-ContentSpliceCheck($rep, $expected) {
 function Get-SlipNoRewrite($rep, $weak) {
     # 12.15 rc2 (etape 5, constat du rejeu du 20/12/2026) : copie d une restauration : piste faible pour la seule raison que
     # son contenu est decale pres de l index ((b) seule, Rep.Content.SlipOnly), ecrite sans point de fin d ecriture (elle
-    # finit a l index : une reecriture la decale de la meme facon) et saine par ailleurs (niveau d avant 0, sans erreur) :
+    # finit a l index : une reecriture risque de la decaler encore, d une valeur qui varie d une ecriture a l autre) et
+    # saine par ailleurs (niveau d avant 0, sans erreur) :
     # reecrite une fois au plus pour cette raison (Rep.Content.SlipRew : cle -> reecritures pour elle). Rend les pistes de
     # $weak a ne plus reecrire ; compte la reecriture des autres pistes de cette sorte. Une piste faible pour une autre raison,
     # ou ecrite avec un point, garde ses reecritures
@@ -1335,17 +1619,22 @@ function Get-ContentSpliceLines($rep, $expected, $diff, [bool]$rewrite, $noRew =
         # (Rep.Content.WinOnly, Set-ContentVerdicts) : constat seul
         $wo = @(); if ($c.WinOnly) { $wo = Sort-TrackKeys @($exp | Where-Object { $c.WinOnly.ContainsKey($_) }) }
         if ($wo.Count -gt 0) { $out += ((T "Contrôle de la copie : sur {0} piste(s) écrite(s) avec la fin d'écriture placée dans un espace vide ({1}), quelques blocs diffèrent de l'original aux bords des parties comparées sur le tour entier, là où le contenu de la copie est décalé ; comparées en tenant compte de ce décalage, elles ont le contenu de l'original. Constat seul : ces pistes ne sont pas réécrites pour cela.") -f "$($wo.Count)", "$(Format-TrackList $wo)") }
+        # 12.15 rc3 : pistes hors norme de l original dont les blocs differents sont tous pres de leurs endroits irreguliers
+        $ov = @(); if ($c.OvRaw) { $ov = Sort-TrackKeys @($exp | Where-Object { $c.OvRaw.ContainsKey($_) }) }
+        if ($ov.Count -gt 0) { $out += ((T "Contrôle de la copie : sur {0} piste(s) déjà irrégulière(s) sur l'original ({1}), la copie diffère de l'original près des endroits irréguliers de celui-ci : une vraie différence n'y serait pas distinguée. Le reste de ces pistes est comparé. Constat seul : elles ne sont pas réécrites pour cela.") -f "$($ov.Count)", "$(Format-TrackList $ov)") }
         $slipOnly = ($d.Count -gt 0 -and @($d | Where-Object { $c.Done.ContainsKey([string]$_) -and [int]$c.Done[[string]$_] -gt 0 }).Count -eq 0)
-        if ($d.Count -eq 0) { $out += ((T "Contrôle de la copie : contenu comparé à l'original sur {0} piste(s), à travers l'index compris : aucune différence.") -f "$n") }
+        if ($d.Count -eq 0 -and $ov.Count -gt 0) { $out += ((T "Contrôle de la copie : contenu comparé à l'original sur {0} piste(s), à travers l'index compris : aucune autre différence.") -f "$n") }
+        elseif ($d.Count -eq 0) { $out += ((T "Contrôle de la copie : contenu comparé à l'original sur {0} piste(s), à travers l'index compris : aucune différence.") -f "$n") }
         elseif ($slipOnly -and $rewrite) { $out += ((T "Contrôle de la copie : {0} piste(s) décalée(s) près de l'index par rapport à l'original : {1}. La fin de l'écriture a laissé un décalage dans leurs données. Ces pistes seront réécrites.") -f "$($d.Count)", "$(Format-TrackList $d)") }
         elseif ($slipOnly) { $out += ((T "Contrôle de la copie : {0} piste(s) décalée(s) près de l'index par rapport à l'original : {1}. La fin de l'écriture a laissé un décalage dans leurs données.") -f "$($d.Count)", "$(Format-TrackList $d)") }
         elseif ($rewrite) { $out += ((T "Contrôle de la copie : contenu comparé à l'original sur {0} piste(s), à travers l'index compris. Différent sur {1} piste(s) : {2}. Ces pistes seront réécrites.") -f "$n", "$($d.Count)", "$(Format-TrackList $d)") }
         else { $out += ((T "Contrôle de la copie : contenu comparé à l'original sur {0} piste(s), à travers l'index compris. Différent sur {1} piste(s) : {2}.") -f "$n", "$($d.Count)", "$(Format-TrackList $d)") }
     }
-    if ($nr.Count -gt 0) { $out += ((T "Contrôle de la copie : {0} piste(s) seulement décalée(s) près de l'index, écrite(s) sans point de fin d'écriture et déjà réécrite(s) une fois pour cela : {1}. L'écriture y finit à l'index, au milieu des données : une nouvelle réécriture les décalerait de la même façon. Elles ne sont plus réécrites pour ce décalage.") -f "$($nr.Count)", "$(Format-TrackList $nr)") }
+    if ($nr.Count -gt 0) { $out += ((T "Contrôle de la copie : {0} piste(s) seulement décalée(s) près de l'index, écrite(s) sans point de fin d'écriture et déjà réécrite(s) une fois pour cela : {1}. L'écriture y finit à l'index, au milieu des données : une nouvelle réécriture risque de les décaler encore. Elles ne sont plus réécrites pour ce décalage.") -f "$($nr.Count)", "$(Format-TrackList $nr)") }
     if (@($rwL).Count -gt 0) { $out += ((T "Contrôle de la copie : {0} autre(s) piste(s) au contenu différent de l'original seront réécrites : {1}.") -f "$(@($rwL).Count)", "$(Format-TrackList @($rwL))") }
     if ($rep.Round -eq 0) {
-        $nc = Sort-TrackKeys @($exp | Where-Object { $c.Excl.ContainsKey($_) -or $c.Skip.ContainsKey($_) })
+        # 12.15 rc3 : pistes non formatees de l original (Rep.Unf) dites a part (Invoke-WriteCheckAnalysis)
+        $nc = Sort-TrackKeys @($exp | Where-Object { ($c.Excl.ContainsKey($_) -or $c.Skip.ContainsKey($_)) -and -not ($rep.Unf -and $rep.Unf.ContainsKey($_)) })
         if ($nc.Count -gt 0) { $out += ((T "Contrôle de la copie : {0} piste(s) non comparée(s) à l'original (contenu qui change d'une lecture à l'autre sur l'original, piste ignorée, ou sans repère commun avec l'original) : {1}.") -f "$($nc.Count)", "$(Format-TrackList $nc)") }
     }
     return $out
@@ -1354,11 +1643,13 @@ function Get-ContentSpliceLines($rep, $expected, $diff, [bool]$rewrite, $noRew =
 function Get-ContentCmpSummary($rep) {
     # 12.15 rc2 (A3, B2) : bilan de la comparaison a l original pour la restauration (LastCheck.Cmp, Finish-Restore, 300) :
     # $null sans comparaison a l original, sinon @{ Why ; Done ; Slip ; Excl ; Skip (copies, derniere mesure de chaque
-    # piste) ; Diff (pistes au contenu encore different) }
+    # piste) ; Diff (pistes au contenu encore different) ; Near (12.15 rc3 : pistes hors norme de l original, differentes
+    # seulement pres de ses endroits irreguliers, Rep.Content.OvRaw) }
     $c = $rep.Content
     if (-not $c -or -not $c.Orig) { return $null }
     $diff = Sort-TrackKeys @(@($rep.State.Keys) | Where-Object { $rep.State[$_] -and [string]$rep.State[$_].Content -ceq 'diff' })
-    return @{ Why = [string]$c.Why; Done = $c.Done.Clone(); Slip = $c.Slip.Clone(); Excl = $c.Excl.Clone(); Skip = $c.Skip.Clone(); Diff = @($diff) }
+    $near = @(); if ($c.OvRaw) { $near = Sort-TrackKeys @(@($c.OvRaw.Keys) | Where-Object { $diff -notcontains $_ }) }
+    return @{ Why = [string]$c.Why; Done = $c.Done.Clone(); Slip = $c.Slip.Clone(); Excl = $c.Excl.Clone(); Skip = $c.Skip.Clone(); Diff = @($diff); Near = @($near) }
 }
 
 function Get-ContentCheckText($rep) {
@@ -1424,7 +1715,9 @@ function Set-ContentVerdicts($rep, $expected) {
         $outR = @()
         foreach ($k in @($expected)) {
             $k2 = [string]$k; $m = $rep.State[$k2]
-            if (-not $m -or ($rep.Ignore -and $rep.Ignore.ContainsKey($k2))) { continue }
+            # 12.15 rc3 (A3) : piste hors norme de l original : sa comparaison compte comme celle d une autre piste
+            $ov2 = [bool]($rep.SrcOver -and $rep.SrcOver.ContainsKey($k2))
+            if (-not $m -or (-not $ov2 -and $rep.Ignore -and $rep.Ignore.ContainsKey($k2))) { continue }
             $da = ($c.Done.ContainsKey($k2) -and [int]$c.Done[$k2] -gt 0); $db = ($c.Slip.ContainsKey($k2) -and [int]$c.Slip[$k2] -gt 0)
             $c.WinOnly.Remove($k2)
             # 12.15 rc2 (etape 5) : piste differente par (b) seule et ecrite sans point de fin d ecriture (hors Win), avant que
@@ -1432,7 +1725,8 @@ function Set-ContentVerdicts($rep, $expected) {
             # Get-SlipNoRewrite
             if (-not $c.SlipOnly) { $c.SlipOnly = @{} }
             $c.SlipOnly.Remove($k2)
-            if ($db -and -not $da -and -not ($c.Win -and $c.Win.ContainsKey($k2))) { $c.SlipOnly[$k2] = [int]$m.Level }
+            # 12.15 rc3 (A3) : piste hors norme : niveau 0 (ses propres hors classe ne sont pas une raison de la reecrire)
+            if ($db -and -not $da -and -not ($c.Win -and $c.Win.ContainsKey($k2))) { $c.SlipOnly[$k2] = $(if ($ov2) { 0 } else { [int]$m.Level }) }
             if (-not $da -and -not $db -and $c.Win -and $c.Win.ContainsKey($k2) -and $c.WinRaw -and $c.WinRaw.ContainsKey($k2) -and [int]$c.WinRaw[$k2] -gt 0) { $c.WinOnly[$k2] = [int]$c.WinRaw[$k2] }
             if ($da -or $db) { $m.Content = 'diff'; if ([int]$m.Level -lt 2) { $m.Level = 2 }; $outR += $k2 }
         }
@@ -2310,12 +2604,27 @@ function Complete-WriteCheck([switch]$GwError) {
     # a zone instable non jugee
     # 12.13 rc7 : pistes protegees d un IPF (Rep.IpfProt) : toutes non jugees, quel que soit leur etat, citees a part
     $ipfK = @(@($rep.State.Keys) | Where-Object { $rep.IpfProt -and $rep.IpfProt.ContainsKey($_) })
-    $ignK = @(@($rep.State.Keys) | Where-Object { $rep.Ignore -and $rep.Ignore.ContainsKey($_) -and ($rep.State[$_].Bad -or $rep.State[$_].Level -ge 1 -or $rep.State[$_].Weak) -and -not ($rep.IpfProt -and $rep.IpfProt.ContainsKey($_)) })
-    $unjK = @(@($rep.State.Keys) | Where-Object { $rep.State[$_].Unjudged -and -not $rep.State[$_].Bad -and $rep.State[$_].Level -lt 1 -and -not ($rep.Ignore -and $rep.Ignore.ContainsKey($_)) -and -not ($rep.IpfProt -and $rep.IpfProt.ContainsKey($_)) })
-    $nOk = $n - $ignK.Count - $unjK.Count - $ipfK.Count
+    # 12.15 rc3 (A3) : copie d une restauration : pistes non formatees de l original (Rep.Unf) et pistes non comparees a
+    # l original (Get-RepUncompared), jamais comptees saines, citees a part a la fin quel que soit le verdict
+    $unfK = @(@($rep.State.Keys) | Where-Object { $rep.Unf -and $rep.Unf.ContainsKey([string]$_) })
+    $uncK = @(Get-RepUncompared $rep @($rep.State.Keys))
+    $ignK = @(@($rep.State.Keys) | Where-Object { (Test-RepIgnored $rep $_) -and $unfK -notcontains $_ -and $uncK -notcontains $_ -and ($rep.State[$_].Bad -or $rep.State[$_].Level -ge 1 -or $rep.State[$_].Weak) -and -not ($rep.IpfProt -and $rep.IpfProt.ContainsKey($_)) })
+    $unjK = @(@($rep.State.Keys) | Where-Object { $unfK -notcontains $_ -and $uncK -notcontains $_ -and $rep.State[$_].Unjudged -and -not $rep.State[$_].Bad -and $rep.State[$_].Level -lt 1 -and -not ($rep.Ignore -and $rep.Ignore.ContainsKey($_)) -and -not ($rep.IpfProt -and $rep.IpfProt.ContainsKey($_)) })
+    $nOk = $n - $ignK.Count - $unjK.Count - $ipfK.Count - $unfK.Count - $uncK.Count
+    # 12.15 rc3 (double compte) : copie comparee a l original : pistes au contenu different ($dfK, dites par
+    # Get-ContentVerdict) et pistes seulement faibles ($wkO) nommees une fois ; saines ($nSn) : ni les unes ni les autres
+    $cq = $rep.Content; $dfK = @(); if ($cq -and $cq.Orig -and -not $cq.Why -and -not $GwError) { $dfK = @(@($rep.State.Keys) | Where-Object { [string]$rep.State[$_].Content -ceq 'diff' }) }
+    $wkO = @($weak | Where-Object { $dfK -notcontains $_ })
+    $nSn = [math]::Max(0, $nOk - $wkO.Count - $dfK.Count)
     # 12.8.2 : pistes deja hors norme dans la source (Rep.SrcOver) citees a part des pistes non reproductibles ou critiques
     $ovrK = @($ignK | Where-Object { $rep.SrcOver -and $rep.SrcOver.ContainsKey($_) })
     $ignC = @($ignK | Where-Object { -not ($rep.SrcOver -and $rep.SrcOver.ContainsKey($_)) })
+    # Pistes non comptees, a la suite de chaque compte des pistes saines (12.15 rc3 : aussi quand des pistes different)
+    $ncS = ''
+    if ($ignC.Count -gt 0) { $ncS += ((T ", {0} piste(s) non reproductible(s) ou déjà critique(s) non comptée(s) : {1}") -f "$($ignC.Count)", "$(Format-TrackList (Sort-TrackKeys $ignC))") }
+    if ($ovrK.Count -gt 0) { $ncS += ((T ", {0} piste(s) déjà hors norme dans l'original non comptée(s) : {1}") -f "$($ovrK.Count)", "$(Format-TrackList (Sort-TrackKeys $ovrK))") }
+    if ($ipfK.Count -gt 0) { $ncS += ((T ", {0} piste(s) protégée(s) contre la copie dans l'image IPF non jugée(s) : {1}") -f "$($ipfK.Count)", "$(Format-TrackList (Sort-TrackKeys $ipfK))") }
+    if ($unjK.Count -gt 0) { $ncS += ((T ", {0} piste(s) à zone instable non jugée(s) : {1}") -f "$($unjK.Count)", "$(Format-TrackList (Sort-TrackKeys $unjK))") }
     $wkEnd = $false   # 12.15 rc2 (B2) : pistes encore faibles apres les passes de reecriture (verdict de la restauration)
     if ($GwError) {
         # gw a echoue pendant une passe de reecriture : les pistes de la passe restent faibles
@@ -2324,23 +2633,26 @@ function Complete-WriteCheck([switch]$GwError) {
     } elseif ($n -eq 0) {
         $txt = (T 'CONTRÔLE APRÈS ÉCRITURE : aucune piste mesurée.'); $lvl = 3
     } elseif ($weak.Count -eq 0) {
-        $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0}/{1} pistes saines") -f "$nOk", "$n")
-        if ($ignC.Count -gt 0) { $txt += ((T ", {0} piste(s) non reproductible(s) ou déjà critique(s) non comptée(s) : {1}") -f "$($ignC.Count)", "$(Format-TrackList (Sort-TrackKeys $ignC))") }
-        if ($ovrK.Count -gt 0) { $txt += ((T ", {0} piste(s) déjà hors norme dans l'original non comptée(s) : {1}") -f "$($ovrK.Count)", "$(Format-TrackList (Sort-TrackKeys $ovrK))") }
-        if ($ipfK.Count -gt 0) { $txt += ((T ", {0} piste(s) protégée(s) contre la copie dans l'image IPF non jugée(s) : {1}") -f "$($ipfK.Count)", "$(Format-TrackList (Sort-TrackKeys $ipfK))") }
-        if ($unjK.Count -gt 0) { $txt += ((T ", {0} piste(s) à zone instable non jugée(s) : {1}") -f "$($unjK.Count)", "$(Format-TrackList (Sort-TrackKeys $unjK))") }
+        $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0}/{1} pistes saines") -f "$nSn", "$n") + $ncS
         if ($nRew -gt 0) { $txt += ((T ", après réécriture de {0} piste(s) en {1} passe(s)") -f "$nRew", "$($rep.Round)") }
         $lvl = 0
+    } elseif ($rep.Safety -and $dfK.Count -gt 0) {
+        $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0}/{1} pistes faibles ou au contenu différent de l'original, réécriture automatique non lancée (plus de la moitié des pistes)  ->  vérifier le format, la disquette et le lecteur") -f "$($weak.Count)", "$n"); $lvl = 3
+    } elseif ($dfK.Count -gt 0 -and $wkO.Count -eq 0) {
+        # 12.15 rc3 : aucune piste seulement faible : pas de « 0 piste(s) encore faible(s) » ; la suite nomme les differentes
+        $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0}/{1} pistes saines") -f "$nSn", "$n") + $ncS; $lvl = 3
+        if ($rep.Max -eq 0) { $txt += (T " (réécriture automatique désactivée)") }
+        elseif ($nRew -gt 0) { $txt += ((T ", après réécriture de {0} piste(s) en {1} passe(s)") -f "$nRew", "$($rep.Round)") }
     } elseif ($rep.Safety) {
         $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0}/{1} pistes faibles, réécriture automatique non lancée (plus de la moitié des pistes)  ->  vérifier le format, la disquette et le lecteur") -f "$($weak.Count)", "$n"); $lvl = 3
     } elseif ($rep.Max -eq 0) {
-        $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0}/{1} piste(s) faible(s) : {2}  (réécriture automatique désactivée)") -f "$($weak.Count)", "$n", "$(Format-TrackList $weak)"); $lvl = 2
+        $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0}/{1} piste(s) faible(s) : {2}  (réécriture automatique désactivée)") -f "$($wkO.Count)", "$n", "$(Format-TrackList $wkO)"); $lvl = 2
     } else {
         # 12.10 (lot 1, I-5) : verdict neutre (esprit du libelle 12.8 de la calibration) : l usure n est pas presumee, une
         # autre disquette reste conseillee
         # 12.15 rc2 (B2) : restauration en copie de flux : sans le conseil, que le verdict de la restauration donne selon l etat
         # de l original sur ces pistes (Get-RestoreWeakOrigin, Finish-Restore, 300)
-        if ($script:Restore -and [string]$script:Restore.Mode -eq 'flux') { $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0} piste(s) encore faible(s) après {1} passe(s) de réécriture : {2}") -f "$($weak.Count)", "$($rep.Round)", "$(Format-TrackList $weak)"); $lvl = 3 }
+        if ($script:Restore -and [string]$script:Restore.Mode -eq 'flux') { $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0} piste(s) encore faible(s) après {1} passe(s) de réécriture : {2}") -f "$($wkO.Count)", "$($rep.Round)", "$(Format-TrackList $wkO)"); $lvl = 3 }
         else { $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0} piste(s) encore faible(s) après {1} passe(s) de réécriture : {2}  ->  autre type de disquette ou usure, non distingués ; essayez une autre disquette") -f "$($weak.Count)", "$($rep.Round)", "$(Format-TrackList $weak)"); $lvl = 3 }
         $wkEnd = $true
     }
@@ -2356,6 +2668,14 @@ function Complete-WriteCheck([switch]$GwError) {
     # verification de gw est alors gardee pour la suite de la seance (Set-ContentOff)
     $cv = Get-ContentVerdict $rep ([bool]$GwError)
     if ($cv.Text) { $txt += $cv.Text; if ([int]$cv.Level -gt $lvl) { $lvl = [int]$cv.Level } }
+    # 12.15 rc3 (A3) : non formatees et non comparees : a la suite, verdict sain ou non
+    if (-not $GwError -and $unfK.Count -gt 0) { $txt += ((T " ; {0} piste(s) non formatée(s) sur l'original, non comptée(s) : {1}") -f "$($unfK.Count)", "$(Format-TrackList (Sort-TrackKeys $unfK))") }
+    # Comparaison non faite pour toute la copie : seules les pistes hors norme sont dans $uncK, et aucune n est comparee
+    $cmpNo = [bool](-not $cq -or -not $cq.Orig -or $cq.Why)
+    $cmpS = $null; if ($cq -and $cq.Orig) { $cmpS = Get-ContentCmpSummary $rep }
+    if (-not $GwError -and $uncK.Count -gt 0 -and $cmpNo) { $txt += ((T " ; copie non comparée à l'original (un décalage n'y serait pas vu) ; {0} piste(s) déjà hors norme dans l'original, non comptée(s) comme saine(s) : {1}") -f "$($uncK.Count)", "$(Format-TrackList (Sort-TrackKeys $uncK))") }
+    if (-not $GwError -and -not $cmpNo -and @($cmpS.Near).Count -gt 0) { $txt += ((T " ; {0} piste(s) comparée(s) sauf près des endroits irréguliers de l'original (une différence n'y serait pas distinguée) : {1}") -f "$(@($cmpS.Near).Count)", "$(Format-TrackList @($cmpS.Near))") }
+    if (-not $GwError -and $uncK.Count -gt 0 -and -not $cmpNo) { $txt += ((T " ; {0} piste(s) non comparée(s) à l'original (un décalage n'y serait pas vu), non comptée(s) comme saine(s) : {1}") -f "$($uncK.Count)", "$(Format-TrackList (Sort-TrackKeys $uncK))") }
     if (-not $GwError) { Set-ContentOff $rep }
     $stx = Get-TargetStrictText $rep ([bool]$GwError)
     if ($stx.Text) { $txt += $stx.Text; if ($stx.Warn -and $lvl -lt 2) { $lvl = 2 } }
@@ -2374,13 +2694,14 @@ function Complete-WriteCheck([switch]$GwError) {
     # ou retiree apres une erreur de gw (Complete-TargetWriteMemory, 172) ; rien pour une autre ecriture
     Complete-TargetWriteMemory (-not $GwError) $rep
     # Bilan exploitable par la restauration (accroche : le controle vide la chaine d etapes, rien ne le suit)
-    $short = if ($GwError) { (T 'contrôle interrompu par une erreur gw') } elseif ($lvl -eq 0) { (T "{0}/{1} pistes saines") -f "$nOk", "$n" }
+    $short = if ($GwError) { (T 'contrôle interrompu par une erreur gw') } elseif ($lvl -eq 0) { (T "{0}/{1} pistes saines") -f "$nSn", "$n" }
              elseif ($n -eq 0) { (T 'aucune piste mesurée') } else { (T "{0} piste(s) faible(s) : {1}") -f "$($weak.Count)", "$(Format-TrackList $weak)" }
     # 12.12 rc8 : pistes toutes saines, mais critere renforce non satisfait : le bilan court le dit (sans lui, « 0 piste
     # faible » au niveau 2)
     if ($stx.Warn -and -not $GwError -and $n -gt 0 -and $weak.Count -eq 0) { $short = (T "{0}/{1} pistes saines, disquette déconseillée pour le lecteur cible") -f "$nOk", "$n" }
     if ($taw.Warn -and -not $GwError -and $n -gt 0 -and $weak.Count -eq 0) { $short = (T "{0}/{1} pistes saines, disquette déconseillée pour le lecteur cible") -f "$nOk", "$n" }
     if ($cv.Short) { $short = [string]$cv.Short }         # rc9 : le contenu d abord (different de l image, ou non verifie)
+    if ($cv.Short -and $dfK.Count -gt 0 -and $wkO.Count -gt 0) { $short += (T ' ; ') + ((T "{0} piste(s) faible(s) : {1}") -f "$($wkO.Count)", "$(Format-TrackList $wkO)") }   # 12.15 rc3
     # 12.11 : barre d etat en fin de sequence (Set-SeqEnd, 110) : le bilan court du controle, a la place de « Lecture
     # termine(e) » et du compteur de la derniere relecture ; icone du niveau (0 : ok, 3 : err, sinon neutre). En
     # restauration, la relecture de comparaison puis le verdict de la restauration le remplacent
@@ -2394,9 +2715,9 @@ function Complete-WriteCheck([switch]$GwError) {
     # (la rc9 ne les retirait pas : « 160 sur 160 » sous un verdict « a refaire »)
     $sc = $script:LastCheckScore
     $script:LastCheck = @{ Ok = ($lvl -eq 0); Level = $lvl; Text = $txt; Short = $short; Weak = $weak; Measured = ($n - $ipfK.Count); Rounds = $rep.Round; Rewrites = $nRew; GwError = [bool]$GwError
-                           Healthy = [math]::Max(0, $nOk - $weak.Count); Score = $(if ($sc) { $sc.Score } else { $null }); ScoreLvl = $(if ($sc) { [int]$sc.Lvl } else { 3 }); Map = (Get-CheckTrackMap $rep)
+                           Healthy = $nSn; Uncmp = $uncK; Unf = $unfK; NotCnt = @(@($ignK) + @($unjK)); Score = $(if ($sc) { $sc.Score } else { $null }); ScoreLvl = $(if ($sc) { [int]$sc.Lvl } else { 3 }); Map = (Get-CheckTrackMap $rep)
                            Worst = $(if ($sc) { [string]$sc.Worst } else { '' }); Zones = $rep.ZoneRes   # 12.15 rc2 (B1) : zones jugees
-                           Cmp = $(if ($rep.Content -and $rep.Content.Orig) { Get-ContentCmpSummary $rep } else { $null }); WeakEnd = ($wkEnd -and [int]$cv.Level -eq 0 -and -not $stx.Warn -and -not $taw.Warn) }   # 12.15 rc2 (A3, B2)
+                           Cmp = $cmpS; WeakEnd = ($wkEnd -and [int]$cv.Level -eq 0 -and -not $stx.Warn -and -not $taw.Warn) }   # 12.15 rc2 (A3, B2)
     if ($script:Restore) {
         if ($GwError) { Stop-Restore (T 'erreur gw pendant le contrôle des pistes') } else { Invoke-RestoreNext }
         return
@@ -2415,14 +2736,16 @@ function Get-CheckTrackMap($rep) {
     # piste verte sur la carte, le verdict la disant encore en erreur) : piste d une ecriture pour un lecteur cible qui
     # compte encore des erreurs apres les passes de reecriture (Rep.StrictLeft, critere renforce) : a surveiller, comme
     # le verdict (Get-TargetStrictText)
+    # 12.15 rc3 (A3) : piste non comparee a l original ou non formatee : 'skip' ; piste hors norme au contenu different : 'bad'
     $m = @{}
     if (-not $rep -or -not $rep.State) { return $m }
+    $nk = @{}; foreach ($k in @(Get-RepUncompared $rep @($rep.State.Keys))) { $nk[[string]$k] = $true }
     $wk = @{}; foreach ($k in @($rep.Weak)) { if ($k) { $wk[[string]$k] = $true } }
     $sl = @{}; if ([int]$rep.Round -gt 0) { foreach ($k in @($rep.StrictLeft)) { if ($k) { $sl[[string]$k] = $true } } }
     foreach ($k in @($rep.State.Keys)) {
         $s = $rep.State[$k]
         if (-not $s) { continue }
-        $ign = [bool]($rep.Ignore -and $rep.Ignore.ContainsKey($k))
+        $ign = [bool]((Test-RepIgnored $rep ([string]$k)) -or $nk.ContainsKey([string]$k) -or ($rep.Unf -and $rep.Unf.ContainsKey([string]$k)))
         if ($ign -or ($s.Unjudged -and -not $s.Bad -and [int]$s.Level -lt 1)) { $m[[string]$k] = 'skip' }
         elseif ($s.Bad -or [string]$s.Content -ceq 'diff') { $m[[string]$k] = 'bad' }
         elseif ([int]$s.Level -ge 2 -or $wk.ContainsKey([string]$k)) { $m[[string]$k] = 'weak' }

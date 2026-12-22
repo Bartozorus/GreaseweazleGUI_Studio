@@ -551,12 +551,10 @@ function Get-WriteErasePasses([bool]$slow) {
     # appel, jamais --revs) avant l ecriture de l image (Start-ImageWrite, 140 ; ligne « Ce qui va se passer », 145 ;
     # duree de la page « Ecrire », 147) : reglage eraseHfreqPasses (040, page « Parametres »), borne de 1 a 16, en
     # ecriture lente (« Soignee ») ; 1, comme en 12.14, en ecriture rapide. Les effacements de la mesure sur l image, des
-    # calibrations, des reecritures du controle et de l outil « Effacer » n en dependent pas. 12.15 rc2 (B5) : restauration
-    # (toujours en ecriture lente, copie de flux ou secteur) comme la « Soignee », sauf sur une disquette identique a
-    # l original (Restore.OnOriginal) : un seul effacement, jamais plus ; les cylindres preserves n y sont jamais effaces
-    # (pistes du champ Pistes, Get-WriteErasePlan)
-    if (-not $slow) { return 1 }
-    if ($script:Restore -and $script:Restore.OnOriginal) { return 1 }
+    # calibrations, des reecritures du controle et de l outil « Effacer » n en dependent pas. Restauration : 1, comme en
+    # 12.15 rc1 (12.15 rc3 : les passes du reglage, suivies par la rc2, n ont pas montre de gain suffisant sur une copie de
+    # flux)
+    if (-not $slow -or $script:Restore) { return 1 }
     $n = ConvertTo-SettingValue 'eraseHfreqPasses' (Get-Setting 'eraseHfreqPasses')
     if ($null -eq $n) { return 1 }
     return [int]$n

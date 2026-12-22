@@ -80,6 +80,8 @@ $want = @(@('150-fn-pistes-densite.ps1', 'Get-TrackKeyOrder'), @('150-fn-pistes-
           @('300-fn-restauration.ps1', 'Finish-Restore'), @('300-fn-restauration.ps1', 'Write-RestoreReport'), @('270-fn-calib-complete.ps1', 'Format-CalDuration'), @('170-fn-controle-ecriture.ps1', 'Get-SlipNoRewrite'), @('300-fn-restauration.ps1', 'Enter-RestoreWait'),
           @('300-fn-restauration.ps1', 'Get-RestoreKeepCyls'), @('170-fn-controle-ecriture.ps1', 'Invoke-WriteCheckAnalysis'), @('170-fn-controle-ecriture.ps1', 'Test-RepFakeIndex'),
           @('170-fn-controle-ecriture.ps1', 'Set-CopyUnstable'), @('170-fn-controle-ecriture.ps1', 'Merge-RepRetries'), @('170-fn-controle-ecriture.ps1', 'Get-TargetStrictKeys'),
+          @('170-fn-controle-ecriture.ps1', 'Test-RepIgnored'), @('170-fn-controle-ecriture.ps1', 'Get-RepUncompared'), @('300-fn-restauration.ps1', 'Get-RestoreNotComparedText'), @('300-fn-restauration.ps1', 'Get-RestoreNotCountedText'),   # 12.15 rc3
+          @('300-fn-restauration.ps1', 'Get-RestoreRegularInfo'), @('300-fn-restauration.ps1', 'Get-RegularPrecText'),   # 12.15 rc3 : flux regularise
           @('300-fn-restauration.ps1', 'Get-RestoreFluxDetail'), @('300-fn-restauration.ps1', 'Get-RestoreWeakOrigin'))   # 12.15 rc2 (etape 4) : appelees par Finish-Restore
 $srcFn = @{}
 foreach ($pair in $want) {

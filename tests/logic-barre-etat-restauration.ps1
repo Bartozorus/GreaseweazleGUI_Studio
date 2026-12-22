@@ -267,6 +267,27 @@ $st18 = "$($script:Restore.Stage)/$($script:Restore.CalibDone)/$($script:Restore
 Invoke-RsCancelClick
 $d18a = (Get-Calls "Show-RestoreResult*$noteNone").Count - $n18a; $d18b = (Get-Calls "Show-RestoreResult*$noteLog*").Count - $n18b
 Chk 'R18' ($st18 -ceq 'wait/True/True/2' -and $null -eq $script:Restore -and $d18a -eq 0 -and $d18b -eq 1) "calibration faite sur une disquette sacrifiee puis attente de la destination ($st18) ; « Annuler » : note « rien n a ete ecrit » $d18a fois, « le detail est dans le journal et dans le rapport » $d18b fois"
+# R19 (12.15 rc3) : attente du changement de disquette comptee par les vraies Enter-RestoreWait et Resume-Restore : deux
+# attentes additionnees, confirmation refusee sans remise a zero ; abandon pendant l attente : debut garde pour le rapport
+New-Rs; Enter-Wait
+$s19 = ($null -ne $script:Restore.WaitStart); $script:Restore.WaitStart = (Get-Date).AddSeconds(-90)
+Enter-Wait; $k19 = [double]((Get-Date) - $script:Restore.WaitStart).TotalSeconds
+Resume-Restore $false
+$a19 = [double]$script:Restore.WaitSec; $z19 = ($null -eq $script:Restore.WaitStart)
+Enter-Wait; $script:Restore.WaitStart = (Get-Date).AddSeconds(-30); Resume-Restore $false
+$b19 = [double]$script:Restore.WaitSec
+Stop-Restore 'essai'; if ($hasSe) { Update-SeqEnd }
+Chk 'R19' ($s19 -and $k19 -ge 89 -and $z19 -and $a19 -ge 90 -and $a19 -lt 95 -and $b19 -ge 120 -and $b19 -lt 130) "attente du changement de disquette : 90 s puis 30 s, total $([math]::Round($b19)) s ; attente redemandee sans remise a zero ($([math]::Round($k19)) s)"
+# R20 (12.15 rc3) : verdict « a verifier » (Restore.ToCheck, pose par Finish-Restore) : barre d etat au repos, icone neutre ;
+# meme icone sans ToCheck : « reussie avec reserve », comme avant
+$t20 = @()
+foreach ($c in @(@('fr', $true), @('en', $true), @('fr', $false))) {
+    $script:Lang = $c[0]; New-Rs 'flux'; $script:Restore.ToCheck = $c[1]
+    Show-RestoreResult $true 'essai' 'h1'; Close-Restore; Update-SeqEnd
+    $t20 += ([string]$stOp.Text -replace '  -  \d\d:\d\d:\d\d$', '') + '|' + [object]::ReferenceEquals($stOp.Image, $script:StIcons.idle)
+}
+$script:Lang = 'fr'
+Chk 'R20' (($t20 -join '/') -ceq 'Restauration terminée, à vérifier|True/Restore finished, to be checked|True/Restauration réussie avec réserve|True') "barre d etat : $($t20 -join ' / ')"
 $fr = $allAst['Fail-Restore']
 $callsFr = @($fr.Body.FindAll({ param($x) $x -is [System.Management.Automation.Language.CommandAst] -and $x.GetCommandName() -eq 'Close-Restore' }, $true)).Count
 $sr = $allAst['Stop-Restore']

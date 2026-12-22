@@ -571,6 +571,11 @@ $script:ContentSpliceMinAnchors = 1
 # par tour, grappe restante de la zone de l index a ScpIdxClusterNs au plus de l index (G6), contenu identique a
 # l original par (a) et (b) (sinon piste relue sans tolerance). Sans decalage mesure : aucune tolerance
 $script:ScpIdxJoinTolAlignNs = 20000
+# 12.15 rc3 (A4) : meme raccord, piste dont aucun bloc unique ne permet de mesurer le decalage du contenu avant l index :
+# quand son contenu est celui de l original par (a) et (b), la grappe est cherchee a ScpIdxJoinFreeNs au plus de sa place sur
+# l original (Get-ScpJoinFreeShift, 190 ; Set-ContentJoinTolGuard, 170), avec les memes gardes. Decalages mesures sur les
+# pistes calees : 224 us au plus
+$script:ScpIdxJoinFreeNs = 250000
 # 12.15 rc2 (A2, A1) : fin d ecriture placee dans un espace vide (bloc WRSP du fichier ecrit, New-FluxWriteImage, 192) :
 # variable du reglage fluxSplice (table ci-dessous, Get-Setting et Set-SettingStore, 120), vrai par defaut. Avant l ecriture,
 # annonce des pistes dont l index tombe dans des donnees (Complete-RestoreRead, 300) ; apres, les textes suivent le fichier
@@ -602,6 +607,17 @@ $script:ContentSpliceWrspMarginNs = 500000
 # differente (reecrite), des blocs seulement aux bords ne sont qu un constat. Rejeu du 20/12/2026 : decalage du contenu
 # de 224 us au plus sur les pistes ecrites avec un point, 72 us au plus sur celles qui finissent a l index
 $script:ContentSpliceEdgeNs = 500000
+# 12.15 rc3 (A2) : intervalle de la copie lu juste hors de sa classe, alors que la classe la plus proche est celle de
+# l original au meme endroit : pas une difference de contenu, il ne compte que pour la qualite (Get-SnappedFlux, 170).
+# Meme endroit : ContentSpliceSnapCtx intervalles voisins de chaque cote identiques dans l original, a ContentSpliceSnapWin
+# intervalles au plus de la place attendue ; plus de ContentSpliceSnapMax hors classe dans le tour : rien n est ramene. Les
+# bornes des classes ne changent pas (des bornes plus larges partout donnaient de fausses differences)
+$script:ContentSpliceSnapCtx = 16
+$script:ContentSpliceSnapWin = 700
+$script:ContentSpliceSnapMax = 500
+# Somme des ecarts (cellules) de l intervalle et de ses 2 voisins de chaque cote : au-dela, vrai glissement, jamais ramene.
+# Meme borne pour la somme des ecarts des intervalles hors classe a ContentSpliceSnapCtx rangs au plus de lui
+$script:ContentSpliceSnapSum = 0.5
 # Garde par synchro (verification du 27/10/2026, Test-ScpZoneSync) : zone aussi jugee « avec donnees » si le tour 0
 # contient la double synchro MFM 0x4489 (classes ScpIdxSync : AmigaDOS, IBM et Atari MFM) qui commence a moins de
 # ScpIdxZoneNs apres l index, ou a moins de ScpIdxSyncBeforeNs avant la fin du tour 0 (secteur a cheval sur l index) : un
@@ -742,7 +758,7 @@ $script:SettingDefs = [ordered]@{
     # derive, New-FluxWriteImage, 192), coche par defaut ; variable FluxSpliceOn. Cle neuve write.fluxSplice
     fluxSplice         = @{ Sec = 'write';   Key = 'fluxSplice';         Type = 'bool';   Def = $true;    Var = 'FluxSpliceOn' }
     # 12.15 rc2 (B4) : restauration en copie de flux : flux regularise par l application (ScpStats.Regularize) dans le fichier
-    # derive ; decoche par defaut dans la rc2 (jamais essaye sur le materiel). Cle neuve restore.regular
+    # derive ; decoche par defaut (un seul essai materiel, le 22/12/2026 : un original, un lecteur). Cle neuve restore.regular
     restoreRegular     = @{ Sec = 'restore'; Key = 'regular';            Type = 'bool';   Def = $false }
     jitterOk           = @{ Sec = 'quality'; Key = 'jitterOk';           Type = 'int';    Def = $script:JitterStdOk;    Min = 30; Max = 300; Var = 'JitterOk' }
     jitterWatch        = @{ Sec = 'quality'; Key = 'jitterWatch';        Type = 'int';    Def = $script:JitterStdWatch; Min = 40; Max = 600; Var = 'JitterWatch' }

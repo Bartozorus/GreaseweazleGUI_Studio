@@ -38,7 +38,13 @@ $Wt = Get-TestRoot $Wt
 #      plus longs que le tour : tour inchange ; R10 garde de classe : cellule de l appelant 7,5 % sous celle du tour, les
 #      intervalles de 5 cellules que la cellule locale ferait sortir de leur classe restent bruts, les paires que la
 #      precompensation bornee ferait sortir de leur classe n en recoivent pas ; R11 aucune precompensation venant d un
-#      intervalle brut des bouts du tour.
+#      intervalle brut des bouts du tour. Duree gardee (12.15 rc3) : R12 intervalle hors classe entre deux voisins trop
+#      courts (ou trop longs), trou, deux hors classe de suite, hors classe au ras des bouts bruts : voisins bruts, duree
+#      de l endroit inchangee, rien de plus de brut ; R13 propriete, precompensation 0 puis 40 ns : intervalle brut a sa
+#      place d origine, transition jamais deplacee de plus de RegularMaxDrift cellule (plus la precompensation) ; R14 cas
+#      construit pour deriver (longue suite de 2T longs, puis de 4T courts) : la borne coupe, sans elle plus de 1 cellule.
+#      R15 duree locale : suite d intervalles courts (ou longs) tous dans leur classe : la duree de 2 a RegularSpan
+#      intervalles de suite ne change pas de plus de RegularMaxLocal cellule ; deplacement d une seule transition : corrige.
 # Bloc C# ScpStats de 030 copie tel quel ; aucun gw, aucune fenetre, aucun fichier ecrit hors du dossier de travail.
 # Non couvert ici : les enveloppes PowerShell (fichier derive, journal, controle de la copie, ecriture), les captures
 # reelles (rejeu hors depot contre les prototypes), le comportement de gw devant le bloc WRSP.
@@ -400,6 +406,92 @@ $eK = Get-RcPrecExpect $kK $rawK 2000 40
 $r11bad = 0; for ($i = 0; $i -lt $kK.Length; $i++) { if ($oK[$i] -ne $eK[$i]) { $r11bad++ } }
 $nK = $kK.Length
 Chk 'R11' ($r11bad -eq 0 -and $oK[0] -eq 6000 -and $oK[1] -eq 3960 -and $oK[$nK - 1] -eq 6000 -and $oK[$nK - 2] -eq 3960) "bouts bruts de 6 000 ns : 3T brut intact ($($oK[0]) et $($oK[$nK - 1]) ns), 2T voisin precompense du seul cote du 3T regularise ($($oK[1]) et $($oK[$nK - 2]) ns, et non 3 920) ; $($nK - $r11bad) sur $nK egaux a la regle"
+
+function Get-RcShift([int[]]$a, [int[]]$b, [int[]]$at) {
+    # Deplacement des transitions de $b par rapport a $a : Max (toutes), At (plus grand aux bords des intervalles $at)
+    $mark = New-Object 'System.Collections.Generic.HashSet[int]'; foreach ($i in $at) { [void]$mark.Add($i - 1); [void]$mark.Add($i) }
+    [long]$d = 0; [long]$mx = 0; [long]$ma = 0
+    for ($i = 0; $i -lt $a.Length; $i++) {
+        $d += $b[$i] - $a[$i]; $m = [math]::Abs($d)
+        if ($m -gt $mx) { $mx = $m }
+        if ($m -gt $ma -and $mark.Contains($i)) { $ma = $m }
+    }
+    return @{ Max = $mx; At = $ma }
+}
+# R12 : tour bruite de 2 000 ns par cellule ; endroits hors classe fabriques, dont le court de 2 700 ns entre deux 2T de
+# 3 675 et 3 525 ns (9 900 ns, 5 cellules a 100 ns pres : voisins ramenes a 4 000 ns, l endroit s allongerait de 800 ns)
+$rn12 = New-Object System.Random 1217
+$k12 = New-Object int[] 8000; $f12 = New-Object int[] 8000
+for ($i = 0; $i -lt 8000; $i++) { $k12[$i] = $rn12.Next(2, 5); $f12[$i] = $k12[$i] * 2000 + $rn12.Next(-90, 91) }
+$spots = [ordered]@{ 'court' = @(1000, @(3675, 2700, 3525)); 'long' = @(2000, @(6400, 4750, 4300)); 'trou' = @(3000, @(3700, 30000, 4250)); 'double' = @(4000, @(3650, 2700, 7000, 6350)); 'pres de l autre' = @(4500, @(3650, 2700, 3600, 2700, 3650)) }
+foreach ($s in $spots.Values) { for ($j = 0; $j -lt $s[1].Count; $j++) { $f12[$s[0] + $j] = $s[1][$j] } }
+$bad12 = @(); $x12 = @(); $rawAt = @()
+foreach ($p12 in @(0, 40)) {
+    $o12 = [ScpStats]::Regularize($f12, 2000.0, 0, $p12, 1)
+    foreach ($n in $spots.Keys) {
+        $i0 = $spots[$n][0]; $m = $spots[$n][1].Count
+        for ($j = 0; $j -lt $m; $j++) { if ($p12 -eq 0) { $rawAt += ($i0 + $j) }; if ($o12[$i0 + $j] -ne $f12[$i0 + $j]) { $bad12 += "$n rang $j : $($f12[$i0 + $j]) -> $($o12[$i0 + $j])" } }
+        if ($o12[$i0 - 1] -eq $f12[$i0 - 1] -and $o12[$i0 - 2] -eq $f12[$i0 - 2] -and $o12[$i0 + $m] -eq $f12[$i0 + $m] -and $o12[$i0 + $m + 1] -eq $f12[$i0 + $m + 1]) { $bad12 += "$n : plus que les voisins immediats bruts" }
+    }
+    if ([ScpStats]::Classes($o12, 2000) -cne [ScpStats]::Classes($f12, 2000)) { $bad12 += "classes changees ($p12 ns)" }
+    $x12 += , (Get-RcShift $f12 $o12 $rawAt)
+}
+# Hors classe au ras des bouts bruts (3 intervalles du debut et de la fin) : aucun effet de bord
+$f12b = [int[]]$f12.Clone(); $f12b[0] = 2700; $f12b[7999] = 2700
+$o12b = [ScpStats]::Regularize($f12b, 2000.0, 0, 0, 1)
+if ($o12b[0] -ne 2700 -or $o12b[1] -ne $f12b[1] -or $o12b[7999] -ne 2700 -or $o12b[7998] -ne $f12b[7998]) { $bad12 += 'hors classe au premier et au dernier intervalle' }
+Chk 'R12' ($bad12.Count -eq 0) "hors classe et ses voisins immediats bruts ($($spots.Count) endroits, premier et dernier intervalle du tour), precompensation 0 et 40 ns, memes classes ; ecarts : $(if ($bad12.Count) { @($bad12 | Select-Object -First 4) -join ' | ' } else { 'aucun' })"
+$lim = [ScpStats]::RegularMaxDrift
+Chk 'R13' ($lim -gt 0 -and $lim -le 0.5 -and $x12[0].At -le 1 -and $x12[1].At -le 1 -and $x12[0].Max -gt 0 -and $x12[0].Max -le ($lim * 2000 + 1) -and $x12[1].Max -le ($lim * 2000 + 41)) "duree entre deux reperes : intervalles bruts deplaces de $($x12[0].At) et $($x12[1].At) ns au plus (precompensation 0 et 40 ns) ; transition la plus deplacee : $($x12[0].Max) et $($x12[1].Max) ns (borne $lim cellule = $([int]($lim * 2000)) ns, plus la precompensation)"
+# R14 : 400 fois 2T de 4 250 ns (2,125 cellules), puis 400 fois 4T de 7 500 ns (3,75), quatre fois : la moyenne sur +/- 32
+# intervalles melange les deux a chaque frontiere ; sans la borne, les transitions voisines derivent de plus d une cellule
+$f14 = New-Object int[] 3200
+for ($i = 0; $i -lt 3200; $i++) { $f14[$i] = $(if (([math]::Floor($i / 400) % 2) -eq 0) { 4250 } else { 7500 }) }
+$o14 = [ScpStats]::Regularize($f14, 2000.0, 0, 0, 1)
+$x14 = Get-RcShift $f14 $o14 @()
+$dv = 0.0; $free = 0.0   # derive sans la borne, recalculee ici : k x cellule locale
+for ($i = 0; $i -lt 800; $i++) {
+    [double]$sf = 0; $sk = 0
+    for ($j = [math]::Max(0, $i - 32); $j -le $i + 32; $j++) { $sf += $f14[$j]; $sk += $(if ($f14[$j] -eq 4250) { 2 } else { 4 }) }
+    $dv += $(if ($f14[$i] -eq 4250) { 2 } else { 4 }) * $sf / $sk - $f14[$i]; if ([math]::Abs($dv) -gt $free) { $free = [math]::Abs($dv) }
+}
+$chg = 0; for ($i = 0; $i -lt 3200; $i++) { if ($o14[$i] -ne $f14[$i]) { $chg++ } }
+Chk 'R14' ($free -gt 2000 -and $x14.Max -le ($lim * 2000 + 1) -and $chg -gt 0 -and [ScpStats]::Classes($o14, 2000) -ceq [ScpStats]::Classes($f14, 2000) -and [math]::Abs((Get-RcSum $o14) - (Get-RcSum $f14)) -le 1) "suites longues de 2T longs et de 4T courts : transition la plus deplacee $($x14.Max) ns (sans la borne : $([int]$free) ns), $chg intervalles changes, memes classes, meme duree"
+
+function Get-RcLocal([int[]]$a, [int[]]$b) {
+    # Plus grand changement de duree, de $a a $b, sur 2 a 10 intervalles de suite
+    $d = New-Object long[] ($a.Length + 1); for ($i = 0; $i -lt $a.Length; $i++) { $d[$i + 1] = $d[$i] + $b[$i] - $a[$i] }
+    [long]$mx = 0
+    for ($i = 0; $i -lt $a.Length; $i++) {
+        if ($d[$i] -eq 0 -and $b[$i] -eq $a[$i]) { continue }
+        for ($w = 2; $w -le 10 -and $i + $w -le $a.Length; $w++) { $x = [math]::Abs($d[$i + $w] - $d[$i]); if ($x -gt $mx) { $mx = $x } }
+    }
+    return $mx
+}
+# R15 : tour bruite de 2 000 ns par cellule ; trois 2T de 3 500, 3 350 et 3 750 ns de suite (10 600 ns, chacun dans sa
+# classe, aucun hors classe : ramenes tous a 4 000 ns, l endroit s allongerait de 1 400 ns, 0,7 cellule), deux seulement,
+# trois 2T trop longs, un groupe au premier intervalle du tour ; une transition seule deplacee de 400 ns (4 400 puis 3 600 :
+# corrigee ; au-dela de RegularMaxLocal, 500 ns, elle resterait brute comme le reste)
+$rn15 = New-Object System.Random 1512
+$f15 = New-Object int[] 6000; for ($i = 0; $i -lt 6000; $i++) { $f15[$i] = $rn15.Next(2, 5) * 2000 + $rn15.Next(-60, 61) }
+for ($i = 2990; $i -lt 3030; $i++) { $f15[$i] = 4000 }; for ($i = 4990; $i -lt 5010; $i++) { $f15[$i] = 4000 }
+$sp15 = [ordered]@{ 'trois courts' = @(1000, @(3500, 3350, 3750)); 'au milieu de 2T' = @(3000, @(3500, 3350, 3750)); 'deux courts' = @(2000, @(3400, 3420)); 'trois longs' = @(4000, @(4500, 4620, 4300)); 'debut du tour' = @(0, @(3500, 3350, 3750)) }
+foreach ($s in $sp15.Values) { for ($j = 0; $j -lt $s[1].Count; $j++) { $f15[$s[0] + $j] = $s[1][$j] } }
+$f15[5000] = 4400; $f15[5001] = 3600
+$all15 = [int[]]$f15.Clone(); foreach ($s in $sp15.Values) { for ($j = 0; $j -lt $s[1].Count; $j++) { $all15[$s[0] + $j] = 4000 } }
+$bad15 = @(); $lo15 = @(); $ll = [ScpStats]::RegularMaxLocal * 2000
+foreach ($p15 in 0, 40) {
+    $o15 = [ScpStats]::Regularize($f15, 2000.0, 0, $p15, 1); $lo15 += (Get-RcLocal $f15 $o15)
+    foreach ($n in $sp15.Keys) {
+        $a0 = $sp15[$n][0]; $m = $sp15[$n][1].Count; [long]$d1 = 0; for ($j = 0; $j -lt $m; $j++) { $d1 += $o15[$a0 + $j] - $f15[$a0 + $j] }
+        if ([math]::Abs($d1) -gt $ll + 2 * $p15 + 1) { $bad15 += "$n : $d1 ns" }
+    }
+    if ([math]::Abs($o15[5000] - 4000) -gt 60 -or [math]::Abs($o15[5001] - 4000) -gt 60) { $bad15 += "transition seule non corrigee : $($o15[5000]), $($o15[5001])" }
+    if ([ScpStats]::Classes($o15, 2000) -cne [ScpStats]::Classes($f15, 2000)) { $bad15 += "classes changees ($p15 ns)" }
+}
+$r15 = 0; $o15 = [ScpStats]::Regularize($f15, 2000.0, 0, 0, 1); for ($i = 0; $i -lt 6000; $i++) { if ($o15[$i] -eq $f15[$i]) { $r15++ } }
+$w15 = Get-RcLocal $f15 $all15
+Chk 'R15' ([ScpStats]::RegularSpan -eq 10 -and $ll -gt 0 -and $ll -le 500 -and $w15 -ge 1400 -and $lo15[0] -le $ll + 1 -and $lo15[1] -le $ll + 81 -and $bad15.Count -eq 0 -and $r15 -lt 400) "duree de 2 a 10 intervalles de suite changee de $($lo15[0]) et $($lo15[1]) ns au plus (precompensation 0 et 40 ns ; borne $ll ns ; tous ramenes a leur longueur : $w15 ns) ; $r15 intervalles inchanges sur 6000 ; ecarts : $(if ($bad15.Count) { $bad15 -join ' | ' } else { 'aucun' })"
 
 $nk = ''; if ($script:Fail) { $nk = ' ; non conformes : ' + (@($script:FailIds) -join ', ') }
 "=== bilan logic-csharp-raccord : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

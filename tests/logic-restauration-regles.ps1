@@ -137,7 +137,7 @@ $code = (Get-FnText (Join-Path $m '220-fn-profil-precomp.ps1') @('Get-CurveDate'
         (Get-FnText (Join-Path $m '140-fn-ecriture.ps1') @('Update-WriteFactorNote', 'Get-WriteFactorNote', 'Get-WriteFactorPlan', 'Get-TargetWriteInfo', 'Get-WriteImageFamily', 'Get-TargetWriteBlock', 'Test-RawFluxWrite', 'Test-FluxImage', 'Set-WTabNotice', 'Clear-WTabNotice', 'Get-WProfileText', 'Set-WritePreset')) + "`r`n`r`n" +
         (Get-FnText (Join-Path $m '150-fn-pistes-densite.ps1') @('Test-HdFormat')) + "`r`n`r`n" +
         (Get-FnText (Join-Path $m '274-fn-contenu-calcul.ps1') @('Limit-WriteFactor')) + "`r`n`r`n" +
-        (Get-FnText (Join-Path $m '300-fn-restauration.ps1') @('Save-WriteTabState', 'Restore-WriteTabState', 'Get-RestoreFormat', 'Get-RsCalibText', 'Get-RestoreTargetInfo', 'Update-RsCalib', 'Update-RsRules', 'Get-RestorePlan', 'Get-RsCurveSet')) + "`r`n`r`n" +
+        (Get-FnText (Join-Path $m '300-fn-restauration.ps1') @('Save-WriteTabState', 'Restore-WriteTabState', 'Get-RestoreFormat', 'Get-RsCalibText', 'Get-RestoreTargetInfo', 'Update-RsCalib', 'Update-RsRules', 'Get-RestorePlan', 'Get-RsCurveSet', 'Test-RegularCurve', 'Get-RegularPrecText')) + "`r`n`r`n" +
         (Get-FnText (Join-Path $m '260-fn-calib-rapide.ps1') @('Get-LevelBeforeWriteKind')) + "`r`n`r`n" +
         (Get-FnText (Join-Path $m '120-fn-configuration.ps1') @('Set-Combo', 'Set-Num', 'Update-SettingDependents'))
 foreach ($k in $hand.Keys) { $code += "`r`n`r`nfunction $k $($hand[$k])" }
@@ -200,7 +200,7 @@ function Update-RsDrive { }
 function Update-CmpFmtFound { }
 function Reset-LibDat { }
 function Append-Log([string]$t) { $script:LogLines.Add($t) }
-function Get-Setting([string]$k) { if ($k -eq 'restoreFormat') { return [string]$script:S.RsFmt }; if ($k -eq 'levelBeforeWriteMode') { return 'content' }; throw "Get-Setting $k non prevu par ce test" }
+function Get-Setting([string]$k) { if ($k -eq 'restoreFormat') { return [string]$script:S.RsFmt }; if ($k -eq 'levelBeforeWriteMode') { return 'content' }; if ($k -eq 'restoreRegular') { return $false }; throw "Get-Setting $k non prevu par ce test" }
 # 12.15 rc2 (D8-i) : nombre de passes de l effacement haute frequence, cite par la ligne de resume de l ecriture lente de
 # Set-WritePreset (150 non extrait ; cette ligne n est pas jugee ici)
 function Get-WriteErasePasses([bool]$slow) { return 8 }

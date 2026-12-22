@@ -820,12 +820,13 @@ foreach ($k in @($keys | Sort-Object -Unique)) {
     if (-not $script:I18n.ContainsKey($k) -or [string]$script:I18n[$k] -ceq $k) { $iBad += "sans entree anglaise : « $($k.Substring(0, [math]::Min(60, $k.Length))) »"; continue }
     if ($old520 -contains $k) { continue }
     if ($rc9New -ccontains $k) { $nRc9++; continue }
+    if ($k -ceq 'sans vérification gw (image flux)') { continue }   # 12.15 rc3 : flux regularise d une restauration (011)
     $nNew++
     if ($rc4Keys -cnotcontains $k) { $iBad += "hors de la section rc4 : « $($k.Substring(0, [math]::Min(60, $k.Length))) »" }
 }
 $stale = @($allT | Where-Object { $_ -match 'ou, à défaut, vérification|gw écrit sans vérification|Écriture sans vérification de gw|Sans objet tant que le contrôle' })
 $nRs = @($keys | Where-Object { $_ -match 'ou, à défaut, vérification' } | Sort-Object -Unique).Count
-Chk 'I1' ($iBad.Count -eq 0 -and $nNew -eq 4 -and $nRc9 -eq 4 -and $nRawKey -eq 1 -and $segRaw -ceq 'sans vérification gw (image flux écrite telle quelle)' -and [string]$script:I18n[$segRaw] -ceq 'no gw verification (flux image written as is)' -and $nRs -eq 0 -and $stale.Count -eq 0) "$nNew textes nouveaux ou changes (segments, dont celui du flux brut pose par Get-WritePlan, journal, infobulles ; prereglage de l ecriture lente, regles, journal et rapport de la restauration : $nRs textes « controle de toutes les pistes ... ou, a defaut, verification gw ») : entree anglaise dans la section rc4 de 019 ; $nRc9 textes de la rc9 (contenu verifie par l application : segment, journal, infobulles) traduits dans la table de la 12.12 ; plus aucun texte « verification gw, N essais, controle de toutes les pistes » dans les modules ($($stale.Count)) ; ecarts : $(Get-List $iBad 3)"
+Chk 'I1' ($iBad.Count -eq 0 -and $nNew -eq 4 -and $nRc9 -eq 4 -and $nRawKey -eq 2 -and $segRaw -ceq 'sans vérification gw (image flux écrite telle quelle)' -and [string]$script:I18n[$segRaw] -ceq 'no gw verification (flux image written as is)' -and $nRs -eq 0 -and $stale.Count -eq 0) "$nNew textes nouveaux ou changes (segments, dont celui du flux brut pose par Get-WritePlan, journal, infobulles ; prereglage de l ecriture lente, regles, journal et rapport de la restauration : $nRs textes « controle de toutes les pistes ... ou, a defaut, verification gw ») : entree anglaise dans la section rc4 de 019 ; $nRc9 textes de la rc9 (contenu verifie par l application : segment, journal, infobulles) traduits dans la table de la 12.12 ; plus aucun texte « verification gw, N essais, controle de toutes les pistes » dans les modules ($($stale.Count)) ; ecarts : $(Get-List $iBad 3)"
 
 '--- D : CHANGELOG, README, version montree'
 $ch = [System.IO.File]::ReadAllText((Join-Path $Wt 'CHANGELOG.md'), [System.Text.Encoding]::UTF8)

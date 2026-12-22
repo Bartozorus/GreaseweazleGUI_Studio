@@ -672,18 +672,31 @@ public static class ScpStats {
     }
     // --- 12.15 rc2 (restauration en copie de flux) : intervalles d un tour ramenes a leur classe ---------------------------
     // Chaque intervalle classe k (2 a 5 cellules, regle de Classes) devient k x cellule locale (somme des intervalles
-    // classes / somme de leurs cellules, sur +/- 32 intervalles). Restent bruts : les intervalles hors classe ou trous, et
-    // ceux qui commencent dans les keepNs du debut du tour ou finissent dans les keepNs de sa fin. La somme des intervalles
-    // regularises est remise a celle des intervalles d origine. Precompensation precNs (bornee a 0 .. 0,15 x cell), regle
+    // classes / somme de leurs cellules, sur +/- 32 intervalles). Restent bruts : les intervalles hors classe ou trous et,
+    // 12.15 rc3, leurs voisins immediats (l intervalle hors classe et ses voisins se partagent souvent une duree juste :
+    // voisins ramenes seuls a leur longueur, l endroit s allongeait de 0,3 a 0,4 cellule), exclus aussi de la cellule
+    // locale ; ceux qui commencent dans les keepNs du debut du tour ou finissent dans les keepNs de sa fin.
+    // Duree gardee (12.15 rc3) : chaque troncon entre deux intervalles bruts garde sa somme d origine, donc tout
+    // intervalle brut reste a sa place dans le tour (resNs / 2 pres) ; entre les deux, aucune transition n est deplacee de
+    // plus de RegularMaxDrift cellule (hors precompensation, precNs au plus) : au-dela, la transition la plus deplacee
+    // revient a sa place et coupe le troncon en deux. Avant : seule la somme du tour entier etait gardee.
+    // Duree locale (12.15 rc3, cloture) : la duree de 2 a RegularSpan intervalles de suite ne change pas de plus de
+    // RegularMaxLocal cellule (hors precompensation) : au-dela, ces intervalles restent bruts. Cas vu : trois intervalles
+    // courts de suite, chacun juste dans sa classe, tous ramenes a 2 cellules : l endroit s allongeait de 0,65 cellule sans
+    // qu aucune transition ne soit deplacee de plus de 0,5.
+    // Precompensation precNs (bornee a 0 .. 0,15 x cell), regle
     // de gw : chaque transition entre un intervalle de 2 cellules et un intervalle de 3 ou 4 cellules est avancee dans
     // l intervalle de 2 cellules (2T raccourci de precNs par voisin long, 3T et 4T allonges de precNs par voisin de 2
     // cellules), jamais pres d un intervalle brut. Arrondi a resNs avec report de l erreur, intervalles bruts inchanges :
-    // duree du tour conservee a resNs / 2 pres, sauf quand la garde de classe ramene des intervalles bruts (l ecart peut
-    // alors depasser resNs / 2). Classe de chaque intervalle gardee (avec cell) : un intervalle que la cellule locale
-    // ferait changer de classe reste brut (piste bruitee, ou cell qui n est pas celle du tour), une paire que la
-    // precompensation ferait changer de classe n en recoit pas. cell : cellule du tour (Analyze ou MedianCell), pas celle
-    // d un autre profil. flux null : tableau vide ; cell non positive : copie inchangee.
+    // duree du tour conservee a resNs / 2 pres, sauf quand la garde de classe ramene des intervalles bruts a l arrondi
+    // (l ecart peut alors depasser resNs / 2). Classe de chaque intervalle gardee (avec cell) : un intervalle que la
+    // cellule locale ferait changer de classe reste brut (piste bruitee, ou cell qui n est pas celle du tour), une paire
+    // que la precompensation ferait changer de classe n en recoit pas. cell : cellule du tour (Analyze ou MedianCell), pas
+    // celle d un autre profil. flux null : tableau vide ; cell non positive : copie inchangee.
     public const int RegularHalf = 32;
+    public const double RegularMaxDrift = 0.5;
+    public const int RegularSpan = 10;
+    public const double RegularMaxLocal = 0.25;
     public static int[] Regularize(int[] flux, double cell, int keepNs, int precNs) { return Regularize(flux, cell, keepNs, precNs, 25); }
     public static int[] Regularize(int[] flux, double cell, int keepNs, int precNs, int resNs) {
         if (flux == null) return new int[0];
@@ -702,28 +715,54 @@ public static class ScpStats {
             ks[i] = k;
             raw[i] = k == 0 || st < keepNs || t > tot - keepNs;
         }
-        double[] pf = new double[n + 1]; long[] pk = new long[n + 1];
-        for (int i = 0; i < n; i++) { pf[i + 1] = pf[i] + (ks[i] > 0 ? flux[i] : 0); pk[i + 1] = pk[i] + ks[i]; }
-        double[] v = new double[n];
+        // nx : voisin immediat d un intervalle hors classe, brut lui aussi et hors de la cellule locale
+        bool[] nx = new bool[n];
         for (int i = 0; i < n; i++) {
-            v[i] = flux[i];
+            if (ks[i] == 0 || !((i > 0 && ks[i - 1] == 0) || (i + 1 < n && ks[i + 1] == 0))) continue;
+            nx[i] = true; raw[i] = true;
+        }
+        double[] pf = new double[n + 1]; long[] pk = new long[n + 1];
+        for (int i = 0; i < n; i++) { bool u = ks[i] > 0 && !nx[i]; pf[i + 1] = pf[i] + (u ? flux[i] : 0); pk[i + 1] = pk[i] + (u ? ks[i] : 0); }
+        double[] v = new double[n], v0 = new double[n];
+        for (int i = 0; i < n; i++) {
             if (raw[i]) continue;
             int a = Math.Max(0, i - RegularHalf), b = Math.Min(n, i + RegularHalf + 1);
-            v[i] = ks[i] * (pf[b] - pf[a]) / (pk[b] - pk[a]);
+            v0[i] = ks[i] * (pf[b] - pf[a]) / (pk[b] - pk[a]);
         }
-        // somme remise a celle d origine ; un intervalle qui changerait de classe redevient brut, puis nouvelle mise a la
-        // somme (le facteur reste proche de 1 : trois tours de boucle suffisent)
-        for (int it = 0; it < 3; it++) {
-            double s0 = 0, s1 = 0;
-            for (int i = 0; i < n; i++) if (!raw[i]) { s0 += flux[i]; s1 += v[i]; }
-            double sc = s1 > 0 ? s0 / s1 : 1;
-            bool moved = false;
-            for (int i = 0; i < n; i++) {
-                if (raw[i]) continue;
-                double w = v[i] * sc;
-                if (RegClass(w, cell) != ks[i]) { raw[i] = true; v[i] = flux[i]; moved = true; } else v[i] = w;
+        // Troncons [i, e[ sans intervalle brut ni coupure (cut[i] : la transition a la fin de i garde sa place) : somme
+        // remise a celle d origine ; un intervalle qui changerait de classe redevient brut (le troncon est alors coupe,
+        // et repris tel quel) ; sinon, transition deplacee de plus de RegularMaxDrift cellule : coupure a la plus
+        // deplacee. Chaque reprise ajoute un intervalle brut ou une coupure au moins : la boucle finit. Puis duree locale :
+        // un groupe de 2 a RegularSpan intervalles dont la duree change de plus de RegularMaxLocal cellule redevient brut,
+        // et tout est refait (un intervalle brut de plus au moins a chaque tour : la boucle finit aussi)
+        bool[] cut = new bool[n]; double[] dv = new double[n + 1];
+        bool again = true;
+        while (again) {
+            for (int i = 0; i < n; i++) v[i] = raw[i] ? flux[i] : v0[i];
+            int p0 = 0;
+            while (p0 < n) {
+                if (raw[p0]) { p0++; continue; }
+                int e = p0; double s0 = 0, s1 = 0;
+                while (e < n && !raw[e]) { s0 += flux[e]; s1 += v[e]; e++; if (cut[e - 1]) break; }
+                double sc = s1 > 0 ? s0 / s1 : 1;
+                bool moved = false;
+                for (int i = p0; i < e; i++) if (RegClass(v[i] * sc, cell) != ks[i]) { raw[i] = true; v[i] = flux[i]; moved = true; }
+                if (moved) continue;
+                double dev = 0, worst = RegularMaxDrift * cell; int at = -1;
+                for (int i = p0; i < e - 1; i++) { dev += v[i] * sc - flux[i]; if (Math.Abs(dev) > worst) { worst = Math.Abs(dev); at = i; } }
+                if (at >= 0) { cut[at] = true; continue; }
+                for (int i = p0; i < e; i++) v[i] *= sc;
+                p0 = e;
             }
-            if (!moved) break;
+            again = false;
+            for (int i = 0; i < n; i++) dv[i + 1] = dv[i] + v[i] - flux[i];
+            for (int i = 0; i + 2 <= n; i++) {
+                double wl = RegularMaxLocal * cell + 1e-6; int wn = 0;
+                for (int w = 2; w <= RegularSpan && i + w <= n; w++) { double x = Math.Abs(dv[i + w] - dv[i]); if (x > wl) { wl = x; wn = w; } }
+                if (wn == 0) continue;
+                for (int j = i; j < i + wn; j++) if (!raw[j]) { raw[j] = true; again = true; }
+                i += wn - 1;
+            }
         }
         double p = precNs; if (p < 0) p = 0; if (p > 0.15 * cell) p = 0.15 * cell;
         if (p > 0) {

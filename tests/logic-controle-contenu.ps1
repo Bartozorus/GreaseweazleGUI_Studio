@@ -13,6 +13,8 @@ $Wt = Get-TestRoot $Wt
 #  C1 a C3  Add-ContentCheck et Get-ContentCheckText sur de vrais fichiers SCP ecrits par le test : piste identique,
 #           piste differente, piste absente de la reference, piste reecrite relue a la passe suivante, reference
 #           indisponible (code retour, attente depassee, fichier absent), second tour de la reference.
+#  C4       12.15 rc3 : image en flux (aucune piste sure, simple constat) : intervalle relu juste hors de sa classe sans
+#           difference, vraie autre classe vue ; image avec des pistes sures : comparaison inchangee.
 #  W1       cablage (statique) : la reference est lancee avant les relectures, hors de Start-Gw et de la chaine ; les
 #           fonctions ajoutees n ecrivent ni l etat des pistes, ni les pistes faibles, ni la file des commandes.
 #  G1       Test-RefIndexGap : blanc de chaque cote de l index sur le tour de reference.
@@ -70,7 +72,8 @@ $all = @{}
 foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-Object { $_.Name -match '^[1-4]\d\d-fn-' } | Sort-Object Name)) {
     foreach ($fd in (Get-CcAst $f.FullName).FindAll({ param($x) $x -is $tFn }, $false)) { $all[$fd.Name] = $fd }
 }
-$new = @('Get-ContentRefArgs', 'Start-ContentRef', 'Get-ContentRef', 'Get-FluxTrimmed', 'Compare-TrackContent', 'Add-ContentCheck', 'Get-ContentCheckText')
+$new = @('Get-ContentRefArgs', 'Start-ContentRef', 'Get-ContentRef', 'Get-FluxTrimmed', 'Compare-TrackContent', 'Add-ContentCheck', 'Get-ContentCheckText',
+         'Compare-ContentRefs', 'Get-SnappedFlux', 'Test-SnapPlace')   # 12.15 rc3 : constat d une image en flux
 # rc9 (etape 2) : fonctions ajoutees, et celles qu elles lisent (images, champ Pistes)
 $new2 = @('Get-ContentGapWindows', 'Get-FluxIndexAt', 'Get-FluxSegments',   # 12.13 : blanc de piste d un IPF (serie R)
           'Test-ContentRefApplies', 'Get-ContentSureKeys', 'Test-RefIndexGap', 'Test-ContentOff', 'Set-ContentOff', 'Get-ContentDiffCounts', 'Set-ContentVerdicts', 'Get-ContentVerdict', 'Get-WriteContentPlan',
@@ -85,7 +88,7 @@ $sb = New-Object System.Text.StringBuilder
 [void]$sb.AppendLine($cs[0].Extent.Text)
 foreach ($n in $load) { [void]$sb.AppendLine($all[$n].Extent.Text); [void]$sb.AppendLine('') }
 foreach ($st in (Get-CcAst (Join-Path $mods '040-etat-formats.ps1')).EndBlock.Statements) {
-    if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and ($st.Left.Extent.Text -like '$script:ContentCheck*' -or $st.Left.Extent.Text -like '$script:ContentSure*' -or $st.Left.Extent.Text -ceq '$script:ContentOff')) { [void]$sb.AppendLine($st.Extent.Text) }
+    if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and ($st.Left.Extent.Text -like '$script:ContentCheck*' -or $st.Left.Extent.Text -like '$script:ContentSplice*' -or $st.Left.Extent.Text -like '$script:ContentSure*' -or $st.Left.Extent.Text -ceq '$script:ContentOff')) { [void]$sb.AppendLine($st.Extent.Text) }
 }
 $gen = Join-Path $here 'gen-controle-contenu.ps1'
 [System.IO.File]::WriteAllText($gen, $sb.ToString(), (New-Object System.Text.UTF8Encoding($true)))
@@ -296,6 +299,20 @@ $rn = New-CcRep @{ Scps = @($rd0) }; $nErr = ''; try { Add-ContentCheck $rn $key
 $wantWhy = 'gw convert a rendu le code 1|0 ; gw convert non terminé après 15 s|0 ; gw convert non lancé|0 ; fichier de référence absent|0 ; fichier de référence illisible|0'
 Chk 'C3' (($why -join ' ; ') -ceq $wantWhy -and -not $nErr -and (Get-ContentCheckText $rn) -ceq '') "reference indisponible, raison et pistes comparees : $($why -join ' ; ') ; controle sans comparaison lancee (Rep.Content absent) : rien, aucune erreur ($(-not $nErr))"
 
+# C4 : un intervalle de 2 cellules de la piste 0.1 relu a 4 725 ns (2,3625, juste hors de sa classe) ; puis un vrai 3
+$ix4 = 9000; while ($tB[$ix4] -ne 2) { $ix4++ }
+$c4 = @{}
+foreach ($v in 4725, 6000) {
+    $q4 = ConvertTo-CcRev25 $tB; $q4.DurNs += $v - $q4.Flux[$ix4]; $q4.Flux[$ix4] = $v
+    $rd4 = Join-Path $script:TempDir "check-c4-$v.scp"; Write-CcScp $rd4 @{ 1 = @($q4, $q4, $q4) } 3
+    foreach ($su in 'flux', 'sure', 'retiree') {
+        $r4 = New-CcCheckRep (New-CcProc); $r4.Scps = @($rd4); $r4.State['0.1'].Cell = 2000.0
+        $r4.Content.Guard = @{ '0.0' = $true; '0.1' = $true }; $r4.Content.Unsure = $(if ($su -ceq 'retiree') { @{ '0.1' = $true } } else { @{} }); $r4.Content.Sure = $(if ($su -ceq 'sure') { @{ '0.0' = $true; '0.1' = $true } } else { @{} })
+        Add-ContentCheck $r4 @('0.1'); $c4["$su $v"] = "$($r4.Content.Done['0.1'])$($r4.Content.Why)"
+    }
+}
+Chk 'C4' ($c4['flux 4725'] -ceq '0' -and [int]$c4['flux 6000'] -ge 1 -and [int]$c4['sure 4725'] -ge 1 -and [int]$c4['retiree 4725'] -ge 1) "image en flux : 2 cellules relues a 2,3625 : $($c4['flux 4725']) bloc(s) different(s), relues a 3 : $($c4['flux 6000']) ; piste sure d une image ADF ou IPF : $($c4['sure 4725']), piste sure non confirmee : $($c4['retiree 4725']) (comparaison inchangee)"
+
 '--- W. cablage'
 $swc = $all['Start-WriteCheck'].Extent.Text; $iwa = $all['Invoke-WriteCheckAnalysis'].Extent.Text; $cwc = $all['Complete-WriteCheck'].Extent.Text
 $w1a = ($swc.IndexOf('Start-ContentRef $rep') -gt 0 -and $swc.IndexOf('Start-ContentRef $rep') -lt $swc.IndexOf('Add-RepReads $groups') -and $iwa.Contains('Add-ContentCheck $rep $expected') -and $cwc.Contains('$ctl = Get-ContentCheckText $rep; if ($ctl) { Append-Log $ctl }'))
@@ -310,8 +327,8 @@ $w1b = @($new | Where-Object {
 # rc9 : Invoke-WriteCheckAnalysis pose la raison d une comparaison arretee (garde autour de l etat du contenu) ;
 # Stop-WriteCheck lit si une comparaison a eu lieu (controle abandonne sans la verification de gw)
 # 12.15 rc2 (A3) : comparaison de la copie d une restauration a l original (Add-ContentSpliceCheck et l original instable,
-# Test-ContentOrigUnstable) : elle-meme une comparaison, testee par logic-controle-copie
-$w1c = @($all.Keys | Where-Object { $new -notcontains $_ -and $new2 -notcontains $_ -and @('Invoke-WriteCheckAnalysis', 'Stop-WriteCheck', 'Add-ContentSpliceCheck', 'Test-ContentOrigUnstable') -notcontains $_ -and $all[$_].Extent.Text -match '\.Content\.(Done|Skip|Why|Ref|Proc|Sure|Guard|Unsure)|Get-ContentRef\b|Compare-TrackContent' })
+# Test-ContentOrigUnstable ; 12.15 rc3 : Compare-ContentRefs) : elle-meme une comparaison, testee par logic-controle-copie
+$w1c = @($all.Keys | Where-Object { $new -notcontains $_ -and $new2 -notcontains $_ -and @('Invoke-WriteCheckAnalysis', 'Stop-WriteCheck', 'Add-ContentSpliceCheck', 'Test-ContentOrigUnstable', 'Compare-ContentRefs') -notcontains $_ -and $all[$_].Extent.Text -match '\.Content\.(Done|Skip|Why|Ref|Proc|Sure|Guard|Unsure)|Get-ContentRef\b|Compare-TrackContent' })
 Chk 'W1' ($w1a -and $w1b.Count -eq 0 -and $w1c.Count -eq 0) "Start-WriteCheck lance la reference avant les relectures, Invoke-WriteCheckAnalysis compare, Complete-WriteCheck ecrit la ligne ($w1a) ; les $($new.Count) fonctions ajoutees n appellent ni Start-Gw ni la chaine et n ecrivent ni l etat des pistes, ni les pistes faibles, ni la file (en defaut : $(if ($w1b.Count) { $w1b -join ', ' } else { 'aucune' })) ; hors du controle lui-meme (Invoke-WriteCheckAnalysis, Stop-WriteCheck) et de l etape 2, aucune autre fonction ne lit le resultat de la comparaison (en defaut : $(if ($w1c.Count) { $w1c -join ', ' } else { 'aucune' }))"
 
 # =====================================================================================================================

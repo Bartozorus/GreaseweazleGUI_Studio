@@ -75,7 +75,7 @@ $sLog = Get-Stmt $f300 'Start-RestoreWrite' 'IfStatementAst' 'if ($r.Plan -eq ''
 if (-not $sLog) { $sLog = Get-Stmt $f300 'Start-RestoreWrite' 'PipelineAst' 'Append-Log ((T "Restauration : écriture tête par tête, {0} essais par piste' }
 if (-not $sLog) { throw 'ligne de journal des regles d ecriture introuvable dans Start-RestoreWrite' }
 $code = (Get-FnText $f300 @('Get-RestoreFormat', 'Get-RsCalibText', 'Get-RestoreTargetInfo', 'Update-RsCalib', 'Update-RsRules', 'Write-RestoreReport', 'Get-RestoreStem')) + "`r`n`r`n" +
-        (Get-FnText $f300 @('Get-RestorePlan', 'Get-RsCurveSet') -Optional) + "`r`n`r`n" +
+        (Get-FnText $f300 @('Get-RestorePlan', 'Get-RsCurveSet', 'Test-RegularCurve', 'Get-RegularPrecText', 'Get-RestoreRegularInfo') -Optional) + "`r`n`r`n" +
         (Get-FnText (Join-Path $m '260-fn-calib-rapide.ps1') @('Get-LevelBeforeWriteKind') -Optional) + "`r`n`r`n" +
         (Get-FnText (Join-Path $m '220-fn-profil-precomp.ps1') @('Get-CurveDate')) + "`r`n`r`n" +
         (Get-FnText (Join-Path $m '230-fn-calib-courbe.ps1') @('Get-CalibFamilyName')) + "`r`n`r`n" +

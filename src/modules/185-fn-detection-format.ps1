@@ -210,7 +210,7 @@ function Get-UnknownFormatResult([bool]$hd, [string]$why, [string]$score) {
     if ($hd) {
         return New-DiskFormatResult 'unknown' '' 'stop' ((T "format haute densité non reconnu ({0}) : une copie de flux ne pourrait pas être contrôlée. Si vous connaissez le format, choisissez-le dans la liste.") -f $why) $score (T 'format haute densité non reconnu, arrêt avant toute écriture') '' (T 'format haute densité non reconnu')
     }
-    return New-DiskFormatResult 'unknown' '' 'flux' ((T "Format non reconnu ({0}) : copie exacte du flux, sans comparaison par secteur.") -f $why) $score (T 'format non reconnu, copie exacte du flux') '' (T 'format non reconnu')
+    return New-DiskFormatResult 'unknown' '' 'flux' ((T "Format non reconnu ({0}) : copie du flux, sans comparaison par secteur.") -f $why) $score (T 'format non reconnu, copie du flux') '' (T 'format non reconnu')
 }
 
 function Select-DiskFormat($m) {
@@ -273,7 +273,7 @@ function Select-DiskFormat($m) {
                 # FIX2 : piste 0 vierge en double densite (restauration) : D5, trois cylindres de plus, avant de conclure
                 if (-not $m.ProbeDone) { $res = New-DiskFormatResult 'blank' '' '' '' $score ''; $res.NeedProbe = $true; return $res }
                 if ([int]$m.ProbeData -gt 0) {
-                    return New-DiskFormatResult 'protect' '' 'flux' ((T "Piste 0 sans donnée lisible, mais données sur {0} des {1} pistes sondées (cylindres 1, 40 et 79) : piste 0 non formatée, protection contre la copie probable. Copie exacte du flux, sans comparaison par secteur.") -f "$([int]$m.ProbeData)", "$([int]$m.ProbeTracks)") $score ((T "{0} ; données sur {1} des {2} pistes sondées : piste 0 non formatée, copie exacte du flux") -f $tail, "$([int]$m.ProbeData)", "$([int]$m.ProbeTracks)") '' (T 'piste 0 non formatée')
+                    return New-DiskFormatResult 'protect' '' 'flux' ((T "Piste 0 sans donnée lisible, mais données sur {0} des {1} pistes sondées (cylindres 1, 40 et 79) : piste 0 non formatée, protection contre la copie probable. Copie du flux, sans comparaison par secteur.") -f "$([int]$m.ProbeData)", "$([int]$m.ProbeTracks)") $score ((T "{0} ; données sur {1} des {2} pistes sondées : piste 0 non formatée, copie du flux") -f $tail, "$([int]$m.ProbeData)", "$([int]$m.ProbeTracks)") '' (T 'piste 0 non formatée')
                 }
                 $tail += (T ' ; ') + ((T "aucune donnée sur les {0} pistes sondées (cylindres 1, 40 et 79)") -f "$([int]$m.ProbeTracks)")
             }
@@ -288,7 +288,7 @@ function Select-DiskFormat($m) {
         if ($aInc.Count -gt 0 -and -not $hd) {
             $k = $aInc[0]; $x = $ami[$k]
             $fx = $(if ($x) { [int]$x.Found } else { 0 }); $tx = $(if ($x -and $x.Total -gt 0) { [int]$x.Total } else { [int](Get-FormatGeometry $af).Spt })
-            $res = New-DiskFormatResult 'protect' $af 'flux' ((T "{0} : piste {1} incomplète ({2}/{3} secteurs), protection contre la copie probable. Copie exacte du flux, sans comparaison par secteur.") -f $name, $k, "$fx", "$tx") $score ((T "protection contre la copie probable (piste {0} incomplète), copie exacte du flux") -f $k) $short (T 'protection contre la copie probable')
+            $res = New-DiskFormatResult 'protect' $af 'flux' ((T "{0} : piste {1} incomplète ({2}/{3} secteurs), protection contre la copie probable. Copie du flux, sans comparaison par secteur.") -f $name, $k, "$fx", "$tx") $score ((T "protection contre la copie probable (piste {0} incomplète), copie du flux") -f $k) $short (T 'protection contre la copie probable')
             return $res
         }
         return New-DiskFormatResult 'amiga' $af 'sector' $lab $score ((T "format retenu : {0}") -f $af) $short
@@ -324,7 +324,7 @@ function Select-DiskFormat($m) {
         $inc = @(@('0.0', '0.1') | Where-Object { $ibm[$_].Found -lt $ibm[$_].Total })
         if ($inc.Count -gt 0 -and -not $hd) {
             $k = $inc[0]
-            return New-DiskFormatResult 'protect' $fmt 'flux' ((T "{0} : piste {1} incomplète ({2}/{3} secteurs), protection contre la copie probable. Copie exacte du flux, sans comparaison par secteur.") -f $name, $k, "$($ibm[$k].Found)", "$($ibm[$k].Total)") $score ((T "protection contre la copie probable (piste {0} incomplète), copie exacte du flux") -f $k) $short (T 'protection contre la copie probable')
+            return New-DiskFormatResult 'protect' $fmt 'flux' ((T "{0} : piste {1} incomplète ({2}/{3} secteurs), protection contre la copie probable. Copie du flux, sans comparaison par secteur.") -f $name, $k, "$($ibm[$k].Found)", "$($ibm[$k].Total)") $score ((T "protection contre la copie probable (piste {0} incomplète), copie du flux") -f $k) $short (T 'protection contre la copie probable')
         }
         # FIX2 : BPB plausible qui annonce plus de secteurs que le format n en lit : gw ne lirait que les cylindres du format
         $g = Get-FormatGeometry $fmt
@@ -334,7 +334,7 @@ function Select-DiskFormat($m) {
             if ($hd) {
                 return New-DiskFormatResult 'extended' $fmt 'stop' ((T "{0} : {1} ; une copie de flux haute densité ne pourrait pas être contrôlée : arrêt avant toute écriture.") -f $name, $why) $score (((T "format haute densité étendu ({0} cylindres annoncés), arrêt avant toute écriture") -f "$bc") + $bootTxt) $short (T 'format haute densité étendu')
             }
-            return New-DiskFormatResult 'extended' $fmt 'flux' ((T "{0} : {1}. Copie exacte du flux, sans comparaison par secteur.") -f $name, $why) $score (((T "format étendu ({0} cylindres annoncés), copie exacte du flux") -f "$bc") + $bootTxt) $short (T 'format étendu au-delà de ses cylindres')
+            return New-DiskFormatResult 'extended' $fmt 'flux' ((T "{0} : {1}. Copie du flux, sans comparaison par secteur.") -f $name, $why) $score (((T "format étendu ({0} cylindres annoncés), copie du flux") -f "$bc") + $bootTxt) $short (T 'format étendu au-delà de ses cylindres')
         }
         return New-DiskFormatResult $kind $fmt 'sector' (((T "{0}, {1}/{2} secteurs") -f $name, "$nIbm", "$(2 * $spt)") + $note) $score (((T "format retenu : {0}") -f $fmt) + $bootTxt) $short
     }

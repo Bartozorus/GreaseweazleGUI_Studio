@@ -79,7 +79,8 @@ if ($sIwSp) {
         (Get-Stmt 'Start-ImageWrite' 'IfStatementAst' 'if (-not (Test-TargetWriteAllowed'),
         (Get-Stmt 'Start-ImageWrite' 'AssignmentStatementAst' '$ie = Get-ImageEncoding'),
         $sIwSp,
-        (Get-Stmt 'Start-ImageWrite' 'IfStatementAst' 'if ($sp.Flux)'),
+        (Get-Stmt 'Start-ImageWrite' 'AssignmentStatementAst' '$regAsk = '),   # 12.15 rc3 : flux a regulariser (restauration)
+        (Get-Stmt 'Start-ImageWrite' 'IfStatementAst' 'if ($sp.Flux -and -not $regAsk)'),
         (Get-Stmt 'Start-ImageWrite' 'AssignmentStatementAst' '$nt = @($sp.Nt)'),
         (Get-Stmt 'Start-ImageWrite' 'IfStatementAst' 'if ($nt.Count -gt 0)'),
         (Get-Stmt 'Start-ImageWrite' 'IfStatementAst' 'if ($sp.NonMfm)'),
