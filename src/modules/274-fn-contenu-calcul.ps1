@@ -688,6 +688,17 @@ function ConvertTo-ScaledSpec([string]$spec, [double]$f, [int]$hard) {
     return (@($parts) -join ':')
 }
 
+function Get-ScaledSpecValues([string]$spec, [double]$f, [int]$hard) {
+    # 12.15 rc3 (P3) : valeurs du profil $spec mises a l echelle par $f AVANT l arrondi au ns de ConvertTo-ScaledSpec
+    # (memes bornes : au plus max(hard, v), au moins 0), par cylindre de 0 a la derniere entree (au-dela, gw garde cette
+    # derniere valeur) : tableau de nombres, vide sans entree lisible. Loi des pistes tres longues (Get-TrackLenWrite, 142)
+    $last = -1
+    foreach ($m in [regex]::Matches($spec, '(\d+)\s*=\s*(\d+)')) { $last = [math]::Max($last, [int]$m.Groups[1].Value) }
+    $r = New-Object double[] ($last + 1)
+    for ($c = 0; $c -le $last; $c++) { $v = [double](Get-SpecValue $spec $c); $r[$c] = [math]::Max(0.0, [math]::Min($f * $v, [math]::Max([double]$hard, $v))) }
+    return ,$r
+}
+
 function Get-DriveK([string]$drive, [string]$fam, [int]$h, $brand = $null) {
     # k du lecteur pour une ecriture sans mesure sur l image (C.3 ; decision de l utilisateur du 25/10/2026) : MEDIANE des
     # k* des 3 derniers enregistrements de ce lecteur, de cette famille et de cette tete (date de mesure, ordre d ajout a

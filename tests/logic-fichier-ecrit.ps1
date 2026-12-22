@@ -39,6 +39,13 @@ $Wt = Get-TestRoot $Wt
 #  F16b (etape 7) Get-WrModeMinutes : flux brut sans cout de verification de gw (Test-RawFluxWrite reelle).
 #  F23 (etape 7) instruction reelle de Start-ImageWrite apres la vraie Invoke-FluxWritePrep : Restore.Regular faux quand
 #      aucune piste n est regularisee (ligne du facteur gardee), vrai sinon (ligne effacee).
+#  F24 (12.15 rc3) piste au raccord du duplicateur (Restore.Read.JoinKeys) : regularisee, trou et bouts de 1 ms intacts, suite
+#      des classes et duree gardees ; intervalles ambigus (dans leur classe, a plus de 0,30 cellule) : plus de 4 dans le tour
+#      0 ou le tour 1, hors des bouts, piste brute et motif au journal ; 4, ou seulement dans les bouts : regularisee.
+#  F25 (12.15 rc3) piste au raccord ET dans un autre ensemble (dont ZoneFail, zones non cherchees) : brute.
+#  F26 (12.15 rc3) bouts bruts plus courts que la zone de l index : pistes au raccord brutes, motif au journal.
+#  F27 (12.15 rc3) analyse d une image SCP par Start-ImageWrite (instruction reelle) : pistes deja au-dela du jitter « bon »
+#      (ImageSrcJit), gardees avec les pistes faibles de l image (ScpWeakCache.Jit), rien pour une image ecrite avec un format.
 # Non couvert : ScpSplice.Plan sur un vrai flux (rejeu hors depot, et logic-csharp-raccord), gw et le materiel, l ecriture
 # physique d un bloc WRSP, Start-ImageWrite execute avec un SCP.
 $ErrorActionPreference = 'Stop'
@@ -84,6 +91,14 @@ if ($g17.Count -ne 1) { throw "instruction WriteSplice de Read-GwOutput : $($g17
 $r23 = @($fnAst['Start-ImageWrite'].Body.FindAll({ param($x) $x -is [System.Management.Automation.Language.IfStatementAst] -and $x.Extent.Text.StartsWith('if ($script:Restore -and $script:Restore.Regular -and -not') }, $true))
 if ($r23.Count -ne 1) { throw "instruction Restore.Regular de Start-ImageWrite : $($r23.Count)" }
 [void]$sb.AppendLine("function Invoke-FeRegReset {`r`n" + $r23[0].Extent.Text + "`r`n}")
+# F27 (12.15 rc3) : instruction reelle de Start-ImageWrite qui analyse l image SCP de l onglet
+$a27 = @($fnAst['Start-ImageWrite'].Body.FindAll({ param($x) $x -is [System.Management.Automation.Language.IfStatementAst] -and $x.Extent.Text.StartsWith('if (-not $script:Restore -and $script:ScpStatsOk -and [System.IO.Path]::GetExtension($txtWFile.Text)') }, $true))
+if ($a27.Count -ne 1) { throw "analyse SCP de Start-ImageWrite : $($a27.Count)" }
+[void]$sb.AppendLine("function Invoke-FeScpScan {`r`n" + $a27[0].Extent.Text + "`r`n}")
+# Instruction reelle qui remet la liste a vide au debut de chaque ecriture, avant cette analyse
+$z27 = @($fnAst['Start-ImageWrite'].Body.FindAll({ param($x) $x -is [System.Management.Automation.Language.AssignmentStatementAst] -and $x.Extent.Text -ceq '$script:ImageSrcJit = $null' }, $true))
+if ($z27.Count -ne 1 -or $z27[0].Extent.StartOffset -gt $a27[0].Extent.StartOffset) { throw "remise a vide d ImageSrcJit dans Start-ImageWrite : $($z27.Count)" }
+[void]$sb.AppendLine("function Invoke-FeScpReset {`r`n" + $z27[0].Extent.Text + "`r`n}")
 $gen = Join-Path $here 'gen-fichier-ecrit.ps1'
 [System.IO.File]::WriteAllText($gen, $sb.ToString(), (New-Object System.Text.UTF8Encoding($true)))
 . $gen
@@ -468,7 +483,7 @@ $script:Settings['restoreRegular'] = $true; $script:DriveCurves = @{}
 $c13r = Invoke-Fe13 $f13r '' @('write') ''
 $want13r = Join-Path $img 'orig13 - écriture.scp'
 if ([string]$c13r.R -cne $want13r -or -not (Test-Path -LiteralPath $want13r) -or -not $c13r.FW.Regular -or $c13r.FW.Splice -or (@($c13r.FW.Reg | Sort-Object) -join ',') -cne '0.0,0.1' -or (@($c13r.FW.Raw) -join ',') -cne '1.0,1.1' -or $c13r.FW.Prec) { $e13 += "restauration : $($c13r.R) ; regularisees $(@($c13r.FW.Reg) -join ',')" }
-if (@($c13r.Log | Where-Object { $_ -ceq 'Restauration : aucune courbe de précompensation du lecteur A : flux régularisé écrit sans précompensation.' }).Count -ne 1 -or @($c13r.Log | Where-Object { $_ -like 'Restauration : flux préparé pour l''écriture : 2 piste(s) régularisée(s)*, 2 piste(s) recopiée(s) telles quelles (protection, zone instable ou raccord : 1.0, 1.1).' }).Count -ne 1 -or @($c13r.Log | Where-Object { $_ -like "Écriture du flux : fichier écrit : *orig13 - écriture.scp. L'original n'est pas modifié." }).Count -ne 1) { $e13 += "journal de la restauration : $(Get-List $c13r.Log)" }
+if (@($c13r.Log | Where-Object { $_ -ceq 'Restauration : aucune courbe de précompensation du lecteur A : flux régularisé écrit sans précompensation.' }).Count -ne 1 -or @($c13r.Log | Where-Object { $_ -like 'Restauration : flux préparé pour l''écriture : 2 piste(s) régularisée(s)*, 2 piste(s) recopiée(s) telles quelles (protection, zones de vitesse non cherchées, zone instable, piste critique, hors norme, non mesurée ou non formatée, garde de la régularisation : 1.0, 1.1).' }).Count -ne 1 -or @($c13r.Log | Where-Object { $_ -like "Écriture du flux : fichier écrit : *orig13 - écriture.scp. L'original n'est pas modifié." }).Count -ne 1) { $e13 += "journal de la restauration : $(Get-List $c13r.Log)" }
 # Original reconnu : aucune regularisation, aucun fichier (aucun point)
 $script:Restore.OnOriginal = $true; Remove-Item -LiteralPath $want13r -Force
 $c13o = Invoke-Fe13 $f13r '' @('write') ''
@@ -665,6 +680,131 @@ if ($g23a -or $n23a -cne 'none' -or $l23a -cne $ln -or ($c23a.FW -and $c23a.FW.R
 if (-not $g23b -or $l23b -cne '' -or -not ($c23b.FW -and $c23b.FW.Regular)) { $e23 += "regularise : Regular $g23b, ligne « $l23b »" }
 if (-not $n23) { $e23 += 'hors restauration : erreur' }
 Chk 'F23' ($e23.Count -eq 0) "toutes les pistes gardees brutes : Restore.Regular $g23a, ligne du facteur gardee ($($l23a -ceq $ln)) ; pistes regularisees : $g23b, ligne effacee ($($l23b -ceq '')) ; hors restauration sans erreur ($n23) ; ecarts : $(Get-List $e23)"
+
+# =====================================================================================================================
+'--- F24, F25, F26 : pistes au raccord du duplicateur, intervalles ambigus (12.15 rc3)'
+# Tours de 7 000 intervalles (environ 42 ms). Trou de 25 us (1 000 tics) a 240 us environ de l index, avant (0.0) ou apres
+# (0.1) ; intervalles de 2,325 cellules (186 tics) : dans leur classe, a plus de 0,30 cellule de sa valeur
+function Set-FeHole([int[]]$f, [bool]$end) {
+    [long]$acc = 0; $i = 0
+    if ($end) { $i = $f.Length - 1; while ($acc -lt 9600) { $acc += $f[$i]; $i-- } } else { while ($acc -lt 9600) { $acc += $f[$i]; $i++ } }
+    $f[$i] = 1000
+}
+function Set-FeFuzzy([int[]]$f, [int]$from, [int]$n, [int]$step) { for ($j = 0; $j -lt $n; $j++) { $f[$from + $j * $step] = 186 } }
+$t24 = @{}; foreach ($tn in 0..7) { $t24[$tn] = @((New-FeFlux 7000), (New-FeFlux 7000)) }
+foreach ($r in 0, 1) {
+    Set-FeHole $t24[0][$r] $true; Set-FeHole $t24[1][$r] $false                 # 0.0, 0.1 : raccord ordinaire
+    Set-FeHole $t24[2][$r] $true; Set-FeFuzzy $t24[2][$r] 2000 10 40            # 1.0 : raccord et 10 intervalles ambigus
+    Set-FeFuzzy $t24[4][$r] 2000 4 40                                           # 2.0 : 4 ambigus, pas plus
+    Set-FeFuzzy $t24[6][$r] 5 20 3; Set-FeFuzzy $t24[6][$r] 6930 20 3           # 3.0 : ambigus dans les seuls bouts bruts
+}
+Set-FeFuzzy $t24[5][1] 2000 5 40                                                # 2.1 : 5 ambigus, tour 1 seulement
+$s24 = New-FeScp $t24 2; $f24 = Join-Path $img 'orig24.scp'; [System.IO.File]::WriteAllBytes($f24, $s24)
+$realPlan24 = ${function:Get-FluxSplicePlan}
+Set-Item -Path function:Get-FluxSplicePlan -Value { param([string]$path, [byte[]]$data = $null) return $script:FePlan }
+$script:FePlan = @{ Tracks = @{}; Points = @(); Data = @(); Risk = @() }
+foreach ($tn in 0..7) { $script:FePlan.Tracks[(Get-FeKey $tn)] = New-FePlanTrack $tn 2000 0 -1 'VIDE' }
+$script:Settings['restoreRegular'] = $true; $script:DriveCurves = @{}
+function Invoke-Fe24($read) {
+    $script:Restore = @{ Mode = 'flux'; Regular = $true; OnOriginal = $false; Orig = $f24; Read = $read }
+    $c = Invoke-Fe13 $f24 '' @('write') ''
+    $o = if ([string]$c.R -cne $f24) { [System.IO.File]::ReadAllBytes([string]$c.R) } else { $s24 }
+    return @{ Reg = ((Sort-TrackKeys @($c.FW.Reg)) -join ','); Raw = (@($c.FW.Raw) -join ','); Log = $c.Log; Out = $o; FW = $c.FW }
+}
+function Get-Fe24Diff($o, [int]$tn) {
+    # Ecarts d une piste regularisee : bouts de 1 ms, trous, classes, duree ; milieu reellement change
+    $e = @(); $chg = 0; $holes = 0
+    foreach ($r in 0, 1) {
+        $a = (Get-FeRev $s24 $tn $r).Flux; $b = (Get-FeRev $o $tn $r).Flux
+        if ($a.Length -ne $b.Length) { return @('nombre d intervalles') }
+        if ([ScpStats]::Classes([int[]]$b, 80.0) -cne [ScpStats]::Classes([int[]]$a, 80.0)) { $e += "tour $r : classes" }
+        $tot = Get-FeSum $a; if ([math]::Abs((Get-FeSum $b) - $tot) -gt 1) { $e += "tour $r : duree" }
+        [long]$t = 0
+        for ($i = 0; $i -lt $a.Length; $i++) {
+            $st = $t; $t += $a[$i]
+            if ($b[$i] -ne $a[$i]) { $chg++; if ($st -lt 40000 -or $t -gt $tot - 40000) { $e += "tour $r : bout change ($i)" } }
+            if ($a[$i] -ge 800) { $holes++; if ($b[$i] -ne $a[$i]) { $e += "tour $r : trou change" } }
+        }
+    }
+    if ($chg -lt 5000) { $e += "$chg intervalles changes seulement" }
+    if ($tn -lt 2 -and $holes -ne 2) { $e += "$holes trou(s) dans le flux d essai" }
+    return $e
+}
+$jk24 = @{ '0.0' = $true; '0.1' = $true; '1.0' = $true }
+$c24 = Invoke-Fe24 @{ JoinKeys = $jk24 }
+$e24 = @()
+if ($c24.Reg -cne '0.0,0.1,1.1,2.0,3.0,3.1' -or $c24.Raw -cne '1.0,2.1') { $e24 += "regularisees $($c24.Reg) ; brutes $($c24.Raw)" }
+foreach ($tn in 0, 1, 3, 4, 6, 7) { $e24 += @(Get-Fe24Diff $c24.Out $tn | ForEach-Object { "piste $(Get-FeKey $tn), $_" }) }
+foreach ($tn in 2, 5) { foreach ($r in 0, 1) { $a = Get-FeRev $s24 $tn $r; if (-not (Test-FeSame $c24.Out $a.Off $s24 $a.Off $a.Bytes)) { $e24 += "piste brute $(Get-FeKey $tn) changee" } } }
+if (@($c24.Log | Where-Object { $_ -like "Restauration : flux préparé pour l'écriture : 6 piste(s) régularisée(s)*, 2 piste(s) recopiée(s) telles quelles (*garde de la régularisation : 1.0, 2.1)." }).Count -ne 1 -or
+    @($c24.Log | Where-Object { $_ -ceq "Restauration : 2 piste(s) recopiée(s) telles quelles : plusieurs intervalles y tombent entre deux longueurs, et leur donner une longueur exacte pourrait changer une protection (1.0, 2.1)." }).Count -ne 1 -or
+    @($c24.Log | Where-Object { $_ -like "Restauration : *raccord d'écriture*" -or $_ -like '*suite des classes*' }).Count -ne 0) { $e24 += "journal : $(Get-List $c24.Log)" }
+# Temoin : sans la garde, ces deux pistes seraient regularisees (aucune autre garde ne les retient)
+$am = $script:FluxAmbigMax; $script:FluxAmbigMax = 1000; $w24 = Invoke-Fe24 @{ JoinKeys = $jk24 }; $script:FluxAmbigMax = $am
+if ($w24.Raw -cne '') { $e24 += "temoin sans la garde : brutes $($w24.Raw)" }
+Chk 'F24' ($e24.Count -eq 0) "pistes au raccord 0.0 (trou avant l index) et 0.1 (apres) regularisees, trous et bouts de 1 ms intacts, classes et duree gardees ; 10 intervalles ambigus (1.0, au raccord) et 5 dans le seul tour 1 (2.1) : brutes, motif au journal ; 4 (2.0) ou dans les seuls bouts (3.0) : regularisees ; sans la garde, tout serait regularise ; ecarts : $(Get-List $e24)"
+# Piste au raccord regularisee ET point de fin d ecriture (0.0 et 0.1) : valeur WRSP recalculee sur le flux ecrit, a la
+# transition du plan ; trou et bouts intacts
+$plan24 = $script:FePlan; $script:FePlan = @{ Tracks = @{}; Points = @('0.0', '0.1'); Data = @(); Risk = @() }
+foreach ($tn in 0..7) {
+    $sp = 0; $tr = -1
+    if ($tn -lt 2) { $tr = 3000 + 100 * $tn; $sp = (Get-FeSum $t24[$tn][0]) + (Get-FeSum $t24[$tn][1][0..$tr]) - (Get-FeRev $s24 $tn 0).Idx }
+    $script:FePlan.Tracks[(Get-FeKey $tn)] = New-FePlanTrack $tn 2000 $sp $tr
+}
+$c24p = Invoke-Fe24 @{ JoinKeys = $jk24 }; $e24p = @(); $g24 = Read-FeGw $c24p.Out
+if ($c24p.Reg -cne '0.0,0.1,1.1,2.0,3.0,3.1' -or (@($c24p.FW.Points) -join ',') -cne '0.0,0.1' -or @($c24p.FW.Zeroed).Count -ne 0) { $e24p += "regularisees $($c24p.Reg) ; points $(@($c24p.FW.Points) -join ',') ; a l index $(@($c24p.FW.Zeroed) -join ',')" }
+if (-not $g24.CsOk -or -not $g24.ExtOk) { $e24p += 'somme ou bloc' }
+foreach ($tn in 0, 1) {
+    $k = Get-FeKey $tn; $gt = $g24.Tracks[$tn]; $pt = $script:FePlan.Tracks[$k]
+    $b0 = (Get-FeRev $c24p.Out $tn 0).Flux; $b1 = (Get-FeRev $c24p.Out $tn 1).Flux
+    $want = (Get-FeSum $b0) + (Get-FeSum $b1[0..$pt.Trans]) - (Get-FeRev $c24p.Out $tn 0).Idx
+    if ($gt.Line -cne 'Write all' -or $gt.Splice -ne $want -or $gt.Remain -ne 0 -or $gt.N -ne $b0.Length + $pt.Trans + 1) { $e24p += "piste $k : $($gt.Line), $($gt.Splice) (flux ecrit : $want), reste $($gt.Remain)" }
+    $e24p += @(Get-Fe24Diff $c24p.Out $tn | ForEach-Object { "piste $k, $_" })
+}
+$script:FePlan = $plan24
+Chk 'F24b' ($e24p.Count -eq 0) "pistes au raccord regularisees avec un point de fin d ecriture : valeur recalculee sur le flux ecrit ($($g24.Tracks[0].Splice) et $($g24.Tracks[1].Splice) tics), meme transition, trous et bouts intacts ; ecarts : $(Get-List $e24p)"
+$e25 = @(foreach ($n in 'CritKeys', 'WeakKeys', 'UnstKeys', 'NoMeas', 'OverKeys', 'ZoneKeys', 'UnfKeys', 'ZoneFail') {
+    $c = Invoke-Fe24 @{ JoinKeys = $jk24; $n = @{ '0.0' = $true } }
+    if ($c.Raw -cne '0.0,1.0,2.1' -or $c.Reg -cne '0.1,1.1,2.0,3.0,3.1') { "$n : brutes $($c.Raw)" }
+})
+Chk 'F25' ($e25.Count -eq 0) "piste au raccord et critique, faible, instable, non mesuree, hors norme, a zones, non formatee ou aux zones non cherchees (ZoneFail) : recopiee telle quelle ; ecarts : $(Get-List $e25)"
+$kn = $script:FluxRegularKeepNs; $e26 = @()
+$script:FluxRegularKeepNs = [int]$script:ScpIdxZoneNs - 1; $c26 = Invoke-Fe24 @{ JoinKeys = $jk24; CritKeys = @{ '0.1' = $true } }
+$script:Lang = 'en'; $c26e = Invoke-Fe24 @{ JoinKeys = $jk24; CritKeys = @{ '0.1' = $true } }; $script:Lang = 'fr'
+$script:FluxRegularKeepNs = [int]$script:ScpIdxZoneNs; $c26b = Invoke-Fe24 @{ JoinKeys = $jk24 }
+$script:FluxRegularKeepNs = $kn
+$l26 = "Restauration : 2 piste(s) avec un raccord d'écriture près de l'index recopiée(s) telles quelles : les bouts de tour laissés intacts sont plus courts que la zone où ce raccord est cherché (0.0, 1.0)."
+if ($c26.Raw -cne '0.0,0.1,1.0,2.1' -or @($c26.Log | Where-Object { $_ -ceq $l26 }).Count -ne 1) { $e26 += "bouts plus courts : brutes $($c26.Raw) ; $(Get-List $c26.Log)" }
+if (@($c26e.Log | Where-Object { $_ -ceq 'Restore: 2 track(s) with a write splice near the index copied as is: the revolution ends left untouched are shorter than the area where this splice is searched (0.0, 1.0).' }).Count -ne 1 -or @($c26e.Log | Where-Object { $_ -ceq 'Restore: 1 track(s) copied as is: several of their intervals fall between two lengths, and giving them an exact length could change a protection (2.1).' }).Count -ne 1) { $e26 += "anglais : $(Get-List $c26e.Log)" }
+if ($c26b.Raw -cne '1.0,2.1') { $e26 += "bouts egaux a la zone : brutes $($c26b.Raw)" }
+if ($kn -ne 1000000 -or $kn -lt $script:ScpIdxZoneNs -or [double]$script:FluxAmbigCells -ne 0.3 -or [int]$script:FluxAmbigMax -ne 4) { $e26 += 'constantes de 040' }
+$script:Restore = $null; $script:FluxWrite = $null; $script:Settings['restoreRegular'] = $false
+Set-Item -Path function:Get-FluxSplicePlan -Value $realPlan24
+Chk 'F26' ($e26.Count -eq 0) "bouts bruts plus courts que la zone de l index : pistes au raccord brutes, motif au journal pour celles qui n ont que ce motif (0.0, 1.0), en francais et en anglais ; bouts egaux a la zone (valeurs de 040) : regularisees ; ecarts : $(Get-List $e26)"
+
+# =====================================================================================================================
+'--- F27 : pistes deja au-dela du jitter « bon » dans l image de l onglet (12.15 rc3)'
+# Ecarts tires de facon uniforme : +/- 4 tics (environ 65 ns), +/- 10 tics (environ 150 ns) ; 1.0 : +/- 10 tics et 12
+# intervalles hors classe (deja hors norme, donc hors de cette liste) ; trois tours identiques
+$a27x = New-FeFlux 30000 80 4; $a27y = New-FeFlux 30000 80 10; $a27z = New-FeFlux 30000 80 10
+for ($i = 0; $i -lt 12; $i++) { $a27z[9000 + 100 * $i] = 200 }
+$f27 = Join-Path $img 'orig27.scp'; [System.IO.File]::WriteAllBytes($f27, (New-FeScp @{ 0 = @($a27x, $a27x, $a27x); 1 = @($a27y, $a27y, $a27y); 2 = @($a27z, $a27z, $a27z) } 3))
+$script:Restore = $null; $form = @{ Cursor = $null }; $cmbWFmt = New-Object System.Windows.Forms.ComboBox; $txtWFile.Text = $f27
+function Get-Fe27([string]$fmt) {
+    $script:ImageSrcJit = $null; $script:ImageSrcOver = $null; $cmbWFmt.Text = $fmt; Invoke-FeScpScan
+    $k = 'rien'; if ($null -ne $script:ImageSrcJit) { $k = @($script:ImageSrcJit.Keys | Sort-Object) -join ',' }
+    return "$k/$(@($script:ImageSrcOver.Keys) -join ',')"
+}
+$script:ScpWeakCache = $null; $g27 = @((Get-Fe27 '')); $j27 = [double]$script:ImageSrcJit['0.1']
+$script:ScpWeakCache.Jit['0.1'] = 999.0; $g27 += (Get-Fe27 '(auto)'); $c27 = [double]$script:ImageSrcJit['0.1']      # relue du cache
+$script:ScpWeakCache.Jit = $null; $g27 += (Get-Fe27 ''); $n27 = [double]$script:ImageSrcJit['0.1']                    # cache sans la liste : image relue
+$g27 += (Get-Fe27 'amiga.amigados')
+Chk 'F27' (($g27 -join ' ') -ceq '0.1/1.0 0.1/1.0 0.1/1.0 rien/1.0' -and $j27 -gt 120 -and $j27 -lt 200 -and $c27 -eq 999 -and $n27 -eq $j27) "image ecrite telle quelle, du cache, cache incomplet, avec un format : $($g27 -join ' ; ') (jitter eleve / hors norme) ; jitter garde $('{0:0.0}' -f $j27) ns"
+# Image IPF ecrite apres une capture au jitter eleve : liste remise a vide, aucune piste attribuee a la source
+$script:ScpWeakCache = $null; $cmbWFmt.Text = ''; $txtWFile.Text = $f27; Invoke-FeScpReset; Invoke-FeScpScan; $h27 = ($null -ne $script:ImageSrcJit -and $script:ImageSrcJit.Count -eq 1)
+$i27 = Join-Path $img 'orig27.ipf'; [System.IO.File]::WriteAllBytes($i27, (New-Object byte[] 64)); $txtWFile.Text = $i27; Invoke-FeScpReset; Invoke-FeScpScan
+Chk 'F27b' ($h27 -and $null -eq $script:ImageSrcJit) "capture, puis image IPF : liste des pistes au jitter eleve remplie ($h27), puis vide ($($null -eq $script:ImageSrcJit))"
+$txtWFile.Text = $f13a
 
 $nk = if ($script:Fail) { ' ; non conformes : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-fichier-ecrit : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

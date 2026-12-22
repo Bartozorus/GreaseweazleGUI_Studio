@@ -452,7 +452,9 @@ $lvAl.SmallImageList = $imgRow
 # dessin), sinon celle des cases (texte de Consolas 10,5, marges, icone de la colonne Score) : les dix colonnes d une
 # mesure tiennent dans la largeur visible du tableau a la taille par defaut (757 px, barre verticale comprise ; colonne
 # Etat de 222 px, Show-AlignTable), en francais et en anglais
-foreach ($c in @(@((T 'Piste'),50),@((T 'État'),162),@((T 'Erreurs'),56),@((T 'Trous'),54),@('Stab',46),@((T 'Jitter ns'),56),@('Score',56),@((T 'vs réf'),62),@('Asym.',64),@((T 'Cell ns'),56))) {
+# 12.15 rc3 : « Tous ns » et « 1/1000 ns » (Get-AllDevCells, 190) en fin de ligne, au-dela de cette largeur : lues en faisant
+# defiler le tableau ou en elargissant la fenetre
+foreach ($c in @(@((T 'Piste'),50),@((T 'État'),162),@((T 'Erreurs'),56),@((T 'Trous'),54),@('Stab',46),@((T 'Jitter ns'),56),@('Score',56),@((T 'vs réf'),62),@('Asym.',64),@((T 'Cell ns'),56),@((T 'Tous ns'),56),@((T '1/1000 ns'),56))) {
     [void]$lvAl.Columns.Add($c[0], [int][math]::Max([int]$c[1], [System.Windows.Forms.TextRenderer]::MeasureText([string]$c[0], $bold).Width + 8))
 }
 # 12.11 (version finale, relecture du rendu) : largeurs ci-dessus gardees comme minimum des colonnes des nombres, elargies

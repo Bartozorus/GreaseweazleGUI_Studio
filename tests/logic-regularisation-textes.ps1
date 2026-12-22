@@ -258,10 +258,10 @@ Chk 'T11' ($e11.Count -eq 0) "ecran de fin : pistes regularisees, precompensatio
 
 '--- T12, T13 : description, infobulle et recensement'
 $s540 = Get-Content -LiteralPath (Join-Path $m '540-ui-accueil-restauration-barre.ps1') -Encoding UTF8 -Raw
-$fin12 = "Essayé sur un seul original, avec un seul lecteur ; la copie n'a pas encore été essayée sur la machine d'origine."
+$fin12 = "Essayé sur un seul original, avec un seul couple de lecteurs : les pistes régularisées y sont lues par le lecteur cible aussi bien ou mieux que l'original. La copie n'a pas encore été essayée sur la machine d'origine."
 $ds = @([regex]::Matches($s540, '"(Restauration par copie de flux : [^"]*)"') | ForEach-Object { $_.Groups[1].Value })
 $bt = @([regex]::Matches($s540, '"(Affiche la courbe de précompensation appliquée par la restauration[^"]*)"') | ForEach-Object { $_.Groups[1].Value })
-$ok12 = ($ds.Count -eq 1 -and $ds[0].EndsWith(" $fin12") -and -not $s540.Contains('Pas encore essayé sur le matériel') -and [string]$script:I18n[$ds[0]] -like '*Tried on a single original, with a single drive; the copy has not yet been tried on the original machine.')
+$ok12 = ($ds.Count -eq 1 -and $ds[0].EndsWith(" $fin12") -and -not $s540.Contains('Pas encore essayé sur le matériel') -and -not $ds[0].Contains("ou au raccord d'écriture") -and $ds[0].Contains("le raccord d'écriture près de l'index n'est pas modifié.") -and [string]$script:I18n[$ds[0]] -like '*Tried on a single original, with a single pair of drives: there, the regularised tracks are read by the target drive as well as or better than the original. The copy has not yet been tried on the original machine.')
 $ok12b = ($bt.Count -eq 1 -and $bt[0].Contains('cochée, la courbe double densité du lecteur') -and $bt[0].Contains('copie exacte du flux non régularisée (écrite sans précompensation)') -and [string]$script:I18n[$bt[0]] -like '*exact flux copy not regularised*')
 $s040 = Get-Content -LiteralPath (Join-Path $m '040-etat-formats.ps1') -Encoding UTF8 -Raw
 $def = [regex]::Match($s040, 'restoreRegular\s*=\s*@\{[^\r\n]*?Def = (\$\w+)').Groups[1].Value
@@ -289,7 +289,7 @@ foreach ($n in '140-fn-ecriture', '145-fn-onglet-ecriture', '185-fn-detection-fo
 }
 $g14 = @($cen.Keys | Sort-Object | ForEach-Object { "$_=$($cen[$_])" })
 $x14 = @('140 Get-TargetWriteInfo sans=2', '140 Get-TargetWriteInfo tel quel=2', '140 Get-WriteFactorPlan tel quel=3', '140 Invoke-FluxWritePrep sans=1',
-         '140 Invoke-FluxWritePrep tel quel=3', '140 Start-ImageWrite sans=2', '140 Start-ImageWrite tel quel=5', '140 Start-PresetWrite tel quel=2',
+         '140 Invoke-FluxWritePrep tel quel=5', '140 Start-ImageWrite sans=2', '140 Start-ImageWrite tel quel=5', '140 Start-PresetWrite tel quel=2',
          '140 Start-WriteTabWrite sans=1', '140 Start-WriteTabWrite tel quel=2', '140 Update-TargetDriveUi tel quel=1', '140 Update-WLevelUi tel quel=2',
          '140 Write-FluxLevelSkip tel quel=1', '140 Write-NonMfmSkip sans=1', '145 Get-WritePlan tel quel=4', '220 Update-PrecompForImage sans=1',
          '220 Update-PrecompForImage tel quel=1', '300 Complete-RestoreRead exacte=3', '300 Finish-Restore tel quel=1', '300 Get-RegularPrecText sans=1',

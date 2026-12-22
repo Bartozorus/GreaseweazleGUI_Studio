@@ -242,6 +242,8 @@ $kTgt = "Contrôle d'une écriture pour un lecteur cible avec le facteur par cyl
 $eTgt = 'Check of a write for a target drive with the per-cylinder factor: the "Asym." cell keeps the measured value; its colour and the score judge the deviation from the asymmetry expected for the drive that reads back.'
 # 12.14 (version finale) : ligne du « - » des cases « Score » et « Asym. » (Update-QualityTip), texte de la consigne
 $kDash = "« - » dans la case « Score » : piste illisible ou sans signal, sans score ; dans la case « Asym. » : de même, ou asymétrie non mesurée (trop peu d'intervalles de 3 ou de 4 cellules), qui ne compte pas dans le score."
+$kAll = "« Tous ns » et « 1/1000 ns » : écart de tous les intervalles de 2, 3 et 4 cellules à leur longueur exacte (moyenne quadratique, puis valeur dépassée par 1 intervalle sur 1 000), alors que le jitter ne regarde que les intervalles de 2 cellules ; sans effet sur l'état ni sur le score ; vide pour une piste illisible, sans signal, non mesurée, marquée « protégée (IPF) » ou, au contrôle d'une restauration, à zones de vitesse décalée. Une piste protégée que l'application n'a pas reconnue, par exemple à la mesure d'un original, garde ses valeurs, souvent élevées sans que ce soit un défaut."
+$eAll = '"All ns" and "1/1000 ns": deviation of all 2-, 3- and 4-cell intervals from their exact length (root mean square, then the value exceeded by 1 interval in 1,000), whereas jitter only looks at the 2-cell intervals; no effect on the state or the score; empty for a track that is unreadable, without signal, not measured, marked "protected (IPF)" or, in the check of a restore, with shifted-speed zones. A protected track that the application has not recognised, for example when measuring an original, keeps its values, often high without this being a defect.'
 $eDash = '"-" in the "Score" cell: unreadable track or track with no signal, without a score; in the "Asym." cell: the same, or asymmetry not measured (too few 3- or 4-cell intervals), which does not count in the score.'
 # Cles de la correction retiree (018 jusqu a la 12.10)
 $kOld1 ="Mesure : asymétrie et score corrigés du biais de lecture du lecteur {0} sur {1} piste(s), d'après le motif de sa calibration (famille d'après la cellule mesurée)."
@@ -260,7 +262,7 @@ $fnCommon = @{
 # 12.11 rc4 (R10) : Get-AsymExpected et Set-TrackAsymExpected ; New-AlignLastInfo (12.11 rc3) vient ici : rangee avec les
 # fonctions communes, elle empechait de charger la source de la 12.10, qui ne l a pas (cas Q, -Before)
 $fnNew = @('Get-AsymSign', 'Format-AsymCell', 'Get-AsymSummary', 'Get-AsymSummaryText', 'Get-AsymExpected', 'Set-TrackAsymExpected', 'New-AlignLastInfo',
-           'Get-AsymExpLine', 'Set-AsymHeadTrend', 'Set-AlExpColumns', 'Add-AlExpCells',   # 12.11 rc6 (R14) : les trois dernieres
+           'Get-AsymExpLine', 'Set-AsymHeadTrend', 'Set-AlExpColumns', 'Add-AlExpCells', 'Get-AllDevCells',   # 12.11 rc6 (R14) : les trois dernieres
            'Get-AsymExpGain',                                          # 12.11 rc7 (R16)
            'Get-TrackAsymGain',                                        # 12.13 rc2 : gain de la piste selon son contenu
            'Set-TargetMeasureExpected', 'Get-TargetMeasureWarn',       # 12.12 rc12 : mesure jugee pour le lecteur cible
@@ -276,7 +278,7 @@ $asgNew = @('$script:ScoreAsymK', '$script:AsymSignPct', '$script:AsymExpGainFal
             '$script:WriteZoneHalfWin', '$script:WriteZoneMinNs', '$script:WriteZoneGap', '$script:WriteZoneMinCyl', '$script:WriteZoneMinTracks', '$script:WriteZoneF', '$script:WriteZoneCapNs', '$script:WriteZoneAccept',
             '$script:WriteZoneHeadPct',   # 12.11 (version finale) : conseil des zones qui couvrent presque toute une tete
             '$script:WriteHeadMinNs', '$script:WriteHeadF', '$script:WriteHeadBlock', '$script:WriteHeadCapNs', '$script:WriteHeadRespMin', '$script:WriteHeadMoreNs', '$script:WriteHeadMaxMult',   # 12.13 : correction d une tete entiere (serie TE)
-            '$script:AsymGainRef', '$script:AsymGainRelMin', '$script:WriteZoneGainRelMin',   # 12.13 rc2 : gain propre a chaque piste (serie TG)
+            '$script:AsymGainRef', '$script:AsymGainRelMin', '$script:WriteZoneGainRelMin', '$script:WriteZoneNoLower',   # 12.15 rc3 : regle P5 (Z12) ; 12.13 rc2 : gain propre a chaque piste (serie TG)
             '$script:NoSignalOocShare', '$script:NoSignalJitterCell', '$script:NoSignalUnstableShare',   # 12.14 rc2 : piste sans signal (serie NS)
             '$script:NoSignalMaxTracks', '$script:NoSignalMaxShare')   # 12.14 rc2 : garde de l etat du support (NS8, NS9, NS15 a NS24)
 $asgOld = @('$script:QualAsymRefOn')
@@ -323,6 +325,7 @@ $fnX = @('Get-RepAsymExcess', 'Get-RepAsymGain', 'Get-AsymGainText', 'Get-WriteZ
          'Get-WriteZoneHeadCover',    # 12.13 rc6 : couverture d une tete par ses zones de meme sens (conseil, tete mesuree par la marge)
          'Get-WriteHeadLine', 'Get-WriteHeadZones', 'Set-WriteHeadApplied', 'Format-WriteHeadDz', 'Complete-WriteHeadZone', 'Get-WriteHeadFixText', 'Get-RepPassWhat',   # 12.13 : tete entiere, libelle de la passe
          'Add-WriteZoneNote',         # 12.12 : zones citees sans correction (case decochee, defaut)
+         'Test-WriteZoneNoLower', 'Add-WriteZoneKeptNote',   # 12.15 rc3 (P5) : zones laissees telles quelles
          'Add-ContentCheck', 'Get-ContentCheckText')   # 12.12 : verification du contenu (sans effet sans Rep.Content)
 $defsX = @{}
 # 12.11 rc8 (R17) : recalage du lecteur cible (172), appele par Invoke-AlignAnalysis et Complete-WriteCheck ; aucune
@@ -360,7 +363,7 @@ $script:JitterOk = 120; $script:JitterWatch = 250          # reglage par defaut 
 $script:Version = 'essai'; $script:AlignRefLabel = ''; $script:QualGdi = @{}
 $lvAl = New-Object System.Windows.Forms.ListView
 $lvAl.View = 'Details'
-foreach ($c in @('Piste', 'État', 'Erreurs', 'Trous', 'Stab', 'Jitter ns', 'Score', 'vs réf', 'Asym.', 'Cell ns')) { [void]$lvAl.Columns.Add($c, 60) }
+foreach ($c in @('Piste', 'État', 'Erreurs', 'Trous', 'Stab', 'Jitter ns', 'Score', 'vs réf', 'Asym.', 'Cell ns', 'Tous ns', '1/1000 ns')) { [void]$lvAl.Columns.Add($c, 60) }
 $tip = New-Object System.Windows.Forms.ToolTip
 $cmbDrive = [pscustomobject]@{ Text = '0' }
 $numAlPause = [pscustomobject]@{ Value = 5 }
@@ -504,7 +507,7 @@ Reset-State; Set-ResultView
 [void]$lvAl.Items.Add((New-AlignRow '0.0' $mS1 '' '-' -1)); [void]$lvAl.Items.Add((New-AlignRow '0.1' (Get-TrackMetrics (New-Track 1.511 2.025)) '' '-' -1)); [void]$lvAl.Items.Add((New-AlignRow '1.0' $mBad '' '-' -1))
 $x = Get-AlignTableExport; $hm = Get-HeadMap $x; $labels = @($x.Head | ForEach-Object { [string]$_[0] })
 $iA = [array]::IndexOf($labels, 'Asymétrie')
-Chk 'E1' ($iA -ge 0 -and $iA -eq $labels.Count - 2 -and $labels[$labels.Count - 1] -ceq 'Pistes' -and $hm['Asymétrie'] -ceq ($kPos -f '2', '2', '0,036', '72') -and [string]$lvAl.Items[0].SubItems[8].Text -ceq '+0,036' -and [string]$x.Rows[0][8] -ceq '0,036' -and [string]$x.Rows[0][9] -ceq '+0,011' -and [string]$x.Rows[0][10] -ceq '+0,025' -and (@($x.Rows[2]) -join ';') -ceq '1.0;ILLISIBLE;-;-;-;-;-;-;-;-;-;-') "ligne « Asymétrie » avant « Pistes » : $(Get-Short $hm['Asymétrie'] 50) ; ecran « $($lvAl.Items[0].SubItems[8].Text) », export « $($x.Rows[0][8]) », ecarts « $($x.Rows[0][9]) » et « $($x.Rows[0][10]) » ; illisible : $(@($x.Rows[2]) -join ';')"
+Chk 'E1' ($iA -ge 0 -and $iA -eq $labels.Count - 2 -and $labels[$labels.Count - 1] -ceq 'Pistes' -and $hm['Asymétrie'] -ceq ($kPos -f '2', '2', '0,036', '72') -and [string]$lvAl.Items[0].SubItems[8].Text -ceq '+0,036' -and [string]$x.Rows[0][8] -ceq '0,036' -and [string]$x.Rows[0][9] -ceq '+0,011' -and [string]$x.Rows[0][10] -ceq '+0,025' -and (@($x.Rows[2]) -join ';') -ceq '1.0;ILLISIBLE;-;-;-;-;-;-;-;-;-;-;;') "ligne « Asymétrie » avant « Pistes » : $(Get-Short $hm['Asymétrie'] 50) ; ecran « $($lvAl.Items[0].SubItems[8].Text) », export « $($x.Rows[0][8]) », ecarts « $($x.Rows[0][9]) » et « $($x.Rows[0][10]) » ; illisible : $(@($x.Rows[2]) -join ';')"
 $lvAl.Items.Clear()
 [void]$lvAl.Items.Add((New-AlignRow '0.0' $mS1 '' '-' -1)); [void]$lvAl.Items.Add((New-AlignRow '0.1' $mS3 '' '-' -1))
 $hm2 = Get-HeadMap (Get-AlignTableExport)
@@ -638,7 +641,8 @@ $script:Lang = 'en'; Update-QualityTip; $ttE = @(([string]$tip.GetToolTip($lvAl)
 # le score au controle d une ecriture pour un lecteur cible ; la ligne du signe reste la cinquieme
 # 12.14 (version finale, adapte a dessein) : sept lignes ; la sixieme dit ce que veut dire « - » dans les cases « Score »
 # et « Asym. » ; la derniere reste celle du controle pour un lecteur cible
-Chk 'T1' ($ttL.Count -eq 7 -and $ttL[4] -ceq $kSign -and $ttL[5] -ceq $kDash -and $ttL[6] -ceq $kTgt -and $tt.Contains('Asymétrie : <0,02 / <0,05 / <0,10') -and $ttL[3].StartsWith('Erreurs : ') -and $ttE.Count -eq 7 -and $ttE[4] -ceq $eSign -and $ttE[5] -ceq $eDash -and $ttE[6] -ceq $eTgt) "infobulle du tableau : $($ttL.Count) lignes, la cinquieme sur le signe, la sixieme sur le « - » des cases, la derniere sur le controle d une ecriture pour un lecteur cible, en francais et en anglais"
+# 12.15 rc3 (adapte a dessein) : huit lignes ; la derniere dit ce que mesurent « Tous ns » et « 1/1000 ns »
+Chk 'T1' ($ttL.Count -eq 8 -and $ttL[4] -ceq $kSign -and $ttL[5] -ceq $kDash -and $ttL[6] -ceq $kTgt -and $ttL[7] -ceq $kAll -and $tt.Contains('Asymétrie : <0,02 / <0,05 / <0,10') -and $ttL[3].StartsWith('Erreurs : ') -and $ttE.Count -eq 8 -and $ttE[4] -ceq $eSign -and $ttE[5] -ceq $eDash -and $ttE[6] -ceq $eTgt -and $ttE[7] -ceq $eAll) "infobulle du tableau : $($ttL.Count) lignes, la cinquieme sur le signe, la sixieme sur le « - » des cases, la septieme sur le controle d une ecriture pour un lecteur cible, la derniere sur les colonnes « Tous ns » et « 1/1000 ns », en francais et en anglais"
 # Infobulle de la carte : vraie Get-QualityCardModel sur le resultat d une mesure reelle de 12 pistes positives
 Reset-State
 $script:FakeScp[$script:AlignTmp] = Get-TrackSet 12 1.511 2.025
@@ -785,14 +789,14 @@ Set-CheckViewX $script:LastRes
 $xX = Get-AlignTableExport; $hmX = Get-HeadMap $xX
 $script:Lang = 'en'; $xXe = Get-AlignTableExport; $hmXe = Get-HeadMap $xXe; $script:Lang = 'fr'
 $r00 = Get-RowX $xX '0.0'; $r01 = Get-RowX $xX '0.1'; $r50 = Get-RowX $xX '5.0'
-$x6a = (@($xX.Cols).Count -eq 14 -and [string]$xX.Cols[11] -ceq 'Cellule ns' -and [string]$xX.Cols[12] -ceq 'Asym. attendue' -and [string]$xX.Cols[13] -ceq "Écart à l'attendu" -and @($xX.Rows | Where-Object { @($_).Count -ne 14 }).Count -eq 0 -and @($xX.Rows).Count -eq 11)
+$x6a = (@($xX.Cols).Count -eq 16 -and [string]$xX.Cols[11] -ceq 'Cellule ns' -and [string]$xX.Cols[12] -ceq 'Asym. attendue' -and [string]$xX.Cols[13] -ceq "Écart à l'attendu" -and [string]$xX.Cols[14] -ceq 'Écart tous intervalles ns' -and [string]$xX.Cols[15] -ceq 'Écart 1/1000 ns' -and @($xX.Rows | Where-Object { @($_).Count -ne 16 }).Count -eq 0 -and @($xX.Rows).Count -eq 11)
 $x6b = ((@($r00[6], $r00[8], $r00[9], $r00[10], $r00[11], $r00[12], $r00[13]) -join ' ') -ceq '65 0,034 +0,016 +0,018 2000 +0,030 +0,004' -and (@($r01[8], $r01[12], $r01[13]) -join ' ') -ceq '0,044 +0,040 +0,004' -and (@($r50[12], $r50[13]) -join ' ') -ceq '- -')
 $x6c = ($hmX['Asymétrie'] -ceq $expX5 -and [string]$xXe.Cols[12] -ceq 'Expected asym.' -and [string]$xXe.Cols[13] -ceq 'Deviation from expected' -and $hmXe['Asymmetry'] -ceq (($eOk -f 'Atelier 2', '+0.035', '+0.039', 'Banc 1') + ' ' + ($eTail -f '8', '78', 'Atelier 2', 'Banc 1')))
 Reset-State
 $null = Show-WriteCheckTable (New-CheckRepX $null)
 Set-CheckViewX $script:LastRes
 $xL = Get-AlignTableExport; $hmL = Get-HeadMap $xL; $rL0 = Get-RowX $xL '0.0'
-$x6d = (@($xL.Cols).Count -eq 12 -and @($xL.Rows | Where-Object { @($_).Count -ne 12 }).Count -eq 0 -and $hmL['Asymétrie'] -ceq $expL -and [string]$rL0[6] -ceq '125')
+$x6d = (@($xL.Cols).Count -eq 14 -and @($xL.Rows | Where-Object { @($_).Count -ne 14 }).Count -eq 0 -and $hmL['Asymétrie'] -ceq $expL -and [string]$rL0[6] -ceq '125')
 Chk 'X6' ($x6a -and $x6b -and $x6c -and $x6d) "export du controle : $(@($xX.Cols).Count) colonnes, « Asym. attendue » et « Écart à l'attendu » en fin de ligne ($x6a) ; piste 0.0 : $(@($r00[6], $r00[8], $r00[12], $r00[13]) -join ' ; '), piste absente « - » ($x6b) ; en-tete « Asymétrie » : la phrase du journal, colonnes et phrase en anglais ($x6c) ; sans exces memorise : $(@($xL.Cols).Count) colonnes, phrase et score de toujours ($x6d)"
 # Mesure simple de l onglet sur les memes pistes (aucune memoire de l ecriture) : inchangee
 Reset-State
@@ -884,18 +888,18 @@ $y2d = ((Get-AsymExpLine $sumH $forX) -ceq 'Target drive Atelier 2: asymmetry fa
 $script:Lang = 'fr'
 Chk 'Y2' ($y2a -and $y2b -and $y2c -and $y2d) "ligne de la carte : « $wOk » ($y2a) ; « proche », taille au moins 1 ns, sans lecteur cible ou sans asymetrie attendue : rien ($y2b) ; controle sans exces memorise et mesure : aucune ligne, aucune prediction du lecteur cible ($y2c) ; anglais, formes longue et courte ($y2d)"
 # Y3 : colonnes du tableau : en fin de ligne avec un exces memorise, retirees sans lui, par une mesure et a la reinitialisation
-$base10 = 'Piste/60 État/222 Erreurs/60 Trous/60 Stab/60 Jitter ns/60 Score/60 vs réf/60 Asym./60 Cell ns/60'
-$y3a = (($colsU -join ' ') -ceq ($base10 + ' Attendue/80 Écart/70') -and (@(0..11 | ForEach-Object { $rowU0.SubItems[$_].Text })[10, 11] -join ' ') -ceq '+0,060 -0,026' -and ($rowU5.SubItems.Count -eq 12) -and ($rowU5.SubItems[10].Text + ' ' + $rowU5.SubItems[11].Text) -ceq '- -' -and @(@($lvAl.Items) | Where-Object { $_.SubItems.Count -ne 12 }).Count -eq 0)
+$base10 = 'Piste/60 État/222 Erreurs/60 Trous/60 Stab/60 Jitter ns/60 Score/60 vs réf/60 Asym./60 Cell ns/60'; $base12 = $base10 + ' Tous ns/60 1/1000 ns/60'   # 12.15 rc3 : deux colonnes de plus, les dernieres
+$y3a = (($colsU -join ' ') -ceq ($base10 + ' Attendue/80 Écart/70 Tous ns/60 1/1000 ns/60') -and (@(0..11 | ForEach-Object { $rowU0.SubItems[$_].Text })[10, 11] -join ' ') -ceq '+0,060 -0,026' -and ($rowU5.SubItems.Count -eq 14) -and ($rowU5.SubItems[10].Text + ' ' + $rowU5.SubItems[11].Text) -ceq '- -' -and @(@($lvAl.Items) | Where-Object { $_.SubItems.Count -ne 14 }).Count -eq 0)
 $null = Show-WriteCheckTable (New-CheckRepX $null)
-$y3b = ((@(@($lvAl.Columns) | ForEach-Object { "$($_.Text)/$($_.Width)" }) -join ' ') -ceq $base10 -and @(@($lvAl.Items) | Where-Object { $_.SubItems.Count -ne 10 }).Count -eq 0)
+$y3b = ((@(@($lvAl.Columns) | ForEach-Object { "$($_.Text)/$($_.Width)" }) -join ' ') -ceq $base12 -and @(@($lvAl.Items) | Where-Object { $_.SubItems.Count -ne 12 }).Count -eq 0)
 $null = Show-WriteCheckTable (New-CheckRepX @{ 0 = [int[]]@(30); 1 = [int[]]@(40) }); $nAfterX = $lvAl.Columns.Count
 $null = Show-WriteCheckTable (New-CheckRepX @{ 0 = [int[]]@(30); 1 = [int[]]@(40) }); $nAgain = $lvAl.Columns.Count
 $script:FakeScp[$script:AlignTmp] = $trX
 $null = Invoke-AlignAnalysis
-$y3c = ($nAfterX -eq 12 -and $nAgain -eq 12 -and $lvAl.Columns.Count -eq 10 -and ((@(@($lvAl.Columns) | ForEach-Object { "$($_.Text)/$($_.Width)" }) -join ' ') -ceq $base10))
+$y3c = ($nAfterX -eq 14 -and $nAgain -eq 14 -and $lvAl.Columns.Count -eq 12 -and ((@(@($lvAl.Columns) | ForEach-Object { "$($_.Text)/$($_.Width)" }) -join ' ') -ceq $base12))
 Set-AlExpColumns $true; Set-AlExpColumns $false
-$y3d = ($lvAl.Columns.Count -eq 10 -and [regex]::IsMatch($s530, '\$lvAl\.Items\.Clear\(\); Set-AlExpColumns \$false'))
-Chk 'Y3' ($y3a -and $y3b -and $y3c -and $y3d) "colonnes « Attendue » et « Écart » en fin de ligne (attendue, ecart signes ; piste absente « - ») ($y3a) ; controle sans exces : colonnes de toujours ($y3b) ; deux controles de suite : $nAfterX puis $nAgain colonnes, puis mesure : $($lvAl.Columns.Count) ($y3c) ; retrait idempotent et au bouton Reinitialiser de 530 ($y3d)"
+$y3d = ($lvAl.Columns.Count -eq 12 -and [regex]::IsMatch($s530, '\$lvAl\.Items\.Clear\(\); Set-AlExpColumns \$false'))
+Chk 'Y3' ($y3a -and $y3b -and $y3c -and $y3d) "colonnes « Attendue » et « Écart » juste avant les deux dernieres (attendue, ecart signes ; piste absente « - ») ($y3a) ; controle sans exces : colonnes de toujours ($y3b) ; deux controles de suite : $nAfterX puis $nAgain colonnes, puis mesure : $($lvAl.Columns.Count) ($y3c) ; retrait idempotent et au bouton Reinitialiser de 530 ($y3d)"
 # Y4 : carte (vraie Get-QualityCardModel) : ligne et encre du jugement ; grise et perimee ; mesure : aucune
 $cY = Get-QualityCardModel $vX
 $vH = @{} + $vX; $resH.At = $resX.At; $vH.Res = $resH; $cH = Get-QualityCardModel $vH
@@ -960,7 +964,7 @@ if ($okSrc) {
     }
     $script:Lang = 'fr'
     $mB = [regex]::Match($s500, "\`$bold\s*=\s*New-Object System\.Drawing\.Font\('([^']+)',\s*([0-9.]+),\s*\[System\.Drawing\.FontStyle\]::Bold\)")
-    $mWc = [regex]::Matches($defsNew['Set-AlExpColumns'], "Columns\.Add\(\(T '([^']+)'\),\s*(\d+)\)")
+    $mWc = [regex]::Matches($defsNew['Set-AlExpColumns'], "Columns\.Insert\(\d+, \(T '([^']+)'\),\s*(\d+)\)")
     $cutC = @()
     if ($mB.Success -and $mF.Success -and $mWc.Count -eq 2) {
         $fB = New-Object System.Drawing.Font($mB.Groups[1].Value, [single][double]::Parse($mB.Groups[2].Value, $inv), [System.Drawing.FontStyle]::Bold)
@@ -1008,9 +1012,9 @@ $o12 = & $dispOrd; Set-AlExpColumns $true; $o12b = & $dispOrd
 $i12 = (@(@($lvAl.Columns) | ForEach-Object { $_.Text }) -join ' ')
 $null = Show-WriteCheckTable (New-CheckRepX $null); $o10 = & $dispOrd
 $idx10 = (@(@($lvAl.Columns) | ForEach-Object { "$($_.Index)=$($_.DisplayIndex)" }) -join ' ')
-$y8a = ($o12 -ceq 'Piste État Asym. Attendue Écart Erreurs Trous Stab Jitter ns Score vs réf Cell ns' -and $o12b -ceq $o12 -and
-        $i12 -ceq 'Piste État Erreurs Trous Stab Jitter ns Score vs réf Asym. Cell ns Attendue Écart' -and
-        $o10 -ceq 'Piste État Erreurs Trous Stab Jitter ns Score vs réf Asym. Cell ns' -and $idx10 -ceq '0=0 1=1 2=2 3=3 4=4 5=5 6=6 7=7 8=8 9=9')
+$y8a = ($o12 -ceq 'Piste État Asym. Attendue Écart Erreurs Trous Stab Jitter ns Score vs réf Cell ns Tous ns 1/1000 ns' -and $o12b -ceq $o12 -and
+        $i12 -ceq 'Piste État Erreurs Trous Stab Jitter ns Score vs réf Asym. Cell ns Attendue Écart Tous ns 1/1000 ns' -and
+        $o10 -ceq 'Piste État Erreurs Trous Stab Jitter ns Score vs réf Asym. Cell ns Tous ns 1/1000 ns' -and $idx10 -ceq '0=0 1=1 2=2 3=3 4=4 5=5 6=6 7=7 8=8 9=9 10=10 11=11')
 $posR = @{}
 foreach ($n in 'pnlQualCard', 'lblAlReco', 'lvAl') { $mm = [regex]::Match($s530, "\`$$n\.Location = '(\d+),(\d+)'; \`$$n\.Size = '(\d+),(\d+)'"); if ($mm.Success) { $posR[$n] = @([int]$mm.Groups[2].Value, [int]$mm.Groups[4].Value) } }
 $mRow = [regex]::Match($s530, '\$script:AlGuideRowH = (\d+); \$script:AlBannerRowH = (\d+)')
@@ -2005,6 +2009,63 @@ $z11['f) textes'] = ($bad11.Count -eq 0 -and -not $script:I18n.ContainsKey("Zone
     [string]$script:I18n[$k11[1]] -ceq 'Zone away from the expected value, {0}: median gap {1} ns before, {2} ns after the {3} ns correction (read back by drive {4}, over the {5} tracks healthy at both read-backs): correction kept.')
 Chk 'Z11' (@($z11.Keys | Where-Object { -not $z11[$_] }).Count -eq 0) "$(@($z11d.Keys | ForEach-Object { "$_ : $($z11d[$_])" }) -join ' || ') ; ecarts : $(@($z11.Keys | Where-Object { -not $z11[$_] }) -join ', ')"
 
+# Z12 (12.15 rc3, P5) : regle WriteZoneNoLower (040), livree inactive : zone a ecart positif d une tete au facteur mesure et au
+# plus 1 : ni corrigee ni reecrite, une ligne de journal. Jeu de Z2 (tete 0 : +14 et +40 ns ; tete 1 : -20 ns ; pistes
+# faibles 25.0, 45.0 et 60.1). Regle inactive : commandes de Z2 quels que soient le facteur et son origine. Regle active :
+# facteur 0,8 et 1 : seule la zone de la tete 1 est corrigee, les pistes faibles de la tete 0 gardent la courbe d origine ;
+# facteur 1,2, non mesure, origine ou facteur inconnu : comme Z2 ; facteur lu tete par tete
+$z12Def = $script:WriteZoneNoLower
+$z12Ms = @{ 0 = 'mesure'; 1 = 'mesure' }
+function Invoke-Z12([bool]$on, [hashtable]$set, [scriptblock]$ef = $zMain, $weak = $zWeak, [string]$lang = 'fr') {
+    $script:WriteZoneNoLower = $on
+    $r = New-ZRep $ef $weak $set
+    $script:Lang = $lang; $null = Invoke-WriteCheckAnalysis; $script:Lang = 'fr'
+    $script:WriteZoneNoLower = $z12Def
+    return @{ R = $r; Z = (Get-ZZones $r); C = (@(Get-ZCmds $r) -join "`n"); L = @($script:RLog | Where-Object { $_ -like '*constatée(s)*' -or $_ -like '*noted, not corrected*' }); D = @($script:RLog | Where-Object { $_ -ceq $det2 }).Count; End = (@($script:Calls) -ccontains 'Complete-WriteCheck') }
+}
+$z12All = 'h0 c20-39 14.0 -7 pending ; h0 c50-69 40.0 -15 pending ; h1 c0-19 -20.0 10 pending'
+$z12Same = { param($x) $x.Z -ceq $z12All -and $x.C -ceq ($want2 -join "`n") -and $x.L.Count -eq 0 -and $x.D -eq 1 -and -not $x.R.ContainsKey('ZoneKept') }
+$want12 = @("erase --drive=0 --hfreq --tracks=c=25,45:h=0", "write --drive=0 --retries=10 --precomp 0=40:40=80 --tracks=c=25,45:h=0 `"image-factice.adf`"",
+            "erase --drive=0 --hfreq --tracks=c=$($c1):h=1", "write --drive=0 --retries=10 --precomp 0=0:10=70:20=60 --tracks=c=$($c1):h=1 `"image-factice.adf`"",
+            "read --drive=0 --revs=3 --tracks=c=25,45:h=0 check-r1-0.scp", "read --drive=0 --revs=3 --tracks=c=$($c1):h=1 check-r1-1.scp")
+$line12 = "Contrôle après écriture : 2 zone(s) constatée(s), non corrigée(s) (tête 0 c20-39 : écart médian +14,0 ns ; tête 0 c50-69 : écart médian +40,0 ns) : la relecture par le lecteur Banc 1 y demanderait moins de précompensation, mais le facteur mesuré de la disquette ne dépasse pas 1 pour la tête concernée ; la précompensation écrite pour le lecteur Atelier 2 y est gardée."
+$z12 = [ordered]@{}
+$z12['constante livree inactive'] = ($z12Def -is [bool] -and -not $z12Def)
+foreach ($k in 0.8, 1.0, 1.2) { $z12["inactive, facteur $k : comme Z2"] = (& $z12Same (Invoke-Z12 $false @{ HeadSrc = $z12Ms; HeadK = @{ 0 = $k; 1 = $k } })) }
+foreach ($k in 0.8, 1.0) {
+    $x = Invoke-Z12 $true @{ HeadSrc = $z12Ms; HeadK = @{ 0 = $k; 1 = $k } }
+    $z12["active, facteur $k : hausse seule, ligne"] = ($x.Z -ceq 'h1 c0-19 -20.0 10 pending' -and $x.C -ceq ($want12 -join "`n") -and $x.L.Count -eq 1 -and $x.L[0] -ceq $line12 -and @($x.R.ZoneKept).Count -eq 2 -and [string]$x.R.HeadPrecomp[0] -ceq '0=40:40=80')
+}
+$z12['active, facteur 1,2 : comme Z2'] = (& $z12Same (Invoke-Z12 $true @{ HeadSrc = $z12Ms; HeadK = @{ 0 = 1.2; 1 = 1.2 } }))
+$z12['active, facteur de la marque : comme Z2'] = (& $z12Same (Invoke-Z12 $true @{ HeadSrc = @{ 0 = 'lecteur'; 1 = 'defaut' }; HeadK = @{ 0 = 0.8; 1 = 0.8 } }))
+$z12['active, facteur de l autre tete : comme Z2'] = (& $z12Same (Invoke-Z12 $true @{ HeadSrc = @{ 0 = 'tete'; 1 = 'mesure' }; HeadK = @{ 0 = 0.8; 1 = 0.8 } }))
+$z12['active, origine inconnue : comme Z2'] = (& $z12Same (Invoke-Z12 $true @{ HeadK = @{ 0 = 0.8; 1 = 0.8 } }))
+$z12['active, facteur inconnu : comme Z2'] = (& $z12Same (Invoke-Z12 $true @{ HeadSrc = $z12Ms }))
+$zTwo = { param($c, $h) if ($c -ge 20 -and $c -le 39) { 20 } else { 0 } }
+$x = Invoke-Z12 $true @{ HeadSrc = $z12Ms; HeadK = @{ 0 = 1.2; 1 = 0.8 } } $zTwo @()
+$z12['active, tete par tete (1,2 et 0,8)'] = ($x.Z -ceq 'h0 c20-39 20.0 -10 pending' -and $x.L.Count -eq 1 -and $x.L[0].Contains('1 zone(s)') -and $x.L[0].Contains('(tête 1 c20-39 : écart médian +20,0 ns)'))
+# Aucune autre zone ni piste faible : aucune commande, controle termine ; fin de disque a ecart negatif : corrigee
+$x = Invoke-Z12 $true @{ HeadSrc = $z12Ms; HeadK = @{ 0 = 0.8; 1 = 0.8 } } $zTwo @()
+$z12['active, rien d autre a corriger : controle termine'] = ($x.Z -ceq '' -and $x.C -ceq '' -and $x.R.Round -eq 0 -and $x.End -and $x.L.Count -eq 1 -and -not $x.R.ZonePass)
+$zEndN = { param($c, $h) if ($h -eq 0 -and $c -ge 68) { -20 } elseif ($h -eq 0 -and $c -ge 4 -and $c -le 18) { 20 } else { 0 } }
+$x = Invoke-Z12 $true @{ HeadSrc = $z12Ms; HeadK = @{ 0 = 0.8; 1 = 0.8 } } $zEndN @()
+$z12['active, fin de disque a -20 ns : hausse gardee'] = ($x.Z -ceq 'h0 c68-79 -20.0 10 pending' -and $x.C.Contains('--precomp 0=40:40=80:68=90:80=80 --tracks=c=68-79:h=0') -and $x.L.Count -eq 1 -and $x.L[0].Contains('tête 0 c4-18'))
+# Tete entiere : ecart positif de toute la tete, facteur non mesure, ou mesure par la marge a 0,8 : corrigee comme avant
+$zHd = { param($c, $h) if ($h -eq 0) { 40 } else { 0 } }
+foreach ($st in @(@{ ZoneFix = $true; HeadFix = $true; HeadSrc = @{ 0 = 'lecteur'; 1 = 'mesure' }; HeadK = @{ 0 = 0.8; 1 = 0.8 } }, @{ ZoneFix = $true; HeadFix = $true; HeadSrc = $z12Ms; HeadBy = @{ 0 = 'marge'; 1 = 'asym' }; HeadK = @{ 0 = 0.8; 1 = 0.8 } })) {
+    $x0 = Invoke-Z12 $false $st $zHd @(); $x1 = Invoke-Z12 $true $st $zHd @()
+    $z12["active, tete entiere ($($st.HeadSrc[0])) inchangee"] = (@($x1.R.Zones).Count -eq 1 -and $x1.R.Zones[0].Head -and [int]$x1.R.Zones[0].Dz -lt 0 -and $x1.C -ceq $x0.C -and $x1.C -cne '' -and $x1.L.Count -eq 0)
+}
+# Ecriture rapide (profil commun) ; case des zones decochee : la ligne de toujours, une seule ; anglais
+$x = Invoke-Z12 $true @{ HeadSrc = $z12Ms; HeadK = @{ 0 = 0.9; 1 = 0.9 }; HeadPrecomp = $null; Base = $fastBase } $zTwo @('60.1')
+$z12['active, ecriture rapide : profil commun garde'] = ($x.Z -ceq '' -and $x.L.Count -eq 1 -and $null -eq $x.R.HeadPrecomp -and $x.C.Contains('write --drive=0 --retries=10 --precomp 0=40:40=80 --tracks=c=60:h=1') -and -not $x.C.Contains('c=20-39'))
+$x = Invoke-Z12 $true @{ HeadSrc = $z12Ms; HeadK = @{ 0 = 0.8; 1 = 0.8 }; ZoneFix = $false }
+$z12['active, case decochee : ligne de toujours'] = ($x.L.Count -eq 0 -and @($script:RLog) -ccontains $want5n -and $x.C -ceq ($want5 -join "`n"))
+$x = Invoke-Z12 $true @{ HeadSrc = $z12Ms; HeadK = @{ 0 = 0.8; 1 = 0.8 } } $zMain $zWeak 'en'
+$z12['active, anglais'] = ($x.L.Count -eq 1 -and $x.L[0].StartsWith('Check after writing: 2 zone(s) noted, not corrected (') -and $x.L[0].EndsWith('the precompensation written for drive Atelier 2 is kept there.') -and $x.L[0] -notmatch '[éèà]')
+$z12Bad = @($z12.Keys | Where-Object { -not $z12[$_] })
+Chk 'Z12' ($z12Bad.Count -eq 0) "$($z12.Count) cas : $(@($z12.Keys) -join ' ; ')  ; anglais : « $(Get-Short ([string]$x.L[0]) 90) » ; ecarts : $(if ($z12Bad.Count) { $z12Bad -join ' ; ' } else { 'aucun' })"
+
 # ---------------------------------------------------------------- TR : score sur la tendance de l ecart par tete (12.13)
 "--- TR : score d une ecriture pour un lecteur cible juge sur la tendance de l ecart de chaque tete (12.13)"
 # Jeu fictif : cellule de 2 000 ns, exces de 30 ns, gain 2 : attendue 0,030 ; d3 = d4 = 0,015 + e / 2 : ecart juge e
@@ -2270,7 +2331,7 @@ $iPlan = [array]::IndexOf($logM3, 'Mesure : Mesure jugée pour une lecture par l
 $iHealth = -1; for ($i = 0; $i -lt $logM3.Count; $i++) { if ($logM3[$i].StartsWith('Mesure : SUPPORT SAIN')) { $iHealth = $i } }
 $wantH = ($kAsymW -f 'Atelier 2') + ($kErrW -f 'Atelier 2', '1', (Format-TrackList (Sort-TrackKeys @('4.1'))))
 $avgM3 = [math]::Round((@($script:AlignLast.Values | ForEach-Object { [double]$_.Score }) | Measure-Object -Sum).Sum / 10, 0)
-$m3a = ($script:M3Calls -eq 1 -and $lvAl.Columns.Count -eq 12 -and @(@($lvAl.Items) | Where-Object { $_.SubItems.Count -ne 12 }).Count -eq 0 -and @(@($lvAl.Items) | Where-Object { $null -eq $_.Tag.M.AsymExp }).Count -eq 0 -and
+$m3a = ($script:M3Calls -eq 1 -and $lvAl.Columns.Count -eq 14 -and @(@($lvAl.Items) | Where-Object { $_.SubItems.Count -ne 14 }).Count -eq 0 -and @(@($lvAl.Items) | Where-Object { $null -eq $_.Tag.M.AsymExp }).Count -eq 0 -and
         $script:AlignLast['0.0'].Score -eq 109 -and $script:AlignLast['0.1'].Score -eq 89 -and $resM3.Avg -eq $avgM3)   # 12.12 finale : score moyen dans Res.Avg
 $m3b = ([string]$resM3.AsymFor.Target -ceq 'Atelier 2' -and [string]$resM3.AsymFor.Src -ceq '0' -and [string]$resM3.AsymJudge -ceq 'off' -and [string]$resM3.AsymLine -ceq $wU -and [bool]$resM3.TargetWarn -and
         ([string]$resM3.HealthText).EndsWith($wantH) -and ([string]$resM3.HealthText).StartsWith('SUPPORT SAIN') -and $resM3.Health -eq 0 -and ([string]$resM3.AsymText).StartsWith(($kOff -f 'Atelier 2', '+0,060', '+0,039', '0')))
@@ -2285,7 +2346,7 @@ foreach ($v in 'decochee', 'guide', 'impossible', 'sanscible') {
     $null = Invoke-AlignAnalysis
     $r = $script:LastRes
     $imp = @($script:RLog | Where-Object { $_ -ceq "Mesure : jugement pour le lecteur cible Atelier 2 impossible : aucune courbe croisée ; mesure jugée pour le lecteur 0." }).Count
-    $ok = ((@(Get-CellsX) -join ' ') -ceq ($wantCellsM -join ' ') -and $r.Avg -eq 135 -and [string]$r.AsymText -ceq $expL -and -not $r.ContainsKey('AsymFor') -and -not $r.TargetWarn -and $lvAl.Columns.Count -eq 10 -and
+    $ok = ((@(Get-CellsX) -join ' ') -ceq ($wantCellsM -join ' ') -and $r.Avg -eq 135 -and [string]$r.AsymText -ceq $expL -and -not $r.ContainsKey('AsymFor') -and -not $r.TargetWarn -and $lvAl.Columns.Count -eq 12 -and
            $imp -eq $(if ($v -ceq 'impossible') { 1 } else { 0 }) -and $script:M3Calls -eq $(if (@('decochee', 'guide') -contains $v) { 0 } else { 1 }))
     if (-not $ok) { $m3d += $v }
     $script:M3Plan = @{ On = $true; Why = ''; Tgt = 'Atelier 2'; Src = '0'; Excess = @{ 0 = @(60); 1 = @(60) }; Gain = @{ 0 = 2.0; 1 = 2.0 }; Text = 'x' }
@@ -2900,7 +2961,7 @@ $naRowE = Add-AlExpCells (New-AlignRow '0.0' $naE1 '' '-' -1) $naE1
 $naPlan = @{ On = $true; Tgt = 'BETA'; Src = 'ALPHA'; Excess = @{ 0 = @(60); 1 = @(60) }; Gain = @{ 0 = 2.0; 1 = 2.0 } }
 $naTk = @{ '0.0' = (Get-TrackMetrics (New-TrackX 0.016 0.018)); '1.0' = (Get-TrackMetrics (New-NaTrackA)); '2.1' = (Get-TrackMetrics (New-NaTrackB)) }
 $naNx = Set-TargetMeasureExpected $naPlan $naTk
-$na4c = ($naRowE.SubItems.Count -eq 12 -and (@(8, 10, 11 | ForEach-Object { [string]$naRowE.SubItems[$_].Text }) -join ' ') -ceq '- - -' -and $naNx -eq 1 -and (Test-NearX $naTk['0.0'].AsymExp 0.06) -and
+$na4c = ($naRowE.SubItems.Count -eq 14 -and (@(8, 10, 11 | ForEach-Object { [string]$naRowE.SubItems[$_].Text }) -join ' ') -ceq '- - -' -and $naNx -eq 1 -and (Test-NearX $naTk['0.0'].AsymExp 0.06) -and
          -not $naTk['1.0'].ContainsKey('AsymExp') -and -not $naTk['1.0'].ContainsKey('AsymHead') -and -not $naTk['2.1'].ContainsKey('AsymExp') -and [int]$naTk['1.0'].Score -eq 57 -and [int]$naTk['2.1'].Score -eq 57)
 # Metriques construites ailleurs, a l asymetrie NaN ou infinie et sans la cle AsymNA (cas NA3), melees a des pistes a
 # asymetrie attendue : hors de la part de l ecart comme de celle de l asymetrie mesuree, aucune exception. Six pistes a
@@ -2929,8 +2990,23 @@ $naX = Get-AlignTableExport; $naHm = Get-HeadMap $naX
 $lvAl.Items.Clear(); [void]$lvAl.Items.Add((New-AlignRow '0.1' $naMa '' '-' -1)); [void]$lvAl.Items.Add((New-AlignRow '1.0' $naMb '' '-' -1))
 $naHm2 = Get-HeadMap (Get-AlignTableExport)
 $lvAl.Items.Clear()
-$na5c = ((@($naX.Rows[1]) -join ';') -ceq '0.1;SAIN;0,0;0,0;0;57;57;-;-;-;-;2000' -and (@($naX.Rows[2]) -join ';') -ceq '1.0;SAIN;0,0;0,0;0;57;57;-;-;-;-;2000' -and (@($naX.Rows[0][8], $naX.Rows[0][9], $naX.Rows[0][10]) -join ';') -ceq '0,036;+0,011;+0,025' -and
-         (@($naX.Rows[3]) -join ';') -ceq '1.1;ILLISIBLE;-;-;-;-;-;-;-;-;-;-' -and @($naX.Cols).Count -eq 12 -and $naHm['Asymétrie'] -ceq ($kPos -f '1', '1', '0,036', '24') -and $naHm['Pistes'] -ceq '4' -and $naHm2['Asymétrie'] -ceq '-')
+$na5c = ((@($naX.Rows[1]) -join ';') -ceq '0.1;SAIN;0,0;0,0;0;57;57;-;-;-;-;2000;;' -and (@($naX.Rows[2]) -join ';') -ceq '1.0;SAIN;0,0;0,0;0;57;57;-;-;-;-;2000;;' -and (@($naX.Rows[0][8], $naX.Rows[0][9], $naX.Rows[0][10]) -join ';') -ceq '0,036;+0,011;+0,025' -and
+         (@($naX.Rows[3]) -join ';') -ceq '1.1;ILLISIBLE;-;-;-;-;-;-;-;-;-;-;;' -and @($naX.Cols).Count -eq 14 -and $naHm['Asymétrie'] -ceq ($kPos -f '1', '1', '0,036', '24') -and $naHm['Pistes'] -ceq '4' -and $naHm2['Asymétrie'] -ceq '-')
+# AD1 (12.15 rc3) : asymetrie attendue et ecart de tous les intervalles ensemble : cases « Attendue » et « Écart » avant
+# « Tous ns » et « 1/1000 ns », sur une piste jugee, une protegee (deux dernieres vides) et une illisible ; export de meme.
+# Metriques sans la mesure (tours factices) : cases vides, etat et score inchanges
+Reset-State; Set-ResultView
+$adM = Get-TrackMetrics (New-Track 1.511 2.025); $adM0 = Get-TrackMetrics (New-Track 1.511 2.025)
+$ad0 = ([double]::IsNaN([double]$adM0.AllRms) -and [double]::IsNaN([double]$adM0.AllP999) -and ((Get-AllDevCells $adM0 $false) -join '/') -ceq '/')
+foreach ($m in $adM, $adM0) { $m.AsymExp = 0.06; $m.AsymGap = -0.024 }
+$adM.AllRms = 71.24; $adM.AllP999 = 243.6
+$adR = @((Add-AlExpCells (New-AlignRow '0.0' $adM '' '-' -1) $adM), (Add-AlExpCells (New-AlignRow '0.1' $adM '' '-' -1 -Prot) $adM), (Add-AlExpCells (New-AlignRow '1.0' $naBad '' '-' -1) $naBad), (Add-AlExpCells (New-AlignRow '1.1' $adM0 '' '-' -1) $adM0))
+foreach ($it in $adR) { [void]$lvAl.Items.Add($it) }
+$adT = (@($adR | ForEach-Object { $i = $_; "$($i.SubItems.Count):" + ((10..13 | ForEach-Object { [string]$i.SubItems[$_].Text }) -join '/') }) -join ' ')
+$adX = (@((Get-AlignTableExport).Rows | ForEach-Object { @($_)[12..15] -join '/' }) -join ' '); $lvAl.Items.Clear()
+$ad1 = ($ad0 -and $adT -ceq '14:+0,060/-0,024/71/244 14:+0,060/-0,024// 14:-/-// 14:+0,060/-0,024//' -and $adX -ceq '+0,060/-0,024/71,2/244 +0,060/-0,024// -/-// +0,060/-0,024//' -and
+        ((0..9 | ForEach-Object { [string]$adR[0].SubItems[$_].Text }) -join '|').Substring(3) -ceq ((0..9 | ForEach-Object { [string]$adR[3].SubItems[$_].Text }) -join '|').Substring(3) -and $adR[0].Tag.State -ceq $adR[3].Tag.State -and $adR[0].Tag.Score -ceq $adR[3].Tag.Score)
+Chk 'AD1' $ad1 "cases 10 a 13 : $adT ; export : $adX ; tours sans la mesure : cases vides ($ad0)"
 Chk 'NA5' ($na5a -and $na5b -and $na5c) "case « $(Format-AsymCell $naMa) », signe $(Get-AsymSign $naMa) ; temoin mesure « $(Format-AsymCell $naM0) » ($na5a) ; ligne du tableau : case sans couleur de niveau, score « $($naRowA.SubItems[6].Text) » vert, etat « $($naRowA.SubItems[1].Text) » ; temoin : case rouge, score « $($naRowM.SubItems[6].Text) » ; piste protegee : case « - » ($na5b) ; export : $(@($naX.Rows[1]) -join ';') ; en-tete : $(Get-Short $naHm['Asymétrie'] 60) ; sans piste mesuree : « $($naHm2['Asymétrie']) » ($na5c)"
 
 # NA6 : vraie Invoke-AlignAnalysis. Dix pistes : huit mesurees (0,036 : score 57 + 72 = 129) et deux non mesurees, 1.1
@@ -2983,7 +3059,7 @@ $naE6t = ''
 try { $null = Invoke-AlignAnalysis } catch { $naE6t = "$($_.Exception.Message)" }
 $naR6t = $script:LastRes; $naRw6t = @(Get-NaRows @('1.1', '3.0'))
 $chkAlTarget.Checked = $false
-$na6f = (-not $naE6t -and $naR6t -and $lvAl.Columns.Count -eq 12 -and $naRw6t.Count -eq 2 -and @($naRw6t | Where-Object { $_.SubItems.Count -ne 12 -or [string]$_.SubItems[8].Text -cne '-' -or [string]$_.SubItems[10].Text -cne '-' -or [string]$_.SubItems[11].Text -cne '-' }).Count -eq 0 -and
+$na6f = (-not $naE6t -and $naR6t -and $lvAl.Columns.Count -eq 14 -and $naRw6t.Count -eq 2 -and @($naRw6t | Where-Object { $_.SubItems.Count -ne 14 -or [string]$_.SubItems[8].Text -cne '-' -or [string]$_.SubItems[10].Text -cne '-' -or [string]$_.SubItems[11].Text -cne '-' }).Count -eq 0 -and
          @(@($lvAl.Items) | Where-Object { $null -ne $_.Tag.M.AsymExp }).Count -eq 8 -and [int]$script:AlignLast['0.0'].Score -eq 109 -and [int]$script:AlignLast['0.1'].Score -eq 89 -and [int]$script:AlignLast['1.1'].Score -eq 57 -and [int]$script:AlignLast['3.0'].Score -eq 57 -and
          $naR6t.Avg -eq 91 -and $naR6t.AsymFor -and [string]$naR6t.AsymFor.Target -ceq 'BETA' -and @($script:RLog) -ccontains $naLine6)
 Chk 'NA6' ($na6a -and $na6b -and $na6c -and $na6d -and $na6e -and $na6f) "vraie mesure de 8 pistes mesurees et de 2 non mesurees : resultat affiche, score moyen $($naR6.Avg) (115), pire piste $($naR6.Worst) a $($naR6.Score) (129), pistes 1.1 et 3.0 a 57$(if ($naE6) { ' ; erreur : ' + $naE6 }) ($na6a) ; une ligne au journal, apres l etat du support et avant le score : « $(Get-Short $naLine6 60) » ($na6b) ; cases « - » sans couleur, les autres « $($naOt6 -join ' ') » ($na6c) ; mesure continue : $naP1 ligne a la passe 1, $naP2 a la passe 2 ($na6d) ; toutes les pistes non mesurees : score $($naR6z.Score), aucune phrase d asymetrie$(if ($naE6z) { ' ; erreur : ' + $naE6z }) ($na6e) ; mesure jugee pour le lecteur cible : attendue sur 8 pistes, score moyen $($naR6t.Avg) (91)$(if ($naE6t) { ' ; erreur : ' + $naE6t }) ($na6f)"
@@ -3022,10 +3098,10 @@ try { $null = Show-WriteCheckTable (New-NaRep @{ 0 = [int[]]@(30); 1 = [int[]]@(
 $naR7t = $script:LastRes; $naExp7t = ($kOk -f 'BETA', '+0,035', '+0,039', 'ALPHA') + ' ' + ($kTail -f '6', '62', 'BETA', 'ALPHA')
 $naRw7t = @(Get-NaRows @('1.1', '3.0')); $naN7t = @($script:RLog | Where-Object { $_ -ceq $naLine7 }).Count
 $na7b = (-not $naE7t -and $naR7t -and $naR7t.Avg -eq 63 -and $naR7t.Count -eq 10 -and [string]$naR7t.AsymText -ceq $naExp7t -and [string]$naR7t.AsymJudge -ceq 'ok' -and $naN7t -eq 1 -and $naRw7t.Count -eq 2 -and
-         @($naRw7t | Where-Object { $_.SubItems.Count -ne 12 -or [string]$_.SubItems[8].Text -cne '-' -or [string]$_.SubItems[10].Text -cne '-' -or [string]$_.SubItems[11].Text -cne '-' -or [string]$_.SubItems[6].Text -cne '57' }).Count -eq 0)
+         @($naRw7t | Where-Object { $_.SubItems.Count -ne 14 -or [string]$_.SubItems[8].Text -cne '-' -or [string]$_.SubItems[10].Text -cne '-' -or [string]$_.SubItems[11].Text -cne '-' -or [string]$_.SubItems[6].Text -cne '57' }).Count -eq 0)
 Set-CheckViewX $naR7t
 $naX7 = Get-AlignTableExport; $naX11 = Get-RowX $naX7 '1.1'; $naX30 = Get-RowX $naX7 '3.0'; $naX00 = Get-RowX $naX7 '0.0'
-$na7c = (@($naX7.Cols).Count -eq 14 -and (@($naX11) -join ';') -ceq '1.1;SAIN;0,0;0,0;0;57;57;-;-;-;-;2000;-;-' -and (@($naX30) -join ';') -ceq '3.0;SAIN;0,0;0,0;0;57;57;-;-;-;-;2000;-;-' -and
+$na7c = (@($naX7.Cols).Count -eq 16 -and (@($naX11) -join ';') -ceq '1.1;SAIN;0,0;0,0;0;57;57;-;-;-;-;2000;-;-;;' -and (@($naX30) -join ';') -ceq '3.0;SAIN;0,0;0,0;0;57;57;-;-;-;-;2000;-;-;;' -and
          (@($naX00[6], $naX00[8], $naX00[9], $naX00[10], $naX00[11], $naX00[12], $naX00[13]) -join ' ') -ceq '65 0,034 +0,016 +0,018 2000 +0,030 +0,004' -and (Get-HeadMap $naX7)['Asymétrie'] -ceq $naExp7t)
 # Piste non mesuree et protegee contre la copie (image IPF) : « NON JUGÉE », case « - », toujours citee
 Reset-State
@@ -3138,8 +3214,8 @@ $na10a = (-not $naE10 -and $naCallA -ccontains 'Complete-WriteCheck' -and $naPen
           $naLog10 -ccontains 'Contrôle complet : 160 piste(s) mesurée(s), 160 saine(s), 0 à surveiller, 0 critique(s) ou illisible(s).' -and $naT10 -ceq $naV10 -and $naLog10 -ccontains $naV10 -and
           $script:LastCheck -and [int]$script:LastCheck.Level -eq 0 -and [int]$script:LastCheck.Healthy -eq 160 -and [int]$script:LastCheck.Score -eq 57)
 $na10b = ($naR10 -and [string]$naR10.Kind -ceq 'check' -and $naR10.Count -eq 160 -and $naR10.Bad -eq 0 -and $naR10.Avg -eq 57 -and $naR10.Score -eq 57 -and $naR10.AsymFor -and [string]$naR10.AsymFor.Target -ceq 'BETA' -and [string]$naR10.AsymFor.Src -ceq 'ALPHA' -and
-          [string]$naR10.AsymText -ceq '' -and [string]$naR10.AsymLine -ceq '' -and [string]$naR10.AsymLineShort -ceq '' -and [string]$naR10.AsymJudge -ceq '' -and $lvAl.Columns.Count -eq 10 -and $lvAl.Items.Count -eq 160 -and
-          @(@($lvAl.Items) | Where-Object { $_.SubItems.Count -ne 10 -or [string]$_.SubItems[8].Text -cne '-' -or [string]$_.SubItems[6].Text -cne '57' -or [string]$_.SubItems[1].Text -cne 'SAIN' }).Count -eq 0)
+          [string]$naR10.AsymText -ceq '' -and [string]$naR10.AsymLine -ceq '' -and [string]$naR10.AsymLineShort -ceq '' -and [string]$naR10.AsymJudge -ceq '' -and $lvAl.Columns.Count -eq 12 -and $lvAl.Items.Count -eq 160 -and
+          @(@($lvAl.Items) | Where-Object { $_.SubItems.Count -ne 12 -or [string]$_.SubItems[8].Text -cne '-' -or [string]$_.SubItems[6].Text -cne '57' -or [string]$_.SubItems[1].Text -cne 'SAIN' }).Count -eq 0)
 $na10c = (@($naLog10 | Where-Object { $_ -ceq $naLine10 }).Count -eq 1 -and @($naLog10 | Where-Object { $_ -like '*asymétrie non mesurée*' }).Count -eq 1 -and @($naLog10 | Where-Object { $_ -match 'Asymétrie (positive|négative|conforme|proche|éloignée)' -or $_ -like "*éloignée de l'attendu*" }).Count -eq 0)
 $na10d = ($null -eq $naPendP -and $naMem10 -and $naMem10.ContainsKey('Verdict') -and [string]$naMem10.Verdict -ceq '' -and [int]$naMem10.Tracks -eq 160 -and [string]$naMem10.H['0'].W -ceq '0=40:40=80' -and [string]$naMem10.H['1'].W -ceq '0=0:10=60' -and
           -not $naMem10.ContainsKey('Written') -and [int]$script:NaSaves -eq 1 -and @($naLog10 | Where-Object { $_ -clike 'Écriture pour le lecteur cible BETA gardée en mémoire (*, 160 piste(s)) : *La tête 1 ne servira pas à ce recalage*' }).Count -eq 1)
@@ -3240,7 +3316,7 @@ $ns6 = ([string]$nsRowS.SubItems[1].Text -ceq 'SANS SIGNAL' -and $nsRowS.SubItem
         @(2, 3, 4, 5, 9 | Where-Object { [string]$nsRowS.SubItems[$_].Text -cne [string]$nsRowJ.SubItems[$_].Text -or -not (Test-SameCell $nsRowS.SubItems[$_] $nsRowJ.SubItems[$_]) }).Count -eq 0 -and (Test-CellLevel $nsRowS.SubItems[2] 3) -and
         [string]$nsRowS.Tag.State -ceq 'hq' -and [string]$nsRowS.Tag.Score -ceq '' -and $nsRowS.Tag.NoSig -eq $true -and [object]::ReferenceEquals($nsRowS.Tag.M, $nsMs) -and
         [string]$nsRowJ.SubItems[1].Text -ceq 'CRITIQUE' -and [string]$nsRowJ.Tag.State -ceq 'h2' -and [string]$nsRowJ.SubItems[6].Text -ceq ('{0:N0}' -f 60661) -and [string]$nsRowJ.SubItems[8].Text -ceq '+0,130' -and (Test-CellLevel $nsRowJ.SubItems[8] 3) -and -not $nsRowJ.Tag.ContainsKey('NoSig') -and
-        [string]$nsRowE.SubItems[1].Text -ceq 'NO SIGNAL' -and $nsRowX.SubItems.Count -eq 12 -and [string]$nsRowX.SubItems[10].Text -ceq '-' -and [string]$nsRowX.SubItems[11].Text -ceq '-')
+        [string]$nsRowE.SubItems[1].Text -ceq 'NO SIGNAL' -and $nsRowX.SubItems.Count -eq 14 -and [string]$nsRowX.SubItems[10].Text -ceq '-' -and [string]$nsRowX.SubItems[11].Text -ceq '-')
 Chk 'NS6' $ns6 "ligne -NoSig : « $($nsRowS.SubItems[1].Text) » (anglais « $($nsRowE.SubItems[1].Text) »), score « $($nsRowS.SubItems[6].Text) », vs ref « $($nsRowS.SubItems[7].Text) », asym « $($nsRowS.SubItems[8].Text) », etat $($nsRowS.Tag.State) ; meme piste jugee : « $($nsRowJ.SubItems[1].Text) », score « $($nsRowJ.SubItems[6].Text) », asym « $($nsRowJ.SubItems[8].Text) »"
 
 # NS7 : vraie Invoke-AlignAnalysis, dix pistes saines (0,036 : score 129) et la piste sans signal 79.1 (numero gw 159).
@@ -3355,7 +3431,7 @@ $chkAlTarget.Checked = $false; $script:LastTargetWrites = $null
 $nsRw14 = @(Get-NsRow '0.1'); $nsM14 = if ($nsRw14.Count) { $nsRw14[0].Tag.M } else { $null }
 $nsX14 = @(('{0:+0.000;-0.000;0.000}' -f 0.06), ('{0:+0.000;-0.000;0.000}' -f 0.07))
 $ns14 = (-not $nsE14 -and $nsR14 -and $nsM14 -and $nsM14.NoSignal -and (Test-NearX $nsM14.AsymExp 0.06) -and (Test-NearX $nsM14.AsymGap 0.07) -and [string]$nsM14.AsymHead -ceq '1' -and
-         $nsRw14[0].SubItems.Count -eq 12 -and [string]$nsRw14[0].SubItems[10].Text -ceq $nsX14[0] -and [string]$nsRw14[0].SubItems[11].Text -ceq $nsX14[1] -and
+         $nsRw14[0].SubItems.Count -eq 14 -and [string]$nsRw14[0].SubItems[10].Text -ceq $nsX14[0] -and [string]$nsRw14[0].SubItems[11].Text -ceq $nsX14[1] -and
          [string]$nsRw14[0].SubItems[1].Text -ceq 'NON JUGÉE, protégée (IPF)' -and @(@($lvAl.Items) | Where-Object { $null -ne $_.Tag.M.AsymExp }).Count -eq 10 -and
          (@($nsR14.ProtKeys) -join ',') -ceq '0.1' -and -not $nsR14.ContainsKey('NoSigKeys') -and (Get-NsLineCount) -eq 0)
 Chk 'NS14' $ns14 "piste protegee sans signal, mesure jugee pour le lecteur cible : attendue $(if ($nsM14) { $nsM14.AsymExp }) (0,060), ecart $(if ($nsM14) { $nsM14.AsymGap }) (0,070), tete $(if ($nsM14) { $nsM14.AsymHead }) (1), cases « $(if ($nsRw14.Count -and $nsRw14[0].SubItems.Count -ge 12) { $nsRw14[0].SubItems[10].Text + ' ' + $nsRw14[0].SubItems[11].Text }) »$(if ($nsE14) { ' ; erreur : ' + $nsE14 })"
@@ -3412,7 +3488,7 @@ $nsE11 = ''
 try { $null = Invoke-AlignAnalysis } catch { $nsE11 = "$($_.Exception.Message)" }
 $chkAlTarget.Checked = $false
 $nsR11 = $script:LastRes; $nsRw11 = @(Get-NsRow '1.1'); $nsM11 = if ($nsRw11.Count) { $nsRw11[0].Tag.M } else { $null }
-$ns11 = (-not $nsE11 -and $nsR11 -and $lvAl.Columns.Count -eq 12 -and $nsRw11.Count -eq 1 -and $nsRw11[0].SubItems.Count -eq 12 -and (@(6, 8, 10, 11 | ForEach-Object { [string]$nsRw11[0].SubItems[$_].Text }) -join ' ') -ceq '- - - -' -and
+$ns11 = (-not $nsE11 -and $nsR11 -and $lvAl.Columns.Count -eq 14 -and $nsRw11.Count -eq 1 -and $nsRw11[0].SubItems.Count -eq 14 -and (@(6, 8, 10, 11 | ForEach-Object { [string]$nsRw11[0].SubItems[$_].Text }) -join ' ') -ceq '- - - -' -and
          $nsM11 -and -not $nsM11.ContainsKey('AsymExp') -and -not $nsM11.ContainsKey('AsymHead') -and -not $nsM11.ContainsKey('AsymJudge') -and @(@($lvAl.Items) | Where-Object { $null -ne $_.Tag.M.AsymExp }).Count -eq 3 -and
          [int]$script:AlignLast['0.0'].Score -eq 109 -and [int]$script:AlignLast['1.0'].Score -eq 109 -and [int]$script:AlignLast['0.1'].Score -eq 89 -and [int]$script:AlignLast['1.1'].Score -eq 9999 -and $nsR11.Avg -eq 102 -and $nsR11.Score -eq 109 -and
          [string]$nsR11.AsymFor.Target -ceq 'BETA' -and (@($nsR11.NoSigKeys) -join ',') -ceq '1.1' -and $nsR11.Health -eq 0)

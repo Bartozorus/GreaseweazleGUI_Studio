@@ -125,8 +125,8 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-
 }
 $raw = @($calls | Where-Object { [regex]::IsMatch([string]$_.Third, '^\$\w+\.Stab$') })
 $byMod = (@($calls | ForEach-Object { $_.Mod } | Sort-Object) -join ' ')
-$okMods = ($byMod -ceq '140 170 170 185 185 190 300 300')
-Chk 'SJ7' ($raw.Count -eq 0 -and $okMods) "appels de Get-HealthLevel : $($calls.Count) ($byMod ; attendu 140 170 170 185 185 190 300 300) ; stabilite « .Stab » brute : $(if ($raw.Count) { @($raw | ForEach-Object { "$($_.Mod) $($_.Third)" }) -join ', ' } else { 'aucune' })"
+$okMods = ($byMod -ceq '140 170 170 170 185 185 190 300 300')   # 12.15 rc3 : Get-SrcLimitNoRewrite (170) en plus
+Chk 'SJ7' ($raw.Count -eq 0 -and $okMods) "appels de Get-HealthLevel : $($calls.Count) ($byMod ; attendu 140 170 170 170 185 185 190 300 300) ; stabilite « .Stab » brute : $(if ($raw.Count) { @($raw | ForEach-Object { "$($_.Mod) $($_.Third)" }) -join ', ' } else { 'aucune' })"
 
 # ---------------------------------------------------------------- D5
 '--- RD : relecture des pistes en erreur avant « SUPPORT CRITIQUE » (D5), fonctions sans interface'

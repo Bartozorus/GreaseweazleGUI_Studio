@@ -15,6 +15,7 @@
 #   TrackLenExtMaxRatio x V1 et max(V1, TrackLenExtTargetMaxNs) ; lecteur qui ecrit pour lui-meme : TrackLenExtGainSelf et
 #   max(V1, TrackLenExtSelfMaxNs), jamais sous V1, la valeur de la 12.15 rc1, et seulement quand V1 ne depasse pas
 #   TrackLenExtSelfBaseMaxNs) ; Get-TrackLenWrite ;
+#   au-dela de la part 1 seulement, W est prise avant ses arrondis au ns (12.15 rc3, P3 : la pente y est forte) ;
 #   jusqu a la part 1 : W'(c) = W(c) x (1 + t x (RG(c) / RF(c) - 1)), arrondi au ns ;
 # W : valeur de la tete apres toutes les autres regles (facteur de la disquette, courbe pour le lecteur cible, recalage) ;
 # RF, RG : courbes des deux familles de meme origine que la courbe ecrite et de la meme tete physique (courbes croisees
@@ -112,7 +113,7 @@ function Get-TrackLenShareRel([double]$bits, [double]$ref, [double]$bitsF, [doub
     return [double][math]::Max(0.0, [math]::Min($max, ($bits - $ref) / ($bitsG - $bitsF)))
 }
 
-function Get-TrackLenValue([int]$w, [double]$t, [double]$rf, [double]$rg, [int]$hard, [double]$kx = 1.0, [double]$rMax = 0, [double]$selfMax = 0, [double]$baseMax = 0) {
+function Get-TrackLenValue([int]$w, [double]$t, [double]$rf, [double]$rg, [int]$hard, [double]$kx = 1.0, [double]$rMax = 0, [double]$selfMax = 0, [double]$baseMax = 0, [double]$raw = [double]::NaN) {
     # Valeur ecrite d une piste de part $t : W' = W x (1 + t x (RG / RF - 1)), arrondie au ns (au pair, comme
     # ConvertTo-ScaledSpec, 274), au moins 0 et au plus max($hard, W) : la borne de precompensation en vigueur, sans
     # jamais abaisser par elle une valeur qui la depasse deja. Inchangee : part nulle, valeur nulle, RF nul ou negatif.
@@ -129,16 +130,22 @@ function Get-TrackLenValue([int]$w, [double]$t, [double]$rf, [double]$rg, [int]$
     #   $baseMax > 0 (cloture de l etape 5, lecteur qui ecrit pour lui-meme) : V1 au-dela de $baseMax : part ramenee a 1,
     #   valeur de la rc1 (la loi prolongee n a ete essayee que pour un lecteur dont V1 est loin sous la borne absolue) ;
     #   puis arrondi et borne de precompensation comme avant. $rMax, $selfMax et $baseMax a 0 : aucune de ces bornes
+    # 12.15 rc3 (P3) : $raw, valeur W avant ses arrondis (NaN, defaut : W). Au-dela de 1, la pente est forte : 1 ns d arrondi
+    # de W vaut jusqu a 20 ns environ de V. La loi prolongee et ses trois bornes ($rMax, $selfMax, $baseMax) sont donc
+    # calculees sur $raw, arrondies une seule fois a la fin. Part au plus 1, ou ramenee a 1 (RG au plus RF, $kx nul,
+    # $baseMax) : calcul sur W arrondi, inchange
     if (-not ($t -gt 0) -or $w -le 0 -or -not ($rf -gt 0)) { return $w }
     if ($rg -lt 0) { $rg = 0.0 }
     if ($t -gt 1 -and -not ($rg -gt $rf)) { $t = 1.0 }
     if ($t -gt 1 -and -not ($kx -gt 0)) { $t = 1.0 }
-    if ($t -gt 1 -and $baseMax -gt 0 -and $w * $rg / $rf -gt $baseMax) { $t = 1.0 }
+    $wx = [double]$w
+    if ($t -gt 1 -and $raw -gt 0) { $wx = $raw }
+    if ($t -gt 1 -and $baseMax -gt 0 -and $wx * $rg / $rf -gt $baseMax) { $t = 1.0; $wx = [double]$w }
     $te = $t
     if ($t -gt 1 -and $kx -ne 1) { $te = 1.0 + $kx * ($t - 1.0) }
-    $v = $w * (1.0 + $te * ($rg / $rf - 1.0))
+    $v = $wx * (1.0 + $te * ($rg / $rf - 1.0))
     if ($t -gt 1) {
-        $v1 = $w * (1.0 + ($rg / $rf - 1.0))
+        $v1 = $wx * (1.0 + ($rg / $rf - 1.0))
         if ($rMax -gt 0) { $v = [math]::Min($v, $rMax * $v1) }
         if ($selfMax -gt 0) { $v = [math]::Min($v, [math]::Max($v1, $selfMax)) }
     }
@@ -146,7 +153,7 @@ function Get-TrackLenValue([int]$w, [double]$t, [double]$rf, [double]$rg, [int]$
     return [int][math]::Max(0.0, [math]::Min($v, [double][math]::Max($hard, $w)))
 }
 
-function Get-TrackLenPlan($bits, [string]$fam, [bool]$slow, $specs, $physMap, $heads, $sel, $rf, $rg, [int]$hard, [bool]$beyond = $false, [double]$kx = 1.0, [double]$rMax = 0, [double]$selfMax = 0, [double]$baseMax = 0) {
+function Get-TrackLenPlan($bits, [string]$fam, [bool]$slow, $specs, $physMap, $heads, $sel, $rf, $rg, [int]$hard, [bool]$beyond = $false, [double]$kx = 1.0, [double]$rMax = 0, [double]$selfMax = 0, [double]$baseMax = 0, $raw = $null) {
     # Plan de l adaptation d une ecriture, sans interface. $bits : 'c.h' -> bits des pistes de l image (Get-IpfTrackBits,
     # 274) ; $fam : famille de l ecriture ; $specs : profils --precomp des tetes PHYSIQUES apres toutes les autres regles
     # (@{ 0 ; 1 } ; ecriture rapide : profil commun en 0) ; $physMap : tete logique -> tete physique qui l ecrit
@@ -156,6 +163,8 @@ function Get-TrackLenPlan($bits, [string]$fam, [bool]$slow, $specs, $physMap, $h
     # faux par defaut : part bornee a 1, plan de la 12.14. $kx, $rMax, $selfMax (12.15 rc2, lot C) : gain de la pente
     # au-dela de 1 et bornes de la valeur (Get-TrackLenValue) ; par defaut 1, 0 et 0 : loi de la 12.15 rc1. $baseMax
     # (cloture de l etape 5) : V1 au-dela duquel la loi n est pas prolongee (Get-TrackLenValue) ; 0 : aucune limite.
+    # $raw (12.15 rc3, P3) : valeurs des profils $specs avant leurs arrondis, tete physique -> tableau par cylindre (la
+    # derniere valeur vaut au-dela), pour la loi prolongee seulement ; $null ou tete absente : valeurs de $specs.
     # Rend @{ On (une piste adaptee au moins) ; Why ('' ; 'curveF', 'curveG' : rien n est adapte, voir plus bas) ;
     # Fam ; Other ; Specs = @{ 0 ; 1 } (profils des tetes physiques : la chaine recue, telle quelle, quand aucune de ses
     # valeurs ne change) ; Mix (cles 'c.h' adaptees, triees) ; Tracks ('c.h' -> @{ T ; Cyl ; Phys ; Old ; New ; Ext ; Cap }) ;
@@ -234,11 +243,13 @@ function Get-TrackLenPlan($bits, [string]$fam, [bool]$slow, $specs, $physMap, $h
             $w = [int](Get-SpecValue $spec $c)
             $f = [double](Get-SpecValue ([string]$cF.Spec) $c); $gv = [double](Get-SpecValue ([string]$cG.Spec) $c)
             if ($w -le 0 -or -not ($f -gt 0)) { continue }
-            $v = [int](Get-TrackLenValue $w $t $f $gv $hard $kx $rMax $selfMax $baseMax)
+            $wr = [double]::NaN
+            if ($raw -and $null -ne $raw[$ph]) { $ra = @($raw[$ph]); if ($ra.Count -gt 0) { $wr = [double]$ra[[math]::Min([int]$c, $ra.Count - 1)] } }
+            $v = [int](Get-TrackLenValue $w $t $f $gv $hard $kx $rMax $selfMax $baseMax $wr)
             $new[$c] = $v
             if ($v -ne $w) { $chg = $true }
             $ext = [bool]($t -gt 1 -and $v -ne [int](Get-TrackLenValue $w 1.0 $f $gv $hard))
-            $cap = [bool]($ext -and ($rMax -gt 0 -or $selfMax -gt 0) -and $v -ne [int](Get-TrackLenValue $w $t $f $gv $hard $kx))
+            $cap = [bool]($ext -and ($rMax -gt 0 -or $selfMax -gt 0) -and $v -ne [int](Get-TrackLenValue $w $t $f $gv $hard $kx 0 0 0 $wr))
             foreach ($k in $ks) { $r.Tracks[$k] = @{ T = $t; Cyl = [int]$c; Phys = $ph; Old = $w; New = $v; Ext = $ext; Cap = $cap } }
         }
         if ($new.Count -eq 0) { continue }
@@ -272,6 +283,9 @@ function Get-TrackLenAsymExcess($plan, $xt, $spF, $spG, [double]$kx = 1.0) {
     # pas plus grand que SpF au cylindre. 12.15 rc2 (lot C) : au-dela de 1, besoin du lecteur qui ecrit selon la meme loi
     # que Get-TrackLenValue, au gain $kx (Get-TrackLenWrite : TrackLenExtGainSelf, le gain mesure du lecteur qui ecrit
     # pour lui-meme), sans borne (un besoin, pas une valeur ecrite) ; $kx a 1 : calcul de la rc1 ; nul : part 1
+    # 12.15 rc3 : D reste pris sur des valeurs arrondies au ns, alors que W' ne l est plus qu une fois (Get-TrackLenValue,
+    # $raw) : l asymetrie attendue d une piste de part au-dela de 1 peut s ecarter de quelques ns de la loi exacte ; aucun
+    # effet sur la valeur ecrite
     $out = @{}
     if (-not $plan -or -not $plan.On -or -not $xt) { return $out }
     foreach ($k in @($plan.Mix)) {
@@ -383,7 +397,7 @@ function Get-TrackLenMeasureSkip([string]$img, [string]$fam, $curvesF, $curvesG)
     return $out
 }
 
-function Get-TrackLenWrite([string]$img, [string]$fmt, [bool]$slow, [string]$userTs, $heads, $pc0, $pc1, $tw, [string]$tgtDrive, $wf, $xp, $ie) {
+function Get-TrackLenWrite([string]$img, [string]$fmt, [bool]$slow, [string]$userTs, $heads, $pc0, $pc1, $tw, [string]$tgtDrive, $wf, $xp, $ie, $base = $null) {
     # Adaptation de l ecriture lancee par Start-ImageWrite (140), appliquee en dernier aux profils --precomp des tetes
     # physiques ($pc0, $pc1 ; ecriture rapide : $pc0 seul). $null hors champ, sans rien dire : reglage trackLenFix decoche,
     # profil autre qu Auto, ecriture sans --precomp (case decochee, flux ecrit tel quel, codage non MFM), image autre
@@ -401,6 +415,10 @@ function Get-TrackLenWrite([string]$img, [string]$fmt, [bool]$slow, [string]$use
     # rc1). L asymetrie attendue ne vaut toujours qu avec $tgtDrive et $xp, au
     # besoin du lecteur qui ecrit calcule au gain TrackLenExtGainSelf (Get-TrackLenAsymExcess). Reglage trackLenFix
     # decoche : rien, comme en rc1
+    # 12.15 rc3 (P3) : la loi prolongee part des valeurs avant leurs arrondis : lecteur cible, champ Raw de la courbe
+    # ecrite ($xp.T, Get-TargetTransferSpec, 140) ; lecteur qui ecrit pour lui-meme, profils $base (tete physique -> profil
+    # avant le facteur de la disquette) x facteur (Get-ScaledSpecValues, 274). Sans eux (facteur non applique, courbe
+    # croisee telle quelle) : valeurs entieres de $pc0 et $pc1, aucun arrondi ne les precede
     if (-not [bool](Get-Setting 'trackLenFix')) { return $null }
     if ([int]$cmbWProfile.SelectedIndex -ne 0) { return $null }
     if (-not $pc0 -and -not $pc1) { return $null }
@@ -423,7 +441,13 @@ function Get-TrackLenWrite([string]$img, [string]$fmt, [bool]$slow, [string]$use
     $map = Get-WriteHeadSpecs $userTs 0 1
     $kx = [double]$script:TrackLenExtGainSelf; $rMax = 0.0; $selfMax = [double]$script:TrackLenExtSelfMaxNs; $baseMax = [double]$script:TrackLenExtSelfBaseMaxNs
     if ($tgtDrive) { $kx = [double]$script:TrackLenExtGain; $rMax = [double]$script:TrackLenExtMaxRatio; $selfMax = [double]$script:TrackLenExtTargetMaxNs; $baseMax = 0.0 }
-    $plan = Get-TrackLenPlan $bits $fam $slow @{ 0 = $pc0; 1 = $pc1 } $map $heads $sel $rf $rg $hard $true $kx $rMax $selfMax $baseMax
+    $raw = @{}
+    if ($tgtDrive) { if ($xp -and $xp.T) { foreach ($h in 0, 1) { if ($xp.T[$h]) { $raw[$h] = $xp.T[$h]['Raw'] } } } }
+    elseif ($base -and $wf -and $wf.Apply) {
+        if ($slow) { $raw[0] = Get-ScaledSpecValues ([string]$base[0]) ([double]$wf.F0) ([int]$wf.Hard); $raw[1] = Get-ScaledSpecValues ([string]$base[1]) ([double]$wf.F1) ([int]$wf.Hard) }
+        else { $raw[0] = Get-ScaledSpecValues ([string]$base[0]) ([double]$wf.FMean) ([int]$wf.Hard) }
+    }
+    $plan = Get-TrackLenPlan $bits $fam $slow @{ 0 = $pc0; 1 = $pc1 } $map $heads $sel $rf $rg $hard $true $kx $rMax $selfMax $baseMax $raw
     $asym = $null
     if ($plan.On -and $tgtDrive -and $xp) {
         $spG = Get-DriveFamilyCurves $src $g $slow

@@ -156,7 +156,7 @@ function Get-ContentTrackStats($revs, [int]$res, [int]$ncell0) {
 # seulement, reglage restoreRegular), puis bloc d extension EXTS / WRSP (A1, reglage fluxSplice) qui donne a gw 1.23 le
 # point de fin d ecriture de chaque piste (src/greaseweazle/image/scp.py : from_bytes lit le bloc s il finit avant la
 # premiere piste ; flux_for_writeout ecrit le tour 0 puis le tour 1 jusqu a index_list[0] + valeur, et le journal de gw dit
-# « Write all »). L original n est jamais modifie. Aucun type C# nouveau : ScpStats.Decode, Regularize et Classes,
+# « Write all »). L original n est jamais modifie. Aucun type C# nouveau : ScpStats.Decode, Regularize, Ambiguous et Classes,
 # ScpSplice.Plan (030) ; aucune boucle sur les octets du fichier.
 
 function Get-ScpByteSum([byte[]]$d, [int]$off, [int]$len) {
@@ -220,7 +220,9 @@ function New-FluxWriteImage([string]$src, [string]$dst, $plan, [bool]$splice, [b
     # cellule du plan / resolution, FluxRegularKeepNs bruts a chaque bout de chaque tour, precompensation arrondie au tic,
     # resolution 1), meme nombre de mots ecrits a la meme place ; tours suivants bruts. Piste recopiee brute (les deux
     # tours) si elle est dans $keep (Kept), sans cellule double densite au plan (Guard 'cell'), si un tour a un mot nul
-    # (intervalle de 65 536 tics ou plus : 'carry'), ou si un tour change de suite de classes (ScpStats.Classes : 'class')
+    # (intervalle de 65 536 tics ou plus : 'carry'), si un tour a, hors de ses bouts bruts, plus de FluxAmbigMax intervalles
+    # a plus de FluxAmbigCells cellule de leur classe (ScpStats.Ambiguous : 'amb', 12.15 rc3 : une piste protegee reste
+    # brute meme sans le calcul de ses zones), ou si un tour change de suite de classes (ScpStats.Classes : 'class')
     # ou de duree de plus d un tic ('dur') : garde verifiee ici.
     # A1 (fichier indexe d au moins 2 tours) : valeur WRSP de chaque piste du plan avec un point (Splice > 0) ; piste
     # regularisee : valeur RECALCULEE sur le flux ecrit (somme du tour 0 et du tour 1 jusqu a la transition Trans du point,
@@ -265,6 +267,7 @@ function New-FluxWriteImage([string]$src, [string]$dst, $plan, [bool]$splice, [b
                     $ln = [int][BitConverter]::ToUInt32($d, [int]($o + 8 + 12 * $r)); [long]$doff = [BitConverter]::ToUInt32($d, [int]($o + 12 + 12 * $r))
                     $fl = [ScpStats]::Decode($d, [int]($o + $doff), $ln, 1)
                     if ($fl.Length -ne $ln) { $bad = 'carry'; break }
+                    if ([ScpStats]::Ambiguous($fl, $cellT, $keepT, [double]$script:FluxAmbigCells) -gt [int]$script:FluxAmbigMax) { $bad = 'amb'; break }
                     $rg = [ScpStats]::Regularize($fl, $cellT, $keepT, $pT, 1)
                     if ([ScpStats]::Classes($rg, $cellT) -cne [ScpStats]::Classes($fl, $cellT)) { $bad = 'class'; break }
                     if ([math]::Abs([long][System.Linq.Enumerable]::Sum($rg) - [long][System.Linq.Enumerable]::Sum($fl)) -gt 1) { $bad = 'dur'; break }

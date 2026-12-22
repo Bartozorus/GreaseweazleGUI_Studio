@@ -27,6 +27,11 @@ $Wt = Get-TestRoot $Wt
 #  F   vraie Finish-Restore (300, Get-RestoreFluxDetail, Get-RestoreWeakOrigin) : ordre des verdicts (echec > « a
 #      verifier » > « reussie avec reserve » > reussie), textes 4.f (corrige), 4.g, cas A et B (B2), en francais et en
 #      anglais.
+#  L   12.15 rc3 : piste deja au-dela du jitter « bon » dans la source d une copie de flux (vraies Get-SrcLimitNoRewrite,
+#      Invoke-WriteCheckAnalysis, Complete-WriteCheck, Complete-RestoreRead, Set-RestoreRepRules, Finish-Restore) : source a
+#      119 ns, inchangee ; a 121 ns, copie saine et proche, aucune reecriture ; avec erreurs ou a plus de 15 ns de la source,
+#      une ; contenu different, passes habituelles ; image IPF ou ADF (aucun jitter de source), inchangee ; piste
+#      regularisee exclue ; journal, bilan, ecran de fin, anglais.
 #  T   textes : D8-e (Get-ContentCheckText d une ecriture d image, inchange par ailleurs) en francais et en anglais.
 #  Cloture de l etape 4 : C10 a C12, fenetre du point de fin d ecriture (vraies Get-ContentSpliceWin, Add-ContentSpliceCheck,
 #      Set-ContentVerdicts, Get-ContentSpliceLines : (a) ecarte la fenetre, difference de (a) seule = constat, glissement
@@ -97,6 +102,7 @@ $want = @{
         'Test-ContentOrigUnstable', 'Add-ContentSpliceCheck', 'Get-ContentSpliceLines', 'Get-ContentCmpSummary', 'Get-ContentCheckText', 'Set-ContentVerdicts',
         'Test-RepIgnored', 'Get-RepUncompared', 'Get-SnappedFlux', 'Test-SnapPlace', 'Get-ContentOverWins', 'Compare-ContentRefs', 'Get-SpliceCell', 'Get-SpliceSnapPair', 'Test-ContentOrigIndexSame',   # 12.15 rc3
         'Get-ContentVerdict', 'Get-ContentDiffCounts', 'Get-ContentSpliceWin', 'Get-SlipNoRewrite',   # 12.15 rc2 (etape 5) : une reecriture au plus pour un decalage seul
+        'Get-SrcLimitNoRewrite',                             # 12.15 rc3 : cas L
         'Complete-WriteCheck', 'Get-TargetStrictText', 'Get-TargetAsymWarn', 'Get-WriteZoneCount', 'Get-WriteHeadFixText', 'Get-CheckTrackMap', 'Set-ContentOff')   # etape 5 (restes de l etape 4) : cas V
     '300-fn-restauration.ps1'   = @('Complete-RestoreRead', 'Set-RestoreRepRules', 'Get-RestoreEdgeGroup', 'Finish-Restore', 'Write-RestoreReport', 'Get-RestoreKeepCyls',
         'Get-RestoreFluxDetail', 'Get-RestoreWeakOrigin', 'Start-RestoreCompare', 'Get-RestoreSpliceView', 'Update-RestoreSpliceWarn',   # 12.15 rc2 (etape 5) : points ecrits
@@ -113,7 +119,7 @@ foreach ($mf in @($want.Keys)) {
     }
 }
 foreach ($st in (Get-CcAst (Join-Path $mods '040-etat-formats.ps1')).EndBlock.Statements) {
-    if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and $st.Left.Extent.Text -match '^\$script:(Scp|ContentCheck|ContentSplice|ContentSure|ContentOff|FluxSplice|RestoreStd|RestoreEdge|HealthErrOk|NoSignal|ScoreAsymK|StabFallbackOk)') { [void]$sb.AppendLine($st.Extent.Text) }
+    if ($st -is [System.Management.Automation.Language.AssignmentStatementAst] -and $st.Left.Extent.Text -match '^\$script:(Scp|ContentCheck|ContentSplice|ContentSure|ContentOff|FluxSplice|RestoreStd|RestoreEdge|HealthErrOk|SrcJitter|NoSignal|ScoreAsymK|StabFallbackOk)') { [void]$sb.AppendLine($st.Extent.Text) }
 }
 $gen = Join-Path $here 'gen-controle-copie.ps1'
 [System.IO.File]::WriteAllText($gen, $sb.ToString(), (New-Object System.Text.UTF8Encoding($true)))
@@ -1060,6 +1066,101 @@ $w1 = Invoke-CcEndN $true; $w0 = Invoke-CcEndN $false
 $c10 = ", 1 piste(s) non reproductible(s) ou déjà critique(s) non comptée(s) : 1.0, 1 piste(s) déjà hors norme dans l'original non comptée(s) : 1.1, après réécriture de 1 piste(s) en 5 passe(s)"
 Chk 'N10c' ([string]$w1.Text -ceq ($h10 + '1/4 pistes saines' + $c10 + $d10) -and [int]$w1.Healthy -eq 1 -and [string]$w0.Text -ceq ($h10 + '2/4 pistes saines' + $c10) -and (@($w1.NotCnt | Sort-Object) -join ',') -ceq '1.0,1.1') "pistes non comptees dites aussi avec une difference : « $($w1.Text) » ; sans : « $($w0.Text) »"
 foreach ($p in @($fNO, $fNC)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
+$script:Restore = $null; $script:LastCheck = $null; $script:Rep = $null
+
+'--- L : limite de la source (12.15 rc3)'
+function Set-CcJit([int[]]$f, [double]$j) {
+    # Ecart type $j (ns) sur les intervalles de 2 cellules : paires +a / -a, a au pas de 25 ns de part et d autre de $j
+    $g = [int[]]$f.Clone(); $lo = [math]::Floor($j / 25) * 25; $hi = $lo + 25; $p = ($j * $j - $lo * $lo) / ($hi * $hi - $lo * $lo)
+    $acc = 0.0; $prev = -1
+    for ($i = 0; $i -lt $g.Length; $i++) {
+        if ($g[$i] -ne 4000) { continue }
+        if ($prev -lt 0) { $prev = $i; continue }
+        $acc += $p; $a = [int]$lo; if ($acc -ge 1) { $a = [int]$hi; $acc -= 1 }
+        $g[$prev] += $a; $g[$i] -= $a; $prev = -1
+    }
+    return , $g
+}
+$j119 = Set-CcJit $f2 119; $j121 = Set-CcJit $f2 121; $j130 = Set-CcJit $f2 130; $j140 = Set-CcJit $f2 140
+$jErr = [int[]]$j130.Clone(); for ($i = 0; $i -lt 8; $i++) { $jErr[12000 + 40 * $i] = 5000 }   # 8 erreurs par tour, plus de ScpStructMax : comptees
+$fLO = Join-Path $here 'cc-l-source.scp'; $fLC = Join-Path $here 'cc-l-copie.scp'
+Write-CcScp $fLO @{ 0 = @($j119, $j119, $j119); 1 = @($j121, $j121, $j121); 2 = @($j121, $j121, $j121); 3 = @($j121, $j121, $j121) } 3
+Write-CcScp $fLC @{ 0 = @($j130, $j130, $j130); 1 = @($j130, $j130, $j130); 2 = @($jErr, $jErr, $jErr); 3 = @($j140, $j140, $j140) } 3
+$tLo = Read-ScpFile $fLO; $tLc = Read-ScpFile $fLC
+$mO = @(foreach ($tn in 0..3) { [double](Get-TrackMetrics $tLo[$tn]).J }); $mC = @(foreach ($tn in 0..3) { Get-TrackMetrics $tLc[$tn] })
+Chk 'L0' ([math]::Abs($mO[0] - 119) -lt 0.5 -and [math]::Abs($mO[1] - 121) -lt 0.5 -and [math]::Abs($mC[1].J - 130) -lt 0.5 -and [math]::Abs($mC[3].J - 140) -lt 0.5 -and [double]$mC[2].Ooc -eq 8 -and [double]$mC[1].Ooc -eq 0 -and [int]$script:SrcJitterNearNs -eq 15) "flux d essai : source $(@($mO | ForEach-Object { '{0:0.0}' -f $_ }) -join ' / ') ns, copie $(@($mC | ForEach-Object { '{0:0.0}' -f $_.J }) -join ' / ') ns, $($mC[2].Ooc) erreurs par tour sur 1.0 ; proche : $($script:SrcJitterNearNs) ns"
+$jitL = @{}; foreach ($tn in 1..3) { $jitL["$([math]::Floor($tn / 2)).$($tn % 2)"] = $mO[$tn] }
+function Start-CcL([string]$copy, $jit, [int]$max = 3) {
+    # Ecriture de l onglet (sans restauration ni comparaison du contenu)
+    $rep = New-CcVRep $fV0x $null $max; $script:Restore = $null; $rep.Content = $null; $rep.SpliceRef = $null
+    $rep.Scps = @($copy); $rep.SrcJit = $jit; $rep.SrcLim = $null; $script:LastCheck = $null
+    return $rep
+}
+function Step-CcL($rep) { $script:RLog.Clear(); Invoke-WriteCheckAnalysis; $l = @(); if ($rep.SrcLim) { $l = @($rep.SrcLim.Keys | Sort-Object | ForEach-Object { "$_=$($rep.SrcLim[$_])" }) }; return @{ W = (@($rep.Weak) -join ','); L = ($l -join ','); Log = @($script:RLog) } }
+$fV0x = $fLC
+$rL = Start-CcL $fLC $jitL
+$p0 = Step-CcL $rL; $p1 = Step-CcL $rL; $p2 = Step-CcL $rL; $p3 = Step-CcL $rL; $lcL = $script:LastCheck
+$eL1 = "Contrôle : 1 piste(s) avec un jitter déjà au-delà de 120 ns dans la source, relue(s) avec moins de 15 ns de jitter en plus et sans autre défaut : 0.1. C'est la limite de la source, pas un défaut de la disquette : non réécrite(s)."
+$eL2 = "Contrôle : 2 piste(s) avec un jitter déjà au-delà de 120 ns dans la source, encore faible(s) après réécriture : 1.0, 1.1. C'est probablement la limite de la source : elles ne sont plus réécrites."
+Chk 'L1' ($p0.W -ceq '0.0,1.0,1.1' -and $p0.L -ceq '0.1=near' -and @($p0.Log) -ccontains $eL1 -and @($p0.Log) -ccontains 'Réécriture des pistes faibles, passe 1/3 : 0.0, 1.0, 1.1' -and @($p0.Log | Where-Object { $_.StartsWith('Contrôle complet : 4 piste(s) mesurée(s), 0 saine(s), 4 à surveiller') }).Count -eq 1) "premier controle : a reecrire « $($p0.W) » (119 ns ; 121 ns avec erreurs ; 121 ns a plus de 15 ns), limite de la source « $($p0.L) »"
+Chk 'L2' ($p1.W -ceq '0.0' -and $p1.L -ceq '0.1=near,1.0=left,1.1=left' -and @($p1.Log) -ccontains $eL2 -and $p2.W -ceq '0.0' -and $p3.W -ceq '0.0' -and [int]$rL.Rewrites['0.0'] -eq 3 -and [int]$rL.Rewrites['1.0'] -eq 1 -and [int]$rL.Rewrites['1.1'] -eq 1 -and -not $rL.Rewrites.ContainsKey('0.1')) "reecritures : 0.0 $($rL.Rewrites['0.0']) fois (comme avant), 1.0 et 1.1 une fois, 0.1 aucune ; « $($p1.L) »"
+$eL3 = "CONTRÔLE APRÈS ÉCRITURE : 1 piste(s) encore faible(s) après 3 passe(s) de réécriture : 0.0  ->  autre type de disquette ou usure, non distingués ; essayez une autre disquette ; 3 piste(s) à la limite de la source, non comptée(s) comme saine(s) : 0.1, 1.0, 1.1 (jitter déjà au-delà de 120 ns dans la source : une autre disquette n'y changerait probablement rien)"
+Chk 'L3' ($lcL -and [string]$lcL.Text -ceq $eL3 -and [int]$lcL.Level -eq 3 -and [int]$lcL.Healthy -eq 0 -and -not $lcL.LimOnly -and (@($lcL.Weak) -join ',') -ceq '0.0,0.1,1.0,1.1' -and [string]$lcL.Short -ceq '1 piste(s) faible(s) : 0.0 ; 3 piste(s) à la limite de la source : 0.1, 1.0, 1.1') "bilan : « $($lcL.Text) » ; court « $($lcL.Short) », niveau $($lcL.Level), $($lcL.Healthy) saine(s), pistes « $(@($lcL.Weak) -join ',') », limite seule $($lcL.LimOnly)"
+$jAll = $jitL.Clone(); $jAll['0.0'] = 121.0; $fLn = Join-Path $here 'cc-l-proche.scp'
+Write-CcScp $fLn @{ 0 = @($f2, $f2, $f2); 1 = @($j130, $j130, $j130); 2 = @($f2, $f2, $f2); 3 = @($j130, $j130, $j130) } 3
+$rN = Start-CcL $fLn $jitL; $pN = Step-CcL $rN; $lcN = $script:LastCheck
+Chk 'L4' ($pN.W -ceq '' -and $pN.L -ceq '0.1=near,1.1=near' -and -not (@($pN.Log) -ccontains 'passe lancee') -and [int]$lcN.Level -eq 2 -and -not $lcN.Ok -and $lcN.LimOnly -and [int]$lcN.Healthy -eq 2 -and [int]$lcN.Rewrites -eq 0 -and [string]$lcN.Map['0.1'] -ceq 'watch' -and
+    [string]$lcN.Text -ceq "CONTRÔLE APRÈS ÉCRITURE : 2/4 pistes saines ; 2 piste(s) à la limite de la source, non comptée(s) comme saine(s) : 0.1, 1.1 (jitter déjà au-delà de 120 ns dans la source : une autre disquette n'y changerait probablement rien)" -and [string]$lcN.Short -ceq '2/4 pistes saines ; 2 piste(s) à la limite de la source : 0.1, 1.1' -and @($lcN.Weak).Count -eq 2) "seules des pistes a la limite : aucune passe, niveau $($lcN.Level) (a verifier), « $($lcN.Text) »"
+# Image IPF ou ADF : aucun jitter de source : memes pistes a chaque passe, memes textes et memes commandes qu avec une table vide
+$rI = Start-CcL $fLC $null; $i0 = Step-CcL $rI; $cmdI = @($rI.Pending | ForEach-Object { @($_) -join ' ' }) -join ' | '; $i1 = Step-CcL $rI; $i2 = Step-CcL $rI; $i3 = Step-CcL $rI; $lcI = $script:LastCheck
+$rE = Start-CcL $fLC @{}; $g0 = Step-CcL $rE; $cmdE = @($rE.Pending | ForEach-Object { @($_) -join ' ' }) -join ' | '
+Chk 'L5' ((@($i0.W, $i1.W, $i2.W, $i3.W) | Select-Object -Unique) -ceq '0.0,0.1,1.0,1.1' -and $i0.L -ceq '' -and $cmdI -ceq $cmdE -and $cmdI.Contains('c=0-1:h=0-1') -and [string]$lcI.Text -ceq 'CONTRÔLE APRÈS ÉCRITURE : 4 piste(s) encore faible(s) après 3 passe(s) de réécriture : 0.0, 0.1, 1.0, 1.1  ->  autre type de disquette ou usure, non distingués ; essayez une autre disquette' -and @($lcI.SrcLim).Count -eq 0 -and [string]$lcI.Short -ceq '4 piste(s) faible(s) : 0.0, 0.1, 1.0, 1.1') "image IPF ou ADF : « $($i0.W) » aux trois passes ; « $($lcI.Text) » ; commandes « $cmdI »"
+# Bornes et cas exclus (vraie Get-SrcLimitNoRewrite)
+function Get-CcL1([double]$j, [double]$sj, $more = @{}, [int]$rew = 0) {
+    $m = @{ Bad = $false; Missing = $false; Ooc = 0.0; Dr = 0.0; Stab = 0.0; StabJ = 0.0; J = $j; Level = 1; Content = '' }; foreach ($k in @($more.Keys)) { $m[$k] = $more[$k] }
+    $rp = @{ SrcJit = @{ '7.0' = $sj }; SrcLim = $null; State = @{ '7.0' = $m }; Rewrites = @{} }; if ($rew) { $rp.Rewrites['7.0'] = $rew }
+    $o = @(Get-SrcLimitNoRewrite $rp @('7.0') @('7.0')); return "$($o.Count)$($rp.SrcLim['7.0'])"
+}
+$b6 = @((Get-CcL1 135.9 121), (Get-CcL1 136 121), (Get-CcL1 130 121 @{ Ooc = 2.0 }), (Get-CcL1 130 121 @{ Ooc = 2.4 }), (Get-CcL1 130 121 @{ Dr = 0.4 }), (Get-CcL1 130 121 @{ StabJ = 3.0 }), (Get-CcL1 150 121 @{} 1), (Get-CcL1 130 121 @{ Content = 'diff' } 2), (Get-CcL1 130 121 @{ Bad = $true } 2), (Get-CcL1 130 121 @{ CopyDefect = $true } 2), (Get-CcL1 90 121))
+Chk 'L6' (($b6 -join ' ') -ceq '1near 0 1near 0 0 0 1left 0 0 0 1near') "bornes : $($b6 -join ' ') (14,9 ns ; 15 ns ; 2 erreurs par tour, seuil d une piste saine ; 2,4 ; trou ; tours differents ; deja reecrite ; contenu different, illisible et zone instable : passes habituelles ; copie meilleure que la source)"
+# Restauration : vraies Complete-RestoreRead et Set-RestoreRepRules, contenu compare a l original
+function Invoke-CcLRest([object[]]$copy, [int]$steps, $setup = $null, $orig = $j121) {
+    Write-CcScp $fNO @{ 0 = @($f2, $f2, $f2); 1 = @($orig, $orig, $orig); 2 = @($f2, $f2, $f2); 3 = @($f2, $f2, $f2) } 3
+    Write-CcScp $fNC @{ 0 = @($f2, $f2, $f2); 1 = $copy; 2 = @($f2, $f2, $f2); 3 = @($f2, $f2, $f2) } 3
+    $script:RLog.Clear(); $script:RsCalls.Clear(); $script:GwCapture = $null; $script:FluxSplicePlanCache = $null; $script:FluxSpliceOn = $false; $script:FluxWrite = $null
+    $script:Restore = @{ Orig = $fNO; Mode = 'flux'; FakeIndex = $false; Choice = 'flux'; Drive = 'ALPHA'; FluxWhy = '' }
+    Complete-RestoreRead
+    $rs = $script:Restore; if ($setup) { & $setup $rs }
+    $rep = New-CcVRep $fNC $null 5; $script:Restore = $rs; Set-RestoreRepRules; Start-ContentRef $rep; $script:LastCheck = $null
+    $w = @(); for ($i = 0; $i -lt $steps; $i++) { $script:RLog.Clear(); Invoke-WriteCheckAnalysis; $w += "[$(@($rep.Weak) -join ',')]" }
+    $lg = @($script:RLog); $lc = $script:LastCheck; $jit = $rep.SrcJit; $script:Restore = $null; $script:Rep = $null; $script:FluxWrite = $null
+    $fin = $null; if ($lc) { $fin = Invoke-CcFinish $lc $rs.Read @() }
+    $script:FluxSpliceOn = $true
+    return @{ W = ($w -join ''); Lc = $lc; Fin = $fin; Read = $rs.Read; Jit = $jit; Log = $lg }
+}
+$q1 = Invoke-CcLRest @($j130, $j130, $j130) 1
+Chk 'L7' ((@($q1.Read.JitKeys.Keys) -join ',') -ceq '0.1' -and $q1.W -ceq '[]' -and $q1.Lc -and $q1.Lc.WeakEnd -and (@($q1.Lc.Weak) -join ',') -ceq '0.1' -and $q1.Fin.V -ceq 'RESTAURATION TERMINÉE, À VÉRIFIER' -and
+    $q1.Fin.D -ceq "Le contenu de la copie est celui de l'original sur les 4 piste(s) comparées. 1 piste(s) reste(nt) faible(s) (0.1) ; l'original y était déjà irrégulier à la lecture. Une autre disquette de destination n'y changerait probablement rien. Essayez la copie sur la machine d'origine." -and
+    @($q1.Fin.Log) -ccontains "Restauration : piste 0.1 : contenu identique à l'original ; l'original y était déjà irrégulier (jitter déjà élevé, limite de la source).") "restauration, copie proche au meme contenu : aucune reecriture, « $($q1.Fin.V) » / « $($q1.Fin.D) »"
+$jD = Set-CcNsDamage $j130 12000; $q2 = Invoke-CcLRest @($jD, $jD, $jD) 6
+Chk 'L8' ($q2.W -ceq '[0.1][0.1][0.1][0.1][0.1][0.1]' -and @($q2.Lc.SrcLim).Count -eq 0 -and (@($q2.Lc.Cmp.Diff) -join ',') -ceq '0.1' -and -not $q2.Fin.Ok -and -not ([string]$q2.Fin.D).Contains('limite de la source')) "contenu different : les 5 passes habituelles ($($q2.W)), « $($q2.Fin.V) »"
+$q3 = Invoke-CcLRest @($j140, $j140, $j140) 2; $q4 = Invoke-CcLRest @($j130, $j130, $j130) 2 { param($r) $script:FluxWrite = @{ Regular = $true; Reg = @('0.1'); Points = @() } }
+$q5 = Invoke-CcLRest @($j130, $j130, $j130) 2 $null $j119
+Chk 'L9' ($q3.W -ceq '[0.1][]' -and $q3.Fin.V -ceq 'RESTAURATION TERMINÉE, À VÉRIFIER' -and $q4.W -ceq '[0.1][0.1]' -and $q4.Jit.Count -eq 0 -and $q5.W -ceq '[0.1][0.1]' -and $q5.Read.JitKeys.Count -eq 0) "restauration : copie a plus de 15 ns, une reecriture ($($q3.W)) ; piste regularisee ($($q4.W)) et original a 119 ns ($($q5.W)) : comme avant"
+# Contenu non compare : echec comme avant, sans accuser la disquette ; autre piste faible : les deux phrases
+$lkN = $q1.Lc.Clone(); $lkN.Cmp = $null; $z1 = Invoke-CcFinish $lkN $q1.Read; $z1e = Invoke-CcFinish $lkN $q1.Read @() 'en'
+$lkM = $q3.Lc.Clone(); $lkM.Cmp = $null; $lkM.Weak = @('0.0', '0.1'); $z2 = Invoke-CcFinish $lkM $q3.Read
+$sL = "1 piste(s) (0.1) sont à la limite de la source : leur jitter était déjà élevé à la lecture de l'original. Une autre disquette de destination n'y changerait probablement rien ; relire l'original, têtes nettoyées, peut donner une meilleure copie."
+Chk 'L10' (-not $z1.Ok -and ([string]$z1.D).StartsWith($sL) -and -not ([string]$z1.D).Contains('Essayez une autre disquette') -and ([string]$z2.D).StartsWith('Essayez une autre disquette de destination') -and ([string]$z2.D).Contains($sL) -and ([string]$z1e.D).StartsWith('1 track(s) (0.1) are at the limit of the source')) "contenu non compare : « $($z1.V) » / « $($z1.D) » ; avec une autre piste faible : « $($z2.D) »"
+$crL = Start-CcL $fLC $jitL; $crL.State = @{ '0.0' = @{ Level = 0 }; '0.1' = @{ Level = 2; J = 140 } }; $crL.SrcLim = @{ '0.1' = 'left' }; $crL.Round = 1; $crL.Rewrites = @{ '0.1' = 1 }; Complete-WriteCheck; $lcC = $script:LastCheck
+$gwL = Start-CcL $fLC $jitL; $gwL.State = @{ '0.0' = @{ Level = 1 }; '0.1' = @{ Level = 1; J = 130 } }; $gwL.SrcLim = @{ '0.1' = 'near' }; $gwL.Weak = @('0.0'); $gwL.Round = 1; Complete-WriteCheck -GwError; $lcG = $script:LastCheck
+Chk 'L11' ([int]$lcC.Level -eq 3 -and $lcC.LimOnly -and ([string]$lcC.Text).EndsWith(' ; critique(s) à la relecture parmi elles : 0.1') -and [int]$lcG.Level -eq 3 -and -not $lcG.LimOnly -and [string]$lcG.Short -ceq 'contrôle interrompu par une erreur gw') "piste critique a la limite de la source : niveau $($lcC.Level) ; erreur de gw : « $($lcG.Short) »"
+$script:Lang = 'en'
+$unL = @(@("Contrôle : {0} piste(s) avec un jitter déjà au-delà de {1} ns dans la source, relue(s) avec moins de {2} ns de jitter en plus et sans autre défaut : {3}. C'est la limite de la source, pas un défaut de la disquette : non réécrite(s).", "Contrôle : {0} piste(s) avec un jitter déjà au-delà de {1} ns dans la source, encore faible(s) après réécriture : {2}. C'est probablement la limite de la source : elles ne sont plus réécrites.",
+    " ; {0} piste(s) à la limite de la source, non comptée(s) comme saine(s) : {1} (jitter déjà au-delà de {2} ns dans la source : une autre disquette n'y changerait probablement rien)", " ; critique(s) à la relecture parmi elles : {0}", '{0} piste(s) à la limite de la source : {1}', 'jitter déjà élevé, limite de la source') | Where-Object { (T $_) -ceq $_ })
+$script:Lang = 'fr'
+Chk 'L12' ($unL.Count -eq 0) "textes traduits en anglais ; manquants : $(if ($unL.Count) { $unL -join ' | ' } else { 'aucun' })"
+foreach ($p in @($fLO, $fLC, $fLn, $fNO, $fNC)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
 $script:Restore = $null; $script:LastCheck = $null; $script:Rep = $null
 
 '--- T : textes'

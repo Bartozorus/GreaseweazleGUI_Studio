@@ -45,6 +45,7 @@ $Wt = Get-TestRoot $Wt
 #      construit pour deriver (longue suite de 2T longs, puis de 4T courts) : la borne coupe, sans elle plus de 1 cellule.
 #      R15 duree locale : suite d intervalles courts (ou longs) tous dans leur classe : la duree de 2 a RegularSpan
 #      intervalles de suite ne change pas de plus de RegularMaxLocal cellule ; deplacement d une seule transition : corrige.
+#      R16 ScpStats.Ambiguous : intervalles dans une classe a plus de 0,30 cellule de sa valeur, bouts non comptes.
 # Bloc C# ScpStats de 030 copie tel quel ; aucun gw, aucune fenetre, aucun fichier ecrit hors du dossier de travail.
 # Non couvert ici : les enveloppes PowerShell (fichier derive, journal, controle de la copie, ecriture), les captures
 # reelles (rejeu hors depot contre les prototypes), le comportement de gw devant le bloc WRSP.
@@ -492,6 +493,18 @@ foreach ($p15 in 0, 40) {
 $r15 = 0; $o15 = [ScpStats]::Regularize($f15, 2000.0, 0, 0, 1); for ($i = 0; $i -lt 6000; $i++) { if ($o15[$i] -eq $f15[$i]) { $r15++ } }
 $w15 = Get-RcLocal $f15 $all15
 Chk 'R15' ([ScpStats]::RegularSpan -eq 10 -and $ll -gt 0 -and $ll -le 500 -and $w15 -ge 1400 -and $lo15[0] -le $ll + 1 -and $lo15[1] -le $ll + 81 -and $bad15.Count -eq 0 -and $r15 -lt 400) "duree de 2 a 10 intervalles de suite changee de $($lo15[0]) et $($lo15[1]) ns au plus (precompensation 0 et 40 ns ; borne $ll ns ; tous ramenes a leur longueur : $w15 ns) ; $r15 intervalles inchanges sur 6000 ; ecarts : $(if ($bad15.Count) { $bad15 -join ' | ' } else { 'aucun' })"
+
+# R16 (12.15 rc3, etape 11) : cellule 2 000 ns ; comptes : 3 380 (2 cellules - 0,31), 4 620, 5 380, 10 620 (5 cellules + 0,31) ;
+# pas comptes : 0,29 cellule d ecart, hors classe (plus de 0,35), 6 cellules, trou, intervalles justes
+$in16 = @(3380, 4620, 5380, 10620); $no16 = @(3420, 4580, 4720, 5420, 10580, 10720, 12000, 12620, 25000, 4000, 6000)
+$b16 = New-Object 'System.Collections.Generic.List[int]'
+for ($i = 0; $i -lt 20; $i++) { $b16.Add(4000) }
+foreach ($v in $in16) { $b16.Add($v); $b16.Add(4000) }; foreach ($v in $no16) { $b16.Add($v); $b16.Add(6000) }
+for ($i = 0; $i -lt 20; $i++) { $b16.Add(4000) }
+$f16 = $b16.ToArray(); $g16 = [int[]]$f16.Clone(); $g16[2] = 4620; $g16[$g16.Length - 3] = 4620
+$x16 = @([ScpStats]::Ambiguous($f16, 2000, 40000, 0.30), [ScpStats]::Ambiguous($g16, 2000, 40000, 0.30), [ScpStats]::Ambiguous($g16, 2000, 0, 0.30), [ScpStats]::Ambiguous($f16, 2000, 10000000, 0.30),
+    [ScpStats]::Ambiguous($null, 2000, 0, 0.30), [ScpStats]::Ambiguous((New-Object int[] 0), 2000, 0, 0.30), [ScpStats]::Ambiguous($f16, [double]::NaN, 0, 0.30), [ScpStats]::Ambiguous($f16, 0, 0, 0.30))
+Chk 'R16' (($x16 -join ',') -ceq '4,4,6,0,0,0,0,0') "intervalles ambigus : $($x16 -join ',') (attendu 4 au milieu, 4 avec deux autres dans les bouts, 6 sans bouts, 0 si les bouts couvrent le tour, 0 pour un tour absent ou vide et une cellule NaN ou nulle)"
 
 $nk = ''; if ($script:Fail) { $nk = ' ; non conformes : ' + (@($script:FailIds) -join ', ') }
 "=== bilan logic-csharp-raccord : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

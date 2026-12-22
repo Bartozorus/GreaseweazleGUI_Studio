@@ -42,6 +42,9 @@ public class ScpRev {
     public int NSL, NSS, NLS, NLL;            // effectifs : 2T entre deux longs / deux courts, 3T entre deux courts / deux longs
     public int Blocks, Unstable, MaxRun;      // stabilite d un tour a l autre (premier tour) : blocs, blocs instables, plus longue suite
     public int RunPos = -1;                   // debut de cette suite, en pour mille du tour
+    // 12.15 rc3 : ecart de tous les intervalles de 2, 3 et 4 cellules a leur longueur (AllDev) : moyenne quadratique et
+    // valeur depassee par 1 intervalle sur 1 000 (ns), NaN si non mesures ; AllN : intervalles comptes
+    public double AllRms = double.NaN, AllP999 = double.NaN; public int AllN;
     public string[] Finger; public int Rich;  // empreinte de la piste (reconnaissance de l original) et nombre de blocs riches
 }
 // 12.12 (vitesse) : une piste d un SCP analysee par ScpStats.AnalyzeFile : numero, tours decodes, tours analyses
@@ -154,9 +157,46 @@ public static class ScpStats {
             else { g4++; if (a == 2) h4++; if (b == 2) h4++; }
         }
         if (g2 >= 50 && g3 >= GsMinN && g4 >= GsMinN) r.Gs = ((double)h3 / g3 + (double)h4 / g4 + 3.5 * h2 / g2) / 2;
+        if (cellsPerRev <= 0) AllDev(flux, cell, r);
         return r;
     }
     public const int GsMinN = 30;
+    // 12.15 rc3 : ecart de tous les intervalles a leur longueur, a cote du jitter, qui ne regarde que la dispersion des
+    // intervalles de 2 cellules autour de leur moyenne. Affichage et export seulement : aucun jugement ne le lit.
+    // Cellule c : celle de Analyze (mediane des 2T), affinee trois fois par c = somme des durees / somme des cellules sur
+    // les intervalles de 2 a 4 cellules a 0,35 cellule au plus d un entier (r.Cell ne change pas). Intervalles comptes :
+    // 2, 3 ou 4 cellules a AllMaxOff au plus, dont les deux voisins ont 2 a 5 cellules a AllMaxOff au plus ; ni les deux
+    // premiers ni les deux derniers du tour (index). Ecart y = duree - k x c ; AllRms = racine(somme des y² / AllN) ;
+    // AllP999 : valeur de rang [0,999 x AllN] (depuis 0) des |y| tries. Moins de AllMinN intervalles comptes, ou moins de
+    // la moitie du tour (haute densite, bruit) : non mesure
+    public const double AllMaxOff = 0.4; public const int AllMinN = 1000;
+    static void AllDev(int[] flux, double cell, ScpRev r) {
+        int n = flux.Length; double c = cell;
+        for (int t = 0; t < 3; t++) {
+            double sf = 0; long sk = 0;
+            foreach (int f in flux) {
+                double q = f / c; if (q < 1.5 || q > 4.5) continue;
+                int k = (int)Math.Round(q); if (k < 2 || k > 4 || Math.Abs(q - k) > 0.35) continue;
+                sf += f; sk += k;
+            }
+            if (sk == 0) return;
+            c = sf / sk;
+        }
+        int[] ks = new int[n];
+        for (int i = 0; i < n; i++) {
+            double q = flux[i] / c; if (q < 1.5 || q > 5.5) continue;
+            int k = (int)Math.Round(q); if (k >= 2 && k <= 5 && Math.Abs(q - k) <= AllMaxOff) ks[i] = k;
+        }
+        var d = new double[n]; int m = 0; double s = 0;
+        for (int i = 2; i < n - 2; i++) {
+            int k = ks[i]; if (k < 2 || k > 4 || ks[i - 1] == 0 || ks[i + 1] == 0) continue;
+            double y = flux[i] - k * c; s += y * y; d[m++] = Math.Abs(y);
+        }
+        r.AllN = m;
+        if (m < AllMinN || 2L * m < n) return;
+        Array.Sort(d, 0, m);
+        r.AllRms = Math.Sqrt(s / m); r.AllP999 = d[(int)(999L * m / 1000)];
+    }
     // --- Pistes non reproductibles et empreinte -------------------------------------------------------------------
     // Classes des intervalles d un tour : '2' a '5' (nombre de cellules), 'x' hors classe ou trou.
     public static string Classes(int[] flux, double cell) {
@@ -784,6 +824,21 @@ public static class ScpStats {
             err += v[i] - w; outp[i] = (int)w;
         }
         return outp;
+    }
+    // 12.15 rc3 : intervalles ambigus d un tour (New-FluxWriteImage, 192) : dans une classe (RegClass), mais a plus de
+    // maxOff cellule de sa valeur ; bouts du tour que Regularize laisse bruts (keepNs) non comptes. Regularize donnerait a
+    // chacun une longueur nette que l original n a peut-etre pas (bits faibles, zone d une protection)
+    public static int Ambiguous(int[] flux, double cell, int keepNs, double maxOff) {
+        if (flux == null || double.IsNaN(cell) || double.IsInfinity(cell) || cell <= 0) return 0;
+        long tot = 0; foreach (int f in flux) tot += f;
+        long t = 0; int m = 0;
+        foreach (int f in flux) {
+            long st = t; t += f;
+            if (st < keepNs || t > tot - keepNs) continue;
+            int k = RegClass(f, cell);
+            if (k > 0 && Math.Abs(f / cell - k) > maxOff) m++;
+        }
+        return m;
     }
     // Classe d un intervalle comme Classes : 2 a 5 cellules a 0,35 cellule pres, sinon 0 (hors classe ou trou)
     static int RegClass(double f, double cell) {

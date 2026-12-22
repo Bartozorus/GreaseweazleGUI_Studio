@@ -1160,7 +1160,8 @@ function Update-QualityTip {
     # en avant-derniere ligne ; 12.11 : signe de la colonne « Asym. » (Format-AsymCell), cle a part ; 12.11 rc4 (R10) :
     # derniere ligne, controle d une ecriture pour un lecteur cible (couleur et score sur l ecart a l attendu), cle a part
     # 12.14 : ligne du « - » des cases « Score » et « Asym. », avant celle du controle pour un lecteur cible, cle a part
-    $tip.SetToolTip($lvAl, (((T "État par piste : SAIN / À SURVEILLER / CRITIQUE, d'après les erreurs, les trous, la stabilité et le jitter.`nJitter : SAIN sous {0} ns, À SURVEILLER sous {1} ns (onglet Accueil, « Régler le jitter »).`nCouleurs de la colonne Jitter : <{2} / <{0} / <{3} ns. Asymétrie : <0,02 / <0,05 / <0,10 (couleur et score seulement, sans effet sur l'état).`nErreurs : intervalles hors classe par tour, sans le premier intervalle de la lecture ; en double densité, sans le raccord d'écriture de gw quand il tient dans la zone de ± 1 ms autour de l'index (sauf index simulé ou données dans cette zone) ; les trous sont comptés partout. Stabilité : écart du nombre de flux entre les tours ; en double densité et à partir de 3 tours, comparés alignés sur les mêmes données.") -f "$($script:JitterOk)", "$($script:JitterWatch)", "$([math]::Round($script:JitterOk * 0.5))", "$([math]::Round((Get-JitterRedBound)))") + "`n" + (T "Signe de l'asymétrie : + intervalles longs relus trop longs (comme après une écriture au-dessus de la précompensation qui les centre pour ce lecteur) ; - trop courts (comme après une écriture au-dessous) ; sans signe : écarts de sens opposés.") + "`n" + (T "« - » dans la case « Score » : piste illisible ou sans signal, sans score ; dans la case « Asym. » : de même, ou asymétrie non mesurée (trop peu d'intervalles de 3 ou de 4 cellules), qui ne compte pas dans le score.") + "`n" + (T "Contrôle d'une écriture pour un lecteur cible avec le facteur par cylindre : la case « Asym. » garde la valeur mesurée ; sa couleur et le score jugent l'écart à l'asymétrie attendue pour le lecteur qui relit.")))
+    # 12.15 rc3 : ligne des colonnes « Tous ns » et « 1/1000 ns » (Get-AllDevCells), la derniere, cle a part
+    $tip.SetToolTip($lvAl, (((T "État par piste : SAIN / À SURVEILLER / CRITIQUE, d'après les erreurs, les trous, la stabilité et le jitter.`nJitter : SAIN sous {0} ns, À SURVEILLER sous {1} ns (onglet Accueil, « Régler le jitter »).`nCouleurs de la colonne Jitter : <{2} / <{0} / <{3} ns. Asymétrie : <0,02 / <0,05 / <0,10 (couleur et score seulement, sans effet sur l'état).`nErreurs : intervalles hors classe par tour, sans le premier intervalle de la lecture ; en double densité, sans le raccord d'écriture de gw quand il tient dans la zone de ± 1 ms autour de l'index (sauf index simulé ou données dans cette zone) ; les trous sont comptés partout. Stabilité : écart du nombre de flux entre les tours ; en double densité et à partir de 3 tours, comparés alignés sur les mêmes données.") -f "$($script:JitterOk)", "$($script:JitterWatch)", "$([math]::Round($script:JitterOk * 0.5))", "$([math]::Round((Get-JitterRedBound)))") + "`n" + (T "Signe de l'asymétrie : + intervalles longs relus trop longs (comme après une écriture au-dessus de la précompensation qui les centre pour ce lecteur) ; - trop courts (comme après une écriture au-dessous) ; sans signe : écarts de sens opposés.") + "`n" + (T "« - » dans la case « Score » : piste illisible ou sans signal, sans score ; dans la case « Asym. » : de même, ou asymétrie non mesurée (trop peu d'intervalles de 3 ou de 4 cellules), qui ne compte pas dans le score.") + "`n" + (T "Contrôle d'une écriture pour un lecteur cible avec le facteur par cylindre : la case « Asym. » garde la valeur mesurée ; sa couleur et le score jugent l'écart à l'asymétrie attendue pour le lecteur qui relit.") + "`n" + (T "« Tous ns » et « 1/1000 ns » : écart de tous les intervalles de 2, 3 et 4 cellules à leur longueur exacte (moyenne quadratique, puis valeur dépassée par 1 intervalle sur 1 000), alors que le jitter ne regarde que les intervalles de 2 cellules ; sans effet sur l'état ni sur le score ; vide pour une piste illisible, sans signal, non mesurée, marquée « protégée (IPF) » ou, au contrôle d'une restauration, à zones de vitesse décalée. Une piste protégée que l'application n'a pas reconnue, par exemple à la mesure d'un original, garde ses valeurs, souvent élevées sans que ce soit un défaut.")))
 }
 
 function Set-JitterThresholds([int]$ok, [int]$watch) {
@@ -1317,7 +1318,7 @@ function Get-TrackMetrics($st) {
     # 12.14 : JoinDrop, JoinMaxNs, JoinFarNs : trous du raccord d ecriture ecartes (Read-ScpFile -IdxJoin ; 0 sans lui)
     $m = @{ Bad = $false; Missing = $false; J = 0.0; R3 = 0.0; R4 = 0.0; Ooc = 0.0; Dr = 0.0; Cell = 0.0; Stab = 0.0; Asym = 0.0; AsymNA = $false; NoSignal = $false; Score = 9999; Level = 2
             Weak = $false; ShortUnstable = $false; Blocks = 0; Unstable = 0; MaxRun = 0; RunPos = -1; ZoneOoc = 0; ZoneFarNs = 0; StabAligned = $false; StabFallback = $false; StructOoc = 0; StructOver = 0
-            JoinDrop = 0; JoinMaxNs = 0; JoinFarNs = 0; StabJ = 0.0 }
+            JoinDrop = 0; JoinMaxNs = 0; JoinFarNs = 0; StabJ = 0.0; AllRms = [double]::NaN; AllP999 = [double]::NaN }
     $list = @($st)
     if ($list.Count -eq 0) { $m.Bad = $true; return $m }
     foreach ($x in $list) { if ([double]::IsNaN($x.Jitter)) { $m.Bad = $true } }
@@ -1339,6 +1340,12 @@ function Get-TrackMetrics($st) {
     # Get-TargetRecalReadback, 172 ; Get-ContentTrackAsym, 276)
     $gsN = 0; $gsF = 0
     foreach ($x in $list) { $gp = $x.PSObject.Properties['Gs']; if ($gp -and $null -ne $gp.Value) { $gsN++; if (-not [double]::IsNaN([double]$gp.Value) -and -not [double]::IsInfinity([double]$gp.Value)) { $gsF++ } } }
+    # 12.15 rc3 : ecart de tous les intervalles (ScpRev.AllRms et AllP999, 030), moyenne des tours qui le portent ; NaN sans
+    # eux (haute densite, tours factices des tests). Affichage et export seulement (Get-AllDevCells)
+    foreach ($an in 'AllRms', 'AllP999') {
+        $al = @(foreach ($x in $list) { $ap = $x.PSObject.Properties[$an]; if ($ap -and $null -ne $ap.Value -and -not [double]::IsNaN([double]$ap.Value)) { [double]$ap.Value } })
+        if ($al.Count -gt 0) { $m[$an] = [double]($al | Measure-Object -Average).Average }
+    }
     $m.AsymNA = [bool]([double]::IsNaN([double]$m.R3) -or [double]::IsInfinity([double]$m.R3) -or [double]::IsNaN([double]$m.R4) -or [double]::IsInfinity([double]$m.R4) -or ($gsN -gt 0 -and $gsF -eq 0))
     if ($m.AsymNA) { $m.R3 = [double]::NaN; $m.R4 = [double]::NaN }
     $m.Ooc  = ($list | Measure-Object -Property OutOfClass -Average).Average
@@ -1743,17 +1750,18 @@ function Get-AsymExpLine($s, $For, [switch]$Short, [switch]$Compact) {
 
 function Set-AlExpColumns([bool]$on) {
     # 12.11 rc6 (R14) : colonnes « Attendue » et « Ecart » du tableau de l onglet Qualite (asymetrie attendue et ecart
-    # mesuree - attendue, signes), en fin de ligne pour ne deplacer aucune autre colonne ; seulement pour le controle d une
+    # mesuree - attendue, signes), aux index 10 et 11, apres les dix premieres colonnes ; seulement pour le controle d une
     # ecriture destinee a un lecteur cible (Show-WriteCheckTable, 170) ; retirees pour une mesure et a la reinitialisation.
     # 12.11 finale (affichage) : affichees juste apres « Etat », avec « Asym. » (ordre d affichage seulement : index, cases
-    # et export inchanges) : les douze colonnes ne tiennent pas dans la largeur visible du tableau a la taille par defaut
+    # et export inchanges) : toutes les colonnes ne tiennent pas dans la largeur visible du tableau a la taille par defaut
     # (757 px ; « Etat » de 222 px et plus), ces trois-la restent visibles sans defilement ; retirees : ordre de toujours
-    if ($on -and $lvAl.Columns.Count -eq 10) {
-        [void]$lvAl.Columns.Add((T 'Attendue'), 80); [void]$lvAl.Columns.Add((T 'Écart'), 70)
+    # 12.15 rc3 : inserees aux index 10 et 11, avant « Tous ns » et « 1/1000 ns » (530), qui restent les dernieres
+    if ($on -and $lvAl.Columns.Count -eq 12) {
+        [void]$lvAl.Columns.Insert(10, (T 'Attendue'), 80); [void]$lvAl.Columns.Insert(11, (T 'Écart'), 70)
         $lvAl.Columns[8].DisplayIndex = 2; $lvAl.Columns[10].DisplayIndex = 3; $lvAl.Columns[11].DisplayIndex = 4
-    } elseif (-not $on) {
-        while ($lvAl.Columns.Count -gt 10) { $lvAl.Columns.RemoveAt($lvAl.Columns.Count - 1) }
-        if ($lvAl.Columns.Count -eq 10) { $lvAl.Columns[8].DisplayIndex = 8 }
+    } elseif (-not $on -and $lvAl.Columns.Count -eq 14) {
+        $lvAl.Columns.RemoveAt(11); $lvAl.Columns.RemoveAt(10)
+        $lvAl.Columns[8].DisplayIndex = 8
     }
 }
 
@@ -1761,11 +1769,20 @@ function Add-AlExpCells($it, $m) {
     # 12.11 rc6 (R14) : cases des colonnes de Set-AlExpColumns pour une ligne de New-AlignRow (format de l export) ;
     # « - » pour une piste illisible ou sans asymetrie attendue (12.14 rc2 : dont toute piste a asymetrie non mesuree,
     # Set-TrackAsymExpected ne pose rien sur elle)
-    while ($it.SubItems.Count -lt 10) { [void]$it.SubItems.Add('-') }
-    if ($m -and -not $m.Bad -and $null -ne $m.AsymExp) {
-        [void]$it.SubItems.Add(('{0:+0.000;-0.000;0.000}' -f [double]$m.AsymExp)); [void]$it.SubItems.Add(('{0:+0.000;-0.000;0.000}' -f [double]$m.AsymGap))
-    } else { [void]$it.SubItems.Add('-'); [void]$it.SubItems.Add('-') }
+    # 12.15 rc3 : inserees aux index 10 et 11, avant les cases « Tous ns » et « 1/1000 ns » de New-AlignRow
+    $v = @('-', '-')
+    if ($m -and -not $m.Bad -and $null -ne $m.AsymExp) { $v = @(('{0:+0.000;-0.000;0.000}' -f [double]$m.AsymExp), ('{0:+0.000;-0.000;0.000}' -f [double]$m.AsymGap)) }
+    foreach ($i in 0, 1) { $it.SubItems.Insert((10 + $i), (New-Object System.Windows.Forms.ListViewItem+ListViewSubItem($it, [string]$v[$i]))) }
     return $it
+}
+
+function Get-AllDevCells($m, [bool]$blank, [string]$fmt = '{0:0}') {
+    # 12.15 rc3 : textes des colonnes « Tous ns » (AllRms, au format $fmt) et « 1/1000 ns » (AllP999) d une piste : vides si
+    # $blank (piste protegee ou sans signal : ses intervalles ne disent rien de l ecriture), pour une piste relue sans signal
+    # au controle d une ecriture (NoSignal des metriques : ligne « CRITIQUE », sans -NoSig), illisible, a
+    # zones de vitesse decalee (AllSkip, Set-RepZoneVerdicts, 170) ou sans mesure. Aucune couleur, aucun jugement
+    if ($blank -or -not $m -or $m.Bad -or $m.NoSignal -or $m.AllSkip -or $null -eq $m.AllRms -or $null -eq $m.AllP999 -or [double]::IsNaN([double]$m.AllRms) -or [double]::IsNaN([double]$m.AllP999)) { return @('', '') }
+    return @(($fmt -f [double]$m.AllRms), ('{0:0}' -f [double]$m.AllP999))
 }
 
 # Ligne du tableau de l onglet Qualite pour une piste ; $mark complete l etat (ex. « (reecrite x2) »)
@@ -1784,7 +1801,7 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
     $it.UseItemStyleForSubItems = $false
     if ($m.Bad) {
         $state = if ($Prot) { (T 'NON JUGÉE') } elseif ($m.Missing) { (T 'ABSENTE') } else { (T 'ILLISIBLE') }
-        foreach ($v in @(($state + $mark),'-','-','-','-','-','-','-','-')) { [void]$it.SubItems.Add([string]$v) }
+        foreach ($v in @(($state + $mark),'-','-','-','-','-','-','-','-','','')) { [void]$it.SubItems.Add([string]$v) }
         $it.SubItems[1].BackColor = $script:AlColors[3]; $it.SubItems[1].ForeColor = [System.Drawing.Color]::White; $it.SubItems[1].Font = $bold
         if ($Prot) { $it.SubItems[1].BackColor = $script:AlColors[1]; $it.SubItems[1].ForeColor = $script:AlFg[1] }
         $it.Tag = @{ State = $(if ($Prot) { 'hq' } elseif ($m.Missing) { 'h2a' } else { 'h2' }); Score = ''; M = $m }   # 12.8 (lot 3b) : icones 16 px (DrawSubItem) ; 12.10 : M, metriques (export)
@@ -1796,6 +1813,7 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
     $nj = [bool]($Prot -or $NoSig -or ($m.Unjudged -and $hl -eq 0))
     $stTxt = if ($NoSig) { (T 'SANS SIGNAL') } elseif ($nj) { (T 'NON JUGÉE') } else { $healthNames[$hl] }
     foreach ($v in @(($stTxt + $wk + $mark), ('{0:N1}' -f $m.Ooc), ('{0:N1}' -f $m.Dr), [string]$m.Stab, ('{0:N0}' -f $m.J), $(if ($NoSig) { '-' } else { '{0:N0}' -f $m.Score }), $delta, $(if ($NoSig) { '-' } else { Format-AsymCell $m }), ('{0:N0}' -f $m.Cell))) { [void]$it.SubItems.Add($v) }   # 12.11 : case « Asym. » signee
+    foreach ($v in (Get-AllDevCells $m ([bool]($Prot -or $NoSig)))) { [void]$it.SubItems.Add([string]$v) }   # 12.15 rc3 : « Tous ns », « 1/1000 ns »
     $it.SubItems[1].BackColor = $healthColor[$hl]; $it.SubItems[1].ForeColor = $script:AlFg[$(@{0=0;1=2;2=3}[$hl])]
     if ($nj) { $it.SubItems[1].BackColor = $script:AlColors[1]; $it.SubItems[1].ForeColor = $script:AlFg[1] }
     $it.SubItems[1].Font = $bold
@@ -1813,6 +1831,7 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
     # 12.8 (lot 3b, D15) : icone d etat (colonne Etat) et icone de score (colonne Score), 16 px, dessinees par DrawSubItem
     $it.Tag = @{ State = $(if ($nj) { 'hq' } else { "h$hl" }); Score = $(if ($NoSig) { '' } else { "q$lvSc" }); M = $m }   # 12.10 : M, metriques de la piste (export du tableau)
     if ($NoSig) { $it.Tag.NoSig = $true }
+    if ($Prot) { $it.Tag.Prot = $true }                   # 12.15 rc3 : cases « Tous ns » et « 1/1000 ns » vides a l export aussi
     return $it
 }
 
@@ -1826,6 +1845,8 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
 # (et dans les colonnes de l asymetrie attendue, qu elle ne porte pas) ; les autres colonnes gardent leurs valeurs
 # 12.14 rc2 : piste sans signal d une mesure (Tag.NoSig, New-AlignRow -NoSig) : « - » aussi dans « Score » ; ses
 # metriques ne comptent pas dans la ligne « Asymetrie » de l en-tete, comme a l ecran
+# 12.15 rc3 : deux colonnes en fin de ligne, apres toutes les autres (Get-AllDevCells) : ecart quadratique de tous les
+# intervalles, a une decimale, et ecart depasse par 1 intervalle sur 1 000 ; champs vides comme les cases de l ecran
 function Get-AlignTableExport {
     $v = $script:QualView
     $r = $v.Res
@@ -1859,6 +1880,7 @@ function Get-AlignTableExport {
     # 4T restent les valeurs mesurees. Sans asymetrie attendue : colonnes de toujours
     $exp = (@(@($lvAl.Items) | Where-Object { $_.Tag -is [hashtable] -and $_.Tag.ContainsKey('M') -and $_.Tag.M -and $null -ne $_.Tag.M.AsymExp }).Count -gt 0)
     if ($exp) { $cols += @((T 'Asym. attendue'), (T "Écart à l'attendu")) }
+    $cols += @((T 'Écart tous intervalles ns'), (T 'Écart 1/1000 ns'))
     $rows = New-Object System.Collections.Generic.List[object]
     foreach ($it in @($lvAl.Items)) {
         $m = if ($it.Tag -is [hashtable] -and $it.Tag.ContainsKey('M')) { $it.Tag.M } else { $null }
@@ -1880,6 +1902,7 @@ function Get-AlignTableExport {
             if ($m -and -not $m.Bad -and $null -ne $m.AsymExp) { $row += @(('{0:+0.000;-0.000;0.000}' -f [double]$m.AsymExp), ('{0:+0.000;-0.000;0.000}' -f [double]$m.AsymGap)) }
             else { $row += @('-', '-') }
         }
+        $row += @(Get-AllDevCells $m ([bool]($m -and ($it.Tag.ContainsKey('NoSig') -or $it.Tag.ContainsKey('Prot')))) '{0:0.0}')
         $rows.Add($row)
     }
     # 12.11 : ligne « Asymetrie » toujours presente : resume de Get-AsymSummary sur les metriques des lignes (Tag.M), forme

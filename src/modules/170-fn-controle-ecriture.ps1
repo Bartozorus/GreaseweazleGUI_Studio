@@ -46,6 +46,7 @@ function New-WriteCheck([string[]]$base, [string]$image, [string]$userTSpec, [in
         UnstDefect = (-not (Test-SourceMayHaveWeak $image)); NoJudge = $null; SrcWeak = $null
         SrcOver = $null                                        # 12.8.2 : pistes deja hors norme dans la source (Test-SrcOverErr)
         IpfProt = $null                                        # 12.13 rc7 : pistes protegees d un IPF, aussi dans Ignore (Set-WriteIpfIgnore)
+        SrcJit = $null; SrcLim = $null                         # 12.15 rc3 : copie de flux : jitter des pistes deja au-dela du seuil dans la source ; celles qui ne sont plus reecrites (Get-SrcLimitNoRewrite)
         # 12.15 rc2 (A3, A4) : restauration en copie de flux (Set-RestoreRepRules, 300) : SpliceRef, original auquel le contenu
         # de la copie est compare (Start-ContentRef) ; JoinRef, plages du raccord de l original (tolerance, Read-ScpFile)
         SpliceRef = $null; JoinRef = $null
@@ -173,6 +174,7 @@ function Set-RepZoneVerdicts($rep, $expected, $tracks) {
     foreach ($k in @($expected)) {
         if (-not $rep.ZoneRef.ContainsKey($k)) { continue }
         $m = $rep.State[$k]
+        if ($m) { $m.AllSkip = $true }                    # 12.15 rc3 : ecart de tous les intervalles sans objet (Get-AllDevCells, 190)
         if (-not $m -or $m.Bad -or $m.Missing) { $rep.ZoneRes[$k] = @{ Ok = $false; Why = @(); MaxDiff = 0.0; Same = [bool]$rep.ZoneSame }; continue }
         $tn = Get-TrackKeyOrder $k
         $cz = $null
@@ -555,6 +557,15 @@ function Invoke-WriteCheckAnalysis {
     # pour cela sans point de fin d ecriture, retirees des reecritures (Get-SlipNoRewrite) ; elles restent critiques
     $noRew = @()
     if ($cOrig -and $rep.Content -and $rep.Content.SlipOnly -and $rep.Content.SlipOnly.Count -gt 0) { $noRew = @(Get-SlipNoRewrite $rep $weak); if ($noRew.Count -gt 0) { $weak = Sort-TrackKeys @(@($weak) | Where-Object { $noRew -notcontains [string]$_ }) } }
+    # 12.15 rc3 : copie de flux : pistes a la limite de la source, retirees des reecritures ; elles restent « a surveiller »
+    $limN = @(); $limL = @()
+    if ($rep.SrcJit -and $rep.SrcJit.Count -gt 0) {
+        $limK = @(Get-SrcLimitNoRewrite $rep $weak $expected)
+        if ($limK.Count -gt 0) {
+            $weak = Sort-TrackKeys @(@($weak) | Where-Object { $limK -notcontains [string]$_ })
+            $limN = @($limK | Where-Object { [string]$rep.SrcLim[$_] -ceq 'near' }); $limL = @($limK | Where-Object { [string]$rep.SrcLim[$_] -cne 'near' })
+        }
+    }
     $lw = if ($watch.Count -gt 0) { (T ' : ') + (Format-TrackList $watch) } else { '' }
     $lc = if ($crit.Count -gt 0) { (T ' : ') + (Format-TrackList $crit) } else { '' }
     if ($rep.Round -eq 0) {
@@ -563,6 +574,8 @@ function Invoke-WriteCheckAnalysis {
     } else {
         Append-Log ((T "Remesure après réécriture {0}/{1} : {2} piste(s), {3} saine(s), {4} à surveiller{5}, {6} critique(s) ou illisible(s){7}.") -f "$($rep.Round)", "$($rep.Max)", "$($expected.Count)", "$healthy", "$($watch.Count)", "$lw", "$($crit.Count)", "$lc")
     }
+    if ($limN.Count -gt 0) { Append-Log ((T "Contrôle : {0} piste(s) avec un jitter déjà au-delà de {1} ns dans la source, relue(s) avec moins de {2} ns de jitter en plus et sans autre défaut : {3}. C'est la limite de la source, pas un défaut de la disquette : non réécrite(s).") -f "$($limN.Count)", "$($script:JitterStdOk)", "$($script:SrcJitterNearNs)", "$(Format-TrackList $limN)") }
+    if ($limL.Count -gt 0) { Append-Log ((T "Contrôle : {0} piste(s) avec un jitter déjà au-delà de {1} ns dans la source, encore faible(s) après réécriture : {2}. C'est probablement la limite de la source : elles ne sont plus réécrites.") -f "$($limL.Count)", "$($script:JitterStdOk)", "$(Format-TrackList $limL)") }
     $rep.Weak = $weak
     # 12.12 rc8 : critere renforce d une ecriture pour un lecteur cible : pistes saines ou le controle compte des erreurs
     $strict = @(Get-TargetStrictKeys $rep $expected $weak)
@@ -590,7 +603,7 @@ function Invoke-WriteCheckAnalysis {
     }
     # 12.11 rc7 (R16) : zones a corriger, au controle complet d une ecriture pour un lecteur cible seulement (Find-WriteZones) :
     # leurs pistes sont reecrites a la passe 1 avec les pistes faibles, meme sans piste faible
-    $zs = @(); if ($rep.Round -eq 0) { $zs = @(Find-WriteZones $rep) }
+    $zs = @(); if ($rep.Round -eq 0) { $zs = @(Find-WriteZones $rep); if ($rep.ZoneKept) { Add-WriteZoneKeptNote $rep } }   # 12.15 rc3 (P5) : zones laissees telles quelles
     # 12.12 : correction par zones non demandee (defaut) : zones citees au journal, sans effet (Add-WriteZoneNote)
     # 12.13 : aussi quand seule une tete entiere est corrigee (zones locales de l autre tete citees)
     if ($rep.Round -eq 0 -and @($zs | Where-Object { -not $_.Head }).Count -eq 0) { $null = Add-WriteZoneNote $rep @($zs | ForEach-Object { [int]$_.H }) }
@@ -1596,6 +1609,32 @@ function Get-SlipNoRewrite($rep, $weak) {
     return @($sortedN)
 }
 
+function Get-SrcLimitNoRewrite($rep, $weak, $expected) {
+    # 12.15 rc3 : copie de flux (restauration ou capture ecrite telle quelle) : pistes de $weak dont la source est deja
+    # au-dela du jitter « bon » (Rep.SrcJit : cle -> jitter de la source en ns ; $null pour une image IPF ou ADF : aucune
+    # piste) : le flux ecrit porte ce jitter, une reecriture ne le retire pas. Rend, triees, celles a ne plus reecrire, et les
+    # note dans Rep.SrcLim : 'near', relue sans autre defaut que le jitter (Get-HealthLevel, erreurs, trous et stabilite
+    # d une piste saine) et avec moins de SrcJitterNearNs de jitter en plus que sa source (ou moins qu elle), jamais reecrite pour cela ; 'left', encore faible apres
+    # une reecriture. Les autres sont reecrites une fois. Gardent leurs passes habituelles : contenu different, piste
+    # illisible ou absente, zone instable de la copie
+    $out = @()
+    if (-not $rep.SrcJit) { return $out }
+    if (-not $rep.SrcLim) { $rep.SrcLim = @{} }
+    foreach ($k in @($expected)) { if ($k) { $rep.SrcLim.Remove([string]$k) } }   # piste remesuree : jugee de nouveau
+    foreach ($k0 in @($weak)) {
+        $k = [string]$k0
+        if (-not $k -or -not $rep.SrcJit.ContainsKey($k)) { continue }
+        $m = $rep.State[$k]
+        if (-not $m -or $m.Bad -or $m.Missing -or $m.CopyDefect -or [string]$m.Content -ceq 'diff') { continue }
+        $sj = $(if ($null -ne $m.StabJ) { $m.StabJ } else { $m.Stab })
+        $near = ((Get-HealthLevel $m.Ooc $m.Dr $sj 0 $script:JitterStdOk $script:JitterStdWatch) -eq 0 -and ([double]$m.J - [double]$rep.SrcJit[$k]) -lt [double]$script:SrcJitterNearNs)
+        if ($near) { $rep.SrcLim[$k] = 'near'; $out += $k }
+        elseif ($rep.Rewrites.ContainsKey($k) -and [int]$rep.Rewrites[$k] -ge 1) { $rep.SrcLim[$k] = 'left'; $out += $k }
+    }
+    $s = Sort-TrackKeys $out
+    return @($s)
+}
+
 function Get-ContentSpliceLines($rep, $expected, $diff, [bool]$rewrite, $noRew = @()) {
     # 12.15 rc2 (A3) : lignes de journal de la comparaison d une passe a l original (copie d une restauration de flux) :
     # pistes comparees ((a) ou (b)) et differentes ($diff, Set-ContentVerdicts) ; « seront reecrites » seulement si
@@ -2087,6 +2126,16 @@ function Get-RepHeadSpec($rep, [int]$h) {
     return ''
 }
 
+function Test-WriteZoneNoLower($rep, $z) {
+    # 12.15 rc3 (P5 ; constante WriteZoneNoLower, 040, inactive par defaut : toujours faux) : zone locale $z a laisser telle
+    # quelle : ecart positif, donc correction qui baisserait la precompensation (Dz < 0), sur une tete dont le facteur de la
+    # disquette est mesure (Rep.HeadSrc 'mesure') et au plus 1 (Rep.HeadK, Start-ImageWrite, 140). Facteur inconnu : faux
+    if (-not $script:WriteZoneNoLower -or -not $z -or $z.Head -or [int]$z.Dz -ge 0) { return $false }
+    $h = [int]$z.H
+    if (-not $rep.HeadSrc -or [string]$rep.HeadSrc[$h] -cne 'mesure' -or -not $rep.HeadK -or $null -eq $rep.HeadK[$h]) { return $false }
+    return ([double]$rep.HeadK[$h] -le 1)
+}
+
 function Find-WriteZones($rep) {
     # 12.11 rc7 (R16) : zones a corriger, au controle complet seulement (Invoke-WriteCheckAnalysis, Round 0) : ecriture pour
     # un lecteur cible avec asymetrie attendue (Rep.AsymExcess), correction demandee a l ecriture (Rep.ZoneFix, case des
@@ -2096,6 +2145,7 @@ function Find-WriteZones($rep) {
     # 12.13 : d abord les tetes entieres (Rep.HeadFix, Get-WriteHeadZones : facteur de la disquette non mesure ; rc6 : ou
     # mesure par la marge seulement, zones de meme sens sur presque toute la tete), memes
     # conditions ; les zones locales (Rep.ZoneFix) ne sont cherchees que sur une tete sans correction entiere
+    # 12.15 rc3 (P5) : zones locales laissees telles quelles (Test-WriteZoneNoLower) gardees dans Rep.ZoneKept, non rendues
     if (-not $rep -or -not $rep.AsymExcess -or [int]$rep.Max -lt 2 -or $rep.Safety) { return }
     $hd = @{}
     if ($rep.HeadFix) {
@@ -2107,12 +2157,15 @@ function Find-WriteZones($rep) {
         }
     }
     if (-not $rep.ZoneFix) { return }
+    $kept = @()
     foreach ($z in @(Get-WriteZoneScan $rep)) {
         if ($hd.ContainsKey([int]$z.H)) { continue }
         $sp = Get-RepHeadSpec $rep ([int]$z.H)
         if (-not $sp -or (Get-WriteZoneSpec $sp @($z) ([int]$rep.ZoneHard)) -ceq $sp) { continue }
+        if (Test-WriteZoneNoLower $rep $z) { $kept += $z; continue }
         $z
     }
+    if ($kept.Count -gt 0) { $rep.ZoneKept = $kept }
 }
 
 function Set-WriteHeadApplied($rep, $z) {
@@ -2169,6 +2222,14 @@ function Add-WriteZoneNote($rep, [int[]]$skipHeads = @()) {
     $it = @(foreach ($z in $zs) { (T '{0} : écart médian {1} ns') -f (Format-WriteZone $z), (Format-UiNum ([double]$z.E0) '+0.0;-0.0;0.0') })
     Append-Log ((T "Contrôle après écriture : {0} zone(s) écartée(s) de l'attendu à la relecture par le lecteur {1} ({2}), non corrigée(s) : seule une relecture par le lecteur {3} dit ce qu'il lira.") -f "$($zs.Count)", "$($rep.TargetSrc)", ($it -join (T ' ; ')), "$($rep.Target)")
     return $zs.Count
+}
+
+function Add-WriteZoneKeptNote($rep) {
+    # 12.15 rc3 (P5) : zones laissees telles quelles (Rep.ZoneKept, Find-WriteZones) citees au journal, une ligne ; elles ne
+    # sont ni dans Rep.Zones, ni reecrites : la relecture par le lecteur cible compte leurs cylindres
+    if (-not $rep -or @($rep.ZoneKept | Where-Object { $_ }).Count -eq 0) { return }
+    $it = @(foreach ($z in @($rep.ZoneKept)) { (T '{0} : écart médian {1} ns') -f (Format-WriteZone $z), (Format-UiNum ([double]$z.E0) '+0.0;-0.0;0.0') })
+    Append-Log ((T "Contrôle après écriture : {0} zone(s) constatée(s), non corrigée(s) ({2}) : la relecture par le lecteur {1} y demanderait moins de précompensation, mais le facteur mesuré de la disquette ne dépasse pas 1 pour la tête concernée ; la précompensation écrite pour le lecteur {3} y est gardée.") -f "$(@($rep.ZoneKept).Count)", "$($rep.TargetSrc)", ($it -join (T ' ; ')), "$($rep.Target)")
 }
 
 function Format-WriteZone($z) {
@@ -2615,7 +2676,11 @@ function Complete-WriteCheck([switch]$GwError) {
     # Get-ContentVerdict) et pistes seulement faibles ($wkO) nommees une fois ; saines ($nSn) : ni les unes ni les autres
     $cq = $rep.Content; $dfK = @(); if ($cq -and $cq.Orig -and -not $cq.Why -and -not $GwError) { $dfK = @(@($rep.State.Keys) | Where-Object { [string]$rep.State[$_].Content -ceq 'diff' }) }
     $wkO = @($weak | Where-Object { $dfK -notcontains $_ })
-    $nSn = [math]::Max(0, $nOk - $wkO.Count - $dfK.Count)
+    # 12.15 rc3 : copie de flux : pistes a la limite de la source (Rep.SrcLim, Get-SrcLimitNoRewrite) : ni saines ni imputees a
+    # la disquette, citees a part ; $limC, celles que la relecture trouve critiques
+    $lim = @(); if ($rep.SrcLim -and $rep.SrcLim.Count -gt 0) { $lim = Sort-TrackKeys @(@($rep.SrcLim.Keys) | Where-Object { $weak -notcontains $_ -and $dfK -notcontains $_ }) }
+    $lim = @($lim); $limC = @($lim | Where-Object { [int]$rep.State[$_].Level -ge 2 })
+    $nSn = [math]::Max(0, $nOk - $wkO.Count - $dfK.Count - $lim.Count)
     # 12.8.2 : pistes deja hors norme dans la source (Rep.SrcOver) citees a part des pistes non reproductibles ou critiques
     $ovrK = @($ignK | Where-Object { $rep.SrcOver -and $rep.SrcOver.ContainsKey($_) })
     $ignC = @($ignK | Where-Object { -not ($rep.SrcOver -and $rep.SrcOver.ContainsKey($_)) })
@@ -2635,7 +2700,7 @@ function Complete-WriteCheck([switch]$GwError) {
     } elseif ($weak.Count -eq 0) {
         $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0}/{1} pistes saines") -f "$nSn", "$n") + $ncS
         if ($nRew -gt 0) { $txt += ((T ", après réécriture de {0} piste(s) en {1} passe(s)") -f "$nRew", "$($rep.Round)") }
-        $lvl = 0
+        $lvl = 0; $wkEnd = ($lim.Count -gt 0)   # 12.15 rc3 : le verdict de la restauration les juge (Get-RestoreWeakOrigin, 300)
     } elseif ($rep.Safety -and $dfK.Count -gt 0) {
         $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0}/{1} pistes faibles ou au contenu différent de l'original, réécriture automatique non lancée (plus de la moitié des pistes)  ->  vérifier le format, la disquette et le lecteur") -f "$($weak.Count)", "$n"); $lvl = 3
     } elseif ($dfK.Count -gt 0 -and $wkO.Count -eq 0) {
@@ -2668,6 +2733,12 @@ function Complete-WriteCheck([switch]$GwError) {
     # verification de gw est alors gardee pour la suite de la seance (Set-ContentOff)
     $cv = Get-ContentVerdict $rep ([bool]$GwError)
     if ($cv.Text) { $txt += $cv.Text; if ([int]$cv.Level -gt $lvl) { $lvl = [int]$cv.Level } }
+    # 12.15 rc3 : pistes a la limite de la source : a verifier, a refaire si la relecture en trouve une critique
+    if ($lim.Count -gt 0) {
+        $txt += ((T " ; {0} piste(s) à la limite de la source, non comptée(s) comme saine(s) : {1} (jitter déjà au-delà de {2} ns dans la source : une autre disquette n'y changerait probablement rien)") -f "$($lim.Count)", "$(Format-TrackList $lim)", "$($script:JitterStdOk)")
+        if ($limC.Count -gt 0) { $txt += ((T " ; critique(s) à la relecture parmi elles : {0}") -f "$(Format-TrackList $limC)") }
+        $limLv = $(if ($limC.Count -gt 0) { 3 } else { 2 }); if ($limLv -gt $lvl) { $lvl = $limLv }
+    }
     # 12.15 rc3 (A3) : non formatees et non comparees : a la suite, verdict sain ou non
     if (-not $GwError -and $unfK.Count -gt 0) { $txt += ((T " ; {0} piste(s) non formatée(s) sur l'original, non comptée(s) : {1}") -f "$($unfK.Count)", "$(Format-TrackList (Sort-TrackKeys $unfK))") }
     # Comparaison non faite pour toute la copie : seules les pistes hors norme sont dans $uncK, et aucune n est comparee
@@ -2702,6 +2773,10 @@ function Complete-WriteCheck([switch]$GwError) {
     if ($taw.Warn -and -not $GwError -and $n -gt 0 -and $weak.Count -eq 0) { $short = (T "{0}/{1} pistes saines, disquette déconseillée pour le lecteur cible") -f "$nOk", "$n" }
     if ($cv.Short) { $short = [string]$cv.Short }         # rc9 : le contenu d abord (different de l image, ou non verifie)
     if ($cv.Short -and $dfK.Count -gt 0 -and $wkO.Count -gt 0) { $short += (T ' ; ') + ((T "{0} piste(s) faible(s) : {1}") -f "$($wkO.Count)", "$(Format-TrackList $wkO)") }   # 12.15 rc3
+    if ($lim.Count -gt 0 -and -not $GwError) {
+        if ($weak.Count -eq 0 -and -not $cv.Short) { $short = (T "{0}/{1} pistes saines") -f "$nSn", "$n" }
+        $short += (T ' ; ') + ((T "{0} piste(s) à la limite de la source : {1}") -f "$($lim.Count)", "$(Format-TrackList $lim)")
+    }
     # 12.11 : barre d etat en fin de sequence (Set-SeqEnd, 110) : le bilan court du controle, a la place de « Lecture
     # termine(e) » et du compteur de la derniere relecture ; icone du niveau (0 : ok, 3 : err, sinon neutre). En
     # restauration, la relecture de comparaison puis le verdict de la restauration le remplacent
@@ -2714,9 +2789,11 @@ function Complete-WriteCheck([switch]$GwError) {
     # l ecran de fin de la page « Ecrire » (147). rc10 : pistes saines = pistes comptees moins les pistes encore faibles
     # (la rc9 ne les retirait pas : « 160 sur 160 » sous un verdict « a refaire »)
     $sc = $script:LastCheckScore
-    $script:LastCheck = @{ Ok = ($lvl -eq 0); Level = $lvl; Text = $txt; Short = $short; Weak = $weak; Measured = ($n - $ipfK.Count); Rounds = $rep.Round; Rewrites = $nRew; GwError = [bool]$GwError
+    $script:LastCheck = @{ Ok = ($lvl -eq 0); Level = $lvl; Text = $txt; Short = $short; Weak = (Sort-TrackKeys @(@($weak) + $lim)); Measured = ($n - $ipfK.Count); Rounds = $rep.Round; Rewrites = $nRew; GwError = [bool]$GwError
                            Healthy = $nSn; Uncmp = $uncK; Unf = $unfK; NotCnt = @(@($ignK) + @($unjK)); Score = $(if ($sc) { $sc.Score } else { $null }); ScoreLvl = $(if ($sc) { [int]$sc.Lvl } else { 3 }); Map = (Get-CheckTrackMap $rep)
                            Worst = $(if ($sc) { [string]$sc.Worst } else { '' }); Zones = $rep.ZoneRes   # 12.15 rc2 (B1) : zones jugees
+                           # 12.15 rc3 : pistes a la limite de la source (aussi dans Weak) ; LimOnly : seule raison du verdict
+                           SrcLim = $lim; LimOnly = ($lim.Count -gt 0 -and $weak.Count -eq 0 -and -not $GwError -and [int]$cv.Level -eq 0 -and -not $stx.Warn -and -not $taw.Warn)
                            Cmp = $cmpS; WeakEnd = ($wkEnd -and [int]$cv.Level -eq 0 -and -not $stx.Warn -and -not $taw.Warn) }   # 12.15 rc2 (A3, B2)
     if ($script:Restore) {
         if ($GwError) { Stop-Restore (T 'erreur gw pendant le contrôle des pistes') } else { Invoke-RestoreNext }
@@ -2771,6 +2848,7 @@ function Update-RepPartial {
             $mm = Get-TrackMetrics $t[$tn]; Set-CopyUnstable $rep $k $mm
             # rc9 : piste dont le contenu differait de l image : la passe interrompue ne l a pas recomparee, elle reste critique
             if ($rep.State[$k] -and [string]$rep.State[$k].Content -ceq 'diff') { $mm.Content = 'diff'; if ([int]$mm.Level -lt 2) { $mm.Level = 2 } }
+            if ($rep.ZoneRef -and $rep.ZoneRef.ContainsKey($k)) { $mm.AllSkip = $true }   # 12.15 rc3 : comme Set-RepZoneVerdicts, non rappelee ici
             $rep.State[$k] = $mm
             $rep.Rewrites[$k] = 1 + $(if ($rep.Rewrites.ContainsKey($k)) { [int]$rep.Rewrites[$k] } else { 0 })
             $remeasured[$k] = $true

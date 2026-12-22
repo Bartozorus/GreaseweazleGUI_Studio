@@ -75,7 +75,7 @@ foreach ($fd in (Get-RzAst (Join-Path $mods '190-fn-qualite-alignement.ps1')).Fi
     if ($fd.Name -match '^(Read-Scp|Set-Scp|Get-Scp|Test-Scp|Find-Scp|Undo-Scp|Get-TrackMetrics$|Get-TrackScore$|Get-HealthLevel$)') { [void]$sb.AppendLine($fd.Extent.Text) }
 }
 $want = @(@('150-fn-pistes-densite.ps1', 'Get-TrackKeyOrder'), @('150-fn-pistes-densite.ps1', 'Sort-TrackKeys'), @('150-fn-pistes-densite.ps1', 'Format-TrackList'),
-          @('230-fn-calib-courbe.ps1', 'Format-CylList'), @('170-fn-controle-ecriture.ps1', 'Test-SrcOverErr'), @('170-fn-controle-ecriture.ps1', 'Set-RepZoneVerdicts'),
+          @('230-fn-calib-courbe.ps1', 'Format-CylList'), @('170-fn-controle-ecriture.ps1', 'Test-SrcOverErr'), @('170-fn-controle-ecriture.ps1', 'Set-RepZoneVerdicts'), @('170-fn-controle-ecriture.ps1', 'Update-RepPartial'),
           @('300-fn-restauration.ps1', 'Complete-RestoreRead'), @('300-fn-restauration.ps1', 'Set-RestoreRepRules'), @('300-fn-restauration.ps1', 'Get-RestoreEdgeGroup'),
           @('300-fn-restauration.ps1', 'Finish-Restore'), @('300-fn-restauration.ps1', 'Write-RestoreReport'), @('270-fn-calib-complete.ps1', 'Format-CalDuration'), @('170-fn-controle-ecriture.ps1', 'Get-SlipNoRewrite'), @('300-fn-restauration.ps1', 'Enter-RestoreWait'),
           @('300-fn-restauration.ps1', 'Get-RestoreKeepCyls'), @('170-fn-controle-ecriture.ps1', 'Invoke-WriteCheckAnalysis'), @('170-fn-controle-ecriture.ps1', 'Test-RepFakeIndex'),
@@ -274,6 +274,33 @@ $iZ = if ($lz.Count) { [array]::IndexOf([string[]]@($script:RLog), [string]$lz[0
 Chk 'R1' ($rd -and $rd.ZoneKeys.ContainsKey('0.0') -and $rd.ZoneKeys.Count -eq 1 -and -not $rd.OverKeys.ContainsKey('0.0') -and [int]$rd.Lv['0.0'] -eq 0 -and $rd.ZoneDrive -ceq 'ALPHA') "piste 0.0 (deux zones, 20 hors classe par tour dans la zone +5,5 %) : ZoneKeys « $(@($rd.ZoneKeys.Keys) -join ',') » (0.0), hors norme $($rd.OverKeys.ContainsKey('0.0')) (faux ; vrai en 12.15 rc1), niveau $($rd.Lv['0.0']) (0), lecteur $($rd.ZoneDrive)"
 Chk 'R2' ($rd.OverKeys.ContainsKey('0.1') -and -not $rd.ZoneKeys.ContainsKey('0.1') -and -not $rd.ZoneKeys.ContainsKey('1.0') -and "$($rd.Tracks)/$($rd.Sane)/$($rd.Watch)/$($rd.Crit)" -ceq '3/2/1/0') "piste 0.1 (sans zone, memes 20 hors classe) : hors norme comme avant ($($rd.OverKeys.ContainsKey('0.1'))) ; bilan $($rd.Tracks)/$($rd.Sane)/$($rd.Watch)/$($rd.Crit) (3/2/1/0 : 0.1 a surveiller)"
 Chk 'R3' ($lz.Count -eq 1 -and $iZ -gt $iSum -and $iSum -ge 0 -and [string]$lz[0] -ceq "Restauration : 1 piste(s) à zones de vitesse décalée sur l'original (0.0) : protection contre la copie probable. Ces zones seront comparées à celles de la copie ; leurs écarts de vitesse ne sont pas comptés comme erreurs.") "ligne du journal apres le bilan ($iZ > $iSum) : « $(if ($lz.Count) { $lz[0] }) »"
+# 12.15 rc3 (etape 11) : calcul des zones en echec (erreur, puis calcul sans resultat) sur la piste a zones : la lecture va au
+# bout, la piste est dans ZoneFail (recopiee telle quelle par le flux regularise, 140) et le journal le dit ; rien quand le
+# calcul reussit (premiere lecture ci-dessus)
+$realCz = ${function:Get-ScpCellZones}; $e5r = @()
+if ($null -eq $rd.ZoneFail -or $rd.ZoneFail.Count -ne 0 -or @($script:RLog | Where-Object { $_ -like '*recherche de zones*' }).Count -ne 0) { $e5r += 'calcul reussi : ZoneFail ou ligne' }
+foreach ($md in 'erreur', 'sans resultat') {
+    $script:CzMode = $md; $script:CzCall = 0
+    Set-Item -Path function:Get-ScpCellZones -Value { param($revs, $cells = $null)
+        $script:CzCall++
+        if ($script:CzCall -eq 1) { if ($script:CzMode -ceq 'erreur') { throw 'echec fabrique' }; return @{ Ok = $false; Zones = @(); PerRev = @() } }
+        return @{ Ok = $true; Zones = @(); PerRev = @() } }
+    $x = Invoke-RzRead $fO; $lf = @($script:RLog | Where-Object { $_ -ceq "Restauration : sur 1 piste(s) (0.0), la recherche de zones de vitesse décalée n'a pas pu être faite : si l'original en a, elles ne seront pas comparées à celles de la copie. Le flux de ces pistes n'est jamais régularisé." })
+    if (-not $x.Read -or (@($x.Read.ZoneFail.Keys) -join ',') -cne '0.0' -or $x.Read.ZoneKeys.Count -ne 0 -or $lf.Count -ne 1 -or $script:CzCall -ne 3) { $e5r += "$md : ZoneFail $(@($x.Read.ZoneFail.Keys) -join ','), $($lf.Count) ligne(s), $($script:CzCall) appels" }
+}
+Set-Item -Path function:Get-ScpCellZones -Value $realCz
+# Troisieme cas : fichier de l original non relu pour les zones (ouvert sans partage apres la lecture des mesures) : toutes
+# les pistes non critiques dans ZoneFail, une seule ligne
+$realRd = ${function:Read-ScpFile}; $script:RzReal = $realRd; $script:RzLock = $null
+Set-Item -Path function:Read-ScpFile -Value { param([string]$path, [switch]$Finger, [switch]$NoIndexZone, [switch]$IdxJoin)
+    $o = & $script:RzReal $path -Finger:$Finger -NoIndexZone:$NoIndexZone -IdxJoin:$IdxJoin
+    if (-not $script:RzLock) { $script:RzLock = [System.IO.File]::Open($path, 'Open', 'Read', 'None') }
+    return $o }
+try { $x = Invoke-RzRead $fO } finally { if ($script:RzLock) { $script:RzLock.Dispose() }; Set-Item -Path function:Read-ScpFile -Value $realRd }
+$lf = @($script:RLog | Where-Object { $_ -like 'Restauration : sur 3 piste(s) (0.0, 0.1, 1.0), la recherche de zones*' })
+if (-not $x.Read -or (@($x.Read.ZoneFail.Keys | Sort-Object) -join ',') -cne '0.0,0.1,1.0' -or $x.Read.ZoneKeys.Count -ne 0 -or $lf.Count -ne 1) { $e5r += "fichier non relu : ZoneFail $(@($x.Read.ZoneFail.Keys | Sort-Object) -join ','), $($lf.Count) ligne(s)" }
+$rR = Invoke-RzRead $fO; $rd = $rR.Read
+Chk 'R5' ($e5r.Count -eq 0 -and $rd.ZoneKeys.ContainsKey('0.0')) "calcul des zones en echec sur la piste 0.0 (erreur, sans resultat) : piste dans ZoneFail et ligne au journal, autres pistes jugees ; fichier non relu : les trois pistes ; calcul reussi : ni l un ni l autre ; ecarts : $(if ($e5r.Count) { $e5r -join ' ; ' } else { 'aucun' })"
 $script:Rep = @{}
 Set-RestoreRepRules
 Chk 'R4' ($script:Rep.ZoneRef -and $script:Rep.ZoneRef.ContainsKey('0.0') -and $script:Rep.ZoneSame -eq $true -and -not ($script:Rep.Ignore -and $script:Rep.Ignore.ContainsKey('0.0')) -and $script:Rep.Ignore.ContainsKey('0.1')) "vraie Set-RestoreRepRules : ZoneRef 0.0, ZoneSame $($script:Rep.ZoneSame), 0.0 ni ignoree ni hors norme, 0.1 ignoree (hors norme)"
@@ -293,7 +320,7 @@ function Invoke-RzCheck($copyTrack, [string]$lang = 'fr', $oocRef = $null) {
     Set-RepZoneVerdicts $rep @('0.0') $tr
     $script:Lang = 'fr'
     Remove-Item -LiteralPath $fc -Force
-    return @{ Lv0 = $lv0; Lv = $m.Level; Res = $rep.ZoneRes['0.0']; Log = @($script:RLog); Ooc = $m.Ooc; CzOoc = $m.CzOoc }
+    return @{ Lv0 = $lv0; Lv = $m.Level; Res = $rep.ZoneRes['0.0']; Log = @($script:RLog); Ooc = $m.Ooc; CzOoc = $m.CzOoc; Skip = [bool]$m.AllSkip }
 }
 $cG = Invoke-RzCheck (New-CzTrack 11 300 3 @($zA2, $zB2) 50 200 2000 $inj2)
 Chk 'C1' ($cG.Res.Ok -and $cG.Lv -eq 0 -and $cG.Lv0 -ge 1 -and $cG.Log.Count -eq 1 -and ([string]$cG.Log[0]).StartsWith("Contrôle après écriture : piste 0.0 : zones de vitesse décalée de l'original reproduites (écart de 0,") -and ([string]$cG.Log[0]).EndsWith(' point(s) au plus).')) "copie aux zones reproduites, 20 hors classe par tour dans la zone : niveau $($cG.Lv) (0 ; $($cG.Lv0) sans la regle, hors classe $('{0:0.0}' -f $cG.Ooc)) ; « $(if ($cG.Log.Count) { $cG.Log[0] }) »"
@@ -303,6 +330,15 @@ $cE = Invoke-RzCheck (New-CzTrack 11 300 3 @() 50 200) 'en'
 Chk 'C3' ($cE.Log.Count -eq 1 -and [string]$cE.Log[0] -ceq "Post-write check: track 0.0: shifted-speed zones of the original not reproduced: $absE.") "anglais : « $(if ($cE.Log.Count) { $cE.Log[0] }) »"
 $rep0 = @{ State = @{ '0.0' = @{ Level = 1 } }; Scps = @() }
 Set-RepZoneVerdicts $rep0 @('0.0') @{}
+# 12.15 rc3 : ecart de tous les intervalles non montre pour une piste a zones, reproduites ou non (Get-AllDevCells, 190)
+Chk 'C4b' ($cG.Skip -and $cF.Skip -and -not $rep0.State['0.0'].ContainsKey('AllSkip')) "piste a zones reproduites : $($cG.Skip) ; non reproduites : $($cF.Skip) ; sans ZoneRef : pas de marque"
+# Passe de reecriture interrompue par gw (vraie Update-RepPartial) : piste a zones remesuree : marque gardee ; sans ZoneRef : aucune
+$fPa = Join-Path $here 'zones-partielle.scp'; Write-RzScp $fPa @{ 0 = (New-CzTrack 11 300 3 @($zA2, $zB2) 50 200) } 3
+$sk = @(foreach ($zr in $refR, $null) {
+    $script:EraseLog = $null; $script:Rep = @{ Round = 1; Scps = @($fPa); Weak = @('0.0'); State = @{ '0.0' = @{ Level = 1; Content = '' } }; Rewrites = @{}; ZoneRef = $(if ($zr) { @{ '0.0' = $zr } } else { $null }) }
+    Update-RepPartial; "$([int]$script:Rep.Rewrites['0.0'])/$([bool]$script:Rep.State['0.0'].AllSkip)" })
+Remove-Item -LiteralPath $fPa -Force; $script:Rep = $null
+Chk 'C4c' (($sk -join ' ') -ceq '1/True 1/False') "passe interrompue, piste remesuree : avec puis sans zones de l original : $($sk -join ' ; ')"
 Chk 'C4' ($rep0.State['0.0'].Level -eq 1 -and -not $rep0.ContainsKey('ZoneRes')) 'sans ZoneRef (ecriture d image, restauration sans zone) : rien ne change'
 # Cloture de l etape 4 : copie fidele (zones reproduites) avec 3 intervalles hors classe par tour hors des zones (5 000 ns a
 # la cellule de 2 000 ns), au-dessus de HealthErrOk (2) : a surveiller sans reference ; saine quand l original, lu par le

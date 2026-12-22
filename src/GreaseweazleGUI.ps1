@@ -2855,7 +2855,7 @@ $script:I18n["Restauration : flux non régularisé : original hors de la double 
 $script:I18n["Restauration : aucune courbe de précompensation du lecteur {0} : flux régularisé écrit sans précompensation."] = 'Restore: no precompensation curve for drive {0}: regularised flux written without precompensation.'
 $script:I18n["Écriture du flux : copie avec les points de fin d'écriture non créée ({0}) : l'original est écrit, chaque piste finit à l'index."] = 'Flux write: copy with the write end points not created ({0}): the original is written, each track ends at the index.'
 $script:I18n["Écriture du flux : sur {0} piste(s) ({1}), l'index tombe au milieu des données, sans espace vide sûr : leur écriture finira à l'index."] = 'Flux write: on {0} track(s) ({1}), the index falls in the middle of data, with no safe empty space: their write will end at the index.'
-$script:I18n["Restauration : flux préparé pour l'écriture : {0} piste(s) régularisée(s) (intervalles ramenés à leur longueur exacte, contenu et vitesse des zones gardés), {1} piste(s) recopiée(s) telles quelles (protection, zone instable ou raccord : {2})."] = 'Restore: flux prepared for writing: {0} track(s) regularised (intervals brought back to their exact length, content and zone speed kept), {1} track(s) copied as is (protection, unstable zone or splice: {2}).'
+$script:I18n["Restauration : flux préparé pour l'écriture : {0} piste(s) régularisée(s) (intervalles ramenés à leur longueur exacte, contenu et vitesse des zones gardés), {1} piste(s) recopiée(s) telles quelles (protection, zones de vitesse non cherchées, zone instable, piste critique, hors norme, non mesurée ou non formatée, garde de la régularisation : {2})."] = 'Restore: flux prepared for writing: {0} track(s) regularised (intervals brought back to their exact length, content and zone speed kept), {1} track(s) copied as is (protection, speed zones not searched, unstable zone, critical, out-of-spec, unmeasured or unformatted track, regularisation guard: {2}).'
 $script:I18n["Restauration : {0} piste(s) recopiée(s) telles quelles par une garde de la régularisation (suite des classes ou durée du tour changée, intervalle trop long, cellule hors double densité) : {1}."] = 'Restore: {0} track(s) copied as is by a regularisation guard (class sequence or revolution duration changed, interval too long, cell outside double density): {1}.'
 $script:I18n["Écriture du flux : fin d'écriture placée dans un espace vide sur {0} piste(s) ({1}), à {2} µs de la synchro suivante au moins. Fichier écrit : {3}. L'original n'est pas modifié."] = 'Flux write: write end placed in an empty space on {0} track(s) ({1}), at least {2} µs before the next sync. File written: {3}. The original is not modified.'
 $script:I18n["Écriture du flux : sur {0} piste(s) ({1}), l'index tombe au milieu des données. La fin de leur écriture est placée dans un espace vide de la piste. Fichier écrit : une copie de l'image avec ce point de fin, dans le dossier temporaire de Studio."] = "Flux write: on {0} track(s) ({1}), the index falls in the middle of data. The end of their write is placed in an empty space of the track. File written: a copy of the image with this end point, in Studio's temporary folder."
@@ -2870,7 +2870,7 @@ $script:I18n['Environ {0} min (mesure comprise)'] = 'About {0} min (measuring in
 $script:I18n["Placer la fin de l'écriture d'une copie de flux dans un espace vide"] = 'Place the write end of a flux copy in an empty space'
 $script:I18n["Copie de flux SCP (restauration, ou image SCP de l'onglet Écriture) : quand l'index d'une piste tombe au milieu des données, la fin de l'écriture y laisserait un petit décalage. Studio place alors cette fin dans un espace vide de la piste, si la piste en a un de façon sûre, dans une copie de l'image ; l'original n'est pas modifié. Décoché : chaque piste est écrite d'un index à l'autre, comme avant."] = 'SCP flux copy (restore, or SCP image of the Write tab): when the index of a track falls in the middle of data, the write end would leave a small shift there. Studio then places this end in an empty space of the track, if the track safely has one, in a copy of the image; the original is not modified. Unchecked: each track is written from index to index, as before.'
 $script:I18n["Régulariser le flux d'une copie de flux"] = 'Regularise the flux of a flux copy'
-$script:I18n["Restauration par copie de flux : les intervalles de l'original sont ramenés à leur longueur exacte et la précompensation du lecteur qui écrit est appliquée par l'application, comme pour une image, dans une copie de l'original. Les pistes protégées, critiques ou hors norme, à zone instable, à zones de vitesse décalée, non formatées ou au raccord d'écriture sont recopiées telles quelles. Jamais sur une disquette reconnue comme l'original. Décoché : flux recopié tel quel, comme avant. Essayé sur un seul original, avec un seul lecteur ; la copie n'a pas encore été essayée sur la machine d'origine."] = "Restore by flux copy: the original's intervals are brought back to their exact length and the writing drive's precompensation is applied by the application, as for an image, in a copy of the original. Protected, critical or out-of-spec tracks, tracks with an unstable zone, with shifted-speed zones, unformatted or at the write splice are copied as is. Never onto a disk recognised as the original. Unchecked: flux copied as is, as before. Tried on a single original, with a single drive; the copy has not yet been tried on the original machine."
+$script:I18n["Restauration par copie de flux : les intervalles de l'original sont ramenés à leur longueur exacte et la précompensation du lecteur qui écrit est appliquée par l'application, comme pour une image, dans une copie de l'original. Les pistes protégées, critiques ou hors norme, à zone instable, à zones de vitesse décalée ou non cherchées, à intervalles ambigus, non mesurées ou non formatées sont recopiées telles quelles ; le raccord d'écriture près de l'index n'est pas modifié. Jamais sur une disquette reconnue comme l'original. Décoché : flux recopié tel quel, comme avant. Essayé sur un seul original, avec un seul couple de lecteurs : les pistes régularisées y sont lues par le lecteur cible aussi bien ou mieux que l'original. La copie n'a pas encore été essayée sur la machine d'origine."] = "Restore by flux copy: the original's intervals are brought back to their exact length and the writing drive's precompensation is applied by the application, as for an image, in a copy of the original. Protected, critical or out-of-spec tracks, tracks with an unstable zone, with shifted-speed zones or zones that could not be searched, with ambiguous intervals, not measured or unformatted are copied as is; the write splice near the index is not changed. Never onto a disk recognised as the original. Unchecked: flux copied as is, as before. Tried on a single original, with a single pair of drives: there, the regularised tracks are read by the target drive as well as or better than the original. The copy has not yet been tried on the original machine."
 $script:I18n["Restauration : sur {0} piste(s) ({1}), l'index tombe au milieu de données et Studio n'y trouve pas d'espace vide sûr. Leur écriture finira à l'index, comme avant : si la vitesse du lecteur diffère de celle de l'original, ces données peuvent être décalées. Avec les options choisies, le contrôle ne pourra pas les comparer à l'original."] = 'Restore: on {0} track(s) ({1}), the index falls in the middle of data and Studio finds no safe empty space there. Their write will end at the index, as before: if the drive speed differs from that of the original, this data may be shifted. With the chosen options, the check will not be able to compare them with the original.'
 $script:I18n["Restauration : sur {0} piste(s) ({1}), l'index tombe au milieu de données. Leur écriture finira à l'index : si la vitesse du lecteur diffère de celle de l'original, ces données peuvent être décalées. Avec les options choisies, le contrôle ne pourra pas les comparer à l'original."] = 'Restore: on {0} track(s) ({1}), the index falls in the middle of data. Their write will end at the index: if the drive speed differs from that of the original, this data may be shifted. With the chosen options, the check will not be able to compare them with the original.'
 $script:I18n["Non contrôlées à travers l'index : {0} de ces piste(s) ({1}), ignorées ou non comparables autour de l'index : le contrôle ne les a pas comparées à l'original à cet endroit."] = 'Not checked across the index: {0} of these track(s) ({1}), ignored or not comparable around the index: the check did not compare them with the original there.'
@@ -2948,6 +2948,10 @@ $script:I18n[" (sauf près des endroits irréguliers de l'original sur {0} piste
 $script:I18n["Le contenu de la copie n'a pas été comparé à celui de l'original : un décalage n'y serait pas vu."] = 'The content of the copy was not compared with that of the original: a shift would not be seen.'
 $script:I18n["Sur {0} piste(s) déjà irrégulière(s) sur l'original ({1}), la copie diffère de l'original près des endroits irréguliers de celui-ci : une vraie différence n'y serait pas distinguée. Le reste de ces pistes a le contenu de l'original."] = 'On {0} track(s) already irregular on the original ({1}), the copy differs from the original near its irregular places: a real difference would not be told apart there. The rest of these tracks has the content of the original.'
 $script:I18n["{0} piste(s) déjà irrégulière(s) sur l'original ({1}) : non comptée(s) comme saine(s)."] = '{0} track(s) already irregular on the original ({1}): not counted as healthy.'
+# 12.15 rc3 : pistes recopiees telles quelles par le flux regularise (Invoke-FluxWritePrep, 140), zones non cherchees (300)
+$script:I18n["Restauration : {0} piste(s) avec un raccord d'écriture près de l'index recopiée(s) telles quelles : les bouts de tour laissés intacts sont plus courts que la zone où ce raccord est cherché ({1})."] = 'Restore: {0} track(s) with a write splice near the index copied as is: the revolution ends left untouched are shorter than the area where this splice is searched ({1}).'
+$script:I18n["Restauration : {0} piste(s) recopiée(s) telles quelles : plusieurs intervalles y tombent entre deux longueurs, et leur donner une longueur exacte pourrait changer une protection ({1})."] = 'Restore: {0} track(s) copied as is: several of their intervals fall between two lengths, and giving them an exact length could change a protection ({1}).'
+$script:I18n["Restauration : sur {0} piste(s) ({1}), la recherche de zones de vitesse décalée n'a pas pu être faite : si l'original en a, elles ne seront pas comparées à celles de la copie. Le flux de ces pistes n'est jamais régularisé."] = 'Restore: on {0} track(s) ({1}), the search for shifted-speed zones could not be done: if the original has any, they will not be compared with those of the copy. The flux of these tracks is never regularised.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -3584,6 +3588,25 @@ $script:I18n["Conserver la courbe : elle est enregistrée comme courbe propre du
 $script:I18n["Le lecteur cible choisi est gardé : les écritures précompensées pour lui (hors profil Manuel) et les restaurations en copie secteur pour lui sont refusées jusqu'à une nouvelle calibration croisée."] = 'The chosen target drive is kept: precompensated writes for it (except with the Manual profile) and sector-copy restores for it are refused until a new cross calibration.'
 # 12.10 (relecture de la RC10) : barre d etat quand gw.exe n a pas pu etre lance (Set-GwLaunchFailedStatus, 110)
 $script:I18n["{0} : gw n'a pas pu être lancé, voir le journal  -  {1}"] = '{0}: gw could not be started, see the log  -  {1}'
+# 12.15 rc3 : ecart de tous les intervalles (190 : Get-AllDevCells, Get-AlignTableExport, Update-QualityTip ; 530) : colonnes du
+# tableau de la page « Qualite & alignement » et de son export, derniere ligne de l infobulle
+$script:I18n['Tous ns'] = 'All ns'
+$script:I18n['1/1000 ns'] = '1/1000 ns'
+$script:I18n['Écart tous intervalles ns'] = 'All-interval deviation ns'
+$script:I18n['Écart 1/1000 ns'] = '1/1000 deviation ns'
+$script:I18n["« Tous ns » et « 1/1000 ns » : écart de tous les intervalles de 2, 3 et 4 cellules à leur longueur exacte (moyenne quadratique, puis valeur dépassée par 1 intervalle sur 1 000), alors que le jitter ne regarde que les intervalles de 2 cellules ; sans effet sur l'état ni sur le score ; vide pour une piste illisible, sans signal, non mesurée, marquée « protégée (IPF) » ou, au contrôle d'une restauration, à zones de vitesse décalée. Une piste protégée que l'application n'a pas reconnue, par exemple à la mesure d'un original, garde ses valeurs, souvent élevées sans que ce soit un défaut."] = '"All ns" and "1/1000 ns": deviation of all 2-, 3- and 4-cell intervals from their exact length (root mean square, then the value exceeded by 1 interval in 1,000), whereas jitter only looks at the 2-cell intervals; no effect on the state or the score; empty for a track that is unreadable, without signal, not measured, marked "protected (IPF)" or, in the check of a restore, with shifted-speed zones. A protected track that the application has not recognised, for example when measuring an original, keeps its values, often high without this being a defect.'
+# 12.15 rc3 (P5) : zones constatees et laissees telles quelles (Add-WriteZoneKeptNote, 170)
+$script:I18n["Contrôle après écriture : {0} zone(s) constatée(s), non corrigée(s) ({2}) : la relecture par le lecteur {1} y demanderait moins de précompensation, mais le facteur mesuré de la disquette ne dépasse pas 1 pour la tête concernée ; la précompensation écrite pour le lecteur {3} y est gardée."] = "Check after writing: {0} zone(s) noted, not corrected ({2}): the read-back by drive {1} would call for less precompensation there, but the measured disk factor does not exceed 1 for the head concerned; the precompensation written for drive {3} is kept there."
+# 12.15 rc3 : copie de flux, pistes a la limite de la source (147, 170, 300)
+$script:I18n["Contrôle : {0} piste(s) avec un jitter déjà au-delà de {1} ns dans la source, relue(s) avec moins de {2} ns de jitter en plus et sans autre défaut : {3}. C'est la limite de la source, pas un défaut de la disquette : non réécrite(s)."] = "Check: {0} track(s) whose jitter is already beyond {1} ns in the source, read back with less than {2} ns of additional jitter and no other defect: {3}. This is the limit of the source, not a defect of the disk: not rewritten."
+$script:I18n["Contrôle : {0} piste(s) avec un jitter déjà au-delà de {1} ns dans la source, encore faible(s) après réécriture : {2}. C'est probablement la limite de la source : elles ne sont plus réécrites."] = "Check: {0} track(s) whose jitter is already beyond {1} ns in the source, still weak after rewriting: {2}. This is probably the limit of the source: they are not rewritten again."
+$script:I18n[" ; {0} piste(s) à la limite de la source, non comptée(s) comme saine(s) : {1} (jitter déjà au-delà de {2} ns dans la source : une autre disquette n'y changerait probablement rien)"] = "; {0} track(s) at the limit of the source, not counted as healthy: {1} (jitter already beyond {2} ns in the source: another disk would probably change nothing)"
+$script:I18n[" ; critique(s) à la relecture parmi elles : {0}"] = "; critical on read-back among them: {0}"
+$script:I18n["{0} piste(s) à la limite de la source : {1}"] = "{0} track(s) at the limit of the source: {1}"
+$script:I18n['jitter déjà élevé, limite de la source'] = 'jitter already high, limit of the source'
+$script:I18n["{0} piste(s) ({1}) sont à la limite de la source : leur jitter était déjà élevé à la lecture de l'original. Une autre disquette de destination n'y changerait probablement rien ; relire l'original, têtes nettoyées, peut donner une meilleure copie."] = "{0} track(s) ({1}) are at the limit of the source: their jitter was already high when the original was read. Another destination disk would probably change nothing; reading the original again with clean heads may give a better copy."
+$script:I18n["Piste(s) {0} : le jitter était déjà élevé dans l'image. Une autre disquette n'y changerait probablement rien : essayez celle-ci sur sa machine, ou refaites la capture de l'original, têtes nettoyées. Le détail de chaque piste est dans « Qualité & alignement »."] = "Track(s) {0}: the jitter was already high in the image. Another disk would probably change nothing: try this one on its machine, or capture the original again with clean heads. The details of each track are in `"Quality & alignment`"."
+$script:I18n["Piste(s) {0} : le jitter était déjà élevé dans l'image, et la relecture trouve au moins une de ces pistes critique. Une autre disquette n'y changerait probablement rien : refaites la capture de l'original, têtes nettoyées, puis écrivez cette nouvelle image. Le détail de chaque piste est dans « Qualité & alignement »."] = "Track(s) {0}: the jitter was already high in the image, and at least one of these tracks is critical when read back. Another disk would probably change nothing: capture the original again with clean heads, then write this new image. The details of each track are in `"Quality & alignment`"."
 # --- Textes de la 12.11 ----------------------------------------------------------------------------------------------
 # Suite de la table $script:I18n (010-i18n) : cle francaise -> texte anglais, memes regles (placeholders {n} identiques,
 # `n pour les retours a la ligne). Une section par lot de la 12.11 : chaque lot y ajoute ses entrees dans le meme commit
@@ -4389,6 +4412,9 @@ public class ScpRev {
     public int NSL, NSS, NLS, NLL;            // effectifs : 2T entre deux longs / deux courts, 3T entre deux courts / deux longs
     public int Blocks, Unstable, MaxRun;      // stabilite d un tour a l autre (premier tour) : blocs, blocs instables, plus longue suite
     public int RunPos = -1;                   // debut de cette suite, en pour mille du tour
+    // 12.15 rc3 : ecart de tous les intervalles de 2, 3 et 4 cellules a leur longueur (AllDev) : moyenne quadratique et
+    // valeur depassee par 1 intervalle sur 1 000 (ns), NaN si non mesures ; AllN : intervalles comptes
+    public double AllRms = double.NaN, AllP999 = double.NaN; public int AllN;
     public string[] Finger; public int Rich;  // empreinte de la piste (reconnaissance de l original) et nombre de blocs riches
 }
 // 12.12 (vitesse) : une piste d un SCP analysee par ScpStats.AnalyzeFile : numero, tours decodes, tours analyses
@@ -4501,9 +4527,46 @@ public static class ScpStats {
             else { g4++; if (a == 2) h4++; if (b == 2) h4++; }
         }
         if (g2 >= 50 && g3 >= GsMinN && g4 >= GsMinN) r.Gs = ((double)h3 / g3 + (double)h4 / g4 + 3.5 * h2 / g2) / 2;
+        if (cellsPerRev <= 0) AllDev(flux, cell, r);
         return r;
     }
     public const int GsMinN = 30;
+    // 12.15 rc3 : ecart de tous les intervalles a leur longueur, a cote du jitter, qui ne regarde que la dispersion des
+    // intervalles de 2 cellules autour de leur moyenne. Affichage et export seulement : aucun jugement ne le lit.
+    // Cellule c : celle de Analyze (mediane des 2T), affinee trois fois par c = somme des durees / somme des cellules sur
+    // les intervalles de 2 a 4 cellules a 0,35 cellule au plus d un entier (r.Cell ne change pas). Intervalles comptes :
+    // 2, 3 ou 4 cellules a AllMaxOff au plus, dont les deux voisins ont 2 a 5 cellules a AllMaxOff au plus ; ni les deux
+    // premiers ni les deux derniers du tour (index). Ecart y = duree - k x c ; AllRms = racine(somme des y² / AllN) ;
+    // AllP999 : valeur de rang [0,999 x AllN] (depuis 0) des |y| tries. Moins de AllMinN intervalles comptes, ou moins de
+    // la moitie du tour (haute densite, bruit) : non mesure
+    public const double AllMaxOff = 0.4; public const int AllMinN = 1000;
+    static void AllDev(int[] flux, double cell, ScpRev r) {
+        int n = flux.Length; double c = cell;
+        for (int t = 0; t < 3; t++) {
+            double sf = 0; long sk = 0;
+            foreach (int f in flux) {
+                double q = f / c; if (q < 1.5 || q > 4.5) continue;
+                int k = (int)Math.Round(q); if (k < 2 || k > 4 || Math.Abs(q - k) > 0.35) continue;
+                sf += f; sk += k;
+            }
+            if (sk == 0) return;
+            c = sf / sk;
+        }
+        int[] ks = new int[n];
+        for (int i = 0; i < n; i++) {
+            double q = flux[i] / c; if (q < 1.5 || q > 5.5) continue;
+            int k = (int)Math.Round(q); if (k >= 2 && k <= 5 && Math.Abs(q - k) <= AllMaxOff) ks[i] = k;
+        }
+        var d = new double[n]; int m = 0; double s = 0;
+        for (int i = 2; i < n - 2; i++) {
+            int k = ks[i]; if (k < 2 || k > 4 || ks[i - 1] == 0 || ks[i + 1] == 0) continue;
+            double y = flux[i] - k * c; s += y * y; d[m++] = Math.Abs(y);
+        }
+        r.AllN = m;
+        if (m < AllMinN || 2L * m < n) return;
+        Array.Sort(d, 0, m);
+        r.AllRms = Math.Sqrt(s / m); r.AllP999 = d[(int)(999L * m / 1000)];
+    }
     // --- Pistes non reproductibles et empreinte -------------------------------------------------------------------
     // Classes des intervalles d un tour : '2' a '5' (nombre de cellules), 'x' hors classe ou trou.
     public static string Classes(int[] flux, double cell) {
@@ -5131,6 +5194,21 @@ public static class ScpStats {
             err += v[i] - w; outp[i] = (int)w;
         }
         return outp;
+    }
+    // 12.15 rc3 : intervalles ambigus d un tour (New-FluxWriteImage, 192) : dans une classe (RegClass), mais a plus de
+    // maxOff cellule de sa valeur ; bouts du tour que Regularize laisse bruts (keepNs) non comptes. Regularize donnerait a
+    // chacun une longueur nette que l original n a peut-etre pas (bits faibles, zone d une protection)
+    public static int Ambiguous(int[] flux, double cell, int keepNs, double maxOff) {
+        if (flux == null || double.IsNaN(cell) || double.IsInfinity(cell) || cell <= 0) return 0;
+        long tot = 0; foreach (int f in flux) tot += f;
+        long t = 0; int m = 0;
+        foreach (int f in flux) {
+            long st = t; t += f;
+            if (st < keepNs || t > tot - keepNs) continue;
+            int k = RegClass(f, cell);
+            if (k > 0 && Math.Abs(f / cell - k) > maxOff) m++;
+        }
+        return m;
     }
     // Classe d un intervalle comme Classes : 2 a 5 cellules a 0,35 cellule pres, sinon 0 (hors classe ou trou)
     static int RegClass(double f, double cell) {
@@ -5998,6 +6076,7 @@ $script:TrackLenPairTol = 0.1
 #    le quart de la borne absolue ; un lecteur dont la courbe long track demande deja plus de la moitie de cette borne n a
 #    pas ete essaye pour lui-meme et garde la valeur de la rc1 (decision a confirmer par l essai du bloc Q).
 #  - Kx a 0 : part ramenee a 1, valeur de la rc1 du lecteur qui ecrit pour lui-meme ; Kx a 1 sans borne : loi de la rc1.
+#  - 12.15 rc3 (P3) : W, V1 et les bornes ci-dessus sont pris avant tout arrondi au ns ; un seul arrondi, a la fin
 # Limites de l essai : une piste, une disquette, un couple de lecteurs ; pistes longues d autres cylindres : meme gain
 # (hypothese). Reglage trackLenFix decoche : rien de cela (Get-TrackLenWrite)
 $script:TrackLenMaxExcess = 0.112
@@ -6130,6 +6209,11 @@ $script:WriteZoneAccept = 0.5
 # pour la tendance du score (Set-AsymHeadTrend, 190) : sous lui, une piste est jugee sur la tendance des pistes presque
 # vides de sa tete, sur leur ecart tel que lu, et les pistes de donnees sur la leur
 $script:WriteZoneGainRelMin = 0.5
+# 12.15 rc3 (P5) : ne plus baisser la precompensation d une zone relue « trop forte » (ecart positif) quand le facteur de la
+# disquette de sa tete est mesure et au plus 1 : zone citee au journal, ni corrigee ni reecrite (Test-WriteZoneNoLower,
+# Find-WriteZones, 170). Zones a ecart negatif (hausses), tete entiere, facteur au-dela de 1 ou non mesure : inchanges.
+# INACTIVE ($false) : un essai avec le lecteur cible doit la confirmer avant de la mettre a $true
+$script:WriteZoneNoLower = $false
 # 12.11 (version finale) : conseil d une correction par zones. Zones d une tete, de meme sens, qui couvrent au moins
 # WriteZoneHeadPct % de ses cylindres ecrits (perimetre du controle) : l ecart a l attendu porte sur presque toute la tete,
 # ce que donne un facteur de la disquette errone (il multiplie toute la courbe de la tete), et non la forme de la courbe
@@ -6322,7 +6406,19 @@ $script:FluxSpliceOn = $true
 # FluxSpliceGuardCells cellules pres, sinon valeur 0 (fin a l index) sur la piste
 $script:FluxSpliceGuardCells = 64
 # 12.15 rc2 (B4) : bouts bruts de chaque tour regularise (raccord d ecriture de la capture gardee), en ns
+# 12.15 rc3 : une piste au raccord d ecriture du duplicateur (Restore.Read.JoinKeys) est regularisee : ce raccord, a moins de
+# ScpIdxZoneNs de l index, reste dans ces bouts bruts. Si FluxRegularKeepNs devenait inferieur a ScpIdxZoneNs, ces pistes
+# seraient de nouveau recopiees telles quelles (Invoke-FluxWritePrep, 140)
 $script:FluxRegularKeepNs = 1000000
+# 12.15 rc3 : piste recopiee telle quelle si le tour 0 ou le tour 1 a, hors de ces bouts, plus de FluxAmbigMax intervalles
+# dans une classe mais a plus de FluxAmbigCells cellule de sa valeur (ScpStats.Ambiguous, 030 ; New-FluxWriteImage, 192).
+# Une piste ordinaire n en a presque pas ; une piste protegee, aux zones de vitesse decalee, en a beaucoup plus
+$script:FluxAmbigCells = 0.30
+$script:FluxAmbigMax = 4
+# 12.15 rc3 : copie de flux : piste dont la source est deja au-dela du jitter « bon » (JitterStdOk) : relue sans autre
+# defaut et a moins de SrcJitterNearNs (ns) de sa source, elle n est pas reecrite ; sinon elle l est une fois
+# (Get-SrcLimitNoRewrite, 170). Choix de prudence, a confirmer par les essais
+$script:SrcJitterNearNs = 15
 # 12.15 rc2 (A1) : fichier ecrit de la derniere ecriture d une copie de flux (Invoke-FluxWritePrep, 140) et fin d ecriture
 # de chaque piste dite par gw (Read-GwOutput, 110 : « Write all » ou « Terminate at index ») ; $null hors de ces ecritures
 $script:FluxWrite = $null
@@ -15820,14 +15916,15 @@ function Start-ImageWrite([switch]$NoWarmup) {
     if ($tw.Tgt -and -not $tw.Applies -and $tw.Why) { Append-Log ((T "Lecteur cible {0} sans effet sur cette écriture : {1}.") -f "$($tw.Tgt)", "$($tw.Why)") }
     # Image flux a plusieurs tours : pistes dont le contenu change d un tour a l autre (bits faibles d une protection),
     # que gw ne reproduit pas (il n ecrit que le premier tour) : avertissement, confirmation, pas de reecriture au controle
-    $script:ImageUnstable = $null; $script:ImageSrcWeak = $null; $script:ImageNoJudge = $null; $script:ImageScpFailed = $false; $script:ImageSrcOver = $null
+    $script:ImageUnstable = $null; $script:ImageSrcWeak = $null; $script:ImageNoJudge = $null; $script:ImageScpFailed = $false; $script:ImageSrcOver = $null; $script:ImageSrcJit = $null
     if (-not $script:Restore -and $script:ScpStatsOk -and [System.IO.Path]::GetExtension($txtWFile.Text).ToLower() -eq '.scp') {
         # Analyse (quelques secondes pour un flux complet) mise en cache par fichier, taille et date. 12.8.2 (decision du
         # 27/10/2026) : $ov, pistes deja hors norme par leurs erreurs (Test-SrcOverErr), ni reecrites ni comptees au controle
-        $uk = @{}; $ck = @{}; $nj = @{}; $ov = @{}; $failed = $false
+        # 12.15 rc3 : $jk, pistes deja au-dela du jitter « bon » dans l image (cle -> jitter en ns, Get-SrcLimitNoRewrite, 170)
+        $uk = @{}; $ck = @{}; $nj = @{}; $ov = @{}; $jk = @{}; $failed = $false
         $fi = Get-Item -LiteralPath $txtWFile.Text
         $ckey = "$($fi.FullName)|$($fi.Length)|$($fi.LastWriteTimeUtc.Ticks)"
-        if ($script:ScpWeakCache -and $script:ScpWeakCache.Key -eq $ckey -and $null -ne $script:ScpWeakCache.Over) { $uk = $script:ScpWeakCache.Weak.Clone(); $ck = $script:ScpWeakCache.Crit.Clone(); $nj = $script:ScpWeakCache.NoJudge.Clone(); $ov = $script:ScpWeakCache.Over.Clone(); $failed = [bool]$script:ScpWeakCache.Failed }
+        if ($script:ScpWeakCache -and $script:ScpWeakCache.Key -eq $ckey -and $null -ne $script:ScpWeakCache.Over -and $null -ne $script:ScpWeakCache.Jit) { $uk = $script:ScpWeakCache.Weak.Clone(); $ck = $script:ScpWeakCache.Crit.Clone(); $nj = $script:ScpWeakCache.NoJudge.Clone(); $ov = $script:ScpWeakCache.Over.Clone(); $jk = $script:ScpWeakCache.Jit.Clone(); $failed = [bool]$script:ScpWeakCache.Failed }
         else {
             $oldTxt = $stOp.Text; $stOp.Text = (T "Analyse de l'image flux..."); $status.Refresh()
             $form.Cursor = [System.Windows.Forms.Cursors]::WaitCursor
@@ -15844,8 +15941,9 @@ function Start-ImageWrite([switch]$NoWarmup) {
                     # Courte zone instable (raccord ou protection) ou stabilite non mesurable (un seul tour, densite) : une
                     # zone instable relue sur la copie n y sera pas jugee
                     elseif ($m.ShortUnstable -or $m.Blocks -eq 0) { $nj[$key] = $true }
+                    if ($lv -lt 2 -and -not $m.Weak -and -not $ov.ContainsKey($key) -and [double]$m.J -ge $script:JitterStdOk) { $jk[$key] = [double]$m.J }
                 }
-                $script:ScpWeakCache = @{ Key = $ckey; Weak = $uk.Clone(); Crit = $ck.Clone(); NoJudge = $nj.Clone(); Over = $ov.Clone(); Failed = $false }
+                $script:ScpWeakCache = @{ Key = $ckey; Weak = $uk.Clone(); Crit = $ck.Clone(); NoJudge = $nj.Clone(); Over = $ov.Clone(); Jit = $jk.Clone(); Failed = $false }
             } catch { $failed = $true } finally { $form.Cursor = [System.Windows.Forms.Cursors]::Default; $stOp.Text = $oldTxt }
         }
         if ($uk.Count -gt 0) {
@@ -15864,6 +15962,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
         foreach ($k in @(@($uk.Keys) + @($ck.Keys) + @($ov.Keys))) { $ign[[string]$k] = $true }
         if ($ign.Count -gt 0) { $script:ImageUnstable = $ign }
         $script:ImageSrcWeak = $uk; $script:ImageNoJudge = $nj; $script:ImageScpFailed = $failed; $script:ImageSrcOver = $ov
+        $script:ImageSrcJit = Get-WriteSrcJitter ([string]$txtWFile.Text) ([string]$cmbWFmt.Text) $jk
     }
     $slow = $chkWSlow.Checked
     $userTs = $txtWTracks.Text.Trim()
@@ -15995,7 +16094,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
     # d ecriture. Les reecritures du controle et des zones partent de ces profils (Rep.Base, Rep.HeadPrecomp, 170).
     # Hors champ ou reglage decoche : $tl $null, profils inchanges. Une erreur n arrete jamais l ecriture
     $tl = $null
-    try { $tl = Get-TrackLenWrite ([string]$txtWFile.Text) ([string]$cmbWFmt.Text) ([bool]$slow) $userTs $heads $pc0 $pc1 $tw $tgtDrive $wf $xp $ie }
+    try { $tl = Get-TrackLenWrite ([string]$txtWFile.Text) ([string]$cmbWFmt.Text) ([bool]$slow) $userTs $heads $pc0 $pc1 $tw $tgtDrive $wf $xp $ie @{ 0 = $pc0Raw; 1 = $pc1Raw } }
     catch { $tl = $null; Append-Log ((T 'Précompensation selon la longueur des pistes non appliquée : {0}') -f "$($_.Exception.Message)") }
     if ($tl) { $pc0 = $tl.P0; $pc1 = $tl.P1; if ($tl.Line) { Append-Log $tl.Line }; if ($tl.Values) { Append-Log $tl.Values } }   # 12.15 rc2 (C4c) : Values, valeur par piste
     # 12.8 (FIX1C, constat 3, G1) : controle impose aussi quand un profil ecrit est la courbe adaptee d une calibration
@@ -16133,9 +16232,12 @@ function Start-ImageWrite([switch]$NoWarmup) {
             if ($script:Rep.ZoneFix -or $script:Rep.HeadFix) { try { $script:Rep.ZoneAdvice = Get-TargetZoneAdvice $wf ([bool]$slow) $userTs ([string]$txtWFile.Text) } catch { $script:Rep.ZoneAdvice = $null } }
             $script:Rep.HeadSrc = $(if ($script:Rep.ZoneAdvice) { $script:Rep.ZoneAdvice.KSrc } else { $null })
             $script:Rep.HeadBy = $(if ($script:Rep.ZoneAdvice) { $script:Rep.ZoneAdvice.KBy } else { $null })
+            # 12.15 rc3 (P5) : facteur de la disquette par tete relue (hswap compris ; ecriture rapide : moyenne des deux
+            # tetes), lu avec son origine par la regle WriteZoneNoLower (Test-WriteZoneNoLower, 170), inactive par defaut
+            $script:Rep.HeadK = Get-WriteHeadSpecs $userTs (Get-TargetRecalK $wf 0 ([bool]$slow)) (Get-TargetRecalK $wf 1 ([bool]$slow))
         }
         if ($script:ImageUnstable) { $script:Rep.Ignore = $script:ImageUnstable }
-        $script:Rep.SrcWeak = $script:ImageSrcWeak; $script:Rep.NoJudge = $script:ImageNoJudge; $script:Rep.SrcOver = $script:ImageSrcOver
+        $script:Rep.SrcWeak = $script:ImageSrcWeak; $script:Rep.NoJudge = $script:ImageNoJudge; $script:Rep.SrcOver = $script:ImageSrcOver; $script:Rep.SrcJit = $script:ImageSrcJit
         # 12.13 rc7 : image IPF : pistes de densite non standard (protection contre la copie) non jugees par le controle
         # (Set-WriteIpfIgnore, 170) ; une erreur ici laisse le controle comme avant
         try { $null = Set-WriteIpfIgnore $script:Rep ([string]$txtWFile.Text) } catch { }
@@ -16615,6 +16717,14 @@ function Test-RawFluxWrite([string]$img, [string]$fmt) {
     return ((Test-FluxImage $img) -and -not ($fmt -and $fmt -ne '(auto)'))
 }
 
+function Get-WriteSrcJitter([string]$img, [string]$fmt, $jit) {
+    # 12.15 rc3 : jitter des pistes de l image deja au-dela du seuil « bon » ($jit : cle -> ns), que le controle attribue a la
+    # source (Rep.SrcJit, Get-SrcLimitNoRewrite, 170) : image flux ecrite telle quelle seulement. Ecrite avec un format, gw la
+    # decode et ecrit un flux neuf, sans le jitter de l image : $null
+    if (Test-RawFluxWrite $img $fmt) { return $jit }
+    return $null
+}
+
 # --- 12.15 rc2 (A1, A5, B4) : fichier ecrit d une copie de flux SCP (New-FluxWriteImage, 192) ---------------------------
 
 function Get-FluxWriteDst([string]$img) {
@@ -16690,10 +16800,16 @@ function Invoke-FluxWritePrep([string]$img, [string]$fmt, $opts, [string]$userTs
             return $img
         }
         $plan = Get-FluxSplicePlan $img $d
-        $keep = @{}; $prec = @{}; $drv = [string]$cmbDrive.Text
+        $keep = @{}; $prec = @{}; $drv = [string]$cmbDrive.Text; $joinRaw = @()
         if ($reg) {
             $rd = $script:Restore.Read
-            if ($rd) { foreach ($h in @($rd.CritKeys, $rd.WeakKeys, $rd.UnstKeys, $rd.NoMeas, $rd.OverKeys, $rd.ZoneKeys, $rd.UnfKeys, $rd.JoinKeys)) { if ($h) { foreach ($k in @($h.Keys)) { $keep[[string]$k] = $true } } } }
+            if ($rd) { foreach ($h in @($rd.CritKeys, $rd.WeakKeys, $rd.UnstKeys, $rd.NoMeas, $rd.OverKeys, $rd.ZoneKeys, $rd.UnfKeys, $rd.ZoneFail)) { if ($h) { foreach ($k in @($h.Keys)) { $keep[[string]$k] = $true } } } }
+            # 12.15 rc3 : piste au raccord du duplicateur (JoinKeys) regularisee : le raccord, cherche a moins de ScpIdxZoneNs
+            # de l index, est dans les bouts de tour laisses bruts (FluxRegularKeepNs). Bouts plus courts que cette zone :
+            # piste recopiee telle quelle ; $joinRaw : pistes gardees pour ce seul motif
+            if ($rd -and $rd.JoinKeys -and [long]$script:FluxRegularKeepNs -lt [long]$script:ScpIdxZoneNs) {
+                foreach ($k in @($rd.JoinKeys.Keys)) { if (-not $keep.ContainsKey([string]$k)) { $keep[[string]$k] = $true; $joinRaw += [string]$k } }
+            }
             $fam = Get-ImageFamily $img $fmt
             if ($fam -cne 'std') { $reg = $false; Append-Log ((T "Restauration : flux non régularisé : original hors de la double densité standard ({0}).") -f "$fam") }
             else {
@@ -16715,8 +16831,11 @@ function Invoke-FluxWritePrep([string]$img, [string]$fmt, $opts, [string]$userTs
         if ($reg) {
             $raw = Sort-TrackKeys @(@($b.Kept) + @($b.Guard.Keys) | Select-Object -Unique)
             $script:FluxWrite.Raw = @($raw); $script:FluxWrite.Prec = ($prec.Count -gt 0)
-            Append-Log ((T "Restauration : flux préparé pour l'écriture : {0} piste(s) régularisée(s) (intervalles ramenés à leur longueur exacte, contenu et vitesse des zones gardés), {1} piste(s) recopiée(s) telles quelles (protection, zone instable ou raccord : {2}).") -f "$(@($b.Reg).Count)", "$($raw.Count)", "$(if ($raw.Count) { Format-TrackList $raw } else { T 'aucune' })")
-            $gk = Sort-TrackKeys @($b.Guard.Keys)
+            Append-Log ((T "Restauration : flux préparé pour l'écriture : {0} piste(s) régularisée(s) (intervalles ramenés à leur longueur exacte, contenu et vitesse des zones gardés), {1} piste(s) recopiée(s) telles quelles (protection, zones de vitesse non cherchées, zone instable, piste critique, hors norme, non mesurée ou non formatée, garde de la régularisation : {2}).") -f "$(@($b.Reg).Count)", "$($raw.Count)", "$(if ($raw.Count) { Format-TrackList $raw } else { T 'aucune' })")
+            if ($joinRaw.Count -gt 0) { Append-Log ((T "Restauration : {0} piste(s) avec un raccord d'écriture près de l'index recopiée(s) telles quelles : les bouts de tour laissés intacts sont plus courts que la zone où ce raccord est cherché ({1}).") -f "$($joinRaw.Count)", "$(Format-TrackList (Sort-TrackKeys $joinRaw))") }
+            $ga = Sort-TrackKeys @($b.Guard.Keys | Where-Object { [string]$b.Guard[$_] -ceq 'amb' })
+            if ($ga.Count -gt 0) { Append-Log ((T "Restauration : {0} piste(s) recopiée(s) telles quelles : plusieurs intervalles y tombent entre deux longueurs, et leur donner une longueur exacte pourrait changer une protection ({1}).") -f "$($ga.Count)", "$(Format-TrackList $ga)") }
+            $gk = Sort-TrackKeys @($b.Guard.Keys | Where-Object { [string]$b.Guard[$_] -cne 'amb' })
             if ($gk.Count -gt 0) { Append-Log ((T "Restauration : {0} piste(s) recopiée(s) telles quelles par une garde de la régularisation (suite des classes ou durée du tour changée, intervalle trop long, cellule hors double densité) : {1}.") -f "$($gk.Count)", "$(Format-TrackList $gk)") }
         }
         if ($pts.Count -gt 0) {
@@ -17420,6 +17539,9 @@ function Get-TargetTransferSpec([string]$dSpec, [string]$spSpec, [string]$xSpec,
     # au moins X + min(0, D - Sp)) : avec X <= Sp, la regle reste le rapport seul. D = Sp donne toujours X. Mixed :
     # cylindres ou les deux parts different (remplace Capped). 12.13 rc4, rc5 : une hausse est ensuite reportee en partie
     # a sa mediane (plus bas ; rc4 : moitie, rc5 : deux tiers)
+    # 12.15 rc3 (P3) : Raw, par cylindre, la meme valeur que Values sans aucun arrondi (ni celui de la courbe, ni celui du
+    # recalage et de sa limite ; memes bornes) : loi des pistes tres longues (Get-TrackLenWrite, 142). Values, Spec et
+    # Excess inchanges
     $last = 0
     foreach ($s in @($dSpec, $spSpec, $xSpec)) {
         foreach ($m in [regex]::Matches([string]$s, '(\d+)\s*=\s*(\d+)')) { if ([int]$m.Groups[1].Value -gt $last) { $last = [int]$m.Groups[1].Value } }
@@ -17431,8 +17553,8 @@ function Get-TargetTransferSpec([string]$dSpec, [string]$spSpec, [string]$xSpec,
     $n = [math]::Max($cyls, $last + 1)
     $min = [double]$script:XferMinNs
     # Ratio : table simple (une table ordonnee lirait une cle entiere comme un rang)
-    $r = @{ Spec = $xSpec; Values = @(); Ratio = @{}; Added = @(); Borrow = @{}; Pooled = @(); PoolF = $null; Same = $true; Excess = @(); Mixed = @(); Recal = 0; RecalLimited = @(); Exact = @(); Half = @(); HalfNs = $null; HalfHeld = @() }
-    $vals = New-Object int[] $n; $exc = New-Object int[] $n
+    $r = @{ Spec = $xSpec; Values = @(); Ratio = @{}; Added = @(); Borrow = @{}; Pooled = @(); PoolF = $null; Same = $true; Excess = @(); Raw = @(); Mixed = @(); Recal = 0; RecalLimited = @(); Exact = @(); Half = @(); HalfNs = $null; HalfHeld = @() }
+    $vals = New-Object int[] $n; $exc = New-Object int[] $n; $raw = New-Object double[] $n
     $asX = $true; $added = New-Object System.Collections.Generic.List[int]; $pooled = New-Object System.Collections.Generic.List[int]; $mixed = New-Object System.Collections.Generic.List[int]
     $rcN = [int][math]::Round($recalNs); $rcLim = New-Object System.Collections.Generic.List[int]; $r.Recal = $rcN
     $dA = New-Object double[] $n; $spA = New-Object double[] $n; $xA = New-Object double[] $n; $sumD = 0.0; $sumSp = 0.0; $nOk = 0
@@ -17513,6 +17635,12 @@ function Get-TargetTransferSpec([string]$dSpec, [string]$spSpec, [string]$xSpec,
     for ($c = 0; $c -lt $n; $c++) {
         $d = $dA[$c]; $x = $xA[$c]; $w = $wA[$c]
         $vals[$c] = [int][math]::Max(0.0, [math]::Min([math]::Round($w), [math]::Max([double]$cap, [math]::Max($x, $d))))
+        $top = [math]::Max([double]$cap, [math]::Max($x, $d)); $rv = [math]::Max(0.0, [math]::Min($w, $top))
+        if ($recalNs -ne 0 -and $vals[$c] -gt 0) {
+            $rl = [double]$script:TargetRecalWShare * $rv
+            $rv = [math]::Max(0.0, [math]::Min($rv + [math]::Max(-$rl, [math]::Min($rl, $recalNs)), $top))
+        }
+        $raw[$c] = $rv
         # 12.11 rc8 (R17) : recalage du lecteur cible, apres l arrondi et la borne
         if ($rcN -ne 0 -and $vals[$c] -gt 0) {
             $lim = [int][math]::Floor([double]$script:TargetRecalWShare * $vals[$c])
@@ -17523,7 +17651,7 @@ function Get-TargetTransferSpec([string]$dSpec, [string]$spSpec, [string]$xSpec,
         $exc[$c] = $vals[$c] - [int]$d
         if ($vals[$c] -ne [int]$x) { $asX = $false }
     }
-    $r.Values = $vals; $r.Added = [int[]]$added.ToArray(); $r.Pooled = [int[]]$pooled.ToArray(); $r.Excess = $exc; $r.Mixed = [int[]]$mixed.ToArray(); $r.RecalLimited = [int[]]$rcLim.ToArray(); $r.Exact = [int[]]$exact.ToArray()
+    $r.Values = $vals; $r.Raw = $raw; $r.Added = [int[]]$added.ToArray(); $r.Pooled = [int[]]$pooled.ToArray(); $r.Excess = $exc; $r.Mixed = [int[]]$mixed.ToArray(); $r.RecalLimited = [int[]]$rcLim.ToArray(); $r.Exact = [int[]]$exact.ToArray()
     if (-not $asX) { $r.Spec = Build-CurveProfile $vals }
     return $r
 }
@@ -17741,6 +17869,7 @@ function Set-TargetDriveFromUi {
 #   TrackLenExtMaxRatio x V1 et max(V1, TrackLenExtTargetMaxNs) ; lecteur qui ecrit pour lui-meme : TrackLenExtGainSelf et
 #   max(V1, TrackLenExtSelfMaxNs), jamais sous V1, la valeur de la 12.15 rc1, et seulement quand V1 ne depasse pas
 #   TrackLenExtSelfBaseMaxNs) ; Get-TrackLenWrite ;
+#   au-dela de la part 1 seulement, W est prise avant ses arrondis au ns (12.15 rc3, P3 : la pente y est forte) ;
 #   jusqu a la part 1 : W'(c) = W(c) x (1 + t x (RG(c) / RF(c) - 1)), arrondi au ns ;
 # W : valeur de la tete apres toutes les autres regles (facteur de la disquette, courbe pour le lecteur cible, recalage) ;
 # RF, RG : courbes des deux familles de meme origine que la courbe ecrite et de la meme tete physique (courbes croisees
@@ -17838,7 +17967,7 @@ function Get-TrackLenShareRel([double]$bits, [double]$ref, [double]$bitsF, [doub
     return [double][math]::Max(0.0, [math]::Min($max, ($bits - $ref) / ($bitsG - $bitsF)))
 }
 
-function Get-TrackLenValue([int]$w, [double]$t, [double]$rf, [double]$rg, [int]$hard, [double]$kx = 1.0, [double]$rMax = 0, [double]$selfMax = 0, [double]$baseMax = 0) {
+function Get-TrackLenValue([int]$w, [double]$t, [double]$rf, [double]$rg, [int]$hard, [double]$kx = 1.0, [double]$rMax = 0, [double]$selfMax = 0, [double]$baseMax = 0, [double]$raw = [double]::NaN) {
     # Valeur ecrite d une piste de part $t : W' = W x (1 + t x (RG / RF - 1)), arrondie au ns (au pair, comme
     # ConvertTo-ScaledSpec, 274), au moins 0 et au plus max($hard, W) : la borne de precompensation en vigueur, sans
     # jamais abaisser par elle une valeur qui la depasse deja. Inchangee : part nulle, valeur nulle, RF nul ou negatif.
@@ -17855,16 +17984,22 @@ function Get-TrackLenValue([int]$w, [double]$t, [double]$rf, [double]$rg, [int]$
     #   $baseMax > 0 (cloture de l etape 5, lecteur qui ecrit pour lui-meme) : V1 au-dela de $baseMax : part ramenee a 1,
     #   valeur de la rc1 (la loi prolongee n a ete essayee que pour un lecteur dont V1 est loin sous la borne absolue) ;
     #   puis arrondi et borne de precompensation comme avant. $rMax, $selfMax et $baseMax a 0 : aucune de ces bornes
+    # 12.15 rc3 (P3) : $raw, valeur W avant ses arrondis (NaN, defaut : W). Au-dela de 1, la pente est forte : 1 ns d arrondi
+    # de W vaut jusqu a 20 ns environ de V. La loi prolongee et ses trois bornes ($rMax, $selfMax, $baseMax) sont donc
+    # calculees sur $raw, arrondies une seule fois a la fin. Part au plus 1, ou ramenee a 1 (RG au plus RF, $kx nul,
+    # $baseMax) : calcul sur W arrondi, inchange
     if (-not ($t -gt 0) -or $w -le 0 -or -not ($rf -gt 0)) { return $w }
     if ($rg -lt 0) { $rg = 0.0 }
     if ($t -gt 1 -and -not ($rg -gt $rf)) { $t = 1.0 }
     if ($t -gt 1 -and -not ($kx -gt 0)) { $t = 1.0 }
-    if ($t -gt 1 -and $baseMax -gt 0 -and $w * $rg / $rf -gt $baseMax) { $t = 1.0 }
+    $wx = [double]$w
+    if ($t -gt 1 -and $raw -gt 0) { $wx = $raw }
+    if ($t -gt 1 -and $baseMax -gt 0 -and $wx * $rg / $rf -gt $baseMax) { $t = 1.0; $wx = [double]$w }
     $te = $t
     if ($t -gt 1 -and $kx -ne 1) { $te = 1.0 + $kx * ($t - 1.0) }
-    $v = $w * (1.0 + $te * ($rg / $rf - 1.0))
+    $v = $wx * (1.0 + $te * ($rg / $rf - 1.0))
     if ($t -gt 1) {
-        $v1 = $w * (1.0 + ($rg / $rf - 1.0))
+        $v1 = $wx * (1.0 + ($rg / $rf - 1.0))
         if ($rMax -gt 0) { $v = [math]::Min($v, $rMax * $v1) }
         if ($selfMax -gt 0) { $v = [math]::Min($v, [math]::Max($v1, $selfMax)) }
     }
@@ -17872,7 +18007,7 @@ function Get-TrackLenValue([int]$w, [double]$t, [double]$rf, [double]$rg, [int]$
     return [int][math]::Max(0.0, [math]::Min($v, [double][math]::Max($hard, $w)))
 }
 
-function Get-TrackLenPlan($bits, [string]$fam, [bool]$slow, $specs, $physMap, $heads, $sel, $rf, $rg, [int]$hard, [bool]$beyond = $false, [double]$kx = 1.0, [double]$rMax = 0, [double]$selfMax = 0, [double]$baseMax = 0) {
+function Get-TrackLenPlan($bits, [string]$fam, [bool]$slow, $specs, $physMap, $heads, $sel, $rf, $rg, [int]$hard, [bool]$beyond = $false, [double]$kx = 1.0, [double]$rMax = 0, [double]$selfMax = 0, [double]$baseMax = 0, $raw = $null) {
     # Plan de l adaptation d une ecriture, sans interface. $bits : 'c.h' -> bits des pistes de l image (Get-IpfTrackBits,
     # 274) ; $fam : famille de l ecriture ; $specs : profils --precomp des tetes PHYSIQUES apres toutes les autres regles
     # (@{ 0 ; 1 } ; ecriture rapide : profil commun en 0) ; $physMap : tete logique -> tete physique qui l ecrit
@@ -17882,6 +18017,8 @@ function Get-TrackLenPlan($bits, [string]$fam, [bool]$slow, $specs, $physMap, $h
     # faux par defaut : part bornee a 1, plan de la 12.14. $kx, $rMax, $selfMax (12.15 rc2, lot C) : gain de la pente
     # au-dela de 1 et bornes de la valeur (Get-TrackLenValue) ; par defaut 1, 0 et 0 : loi de la 12.15 rc1. $baseMax
     # (cloture de l etape 5) : V1 au-dela duquel la loi n est pas prolongee (Get-TrackLenValue) ; 0 : aucune limite.
+    # $raw (12.15 rc3, P3) : valeurs des profils $specs avant leurs arrondis, tete physique -> tableau par cylindre (la
+    # derniere valeur vaut au-dela), pour la loi prolongee seulement ; $null ou tete absente : valeurs de $specs.
     # Rend @{ On (une piste adaptee au moins) ; Why ('' ; 'curveF', 'curveG' : rien n est adapte, voir plus bas) ;
     # Fam ; Other ; Specs = @{ 0 ; 1 } (profils des tetes physiques : la chaine recue, telle quelle, quand aucune de ses
     # valeurs ne change) ; Mix (cles 'c.h' adaptees, triees) ; Tracks ('c.h' -> @{ T ; Cyl ; Phys ; Old ; New ; Ext ; Cap }) ;
@@ -17960,11 +18097,13 @@ function Get-TrackLenPlan($bits, [string]$fam, [bool]$slow, $specs, $physMap, $h
             $w = [int](Get-SpecValue $spec $c)
             $f = [double](Get-SpecValue ([string]$cF.Spec) $c); $gv = [double](Get-SpecValue ([string]$cG.Spec) $c)
             if ($w -le 0 -or -not ($f -gt 0)) { continue }
-            $v = [int](Get-TrackLenValue $w $t $f $gv $hard $kx $rMax $selfMax $baseMax)
+            $wr = [double]::NaN
+            if ($raw -and $null -ne $raw[$ph]) { $ra = @($raw[$ph]); if ($ra.Count -gt 0) { $wr = [double]$ra[[math]::Min([int]$c, $ra.Count - 1)] } }
+            $v = [int](Get-TrackLenValue $w $t $f $gv $hard $kx $rMax $selfMax $baseMax $wr)
             $new[$c] = $v
             if ($v -ne $w) { $chg = $true }
             $ext = [bool]($t -gt 1 -and $v -ne [int](Get-TrackLenValue $w 1.0 $f $gv $hard))
-            $cap = [bool]($ext -and ($rMax -gt 0 -or $selfMax -gt 0) -and $v -ne [int](Get-TrackLenValue $w $t $f $gv $hard $kx))
+            $cap = [bool]($ext -and ($rMax -gt 0 -or $selfMax -gt 0) -and $v -ne [int](Get-TrackLenValue $w $t $f $gv $hard $kx 0 0 0 $wr))
             foreach ($k in $ks) { $r.Tracks[$k] = @{ T = $t; Cyl = [int]$c; Phys = $ph; Old = $w; New = $v; Ext = $ext; Cap = $cap } }
         }
         if ($new.Count -eq 0) { continue }
@@ -17998,6 +18137,9 @@ function Get-TrackLenAsymExcess($plan, $xt, $spF, $spG, [double]$kx = 1.0) {
     # pas plus grand que SpF au cylindre. 12.15 rc2 (lot C) : au-dela de 1, besoin du lecteur qui ecrit selon la meme loi
     # que Get-TrackLenValue, au gain $kx (Get-TrackLenWrite : TrackLenExtGainSelf, le gain mesure du lecteur qui ecrit
     # pour lui-meme), sans borne (un besoin, pas une valeur ecrite) ; $kx a 1 : calcul de la rc1 ; nul : part 1
+    # 12.15 rc3 : D reste pris sur des valeurs arrondies au ns, alors que W' ne l est plus qu une fois (Get-TrackLenValue,
+    # $raw) : l asymetrie attendue d une piste de part au-dela de 1 peut s ecarter de quelques ns de la loi exacte ; aucun
+    # effet sur la valeur ecrite
     $out = @{}
     if (-not $plan -or -not $plan.On -or -not $xt) { return $out }
     foreach ($k in @($plan.Mix)) {
@@ -18109,7 +18251,7 @@ function Get-TrackLenMeasureSkip([string]$img, [string]$fam, $curvesF, $curvesG)
     return $out
 }
 
-function Get-TrackLenWrite([string]$img, [string]$fmt, [bool]$slow, [string]$userTs, $heads, $pc0, $pc1, $tw, [string]$tgtDrive, $wf, $xp, $ie) {
+function Get-TrackLenWrite([string]$img, [string]$fmt, [bool]$slow, [string]$userTs, $heads, $pc0, $pc1, $tw, [string]$tgtDrive, $wf, $xp, $ie, $base = $null) {
     # Adaptation de l ecriture lancee par Start-ImageWrite (140), appliquee en dernier aux profils --precomp des tetes
     # physiques ($pc0, $pc1 ; ecriture rapide : $pc0 seul). $null hors champ, sans rien dire : reglage trackLenFix decoche,
     # profil autre qu Auto, ecriture sans --precomp (case decochee, flux ecrit tel quel, codage non MFM), image autre
@@ -18127,6 +18269,10 @@ function Get-TrackLenWrite([string]$img, [string]$fmt, [bool]$slow, [string]$use
     # rc1). L asymetrie attendue ne vaut toujours qu avec $tgtDrive et $xp, au
     # besoin du lecteur qui ecrit calcule au gain TrackLenExtGainSelf (Get-TrackLenAsymExcess). Reglage trackLenFix
     # decoche : rien, comme en rc1
+    # 12.15 rc3 (P3) : la loi prolongee part des valeurs avant leurs arrondis : lecteur cible, champ Raw de la courbe
+    # ecrite ($xp.T, Get-TargetTransferSpec, 140) ; lecteur qui ecrit pour lui-meme, profils $base (tete physique -> profil
+    # avant le facteur de la disquette) x facteur (Get-ScaledSpecValues, 274). Sans eux (facteur non applique, courbe
+    # croisee telle quelle) : valeurs entieres de $pc0 et $pc1, aucun arrondi ne les precede
     if (-not [bool](Get-Setting 'trackLenFix')) { return $null }
     if ([int]$cmbWProfile.SelectedIndex -ne 0) { return $null }
     if (-not $pc0 -and -not $pc1) { return $null }
@@ -18149,7 +18295,13 @@ function Get-TrackLenWrite([string]$img, [string]$fmt, [bool]$slow, [string]$use
     $map = Get-WriteHeadSpecs $userTs 0 1
     $kx = [double]$script:TrackLenExtGainSelf; $rMax = 0.0; $selfMax = [double]$script:TrackLenExtSelfMaxNs; $baseMax = [double]$script:TrackLenExtSelfBaseMaxNs
     if ($tgtDrive) { $kx = [double]$script:TrackLenExtGain; $rMax = [double]$script:TrackLenExtMaxRatio; $selfMax = [double]$script:TrackLenExtTargetMaxNs; $baseMax = 0.0 }
-    $plan = Get-TrackLenPlan $bits $fam $slow @{ 0 = $pc0; 1 = $pc1 } $map $heads $sel $rf $rg $hard $true $kx $rMax $selfMax $baseMax
+    $raw = @{}
+    if ($tgtDrive) { if ($xp -and $xp.T) { foreach ($h in 0, 1) { if ($xp.T[$h]) { $raw[$h] = $xp.T[$h]['Raw'] } } } }
+    elseif ($base -and $wf -and $wf.Apply) {
+        if ($slow) { $raw[0] = Get-ScaledSpecValues ([string]$base[0]) ([double]$wf.F0) ([int]$wf.Hard); $raw[1] = Get-ScaledSpecValues ([string]$base[1]) ([double]$wf.F1) ([int]$wf.Hard) }
+        else { $raw[0] = Get-ScaledSpecValues ([string]$base[0]) ([double]$wf.FMean) ([int]$wf.Hard) }
+    }
+    $plan = Get-TrackLenPlan $bits $fam $slow @{ 0 = $pc0; 1 = $pc1 } $map $heads $sel $rf $rg $hard $true $kx $rMax $selfMax $baseMax $raw
     $asym = $null
     if ($plan.On -and $tgtDrive -and $xp) {
         $spG = Get-DriveFamilyCurves $src $g $slow
@@ -19315,8 +19467,16 @@ function Get-WrResult($run) {
         } else {
             $r.Advice = (T "Que faire ? Prenez une autre disquette : c'est le plus sûr. Le détail de chaque piste est dans « Qualité & alignement ».")
             if ($badQ) { $r.Advice = ((T 'Toutes les pistes sont saines, mais la piste {0} a une mauvaise qualité de lecture (score {1}).') -f "$($chk.Worst)", "$($chk.Score)") + "`n" + $r.Advice }
+            # 12.15 rc3 : copie de flux dont les seules pistes en cause sont a la limite de la source : la disquette n est pas
+            # accusee ; a refaire (une de ces pistes est critique a la relecture) : refaire la capture, pas essayer cette disquette
+            if ($chk.LimOnly) {
+                $lmT = if ($r.Kind -eq 'redo') { (T "Piste(s) {0} : le jitter était déjà élevé dans l'image, et la relecture trouve au moins une de ces pistes critique. Une autre disquette n'y changerait probablement rien : refaites la capture de l'original, têtes nettoyées, puis écrivez cette nouvelle image. Le détail de chaque piste est dans « Qualité & alignement ».") }
+                       else { (T "Piste(s) {0} : le jitter était déjà élevé dans l'image. Une autre disquette n'y changerait probablement rien : essayez celle-ci sur sa machine, ou refaites la capture de l'original, têtes nettoyées. Le détail de chaque piste est dans « Qualité & alignement ».") }
+                $r.Advice = $lmT -f "$(Format-TrackList @($chk.SrcLim))"
+            }
             if ($r.Kind -eq 'redo' -and $ok -gt 0 -and $ok -lt $n -and -not $chk.GwError) { $r.Advice += "`n" + ((T 'Les {0} autres pistes sont saines : la disquette peut servir à un essai, pas à une copie de conservation.') -f "$ok") }
             $r.Primary = @{ Text = (T 'RÉESSAYER, AUTRE DISQUETTE'); Act = 'again' }
+            if ($chk.LimOnly) { $r.Primary = @{ Text = (T 'ÉCRIRE UNE AUTRE DISQUETTE'); Act = 'again' } }
         }
         # 12.13 : ecriture pour un lecteur cible : la qualite affichee est celle relue par le lecteur qui a ecrit
         if ($run.Target -and $null -ne $chk.Score) { $r.Advice += "`n" + ((T "Qualité relue par le lecteur {0} et jugée pour le lecteur {1}, dont la lecture n'est pas mesurée.") -f "$who", (Get-DriveLabel ([string]$run.Target))) }
@@ -21421,6 +21581,7 @@ function New-WriteCheck([string[]]$base, [string]$image, [string]$userTSpec, [in
         UnstDefect = (-not (Test-SourceMayHaveWeak $image)); NoJudge = $null; SrcWeak = $null
         SrcOver = $null                                        # 12.8.2 : pistes deja hors norme dans la source (Test-SrcOverErr)
         IpfProt = $null                                        # 12.13 rc7 : pistes protegees d un IPF, aussi dans Ignore (Set-WriteIpfIgnore)
+        SrcJit = $null; SrcLim = $null                         # 12.15 rc3 : copie de flux : jitter des pistes deja au-dela du seuil dans la source ; celles qui ne sont plus reecrites (Get-SrcLimitNoRewrite)
         # 12.15 rc2 (A3, A4) : restauration en copie de flux (Set-RestoreRepRules, 300) : SpliceRef, original auquel le contenu
         # de la copie est compare (Start-ContentRef) ; JoinRef, plages du raccord de l original (tolerance, Read-ScpFile)
         SpliceRef = $null; JoinRef = $null
@@ -21548,6 +21709,7 @@ function Set-RepZoneVerdicts($rep, $expected, $tracks) {
     foreach ($k in @($expected)) {
         if (-not $rep.ZoneRef.ContainsKey($k)) { continue }
         $m = $rep.State[$k]
+        if ($m) { $m.AllSkip = $true }                    # 12.15 rc3 : ecart de tous les intervalles sans objet (Get-AllDevCells, 190)
         if (-not $m -or $m.Bad -or $m.Missing) { $rep.ZoneRes[$k] = @{ Ok = $false; Why = @(); MaxDiff = 0.0; Same = [bool]$rep.ZoneSame }; continue }
         $tn = Get-TrackKeyOrder $k
         $cz = $null
@@ -21930,6 +22092,15 @@ function Invoke-WriteCheckAnalysis {
     # pour cela sans point de fin d ecriture, retirees des reecritures (Get-SlipNoRewrite) ; elles restent critiques
     $noRew = @()
     if ($cOrig -and $rep.Content -and $rep.Content.SlipOnly -and $rep.Content.SlipOnly.Count -gt 0) { $noRew = @(Get-SlipNoRewrite $rep $weak); if ($noRew.Count -gt 0) { $weak = Sort-TrackKeys @(@($weak) | Where-Object { $noRew -notcontains [string]$_ }) } }
+    # 12.15 rc3 : copie de flux : pistes a la limite de la source, retirees des reecritures ; elles restent « a surveiller »
+    $limN = @(); $limL = @()
+    if ($rep.SrcJit -and $rep.SrcJit.Count -gt 0) {
+        $limK = @(Get-SrcLimitNoRewrite $rep $weak $expected)
+        if ($limK.Count -gt 0) {
+            $weak = Sort-TrackKeys @(@($weak) | Where-Object { $limK -notcontains [string]$_ })
+            $limN = @($limK | Where-Object { [string]$rep.SrcLim[$_] -ceq 'near' }); $limL = @($limK | Where-Object { [string]$rep.SrcLim[$_] -cne 'near' })
+        }
+    }
     $lw = if ($watch.Count -gt 0) { (T ' : ') + (Format-TrackList $watch) } else { '' }
     $lc = if ($crit.Count -gt 0) { (T ' : ') + (Format-TrackList $crit) } else { '' }
     if ($rep.Round -eq 0) {
@@ -21938,6 +22109,8 @@ function Invoke-WriteCheckAnalysis {
     } else {
         Append-Log ((T "Remesure après réécriture {0}/{1} : {2} piste(s), {3} saine(s), {4} à surveiller{5}, {6} critique(s) ou illisible(s){7}.") -f "$($rep.Round)", "$($rep.Max)", "$($expected.Count)", "$healthy", "$($watch.Count)", "$lw", "$($crit.Count)", "$lc")
     }
+    if ($limN.Count -gt 0) { Append-Log ((T "Contrôle : {0} piste(s) avec un jitter déjà au-delà de {1} ns dans la source, relue(s) avec moins de {2} ns de jitter en plus et sans autre défaut : {3}. C'est la limite de la source, pas un défaut de la disquette : non réécrite(s).") -f "$($limN.Count)", "$($script:JitterStdOk)", "$($script:SrcJitterNearNs)", "$(Format-TrackList $limN)") }
+    if ($limL.Count -gt 0) { Append-Log ((T "Contrôle : {0} piste(s) avec un jitter déjà au-delà de {1} ns dans la source, encore faible(s) après réécriture : {2}. C'est probablement la limite de la source : elles ne sont plus réécrites.") -f "$($limL.Count)", "$($script:JitterStdOk)", "$(Format-TrackList $limL)") }
     $rep.Weak = $weak
     # 12.12 rc8 : critere renforce d une ecriture pour un lecteur cible : pistes saines ou le controle compte des erreurs
     $strict = @(Get-TargetStrictKeys $rep $expected $weak)
@@ -21965,7 +22138,7 @@ function Invoke-WriteCheckAnalysis {
     }
     # 12.11 rc7 (R16) : zones a corriger, au controle complet d une ecriture pour un lecteur cible seulement (Find-WriteZones) :
     # leurs pistes sont reecrites a la passe 1 avec les pistes faibles, meme sans piste faible
-    $zs = @(); if ($rep.Round -eq 0) { $zs = @(Find-WriteZones $rep) }
+    $zs = @(); if ($rep.Round -eq 0) { $zs = @(Find-WriteZones $rep); if ($rep.ZoneKept) { Add-WriteZoneKeptNote $rep } }   # 12.15 rc3 (P5) : zones laissees telles quelles
     # 12.12 : correction par zones non demandee (defaut) : zones citees au journal, sans effet (Add-WriteZoneNote)
     # 12.13 : aussi quand seule une tete entiere est corrigee (zones locales de l autre tete citees)
     if ($rep.Round -eq 0 -and @($zs | Where-Object { -not $_.Head }).Count -eq 0) { $null = Add-WriteZoneNote $rep @($zs | ForEach-Object { [int]$_.H }) }
@@ -22971,6 +23144,32 @@ function Get-SlipNoRewrite($rep, $weak) {
     return @($sortedN)
 }
 
+function Get-SrcLimitNoRewrite($rep, $weak, $expected) {
+    # 12.15 rc3 : copie de flux (restauration ou capture ecrite telle quelle) : pistes de $weak dont la source est deja
+    # au-dela du jitter « bon » (Rep.SrcJit : cle -> jitter de la source en ns ; $null pour une image IPF ou ADF : aucune
+    # piste) : le flux ecrit porte ce jitter, une reecriture ne le retire pas. Rend, triees, celles a ne plus reecrire, et les
+    # note dans Rep.SrcLim : 'near', relue sans autre defaut que le jitter (Get-HealthLevel, erreurs, trous et stabilite
+    # d une piste saine) et avec moins de SrcJitterNearNs de jitter en plus que sa source (ou moins qu elle), jamais reecrite pour cela ; 'left', encore faible apres
+    # une reecriture. Les autres sont reecrites une fois. Gardent leurs passes habituelles : contenu different, piste
+    # illisible ou absente, zone instable de la copie
+    $out = @()
+    if (-not $rep.SrcJit) { return $out }
+    if (-not $rep.SrcLim) { $rep.SrcLim = @{} }
+    foreach ($k in @($expected)) { if ($k) { $rep.SrcLim.Remove([string]$k) } }   # piste remesuree : jugee de nouveau
+    foreach ($k0 in @($weak)) {
+        $k = [string]$k0
+        if (-not $k -or -not $rep.SrcJit.ContainsKey($k)) { continue }
+        $m = $rep.State[$k]
+        if (-not $m -or $m.Bad -or $m.Missing -or $m.CopyDefect -or [string]$m.Content -ceq 'diff') { continue }
+        $sj = $(if ($null -ne $m.StabJ) { $m.StabJ } else { $m.Stab })
+        $near = ((Get-HealthLevel $m.Ooc $m.Dr $sj 0 $script:JitterStdOk $script:JitterStdWatch) -eq 0 -and ([double]$m.J - [double]$rep.SrcJit[$k]) -lt [double]$script:SrcJitterNearNs)
+        if ($near) { $rep.SrcLim[$k] = 'near'; $out += $k }
+        elseif ($rep.Rewrites.ContainsKey($k) -and [int]$rep.Rewrites[$k] -ge 1) { $rep.SrcLim[$k] = 'left'; $out += $k }
+    }
+    $s = Sort-TrackKeys $out
+    return @($s)
+}
+
 function Get-ContentSpliceLines($rep, $expected, $diff, [bool]$rewrite, $noRew = @()) {
     # 12.15 rc2 (A3) : lignes de journal de la comparaison d une passe a l original (copie d une restauration de flux) :
     # pistes comparees ((a) ou (b)) et differentes ($diff, Set-ContentVerdicts) ; « seront reecrites » seulement si
@@ -23462,6 +23661,16 @@ function Get-RepHeadSpec($rep, [int]$h) {
     return ''
 }
 
+function Test-WriteZoneNoLower($rep, $z) {
+    # 12.15 rc3 (P5 ; constante WriteZoneNoLower, 040, inactive par defaut : toujours faux) : zone locale $z a laisser telle
+    # quelle : ecart positif, donc correction qui baisserait la precompensation (Dz < 0), sur une tete dont le facteur de la
+    # disquette est mesure (Rep.HeadSrc 'mesure') et au plus 1 (Rep.HeadK, Start-ImageWrite, 140). Facteur inconnu : faux
+    if (-not $script:WriteZoneNoLower -or -not $z -or $z.Head -or [int]$z.Dz -ge 0) { return $false }
+    $h = [int]$z.H
+    if (-not $rep.HeadSrc -or [string]$rep.HeadSrc[$h] -cne 'mesure' -or -not $rep.HeadK -or $null -eq $rep.HeadK[$h]) { return $false }
+    return ([double]$rep.HeadK[$h] -le 1)
+}
+
 function Find-WriteZones($rep) {
     # 12.11 rc7 (R16) : zones a corriger, au controle complet seulement (Invoke-WriteCheckAnalysis, Round 0) : ecriture pour
     # un lecteur cible avec asymetrie attendue (Rep.AsymExcess), correction demandee a l ecriture (Rep.ZoneFix, case des
@@ -23471,6 +23680,7 @@ function Find-WriteZones($rep) {
     # 12.13 : d abord les tetes entieres (Rep.HeadFix, Get-WriteHeadZones : facteur de la disquette non mesure ; rc6 : ou
     # mesure par la marge seulement, zones de meme sens sur presque toute la tete), memes
     # conditions ; les zones locales (Rep.ZoneFix) ne sont cherchees que sur une tete sans correction entiere
+    # 12.15 rc3 (P5) : zones locales laissees telles quelles (Test-WriteZoneNoLower) gardees dans Rep.ZoneKept, non rendues
     if (-not $rep -or -not $rep.AsymExcess -or [int]$rep.Max -lt 2 -or $rep.Safety) { return }
     $hd = @{}
     if ($rep.HeadFix) {
@@ -23482,12 +23692,15 @@ function Find-WriteZones($rep) {
         }
     }
     if (-not $rep.ZoneFix) { return }
+    $kept = @()
     foreach ($z in @(Get-WriteZoneScan $rep)) {
         if ($hd.ContainsKey([int]$z.H)) { continue }
         $sp = Get-RepHeadSpec $rep ([int]$z.H)
         if (-not $sp -or (Get-WriteZoneSpec $sp @($z) ([int]$rep.ZoneHard)) -ceq $sp) { continue }
+        if (Test-WriteZoneNoLower $rep $z) { $kept += $z; continue }
         $z
     }
+    if ($kept.Count -gt 0) { $rep.ZoneKept = $kept }
 }
 
 function Set-WriteHeadApplied($rep, $z) {
@@ -23544,6 +23757,14 @@ function Add-WriteZoneNote($rep, [int[]]$skipHeads = @()) {
     $it = @(foreach ($z in $zs) { (T '{0} : écart médian {1} ns') -f (Format-WriteZone $z), (Format-UiNum ([double]$z.E0) '+0.0;-0.0;0.0') })
     Append-Log ((T "Contrôle après écriture : {0} zone(s) écartée(s) de l'attendu à la relecture par le lecteur {1} ({2}), non corrigée(s) : seule une relecture par le lecteur {3} dit ce qu'il lira.") -f "$($zs.Count)", "$($rep.TargetSrc)", ($it -join (T ' ; ')), "$($rep.Target)")
     return $zs.Count
+}
+
+function Add-WriteZoneKeptNote($rep) {
+    # 12.15 rc3 (P5) : zones laissees telles quelles (Rep.ZoneKept, Find-WriteZones) citees au journal, une ligne ; elles ne
+    # sont ni dans Rep.Zones, ni reecrites : la relecture par le lecteur cible compte leurs cylindres
+    if (-not $rep -or @($rep.ZoneKept | Where-Object { $_ }).Count -eq 0) { return }
+    $it = @(foreach ($z in @($rep.ZoneKept)) { (T '{0} : écart médian {1} ns') -f (Format-WriteZone $z), (Format-UiNum ([double]$z.E0) '+0.0;-0.0;0.0') })
+    Append-Log ((T "Contrôle après écriture : {0} zone(s) constatée(s), non corrigée(s) ({2}) : la relecture par le lecteur {1} y demanderait moins de précompensation, mais le facteur mesuré de la disquette ne dépasse pas 1 pour la tête concernée ; la précompensation écrite pour le lecteur {3} y est gardée.") -f "$(@($rep.ZoneKept).Count)", "$($rep.TargetSrc)", ($it -join (T ' ; ')), "$($rep.Target)")
 }
 
 function Format-WriteZone($z) {
@@ -23990,7 +24211,11 @@ function Complete-WriteCheck([switch]$GwError) {
     # Get-ContentVerdict) et pistes seulement faibles ($wkO) nommees une fois ; saines ($nSn) : ni les unes ni les autres
     $cq = $rep.Content; $dfK = @(); if ($cq -and $cq.Orig -and -not $cq.Why -and -not $GwError) { $dfK = @(@($rep.State.Keys) | Where-Object { [string]$rep.State[$_].Content -ceq 'diff' }) }
     $wkO = @($weak | Where-Object { $dfK -notcontains $_ })
-    $nSn = [math]::Max(0, $nOk - $wkO.Count - $dfK.Count)
+    # 12.15 rc3 : copie de flux : pistes a la limite de la source (Rep.SrcLim, Get-SrcLimitNoRewrite) : ni saines ni imputees a
+    # la disquette, citees a part ; $limC, celles que la relecture trouve critiques
+    $lim = @(); if ($rep.SrcLim -and $rep.SrcLim.Count -gt 0) { $lim = Sort-TrackKeys @(@($rep.SrcLim.Keys) | Where-Object { $weak -notcontains $_ -and $dfK -notcontains $_ }) }
+    $lim = @($lim); $limC = @($lim | Where-Object { [int]$rep.State[$_].Level -ge 2 })
+    $nSn = [math]::Max(0, $nOk - $wkO.Count - $dfK.Count - $lim.Count)
     # 12.8.2 : pistes deja hors norme dans la source (Rep.SrcOver) citees a part des pistes non reproductibles ou critiques
     $ovrK = @($ignK | Where-Object { $rep.SrcOver -and $rep.SrcOver.ContainsKey($_) })
     $ignC = @($ignK | Where-Object { -not ($rep.SrcOver -and $rep.SrcOver.ContainsKey($_)) })
@@ -24010,7 +24235,7 @@ function Complete-WriteCheck([switch]$GwError) {
     } elseif ($weak.Count -eq 0) {
         $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0}/{1} pistes saines") -f "$nSn", "$n") + $ncS
         if ($nRew -gt 0) { $txt += ((T ", après réécriture de {0} piste(s) en {1} passe(s)") -f "$nRew", "$($rep.Round)") }
-        $lvl = 0
+        $lvl = 0; $wkEnd = ($lim.Count -gt 0)   # 12.15 rc3 : le verdict de la restauration les juge (Get-RestoreWeakOrigin, 300)
     } elseif ($rep.Safety -and $dfK.Count -gt 0) {
         $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0}/{1} pistes faibles ou au contenu différent de l'original, réécriture automatique non lancée (plus de la moitié des pistes)  ->  vérifier le format, la disquette et le lecteur") -f "$($weak.Count)", "$n"); $lvl = 3
     } elseif ($dfK.Count -gt 0 -and $wkO.Count -eq 0) {
@@ -24043,6 +24268,12 @@ function Complete-WriteCheck([switch]$GwError) {
     # verification de gw est alors gardee pour la suite de la seance (Set-ContentOff)
     $cv = Get-ContentVerdict $rep ([bool]$GwError)
     if ($cv.Text) { $txt += $cv.Text; if ([int]$cv.Level -gt $lvl) { $lvl = [int]$cv.Level } }
+    # 12.15 rc3 : pistes a la limite de la source : a verifier, a refaire si la relecture en trouve une critique
+    if ($lim.Count -gt 0) {
+        $txt += ((T " ; {0} piste(s) à la limite de la source, non comptée(s) comme saine(s) : {1} (jitter déjà au-delà de {2} ns dans la source : une autre disquette n'y changerait probablement rien)") -f "$($lim.Count)", "$(Format-TrackList $lim)", "$($script:JitterStdOk)")
+        if ($limC.Count -gt 0) { $txt += ((T " ; critique(s) à la relecture parmi elles : {0}") -f "$(Format-TrackList $limC)") }
+        $limLv = $(if ($limC.Count -gt 0) { 3 } else { 2 }); if ($limLv -gt $lvl) { $lvl = $limLv }
+    }
     # 12.15 rc3 (A3) : non formatees et non comparees : a la suite, verdict sain ou non
     if (-not $GwError -and $unfK.Count -gt 0) { $txt += ((T " ; {0} piste(s) non formatée(s) sur l'original, non comptée(s) : {1}") -f "$($unfK.Count)", "$(Format-TrackList (Sort-TrackKeys $unfK))") }
     # Comparaison non faite pour toute la copie : seules les pistes hors norme sont dans $uncK, et aucune n est comparee
@@ -24077,6 +24308,10 @@ function Complete-WriteCheck([switch]$GwError) {
     if ($taw.Warn -and -not $GwError -and $n -gt 0 -and $weak.Count -eq 0) { $short = (T "{0}/{1} pistes saines, disquette déconseillée pour le lecteur cible") -f "$nOk", "$n" }
     if ($cv.Short) { $short = [string]$cv.Short }         # rc9 : le contenu d abord (different de l image, ou non verifie)
     if ($cv.Short -and $dfK.Count -gt 0 -and $wkO.Count -gt 0) { $short += (T ' ; ') + ((T "{0} piste(s) faible(s) : {1}") -f "$($wkO.Count)", "$(Format-TrackList $wkO)") }   # 12.15 rc3
+    if ($lim.Count -gt 0 -and -not $GwError) {
+        if ($weak.Count -eq 0 -and -not $cv.Short) { $short = (T "{0}/{1} pistes saines") -f "$nSn", "$n" }
+        $short += (T ' ; ') + ((T "{0} piste(s) à la limite de la source : {1}") -f "$($lim.Count)", "$(Format-TrackList $lim)")
+    }
     # 12.11 : barre d etat en fin de sequence (Set-SeqEnd, 110) : le bilan court du controle, a la place de « Lecture
     # termine(e) » et du compteur de la derniere relecture ; icone du niveau (0 : ok, 3 : err, sinon neutre). En
     # restauration, la relecture de comparaison puis le verdict de la restauration le remplacent
@@ -24089,9 +24324,11 @@ function Complete-WriteCheck([switch]$GwError) {
     # l ecran de fin de la page « Ecrire » (147). rc10 : pistes saines = pistes comptees moins les pistes encore faibles
     # (la rc9 ne les retirait pas : « 160 sur 160 » sous un verdict « a refaire »)
     $sc = $script:LastCheckScore
-    $script:LastCheck = @{ Ok = ($lvl -eq 0); Level = $lvl; Text = $txt; Short = $short; Weak = $weak; Measured = ($n - $ipfK.Count); Rounds = $rep.Round; Rewrites = $nRew; GwError = [bool]$GwError
+    $script:LastCheck = @{ Ok = ($lvl -eq 0); Level = $lvl; Text = $txt; Short = $short; Weak = (Sort-TrackKeys @(@($weak) + $lim)); Measured = ($n - $ipfK.Count); Rounds = $rep.Round; Rewrites = $nRew; GwError = [bool]$GwError
                            Healthy = $nSn; Uncmp = $uncK; Unf = $unfK; NotCnt = @(@($ignK) + @($unjK)); Score = $(if ($sc) { $sc.Score } else { $null }); ScoreLvl = $(if ($sc) { [int]$sc.Lvl } else { 3 }); Map = (Get-CheckTrackMap $rep)
                            Worst = $(if ($sc) { [string]$sc.Worst } else { '' }); Zones = $rep.ZoneRes   # 12.15 rc2 (B1) : zones jugees
+                           # 12.15 rc3 : pistes a la limite de la source (aussi dans Weak) ; LimOnly : seule raison du verdict
+                           SrcLim = $lim; LimOnly = ($lim.Count -gt 0 -and $weak.Count -eq 0 -and -not $GwError -and [int]$cv.Level -eq 0 -and -not $stx.Warn -and -not $taw.Warn)
                            Cmp = $cmpS; WeakEnd = ($wkEnd -and [int]$cv.Level -eq 0 -and -not $stx.Warn -and -not $taw.Warn) }   # 12.15 rc2 (A3, B2)
     if ($script:Restore) {
         if ($GwError) { Stop-Restore (T 'erreur gw pendant le contrôle des pistes') } else { Invoke-RestoreNext }
@@ -24146,6 +24383,7 @@ function Update-RepPartial {
             $mm = Get-TrackMetrics $t[$tn]; Set-CopyUnstable $rep $k $mm
             # rc9 : piste dont le contenu differait de l image : la passe interrompue ne l a pas recomparee, elle reste critique
             if ($rep.State[$k] -and [string]$rep.State[$k].Content -ceq 'diff') { $mm.Content = 'diff'; if ([int]$mm.Level -lt 2) { $mm.Level = 2 } }
+            if ($rep.ZoneRef -and $rep.ZoneRef.ContainsKey($k)) { $mm.AllSkip = $true }   # 12.15 rc3 : comme Set-RepZoneVerdicts, non rappelee ici
             $rep.State[$k] = $mm
             $rep.Rewrites[$k] = 1 + $(if ($rep.Rewrites.ContainsKey($k)) { [int]$rep.Rewrites[$k] } else { 0 })
             $remeasured[$k] = $true
@@ -27855,7 +28093,8 @@ function Update-QualityTip {
     # en avant-derniere ligne ; 12.11 : signe de la colonne « Asym. » (Format-AsymCell), cle a part ; 12.11 rc4 (R10) :
     # derniere ligne, controle d une ecriture pour un lecteur cible (couleur et score sur l ecart a l attendu), cle a part
     # 12.14 : ligne du « - » des cases « Score » et « Asym. », avant celle du controle pour un lecteur cible, cle a part
-    $tip.SetToolTip($lvAl, (((T "État par piste : SAIN / À SURVEILLER / CRITIQUE, d'après les erreurs, les trous, la stabilité et le jitter.`nJitter : SAIN sous {0} ns, À SURVEILLER sous {1} ns (onglet Accueil, « Régler le jitter »).`nCouleurs de la colonne Jitter : <{2} / <{0} / <{3} ns. Asymétrie : <0,02 / <0,05 / <0,10 (couleur et score seulement, sans effet sur l'état).`nErreurs : intervalles hors classe par tour, sans le premier intervalle de la lecture ; en double densité, sans le raccord d'écriture de gw quand il tient dans la zone de ± 1 ms autour de l'index (sauf index simulé ou données dans cette zone) ; les trous sont comptés partout. Stabilité : écart du nombre de flux entre les tours ; en double densité et à partir de 3 tours, comparés alignés sur les mêmes données.") -f "$($script:JitterOk)", "$($script:JitterWatch)", "$([math]::Round($script:JitterOk * 0.5))", "$([math]::Round((Get-JitterRedBound)))") + "`n" + (T "Signe de l'asymétrie : + intervalles longs relus trop longs (comme après une écriture au-dessus de la précompensation qui les centre pour ce lecteur) ; - trop courts (comme après une écriture au-dessous) ; sans signe : écarts de sens opposés.") + "`n" + (T "« - » dans la case « Score » : piste illisible ou sans signal, sans score ; dans la case « Asym. » : de même, ou asymétrie non mesurée (trop peu d'intervalles de 3 ou de 4 cellules), qui ne compte pas dans le score.") + "`n" + (T "Contrôle d'une écriture pour un lecteur cible avec le facteur par cylindre : la case « Asym. » garde la valeur mesurée ; sa couleur et le score jugent l'écart à l'asymétrie attendue pour le lecteur qui relit.")))
+    # 12.15 rc3 : ligne des colonnes « Tous ns » et « 1/1000 ns » (Get-AllDevCells), la derniere, cle a part
+    $tip.SetToolTip($lvAl, (((T "État par piste : SAIN / À SURVEILLER / CRITIQUE, d'après les erreurs, les trous, la stabilité et le jitter.`nJitter : SAIN sous {0} ns, À SURVEILLER sous {1} ns (onglet Accueil, « Régler le jitter »).`nCouleurs de la colonne Jitter : <{2} / <{0} / <{3} ns. Asymétrie : <0,02 / <0,05 / <0,10 (couleur et score seulement, sans effet sur l'état).`nErreurs : intervalles hors classe par tour, sans le premier intervalle de la lecture ; en double densité, sans le raccord d'écriture de gw quand il tient dans la zone de ± 1 ms autour de l'index (sauf index simulé ou données dans cette zone) ; les trous sont comptés partout. Stabilité : écart du nombre de flux entre les tours ; en double densité et à partir de 3 tours, comparés alignés sur les mêmes données.") -f "$($script:JitterOk)", "$($script:JitterWatch)", "$([math]::Round($script:JitterOk * 0.5))", "$([math]::Round((Get-JitterRedBound)))") + "`n" + (T "Signe de l'asymétrie : + intervalles longs relus trop longs (comme après une écriture au-dessus de la précompensation qui les centre pour ce lecteur) ; - trop courts (comme après une écriture au-dessous) ; sans signe : écarts de sens opposés.") + "`n" + (T "« - » dans la case « Score » : piste illisible ou sans signal, sans score ; dans la case « Asym. » : de même, ou asymétrie non mesurée (trop peu d'intervalles de 3 ou de 4 cellules), qui ne compte pas dans le score.") + "`n" + (T "Contrôle d'une écriture pour un lecteur cible avec le facteur par cylindre : la case « Asym. » garde la valeur mesurée ; sa couleur et le score jugent l'écart à l'asymétrie attendue pour le lecteur qui relit.") + "`n" + (T "« Tous ns » et « 1/1000 ns » : écart de tous les intervalles de 2, 3 et 4 cellules à leur longueur exacte (moyenne quadratique, puis valeur dépassée par 1 intervalle sur 1 000), alors que le jitter ne regarde que les intervalles de 2 cellules ; sans effet sur l'état ni sur le score ; vide pour une piste illisible, sans signal, non mesurée, marquée « protégée (IPF) » ou, au contrôle d'une restauration, à zones de vitesse décalée. Une piste protégée que l'application n'a pas reconnue, par exemple à la mesure d'un original, garde ses valeurs, souvent élevées sans que ce soit un défaut.")))
 }
 
 function Set-JitterThresholds([int]$ok, [int]$watch) {
@@ -28012,7 +28251,7 @@ function Get-TrackMetrics($st) {
     # 12.14 : JoinDrop, JoinMaxNs, JoinFarNs : trous du raccord d ecriture ecartes (Read-ScpFile -IdxJoin ; 0 sans lui)
     $m = @{ Bad = $false; Missing = $false; J = 0.0; R3 = 0.0; R4 = 0.0; Ooc = 0.0; Dr = 0.0; Cell = 0.0; Stab = 0.0; Asym = 0.0; AsymNA = $false; NoSignal = $false; Score = 9999; Level = 2
             Weak = $false; ShortUnstable = $false; Blocks = 0; Unstable = 0; MaxRun = 0; RunPos = -1; ZoneOoc = 0; ZoneFarNs = 0; StabAligned = $false; StabFallback = $false; StructOoc = 0; StructOver = 0
-            JoinDrop = 0; JoinMaxNs = 0; JoinFarNs = 0; StabJ = 0.0 }
+            JoinDrop = 0; JoinMaxNs = 0; JoinFarNs = 0; StabJ = 0.0; AllRms = [double]::NaN; AllP999 = [double]::NaN }
     $list = @($st)
     if ($list.Count -eq 0) { $m.Bad = $true; return $m }
     foreach ($x in $list) { if ([double]::IsNaN($x.Jitter)) { $m.Bad = $true } }
@@ -28034,6 +28273,12 @@ function Get-TrackMetrics($st) {
     # Get-TargetRecalReadback, 172 ; Get-ContentTrackAsym, 276)
     $gsN = 0; $gsF = 0
     foreach ($x in $list) { $gp = $x.PSObject.Properties['Gs']; if ($gp -and $null -ne $gp.Value) { $gsN++; if (-not [double]::IsNaN([double]$gp.Value) -and -not [double]::IsInfinity([double]$gp.Value)) { $gsF++ } } }
+    # 12.15 rc3 : ecart de tous les intervalles (ScpRev.AllRms et AllP999, 030), moyenne des tours qui le portent ; NaN sans
+    # eux (haute densite, tours factices des tests). Affichage et export seulement (Get-AllDevCells)
+    foreach ($an in 'AllRms', 'AllP999') {
+        $al = @(foreach ($x in $list) { $ap = $x.PSObject.Properties[$an]; if ($ap -and $null -ne $ap.Value -and -not [double]::IsNaN([double]$ap.Value)) { [double]$ap.Value } })
+        if ($al.Count -gt 0) { $m[$an] = [double]($al | Measure-Object -Average).Average }
+    }
     $m.AsymNA = [bool]([double]::IsNaN([double]$m.R3) -or [double]::IsInfinity([double]$m.R3) -or [double]::IsNaN([double]$m.R4) -or [double]::IsInfinity([double]$m.R4) -or ($gsN -gt 0 -and $gsF -eq 0))
     if ($m.AsymNA) { $m.R3 = [double]::NaN; $m.R4 = [double]::NaN }
     $m.Ooc  = ($list | Measure-Object -Property OutOfClass -Average).Average
@@ -28438,17 +28683,18 @@ function Get-AsymExpLine($s, $For, [switch]$Short, [switch]$Compact) {
 
 function Set-AlExpColumns([bool]$on) {
     # 12.11 rc6 (R14) : colonnes « Attendue » et « Ecart » du tableau de l onglet Qualite (asymetrie attendue et ecart
-    # mesuree - attendue, signes), en fin de ligne pour ne deplacer aucune autre colonne ; seulement pour le controle d une
+    # mesuree - attendue, signes), aux index 10 et 11, apres les dix premieres colonnes ; seulement pour le controle d une
     # ecriture destinee a un lecteur cible (Show-WriteCheckTable, 170) ; retirees pour une mesure et a la reinitialisation.
     # 12.11 finale (affichage) : affichees juste apres « Etat », avec « Asym. » (ordre d affichage seulement : index, cases
-    # et export inchanges) : les douze colonnes ne tiennent pas dans la largeur visible du tableau a la taille par defaut
+    # et export inchanges) : toutes les colonnes ne tiennent pas dans la largeur visible du tableau a la taille par defaut
     # (757 px ; « Etat » de 222 px et plus), ces trois-la restent visibles sans defilement ; retirees : ordre de toujours
-    if ($on -and $lvAl.Columns.Count -eq 10) {
-        [void]$lvAl.Columns.Add((T 'Attendue'), 80); [void]$lvAl.Columns.Add((T 'Écart'), 70)
+    # 12.15 rc3 : inserees aux index 10 et 11, avant « Tous ns » et « 1/1000 ns » (530), qui restent les dernieres
+    if ($on -and $lvAl.Columns.Count -eq 12) {
+        [void]$lvAl.Columns.Insert(10, (T 'Attendue'), 80); [void]$lvAl.Columns.Insert(11, (T 'Écart'), 70)
         $lvAl.Columns[8].DisplayIndex = 2; $lvAl.Columns[10].DisplayIndex = 3; $lvAl.Columns[11].DisplayIndex = 4
-    } elseif (-not $on) {
-        while ($lvAl.Columns.Count -gt 10) { $lvAl.Columns.RemoveAt($lvAl.Columns.Count - 1) }
-        if ($lvAl.Columns.Count -eq 10) { $lvAl.Columns[8].DisplayIndex = 8 }
+    } elseif (-not $on -and $lvAl.Columns.Count -eq 14) {
+        $lvAl.Columns.RemoveAt(11); $lvAl.Columns.RemoveAt(10)
+        $lvAl.Columns[8].DisplayIndex = 8
     }
 }
 
@@ -28456,11 +28702,20 @@ function Add-AlExpCells($it, $m) {
     # 12.11 rc6 (R14) : cases des colonnes de Set-AlExpColumns pour une ligne de New-AlignRow (format de l export) ;
     # « - » pour une piste illisible ou sans asymetrie attendue (12.14 rc2 : dont toute piste a asymetrie non mesuree,
     # Set-TrackAsymExpected ne pose rien sur elle)
-    while ($it.SubItems.Count -lt 10) { [void]$it.SubItems.Add('-') }
-    if ($m -and -not $m.Bad -and $null -ne $m.AsymExp) {
-        [void]$it.SubItems.Add(('{0:+0.000;-0.000;0.000}' -f [double]$m.AsymExp)); [void]$it.SubItems.Add(('{0:+0.000;-0.000;0.000}' -f [double]$m.AsymGap))
-    } else { [void]$it.SubItems.Add('-'); [void]$it.SubItems.Add('-') }
+    # 12.15 rc3 : inserees aux index 10 et 11, avant les cases « Tous ns » et « 1/1000 ns » de New-AlignRow
+    $v = @('-', '-')
+    if ($m -and -not $m.Bad -and $null -ne $m.AsymExp) { $v = @(('{0:+0.000;-0.000;0.000}' -f [double]$m.AsymExp), ('{0:+0.000;-0.000;0.000}' -f [double]$m.AsymGap)) }
+    foreach ($i in 0, 1) { $it.SubItems.Insert((10 + $i), (New-Object System.Windows.Forms.ListViewItem+ListViewSubItem($it, [string]$v[$i]))) }
     return $it
+}
+
+function Get-AllDevCells($m, [bool]$blank, [string]$fmt = '{0:0}') {
+    # 12.15 rc3 : textes des colonnes « Tous ns » (AllRms, au format $fmt) et « 1/1000 ns » (AllP999) d une piste : vides si
+    # $blank (piste protegee ou sans signal : ses intervalles ne disent rien de l ecriture), pour une piste relue sans signal
+    # au controle d une ecriture (NoSignal des metriques : ligne « CRITIQUE », sans -NoSig), illisible, a
+    # zones de vitesse decalee (AllSkip, Set-RepZoneVerdicts, 170) ou sans mesure. Aucune couleur, aucun jugement
+    if ($blank -or -not $m -or $m.Bad -or $m.NoSignal -or $m.AllSkip -or $null -eq $m.AllRms -or $null -eq $m.AllP999 -or [double]::IsNaN([double]$m.AllRms) -or [double]::IsNaN([double]$m.AllP999)) { return @('', '') }
+    return @(($fmt -f [double]$m.AllRms), ('{0:0}' -f [double]$m.AllP999))
 }
 
 # Ligne du tableau de l onglet Qualite pour une piste ; $mark complete l etat (ex. « (reecrite x2) »)
@@ -28479,7 +28734,7 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
     $it.UseItemStyleForSubItems = $false
     if ($m.Bad) {
         $state = if ($Prot) { (T 'NON JUGÉE') } elseif ($m.Missing) { (T 'ABSENTE') } else { (T 'ILLISIBLE') }
-        foreach ($v in @(($state + $mark),'-','-','-','-','-','-','-','-')) { [void]$it.SubItems.Add([string]$v) }
+        foreach ($v in @(($state + $mark),'-','-','-','-','-','-','-','-','','')) { [void]$it.SubItems.Add([string]$v) }
         $it.SubItems[1].BackColor = $script:AlColors[3]; $it.SubItems[1].ForeColor = [System.Drawing.Color]::White; $it.SubItems[1].Font = $bold
         if ($Prot) { $it.SubItems[1].BackColor = $script:AlColors[1]; $it.SubItems[1].ForeColor = $script:AlFg[1] }
         $it.Tag = @{ State = $(if ($Prot) { 'hq' } elseif ($m.Missing) { 'h2a' } else { 'h2' }); Score = ''; M = $m }   # 12.8 (lot 3b) : icones 16 px (DrawSubItem) ; 12.10 : M, metriques (export)
@@ -28491,6 +28746,7 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
     $nj = [bool]($Prot -or $NoSig -or ($m.Unjudged -and $hl -eq 0))
     $stTxt = if ($NoSig) { (T 'SANS SIGNAL') } elseif ($nj) { (T 'NON JUGÉE') } else { $healthNames[$hl] }
     foreach ($v in @(($stTxt + $wk + $mark), ('{0:N1}' -f $m.Ooc), ('{0:N1}' -f $m.Dr), [string]$m.Stab, ('{0:N0}' -f $m.J), $(if ($NoSig) { '-' } else { '{0:N0}' -f $m.Score }), $delta, $(if ($NoSig) { '-' } else { Format-AsymCell $m }), ('{0:N0}' -f $m.Cell))) { [void]$it.SubItems.Add($v) }   # 12.11 : case « Asym. » signee
+    foreach ($v in (Get-AllDevCells $m ([bool]($Prot -or $NoSig)))) { [void]$it.SubItems.Add([string]$v) }   # 12.15 rc3 : « Tous ns », « 1/1000 ns »
     $it.SubItems[1].BackColor = $healthColor[$hl]; $it.SubItems[1].ForeColor = $script:AlFg[$(@{0=0;1=2;2=3}[$hl])]
     if ($nj) { $it.SubItems[1].BackColor = $script:AlColors[1]; $it.SubItems[1].ForeColor = $script:AlFg[1] }
     $it.SubItems[1].Font = $bold
@@ -28508,6 +28764,7 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
     # 12.8 (lot 3b, D15) : icone d etat (colonne Etat) et icone de score (colonne Score), 16 px, dessinees par DrawSubItem
     $it.Tag = @{ State = $(if ($nj) { 'hq' } else { "h$hl" }); Score = $(if ($NoSig) { '' } else { "q$lvSc" }); M = $m }   # 12.10 : M, metriques de la piste (export du tableau)
     if ($NoSig) { $it.Tag.NoSig = $true }
+    if ($Prot) { $it.Tag.Prot = $true }                   # 12.15 rc3 : cases « Tous ns » et « 1/1000 ns » vides a l export aussi
     return $it
 }
 
@@ -28521,6 +28778,8 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
 # (et dans les colonnes de l asymetrie attendue, qu elle ne porte pas) ; les autres colonnes gardent leurs valeurs
 # 12.14 rc2 : piste sans signal d une mesure (Tag.NoSig, New-AlignRow -NoSig) : « - » aussi dans « Score » ; ses
 # metriques ne comptent pas dans la ligne « Asymetrie » de l en-tete, comme a l ecran
+# 12.15 rc3 : deux colonnes en fin de ligne, apres toutes les autres (Get-AllDevCells) : ecart quadratique de tous les
+# intervalles, a une decimale, et ecart depasse par 1 intervalle sur 1 000 ; champs vides comme les cases de l ecran
 function Get-AlignTableExport {
     $v = $script:QualView
     $r = $v.Res
@@ -28554,6 +28813,7 @@ function Get-AlignTableExport {
     # 4T restent les valeurs mesurees. Sans asymetrie attendue : colonnes de toujours
     $exp = (@(@($lvAl.Items) | Where-Object { $_.Tag -is [hashtable] -and $_.Tag.ContainsKey('M') -and $_.Tag.M -and $null -ne $_.Tag.M.AsymExp }).Count -gt 0)
     if ($exp) { $cols += @((T 'Asym. attendue'), (T "Écart à l'attendu")) }
+    $cols += @((T 'Écart tous intervalles ns'), (T 'Écart 1/1000 ns'))
     $rows = New-Object System.Collections.Generic.List[object]
     foreach ($it in @($lvAl.Items)) {
         $m = if ($it.Tag -is [hashtable] -and $it.Tag.ContainsKey('M')) { $it.Tag.M } else { $null }
@@ -28575,6 +28835,7 @@ function Get-AlignTableExport {
             if ($m -and -not $m.Bad -and $null -ne $m.AsymExp) { $row += @(('{0:+0.000;-0.000;0.000}' -f [double]$m.AsymExp), ('{0:+0.000;-0.000;0.000}' -f [double]$m.AsymGap)) }
             else { $row += @('-', '-') }
         }
+        $row += @(Get-AllDevCells $m ([bool]($m -and ($it.Tag.ContainsKey('NoSig') -or $it.Tag.ContainsKey('Prot')))) '{0:0.0}')
         $rows.Add($row)
     }
     # 12.11 : ligne « Asymetrie » toujours presente : resume de Get-AsymSummary sur les metriques des lignes (Tag.M), forme
@@ -29331,7 +29592,7 @@ function Get-ContentTrackStats($revs, [int]$res, [int]$ncell0) {
 # seulement, reglage restoreRegular), puis bloc d extension EXTS / WRSP (A1, reglage fluxSplice) qui donne a gw 1.23 le
 # point de fin d ecriture de chaque piste (src/greaseweazle/image/scp.py : from_bytes lit le bloc s il finit avant la
 # premiere piste ; flux_for_writeout ecrit le tour 0 puis le tour 1 jusqu a index_list[0] + valeur, et le journal de gw dit
-# « Write all »). L original n est jamais modifie. Aucun type C# nouveau : ScpStats.Decode, Regularize et Classes,
+# « Write all »). L original n est jamais modifie. Aucun type C# nouveau : ScpStats.Decode, Regularize, Ambiguous et Classes,
 # ScpSplice.Plan (030) ; aucune boucle sur les octets du fichier.
 
 function Get-ScpByteSum([byte[]]$d, [int]$off, [int]$len) {
@@ -29395,7 +29656,9 @@ function New-FluxWriteImage([string]$src, [string]$dst, $plan, [bool]$splice, [b
     # cellule du plan / resolution, FluxRegularKeepNs bruts a chaque bout de chaque tour, precompensation arrondie au tic,
     # resolution 1), meme nombre de mots ecrits a la meme place ; tours suivants bruts. Piste recopiee brute (les deux
     # tours) si elle est dans $keep (Kept), sans cellule double densite au plan (Guard 'cell'), si un tour a un mot nul
-    # (intervalle de 65 536 tics ou plus : 'carry'), ou si un tour change de suite de classes (ScpStats.Classes : 'class')
+    # (intervalle de 65 536 tics ou plus : 'carry'), si un tour a, hors de ses bouts bruts, plus de FluxAmbigMax intervalles
+    # a plus de FluxAmbigCells cellule de leur classe (ScpStats.Ambiguous : 'amb', 12.15 rc3 : une piste protegee reste
+    # brute meme sans le calcul de ses zones), ou si un tour change de suite de classes (ScpStats.Classes : 'class')
     # ou de duree de plus d un tic ('dur') : garde verifiee ici.
     # A1 (fichier indexe d au moins 2 tours) : valeur WRSP de chaque piste du plan avec un point (Splice > 0) ; piste
     # regularisee : valeur RECALCULEE sur le flux ecrit (somme du tour 0 et du tour 1 jusqu a la transition Trans du point,
@@ -29440,6 +29703,7 @@ function New-FluxWriteImage([string]$src, [string]$dst, $plan, [bool]$splice, [b
                     $ln = [int][BitConverter]::ToUInt32($d, [int]($o + 8 + 12 * $r)); [long]$doff = [BitConverter]::ToUInt32($d, [int]($o + 12 + 12 * $r))
                     $fl = [ScpStats]::Decode($d, [int]($o + $doff), $ln, 1)
                     if ($fl.Length -ne $ln) { $bad = 'carry'; break }
+                    if ([ScpStats]::Ambiguous($fl, $cellT, $keepT, [double]$script:FluxAmbigCells) -gt [int]$script:FluxAmbigMax) { $bad = 'amb'; break }
                     $rg = [ScpStats]::Regularize($fl, $cellT, $keepT, $pT, 1)
                     if ([ScpStats]::Classes($rg, $cellT) -cne [ScpStats]::Classes($fl, $cellT)) { $bad = 'class'; break }
                     if ([math]::Abs([long][System.Linq.Enumerable]::Sum($rg) - [long][System.Linq.Enumerable]::Sum($fl)) -gt 1) { $bad = 'dur'; break }
@@ -43650,6 +43914,17 @@ function ConvertTo-ScaledSpec([string]$spec, [double]$f, [int]$hard) {
     return (@($parts) -join ':')
 }
 
+function Get-ScaledSpecValues([string]$spec, [double]$f, [int]$hard) {
+    # 12.15 rc3 (P3) : valeurs du profil $spec mises a l echelle par $f AVANT l arrondi au ns de ConvertTo-ScaledSpec
+    # (memes bornes : au plus max(hard, v), au moins 0), par cylindre de 0 a la derniere entree (au-dela, gw garde cette
+    # derniere valeur) : tableau de nombres, vide sans entree lisible. Loi des pistes tres longues (Get-TrackLenWrite, 142)
+    $last = -1
+    foreach ($m in [regex]::Matches($spec, '(\d+)\s*=\s*(\d+)')) { $last = [math]::Max($last, [int]$m.Groups[1].Value) }
+    $r = New-Object double[] ($last + 1)
+    for ($c = 0; $c -le $last; $c++) { $v = [double](Get-SpecValue $spec $c); $r[$c] = [math]::Max(0.0, [math]::Min($f * $v, [math]::Max([double]$hard, $v))) }
+    return ,$r
+}
+
 function Get-DriveK([string]$drive, [string]$fam, [int]$h, $brand = $null) {
     # k du lecteur pour une ecriture sans mesure sur l image (C.3 ; decision de l utilisateur du 25/10/2026) : MEDIANE des
     # k* des 3 derniers enregistrements de ce lecteur, de cette famille et de cette tete (date de mesure, ordre d ajout a
@@ -46065,7 +46340,7 @@ function Complete-RestoreRead {
             # surveiller » a « saine » : un trou par tour au plus (Get-ScpIdxJoinDrop), donc Dr <= 1 en 12.14, et les autres
             # criteres de Get-HealthLevel ne changent pas
             try { $t = Read-ScpFile $r.Orig -Finger -NoIndexZone:([bool]$r.FakeIndex) -IdxJoin } catch { Fail-Restore 1 ((T "flux illisible : {0}") -f "$($_.Exception.Message)"); return }
-            $n = 0; $sane = 0; $watch = 0; $crit = 0; $critKeys = @{}; $weakKeys = @{}; $unstKeys = @{}; $noMeas = @{}; $overKeys = @{}; $fp = $null; $maxTn = 0
+            $n = 0; $sane = 0; $watch = 0; $crit = 0; $critKeys = @{}; $weakKeys = @{}; $unstKeys = @{}; $noMeas = @{}; $overKeys = @{}; $jitKeys = @{}; $fp = $null; $maxTn = 0
             $jn = 0; $jt = @(); $jm = 0; $jf = 0   # 12.15 : trous du raccord ecartes, pistes, plus long, plus lointain
             # 12.15 rc2 (A4) : plages du raccord de l original, piste par piste (Post.JoinRef, Get-ScpJoinRef, 190), pour la
             # tolerance du raccord recopie au controle de la copie (Set-RestoreRepRules, Invoke-WriteCheckAnalysis, 170) :
@@ -46076,7 +46351,9 @@ function Complete-RestoreRead {
             # de CritKeys, comptees dans $crit pour la garde, a part au bilan). Octets du fichier lus une fois pour les zones
             # Cloture de l etape 2 : NoSigKeys, pistes sans signal (aucune n entre dans un groupe de fin de tete, B6)
             # Cloture de l etape 4 : ZoneOoc, hors classe locaux de l original par piste a zones (Set-RepZoneVerdicts, 170)
-            $lvAll = @{}; $zoneKeys = @{}; $zoneOoc = @{}; $unfKeys = @{}; $nosKeys = @{}; $scpD = $null
+            # 12.15 rc3 : ZoneFail, pistes dont les zones n ont pas pu etre cherchees (erreur du calcul ou du fichier, ou calcul
+            # sans resultat sur une piste non critique) : jamais regularisees (Invoke-FluxWritePrep, 140), citees au journal
+            $lvAll = @{}; $zoneKeys = @{}; $zoneOoc = @{}; $zoneFail = @{}; $unfKeys = @{}; $nosKeys = @{}; $scpD = $null
             if ([int]$script:ScpCzWin -gt 0) { try { $scpD = [System.IO.File]::ReadAllBytes($r.Orig) } catch { $scpD = $null } }
             foreach ($tn in @($t.Keys | Sort-Object)) {
                 # Original juge aux seuils Standard (120 / 250 ns), independants du reglage du jitter
@@ -46090,7 +46367,7 @@ function Complete-RestoreRead {
                 # 12.15 rc2 (B1) : zones de cellule decalee d une protection : niveau juge sur les hors classe a la cellule locale
                 # des zones et hors des zones (Get-ScpZoneTrackOoc) ; piste a zones jamais « hors norme » (OverKeys) : la copie
                 # est jugee par comparaison de ses zones a celles-ci (Set-RestoreRepRules, Set-RepZoneVerdicts, 170). Piste
-                # encore critique ainsi : comme avant. Echec du calcul : comme avant
+                # encore critique ainsi : comme avant. Echec du calcul : niveau comme avant, piste dans ZoneFail (12.15 rc3)
                 if ($null -ne $scpD -and -not $m.Bad -and -not $m.Weak -and -not $m.NoSignal) {
                     try {
                         $cz = Get-ScpCellZones (Read-ScpTrackFlux $r.Orig ([int]$tn) $scpD) @(foreach ($x in @($t[$tn])) { [double]$x.Cell })
@@ -46101,9 +46378,9 @@ function Complete-RestoreRead {
                             $zo = Get-ScpZoneTrackOoc $m $cz
                             $lvZ = Get-HealthLevel $zo $m.Dr $sj (Get-ScpZoneTrackJ $m $cz) $script:JitterStdOk $script:JitterStdWatch
                             if ($lvZ -lt 2) { $lv = $lvZ; $zoneKeys[$key] = $cz; $zoneOoc[$key] = [double]$zo }
-                        }
-                    } catch { }
-                }
+                        } elseif (-not $cz.Ok -and $lv -lt 2) { $zoneFail[$key] = $true }
+                    } catch { $zoneFail[$key] = $true }
+                } elseif ($null -eq $scpD -and [int]$script:ScpCzWin -gt 0 -and $lv -lt 2) { $zoneFail[$key] = $true }
                 # 12.15 rc2 (B3c / D8-b) : cylindre au-dela de la geometrie standard sans signal : non formate (reste critique)
                 if ([int]$script:RestoreStdCyls -gt 0 -and $lv -ge 2 -and $m.NoSignal -and [math]::Floor([int]$tn / 2) -ge [int]$script:RestoreStdCyls) { $unfKeys[$key] = $true }
                 if ($m.NoSignal) { $nosKeys[$key] = $true }
@@ -46119,6 +46396,8 @@ function Complete-RestoreRead {
                 # 12.8.2 (decision du 27/10/2026) : deja hors norme par ses erreurs (Copylock, defaut d origine), ni critique
                 # ni a zone instable : une reecriture ne peut pas la corriger, ignoree au controle de la copie
                 if ($lv -lt 2 -and -not $m.Weak -and -not $zoneKeys.ContainsKey($key) -and (Test-SrcOverErr $m)) { $overKeys[$key] = $true }   # 12.15 rc3 (A3) : comparee quand meme a l original (170)
+                # 12.15 rc3 : deja au-dela du jitter « bon » sur l original (cle -> jitter en ns) : Get-SrcLimitNoRewrite, 170
+                if ($lv -lt 2 -and -not $m.Weak -and -not $zoneKeys.ContainsKey($key) -and -not $overKeys.ContainsKey($key) -and [double]$m.J -ge $script:JitterStdOk) { $jitKeys[$key] = [double]$m.J }
                 # Empreinte : piste stable la plus riche en motifs, pour reconnaitre l original dans le lecteur de destination
                 $r0 = $t[$tn][0]
                 if ($lv -lt 2 -and -not $m.Weak -and $r0.Finger -and $r0.Finger.Count -ge 6 -and (-not $fp -or $r0.Rich -gt $fp.Rich)) {
@@ -46136,8 +46415,8 @@ function Complete-RestoreRead {
             # 12.15 rc2 : Crit reste le compte de la garde (non formatees comprises) ; ZoneKeys, ZoneDrive (lecteur qui a lu
             # l original), UnfKeys, Lv (niveau de chaque piste), Edge (Get-RestoreEdgeGroup, plus bas)
             $r.Read = @{ Tracks = $n; Sane = $sane; Watch = $watch; Crit = $crit; CritKeys = $critKeys; WeakKeys = $weakKeys; UnstKeys = $unstKeys; NoMeas = $noMeas; OverKeys = $overKeys; MaxCyl = [int][math]::Floor($maxTn / 2)
-                         ZoneKeys = $zoneKeys; ZoneOoc = $zoneOoc; ZoneDrive = [string]$r.Drive; UnfKeys = $unfKeys; NoSigKeys = $nosKeys; Lv = $lvAll; Edge = $null
-                         JoinRef = $joinRef; JoinKeys = @{}; Splice = $null }   # 12.15 rc2 (A4, B2, A2)
+                         ZoneKeys = $zoneKeys; ZoneOoc = $zoneOoc; ZoneFail = $zoneFail; ZoneDrive = [string]$r.Drive; UnfKeys = $unfKeys; NoSigKeys = $nosKeys; Lv = $lvAll; Edge = $null
+                         JitKeys = $jitKeys; JoinRef = $joinRef; JoinKeys = @{}; Splice = $null }   # 12.15 rc2 (A4, B2, A2)
             foreach ($k in @($jt)) { $r.Read.JoinKeys[[string]$k] = $true }
             $r.Finger = $fp
             # 12.15 rc2 (B3c / D8-b) : pistes non formatees comptees a part des critiques au bilan, cylindres cites
@@ -46157,6 +46436,9 @@ function Complete-RestoreRead {
             if ($jn -gt 0) { Append-Log ((T "Restauration : {0}") -f (Get-ScpIdxJoinText $jn $jt $jm $jf)) }   # 12.15 : comme la mesure
             if ($zoneKeys.Count -gt 0) {   # 12.15 rc2 (B1)
                 Append-Log ((T "Restauration : {0} piste(s) à zones de vitesse décalée sur l'original ({1}) : protection contre la copie probable. Ces zones seront comparées à celles de la copie ; leurs écarts de vitesse ne sont pas comptés comme erreurs.") -f "$($zoneKeys.Count)", "$(Format-TrackList (Sort-TrackKeys @($zoneKeys.Keys)))")
+            }
+            if ($zoneFail.Count -gt 0) {   # 12.15 rc3
+                Append-Log ((T "Restauration : sur {0} piste(s) ({1}), la recherche de zones de vitesse décalée n'a pas pu être faite : si l'original en a, elles ne seront pas comparées à celles de la copie. Le flux de ces pistes n'est jamais régularisé.") -f "$($zoneFail.Count)", "$(Format-TrackList (Sort-TrackKeys @($zoneFail.Keys)))")
             }
             # 12.15 rc2 (A2) : pistes dont l index tombe dans des donnees (Get-FluxSplicePlan, 190). FluxSpliceOn faux (jusqu a
             # l etape 5) : toutes finissent a l index ; vrai : celles sans point de fin d ecriture. Pistes ignorees au controle
@@ -46515,6 +46797,11 @@ function Set-RestoreRepRules {
     $script:Rep.Unf = $(if ($r.Read.UnfKeys) { $r.Read.UnfKeys } else { @{} })   # 12.15 rc3 : dites « non formatees », jamais comptees
     $nj = @{}; foreach ($k in @(@($r.Read.UnstKeys.Keys) + @($(if ($r.Read.NoMeas) { $r.Read.NoMeas.Keys } else { @() })))) { $nj[[string]$k] = $true }
     $script:Rep.NoJudge = $nj
+    # 12.15 rc3 : pistes deja au-dela du jitter « bon » sur l original, sans les pistes regularisees (Invoke-FluxWritePrep, 140) :
+    # leur flux ecrit a des intervalles exacts, il ne porte plus le jitter de l original
+    $jk = @{}; $rgK = @(); if ($script:FluxWrite -and $script:FluxWrite.Regular) { $rgK = @($script:FluxWrite.Reg | ForEach-Object { [string]$_ }) }
+    if ($r.Read.JitKeys) { foreach ($k in @($r.Read.JitKeys.Keys)) { if ($rgK -notcontains [string]$k) { $jk[[string]$k] = [double]$r.Read.JitKeys[$k] } } }
+    $script:Rep.SrcJit = $jk
     # 12.15 rc2 (B1) : pistes a zones de cellule decalee de l original (ZoneKeys : zones mesurees, Get-ScpCellZones), ni
     # ignorees ni « hors norme » : reecrites et jugees, leurs zones comparees a celles de l original (Set-RepZoneVerdicts,
     # 170) ; ZoneSame : original lu et copie relue par le meme lecteur (tolerance ScpCzDiffSame, sinon ScpCzDiffCross)
@@ -46959,6 +47246,7 @@ function Get-RestoreWeakOrigin($r, $weakKeys, $chk = $null) {
         if ($rd) {
             if ($rd.ZoneKeys -and $rd.ZoneKeys.ContainsKey($k)) { $why = (T 'zones de vitesse décalée'); $zk = $true }
             elseif ($rd.JoinKeys -and $rd.JoinKeys.ContainsKey($k)) { $why = (T "raccord d'écriture près de l'index") }
+            elseif ($chk -and @($chk.SrcLim) -contains $k) { $why = (T 'jitter déjà élevé, limite de la source') }   # 12.15 rc3
             elseif ($rd.Lv -and $rd.Lv.ContainsKey($k) -and [int]$rd.Lv[$k] -eq 1 -and -not ($rd.OverKeys -and $rd.OverKeys.ContainsKey($k))) { $why = (T 'à surveiller') }
         }
         $same = $false
@@ -47025,6 +47313,8 @@ function Finish-Restore {
         if ($nZone -gt 0 -and $r.Mode -eq 'flux') { $detail += ((T " {0} piste(s) à zones de vitesse décalée (protection contre la copie probable) : la copie reproduit ces zones, mesurées par le lecteur {1}. L'application ne peut pas vérifier que la protection fonctionnera.") -f "$nZone", "$($r.Drive)") }
         elseif ($nZone -gt 0) { $detail += ((T " {0} piste(s) à zones de vitesse décalée (protection contre la copie probable) : la copie reproduit ces zones, mesurées par le lecteur {1}. L'application ne peut pas vérifier que la protection fonctionnera : essayez la copie sur la machine d'origine.") -f "$nZone", "$($r.Drive)") }
     } else {
+        # 12.15 rc3 : pistes a la limite de la source (LastCheck.SrcLim) : jamais le conseil d une autre disquette
+        $lmK = @(); if ($r.Mode -eq 'flux' -and $chk) { $lmK = @(@($chk.SrcLim) | Where-Object { $_ } | ForEach-Object { [string]$_ }) }
         $verdict = (T 'RESTAURATION ÉCHOUÉE') + (T ' : ') + ($reasons -join (T ' ; '))
         $detail = (T 'Essayez une autre disquette de destination ; si le problème persiste, nettoyez les têtes du lecteur. Le détail est dans le rapport.')
         # Cloture de l etape 4 (A3) : echec du seul fait de pistes decalees pres de l index ((b) seule, sans point de fin
@@ -47032,7 +47322,7 @@ function Finish-Restore {
         if ($cmp -and -not $cmp.Why -and @($cmp.Diff).Count -gt 0 -and -not ($r.Mode -eq 'sector')) {
             $pts = @(); if ($script:FluxWrite) { $spv = Get-RestoreSpliceView $r; if ($spv) { $pts = @($spv.Points) } }   # 12.15 rc2 (etape 5) : points ecrits
             $sl = @(@($cmp.Diff) | Where-Object { $cmp.Slip.ContainsKey([string]$_) -and [int]$cmp.Slip[[string]$_] -gt 0 -and -not ($cmp.Done.ContainsKey([string]$_) -and [int]$cmp.Done[[string]$_] -gt 0) -and $pts -notcontains [string]$_ })
-            $oth = @(@($chk.Weak) | Where-Object { @($cmp.Diff) -notcontains [string]$_ })
+            $oth = @(@($chk.Weak) | Where-Object { @($cmp.Diff) -notcontains [string]$_ -and $lmK -notcontains [string]$_ })
             if ($sl.Count -eq @($cmp.Diff).Count -and $oth.Count -eq 0) {
                 $sls = Sort-TrackKeys $sl
                 $detail = ((T "Les données de {0} piste(s) ({1}) sont décalées près de l'index par rapport à l'original : l'écriture y finit à l'index, au milieu des données, et la vitesse du lecteur diffère de celle de l'original. Une autre disquette de destination n'y changerait rien.") -f "$($sls.Count)", "$(Format-TrackList $sls)") + (T ' Le détail est dans le rapport.')
@@ -47066,9 +47356,13 @@ function Finish-Restore {
         }
         # 12.15 rc2 (B2, cas B) : une partie des pistes faibles a le contenu de l original deja irregulier
         elseif ($wo -and @($wo.Same).Count -gt 0) {
-            $wsS = Sort-TrackKeys @($wo.Same); $wsO = Sort-TrackKeys @($wo.Other)
+            $wsS = Sort-TrackKeys @($wo.Same); $wsO = Sort-TrackKeys @(@($wo.Other) | Where-Object { $lmK -notcontains [string]$_ })
             $detail = ((T "Pistes au même contenu que l'original, déjà irrégulières sur l'original : {0}. Pistes à revoir : {1} : essayez une autre disquette de destination ; si le problème persiste, nettoyez les têtes du lecteur.") -f "$(Format-TrackList $wsS)", "$(Format-TrackList $wsO)") + (T ' Le détail est dans le rapport.')
         }
+    }
+    if (-not $ok -and $lmK.Count -gt 0) {
+        $lmT = (T "{0} piste(s) ({1}) sont à la limite de la source : leur jitter était déjà élevé à la lecture de l'original. Une autre disquette de destination n'y changerait probablement rien ; relire l'original, têtes nettoyées, peut donner une meilleure copie.") -f "$($lmK.Count)", "$(Format-TrackList $lmK)"
+        if ($wo -and @(@($wo.Other) | Where-Object { $lmK -notcontains [string]$_ }).Count -eq 0) { $detail = $lmT + (T ' Le détail est dans le rapport.') } else { $detail += ' ' + $lmT }
     }
     # 12.15 rc3 (A3) : echec : pistes non comparees a l original dites aussi (reussie ou a verifier : Get-RestoreFluxDetail)
     if (-not $ok -and $r.Mode -eq 'flux') { $detail += (Get-RestoreNotComparedText $r $chk) }
@@ -48922,7 +49216,9 @@ $lvAl.SmallImageList = $imgRow
 # dessin), sinon celle des cases (texte de Consolas 10,5, marges, icone de la colonne Score) : les dix colonnes d une
 # mesure tiennent dans la largeur visible du tableau a la taille par defaut (757 px, barre verticale comprise ; colonne
 # Etat de 222 px, Show-AlignTable), en francais et en anglais
-foreach ($c in @(@((T 'Piste'),50),@((T 'État'),162),@((T 'Erreurs'),56),@((T 'Trous'),54),@('Stab',46),@((T 'Jitter ns'),56),@('Score',56),@((T 'vs réf'),62),@('Asym.',64),@((T 'Cell ns'),56))) {
+# 12.15 rc3 : « Tous ns » et « 1/1000 ns » (Get-AllDevCells, 190) en fin de ligne, au-dela de cette largeur : lues en faisant
+# defiler le tableau ou en elargissant la fenetre
+foreach ($c in @(@((T 'Piste'),50),@((T 'État'),162),@((T 'Erreurs'),56),@((T 'Trous'),54),@('Stab',46),@((T 'Jitter ns'),56),@('Score',56),@((T 'vs réf'),62),@('Asym.',64),@((T 'Cell ns'),56),@((T 'Tous ns'),56),@((T '1/1000 ns'),56))) {
     [void]$lvAl.Columns.Add($c[0], [int][math]::Max([int]$c[1], [System.Windows.Forms.TextRenderer]::MeasureText([string]$c[0], $bold).Width + 8))
 }
 # 12.11 (version finale, relecture du rendu) : largeurs ci-dessus gardees comme minimum des colonnes des nombres, elargies
@@ -49609,7 +49905,7 @@ $rowsSet += New-SetRow 'read' (T 'Tours lus par piste') (T 'Sauvegarde : tours d
 $rowsSet += New-SetRow 'read' (T "Nouveaux essais d'une piste mal lue") (T 'Sauvegarde dans un format : relectures d''une piste dont des secteurs manquent.') 'num' $numRRetries 10
 $rowsSet += New-SetRow 'read' (T 'Format de la restauration') (T "Format de la disquette d'origine : détection automatique (conseillée), copie exacte du flux ou format imposé.") 'cmb' 'restoreFormat'
 # 12.15 rc2 (B4) : flux regularise d une restauration en copie de flux (reglage restoreRegular, 040 ; New-FluxWriteImage, 192)
-$rowsSet += New-SetRow 'read' (T "Régulariser le flux d'une copie de flux") (T "Restauration par copie de flux : les intervalles de l'original sont ramenés à leur longueur exacte et la précompensation du lecteur qui écrit est appliquée par l'application, comme pour une image, dans une copie de l'original. Les pistes protégées, critiques ou hors norme, à zone instable, à zones de vitesse décalée, non formatées ou au raccord d'écriture sont recopiées telles quelles. Jamais sur une disquette reconnue comme l'original. Décoché : flux recopié tel quel, comme avant. Essayé sur un seul original, avec un seul lecteur ; la copie n'a pas encore été essayée sur la machine d'origine.") 'chk' 'restoreRegular'
+$rowsSet += New-SetRow 'read' (T "Régulariser le flux d'une copie de flux") (T "Restauration par copie de flux : les intervalles de l'original sont ramenés à leur longueur exacte et la précompensation du lecteur qui écrit est appliquée par l'application, comme pour une image, dans une copie de l'original. Les pistes protégées, critiques ou hors norme, à zone instable, à zones de vitesse décalée ou non cherchées, à intervalles ambigus, non mesurées ou non formatées sont recopiées telles quelles ; le raccord d'écriture près de l'index n'est pas modifié. Jamais sur une disquette reconnue comme l'original. Décoché : flux recopié tel quel, comme avant. Essayé sur un seul original, avec un seul couple de lecteurs : les pistes régularisées y sont lues par le lecteur cible aussi bien ou mieux que l'original. La copie n'a pas encore été essayée sur la machine d'origine.") 'chk' 'restoreRegular'
 $rowsSet += New-SetRow 'read' (T 'Format de la comparaison') (T 'Format dans lequel la référence et la disquette sont décodées pour être comparées ; détection automatique par défaut.') 'cmb' 'compareFormat'
 $rowsSet += New-SetRow 'read' (T 'Nouveaux essais d''une piste (comparaison)') (T 'Relectures d''une piste dont des secteurs manquent, pendant une comparaison.') 'num' $numCmpRetries 10
 $rowsSet += New-SetRow 'lib' (T 'Liste de référence') (T 'Fichier DAT (TOSEC, No-Intro ou clrmamepro) qui reconnaît vos images et marque les originaux dans la Bibliothèque.') 'act' $null $null @((T 'Choisir…')) 'libDat'

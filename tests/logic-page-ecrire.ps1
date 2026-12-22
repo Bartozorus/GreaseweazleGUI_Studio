@@ -152,6 +152,14 @@ $script:LastCheck = New-PeCheck 3 157
 $rr = Get-WrResult (New-PeRun)
 $r1['a refaire'] = ($rr.Kind -ceq 'redo' -and $rr.Title -ceq 'Écriture à refaire' -and $rr.Primary.Text -ceq 'RÉESSAYER, AUTRE DISQUETTE' -and $rr.Advice -clike '*Les 157 autres pistes sont saines*' -and $rr.Tiles[0].Val -ceq '157 sur 160' -and $rr.Tiles[0].Ink -ceq 'err')
 $r1['a refaire : qualite des pistes lisibles, sans qualificatif'] = ($rr.Tiles[1].Cap -ceq 'Qualité des pistes lisibles' -and $rr.Tiles[1].Val -ceq '91' -and $rr.Tiles[1].Ink -ceq 'muted' -and $rw.Tiles[1].Cap -ceq 'Qualité de lecture' -and $rw.Tiles[1].Val -ceq '91 · excellente')
+# 12.15 rc3 : copie de flux dont les seules pistes en cause sont a la limite de la source : la disquette n est pas accusee
+$script:LastCheck = New-PeCheck 2 158; $script:LastCheck.SrcLim = @('4.1', '7.1'); $script:LastCheck.LimOnly = $true
+$rlm = Get-WrResult (New-PeRun); $script:LastCheck.LimOnly = $false; $rlo = Get-WrResult (New-PeRun)
+$r1['limite de la source seule : disquette non accusee'] = ($rlm.Kind -ceq 'watch' -and $rlm.Advice -ceq "Piste(s) 4.1, 7.1 : le jitter était déjà élevé dans l'image. Une autre disquette n'y changerait probablement rien : essayez celle-ci sur sa machine, ou refaites la capture de l'original, têtes nettoyées. Le détail de chaque piste est dans « Qualité & alignement »." -and $rlm.Primary.Text -ceq 'ÉCRIRE UNE AUTRE DISQUETTE' -and $rlo.Advice -clike 'Que faire ? Prenez une autre disquette*')
+# Meme cas, une de ces pistes critique a la relecture : ecriture a refaire : ni « essayez celle-ci », ni la seule autre disquette
+$script:LastCheck = New-PeCheck 3 158; $script:LastCheck.SrcLim = @('4.1', '7.1'); $script:LastCheck.LimOnly = $true
+$rlc = Get-WrResult (New-PeRun); $script:Lang = 'en'; $rle = Get-WrResult (New-PeRun); $script:Lang = 'fr'
+$r1['limite de la source seule, piste critique : capture a refaire'] = ($rlc.Kind -ceq 'redo' -and $rlc.Title -ceq 'Écriture à refaire' -and $rlc.Advice -ceq ("Piste(s) 4.1, 7.1 : le jitter était déjà élevé dans l'image, et la relecture trouve au moins une de ces pistes critique. Une autre disquette n'y changerait probablement rien : refaites la capture de l'original, têtes nettoyées, puis écrivez cette nouvelle image. Le détail de chaque piste est dans « Qualité & alignement »." + "`n" + 'Les 158 autres pistes sont saines : la disquette peut servir à un essai, pas à une copie de conservation.') -and $rlc.Primary.Text -ceq 'ÉCRIRE UNE AUTRE DISQUETTE' -and $rle.Advice -clike 'Track(s) 4.1, 7.1: the jitter was already high in the image, and at least one of these tracks is critical*')
 $script:LastCheck = New-PeCheck 0 160 $true
 $rg = Get-WrResult (New-PeRun)
 $r1['erreur de gw : a refaire'] = ($rg.Kind -ceq 'redo' -and $rg.Advice -notlike '*autres pistes sont saines*')
@@ -399,7 +407,7 @@ $tabs.SelectedTab = $tabW; Enter-CheckTab; Exit-CheckTab
 $b1['arret : retour a l onglet d avant'] = ($tabs.SelectedTab -eq $tabW)
 $cwc = [string]$all['Complete-WriteCheck'].Extent.Text; $swc = [string]$all['Stop-WriteCheck'].Extent.Text
 $b1['Complete-WriteCheck : -Stay ; Stop-WriteCheck : retour'] = ($cwc.Contains('Exit-CheckTab -Stay') -and -not $swc.Contains('Exit-CheckTab -Stay') -and $swc.Contains('Exit-CheckTab'))
-$b1['bilan pour l ecran de fin'] = ($cwc.Contains('Healthy = $nSn;') -and $cwc.Contains('$nSn = [math]::Max(0, $nOk - $wkO.Count - $dfK.Count)') -and   # 12.15 rc3 : sans copie comparee, $wkO = $weak et $dfK vide
+$b1['bilan pour l ecran de fin'] = ($cwc.Contains('Healthy = $nSn;') -and $cwc.Contains('$nSn = [math]::Max(0, $nOk - $wkO.Count - $dfK.Count - $lim.Count)') -and   # 12.15 rc3 : sans copie comparee, $wkO = $weak et $dfK vide ; $lim, pistes a la limite de la source, vide sans copie de flux
          $cwc.Contains('Map = (Get-CheckTrackMap $rep)') -and ([string]$all['Show-WriteCheckTable'].Extent.Text).Contains('$script:LastCheckScore = @{ Score = $res.Score; Lvl = $res.Lvl; Worst = $res.Worst; Avg = $res.Avg }') -and $cwc.Contains('Worst = $(if ($sc) { [string]$sc.Worst } else { '''' })'))   # 12.12 finale : piste du score
 $b1Bad = @($b1.Keys | Where-Object { -not $b1[$_] })
 Chk 'B1' ($b1Bad.Count -eq 0) "lot B : $(@($b1.Keys) -join ' ; ') ; ecarts : $(if ($b1Bad.Count) { $b1Bad -join ', ' } else { 'aucun' })"

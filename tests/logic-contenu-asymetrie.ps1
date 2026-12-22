@@ -525,6 +525,46 @@ $nmC4one = Get-ContentTrackAsym @(@{ Flux = (New-NmFlux 50000 ([int[]]@(6550)));
 $nm4b = ([double]::IsNaN([double]$nmC4.A) -and (Test-NmNear $nmC4.Cell 1990) -and [double]::IsNaN([double]$nmC4o.A) -and [double]::IsNaN([double]$nmC4one.A) -and (Test-NmNear $nmC4m.A 0.07503 0.0001))
 Chk 'NM4' ($nm4a -and $nm4b) "tour au gain mesure et tour sans (rapports $($nmR4.R3) et $($nmR4.R4)) : mesuree, asymetrie $([math]::Round([double]$nmM4.Asym, 4)), score $($nmM4.Score) (175) ; deux tours sans : AsymNA $($nmM4b.AsymNA), score $($nmM4b.Score) (35) ($nm4a) ; mesure sur l image : A $($nmC4.A), $($nmC4o.A) et $($nmC4one.A) pour les pistes non mesurees (NaN), $([math]::Round([double]$nmC4m.A, 5)) pour la piste mesuree (0,07503) ($nm4b)"
 
+'--- TI : ecart de tous les intervalles sur le vrai ScpStats.Analyze (12.15 rc3)'
+# Flux fictifs, attendus calcules a la main. Suite de quatre intervalles, cellule de 2 000 ns : 4 040 (2 cellules, +40), 5 940
+# (3 cellules, -60), 4 000 (2, 0), 8 020 (4, +20) : ecarts de somme nulle, donc cellule affinee de 2 000 ns exactement.
+# 6 000 intervalles : 5 996 comptes (ni les deux premiers ni les deux derniers, soit une suite entiere en moins), moyenne des
+# carres (1 600 + 3 600 + 0 + 400) / 4 = 1 400, AllRms = racine(1 400) = 37,4166 ; AllP999 = rang 5 990 sur 5 996 = 60
+function New-TiFlux([int]$n, [int[]]$out = @(), [int]$dev = 0) {
+    # $out : numeros de suites dont le 3e intervalle (4 000 ns) devient, en alternance, 4 000 + $dev et 4 000 - $dev
+    $f = New-Object int[] $n; $p = 4040, 5940, 4000, 8020
+    for ($i = 0; $i -lt $n; $i++) { $f[$i] = $p[$i % 4] }
+    $s = 1; foreach ($o in $out) { $f[4 * $o + 2] = 4000 + $s * $dev; $s = -$s }
+    return ,$f
+}
+function Test-TiNear($a, [double]$b, [double]$tol = 0.0001) { return (-not [double]::IsNaN([double]$a) -and [math]::Abs([double]$a - $b) -lt $tol) }
+$tiA = [ScpStats]::Analyze((New-TiFlux 6000), 200000000.0)
+# TI2 : 6 intervalles a +/- 500 ns : (5 996 x 1 400 + 6 x 250 000) / 5 996 = 1 650,1668, racine 40,6223 ; rang 5 990 : le plus
+# petit des six : 500. Avec 4 seulement : rang 5 990 encore a 60, moyenne (8 394 400 + 1 000 000) / 5 996, racine 39,5825
+$tiB = [ScpStats]::Analyze((New-TiFlux 6000 @(100, 300, 500, 700, 900, 1100) 500), 200000000.0)
+$tiC = [ScpStats]::Analyze((New-TiFlux 6000 @(100, 300, 500, 700) 500), 200000000.0)
+Chk 'TI1' ($tiA.AllN -eq 5996 -and (Test-TiNear $tiA.AllRms 37.416574) -and [double]$tiA.AllP999 -eq 60) "ecarts +40, -60, 0, +20 ns : $([math]::Round([double]$tiA.AllRms, 4)) ns (37,4166), 1 sur 1 000 : $($tiA.AllP999) (60), $($tiA.AllN) intervalles (5 996)"
+Chk 'TI2' ((Test-TiNear $tiB.AllRms 40.622245 0.001) -and [double]$tiB.AllP999 -eq 500 -and (Test-TiNear $tiC.AllRms 39.582546 0.001) -and [double]$tiC.AllP999 -eq 60) "6 intervalles a 500 ns : $([math]::Round([double]$tiB.AllRms, 4)) (40,6222) et $($tiB.AllP999) (500) ; 4 : $([math]::Round([double]$tiC.AllRms, 4)) (39,5825) et $($tiC.AllP999) (60)"
+# TI3 : un intervalle hors classe (5 000 ns, 2,5 cellules) a la place d un 4 000 : lui et ses deux voisins (-60 et +20) sortent
+# du compte : 5 993, (8 394 400 - 4 000) / 5 993 ; un marqueur de 5 cellules (10 000) : lui seul sort : 5 995, 8 394 400 / 5 995
+$tiF = New-TiFlux 6000; $tiF[402] = 5000; $tiD = [ScpStats]::Analyze($tiF, 200000000.0)
+$tiF = New-TiFlux 6000; $tiF[402] = 10000; $tiE = [ScpStats]::Analyze($tiF, 200000000.0)
+Chk 'TI3' ($tiD.AllN -eq 5993 -and (Test-TiNear $tiD.AllRms ([math]::Sqrt(8390400 / 5993))) -and $tiE.AllN -eq 5995 -and (Test-TiNear $tiE.AllRms ([math]::Sqrt(8394400 / 5995)))) "intervalle hors classe : $($tiD.AllN) comptes (5 993) ; marqueur de 5 cellules : $($tiE.AllN) (5 995)"
+# TI4 : non mesure : 996 intervalles comptes (1 000 : mesure), moins de la moitie du tour (1 200 intervalles de la suite puis
+# 1 800 de 5 000 ns), nombre de cellules impose (motif de calibration), tour vide
+$tiF = New-Object int[] 3000; [array]::Copy((New-TiFlux 1200), $tiF, 1200); for ($i = 1200; $i -lt 3000; $i++) { $tiF[$i] = 5000 }
+$tiH = [ScpStats]::Analyze($tiF, 200000000.0)
+$tiN = @([ScpStats]::Analyze((New-TiFlux 1000), 200000000.0), $tiH, [ScpStats]::Analyze((New-TiFlux 6000), 200000000.0, 100000), [ScpStats]::Analyze((New-Object int[] 0), 200000000.0))
+$tiO = [ScpStats]::Analyze((New-TiFlux 1004), 200000000.0)
+Chk 'TI4' (@($tiN | Where-Object { -not [double]::IsNaN([double]$_.AllRms) -or -not [double]::IsNaN([double]$_.AllP999) }).Count -eq 0 -and $tiN[0].AllN -eq 996 -and $tiH.AllN -ge 1000 -and $tiO.AllN -eq 1000 -and (Test-TiNear $tiO.AllRms 37.416574)) "non mesure : $($tiN[0].AllN) intervalles comptes, $($tiH.AllN) sur 3 000, nombre de cellules impose, tour vide ; mesure a $($tiO.AllN)"
+# TI5 : piste : moyenne des tours (37,4166 et 40,6222 : 39,0194 ; 60 et 500 : 280), tour non mesure hors de la moyenne ; aucun
+# jugement ne lit la mesure : memes score, etat, asymetrie et jitter quand elle vaut 9 999 ou manque
+$tiM = Get-TrackMetrics @($tiA, $tiB); $tiM1 = Get-TrackMetrics @($tiA, $tiN[0]); $tiM0 = Get-TrackMetrics @()
+$tiV = @('Score', 'Level', 'Asym', 'AsymNA', 'J', 'Ooc', 'Dr', 'Stab', 'Cell', 'R3', 'R4', 'Gs', 'Bad', 'NoSignal')
+$tiX = (@($tiV | ForEach-Object { [string]$tiM[$_] }) -join '|')
+$tiW = @(foreach ($v in 9999.0, [double]::NaN) { foreach ($r in $tiA, $tiB) { $r.AllRms = $v; $r.AllP999 = $v }; $m = Get-TrackMetrics @($tiA, $tiB); (@($tiV | ForEach-Object { [string]$m[$_] }) -join '|') })
+Chk 'TI5' ((Test-TiNear $tiM.AllRms 39.019410 0.001) -and [double]$tiM.AllP999 -eq 280 -and (Test-TiNear $tiM1.AllRms 37.416574) -and $tiM0.Bad -and [double]::IsNaN([double]$tiM0.AllRms) -and $tiW.Count -eq 2 -and $tiW[0] -ceq $tiX -and $tiW[1] -ceq $tiX) "moyenne des tours $([math]::Round([double]$tiM.AllRms, 4)) (39,0194) et $($tiM.AllP999) (280) ; piste absente : $($tiM0.AllRms) ; jugement inchange a 9 999 ou sans mesure : $($tiX)"
+
 '--- NS : piste sans signal sur le vrai ScpStats.Analyze (12.14 rc2)'
 # Flux fictifs, vrai ScpStats.Analyze, vraie ScpStats.Instability (premier tour : blocs de 32 intervalles absents d au
 # moins deux autres tours, poses sur le premier tour comme le fait AnalyzeFile, 030). Attendus calcules a la main.

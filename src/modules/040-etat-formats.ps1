@@ -261,6 +261,7 @@ $script:TrackLenPairTol = 0.1
 #    le quart de la borne absolue ; un lecteur dont la courbe long track demande deja plus de la moitie de cette borne n a
 #    pas ete essaye pour lui-meme et garde la valeur de la rc1 (decision a confirmer par l essai du bloc Q).
 #  - Kx a 0 : part ramenee a 1, valeur de la rc1 du lecteur qui ecrit pour lui-meme ; Kx a 1 sans borne : loi de la rc1.
+#  - 12.15 rc3 (P3) : W, V1 et les bornes ci-dessus sont pris avant tout arrondi au ns ; un seul arrondi, a la fin
 # Limites de l essai : une piste, une disquette, un couple de lecteurs ; pistes longues d autres cylindres : meme gain
 # (hypothese). Reglage trackLenFix decoche : rien de cela (Get-TrackLenWrite)
 $script:TrackLenMaxExcess = 0.112
@@ -393,6 +394,11 @@ $script:WriteZoneAccept = 0.5
 # pour la tendance du score (Set-AsymHeadTrend, 190) : sous lui, une piste est jugee sur la tendance des pistes presque
 # vides de sa tete, sur leur ecart tel que lu, et les pistes de donnees sur la leur
 $script:WriteZoneGainRelMin = 0.5
+# 12.15 rc3 (P5) : ne plus baisser la precompensation d une zone relue « trop forte » (ecart positif) quand le facteur de la
+# disquette de sa tete est mesure et au plus 1 : zone citee au journal, ni corrigee ni reecrite (Test-WriteZoneNoLower,
+# Find-WriteZones, 170). Zones a ecart negatif (hausses), tete entiere, facteur au-dela de 1 ou non mesure : inchanges.
+# INACTIVE ($false) : un essai avec le lecteur cible doit la confirmer avant de la mettre a $true
+$script:WriteZoneNoLower = $false
 # 12.11 (version finale) : conseil d une correction par zones. Zones d une tete, de meme sens, qui couvrent au moins
 # WriteZoneHeadPct % de ses cylindres ecrits (perimetre du controle) : l ecart a l attendu porte sur presque toute la tete,
 # ce que donne un facteur de la disquette errone (il multiplie toute la courbe de la tete), et non la forme de la courbe
@@ -585,7 +591,19 @@ $script:FluxSpliceOn = $true
 # FluxSpliceGuardCells cellules pres, sinon valeur 0 (fin a l index) sur la piste
 $script:FluxSpliceGuardCells = 64
 # 12.15 rc2 (B4) : bouts bruts de chaque tour regularise (raccord d ecriture de la capture gardee), en ns
+# 12.15 rc3 : une piste au raccord d ecriture du duplicateur (Restore.Read.JoinKeys) est regularisee : ce raccord, a moins de
+# ScpIdxZoneNs de l index, reste dans ces bouts bruts. Si FluxRegularKeepNs devenait inferieur a ScpIdxZoneNs, ces pistes
+# seraient de nouveau recopiees telles quelles (Invoke-FluxWritePrep, 140)
 $script:FluxRegularKeepNs = 1000000
+# 12.15 rc3 : piste recopiee telle quelle si le tour 0 ou le tour 1 a, hors de ces bouts, plus de FluxAmbigMax intervalles
+# dans une classe mais a plus de FluxAmbigCells cellule de sa valeur (ScpStats.Ambiguous, 030 ; New-FluxWriteImage, 192).
+# Une piste ordinaire n en a presque pas ; une piste protegee, aux zones de vitesse decalee, en a beaucoup plus
+$script:FluxAmbigCells = 0.30
+$script:FluxAmbigMax = 4
+# 12.15 rc3 : copie de flux : piste dont la source est deja au-dela du jitter « bon » (JitterStdOk) : relue sans autre
+# defaut et a moins de SrcJitterNearNs (ns) de sa source, elle n est pas reecrite ; sinon elle l est une fois
+# (Get-SrcLimitNoRewrite, 170). Choix de prudence, a confirmer par les essais
+$script:SrcJitterNearNs = 15
 # 12.15 rc2 (A1) : fichier ecrit de la derniere ecriture d une copie de flux (Invoke-FluxWritePrep, 140) et fin d ecriture
 # de chaque piste dite par gw (Read-GwOutput, 110 : « Write all » ou « Terminate at index ») ; $null hors de ces ecritures
 $script:FluxWrite = $null

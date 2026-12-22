@@ -53,7 +53,7 @@ $d190 = Get-ExFnDefs (Join-Path $mods '190-fn-qualite-alignement.ps1')
 $d195 = Get-ExFnDefs (Join-Path $mods '195-fn-qualite-affichage.ps1')
 $d230 = Get-ExFnDefs (Join-Path $mods '230-fn-calib-courbe.ps1')
 $d010 = Get-ExFnDefs (Join-Path $mods '010-i18n.ps1')
-foreach ($p in @(@($d190, '190', @('New-AlignRow', 'New-AlignLastInfo', 'Get-AlignRefLabel', 'ConvertTo-AlignRefLabel', 'Get-AlLevel', 'Get-AlignTableExport', 'Format-CsvField', 'ConvertTo-AlignTableText', 'Get-AlignTableSep', 'Export-AlignTable', 'Get-AsymSign', 'Format-AsymCell', 'Get-AsymSummary', 'Get-AsymSummaryText', 'Test-AsymNA')),
+foreach ($p in @(@($d190, '190', @('New-AlignRow', 'Get-AllDevCells', 'New-AlignLastInfo', 'Get-AlignRefLabel', 'ConvertTo-AlignRefLabel', 'Get-AlLevel', 'Get-AlignTableExport', 'Format-CsvField', 'ConvertTo-AlignTableText', 'Get-AlignTableSep', 'Export-AlignTable', 'Get-AsymSign', 'Format-AsymCell', 'Get-AsymSummary', 'Get-AsymSummaryText', 'Test-AsymNA')),
                  @($d195, '195', @('Get-QualStaleText')), @($d230, '230', @('Get-Median')), @($d010, '010', @('Format-UiNum')))) {
     foreach ($n in $p[2]) {
         if (-not $p[0].ContainsKey($n)) { throw "fonction $n introuvable dans $($p[1]) (correctif pas encore applique ?)" }
@@ -86,7 +86,7 @@ $script:AlColors = @{ 0 = [System.Drawing.Color]::FromArgb(86, 196, 108); 1 = [S
 $script:AlFg = @{ 0 = [System.Drawing.Color]::Black; 1 = [System.Drawing.Color]::Black; 2 = [System.Drawing.Color]::Black; 3 = [System.Drawing.Color]::White }
 $lvAl = New-Object System.Windows.Forms.ListView
 $lvAl.View = 'Details'
-foreach ($c in @('Piste', 'État', 'Erreurs', 'Trous', 'Stab', 'Jitter ns', 'Score', 'vs réf', 'Asym.', 'Cell ns')) { [void]$lvAl.Columns.Add($c, 60) }
+foreach ($c in @('Piste', 'État', 'Erreurs', 'Trous', 'Stab', 'Jitter ns', 'Score', 'vs réf', 'Asym.', 'Cell ns', 'Tous ns', '1/1000 ns')) { [void]$lvAl.Columns.Add($c, 60) }
 
 function New-M([double]$ooc, [double]$dr, [double]$stab, [double]$j, [double]$r3, [double]$r4, [double]$cell, [int]$level, [switch]$Weak, [switch]$Bad, [switch]$Missing, [switch]$Unjudged) {
     $m = @{ Bad = [bool]$Bad; Missing = [bool]$Missing; J = $j; R3 = $r3; R4 = $r4; Ooc = $ooc; Dr = $dr; Cell = $cell; Stab = $stab; Asym = 0.0; Score = 9999; Level = $level; Weak = [bool]$Weak; Unjudged = [bool]$Unjudged }
@@ -125,7 +125,7 @@ Fill-Table; Set-MeasureView
 $x = Get-AlignTableExport
 $labels = @($x.Head | ForEach-Object { [string]$_[0] })
 $vals = @{}; foreach ($h in $x.Head) { $vals[[string]$h[0]] = [string]$h[1] }
-Chk 'A1' (@($x.Rows).Count -eq 4 -and @($x.Cols).Count -eq 12 -and @($x.Rows | Where-Object { @($_).Count -ne 12 }).Count -eq 0) "$(@($x.Rows).Count) ligne(s) de $(@($x.Cols).Count) colonnes"
+Chk 'A1' (@($x.Rows).Count -eq 4 -and @($x.Cols).Count -eq 14 -and @($x.Rows | Where-Object { @($_).Count -ne 14 }).Count -eq 0) "$(@($x.Rows).Count) ligne(s) de $(@($x.Cols).Count) colonnes"
 Chk 'A2' (($labels -join '|') -eq 'Application|Export|Résultat|Heure du résultat|Lecteur|Têtes|Tours|État du support|Score|Référence|Asymétrie|Pistes') "en-tete : $($labels -join ' | ')"
 Chk 'A3' ($vals['Application'] -eq "Greaseweazle Studio $($script:VersionLabel)" -and $vals['Résultat'] -eq 'Mesure de la disquette' -and $vals['Heure du résultat'] -eq '01/11/2026 17:49:00' -and $vals['Lecteur'] -eq 'Sony MPF920; A' -and $vals['Têtes'] -eq '0+1' -and $vals['Tours'] -eq '3' -and $vals['Pistes'] -eq '4' -and $vals['Référence'] -eq 'lecteur A, tête 0, 01/11 17:49') "valeurs : $($vals['Application']) ; $($vals['Résultat']) ; $($vals['Heure du résultat']) ; $($vals['Lecteur']) ; $($vals['Têtes']) ; $($vals['Tours']) ; $($vals['Pistes'])"
 Chk 'A4' ($vals['Export'] -match '^\d\d/\d\d/\d{4} \d\d:\d\d:\d\d$') "date d export : $($vals['Export'])"
@@ -140,11 +140,11 @@ $txt = ConvertTo-AlignTableText $x $sep
 $L = Get-Lines $txt
 Chk 'B1' ($sep -eq ';' -and $L.Count -eq 18 -and $L[17] -eq '' -and -not ($txt -replace "`r`n", '').Contains("`n")) "separateur « $sep », $($L.Count - 1) lignes, CRLF seules"
 Chk 'B2' ($L[4] -eq 'Lecteur;"Sony MPF920; A"') "champ avec « ; » entre guillemets : $($L[4])"
-Chk 'B3' ($L[12] -eq 'Piste;État;Erreurs/tour;Trous/tour;Stabilité;Jitter ns;Score;vs réf;Asym.;Écart 3T;Écart 4T;Cellule ns') "colonnes : $($L[12])"
-Chk 'B4' ($L[13] -eq '0.0;SAIN;0,0;0,0;1;23;74;-;0,025;+0,012;-0,013;2000') "piste saine : $($L[13])"
-Chk 'B5' ($L[14] -eq '1.1;À SURVEILLER (zone instable);2,5;0,5;3;1180;1521;+5 %;0,150;-0,060;+0,090;1990') "piste a surveiller, score sans separateur de milliers : $($L[14])"
-Chk 'B6' ($L[15] -eq '3.1;ABSENTE (réécrite x2);-;-;-;-;-;-;-;-;-;-') "piste absente : $($L[15])"
-Chk 'B7' ($L[16] -eq '40.0;NON JUGÉE;0,0;0,0;0;30;30;-;0,000;0,000;0,000;2000') "piste non jugee, ecarts nuls : $($L[16])"
+Chk 'B3' ($L[12] -eq 'Piste;État;Erreurs/tour;Trous/tour;Stabilité;Jitter ns;Score;vs réf;Asym.;Écart 3T;Écart 4T;Cellule ns;Écart tous intervalles ns;Écart 1/1000 ns') "colonnes : $($L[12])"
+Chk 'B4' ($L[13] -eq '0.0;SAIN;0,0;0,0;1;23;74;-;0,025;+0,012;-0,013;2000;;') "piste saine : $($L[13])"
+Chk 'B5' ($L[14] -eq '1.1;À SURVEILLER (zone instable);2,5;0,5;3;1180;1521;+5 %;0,150;-0,060;+0,090;1990;;') "piste a surveiller, score sans separateur de milliers : $($L[14])"
+Chk 'B6' ($L[15] -eq '3.1;ABSENTE (réécrite x2);-;-;-;-;-;-;-;-;-;-;;') "piste absente : $($L[15])"
+Chk 'B7' ($L[16] -eq '40.0;NON JUGÉE;0,0;0,0;0;30;30;-;0,000;0,000;0,000;2000;;') "piste non jugee, ecarts nuls : $($L[16])"
 $shown = [string]$lvAl.Items[1].SubItems[6].Text
 Chk 'B8' ($shown -ne '1521' -and $shown -match '^1.521$') "score affiche a l ecran avec separateur de milliers (« $shown »), exporte « 1521 »"
 
@@ -155,14 +155,14 @@ $sepE = Get-AlignTableSep 'C:\x\gw-qualite.csv'
 $xe = Get-AlignTableExport
 $LE = Get-Lines (ConvertTo-AlignTableText $xe $sepE)
 Set-TestCulture 'fr-FR'
-Chk 'C1' ($sepE -eq ',' -and $LE[13] -eq '0.0,SAIN,0.0,0.0,1,23,74,-,0.025,+0.012,-0.013,2000') "separateur « $sepE » : $($LE[13])"
+Chk 'C1' ($sepE -eq ',' -and $LE[13] -eq '0.0,SAIN,0.0,0.0,1,23,74,-,0.025,+0.012,-0.013,2000,,') "separateur « $sepE » : $($LE[13])"
 Chk 'C2' ($LE[8] -eq 'Score,"Qualité de lecture : score 100 - BON, stable"') "texte du score avec virgule entre guillemets : $($LE[8])"
 
 # ---------------------------------------------------------------- D : texte tabule
 "--- D : texte tabule (.txt)"
 $sepT = Get-AlignTableSep 'C:\x\gw-qualite.txt'
 $LT = Get-Lines (ConvertTo-AlignTableText $x $sepT)
-Chk 'D1' ($sepT -eq "`t" -and $LT[4] -eq "Lecteur`tSony MPF920; A" -and $LT[13] -eq "0.0`tSAIN`t0,0`t0,0`t1`t23`t74`t-`t0,025`t+0,012`t-0,013`t2000") "tabulations, « ; » non protege : $($LT[4])"
+Chk 'D1' ($sepT -eq "`t" -and $LT[4] -eq "Lecteur`tSony MPF920; A" -and $LT[13] -eq "0.0`tSAIN`t0,0`t0,0`t1`t23`t74`t-`t0,025`t+0,012`t-0,013`t2000`t`t") "tabulations, « ; » non protege : $($LT[4])"
 
 # ---------------------------------------------------------------- E : etats du resultat
 "--- E : resultat perime, controle apres ecriture"
@@ -187,7 +187,7 @@ $bytes = [System.IO.File]::ReadAllBytes($out)
 $body = [System.Text.Encoding]::UTF8.GetString($bytes, 3, $bytes.Length - 3)
 $new = @($script:RLog | Select-Object -Skip $n0)
 Chk 'F1' ($n -eq 4 -and $bytes.Length -gt 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) "4 pistes, BOM UTF-8 ($($bytes.Length) octets)"
-Chk 'F2' ($body -eq (ConvertTo-AlignTableText (Get-AlignTableExport) ';') -or ($body -split "`r`n")[13] -eq '0.0;SAIN;0,0;0,0;1;23;74;-;0,025;+0,012;-0,013;2000') "contenu du fichier = texte « ; »"
+Chk 'F2' ($body -eq (ConvertTo-AlignTableText (Get-AlignTableExport) ';') -or ($body -split "`r`n")[13] -eq '0.0;SAIN;0,0;0,0;1;23;74;-;0,025;+0,012;-0,013;2000;;') "contenu du fichier = texte « ; »"
 Chk 'F3' ($new.Count -eq 1 -and $new[0] -eq "Qualité : tableau de 4 piste(s) exporté dans $out.") "journal : $($new -join ' / ')"
 Remove-Item -LiteralPath $out -Force
 $lvAl.Items.Clear()
@@ -202,7 +202,7 @@ $it = New-Object System.Windows.Forms.ListViewItem('5.0')
 foreach ($s in @('SAIN', '0,0', '0,0', '1', '23', '1 521', '-', '0,025', '2000')) { [void]$it.SubItems.Add($s) }
 [void]$lvAl.Items.Add($it)
 $xg = Get-AlignTableExport
-Chk 'G1' ((@($xg.Rows[0]) -join ';') -eq '5.0;SAIN;0,0;0,0;1;23;1 521;-;0,025;-;-;2000') "repli : $(@($xg.Rows[0]) -join ';')"
+Chk 'G1' ((@($xg.Rows[0]) -join ';') -eq '5.0;SAIN;0,0;0,0;1;23;1 521;-;0,025;-;-;2000;;') "repli : $(@($xg.Rows[0]) -join ';')"
 $vg = @{}; foreach ($h in $xg.Head) { $vg[[string]$h[0]] = [string]$h[1] }
 Chk 'G2' ($vg['Asymétrie'] -eq '-') "12.11 : aucune piste lisible avec ses metriques : ligne « Asymétrie » : $($vg['Asymétrie'])"
 
@@ -286,7 +286,7 @@ $lvAl.Items.Clear()
 $xj = Get-AlignTableExport
 $LJ = Get-Lines (ConvertTo-AlignTableText $xj ';')
 $cj = $lvAl.Items[1].SubItems
-$j1 = ($LJ[14] -eq '0.1;SAIN;1,0;0,0;2;40;47;-;-;-;-;2000' -and $LJ[13] -eq '0.0;SAIN;0,0;0,0;1;23;74;-;0,025;+0,012;-0,013;2000' -and $LJ[15] -eq '1.0;SAIN;0,0;0,0;0;30;132;-;0,051;+0,020;+0,031;2000' -and $LJ[16] -eq '1.1;ILLISIBLE;-;-;-;-;-;-;-;-;-;-' -and
+$j1 = ($LJ[14] -eq '0.1;SAIN;1,0;0,0;2;40;47;-;-;-;-;2000;;' -and $LJ[13] -eq '0.0;SAIN;0,0;0,0;1;23;74;-;0,025;+0,012;-0,013;2000;;' -and $LJ[15] -eq '1.0;SAIN;0,0;0,0;0;30;132;-;0,051;+0,020;+0,031;2000;;' -and $LJ[16] -eq '1.1;ILLISIBLE;-;-;-;-;-;-;-;-;-;-;;' -and
        [string]$cj[8].Text -eq '-' -and $cj[8].BackColor.ToArgb() -eq $cj[9].BackColor.ToArgb() -and $cj[8].ForeColor.ToArgb() -eq $cj[9].ForeColor.ToArgb() -and [string]$cj[6].Text -eq '47' -and
        $lvAl.Items[2].SubItems[8].BackColor.ToArgb() -eq $script:AlColors[2].ToArgb() -and [string]$lvAl.Items[2].SubItems[8].Text -eq '+0,051')
 Chk 'J1' $j1 "piste a asymetrie non mesuree : $($LJ[14]) ; a l ecran : case « $($cj[8].Text) » sans couleur de niveau, score « $($cj[6].Text) » ; piste mesuree : $($LJ[15])"
@@ -297,7 +297,7 @@ $lvAl.Items.Clear()
 [void]$lvAl.Items.Add((New-AlignRow '0.1' $mjN '' '-' -1)); [void]$lvAl.Items.Add((New-AlignRow '2.0' (New-MNa 0 0 30 2000) '' '-' -1))
 $xj2 = Get-AlignTableExport
 $vj2 = @{}; foreach ($h in $xj2.Head) { $vj2[[string]$h[0]] = [string]$h[1] }
-$j2 = ($vj['Asymétrie'] -eq 'médiane 0,038, sans signe commun ; 51 point(s) du score moyen' -and $vj['Pistes'] -eq '4' -and (@($xj2.Rows[0]) -join ';') -eq '0.1;SAIN;1,0;0,0;2;40;47;-;-;-;-;2000' -and (@($xj2.Rows[1]) -join ';') -eq '2.0;SAIN;0,0;0,0;0;30;30;-;-;-;-;2000' -and
+$j2 = ($vj['Asymétrie'] -eq 'médiane 0,038, sans signe commun ; 51 point(s) du score moyen' -and $vj['Pistes'] -eq '4' -and (@($xj2.Rows[0]) -join ';') -eq '0.1;SAIN;1,0;0,0;2;40;47;-;-;-;-;2000;;' -and (@($xj2.Rows[1]) -join ';') -eq '2.0;SAIN;0,0;0,0;0;30;30;-;-;-;-;2000;;' -and
        $vj2['Asymétrie'] -eq '-' -and $vj2['Pistes'] -eq '2')
 Chk 'J2' $j2 "ligne « Asymétrie » sur les pistes mesurees : $($vj['Asymétrie']) ; asymetrie NaN sans la cle : $(@($xj2.Rows[0]) -join ';') ; tableau sans piste mesuree : « $($vj2['Asymétrie']) »"
 $lvAl.Items.Clear()
@@ -317,7 +317,7 @@ $xj3 = Get-AlignTableExport
 $LJ3 = Get-Lines (ConvertTo-AlignTableText $xj3 ';')
 $vj3 = @{}; foreach ($h in $xj3.Head) { $vj3[[string]$h[0]] = [string]$h[1] }
 $cj3 = $lvAl.Items[1].SubItems
-$j3 = ($LJ3[13] -eq '0.0;SAIN;0,0;0,0;1;23;74;-;0,025;+0,012;-0,013;2000' -and $LJ3[14] -eq '79.0;SANS SIGNAL;12000,0;0,0;3;401;-;-;-;-;-;2000' -and $LJ3[15] -eq '79.1;SANS SIGNAL;12000,0;0,0;3;401;-;-;-;-;-;2000' -and
+$j3 = ($LJ3[13] -eq '0.0;SAIN;0,0;0,0;1;23;74;-;0,025;+0,012;-0,013;2000;;' -and $LJ3[14] -eq '79.0;SANS SIGNAL;12000,0;0,0;3;401;-;-;-;-;-;2000;;' -and $LJ3[15] -eq '79.1;SANS SIGNAL;12000,0;0,0;3;401;-;-;-;-;-;2000;;' -and
        $mjS.Score -eq 60664 -and $vj3['Asymétrie'] -eq 'médiane 0,025, sans signe commun ; 50 point(s) du score moyen' -and $vj3['Pistes'] -eq '3' -and
        [string]$cj3[1].Text -eq 'SANS SIGNAL' -and [string]$cj3[6].Text -eq '-' -and [string]$cj3[8].Text -eq '-' -and $cj3[6].BackColor.ToArgb() -eq $cj3[9].BackColor.ToArgb() -and $cj3[8].BackColor.ToArgb() -eq $cj3[9].BackColor.ToArgb() -and
        $cj3[1].BackColor.ToArgb() -eq $script:AlColors[1].ToArgb())
@@ -336,6 +336,57 @@ $tK = Get-Lines (ConvertTo-AlignTableText $xk ';')
 $script:QualView.Res.Remove('GainText')
 $lk0 = @((Get-AlignTableExport).Head | ForEach-Object { [string]$_[0] })
 Chk 'K1' (($lk -join '|') -eq 'Application|Export|Résultat|Heure du résultat|Lecteur|Têtes|Tours|État du support|Score|Référence|Gain de lecture|Asymétrie|Pistes' -and $vk['Gain de lecture'] -ceq "tête 0 : 1,40 (d'après la mesure sur l'image) ; tête 1 : 1,70 (valeur par défaut)" -and $tK[10] -ceq "Gain de lecture;`"tête 0 : 1,40 (d'après la mesure sur l'image) ; tête 1 : 1,70 (valeur par défaut)`"" -and ($lk0 -join '|') -eq 'Application|Export|Résultat|Heure du résultat|Lecteur|Têtes|Tours|État du support|Score|Référence|Asymétrie|Pistes') "en-tete : $($lk -join ' | ') ; ligne « $($tK[10]) » ; sans gain : $($lk0.Count) lignes"
+$lvAl.Items.Clear()
+
+# L1 a L4 (12.15 rc3) : ecart de tous les intervalles (AllRms et AllP999 des metriques, Get-AllDevCells) : deux dernieres
+# colonnes du tableau (entiers, sans couleur) et de l export (une decimale puis entier, sans separateur de milliers) ; vides
+# pour une piste protegee (-Prot, illisible ou non), sans signal, illisible, a zones de vitesse decalee (AllSkip) ou sans
+# mesure (NaN). Memes lignes sans ces metriques : tout le reste identique (texte, couleurs, icones)
+"--- L : ecart de tous les intervalles (12.15 rc3)"
+function New-MAll([double]$rms, [double]$p) { $m = New-M 0 0 1 23.4 1.512 1.987 2000 0; $m.AllRms = $rms; $m.AllP999 = $p; return $m }
+function Add-RowsL([bool]$with) {
+    $lvAl.Items.Clear()
+    $nan = [double]::NaN; $a = @((New-MAll 71.24 243.6), (New-MAll 1180.62 2345.4), (New-MAll 71.24 243.6), (New-MAll 71.24 243.6), (New-MAll 71.24 243.6), (New-MAll $nan $nan))
+    if (-not $with) { foreach ($m in $a) { $m.Remove('AllRms'); $m.Remove('AllP999') } }
+    $a[4].AllSkip = $true
+    $b = New-M 0 0 0 0 0 0 0 2 -Bad
+    [void]$lvAl.Items.Add((New-AlignRow '0.0' $a[0] '' '-' -1)); [void]$lvAl.Items.Add((New-AlignRow '0.1' $a[1] '' '-' -1))
+    [void]$lvAl.Items.Add((New-AlignRow '1.0' $a[2] '' '-' -1 -Prot)); [void]$lvAl.Items.Add((New-AlignRow '1.1' $a[3] '' '-' -1 -NoSig))
+    [void]$lvAl.Items.Add((New-AlignRow '2.0' $a[4] '' '-' -1)); [void]$lvAl.Items.Add((New-AlignRow '2.1' $a[5] '' '-' -1))
+    [void]$lvAl.Items.Add((New-AlignRow '3.0' $b '' '-' -1)); [void]$lvAl.Items.Add((New-AlignRow '3.1' $b '' '-' -1 -Prot))
+}
+function Get-RowsL { return (@(@($lvAl.Items) | ForEach-Object { $i = $_; ((0..9 | ForEach-Object { "$($i.SubItems[$_].Text)/$($i.SubItems[$_].BackColor.ToArgb())/$($i.SubItems[$_].ForeColor.ToArgb())" }) -join '|') + "|$($i.Tag.State)|$($i.Tag.Score)" }) -join "`n") }
+Set-MeasureView
+Add-RowsL $false; $l0 = Get-RowsL; $xl0 = Get-AlignTableExport
+$e0 = @(@($lvAl.Items) | Where-Object { $_.SubItems.Count -ne 12 -or [string]$_.SubItems[10].Text -cne '' -or [string]$_.SubItems[11].Text -cne '' }).Count
+Add-RowsL $true; $l1 = Get-RowsL; $xl1 = Get-AlignTableExport
+$scr = (@(@($lvAl.Items) | ForEach-Object { "$($_.SubItems[10].Text)/$($_.SubItems[11].Text)" }) -join ' ')
+$colL = @(@($lvAl.Items) | Where-Object { $_.SubItems.Count -ne 12 -or $_.SubItems[10].BackColor.ToArgb() -ne $_.SubItems[9].BackColor.ToArgb() -or $_.SubItems[11].BackColor.ToArgb() -ne $_.SubItems[9].BackColor.ToArgb() }).Count
+$nsL = New-MAll 71.24 243.6; $nsL.NoSignal = $true; $nsT = ((New-AlignRow '4.0' $nsL '' '-' -1).SubItems[10].Text + '/' + (@(Get-AllDevCells $nsL $false) -join '/'))   # sans signal au controle d une ecriture : ligne sans -NoSig
+Chk 'L1' ($nsT -ceq '//' -and $scr -ceq '71/244 1181/2345 / / / / / /' -and $colL -eq 0 -and $e0 -eq 0) "ecran, fr-FR : « $scr » (piste, piste a forte dispersion, protegee, sans signal, zones decalees, non mesuree, illisible, protegee illisible) ; cases colorees : $colL ; metriques sans la mesure : $e0 case(s) remplie(s)"
+$p0 = (@($xl0.Rows | ForEach-Object { @($_)[0..11] -join ';' }) -join "`n"); $p1 = (@($xl1.Rows | ForEach-Object { @($_)[0..11] -join ';' }) -join "`n")
+$hd0 = (@($xl0.Head | Where-Object { $_[0] -ne 'Export' } | ForEach-Object { $_ -join '=' }) -join "`n"); $hd1 = (@($xl1.Head | Where-Object { $_[0] -ne 'Export' } | ForEach-Object { $_ -join '=' }) -join "`n")
+Chk 'L2' ($l0 -ceq $l1 -and $p0 -ceq $p1 -and $hd0 -ceq $hd1 -and @($xl1.Cols).Count -eq 14 -and (@($xl1.Cols)[0..11] -join ';') -ceq 'Piste;État;Erreurs/tour;Trous/tour;Stabilité;Jitter ns;Score;vs réf;Asym.;Écart 3T;Écart 4T;Cellule ns') "dix premieres cases (texte, couleurs, icones), douze premiers champs de l export et en-tete : les memes avec et sans la mesure"
+# L3 : fichier ecrit puis relu, en fr-FR (« ; », virgule) et en en-US (« , », point) ; meme texte tabule
+$okL = @()
+foreach ($cu in @(@('fr-FR', ';', '71,2 244', '1180,6 2345'), @('en-US', ',', '71.2 244', '1180.6 2345'))) {
+    Set-TestCulture $cu[0]
+    if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Force }
+    $nl = Export-AlignTable $out
+    $fl = @([System.IO.File]::ReadAllLines($out, [System.Text.Encoding]::UTF8))
+    $i = [array]::IndexOf(@($fl | ForEach-Object { $_.StartsWith('Piste' + $cu[1]) }), $true)
+    $rd = @($fl[$i..($fl.Count - 1)] | ConvertFrom-Csv -Delimiter $cu[1])
+    $got = @($rd | ForEach-Object { "$($_.'Écart tous intervalles ns') $($_.'Écart 1/1000 ns')" })
+    $okL += [bool]($nl -eq 8 -and $rd.Count -eq 8 -and $got[0] -ceq $cu[2] -and $got[1] -ceq $cu[3] -and @($got[2..7] | Where-Object { $_ -cne ' ' }).Count -eq 0 -and [string]$rd[0].'Cellule ns' -ceq '2000')
+    Remove-Item -LiteralPath $out -Force
+}
+Set-TestCulture 'fr-FR'
+$lt = Get-Lines (ConvertTo-AlignTableText $xl1 "`t")
+Chk 'L3' ($okL.Count -eq 2 -and $okL -notcontains $false -and $lt[13].EndsWith("`t2000`t71,2`t244") -and $lt[15].EndsWith("`t2000`t`t")) "fichier relu : fr-FR $($okL[0]), en-US $($okL[1]) ; texte tabule : « $($lt[13]) »"
+# L4 : colonnes de 530 (les deux dernieres de la liste) ; en-tetes traduits (I18n de 010 a 019)
+$iL = $s530.IndexOf("@((T 'Cell ns'),56),@((T 'Tous ns'),56),@((T '1/1000 ns'),56))) {", [System.StringComparison]::Ordinal)
+$noL = @('Tous ns', '1/1000 ns', 'Écart tous intervalles ns', 'Écart 1/1000 ns' | Where-Object { -not $keys.Contains($_) })
+Chk 'L4' ($iL -ge 0 -and $noL.Count -eq 0) "colonnes en fin de liste dans 530 : $($iL -ge 0) ; en-tetes sans traduction : $($noL.Count)"
 $lvAl.Items.Clear()
 
 $lvAl.Dispose(); $bold.Dispose()

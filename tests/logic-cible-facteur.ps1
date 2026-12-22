@@ -315,6 +315,8 @@ function New-FkIpf([string]$path, $over) {
     [System.IO.File]::WriteAllBytes($path, $ms.ToArray()); $ms.Dispose()
 }
 $imMix = Join-Path $fkImg 'jeu-longueurs.ipf'; New-FkIpf $imMix @{ '0.0' = 106344; '0.1' = 106344; '10.1' = 103844 }
+# 12.15 rc3 (X10b) : pistes de part au-dela de 1 : 0.0, 1,3 ; 2.0 et 10.1, 2,2 ; 0.1, part 1
+$imExt = Join-Path $fkImg 'jeu-tres-longues.ipf'; New-FkIpf $imExt @{ '0.0' = 107844; '0.1' = 106344; '2.0' = 112344; '10.1' = 112344 }
 function New-FkCurve([string]$drive, [int[]]$v, [string]$date) {
     $cy = [int[]]@(for ($c = 0; $c -lt $v.Count; $c += 4) { $c })
     return @{ Values = $v; Cyls = $cy; Kinds = [string[]]@($cy | ForEach-Object { 'interp' }); Res = [double[]]@($cy | ForEach-Object { 0.5 }); Ys = [double[]]@($cy | ForEach-Object { [double]$v[$_] })
@@ -428,12 +430,12 @@ function Add-FkLongCurves {
     foreach ($k in @($l.Keys)) { $cv = New-FkCurve ([string]$l[$k][0]) (Get-FkLin ([int]$l[$k][1]) ([int]$l[$k][2])) ([string]$l[$k][3]); $cv['Bits'] = 106344; $script:DriveCurves[$k] = $cv }
     Sync-PrecompCurves
 }
-function Invoke-FkLenScenario([bool]$tgt, [bool]$fix, [bool]$swap) {
+function Invoke-FkLenScenario([bool]$tgt, [bool]$fix, [bool]$swap, [string]$im = $imMix) {
     # 12.14 (X10) : ecriture lente de l IPF aux pistes de deux longueurs, facteur de marque 1,25, sans mesure (vraie
     # Start-WriteTabWrite, comme Invoke-FkScenario) ; $fix : reglage trackLenFix ; $swap : hswap dans le champ Pistes.
     # Profils ecrits par face (W), controle (Rep) et memoire de l ecriture en attente (Mem)
     Reset-FkState
-    $txtWFile.Text = $imMix; $cmbWFmt.SelectedIndex = 0
+    $txtWFile.Text = $im; $cmbWFmt.SelectedIndex = 0
     Set-FkCurves $true $true
     Add-FkLongCurves
     if ($tgt) { $script:TargetDrives['A'] = '0' }
@@ -518,6 +520,9 @@ foreach ($pr in $fkRoots) {
         $rr['L0'] = Invoke-FkLenScenario $true $false $false; $rr['L1'] = Invoke-FkLenScenario $true $true $false
         $rr['L2'] = Invoke-FkLenScenario $true $false $true; $rr['L3'] = Invoke-FkLenScenario $true $true $true
         $rr['L4'] = Invoke-FkLenScenario $false $false $false; $rr['L5'] = Invoke-FkLenScenario $false $true $false
+        # 12.15 rc3 (X10b) : pistes de part au-dela de 1 : lecteur cible (E0, E1), meme lecteur (E2, E3)
+        $rr['E0'] = Invoke-FkLenScenario $true $false $false $imExt; $rr['E1'] = Invoke-FkLenScenario $true $true $false $imExt
+        $rr['E2'] = Invoke-FkLenScenario $false $false $false $imExt; $rr['E3'] = Invoke-FkLenScenario $false $true $false $imExt
         # 12.11 rc4 (R10, cas X3) : hswap, meme lecteur puis lecteur cible
         $rr['H0'] = Invoke-FkScenario $scH $false $true $false
         $rr['H1'] = Invoke-FkScenario $scH $true $true $false
@@ -1003,6 +1008,16 @@ foreach ($id in @($x5By.Keys)) {
     $ab = $(if ($cur[$id].Rep.ZoneAdvice -and $null -ne $cur[$id].Rep.ZoneAdvice.KBy) { "$($cur[$id].Rep.ZoneAdvice.KBy[0])/$($cur[$id].Rep.ZoneAdvice.KBy[1])" } else { '-' })
     if ($bv -cne $x5By[$id] -or $ab -cne $bv) { $x5Bad += "$id : methode par tete $bv (conseil $ab)" }
 }
+# 12.15 rc3 (P5) : valeur du facteur par tete relue memorisee avec le controle (Rep.HeadK) : celle que cite la ligne de
+# l ecriture pour le lecteur cible (k mesure sur l image, repris de l autre tete ou de la marque) ; aucune pour le meme lecteur
+$x5K = @{}; $frK = [System.Globalization.CultureInfo]::GetCultureInfo('fr-FR')
+foreach ($id in 'C1', 'C4', 'T1', 'M1') {
+    $lk = @($cur[$id].Log | Where-Object { $_.StartsWith('Écriture pour le lecteur cible 0 : courbe de cette disquette', [System.StringComparison]::Ordinal) })
+    $kw = @([regex]::Matches([string]$lk[0], '\(k (\d+(?:,\d+)?) ') | ForEach-Object { $_.Groups[1].Value }) -join '/'
+    $hk = $cur[$id].Rep.HeadK; $x5K[$id] = $(if ($hk) { @(foreach ($h in 0, 1) { ([double]$hk[$h]).ToString('0.00', $frK) }) -join '/' } else { '-' })
+    if ($kw -notmatch '/' -or $x5K[$id] -cne $kw) { $x5Bad += "$id : facteur par tete $($x5K[$id]), ligne $kw" }
+}
+foreach ($id in @($scA | ForEach-Object { $_.Id })) { if ($cur[$id].Rep -and $cur[$id].Rep.ContainsKey('HeadK')) { $x5Bad += "$id : facteur par tete pour le meme lecteur" } }
 foreach ($id in @($scA | ForEach-Object { $_.Id })) { if ($cur[$id].Rep -and $cur[$id].Rep.ContainsKey('ZoneAdvice')) { $x5Bad += "$id : conseil des zones pour le meme lecteur" } }
 # X7 (12.13) : facteur d une tete repris de l autre tete de la meme disquette (origine 'tete', Get-ContentOtherHead) : ligne
 # de l ecriture pour le lecteur cible, origine par tete memorisee (ni 'mesure', ni memoire de la marque : la correction
@@ -1027,7 +1042,7 @@ $m1Src = $(if ($m1.Rep -and $m1.Rep.HeadSrc) { "$($m1.Rep.HeadSrc[0])/$($m1.Rep.
 $m1By = $(if ($m1.Rep -and $m1.Rep.HeadBy) { "$($m1.Rep.HeadBy[0])/$($m1.Rep.HeadBy[1])" } else { '-' })
 $m1Ab = $(if ($m1.Rep -and $m1.Rep.ZoneAdvice -and $m1.Rep.ZoneAdvice.KBy) { "$($m1.Rep.ZoneAdvice.KBy[0])/$($m1.Rep.ZoneAdvice.KBy[1])" } else { '-' })
 Chk 'X9' ($m1Src -ceq 'mesure/mesure' -and $m1By -ceq 'marge/asym' -and $m1Ab -ceq 'marge/asym' -and $m1.Rep.HeadFix -eq $true -and (Get-FkGain $m1) -ceq '1.70/1.53' -and @($m1.Trace | Where-Object { $_ -like 'ERREUR*' }).Count -eq 0) "tete 0 mesuree par la marge seulement, tete 1 par l asymetrie : origine par tete $m1Src, methode $m1By (conseil $m1Ab), correction d une tete entiere $($m1.Rep.HeadFix), gain $(Get-FkGain $m1)"
-Chk 'X5' ($x5Bad.Count -eq 0) "origine du facteur par tete relue (Rep.ZoneAdvice, Rep.HeadSrc, rc6 : Rep.HeadBy) et consigne (vraie Start-ImageWrite) : $(@($x5Want.Keys | ForEach-Object { "$_ $(Get-FkZoneAdv $cur[$_])" }) -join ' ; ') ; ecarts : $(Get-List $x5Bad)"
+Chk 'X5' ($x5Bad.Count -eq 0) "origine du facteur par tete relue (Rep.ZoneAdvice, Rep.HeadSrc, rc6 : Rep.HeadBy) et consigne (vraie Start-ImageWrite) : $(@($x5Want.Keys | ForEach-Object { "$_ $(Get-FkZoneAdv $cur[$_])" }) -join ' ; ') ; facteur par tete (Rep.HeadK) : $(@($x5K.Keys | Sort-Object | ForEach-Object { "$_ $($x5K[$_])" }) -join ' ; ') ; ecarts : $(Get-List $x5Bad)"
 # X10 (12.14) : precompensation adaptee a la longueur de chaque piste d un IPF, par la vraie Start-ImageWrite (ecriture
 # lente, facteur de marque 1,25). Pistes 0.0 et 0.1 a la longueur du motif long track (part 1), piste 10.1 a mi-chemin
 # (part 0,5). Rapports long track / standard, constants le long de chaque courbe (Add-FkLongCurves) : courbes croisees
@@ -1111,6 +1126,24 @@ $x10['journal, controle, temoins'] = $x10o
 $x10Bad = @($x10.Keys | Where-Object { @($x10[$_]).Count -gt 0 } | ForEach-Object { "$_ : $(Get-List $x10[$_] 3)" })
 function Get-FkLenShow($r) { return "0.0 $(if ($r.W.ContainsKey(0)) { Get-FkVal ([string]$r.W[0]) 0 } else { '-' }) ns, 0.1 $(if ($r.W.ContainsKey(1)) { Get-FkVal ([string]$r.W[1]) 0 } else { '-' }) ns, 10.1 $(if ($r.W.ContainsKey(1)) { Get-FkVal ([string]$r.W[1]) 10 } else { '-' }) ns" }
 Chk 'X10' ($x10Bad.Count -eq 0) "IPF aux pistes de deux longueurs (0.0 et 0.1 part 1, 10.1 part 0,5), ecriture lente, facteur de marque 1,25 : lecteur cible 0 : temoin $(Get-FkLenShow $l0), reglage coche $(Get-FkLenShow $l1), exces des pistes adaptees $(if ($l1.Rep -and $l1.Rep.AsymMix) { (@($l1.Rep.AsymMix.Keys | Sort-Object) | ForEach-Object { "$_ $($l1.Rep.AsymMix[$_])" }) -join ', ' } else { '-' }), pistes gardees en memoire $(if ($l1.Mem) { @($l1.Mem.Mix) -join ', ' } else { '-' }) ; hswap : temoin $(Get-FkLenShow $l2), reglage coche $(Get-FkLenShow $l3) ; meme lecteur : temoin $(Get-FkLenShow $l4), reglage coche $(Get-FkLenShow $l5) ; ecarts : $(Get-List $x10Bad)"
+# X10b (12.15 rc3, P3) : parts au-dela de 1, vraie Start-ImageWrite : la loi part de la valeur non arrondie. Meme lecteur :
+# valeur brute = 1,25 x courbe propre (tete 0 : 4 + 3c ; tete 1 : 7 + 2c), gain 1,74. 2.0 : 12,5 (ecrite 12), rapport 3,
+# part 2,2 : 12,5 x (1 + 3,088 x 2) = 89,7 -> 90 (86 depuis 12) ; 0.0 : 5 x (1 + 1,522 x 2) = 20,2 -> 20 ; 10.1 : valeur a la
+# part 1 au-dela de 50 ns : part 1, 34 x 2 = 68 ; 0.1, part 1 : 9 x 2 = 18. Lecteur cible, gain 3,5 : 0.0, rapport 2, part
+# 1,3 : W x 3,05 pour une valeur W qui s arrondit a celle du temoin ; 2.0 : borne de 195 ns ; 10.1 : V1 = 3 x W ; 0.1 : 3 x W
+$x10x = @(); $x10t = 'absente'
+foreach ($id in 'E0', 'E1', 'E2', 'E3') { $r = $cur[$id]; foreach ($e in @(@($r.Trace) + @($r.Log) | Where-Object { $_ -like 'ERREUR*' -or $_ -like '*non appliquée*' })) { $x10x += "$id : $e" }; if (-not $r.W.ContainsKey(0) -or -not $r.W.ContainsKey(1)) { $x10x += "$id : face non ecrite" } }
+if ($x10x.Count -eq 0) {
+    $e0 = $cur['E0'].W; $e1 = $cur['E1'].W; $e2 = $cur['E2'].W; $e3 = $cur['E3'].W
+    $x10s = "$(Get-FkVal $e2[0] 0),$(Get-FkVal $e2[0] 2),$(Get-FkVal $e2[1] 0),$(Get-FkVal $e2[1] 10) -> $(Get-FkVal $e3[0] 0),$(Get-FkVal $e3[0] 2),$(Get-FkVal $e3[1] 0),$(Get-FkVal $e3[1] 10)"
+    if ($x10s -cne '5,12,9,34 -> 20,90,18,68') { $x10x += "meme lecteur : $x10s" }
+    $w00 = Get-FkVal $e0[0] 0; $v00 = Get-FkVal $e1[0] 0; $w101 = Get-FkVal $e0[1] 10; $v101 = Get-FkVal $e1[1] 10
+    $x10t = "0.0 $w00 -> $v00, 2.0 $(Get-FkVal $e0[0] 2) -> $(Get-FkVal $e1[0] 2), 0.1 $(Get-FkVal $e0[1] 0) -> $(Get-FkVal $e1[1] 0), 10.1 $w101 -> $v101"
+    if ($v00 -lt [math]::Floor(($w00 - 0.5) * 3.05) -or $v00 -gt [math]::Ceiling(($w00 + 0.5) * 3.05) -or (Get-FkVal $e1[0] 2) -ne 195 -or (Get-FkVal $e1[1] 0) -ne 3 * (Get-FkVal $e0[1] 0) -or [math]::Abs($v101 - 3 * $w101) -gt 2) { $x10x += "lecteur cible : $x10t" }
+    foreach ($pr in @(@($e0, $e1), @($e2, $e3))) { foreach ($h in 0, 1) { $a = Get-FkVals ([string]$pr[0][$h]) 84; $b = Get-FkVals ([string]$pr[1][$h]) 84; $lg = @(if ($h) { 0, 10 } else { 0, 2 })
+        for ($c = 0; $c -lt 84; $c++) { if ($lg -notcontains $c -and [int]$a[$c] -ne [int]$b[$c]) { $x10x += "autre piste changee : c$c tete $h" } } } }
+}
+Chk 'X10b' ($x10x.Count -eq 0) "pistes tres longues (0.0 part 1,3 ; 2.0 et 10.1 part 2,2), un seul arrondi : meme lecteur (0.0, 2.0, 0.1, 10.1) $x10s ; lecteur cible $x10t ; autres pistes inchangees ; ecarts : $(Get-List $x10x)"
 # X6 (12.12 rc12, demande de l utilisateur du 30/11/2026) : mesure de l onglet Qualite par le lecteur A, jugee pour son
 # lecteur cible 0 (vraie Get-TargetMeasurePlan) : exces et gain de chaque tete = ceux qu une vraie ecriture lente pour le
 # lecteur cible, sans mesure de la disquette, memorise avec son controle (Rep.AsymExcess, Rep.AsymGain) : facteur de marque

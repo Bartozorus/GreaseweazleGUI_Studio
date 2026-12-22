@@ -612,8 +612,16 @@ function Get-WrResult($run) {
         } else {
             $r.Advice = (T "Que faire ? Prenez une autre disquette : c'est le plus sûr. Le détail de chaque piste est dans « Qualité & alignement ».")
             if ($badQ) { $r.Advice = ((T 'Toutes les pistes sont saines, mais la piste {0} a une mauvaise qualité de lecture (score {1}).') -f "$($chk.Worst)", "$($chk.Score)") + "`n" + $r.Advice }
+            # 12.15 rc3 : copie de flux dont les seules pistes en cause sont a la limite de la source : la disquette n est pas
+            # accusee ; a refaire (une de ces pistes est critique a la relecture) : refaire la capture, pas essayer cette disquette
+            if ($chk.LimOnly) {
+                $lmT = if ($r.Kind -eq 'redo') { (T "Piste(s) {0} : le jitter était déjà élevé dans l'image, et la relecture trouve au moins une de ces pistes critique. Une autre disquette n'y changerait probablement rien : refaites la capture de l'original, têtes nettoyées, puis écrivez cette nouvelle image. Le détail de chaque piste est dans « Qualité & alignement ».") }
+                       else { (T "Piste(s) {0} : le jitter était déjà élevé dans l'image. Une autre disquette n'y changerait probablement rien : essayez celle-ci sur sa machine, ou refaites la capture de l'original, têtes nettoyées. Le détail de chaque piste est dans « Qualité & alignement ».") }
+                $r.Advice = $lmT -f "$(Format-TrackList @($chk.SrcLim))"
+            }
             if ($r.Kind -eq 'redo' -and $ok -gt 0 -and $ok -lt $n -and -not $chk.GwError) { $r.Advice += "`n" + ((T 'Les {0} autres pistes sont saines : la disquette peut servir à un essai, pas à une copie de conservation.') -f "$ok") }
             $r.Primary = @{ Text = (T 'RÉESSAYER, AUTRE DISQUETTE'); Act = 'again' }
+            if ($chk.LimOnly) { $r.Primary = @{ Text = (T 'ÉCRIRE UNE AUTRE DISQUETTE'); Act = 'again' } }
         }
         # 12.13 : ecriture pour un lecteur cible : la qualite affichee est celle relue par le lecteur qui a ecrit
         if ($run.Target -and $null -ne $chk.Score) { $r.Advice += "`n" + ((T "Qualité relue par le lecteur {0} et jugée pour le lecteur {1}, dont la lecture n'est pas mesurée.") -f "$who", (Get-DriveLabel ([string]$run.Target))) }

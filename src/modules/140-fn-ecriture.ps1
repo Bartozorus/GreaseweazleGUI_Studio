@@ -332,14 +332,15 @@ function Start-ImageWrite([switch]$NoWarmup) {
     if ($tw.Tgt -and -not $tw.Applies -and $tw.Why) { Append-Log ((T "Lecteur cible {0} sans effet sur cette écriture : {1}.") -f "$($tw.Tgt)", "$($tw.Why)") }
     # Image flux a plusieurs tours : pistes dont le contenu change d un tour a l autre (bits faibles d une protection),
     # que gw ne reproduit pas (il n ecrit que le premier tour) : avertissement, confirmation, pas de reecriture au controle
-    $script:ImageUnstable = $null; $script:ImageSrcWeak = $null; $script:ImageNoJudge = $null; $script:ImageScpFailed = $false; $script:ImageSrcOver = $null
+    $script:ImageUnstable = $null; $script:ImageSrcWeak = $null; $script:ImageNoJudge = $null; $script:ImageScpFailed = $false; $script:ImageSrcOver = $null; $script:ImageSrcJit = $null
     if (-not $script:Restore -and $script:ScpStatsOk -and [System.IO.Path]::GetExtension($txtWFile.Text).ToLower() -eq '.scp') {
         # Analyse (quelques secondes pour un flux complet) mise en cache par fichier, taille et date. 12.8.2 (decision du
         # 27/10/2026) : $ov, pistes deja hors norme par leurs erreurs (Test-SrcOverErr), ni reecrites ni comptees au controle
-        $uk = @{}; $ck = @{}; $nj = @{}; $ov = @{}; $failed = $false
+        # 12.15 rc3 : $jk, pistes deja au-dela du jitter « bon » dans l image (cle -> jitter en ns, Get-SrcLimitNoRewrite, 170)
+        $uk = @{}; $ck = @{}; $nj = @{}; $ov = @{}; $jk = @{}; $failed = $false
         $fi = Get-Item -LiteralPath $txtWFile.Text
         $ckey = "$($fi.FullName)|$($fi.Length)|$($fi.LastWriteTimeUtc.Ticks)"
-        if ($script:ScpWeakCache -and $script:ScpWeakCache.Key -eq $ckey -and $null -ne $script:ScpWeakCache.Over) { $uk = $script:ScpWeakCache.Weak.Clone(); $ck = $script:ScpWeakCache.Crit.Clone(); $nj = $script:ScpWeakCache.NoJudge.Clone(); $ov = $script:ScpWeakCache.Over.Clone(); $failed = [bool]$script:ScpWeakCache.Failed }
+        if ($script:ScpWeakCache -and $script:ScpWeakCache.Key -eq $ckey -and $null -ne $script:ScpWeakCache.Over -and $null -ne $script:ScpWeakCache.Jit) { $uk = $script:ScpWeakCache.Weak.Clone(); $ck = $script:ScpWeakCache.Crit.Clone(); $nj = $script:ScpWeakCache.NoJudge.Clone(); $ov = $script:ScpWeakCache.Over.Clone(); $jk = $script:ScpWeakCache.Jit.Clone(); $failed = [bool]$script:ScpWeakCache.Failed }
         else {
             $oldTxt = $stOp.Text; $stOp.Text = (T "Analyse de l'image flux..."); $status.Refresh()
             $form.Cursor = [System.Windows.Forms.Cursors]::WaitCursor
@@ -356,8 +357,9 @@ function Start-ImageWrite([switch]$NoWarmup) {
                     # Courte zone instable (raccord ou protection) ou stabilite non mesurable (un seul tour, densite) : une
                     # zone instable relue sur la copie n y sera pas jugee
                     elseif ($m.ShortUnstable -or $m.Blocks -eq 0) { $nj[$key] = $true }
+                    if ($lv -lt 2 -and -not $m.Weak -and -not $ov.ContainsKey($key) -and [double]$m.J -ge $script:JitterStdOk) { $jk[$key] = [double]$m.J }
                 }
-                $script:ScpWeakCache = @{ Key = $ckey; Weak = $uk.Clone(); Crit = $ck.Clone(); NoJudge = $nj.Clone(); Over = $ov.Clone(); Failed = $false }
+                $script:ScpWeakCache = @{ Key = $ckey; Weak = $uk.Clone(); Crit = $ck.Clone(); NoJudge = $nj.Clone(); Over = $ov.Clone(); Jit = $jk.Clone(); Failed = $false }
             } catch { $failed = $true } finally { $form.Cursor = [System.Windows.Forms.Cursors]::Default; $stOp.Text = $oldTxt }
         }
         if ($uk.Count -gt 0) {
@@ -376,6 +378,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
         foreach ($k in @(@($uk.Keys) + @($ck.Keys) + @($ov.Keys))) { $ign[[string]$k] = $true }
         if ($ign.Count -gt 0) { $script:ImageUnstable = $ign }
         $script:ImageSrcWeak = $uk; $script:ImageNoJudge = $nj; $script:ImageScpFailed = $failed; $script:ImageSrcOver = $ov
+        $script:ImageSrcJit = Get-WriteSrcJitter ([string]$txtWFile.Text) ([string]$cmbWFmt.Text) $jk
     }
     $slow = $chkWSlow.Checked
     $userTs = $txtWTracks.Text.Trim()
@@ -507,7 +510,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
     # d ecriture. Les reecritures du controle et des zones partent de ces profils (Rep.Base, Rep.HeadPrecomp, 170).
     # Hors champ ou reglage decoche : $tl $null, profils inchanges. Une erreur n arrete jamais l ecriture
     $tl = $null
-    try { $tl = Get-TrackLenWrite ([string]$txtWFile.Text) ([string]$cmbWFmt.Text) ([bool]$slow) $userTs $heads $pc0 $pc1 $tw $tgtDrive $wf $xp $ie }
+    try { $tl = Get-TrackLenWrite ([string]$txtWFile.Text) ([string]$cmbWFmt.Text) ([bool]$slow) $userTs $heads $pc0 $pc1 $tw $tgtDrive $wf $xp $ie @{ 0 = $pc0Raw; 1 = $pc1Raw } }
     catch { $tl = $null; Append-Log ((T 'Précompensation selon la longueur des pistes non appliquée : {0}') -f "$($_.Exception.Message)") }
     if ($tl) { $pc0 = $tl.P0; $pc1 = $tl.P1; if ($tl.Line) { Append-Log $tl.Line }; if ($tl.Values) { Append-Log $tl.Values } }   # 12.15 rc2 (C4c) : Values, valeur par piste
     # 12.8 (FIX1C, constat 3, G1) : controle impose aussi quand un profil ecrit est la courbe adaptee d une calibration
@@ -645,9 +648,12 @@ function Start-ImageWrite([switch]$NoWarmup) {
             if ($script:Rep.ZoneFix -or $script:Rep.HeadFix) { try { $script:Rep.ZoneAdvice = Get-TargetZoneAdvice $wf ([bool]$slow) $userTs ([string]$txtWFile.Text) } catch { $script:Rep.ZoneAdvice = $null } }
             $script:Rep.HeadSrc = $(if ($script:Rep.ZoneAdvice) { $script:Rep.ZoneAdvice.KSrc } else { $null })
             $script:Rep.HeadBy = $(if ($script:Rep.ZoneAdvice) { $script:Rep.ZoneAdvice.KBy } else { $null })
+            # 12.15 rc3 (P5) : facteur de la disquette par tete relue (hswap compris ; ecriture rapide : moyenne des deux
+            # tetes), lu avec son origine par la regle WriteZoneNoLower (Test-WriteZoneNoLower, 170), inactive par defaut
+            $script:Rep.HeadK = Get-WriteHeadSpecs $userTs (Get-TargetRecalK $wf 0 ([bool]$slow)) (Get-TargetRecalK $wf 1 ([bool]$slow))
         }
         if ($script:ImageUnstable) { $script:Rep.Ignore = $script:ImageUnstable }
-        $script:Rep.SrcWeak = $script:ImageSrcWeak; $script:Rep.NoJudge = $script:ImageNoJudge; $script:Rep.SrcOver = $script:ImageSrcOver
+        $script:Rep.SrcWeak = $script:ImageSrcWeak; $script:Rep.NoJudge = $script:ImageNoJudge; $script:Rep.SrcOver = $script:ImageSrcOver; $script:Rep.SrcJit = $script:ImageSrcJit
         # 12.13 rc7 : image IPF : pistes de densite non standard (protection contre la copie) non jugees par le controle
         # (Set-WriteIpfIgnore, 170) ; une erreur ici laisse le controle comme avant
         try { $null = Set-WriteIpfIgnore $script:Rep ([string]$txtWFile.Text) } catch { }
@@ -1127,6 +1133,14 @@ function Test-RawFluxWrite([string]$img, [string]$fmt) {
     return ((Test-FluxImage $img) -and -not ($fmt -and $fmt -ne '(auto)'))
 }
 
+function Get-WriteSrcJitter([string]$img, [string]$fmt, $jit) {
+    # 12.15 rc3 : jitter des pistes de l image deja au-dela du seuil « bon » ($jit : cle -> ns), que le controle attribue a la
+    # source (Rep.SrcJit, Get-SrcLimitNoRewrite, 170) : image flux ecrite telle quelle seulement. Ecrite avec un format, gw la
+    # decode et ecrit un flux neuf, sans le jitter de l image : $null
+    if (Test-RawFluxWrite $img $fmt) { return $jit }
+    return $null
+}
+
 # --- 12.15 rc2 (A1, A5, B4) : fichier ecrit d une copie de flux SCP (New-FluxWriteImage, 192) ---------------------------
 
 function Get-FluxWriteDst([string]$img) {
@@ -1202,10 +1216,16 @@ function Invoke-FluxWritePrep([string]$img, [string]$fmt, $opts, [string]$userTs
             return $img
         }
         $plan = Get-FluxSplicePlan $img $d
-        $keep = @{}; $prec = @{}; $drv = [string]$cmbDrive.Text
+        $keep = @{}; $prec = @{}; $drv = [string]$cmbDrive.Text; $joinRaw = @()
         if ($reg) {
             $rd = $script:Restore.Read
-            if ($rd) { foreach ($h in @($rd.CritKeys, $rd.WeakKeys, $rd.UnstKeys, $rd.NoMeas, $rd.OverKeys, $rd.ZoneKeys, $rd.UnfKeys, $rd.JoinKeys)) { if ($h) { foreach ($k in @($h.Keys)) { $keep[[string]$k] = $true } } } }
+            if ($rd) { foreach ($h in @($rd.CritKeys, $rd.WeakKeys, $rd.UnstKeys, $rd.NoMeas, $rd.OverKeys, $rd.ZoneKeys, $rd.UnfKeys, $rd.ZoneFail)) { if ($h) { foreach ($k in @($h.Keys)) { $keep[[string]$k] = $true } } } }
+            # 12.15 rc3 : piste au raccord du duplicateur (JoinKeys) regularisee : le raccord, cherche a moins de ScpIdxZoneNs
+            # de l index, est dans les bouts de tour laisses bruts (FluxRegularKeepNs). Bouts plus courts que cette zone :
+            # piste recopiee telle quelle ; $joinRaw : pistes gardees pour ce seul motif
+            if ($rd -and $rd.JoinKeys -and [long]$script:FluxRegularKeepNs -lt [long]$script:ScpIdxZoneNs) {
+                foreach ($k in @($rd.JoinKeys.Keys)) { if (-not $keep.ContainsKey([string]$k)) { $keep[[string]$k] = $true; $joinRaw += [string]$k } }
+            }
             $fam = Get-ImageFamily $img $fmt
             if ($fam -cne 'std') { $reg = $false; Append-Log ((T "Restauration : flux non régularisé : original hors de la double densité standard ({0}).") -f "$fam") }
             else {
@@ -1227,8 +1247,11 @@ function Invoke-FluxWritePrep([string]$img, [string]$fmt, $opts, [string]$userTs
         if ($reg) {
             $raw = Sort-TrackKeys @(@($b.Kept) + @($b.Guard.Keys) | Select-Object -Unique)
             $script:FluxWrite.Raw = @($raw); $script:FluxWrite.Prec = ($prec.Count -gt 0)
-            Append-Log ((T "Restauration : flux préparé pour l'écriture : {0} piste(s) régularisée(s) (intervalles ramenés à leur longueur exacte, contenu et vitesse des zones gardés), {1} piste(s) recopiée(s) telles quelles (protection, zone instable ou raccord : {2}).") -f "$(@($b.Reg).Count)", "$($raw.Count)", "$(if ($raw.Count) { Format-TrackList $raw } else { T 'aucune' })")
-            $gk = Sort-TrackKeys @($b.Guard.Keys)
+            Append-Log ((T "Restauration : flux préparé pour l'écriture : {0} piste(s) régularisée(s) (intervalles ramenés à leur longueur exacte, contenu et vitesse des zones gardés), {1} piste(s) recopiée(s) telles quelles (protection, zones de vitesse non cherchées, zone instable, piste critique, hors norme, non mesurée ou non formatée, garde de la régularisation : {2}).") -f "$(@($b.Reg).Count)", "$($raw.Count)", "$(if ($raw.Count) { Format-TrackList $raw } else { T 'aucune' })")
+            if ($joinRaw.Count -gt 0) { Append-Log ((T "Restauration : {0} piste(s) avec un raccord d'écriture près de l'index recopiée(s) telles quelles : les bouts de tour laissés intacts sont plus courts que la zone où ce raccord est cherché ({1}).") -f "$($joinRaw.Count)", "$(Format-TrackList (Sort-TrackKeys $joinRaw))") }
+            $ga = Sort-TrackKeys @($b.Guard.Keys | Where-Object { [string]$b.Guard[$_] -ceq 'amb' })
+            if ($ga.Count -gt 0) { Append-Log ((T "Restauration : {0} piste(s) recopiée(s) telles quelles : plusieurs intervalles y tombent entre deux longueurs, et leur donner une longueur exacte pourrait changer une protection ({1}).") -f "$($ga.Count)", "$(Format-TrackList $ga)") }
+            $gk = Sort-TrackKeys @($b.Guard.Keys | Where-Object { [string]$b.Guard[$_] -cne 'amb' })
             if ($gk.Count -gt 0) { Append-Log ((T "Restauration : {0} piste(s) recopiée(s) telles quelles par une garde de la régularisation (suite des classes ou durée du tour changée, intervalle trop long, cellule hors double densité) : {1}.") -f "$($gk.Count)", "$(Format-TrackList $gk)") }
         }
         if ($pts.Count -gt 0) {
@@ -1932,6 +1955,9 @@ function Get-TargetTransferSpec([string]$dSpec, [string]$spSpec, [string]$xSpec,
     # au moins X + min(0, D - Sp)) : avec X <= Sp, la regle reste le rapport seul. D = Sp donne toujours X. Mixed :
     # cylindres ou les deux parts different (remplace Capped). 12.13 rc4, rc5 : une hausse est ensuite reportee en partie
     # a sa mediane (plus bas ; rc4 : moitie, rc5 : deux tiers)
+    # 12.15 rc3 (P3) : Raw, par cylindre, la meme valeur que Values sans aucun arrondi (ni celui de la courbe, ni celui du
+    # recalage et de sa limite ; memes bornes) : loi des pistes tres longues (Get-TrackLenWrite, 142). Values, Spec et
+    # Excess inchanges
     $last = 0
     foreach ($s in @($dSpec, $spSpec, $xSpec)) {
         foreach ($m in [regex]::Matches([string]$s, '(\d+)\s*=\s*(\d+)')) { if ([int]$m.Groups[1].Value -gt $last) { $last = [int]$m.Groups[1].Value } }
@@ -1943,8 +1969,8 @@ function Get-TargetTransferSpec([string]$dSpec, [string]$spSpec, [string]$xSpec,
     $n = [math]::Max($cyls, $last + 1)
     $min = [double]$script:XferMinNs
     # Ratio : table simple (une table ordonnee lirait une cle entiere comme un rang)
-    $r = @{ Spec = $xSpec; Values = @(); Ratio = @{}; Added = @(); Borrow = @{}; Pooled = @(); PoolF = $null; Same = $true; Excess = @(); Mixed = @(); Recal = 0; RecalLimited = @(); Exact = @(); Half = @(); HalfNs = $null; HalfHeld = @() }
-    $vals = New-Object int[] $n; $exc = New-Object int[] $n
+    $r = @{ Spec = $xSpec; Values = @(); Ratio = @{}; Added = @(); Borrow = @{}; Pooled = @(); PoolF = $null; Same = $true; Excess = @(); Raw = @(); Mixed = @(); Recal = 0; RecalLimited = @(); Exact = @(); Half = @(); HalfNs = $null; HalfHeld = @() }
+    $vals = New-Object int[] $n; $exc = New-Object int[] $n; $raw = New-Object double[] $n
     $asX = $true; $added = New-Object System.Collections.Generic.List[int]; $pooled = New-Object System.Collections.Generic.List[int]; $mixed = New-Object System.Collections.Generic.List[int]
     $rcN = [int][math]::Round($recalNs); $rcLim = New-Object System.Collections.Generic.List[int]; $r.Recal = $rcN
     $dA = New-Object double[] $n; $spA = New-Object double[] $n; $xA = New-Object double[] $n; $sumD = 0.0; $sumSp = 0.0; $nOk = 0
@@ -2025,6 +2051,12 @@ function Get-TargetTransferSpec([string]$dSpec, [string]$spSpec, [string]$xSpec,
     for ($c = 0; $c -lt $n; $c++) {
         $d = $dA[$c]; $x = $xA[$c]; $w = $wA[$c]
         $vals[$c] = [int][math]::Max(0.0, [math]::Min([math]::Round($w), [math]::Max([double]$cap, [math]::Max($x, $d))))
+        $top = [math]::Max([double]$cap, [math]::Max($x, $d)); $rv = [math]::Max(0.0, [math]::Min($w, $top))
+        if ($recalNs -ne 0 -and $vals[$c] -gt 0) {
+            $rl = [double]$script:TargetRecalWShare * $rv
+            $rv = [math]::Max(0.0, [math]::Min($rv + [math]::Max(-$rl, [math]::Min($rl, $recalNs)), $top))
+        }
+        $raw[$c] = $rv
         # 12.11 rc8 (R17) : recalage du lecteur cible, apres l arrondi et la borne
         if ($rcN -ne 0 -and $vals[$c] -gt 0) {
             $lim = [int][math]::Floor([double]$script:TargetRecalWShare * $vals[$c])
@@ -2035,7 +2067,7 @@ function Get-TargetTransferSpec([string]$dSpec, [string]$spSpec, [string]$xSpec,
         $exc[$c] = $vals[$c] - [int]$d
         if ($vals[$c] -ne [int]$x) { $asX = $false }
     }
-    $r.Values = $vals; $r.Added = [int[]]$added.ToArray(); $r.Pooled = [int[]]$pooled.ToArray(); $r.Excess = $exc; $r.Mixed = [int[]]$mixed.ToArray(); $r.RecalLimited = [int[]]$rcLim.ToArray(); $r.Exact = [int[]]$exact.ToArray()
+    $r.Values = $vals; $r.Raw = $raw; $r.Added = [int[]]$added.ToArray(); $r.Pooled = [int[]]$pooled.ToArray(); $r.Excess = $exc; $r.Mixed = [int[]]$mixed.ToArray(); $r.RecalLimited = [int[]]$rcLim.ToArray(); $r.Exact = [int[]]$exact.ToArray()
     if (-not $asX) { $r.Spec = Build-CurveProfile $vals }
     return $r
 }

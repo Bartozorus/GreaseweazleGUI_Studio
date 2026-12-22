@@ -97,6 +97,9 @@ $Wt = Get-TestRoot $Wt
 #     gain d un regime a 1 : phrase « meme progression qu entre les deux familles », francais et anglais ; Y6 gain du
 #     lecteur pour lui-meme a 0 (position de repli) : valeurs et ligne de la rc1 par Get-TrackLenWrite ; Y7 (C5.5)
 #     Get-IpfCellInfo : indice Floor(n / 2) pour 5, 6, 7, 159 et 160 pistes, famille de l image de 159 pistes.
+#  YA a YD  12.15 rc3 (P3) : loi au-dela de la part 1 sur la valeur avant ses arrondis (Get-TrackLenValue ; propriete : part au
+#     plus 1 inchangee ; Get-TrackLenWrite pour soi, Get-ScaledSpecValues, et pour le lecteur cible, champ Raw de
+#     Get-TargetTransferSpec, recalage et sa limite de 25 % compris).
 # Non couvert ici : une ecriture et une relecture reelles (aucun gw, aucun lecteur), la fenetre et la page
 # « Parametres » affichees, Start-ImageWrite executee (son texte seulement, cas S4).
 Import-TestWinForms
@@ -1366,6 +1369,84 @@ $y9Bad = @($y9.Keys | Where-Object { -not $y9[$_] })
 Chk 'Y9' ($y9Bad.Count -eq 0) "lecteur pour lui-meme : valeurs $($y9v -join ', ') (60, 62, 62, 77) ; V1 = 40 : « $(if ($wY9a) { $wY9a.P0 } else { '-' }) » (83) ; V1 = 60 : « $(if ($wY9b) { $wY9b.P0 } else { '-' }) » (60) ; ecarts : $(if ($y9Bad.Count) { $y9Bad -join ', ' } else { 'aucun' })"
 
 # =====================================================================================================================
+# YA a YD (12.15 rc3, P3) : loi au-dela de la part 1 calculee sur la valeur AVANT ses arrondis, un seul arrondi a la fin ;
+# part au plus 1 : valeur arrondie, comme avant. Attentes ecrites a la main.
+# YA : Get-TrackLenValue, dernier argument. W 3 (3,4 avant l arrondi), RF 5, RG 30, Kx 2, borne 400 :
+#   t = 2,5 : sans lui 18 + 3 x 15 = 63 ; avec 20,4 + 3 x 17 = 71,4 -> 71 ; t = 1 exactement : 18 (et non 20,4) ;
+#   t = 1,001 : 20,434 -> 20 ; t = 0,5 : 3 x 3,5 = 10,5 -> 10 (et non 12) ; au plus 3 x V1 : 61,2 -> 61 (54 sur W
+#   arrondi) ; borne absolue 70 : 70 ; base 19 : V1 = 20,4 la depasse : 18, part ramenee a 1 sur W arrondi (63 avec
+#   V1 = 18) ; W 4 (3,6), base 22 : V1 = 21,6 : 21,6 + 3 x 18 = 75,6 -> 76 (24 avec V1 = 24) ; Kx nul : 18 ; RG sous RF
+#   (W 10 pour 9,6 ; RF 40, RG 30) : 7,5 -> 8 (et non 7) ; borne de precompensation 65 : 65 ; W 70 (70,4) deja au-dela
+#   de 65 : 70 ; valeur absente, nulle ou negative : 63 ; W arrondi a 0 (0,4) : 0
+function Get-TlRaw([int]$w, [double]$raw, [double]$t, [int]$hard = 400, [double]$kx = 2, [double]$rMax = 0, [double]$selfMax = 0, [double]$base = 0, [double]$rf = 5, [double]$rg = 30) { return (Get-TrackLenValue $w $t $rf $rg $hard $kx $rMax $selfMax $base $raw) }
+$yaV = @((Get-TrackLenValue 3 2.5 5 30 400 2), (Get-TlRaw 3 3.4 2.5), (Get-TlRaw 3 3.4 1), (Get-TlRaw 3 3.4 1.001), (Get-TlRaw 3 3.4 0.5), (Get-TlRaw 3 3.4 2.5 400 2 3), (Get-TlRaw 3 3.4 2.5 400 2 0 70),
+         (Get-TlRaw 3 3.4 2.5 400 2 0 0 19), (Get-TrackLenValue 3 2.5 5 30 400 2 0 0 19), (Get-TlRaw 4 3.6 2.5 400 2 0 0 22), (Get-TrackLenValue 4 2.5 5 30 400 2 0 0 22), (Get-TlRaw 3 3.4 2.5 400 0), (Get-TlRaw 10 9.6 2.5 400 2 0 0 0 40 30),
+         (Get-TlRaw 3 3.4 2.5 65), (Get-TlRaw 70 70.4 2.5 65), (Get-TlRaw 3 ([double]::NaN) 2.5), (Get-TlRaw 3 0 2.5), (Get-TlRaw 3 -1 2.5), (Get-TlRaw 0 0.4 2.5))
+Chk 'YA' (($yaV -join ',') -ceq '63,71,18,20,10,61,70,18,63,76,24,18,8,65,70,63,63,63,0' -and $yaV[1] -is [int]) "valeur avant arrondi, part au-dela de 1 : $($yaV -join ', ') (63, 71, 18, 20, 10, 61, 70, 18, 63, 76, 24, 18, 8, 65, 70, 63, 63, 63, 0)"
+# YB : propriete. Part de 0 a 1 (bornes comprises) : la valeur avant arrondi n a aucun effet ; part au-dela de 1 : un seul
+# arrondi de la formule sur la valeur avant arrondi (recalculee ici), et l arrondi prealable changeait le resultat de
+# plusieurs ns sur une partie des cas
+$ybN = 0; $ybX = 0; $ybBad = @(); $ybMax = 0
+foreach ($w in 1, 3, 7, 23, 60) { foreach ($q in -0.49, -0.2, 0.3, 0.49) { foreach ($g in 6, 12, 25) {
+    foreach ($t in 0, 0.25, 0.5, 0.8, 0.999, 1) { $ybN++; if ((Get-TlRaw $w ($w + $q) $t 400 1.74 0 0 0 5 $g) -ne (Get-TrackLenValue $w $t 5 $g 400 1.74)) { $ybBad += "$w/$q/$g/$t" } }
+    foreach ($t in 1.0001, 1.5, 2.4) {
+        $ybX++; $x = $w + $q; $v1 = $x * $g / 5.0
+        $e = [int][math]::Min([math]::Round($v1 + 1.74 * ($t - 1) * ($v1 - $x)), 400.0); $a = Get-TlRaw $w $x $t 400 1.74 0 0 0 5 $g
+        if ($a -ne $e) { $ybBad += "$w/$q/$g/$t : $a au lieu de $e" }
+        $ybMax = [math]::Max($ybMax, [math]::Abs($a - (Get-TrackLenValue $w $t 5 $g 400 1.74)))
+    } } } }
+Chk 'YB' ($ybN -eq 360 -and $ybX -eq 180 -and $ybBad.Count -eq 0 -and $ybMax -ge 5) "part au plus 1 : $ybN valeurs inchangees ; au-dela : $ybX valeurs arrondies une seule fois, jusqu a $ybMax ns d ecart avec l arrondi prealable ; ecarts : $(if ($ybBad.Count) { @($ybBad | Select-Object -First 4) -join ' | ' } else { 'aucun' })"
+# YC : lecteur pour lui-meme, vraie Get-TrackLenWrite, courbes « 0=5 » et « 0=25 » (100 000 et 105 000 bits), IPF de
+# mediane 100 000 : 0.0 et 0.1 de 120 000 bits (t = 2,24 : te = 1 + 1,74 x 1,24 = 3,1576), 2.0 de 104 000 bits (t = 0,8).
+#   Lente, facteurs 0,66 et 1,34 : profils « 0=3 » (3,3) et « 0=7 » (6,7) : tete 0 : 3,3 x (1 + 3,1576 x 4) = 44,98 ->
+#   45 (41 sur 3) ; tete 1 : 6,7 x 13,6304 = 91,3 -> 91 (95 sur 7) ; 2.0 : 3 x 4,2 = 12,6 -> 13, sur la valeur arrondie
+#   (14 sinon) ; sans les profils d avant le facteur : 41, 95 et 13, comme avant. Facteur non applique : 5 x 13,6304 =
+#   68,15 -> 68 avec ou sans eux. Rapide (IPF de Y8), facteur moyen 0,9 : « 0=4 » (4,5) : 61,3 -> 61 (55 sur 4)
+$ipfYC = Join-Path $imgDir 'standard-tres-longues.ipf'; New-TlIpf $ipfYC 80 (New-TlBits 80 100000 @{ '0.0' = 120000; '0.1' = 120000; '2.0' = 104000 })
+Reset-TlStore; $script:DriveCurves = @{}; $script:PrecompCurves = @{}   # courbes communes seules : aucune courbe par tete
+Set-DriveCurve 'ALPHA' 'std' (New-TlCurve 'ALPHA' '' $null '0=5' 100000); Set-DriveCurve 'ALPHA' 'long' (New-TlCurve 'ALPHA' '' $null '0=25' 105000 $LT)
+$wfYC = @{ Apply = $true; F0 = 0.66; F1 = 1.34; FMean = 0.9; Hard = 400 }
+$pYC0 = ConvertTo-ScaledSpec '0=5' 0.66 400; $pYC1 = ConvertTo-ScaledSpec '0=5' 1.34 400; $pYCm = ConvertTo-ScaledSpec '0=5' 0.9 400
+$bYC = @{ 0 = '0=5'; 1 = '0=5' }
+$wYC = Get-TrackLenWrite $ipfYC '(auto)' $true '' @(0, 1) $pYC0 $pYC1 $twO '' $wfYC $null $null $bYC
+$wYCo = Get-TrackLenWrite $ipfYC '(auto)' $true '' @(0, 1) $pYC0 $pYC1 $twO '' $wfYC $null $null
+$wYCn = Get-TrackLenWrite $ipfYC '(auto)' $true '' @(0, 1) '0=5' '0=5' $twO '' $wf400 $null $null $bYC
+$wYCr = Get-TrackLenWrite $ipfY8 '(auto)' $false '' @(0, 1) $pYCm $null $twO '' $wfYC $null $null $bYC
+$wYCs = Get-TrackLenWrite $ipfYC '(auto)' $true 'hswap' @(0, 1) $pYC0 $pYC1 $twO '' $wfYC $null $null $bYC
+$yc = [ordered]@{}
+$yc['a) lente'] = ("$pYC0 $pYC1" -ceq '0=3 0=7' -and [string]$wYC.P0 -ceq '0=45:1=3:2=13:3=3' -and [string]$wYC.P1 -ceq '0=91:1=7' -and $wYC.Plan.Tracks['0.0'].Ext -eq $true -and $wYC.Plan.Tracks['0.0'].Cap -eq $false -and [string]$wYC.Values -ceq 'Précompensation écrite par piste adaptée : piste 0.0 : 3 → 45 ns ; piste 0.1 : 7 → 91 ns ; piste 2.0 : 3 → 13 ns.')
+$yc['b) sans les profils d avant le facteur'] = ([string]$wYCo.P0 -ceq '0=41:1=3:2=13:3=3' -and [string]$wYCo.P1 -ceq '0=95:1=7')
+$yc['c) facteur non applique'] = (([string]$wYCn.P0).StartsWith('0=68:1=5:') -and [string]$wYCn.P1 -ceq '0=68:1=5')
+$yc['d) rapide'] = ($pYCm -ceq '0=4' -and [string]$wYCr.P0 -ceq '0=61:1=4')
+$yc['e) hswap : profil et valeur de la tete physique'] = ([string]$wYCs.P0 -ceq '0=45:1=3' -and [string]$wYCs.P1 -ceq '0=91:1=7:2=29:3=7')
+$gsv = Get-ScaledSpecValues '0=5:2=100:3=0' 1.5 120; $gsv0 = Get-ScaledSpecValues '' 1.5 120; $gsvH = Get-ScaledSpecValues '0=200' 1.5 120
+$yc['f) Get-ScaledSpecValues : bornes'] = (($gsv | ForEach-Object { ([double]$_).ToString('0.##', $inv) }) -join ',' -ceq '7.5,7.5,120,0' -and $gsv0.Length -eq 0 -and (Near $gsvH[0] 200))
+$ycBad = @($yc.Keys | Where-Object { -not $yc[$_] })
+Chk 'YC' ($ycBad.Count -eq 0) "lecteur pour lui-meme : « $($wYC.P0) », « $($wYC.P1) » ; sans les profils d avant le facteur « $($wYCo.P0) », « $($wYCo.P1) » ; facteur non applique « $($wYCn.P0) » ; rapide « $($wYCr.P0) » ; hswap « $($wYCs.P0) », « $($wYCs.P1) » ; ecarts : $(if ($ycBad.Count) { $ycBad -join ', ' } else { 'aucun' })"
+# YD : lecteur cible, vraies Get-TargetTransferSpec et Get-TrackLenWrite. Sp « 0=10 », X « 0=20 », facteur 0,66 : D = 7
+# (6,6), courbe ecrite (20 x 0,66 + 20 - 3,4) / 2 = 14,9 -> 15. Recalage -4,4 : 15 - 3 (25 % de 15, sans la fraction) =
+# 12 ; avant arrondi 14,9 - 3,725 = 11,175. Recalage -1,4 : 14 ; 13,5. Recalage -0,4 (arrondi a 0) : 15 ; 14,5. Valeurs
+# et exces ecrits inchanges. Courbes croisees « 0=20 » / « 0=40 », t = 2,24 : te = 5,34 : 11,175 x 6,34 = 70,85 -> 71 (76
+# sur 12) ; 13,5 : 85,59 -> 86 (89 sur 14) ; piste 2.0 (t = 0,8) : 12 x 1,8 = 21,6 -> 22, sur la valeur arrondie ;
+# « 0=60 » : au plus 3,3 x 33,525 = 110,6 -> 111, Cap (119 sur 12) ; « 0=100 » et recalage nul : V1 = 74,5, borne absolue
+# 195, Cap. D = Sp sans recalage : valeurs avant arrondi egales a X
+function New-TlXfer([double]$recal, [double]$k = 0.66) { return (Get-TargetTransferSpec (ConvertTo-ScaledSpec '0=10' $k 400) '0=10' '0=20' 0 400 $recal '0=10' $k 400) }
+function Invoke-TlYD($t0, [string]$g) {
+    Reset-TlStore; $script:DriveCurves = @{}; $script:PrecompCurves = @{}
+    Set-DriveCurve 'ALPHA>BETA' 'std' (New-TlCurve 'ALPHA' 'BETA' $null '0=20' 100000); Set-DriveCurve 'ALPHA>BETA' 'long' (New-TlCurve 'ALPHA' 'BETA' $null $g 105000 $LT)
+    $tw = @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'std'; Curves = @((Get-DriveCurve 'ALPHA>BETA' 'std')); Own = @((New-TlCurve 'ALPHA' '' $null '0=10' 100000)); Xfer = $true }
+    return (Get-TrackLenWrite $ipfYC '(auto)' $true '' @(0, 1) $t0.Spec $t0.Spec $tw 'BETA' $wfYC @{ T = @{ 0 = $t0; 1 = $t0 } } $null)
+}
+$ydT = @((New-TlXfer -4.4), (New-TlXfer -1.4), (New-TlXfer -0.4), (New-TlXfer 0), (New-TlXfer 0 1))
+$ydS = @($ydT | ForEach-Object { "$($_.Values[0])/$($_.Excess[0])/$(([double]$_.Raw[0]).ToString('0.###', $inv))" }) -join ' '
+$ydW = @((Invoke-TlYD $ydT[0] '0=40'), (Invoke-TlYD $ydT[1] '0=40'), (Invoke-TlYD $ydT[0] '0=60'), (Invoke-TlYD $ydT[3] '0=100'))
+$ydO = @{}; foreach ($k in @($ydT[0].Keys)) { if ($k -cne 'Raw') { $ydO[$k] = $ydT[0][$k] } }; $ydWo = Invoke-TlYD $ydO '0=40'
+Reset-TlStore
+$ydP = @($ydW | ForEach-Object { [string]$_.P1 }) -join ' | '
+Chk 'YD' ($ydS -ceq '12/5/11.175 14/7/13.5 15/8/14.5 15/8/14.9 20/10/20' -and $ydP -ceq '0=71:1=12 | 0=86:1=14 | 0=111:1=12 | 0=195:1=15' -and [string]$ydW[0].P0 -ceq '0=71:1=12:2=22:3=12' -and [string]$ydWo.P0 -ceq '0=76:1=12:2=22:3=12' -and
+          $ydW[0].Plan.Tracks['0.1'].Cap -eq $false -and $ydW[2].Plan.Tracks['0.1'].Cap -eq $true -and $ydW[3].Plan.Tracks['0.1'].Cap -eq $true) "lecteur cible : valeur ecrite / exces / valeur avant arrondi : $ydS ; tete 1 : $ydP ; tete 0 : « $($ydW[0].P0) » ; sans la valeur avant arrondi « $($ydWo.P0) »"
+
+# =====================================================================================================================
 # S : source
 $sd = $script:SettingDefs['trackLenFix']
 Chk 'S1' ($sd -and [string]$sd.Sec -ceq 'write' -and [string]$sd.Key -ceq 'trackLenFix' -and [string]$sd.Type -ceq 'bool' -and $sd.Def -eq $true -and $script:TrackLenPairTol -eq 0.1 -and $script:TrackLenMinShare -eq 0.25 -and
@@ -1398,7 +1479,7 @@ $iCall = $txW.IndexOf('$tl = Get-TrackLenWrite '); $iUse = $txW.IndexOf('if ($tl
 $iScale = $txW.IndexOf('ConvertTo-ScaledSpec $pc0 $wf.FMean $wf.Hard'); $iXfer = $txW.IndexOf('$pc0 = $xp.P0; $pc1 = $xp.P1')
 $iFast = $txW.IndexOf("`$base += '--precomp'; `$base += `$pc0"); $iHead = $txW.IndexOf('$headPc = ')
 Chk 'S4' ($iCall -gt 0 -and $iUse -gt $iCall -and $iScale -gt 0 -and $iScale -lt $iCall -and $iXfer -gt 0 -and $iXfer -lt $iCall -and $iFast -gt $iUse -and $iHead -gt $iUse -and @([regex]::Matches($txW, 'Get-TrackLenWrite ')).Count -eq 1 -and
-          $txW.Contains('$(if ($tl) { $tl.Mix } else { $null })') -and $txW.Contains('$script:Rep.AsymMix = $tl.Asym')) "Start-ImageWrite : un appel de Get-TrackLenWrite, apres le facteur de la disquette et la courbe du lecteur cible, avant les profils des commandes ; Mix transmis a la memoire, exces transmis au controle"
+          $txW.Contains('$tw $tgtDrive $wf $xp $ie @{ 0 = $pc0Raw; 1 = $pc1Raw }') -and $txW.Contains('$(if ($tl) { $tl.Mix } else { $null })') -and $txW.Contains('$script:Rep.AsymMix = $tl.Asym')) "Start-ImageWrite : un appel de Get-TrackLenWrite, apres le facteur de la disquette et la courbe du lecteur cible, avant les profils des commandes ; Mix transmis a la memoire, exces transmis au controle"
 
 # S5 (relecture du lot A) : la ligne « Ce qui va se passer » de l onglet Ecriture (Get-WritePlan, 145) lit ce reglage par
 # la consigne de mesure (Test-ContentMeasurable, 276 : pistes ecartees de la mesure) : il compte dans la signature de ses
