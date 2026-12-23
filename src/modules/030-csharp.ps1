@@ -1094,6 +1094,268 @@ public static class ScpSplice {
         return best;
     }
 }
+// --- 12.15 rc3 (table par motif) : flux prepare d une piste d IPF pour un lecteur cible, et sommes de son apprentissage ----
+// Classe d une transition : longueurs (cellules, 2 a 4) des deux intervalles qui la precedent et de celui qui la suit,
+// x = Cls27(a, b, c) ; reponse du lecteur par couple b|c, j = x % 9. Deplacements en ns, + = plus tard, portes par la
+// transition qui TERMINE l intervalle i ; indices cycliques sur le tour. tab : 27 valeurs, NaN = classe non deplacee, null =
+// aucune table ; r, a, b : effet, sur une transition, de son deplacement, du precedent et du suivant (b null : zeros).
+// Memes operations, dans le meme ordre et en doubles, que les outils de l essai materiel du 22/12/2026 : fichiers egaux octet
+// pour octet. Why vide : resultat valable ; sinon la raison (et aucun flux dans PatBuilt).
+public class PatTrack { public int[] K; public int P0; public double Splice; public double DevNs; public string Why = ""; }
+public class PatBuilt { public int[] T0; public int[] T1; public long Wrsp; public double MaxTabNs; public double MinNs; public string Why = ""; }
+public class PatSums { public long[] N; public double[] S; public double[] Ob; public double[] W; public long[] C; public int Turns; public int Min34; public string Why = ""; }
+public static class ScpPattern {
+    public const int Speed = 4;                // durees du fichier x 4 (gw les ramene au tour du lecteur) : pas reel de 6,25 ns
+    public const int Sweeps = 6;               // balayages du tour avec le terme b
+    const int EndCells = 64;                   // raccord a l index : cellules ecrites apres l index
+    const long IdxTics = 8000000L * Speed;     // tour de 200 ms en tics de 25 ns, x 4
+    public static int Cls27(int a, int b, int c) { return (a - 2) * 9 + (b - 2) * 3 + c - 2; }
+    // Un tour de la reference (gw convert) : K, longueurs en cellules (K[0] traverse l index) ; P0, cellules de l index a la
+    // premiere transition ; Splice, raccord en cellules. Un seul tour : K[0] = bits moins la somme des autres (non mesure,
+    // donc hors de DevNs ; plus court que P0 : 'sum'). Why : empty, sum, dev, p0, k
+    public static PatTrack Reference(List<int[]> revsNs, long wrspTics, int bits, double devMaxNs) {
+        var t = new PatTrack();
+        if (revsNs == null || revsNs.Count == 0 || bits <= 0) { t.Why = "empty"; return t; }
+        int[] f0 = revsNs[0]; bool one = revsNs.Count < 2; int[] f = one ? f0 : revsNs[1];
+        if (f0 == null || f == null || f0.Length < 2 || f.Length < 2) { t.Why = "empty"; return t; }
+        double cell = 2e8 / bits; int n = f.Length; var k = new int[n]; long sum = 0; double dev = 0;
+        for (int i = one ? 1 : 0; i < n; i++) {
+            k[i] = (int)(f[i] / cell + 0.5); sum += k[i];
+            double x = Math.Abs(f[i] - k[i] * cell); if (x > dev) dev = x;
+        }
+        t.P0 = (int)(f0[0] / cell + 0.5);
+        if (one) { k[0] = (int)(bits - sum); sum = bits; }
+        t.K = k; t.Splice = wrspTics * 25 / cell; t.DevNs = dev;
+        int mink = k[0]; foreach (int v in k) if (v < mink) mink = v;
+        if (sum != bits || (one && k[0] < t.P0)) t.Why = "sum";
+        else if (!(dev <= devMaxNs)) t.Why = "dev";
+        else if (t.P0 < 1) t.Why = "p0";
+        else if (mink < 2) t.Why = "k";
+        return t;
+    }
+    // Part de la table seule. b nul partout : une passe, amorcee sur les 8 derniers intervalles ; sinon Sweeps balayages
+    static double[] TabShift(int[] k, double[] tab, double[] r, double[] a, double[] b, double q) {
+        int n = k.Length; var w = new double[n];
+        if (tab == null || q == 0 || n == 0) return w;
+        var cl = new int[n];
+        for (int i = 0; i < n; i++) {
+            int u = k[i == 0 ? n - 1 : i - 1], v = k[i], s = k[i == n - 1 ? 0 : i + 1];
+            int x = (u >= 2 && u <= 4 && v >= 2 && v <= 4 && s >= 2 && s <= 4) ? Cls27(u, v, s) : -1;
+            cl[i] = (x >= 0 && !double.IsNaN(tab[x])) ? x : -1;
+        }
+        bool next = false; if (b != null) foreach (double v in b) if (v != 0) next = true;
+        if (next) {
+            for (int z = 0; z < Sweeps; z++)
+                for (int i = 0; i < n; i++) {
+                    int x = cl[i]; if (x < 0) continue;
+                    int j = x % 9;
+                    w[i] = (-q * tab[x] - a[j] * w[i == 0 ? n - 1 : i - 1] - b[j] * w[i == n - 1 ? 0 : i + 1]) / r[j];
+                }
+        } else {
+            double prev = 0;
+            for (int i = Math.Max(0, n - 8) - n; i < n; i++) {
+                int p = i < 0 ? i + n : i, x = cl[p];
+                prev = x >= 0 ? (-q * tab[x] - a[x % 9] * prev) / r[x % 9] : 0.0;
+                w[p] = prev;
+            }
+        }
+        return w;
+    }
+    // Regle de gw (--precomp), etendue aux intervalles de plus de 4 cellules
+    static void AddDose(int[] k, double dose, double[] w) {
+        int n = k.Length; if (dose == 0) return;
+        for (int i = 0; i < n; i++) {
+            int v = k[i], s = k[i == n - 1 ? 0 : i + 1];
+            if (v == 2 && s > 2) w[i] -= dose; else if (v > 2 && s == 2) w[i] += dose;
+        }
+    }
+    static double MaxAbs(double[] w) {
+        double m = 0;
+        foreach (double v in w) { double x = Math.Abs(v); if (double.IsNaN(x)) return x; if (x > m) m = x; }
+        return m;
+    }
+    public static double[] Shift(int[] k, double dose, double[] tab, double[] r, double[] a, double[] b, double q) {
+        double[] w = TabShift(k, tab, r, a, b, q); AddDose(k, dose, w); return w;
+    }
+    // Plus grand deplacement (ns) de la table seule, dose exclue
+    public static double MaxTab(int[] k, double[] tab, double[] r, double[] a, double[] b, double q) { return MaxAbs(TabShift(k, tab, r, a, b, q)); }
+    // Deux tours d une piste, en tics de 25 ns x Speed, et sa fin d ecriture (WRSP). Why : celui de la piste, ou max, min, self
+    public static PatBuilt Build(PatTrack t, double dose, double[] tab, double[] r, double[] a, double[] b, double q, double maxNs, double minNs) {
+        var o = new PatBuilt();
+        if (t == null || t.K == null || t.K.Length == 0) { o.Why = "empty"; if (t != null && t.Why != "") o.Why = t.Why; return o; }
+        if (t.Why != "") { o.Why = t.Why; return o; }
+        int[] k = t.K; int n = k.Length; long nb = 0; foreach (int v in k) nb += v;
+        double[] w = TabShift(k, tab, r, a, b, q); o.MaxTabNs = MaxAbs(w); AddDose(k, dose, w);
+        double u = Speed / 25.0, cell = 5000000 * 40.0 / nb;
+        var pos = new long[n]; pos[0] = t.P0; for (int i = 1; i < n; i++) pos[i] = pos[i - 1] + k[i];
+        int j = -1;
+        if (t.Splice > 0) { double best = double.MaxValue; for (int i = 0; i < n; i++) { double x = Math.Abs(pos[i] - t.Splice); if (x < best) { best = x; j = i; } } }
+        else for (int i = 0; i < n && j < 0; i++) if (pos[i] >= EndCells) j = i;
+        var ed = new long[2 * n]; double court = double.MaxValue, pv = 0;
+        for (int z = 0; z < 2; z++)
+            for (int i = 0; i < n; i++) {
+                double e = pos[i] * cell + z * 2e8 + w[i]; ed[z * n + i] = (long)(e * u + 0.5);
+                if ((z > 0 || i > 0) && !(e - pv >= court)) court = e - pv;
+                pv = e;
+            }
+        o.MinNs = court;
+        if (!(o.MaxTabNs <= maxNs)) { o.Why = "max"; return o; }
+        if (!(court >= minNs)) { o.Why = "min"; return o; }
+        // Auto-controle : mots ecrivables, fin d ecriture dans le tour, duree du tour, suite des classes inchangee
+        double u25 = 25.0 / Speed; var t0 = new int[n]; var t1 = new int[n];
+        long wrsp = j < 0 ? 0 : ed[n + j] - IdxTics; bool ok = wrsp > 0 && wrsp < IdxTics && Math.Abs(ed[2 * n - 1] - ed[n - 1] - IdxTics) <= 1;
+        for (int i = 0; i < 2 * n && ok; i++) {
+            long m = i == 0 ? ed[0] : ed[i] - ed[i - 1];
+            if (m < 1 || m > 65535 || (int)(m * u25 / cell + 0.5) != (i == 0 ? t.P0 : k[i % n])) { ok = false; break; }
+            if (i < n) t0[i] = (int)m; else t1[i - n] = (int)m;
+        }
+        if (!ok) { o.Why = "self"; return o; }
+        o.T0 = t0; o.T1 = t1; o.Wrsp = wrsp; return o;
+    }
+    // Une piste par tache, sans etat partage ; resultats dans l ordre recu
+    public static PatBuilt[] BuildAll(PatTrack[] t, double[] dose, double[][] tab, double[][] r, double[][] a, double[][] b, double q, double maxNs, double minNs) {
+        var o = new PatBuilt[t.Length];
+        try {
+            System.Threading.Tasks.Parallel.For(0, t.Length, i => { o[i] = Build(t[i], dose[i], tab[i], r[i], a[i], b[i], q, maxNs, minNs); });
+        } catch (AggregateException ae) { throw ae.Flatten().InnerExceptions[0]; }
+        return o;
+    }
+    static void Put32(byte[] d, int p, uint v) { d[p] = (byte)(v & 0xFF); d[p + 1] = (byte)((v >> 8) & 0xFF); d[p + 2] = (byte)((v >> 16) & 0xFF); d[p + 3] = (byte)(v >> 24); }
+    static void PutTag(byte[] d, int p, string s) { for (int i = 0; i < s.Length; i++) d[p + i] = (byte)s[i]; }
+    // Octets du SCP : deux tours par piste, bloc EXTS / WRSP de 692 octets a 0x2b0 (forme de gw 1.23 et de New-FluxWriteImage,
+    // 192). Piste refusee (Why) : absente du fichier. Aucune piste : null
+    public static byte[] File(int[] tn, PatBuilt[] tracks) {
+        const int Ext = 0x2b0, Base = 0x2b0 + 692;
+        var at = new PatBuilt[168]; int lo = 168, hi = -1; long len = Base;
+        for (int i = 0; i < tn.Length; i++) {
+            PatBuilt b = tracks[i]; if (b == null || b.Why != "" || b.T0 == null || b.T1 == null) continue;
+            if (tn[i] < 0 || tn[i] > 167 || at[tn[i]] != null) throw new ArgumentException("piste " + tn[i] + " hors limites ou en double");
+            at[tn[i]] = b; lo = Math.Min(lo, tn[i]); hi = Math.Max(hi, tn[i]); len += 28 + 2L * (b.T0.Length + b.T1.Length);
+        }
+        if (hi < 0) return null;
+        var d = new byte[checked((int)len)];
+        PutTag(d, 0, "SCP"); d[4] = 0x80; d[5] = 2; d[6] = (byte)lo; d[7] = (byte)hi; d[8] = 3;
+        PutTag(d, Ext, "EXTS"); Put32(d, Ext + 4, 684); PutTag(d, Ext + 8, "WRSP"); Put32(d, Ext + 12, 676);
+        int p = Base;
+        for (int t = lo; t <= hi; t++) {
+            PatBuilt b = at[t]; if (b == null) continue;
+            Put32(d, 16 + 4 * t, (uint)p); Put32(d, Ext + 20 + 4 * t, (uint)b.Wrsp);
+            PutTag(d, p, "TRK"); d[p + 3] = (byte)t;
+            int q = 28;
+            for (int z = 0; z < 2; z++) {
+                int[] f = z == 0 ? b.T0 : b.T1;
+                Put32(d, p + 4 + 12 * z, (uint)IdxTics); Put32(d, p + 8 + 12 * z, (uint)f.Length); Put32(d, p + 12 + 12 * z, (uint)q);
+                foreach (int v in f) { d[p + q] = (byte)(v >> 8); d[p + q + 1] = (byte)(v & 0xFF); q += 2; }
+            }
+            p += q;
+        }
+        long s = 0; for (int i = 16; i < d.Length; i++) s += d[i];
+        Put32(d, 12, (uint)(s & 0xFFFFFFFFL));
+        return d;
+    }
+    // Sommes d une piste relue (3 tours au plus). N, S : effectif et somme des ecarts (ns) a k x cellule locale (+/- 50
+    // intervalles, bornes au tour), par suite de 5 intervalles de 2 a 4 cellules, l ecart etant celui du troisieme. Ob, W, C :
+    // par classe de la transition qui le termine, sommes du deplacement obtenu (r, a, b), du deplacement ecrit et effectif,
+    // d apres les classes LUES et la table ecrite (tab, q) plus extraDose ; classe 0 (hors classe) ou 5 : aucun deplacement.
+    // r et a obligatoires des qu une table (tab, q) ou une dose (extraDose) est donnee, meme sans table.
+    // Min34 : plus petit nombre d intervalles de 3 ou de 4 cellules d un tour. Why : empty ; cell (moins de 50 intervalles de 3 000 a 5 000 ns)
+    public static PatSums Sums(List<int[]> revsNs, double[] tab, double[] r, double[] a, double[] b, double q, double extraDose) {
+        const int W50 = 50;
+        var o = new PatSums(); o.N = new long[243]; o.S = new double[243]; o.Ob = new double[27]; o.W = new double[27]; o.C = new long[27];
+        if (revsNs == null || revsNs.Count == 0) { o.Why = "empty"; return o; }
+        int turns = Math.Min(3, revsNs.Count), min34 = int.MaxValue; bool moved = extraDose != 0 || (tab != null && q != 0);
+        for (int z = 0; z < turns; z++) {
+            int[] f = revsNs[z]; if (f == null || f.Length == 0) { o.Why = "empty"; return o; }
+            var c2 = new List<int>(); foreach (int v in f) if (v > 3000 && v < 5000) c2.Add(v);
+            if (c2.Count < 50) { o.Why = "cell"; return o; }
+            c2.Sort(); double cell = c2[c2.Count / 2] / 2.0;
+            int n = f.Length, n3 = 0, n4 = 0; var ks = new int[n]; var kd = new int[n]; var T = new double[n + 1]; var C = new double[n + 1];
+            for (int i = 0; i < n; i++) {
+                double g = f[i] / cell; int k = (int)(g + 0.5);
+                if (k < 2 || k > 5 || Math.Abs(g - k) > 0.35) k = 0;
+                ks[i] = k; kd[i] = k == 5 ? 0 : k; if (k == 3) n3++; else if (k == 4) n4++;
+                T[i + 1] = T[i] + f[i]; C[i + 1] = C[i] + (k != 0 ? k : g);
+            }
+            min34 = Math.Min(min34, Math.Min(n3, n4));
+            double[] w = moved ? Shift(kd, extraDose, tab, r, a, b, q) : null;
+            for (int i = 2; i < n - 2; i++) {
+                int k0 = ks[i - 2], k1 = ks[i - 1], k2 = ks[i], k3 = ks[i + 1], k4 = ks[i + 2];
+                if (k0 < 2 || k0 > 4 || k1 < 2 || k1 > 4 || k2 < 2 || k2 > 4 || k3 < 2 || k3 > 4 || k4 < 2 || k4 > 4) continue;
+                int lo = i > W50 ? i - W50 : 0, hi = i + W50 < n ? i + W50 : n, x = Cls27(k1, k2, k3), y = ((k0 - 2) * 27 + x) * 3 + k4 - 2;
+                o.N[y]++; o.S[y] += f[i] - k2 * (T[hi] - T[lo]) / (C[hi] - C[lo]); o.C[x]++;
+                if (!moved) continue;
+                int j = x % 9; o.W[x] += w[i]; o.Ob[x] += r[j] * w[i] + a[j] * w[i - 1] + (b == null ? 0.0 : b[j] * w[i + 1]);
+            }
+        }
+        o.Turns = turns; o.Min34 = min34; return o;
+    }
+    // Deplacement (ns) de chaque classe d apres les ecarts des intervalles : moindres carres de d[fin] - d[debut], rappel de poids
+    // 1 vers 0, moyenne ponderee retiree ; 0 pour une classe jamais vue
+    public static double[] Fit(long[] n243, double[] s243) {
+        const int M = 27; var A = new double[M][]; var y = new double[M]; var n = new long[M];
+        for (int i = 0; i < M; i++) A[i] = new double[M];
+        for (int x = 0; x < 243; x++) {
+            if (n243[x] == 0) continue;
+            int e = x / 3 % 27, s = x / 9; n[e] += n243[x]; if (e == s) continue;   // e : transition de fin de l intervalle, s : de debut
+            A[e][e] += n243[x]; A[s][s] += n243[x]; A[e][s] -= n243[x]; A[s][e] -= n243[x]; y[e] += s243[x]; y[s] -= s243[x];
+        }
+        for (int i = 0; i < M; i++) A[i][i] += 1.0;
+        for (int i = 0; i < M; i++) {
+            int p = i; for (int j = i + 1; j < M; j++) if (Math.Abs(A[j][i]) > Math.Abs(A[p][i])) p = j;
+            double[] ta = A[i]; A[i] = A[p]; A[p] = ta; double ty = y[i]; y[i] = y[p]; y[p] = ty;
+            for (int j = i + 1; j < M; j++) {
+                double m = A[j][i] / A[i][i]; if (m == 0) continue;
+                for (int k = i; k < M; k++) A[j][k] -= m * A[i][k];
+                y[j] -= m * y[i];
+            }
+        }
+        var d = new double[M];
+        for (int i = M - 1; i >= 0; i--) { double v = 0; for (int k = i + 1; k < M; k++) v += A[i][k] * d[k]; d[i] = (y[i] - v) / A[i][i]; }
+        double sw = 0; long sn = 0; for (int i = 0; i < M; i++) { sw += n[i] * d[i]; sn += n[i]; }
+        double mean = sw / Math.Max(1L, sn);
+        for (int i = 0; i < M; i++) d[i] = n[i] != 0 ? d[i] - mean : 0.0;
+        return d;
+    }
+    // Moyenne par classe de tables de pistes, poids = effectifs, le niveau de chaque piste etant d abord aligne sur la moyenne
+    // (3 passes) ; moyenne ponderee nulle. Une classe sans effectif n a pas de valeur utile : a ecarter d apres n. Une valeur
+    // d effectif nul (0/0 : NaN) est ignoree
+    public static double[] Merge(double[][] d, long[][] n) {
+        int P = d.Length; var nt = new double[27]; double all = 0; var off = new double[P]; var m = new double[27];
+        for (int p = 0; p < P; p++) for (int k = 0; k < 27; k++) { nt[k] += n[p][k]; all += n[p][k]; }
+        for (int z = 0; z < 4; z++) {
+            for (int p = 0; p < P && z > 0; p++) {
+                double s = 0, c = 0; for (int k = 0; k < 27; k++) { if (n[p][k] == 0) continue; s += n[p][k] * (d[p][k] - m[k]); c += n[p][k]; }
+                off[p] = c > 0 ? s / c : 0.0;
+            }
+            var v = new double[27];
+            for (int k = 0; k < 27; k++) { double s = 0; for (int p = 0; p < P; p++) if (n[p][k] != 0) s += n[p][k] * (d[p][k] - off[p]); v[k] = s / Math.Max(1.0, nt[k]); }
+            m = v;
+        }
+        double g = 0; for (int k = 0; k < 27; k++) g += nt[k] * m[k];
+        g = all > 0 ? g / all : 0.0;
+        for (int k = 0; k < 27; k++) m[k] -= g;
+        return m;
+    }
+    // Constat (sans effet) : part du deplacement ecrit retrouvee a la relecture, par couple b|c. dd : table relue moins table de
+    // base, w : deplacement ecrit moyen, n : effectifs, une ligne par zone. dd est a moyenne ponderee nulle dans sa zone : w y
+    // est ramene aussi, puis pente ponderee de dd sur w. NaN : moins de 500 intervalles, |w| moyen sous 5 ns. Une valeur
+    // d effectif nul (0/0 : NaN) est ignoree
+    public static double[] Response(double[][] dd, double[][] w, long[][] n) {
+        var sxy = new double[9]; var sxx = new double[9]; var sa = new double[9]; var c = new double[9]; var o = new double[9];
+        for (int z = 0; z < dd.Length; z++) {
+            double mw = 0, md = 0, t = 0; for (int k = 0; k < 27; k++) { if (n[z][k] == 0) continue; mw += n[z][k] * w[z][k]; md += n[z][k] * dd[z][k]; t += n[z][k]; }
+            if (t <= 0) continue;
+            mw /= t; md /= t;
+            for (int k = 0; k < 27; k++) {
+                if (n[z][k] == 0) continue;
+                int j = k % 9; double x = w[z][k] - mw, v = n[z][k];
+                sxy[j] += v * x * (dd[z][k] - md); sxx[j] += v * x * x; sa[j] += v * Math.Abs(w[z][k]); c[j] += v;
+            }
+        }
+        for (int j = 0; j < 9; j++) o[j] = (c[j] >= 500 && sa[j] / c[j] >= 5 && sxx[j] > 0) ? sxy[j] / sxx[j] : double.NaN;
+        return o;
+    }
+}
 public static class CalibPattern {
     // Motif de test de la calibration precomp : image HFE v1 telle que gw la lit (image/hfe.py). En-tete de 512 octets
     // (debit en kbit/s a l offset 12), table des pistes au bloc 1 (decalage en blocs de 512 octets, longueur des deux

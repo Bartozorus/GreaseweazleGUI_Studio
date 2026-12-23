@@ -69,7 +69,7 @@ else {
         $res = 'reussie'; if ($err) { $res = 'en echec : ' + ($err -replace '\s+', ' ') }
         Chk "C$i" (-not $err) "$($b.Where) : compilation $res"
     }
-    $types = @('GwCompare', 'ScpRev', 'ScpStats', 'ContentTrack', 'SplicePlan', 'SpliceCmp', 'ScpSplice', 'CalibPattern', 'CurveFit', 'IdxEntry', 'GwSchema', 'GwRec', 'FastIndex', 'GwUi.Native')   # 12.12 finale : ContentTrack ; 12.13 : GwSchema, GwRec ; 12.15 rc2 : SplicePlan, SpliceCmp, ScpSplice
+    $types = @('GwCompare', 'ScpRev', 'ScpStats', 'ContentTrack', 'SplicePlan', 'SpliceCmp', 'ScpSplice', 'PatTrack', 'PatBuilt', 'PatSums', 'ScpPattern', 'CalibPattern', 'CurveFit', 'IdxEntry', 'GwSchema', 'GwRec', 'FastIndex', 'GwUi.Native')   # 12.12 finale : ContentTrack ; 12.13 : GwSchema, GwRec ; 12.15 rc2 : SplicePlan, SpliceCmp, ScpSplice ; 12.15 rc3 : PatTrack, PatBuilt, PatSums, ScpPattern
     $miss = @($types | Where-Object { -not ($_ -as [type]) })
     $missTxt = 'aucun'; if ($miss.Count) { $missTxt = $miss -join ', ' }
     Chk 'T1' ($miss.Count -eq 0) "$($types.Count) types attendus apres la compilation ; absents : $missTxt"

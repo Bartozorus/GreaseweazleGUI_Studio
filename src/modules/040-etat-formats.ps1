@@ -478,6 +478,34 @@ $script:TargetRule = '2'
 # pour retrouver le facteur d une ecriture relue par une 12.11 (Get-TargetRecalItemK ; la mesure precede l ecriture de
 # moins d une minute)
 $script:TargetRecalItemKMin = 3
+# 12.15 rc3 : table par motif (ecriture soignee d une image IPF pour un lecteur cible ; calcul : ScpPattern, 030). Part de la
+# table appliquee PatternQ ; piste ecrite depuis l image si la table seule deplace une transition de plus de PatternMaxNs ou
+# si un intervalle ecrit est plus court que PatternMinNs. PatternSpeed (durees du fichier de flux) et PatternSweeps
+# (balayages du tour) : valeurs du calcul compile, tenues egales par tests\logic-table-motif.ps1. PatternZones : cylindres
+# de chaque table (le cylindre 0 n en a pas)
+$script:PatternQ = 0.8
+$script:PatternMaxNs = 140
+$script:PatternMinNs = 3200
+$script:PatternSpeed = 4
+$script:PatternSweeps = 6
+$script:PatternZones = @(@(1, 19), @(20, 43), @(44, 64), @(65, 79))
+# Apprentissage : pistes au moins par tete et zone, et par tete ; intervalles au moins par classe et changement maximal d une
+# classe (ns) ; intervalles de 3 et de 4 cellules au moins par piste et par tour ; pistes non saines admises
+$script:PatternMinTracks = 6
+$script:PatternMinTracksHead = 24
+$script:PatternMinCls = 500
+$script:PatternStepNs = 30
+$script:PatternMin34 = 300
+$script:PatternMaxBad = 8
+# Ecart maximal (ns) d un intervalle du flux converti par gw a un nombre entier de cellules ; attente de cette conversion
+$script:PatternDevNs = 26
+$script:PatternRefWaitMs = 60000
+# Reponse du lecteur cible, mesuree sur un seul lecteur cible (un autre peut repondre un peu autrement) : effet sur une
+# transition de son propre deplacement (R), du precedent (A) et du suivant (B). Une ligne par tete (0, 1), 9 couples
+# « intervalle avant | intervalle apres » dans l ordre 2|2, 2|3, 2|4, 3|2, 3|3, 3|4, 4|2, 4|3, 4|4
+$script:PatternR = @([double[]](0.702, 0.740, 0.760, 0.986, 1.102, 1.139, 0.876, 0.963, 0.974), [double[]](0.692, 0.724, 0.736, 1.001, 1.093, 1.063, 0.874, 0.952, 0.951))
+$script:PatternA = @([double[]](0.244, 0.269, 0.247, -0.095, -0.109, -0.097, 0.019, 0.014, 0.003), [double[]](0.259, 0.278, 0.289, -0.075, -0.095, -0.078, 0.029, 0.031, 0.008))
+$script:PatternB = @([double[]](0.093, 0.023, 0.006, 0.146, 0.042, -0.006, 0.124, 0.046, -0.001), [double[]](0.096, 0.022, 0.024, 0.173, 0.029, 0.021, 0.127, 0.045, 0.051))
 $script:AlignRefLabel = ''
 # 12.8.2 (S11) : zone de l index (Read-ScpFile, Set-ScpTrackPost). gw ecrit les images ADF et a secteurs d index a index
 # (« Terminate at index ») : la jonction d ecriture tombe sur l index, dans l espace entre le dernier et le premier
