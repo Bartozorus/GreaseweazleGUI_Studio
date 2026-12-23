@@ -4,7 +4,9 @@
 # constantes Pattern*, 040 ; reglage patternTable, decoche par defaut). Ce module tient le magasin des tables, leur forme
 # dans la configuration, le champ Pat de la memoire d une ecriture (New-TargetWriteMemory, 172) et l apprentissage par une
 # mesure du lecteur cible (Invoke-PatternLearn, appele par Invoke-AlignAnalysis, 190), et prepare l ecriture avec la table
-# (Get-PatternPlan, appele par Start-ImageWrite, 140) : tri des pistes, flux prepare, fichiers temporaires motif-*.
+# (Get-PatternPlan, appele par Start-ImageWrite, 140) : tri des pistes, flux prepare, fichiers temporaires motif-*. Interface :
+# annonce avant l ecriture (Test-PatternLikely, Get-PatternSig : 145 et 147), ligne « Table apprise » de la page
+# « Parametres » (Get-PatternStateText, Invoke-PatternForget : 148).
 #
 # Magasin $script:PatternTables (etat : 560 ; configuration : bloc write.patternTables, 120), cle « source>cible|famille »
 # (famille : std ou long) -> @{ V = 1 ; At (date de l apprentissage) ; Date, Image (ecriture mesuree) ; Calc, Rule (calcul
@@ -157,6 +159,48 @@ function Remove-PatternTable([string]$src, [string]$tgt) {
     $n = 0
     if ($null -eq $script:PatternTables) { return $n }
     foreach ($f in 'std', 'long') { $k = Get-PatternKey $src $tgt $f; if ($script:PatternTables.ContainsKey($k)) { $script:PatternTables.Remove($k); $n++ } }
+    return $n
+}
+
+# --- Page « Parametres » (148) : ligne « Table apprise » ---------------------------------------------------------
+function Get-PatternStateText([string]$src, [string]$tgt) {
+    # Etat des tables du couple source>cible : une ligne par famille apprise (zones des tetes qui valent encore, date de
+    # l apprentissage, ou « ne vaut plus ») ; « aucune » sans table ou sans lecteur cible
+    $l = @()
+    if ($src -and $tgt) {
+        foreach ($f in 'std', 'long') {
+            $e = Get-PatternEntry $src $tgt $f
+            if (-not $e) { continue }
+            $n = 0
+            foreach ($h in 0, 1) { $t = Get-PatternTable $src $tgt $f $h; if ($t) { $n += @($t.Has | Where-Object { $_ }).Count } }
+            if ($n -eq 0) { $l += ((T '{0} → {1} : {2}, {3}') -f $src, $tgt, (Get-CalibFamilyName $f), (T 'ne vaut plus')); continue }
+            $d = [string]$e.At; if ($d -match '^(\d{4})-(\d\d)-(\d\d)') { $d = "$($Matches[3])/$($Matches[2])/$($Matches[1])" }
+            $l += ((T '{0} → {1} : {2}, {3} zone(s), apprise le {4}') -f $src, $tgt, (Get-CalibFamilyName $f), "$n", $d)
+        }
+    }
+    if ($l.Count -eq 0) { return (T 'aucune') }
+    return ($l -join "`n")
+}
+
+function Test-PatternStored([string]$src, [string]$tgt) {
+    # Une table au moins, valable ou non, pour le couple : bouton « Oublier… » actif
+    if (-not $src -or -not $tgt) { return $false }
+    return [bool]((Get-PatternEntry $src $tgt 'std') -or (Get-PatternEntry $src $tgt 'long'))
+}
+
+function Invoke-PatternForget([string]$src, [string]$tgt) {
+    # Bouton « Oublier… » : refus pendant une operation (Get-DriveEditRefusal, 112), confirmation (retrait definitif), tables
+    # des deux familles retirees, une ligne de journal, configuration enregistree, « Ce qui va se passer » de l onglet
+    # Ecriture refait. Rend le nombre de tables retirees
+    if (-not (Test-PatternStored $src $tgt)) { return 0 }
+    $why = [string](Get-DriveEditRefusal)
+    if ($why) { [void](Show-AppMessage $why (T 'Table par motif') 'OK' 'Information'); return 0 }
+    $go = [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading ((T 'Oublier la table par motif {0} → {1} ?') -f $src, $tgt) -Text ((T "Les écritures suivantes pour le lecteur {1} se feront sans table, jusqu'à ce qu'une autre soit apprise.") -f $src, $tgt) -GoText (T 'Oublier') -Level 'warn')
+    if (-not $go) { return 0 }
+    $n = [int](Remove-PatternTable $src $tgt)
+    Append-Log ((T 'Table par motif {0} → {1} oubliée ({2} famille(s)).') -f $src, $tgt, "$n")
+    [void](Save-Config)
+    Update-WritePlanUi
     return $n
 }
 
@@ -383,8 +427,8 @@ function Get-PatternHeadUpdate($meas, $old) {
 
 function Get-PatternLearnWhy($wm, $amk, $at) {
     # Raison qui empeche toute la mesure d apprendre la table ; '' sinon. $wm : Get-TargetWriteMemoryFor (memoire avec Pat) ;
-    # $amk : cle 'c.h' -> metriques de la mesure ; $at : heure de la mesure. Empreinte exigee (aucune fenetre a confirmer ;
-    # elle prouve le meme contenu, pas la meme disquette : une autre copie de la meme image serait admise, le journal le dit) ;
+    # $amk : cle 'c.h' -> metriques de la mesure ; $at : heure de la mesure. Empreinte exigee (elle
+    # prouve le meme contenu, pas la meme disquette : une autre copie de la meme image passe ici, Confirm-PatternLearn demande) ;
     # regle de la courbe ecrite, calcul et courbe croisee de l ecriture encore ceux d aujourd hui, pour chaque tete qui
     # pourrait apprendre ; meme famille ; mesure posterieure a l ecriture
     if ([string]$wm.Disk -cne 'same') { return (T 'disquette non reconnue') }
@@ -501,6 +545,14 @@ function Get-PatternLearn($mem, [string]$src, [string]$tgt, $amk, [string]$path)
     return $r
 }
 
+function Confirm-PatternLearn($mem, [string]$src, [string]$tgt) {
+    # Confirmation avant d enregistrer une table apprise ou mise a jour (modele : Invoke-TargetRecalOffer, 172) : l empreinte
+    # reconnait un contenu, pas une disquette : une autre copie de la meme image passerait. Vrai pour « Apprendre » seulement
+    $t = ((T "Le lecteur {0} a mesuré une disquette au contenu de celle que le lecteur {1} a écrite pour lui.`n`nCouple de lecteurs : {1} → {0}`nImage : « {2} »`nÉcriture gardée en mémoire : {3}") -f $tgt, $src, "$($mem.Image)", "$($mem.Date)") + "`n`n" +
+         (T 'Confirmez seulement si la disquette mesurée est bien celle de cette écriture : une autre disquette du même contenu donnerait une table fausse.')
+    return [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading (T 'Apprendre la table par motif ?') -Text $t -GoText (T 'Apprendre') -GoGlyph 'Check' -Level 'info' -Picto 'data' -AltText (T 'Ne pas apprendre'))
+}
+
 function Invoke-PatternLearn($res, $amk, [string]$path = '') {
     # Fin d une mesure de l onglet Qualite (Invoke-AlignAnalysis, 190), avant la proposition du recalage : reglage coche,
     # mesure simple par le lecteur cible d une disquette ecrite pour lui et reconnue par son empreinte : table du couple
@@ -508,7 +560,8 @@ function Invoke-PatternLearn($res, $amk, [string]$path = '') {
     # pourquoi ; tete sans facteur mesure sur la disquette : une ligne par tete. Rien au journal, rien de calcule quand
     # l ecriture a ete faite reglage decoche (memoire sans Pat), pendant une mesure continue ou sans ecriture en memoire.
     # Une erreur est dite au journal et laisse la suite de la mesure se faire. $amk : cle 'c.h' -> metriques ; $path : SCP de
-    # la mesure. Rend 'off', 'none', 'refused' ou 'stored'
+    # la mesure. Rend 'off', 'none', 'refused' ou 'stored'. Table prete : confirmation (Confirm-PatternLearn) avant de
+    # l enregistrer ; refus : rien d enregistre
     if (-not (Test-PatternOn)) { return 'off' }
     if (-not $res -or [string]$res.Kind -cne 'measure' -or $script:AlignLoop) { return 'none' }
     $drv = if ($res.Ctx -and $res.Ctx.Drive) { [string]$res.Ctx.Drive } else { [string]$cmbDrive.Text }
@@ -524,11 +577,13 @@ function Invoke-PatternLearn($res, $amk, [string]$path = '') {
             $r = Get-PatternLearn $mem $src $tgt $amk $path
             $why = [string]$r.Why
         }
+        if (-not $why -and -not (Confirm-PatternLearn $mem $src $tgt)) { $why = (T 'non confirmé') }
         if ($why) { Append-Log ((T 'Table par motif {0} → {1} non apprise : {2}.') -f $src, $tgt, $why); return 'refused' }
         if ($null -eq $script:PatternTables) { $script:PatternTables = @{} }
         $script:PatternTables[(Get-PatternKey $src $tgt ([string]$mem.Fam))] = $r.Entry
         Append-Log ((T "Table par motif {0} → {1} ({2}) apprise sur une disquette reconnue à son contenu (écriture du {3}) : {4} zone(s), {5} pistes, changement maximal {6} ns. Elle servira aux prochaines écritures soignées pour le lecteur {1}.") -f $src, $tgt, (Get-CalibFamilyName ([string]$mem.Fam)), "$($mem.Date)", "$($r.Zones)", "$($r.Tracks)", (Format-UiNum ([double]$r.Max) '0.0'))
         [void](Save-Config)
+        try { Update-WritePlanUi } catch { }               # affichage seul : son echec ne fait pas dire « non apprise »
         return 'stored'
     } catch { Append-Log ((T 'Table par motif {0} → {1} non apprise : {2}.') -f $src, $tgt, ([string]$_.Exception.Message).TrimEnd('.', ' ')); return 'refused' }
 }
@@ -717,14 +772,43 @@ function Get-PatternCtxWhy([string]$img, $xp) {
     return ''
 }
 
-function Get-PatternOptWhy($opts, [string]$userTs) {
-    # Option de l ecriture qui exclut la table ; '' sans elle
+function Get-PatternOptWhy($opts, [string]$userTs, [switch]$Preset) {
+    # Option de l ecriture qui exclut la table ; '' sans elle. Preset : sans la case « Sans verification », que « Soignee »
+    # decoche (Test-PatternLikely)
     $o = [string](Test-FluxWriteOpts $opts $userTs)
     if (-not $o) { $o = [string](@(@($opts) | Where-Object { "$_" -like '--format=*' -or "$_" -like '--diskdefs=*' }) | Select-Object -First 1) }
     if ($o) { return ((T 'option {0}') -f $o) }
-    if ($chkWNoVerify.Checked) { return (T 'case « Sans vérification » cochée') }
+    if (-not $Preset -and $chkWNoVerify.Checked) { return (T 'case « Sans vérification » cochée') }
     if (-not (Get-TSpecSelection $userTs).Ok) { return (T 'cylindres du champ Pistes non reconnus') }
     return ''
+}
+
+function Test-PatternLikely([string]$img, [bool]$slow, $tw, $cp, $heads, [string]$userTs, $opts, [string]$eraseMode, [switch]$Preset) {
+    # Avant l ecriture (Get-WritePlan, 145 ; Get-WrModeMinutes, 147) : Get-PatternPlan retiendrait-il la table, d apres ses
+    # seules conditions connues sans conversion (off, ctx, opt, check, notab, dans le meme ordre) ? La conversion de l image
+    # et le tri des pistes peuvent encore l ecarter : aucun nombre de pistes n est annonce. Aucun effet : ni journal, ni
+    # fichier, ni barre d etat. Reglage decoche : faux aussitot. Une erreur : faux (Get-PatternPlan la dira). Preset : carte
+    # « Soignee », choisie ou non : la case « Sans verification » et le nombre de passes sont ceux que Set-WritePreset (140)
+    # poserait, pas ceux de l onglet
+    if (-not (Test-PatternOn)) { return $false }
+    try {
+        if (-not $slow -or -not $tw -or -not $tw.Applies -or -not $tw.Tgt) { return $false }
+        if (Get-PatternCtxWhy $img $(if ($tw.Xfer) { $tw } else { $null })) { return $false }
+        if (Get-PatternOptWhy $opts $userTs -Preset:$Preset) { return $false }
+        if (-not $cp -or -not $cp.Post -or $cp.Blocker -or (-not $Preset -and [int]$numWRepair.Value -lt 2)) { return $false }
+        if (-not (Test-ContentRefApplies $img $eraseMode $opts $userTs) -or (Test-ContentOff $img)) { return $false }
+        foreach ($h in @($heads)) { if (Get-PatternTable ([string]$tw.Src) ([string]$tw.Tgt) ([string]$tw.Fam) ([int]$h)) { return $true } }
+    } catch { }
+    return $false
+}
+
+function Get-PatternSig {
+    # Ce que la table change au plan de l ecriture, pour sa memoire (Get-WritePlanSig, 145) : reglage, puis date et validite
+    # par tete des tables du couple du bandeau. Reglage decoche : '0' seul, rien n est lu
+    if (-not (Test-PatternOn)) { return '0' }
+    $s = [string]$cmbDrive.Text; $t = [string](Get-TargetDrive); $o = '1'
+    if ($s -and $t) { foreach ($f in 'std', 'long') { $e = Get-PatternEntry $s $t $f; if ($e) { $o += "|$f=$($e.At),$($e.Reads),$(Test-PatternValid $e $s $t $f 0),$(Test-PatternValid $e $s $t $f 1)" } } }
+    return $o
 }
 
 function Get-PatternPlan([string]$img, [bool]$slow, $tw, [string]$tgtDrive, $xp, $tl, $cp, $heads, [string]$userTs, $opts, [string]$eraseMode) {
@@ -735,8 +819,10 @@ function Get-PatternPlan([string]$img, [bool]$slow, $tw, [string]$tgtDrive, $xp,
     # triees) ; W ; Tab ; Q ; MaxNs ; MinNs ; Hold (File tenu ouvert en lecture partagee : gw peut le lire, une autre fenetre
     # de l application, qui partage le dossier temporaire, ne peut ni le supprimer ni le remplacer) }.
     # Reglage decoche : retour immediat, aucun effet. ctx, opt, check : dits au journal seulement pour une ecriture soignee
-    # pour un lecteur cible. Une erreur n arrete jamais l ecriture : On faux, une ligne, ecriture habituelle
+    # pour un lecteur cible. Une erreur n arrete jamais l ecriture : On faux, une ligne, ecriture habituelle. Ecriture lancee de
+    # la page « Ecrire » : WrRun.NoPat dit a son suivi si la table annoncee n est pas employee (Update-WrSteps, 147)
     $r = @{ On = $false; Why = 'off'; Text = ''; File = ''; Ref = ''; Tracks = @{}; Off = @{}; Direct = @{}; Dir = @(); W = @{ 0 = ''; 1 = '' }; Tab = @{ 0 = $null; 1 = $null }; Q = 0.0; MaxNs = 0.0; MinNs = 0.0; Hold = $null }
+    if ($script:WrRun) { $script:WrRun.NoPat = $true }
     if (-not (Test-PatternOn)) { return $r }
     $r.Why = 'ctx'
     if (-not $slow -or -not $tgtDrive) { return $r }
@@ -780,7 +866,7 @@ function Get-PatternPlan([string]$img, [bool]$slow, $tw, [string]$tgtDrive, $xp,
         }
     } catch { $r.On = $false; $r.Why = 'err'; $r.Text = $no -f ((T 'erreur : {0}') -f ([string]$_.Exception.Message).TrimEnd('.', ' ')) }
     finally { $stOp.Text = $old }
-    if ($r.On) { $script:PatternPlan = $r } else { Remove-PatternFiles $r; $r.File = ''; $r.Ref = '' }
+    if ($r.On) { $script:PatternPlan = $r; if ($script:WrRun) { $script:WrRun.NoPat = $false } } else { Remove-PatternFiles $r; $r.File = ''; $r.Ref = '' }
     return $r
 }
 

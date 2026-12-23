@@ -73,7 +73,8 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-
     foreach ($fd in (Get-CcAst $f.FullName).FindAll({ param($x) $x -is $tFn }, $false)) { $all[$fd.Name] = $fd }
 }
 $new = @('Get-ContentRefArgs', 'Start-ContentRef', 'Get-ContentRef', 'Get-FluxTrimmed', 'Compare-TrackContent', 'Add-ContentCheck', 'Get-ContentCheckText',
-         'Compare-ContentRefs', 'Get-SnappedFlux', 'Test-SnapPlace')   # 12.15 rc3 : constat d une image en flux
+         'Compare-ContentRefs', 'Get-SnappedFlux', 'Test-SnapPlace',   # 12.15 rc3 : constat d une image en flux
+         'Get-IpfZoneDiffs')   # 12.15 rc3 (P8) : zones d une piste protegee, constat seul (W1 ; testee par logic-restauration-zones, P)
 # rc9 (etape 2) : fonctions ajoutees, et celles qu elles lisent (images, champ Pistes)
 $new2 = @('Get-ContentGapWindows', 'Get-FluxIndexAt', 'Get-FluxSegments',   # 12.13 : blanc de piste d un IPF (serie R)
           'Test-ContentRefApplies', 'Get-ContentSureKeys', 'Test-RefIndexGap', 'Test-ContentOff', 'Set-ContentOff', 'Get-ContentDiffCounts', 'Set-ContentVerdicts', 'Get-ContentVerdict', 'Get-WriteContentPlan',

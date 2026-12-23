@@ -145,6 +145,45 @@ function Set-WriteIpfIgnore($rep, [string]$image) {
     return $pk.Count
 }
 
+function Get-IpfZoneDiffs($rep, $expected) {
+    # 12.15 rc3 (P8) : pistes protegees d un IPF (Rep.IpfProt) relues au controle : zones de densite de la relecture (flux des
+    # SCP du controle) comparees a celles du flux que gw tire de l image (Get-ContentRef ; Get-ScpCellZones et
+    # Test-ScpZoneMatch, 190). Tolerance ScpCzDiffCross : la reference n est pas une lecture du lecteur qui relit. Zone
+    # absente, zone en plus ou vitesse ecartee seulement : irregularite et erreurs des zones ne sont pas comparees (Disp,
+    # OutDisp et Ooc de la reference neutralises), une conversion n en a pas. Rend @{ Diff : un texte « piste (ecarts) » par piste qui
+    # differe ; Nm : pistes dont la relecture n est pas mesurable (effacee, illisible), donc non comparees }, vides pour une
+    # image sans piste protegee, sans conversion lisible, une piste sans zone dans l image ou absente de la relecture.
+    # Constat seul : ne change ni l etat des pistes ni les reecritures
+    $out = @{ Diff = @(); Nm = @() }
+    if (-not $rep.IpfProt -or -not $rep.Content -or $rep.Content.Orig) { return $out }
+    $keys = @($expected | Where-Object { $rep.IpfProt.ContainsKey([string]$_) })
+    if ($keys.Count -eq 0) { return $out }
+    $ref = Get-ContentRef $rep
+    if ($null -eq $ref) { return $out }
+    $rz = @{}; $fx = @{}
+    foreach ($k in $keys) {
+        $rt = $ref.Tracks[[int](Get-TrackKeyOrder $k)]
+        if ($null -eq $rt -or $rt.Count -eq 0) { continue }
+        $fl = New-Object 'System.Collections.Generic.List[int[]]'; foreach ($x in $rt) { $fl.Add([int[]]$x.Flux) }
+        $z = Get-ScpCellZones $fl
+        if (-not $z.Ok -or @($z.Zones).Count -eq 0) { continue }
+        $rz[[string]$k] = @{ OutDisp = [double]::NaN; Zones = @(foreach ($y in @($z.Zones)) { @{ T0 = $y.T0; T1 = $y.T1; Off = $y.Off; Disp = [double]::NaN; Ooc = [double]::PositiveInfinity } }) }
+    }
+    if ($rz.Count -eq 0) { return $out }
+    foreach ($scp in @($rep.Scps)) {
+        $d = [System.IO.File]::ReadAllBytes($scp)
+        foreach ($k in @($rz.Keys)) { $q = Read-ScpTrackFlux $scp ([int](Get-TrackKeyOrder $k)) $d; if ($q.Count -gt 0) { $fx[$k] = $q } }
+    }
+    foreach ($k in $keys) {
+        if (-not $fx.ContainsKey([string]$k)) { continue }
+        $c = Get-ScpCellZones $fx[[string]$k]
+        if (-not $c.Ok) { $out.Nm += [string]$k; continue }
+        $v = Test-ScpZoneMatch $rz[[string]$k] $c $false
+        if (-not $v.Ok) { $out.Diff += "$k ($(@($v.Why) -join (T ' ; ')))" }
+    }
+    return $out
+}
+
 function Set-CopyUnstable($rep, [string]$k, $m) {
     # gw ecrit un tour fige de la source : une zone instable d un tour a l autre relue sur la copie ne vient pas de la
     # source quand celle-ci n en contient pas a cette piste (image secteur, HFE v1/v2, piste stable d un SCP analyse).
@@ -557,6 +596,14 @@ function Invoke-WriteCheckAnalysis {
         # etat (non jugees), au premier controle
         $ipf = @($expected | Where-Object { $rep.IpfProt -and $rep.IpfProt.ContainsKey($_) })
         if ($ipf.Count -gt 0 -and $rep.Round -eq 0) { Append-Log ((T "Contrôle : {0} piste(s) protégée(s) contre la copie dans l'image IPF (densité non standard), non jugée(s) : ni réécrite(s) ni comptée(s) : {1}. Seul le logiciel lancé sur sa machine dit si la protection fonctionne.") -f "$($ipf.Count)", "$(Format-TrackList $ipf)") }
+        # 12.15 rc3 (P8) : zones de densite de ces pistes differentes de celles de l image, ou non mesurables a la relecture :
+        # une ligne chacune, simple constat ; une erreur ici ne laisse que la ligne absente
+        if ($ipf.Count -gt 0 -and $rep.Round -eq 0) {
+            $iz = $null; try { $iz = Get-IpfZoneDiffs $rep $ipf } catch { $iz = $null }
+            $izd = @(); $izn = @(); if ($iz) { $izd = @($iz.Diff); $izn = @($iz.Nm) }
+            if ($izn.Count -gt 0) { Append-Log ((T "Contrôle : zones de densité de {0} piste(s) protégée(s) de l'image IPF non mesurables à la relecture : {1}. Simple constat, sans effet sur le bilan ni sur les réécritures.") -f "$($izn.Count)", "$(Format-TrackList $izn)") }
+            if ($izd.Count -gt 0) { Append-Log ((T "Contrôle : zones de densité de {0} piste(s) protégée(s) différentes à la relecture de celles de l'image IPF : {1}. Simple constat, sans effet sur le bilan ni sur les réécritures.") -f "$($izd.Count)", ($izd -join (T ' ; '))) }
+        }
         # 12.15 rc3 (A3) : piste hors norme au contenu different de l original : gardee parmi les critiques (Test-RepIgnored)
         $ign = @(@($watch) + @($crit) | Where-Object { (Test-RepIgnored $rep $_) -and -not ($rep.IpfProt -and $rep.IpfProt.ContainsKey($_)) -and $unf -notcontains $_ -and $unc -notcontains $_ })
         $ovr = @($ign | Where-Object { $rep.SrcOver -and $rep.SrcOver.ContainsKey($_) })

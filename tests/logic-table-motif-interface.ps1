@@ -1,0 +1,368 @@
+﻿param([string]$Wt = '', [string]$Wiki = '', [string]$Work = '', [switch]$Ci)
+. (Join-Path $PSScriptRoot 'commun.ps1')
+$Wt = Get-TestRoot $Wt
+# 12.15 rc3, etape 12, lot 4 : table par motif, ce que l interface dit avant l ecriture, et la ligne « Table apprise ».
+#  T1  reglage absent : « Ce qui va se passer » (segments de Get-WritePlan, lignes de la page « Ecrire »), verification et
+#      durees des cartes, mot pour mot ceux du commit 4db9e1e ($tiRef, releves sur son code : -Wt <copie de ce commit>).
+#      Ces textes ne se modifient pas pour faire passer un lot.
+#  T2  les 25 cas de la grille de logic-table-motif-ecriture : reglage decoche, coche sans table et coche avec une table qui
+#      ne vaut plus : textes, verification et durees identiques a ceux du reglage absent.
+#  T3  table valable : annoncee exactement quand la vraie Start-ImageWrite irait jusqu a la conversion de l image
+#      (Get-PatternPlan) ; sinon, textes du reglage absent. Aucun effet : ni journal, ni conversion, ni fichier.
+#  T4  textes d une ecriture avec la table, francais et anglais : segment apres le lecteur cible, verification, corrections
+#      suspendues, page « Ecrire » (huit lignes, remplacement du contenu garde).
+#  T5  duree de la carte « Soignee » : sans la verification de gw, plus une minute ; « Rapide » inchangee.
+#  T6  memoire de la ligne (Get-WritePlanSig) : reglage, date et validite de la table.
+#  T7  etat de la ligne « Table apprise » : deux familles, table qui ne vaut plus, une tete seule, aucune, anglais.
+#  T8  « Oublier… » : refus pendant une operation, confirmation refusee, confirmee (les deux familles, journal, configuration).
+#  T9  onglet Ecriture, image deja choisie : phrase et case « Sans verification » refaites par le seul changement du reglage
+#      (Set-Setting) et par l oubli de la table (Invoke-PatternForget), sans autre evenement.
+#  T10 page « Ecrire » : table annoncee puis ecartee au lancement (conversion en echec, vraies Start-WrWrite et
+#      Start-ImageWrite) : le suivi reprend les lignes de l ecriture sans table ; table employee : lignes gardees.
+# Harnais : instructions reelles de logic-table-motif-ecriture, de son titre « Harnais » a ses modes. Aucun gw, aucune
+# fenetre, aucun materiel ; donnees fabriquees. Non couvert : rendu a l ecran.
+Import-TestWinForms
+$here = Get-TestWorkDir $MyInvocation.MyCommand.Path $Work
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
+$script:NChk = 0; $script:Fail = 0; $script:FailIds = @()
+function Chk([string]$id, [bool]$ok, [string]$d) {
+    $script:NChk++
+    $v = 'conforme'; if (-not $ok) { $script:Fail++; $script:FailIds += $id; $v = 'NON CONFORME' }
+    '{0,-8} {1,-12} {2}' -f $id, $v, $d
+}
+$tiTests = $PSScriptRoot
+$tk = $null; $er = $null
+$tiSt = @([System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'logic-table-motif-ecriture.ps1'), [ref]$tk, [ref]$er).EndBlock.Statements | ForEach-Object { $_.Extent.Text })
+$i0 = -1; $i1 = -1
+for ($i = 0; $i -lt $tiSt.Count; $i++) { if ($i0 -lt 0 -and $tiSt[$i].StartsWith('$utf8b = ')) { $i0 = $i }; if ($tiSt[$i].StartsWith('$tmModes = ')) { $i1 = $i } }
+if ($i0 -lt 0 -or $i1 -le $i0) { throw "harnais introuvable ($i0, $i1)" }
+$tiGen = Join-Path $here 'gen-ti-harnais.ps1'
+[System.IO.File]::WriteAllText($tiGen, (($tiSt[$i0..($i1 - 1)] -join "`r`n").Replace('$PSScriptRoot', '$tiTests') + "`r`n"), (New-Object System.Text.UTF8Encoding($true)))
+. $tiGen
+
+# =====================================================================================================================
+# Textes figes au commit 4db9e1e, reglage patternTable inconnu de ce commit
+$tiRef = [ordered]@{}
+$tiRef['P01'] = @'
+src Lecteur qui écrit : A
+erase effacement haute fréquence des pistes, 8 passes
+heads écriture tête 0 puis tête 1
+check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
+verify (check) contenu vérifié par l'application
+target ! pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0
+zones correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré ou seulement par la marge, d'après la relecture par le lecteur qui écrit
+gw --no-verify
+page src,erase,heads,target,check,verify,rewrite,replace
+ligne Pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0.
+ligne Réécriture des pistes faibles ou écartées de l'attendu, 3 passe(s) au plus.
+durees 16 4
+'@
+$tiRef['P02'] = @'
+src Lecteur qui écrit : A
+erase effacement haute fréquence des pistes, 8 passes
+measure mesure de la disquette : sur l'image à écrire (environ 12 min)
+heads écriture tête 0 puis tête 1
+check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
+verify (check) contenu vérifié par l'application
+target ! pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0
+zones correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré ou seulement par la marge, d'après la relecture par le lecteur qui écrit
+gw --no-verify
+page measure,erase,heads,target,check,verify,rewrite,replace
+ligne Pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0.
+ligne Réécriture des pistes faibles ou écartées de l'attendu, 3 passe(s) au plus.
+durees 24 4
+'@
+$tiRef['P04'] = @'
+src Lecteur qui écrit : A
+erase effacement haute fréquence des pistes, 8 passes
+measure mesure de la disquette : sur l'image à écrire (environ 12 min)
+heads écriture tête 0 puis tête 1
+check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
+verify (heads) vérification gw, 10 essai(s) au plus
+target ! pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0
+zones correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré ou seulement par la marge, d'après la relecture par le lecteur qui écrit
+gw --retries=10
+page measure,erase,heads,verify,target,check,rewrite,replace
+ligne Pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0.
+ligne Réécriture des pistes faibles ou écartées de l'attendu, 3 passe(s) au plus.
+durees 26 4
+'@
+$tiRef['P07'] = @'
+src Lecteur qui écrit : A
+erase effacement haute fréquence des pistes, 8 passes
+measure mesure de la disquette : sur l'image à écrire (environ 12 min)
+heads écriture tête 0 puis tête 1
+check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
+verify (check) contenu vérifié par l'application
+target ! pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0
+zones correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré ou seulement par la marge, d'après la relecture par le lecteur qui écrit
+gw --no-verify
+page measure,erase,heads,target,check,verify,rewrite,replace
+ligne Pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0.
+ligne Réécriture des pistes faibles ou écartées de l'attendu, 3 passe(s) au plus.
+durees 24 4
+'@
+$tiRef['P09'] = @'
+src Lecteur qui écrit : A
+erase effacement haute fréquence des pistes, 8 passes
+measure mesure de la disquette : sur l'image à écrire (environ 12 min)
+heads écriture tête 0 puis tête 1
+check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
+verify (check) contenu vérifié par l'application
+target ! pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0
+zones correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré ou seulement par la marge, d'après la relecture par le lecteur qui écrit
+adv options avancées : Sans vérification
+gw --no-verify
+page measure,erase,heads,target,check,verify,rewrite,replace
+ligne Pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0.
+ligne Réécriture des pistes faibles ou écartées de l'attendu, 3 passe(s) au plus.
+durees 24 4
+'@
+$tiRef['P12'] = @'
+src Lecteur qui écrit : A
+erase effacement haute fréquence des pistes, 8 passes
+heads écriture tête 0 puis tête 1
+check - contrôle complet non demandé
+verify (heads) vérification gw, 10 essai(s) au plus
+target ! pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0
+gw --retries=10
+page src,erase,heads,verify,target,check,replace
+ligne Pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0.
+durees 16 4
+'@
+$tiRef['P13'] = @'
+src Lecteur qui écrit : A
+erase effacement haute fréquence des pistes, 8 passes
+heads écriture de la tête 1 seule
+check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
+verify (check) contenu vérifié par l'application
+target ! pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0
+zones correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré ou seulement par la marge, d'après la relecture par le lecteur qui écrit
+adv options avancées : Pistes : c=0-19:h=1
+gw --no-verify
+page src,erase,heads,target,check,verify,rewrite,replace
+ligne Pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0.
+ligne Réécriture des pistes faibles ou écartées de l'attendu, 3 passe(s) au plus.
+durees 16 4
+'@
+$tiRef['P16'] = @'
+src Lecteur qui écrit : A
+erase effacement haute fréquence des pistes
+heads écriture des deux têtes ensemble
+check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
+verify (heads) vérification gw, 10 essai(s) au plus
+target ! pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0
+zones correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré ou seulement par la marge, d'après la relecture par le lecteur qui écrit
+gw --retries=10
+page src,erase,heads,verify,target,check,rewrite,replace
+ligne Pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0.
+ligne Réécriture des pistes faibles ou écartées de l'attendu, 3 passe(s) au plus.
+durees 16 4
+'@
+$tiRef['P17'] = @'
+src Lecteur qui écrit : A
+erase effacement haute fréquence des pistes, 8 passes
+measure mesure de la disquette : sur l'image à écrire (environ 12 min)
+heads écriture tête 0 puis tête 1
+check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
+verify (check) contenu vérifié par l'application
+gw --no-verify
+page src,measure,erase,heads,check,verify,rewrite,replace
+ligne Réécriture des pistes faibles, 3 passe(s) au plus.
+durees 24 4
+'@
+$tiRef['P19'] = @'
+src Lecteur qui écrit : A
+erase effacement haute fréquence des pistes, 8 passes
+measure mesure de la disquette : sur l'image à écrire (environ 12 min)
+heads écriture tête 0 puis tête 1
+check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
+verify (check) contenu vérifié par l'application
+target ! pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0
+zones correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré ou seulement par la marge, d'après la relecture par le lecteur qui écrit
+gw --no-verify
+page measure,erase,heads,target,check,verify,rewrite,replace
+ligne Pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0.
+ligne Réécriture des pistes faibles ou écartées de l'attendu, 3 passe(s) au plus.
+durees 24 4
+'@
+$tiRef['P21'] = @'
+src Lecteur qui écrit : A
+erase effacement haute fréquence des pistes, 8 passes
+heads écriture tête 0 puis tête 1
+check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
+verify - (heads) sans vérification gw (image flux écrite telle quelle)
+target ! lecteur cible 0 sans effet sur cette écriture : image flux écrite telle quelle, sans précompensation
+gw --retries=10
+page src,erase,heads,verify,target,check,rewrite,replace
+ligne Lecteur cible 0 sans effet sur cette écriture : image flux écrite telle quelle, sans précompensation.
+ligne Réécriture des pistes faibles, 3 passe(s) au plus.
+durees 7 1
+'@
+$tiRef['P23'] = @'
+src Lecteur qui écrit : A
+erase effacement haute fréquence des pistes
+heads écriture tête 0 puis tête 1
+check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
+verify (heads) vérification gw, 10 essai(s) au plus
+target ! pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0
+zones correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré ou seulement par la marge, d'après la relecture par le lecteur qui écrit
+gw --retries=10
+page src,erase,heads,verify,target,check,rewrite,replace
+ligne Pour le lecteur cible 0 : courbe de cette disquette × facteur par cylindre de la calibration croisée A → 0.
+ligne Réécriture des pistes faibles ou écartées de l'attendu, 3 passe(s) au plus.
+durees 13 4
+'@
+
+function Set-TiCase($sc, [string]$mode) {
+    # Onglet dans l etat du cas, avant le clic (memes reglages qu Invoke-TmCase)
+    if ($script:PatternPlan) { Remove-PatternFiles }
+    Reset-FkState
+    Set-Setting 'eraseHfreqPasses' 8
+    $txtWFile.Text = [string]$sc.Img; $cmbWFmt.SelectedIndex = 0
+    if ([string]$sc.Img -ceq $imAdf) { $cmbWFmt.SelectedItem = 'amiga.amigados' }
+    Set-TmCurves (-not $sc.NoOwn)
+    if ($sc.Tgt) { $script:TargetDrives['A'] = '0' }
+    $chkWSlow.Checked = $true; $chkWLevel.Checked = [bool]$sc.Mes; $cmbWLevelMode.SelectedIndex = 0
+    Set-TmCaseSettings ([string]$sc.Reg)
+    Set-TmModeSettings $mode
+    Update-WLevelUi
+}
+function Get-TiText($sc, [string]$mode) {
+    # Ce que l interface dit du cas : segments (! : critique ; - : sans objet), verification de gw, lignes de la page
+    # « Ecrire », durees des deux cartes
+    Set-TiCase $sc $mode
+    $script:TmConv = New-Object System.Collections.Generic.List[string]; $script:FkLog.Clear(); $op = [string]$stOp.Text
+    $o = New-Object System.Collections.Generic.List[string]
+    $p = Get-WritePlan; $script:TiPlan = $p
+    if ($p.Refuse) { $o.Add("refus $($p.Refuse)") }
+    foreach ($s in @($p.Segs)) { $o.Add("$($s.K)$(if ($s.Crit) { ' !' })$(if ($s.Skip) { ' -' })$(if ($s.Tie) { " ($($s.Tie))" }) $($s.T)") }
+    if ($p.Verify) { $o.Add("gw $(@($p.Verify.Args) -join ' ')") }
+    $md = if ($chkWSlow.Checked) { 'slow' } else { 'fast' }
+    $o.Add("page $((@(Select-WrLines @(Get-WrPlanLines $p $md) 8) | ForEach-Object { "$($_.K)" }) -join ',')")
+    foreach ($l in @(Get-WrPlanLines $p $md)) { if (@('target', 'rewrite') -contains [string]$l.K) { $o.Add("ligne $($l.T)") } }
+    $o.Add("durees $(Get-WrModeMinutes 'slow') $(Get-WrModeMinutes 'fast')")
+    $script:TiSide = "$($script:FkLog.Count) $($script:TmConv.Count) $(@(Get-TmPatternFiles).Count) $([string]$stOp.Text -ceq $op)"
+    $script:Restore = $null
+    return , [string[]]@($o | ForEach-Object { ConvertTo-TmText $_ })
+}
+
+'--- T1 : reglage absent'
+$rel = New-Object System.Collections.Generic.List[string]; $abs = @{}
+foreach ($sc in $tmCases) {
+    $abs[$sc.Id] = Get-TiText $sc ''
+    $rel.Add("== $($sc.Id)"); foreach ($x in $abs[$sc.Id]) { $rel.Add($x) }
+    if ($tiRef.Contains($sc.Id)) { $dif = Compare-TmText ([string[]]@(([string]$tiRef[$sc.Id]) -split "`r?`n")) $abs[$sc.Id]; Chk "T1-$($sc.Id)" ($dif -ceq '') "$($sc.T) ; ecart avec 4db9e1e : $(if ($dif) { $dif } else { 'aucun' })" }
+}
+[System.IO.File]::WriteAllText((Join-Path $here 'releve.txt'), (($rel.ToArray() -join "`r`n") + "`r`n"), $utf8b)
+if (-not (Get-Command Test-PatternLikely -ErrorAction SilentlyContinue)) { "source sans table par motif : releve seul"; exit 0 }
+
+'--- T2 : sans table valable'
+$side = @()
+foreach ($md in 'decoche', 'coche', 'perimee') {
+    $b = @(); foreach ($sc in $tmCases) { $dif = Compare-TmText $abs[$sc.Id] (Get-TiText $sc $md); if ($dif) { $b += "$($sc.Id) $dif" }; if ($script:TiSide -cne '0 0 0 True') { $side += "$md $($sc.Id) $($script:TiSide)" } }
+    Chk "T2-$md" ($b.Count -eq 0) "$($tmCases.Count) cas : textes, verification et durees du reglage absent ; ecarts : $(if ($b.Count) { $b -join ' | ' } else { 'aucun' })"
+}
+
+'--- T3 : table valable'
+$b3 = @(); $on = @(); $val = @{}; $sl = @()
+foreach ($sc in $tmCases) {
+    $x = Get-TiText $sc 'valable'; $val[$sc.Id] = $x
+    if ($script:TiSide -cne '0 0 0 True') { $side += "valable $($sc.Id) $($script:TiSide)" }
+    $likely = @($x | Where-Object { $_.StartsWith('pattern ') }).Count -eq 1
+    if ($likely) { $on += $sc.Id } else {
+        # Carte « Soignee » : les reglages que « Soignee » poserait (controle, 3 passes, sans « Sans verification »), pas ceux
+        # du cas : elle compte la table quand l ecriture reglee a la main ne l emploierait pas (P09, P10, P12, P16, P25) : une
+        # minute de plus, ou la duree de la meme image en P04 quand gw la verifie sans table (P25). Tetes echangees (P08) :
+        # « Soignee » garde hswap, qui exclut la table : rien de plus
+        $y = [string[]]@($x); $n = $y.Count - 1; $da = [regex]::Match($abs[$sc.Id][$n], '^durees (\d+) (\d+)$'); $dy = [regex]::Match($y[$n], '^durees (\d+) (\d+)$')
+        if ($da.Success -and $dy.Success -and [int]$dy.Groups[1].Value -eq $(if ($sc.Img -ceq $imMix) { [int][regex]::Match(($val['P04'] -join "`n"), '(?m)^durees (\d+) ').Groups[1].Value } else { [int]$da.Groups[1].Value + 1 }) -and $dy.Groups[2].Value -ceq $da.Groups[2].Value) { $sl += $sc.Id; $y[$n] = $abs[$sc.Id][$n] }
+        $dif = Compare-TmText $abs[$sc.Id] $y; if ($dif) { $b3 += "$($sc.Id) $dif" }
+    }
+    $script:TmSrc = @{ Src = ''; Code = 1 }; [void](Invoke-TmCase $sc 'valable' -WriteOnly)
+    $went = @($script:FkLog | Where-Object { ([string]$_).StartsWith("Table par motif non employée : conversion de l'image impossible") }).Count -eq 1
+    if ($went -ne $likely) { $b3 += "$($sc.Id) : annoncee $likely, employee $went" }
+}
+Chk 'T3' ($b3.Count -eq 0 -and ($on -join ',') -ceq 'P01,P02,P03,P04,P05,P06,P07,P11,P13,P24' -and ($sl -join ',') -ceq 'P09,P10,P12,P16,P25') "table annoncee : $($on -join ', ') ; la vraie ecriture va jusqu a la conversion pour les memes cas ; autres cas : textes du reglage absent (duree de la carte « Soignee » avec la table : $($sl -join ', ')) ; ecarts : $(if ($b3.Count) { $b3 -join ' | ' } else { 'aucun' })"
+Chk 'T3b' ($side.Count -eq 0) "calcul de la ligne, des cartes : aucune ligne de journal, aucune conversion, aucun fichier, barre d etat inchangee ; ecarts : $(if ($side.Count) { $side -join ' | ' } else { 'aucun' })"
+
+'--- T4 : textes'
+$x = $val['P01']; $a = $abs['P01']
+$iT = [array]::FindIndex([string[]]$x, [Predicate[string]] { param($s) $s.StartsWith('target ') })
+$M15 = "contenu vérifié par l'application pour les pistes écrites avec la table par motif, par gw pour les autres"
+$t4 = [ordered]@{
+    'segment apres le lecteur cible' = ($iT -gt 0 -and $x[$iT + 1] -ceq 'pattern ! table par motif pour le lecteur 0')
+    'verification' = (@($x | Where-Object { $_ -ceq "verify (check) $M15" }).Count -eq 1 -and @($x | Where-Object { $_ -match '^verify' }).Count -eq 1)
+    'verification de gw gardee' = (@($x | Where-Object { $_ -ceq 'gw --retries=10' }).Count -eq 1 -and @($a | Where-Object { $_ -ceq 'gw --no-verify' }).Count -eq 1)
+    'corrections suspendues' = (@($a | Where-Object { $_.StartsWith('zones ') }).Count -eq 1 -and @($x | Where-Object { $_.StartsWith('zones ') }).Count -eq 0)
+    'reecritures' = (@($x | Where-Object { $_ -ceq 'ligne Réécriture des pistes faibles, 3 passe(s) au plus.' }).Count -eq 1)
+    'ligne du lecteur cible' = (@($x | Where-Object { $_.StartsWith('ligne Pour le lecteur cible 0 : ') -and $_.EndsWith(' ; table par motif pour le lecteur 0.') }).Count -eq 1)
+    'huit lignes au plus, remplacement garde' = (@($x | Where-Object { $_ -match '^page .*target,check,verify,rewrite,replace$' }).Count -eq 1 -and @($x | Where-Object { $_ -match '^page .*pattern' }).Count -eq 0)
+}
+$script:Lang = 'en'; $e = Get-TiText $tmCases[0] 'valable'; $script:Lang = 'fr'
+$t4['anglais'] = (@($e | Where-Object { $_ -ceq 'pattern ! pattern table for drive 0' }).Count -eq 1 -and @($e | Where-Object { $_ -ceq 'verify (check) content verified by the application for tracks written with the pattern table, by gw for the others' }).Count -eq 1 -and @($e | Where-Object { $_.StartsWith('ligne ') -and $_.EndsWith('; pattern table for drive 0.') }).Count -eq 1)
+$b4 = @($t4.Keys | Where-Object { -not $t4[$_] })
+Chk 'T4' ($b4.Count -eq 0) "$(@($t4.Keys) -join ', ') ; ecarts : $(if ($b4.Count) { ($b4 -join ', ') + ' : ' + ($x -join ' | ') } else { 'aucun' })"
+
+'--- T5 : durees'
+$du = @{}; foreach ($id in 'P01', 'P02', 'P04') { foreach ($q in @(@('a', $abs), @('v', $val))) { $du["$id$($q[0])"] = @([regex]::Match(($q[1][$id] -join "`n"), '(?m)^durees (\d+) (\d+)$').Groups | Select-Object -Skip 1 | ForEach-Object { [int]$_.Value }) } }
+Chk 'T5' ($du['P01v'][0] -eq $du['P01a'][0] + 1 -and $du['P02v'][0] -eq $du['P02a'][0] + 1 -and $du['P04v'][0] -eq $du['P02v'][0] -and $du['P04a'][0] -gt $du['P02a'][0] -and $du['P01v'][1] -eq $du['P01a'][1]) "« Soignee » : $($du['P01a'][0]) min, avec la table $($du['P01v'][0]) ; image que gw verifie : $($du['P04a'][0]), avec la table $($du['P04v'][0]) comme une image du meme nombre de pistes ; « Rapide » inchangee ($($du['P01v'][1]))"
+
+'--- T6 : memoire de la ligne'
+Set-TiCase $tmCases[0] ''; $s0 = Get-WritePlanSig; Set-TiCase $tmCases[0] 'decoche'; $s1 = Get-WritePlanSig; Set-TiCase $tmCases[0] 'coche'; $s2 = Get-WritePlanSig
+Set-TiCase $tmCases[0] 'valable'; $s3 = Get-WritePlanSig; $script:WPlanMemo = $null; $n0 = @((Get-WritePlanCached).Segs | Where-Object { $_.K -ceq 'pattern' }).Count
+$script:PatternTables['A>0|std'].At = '2026-12-23 10:00:00'; $s4 = Get-WritePlanSig
+$script:PatternTables['A>0|std'].XDate = @{ '0' = '01/01/2001 00:00'; '1' = '01/01/2001 00:00' }; $s5 = Get-WritePlanSig; $n1 = @((Get-WritePlanCached).Segs | Where-Object { $_.K -ceq 'pattern' }).Count
+[void](Remove-PatternTable 'A' '0'); $s6 = Get-WritePlanSig
+Chk 'T6' ($s0 -ceq $s1 -and @(@($s1, $s2, $s3, $s4, $s5) | Sort-Object -Unique).Count -eq 5 -and $s6 -ceq $s2 -and $n0 -eq 1 -and $n1 -eq 0) "signature : absent et decoche identiques ; coche, table valable, autre date, table qui ne vaut plus : toutes differentes ; oubliee : celle sans table ; ligne en memoire suivie ($n0 puis $n1)"
+
+'--- T7 : etat de la ligne « Table apprise »'
+Set-TiCase $tmCases[0] 'valable'; $script:PatternTables['A>0|std'].At = '2026-12-23 10:00:00'; $script:PatternTables['A>0|long'].At = '2026-12-22 09:00:00'
+$q1 = Get-PatternStateText 'A' '0'; $script:Lang = 'en'; $q1e = Get-PatternStateText 'A' '0'; $script:Lang = 'fr'
+$script:PatternTables['A>0|std'].XDate['1'] = '01/01/2001 00:00'; $script:PatternTables['A>0|std'].D.Remove('0.3'); $script:PatternTables['A>0|long'].Calc = '1.0'
+$q2 = Get-PatternStateText 'A' '0'; $q3 = Get-PatternStateText 'A' ''; $q4 = Get-PatternStateText '0' 'A'
+$fS = Get-CalibFamilyName 'std'; $fL = Get-CalibFamilyName 'long'
+$w1 = "A → 0 : $fS, 8 zone(s), apprise le 23/12/2026`nA → 0 : $fL, 8 zone(s), apprise le 22/12/2026"; $w2 = "A → 0 : $fS, 3 zone(s), apprise le 23/12/2026`nA → 0 : $fL, ne vaut plus"
+Chk 'T7' ($q1 -ceq $w1 -and $q2 -ceq $w2 -and $q3 -ceq 'aucune' -and $q4 -ceq 'aucune' -and $q1e.StartsWith('A → 0: ') -and $q1e.Contains(', 8 zone(s), learned on 23/12/2026')) "deux familles : « $($q1.Replace("`n", ' / ')) » ; une tete et une famille qui ne valent plus : « $($q2.Replace("`n", ' / ')) » ; sans lecteur cible, autre sens : « $q3 », « $q4 » ; anglais : « $($q1e.Replace("`n", ' / ')) »"
+
+'--- T8 : oubli'
+$script:TiAsk = @(); $script:TiMsg = @(); $script:TiSave = 0; $script:TiBusy = ''; $script:TiGo = $false
+function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '') { $script:TiAsk += "$Heading / $Text / $GoText"; return $script:TiGo }
+function Show-AppMessage([string]$text, [string]$title, [string]$buttons, [string]$icon) { $script:TiMsg += $text; return 'OK' }
+function Get-DriveEditRefusal { return $script:TiBusy }
+function Save-Config { $script:TiSave++; return $true }
+$script:FkLog.Clear(); $z = @()
+$script:TiBusy = 'occupe'; $script:TiGo = $true; $n = Invoke-PatternForget 'A' '0'; $z += ($n -eq 0 -and $script:PatternTables.Count -eq 2 -and $script:TiAsk.Count -eq 0 -and ($script:TiMsg -join '') -ceq 'occupe')
+$script:TiBusy = ''; $script:TiGo = $false; $n = Invoke-PatternForget 'A' '0'; $z += ($n -eq 0 -and $script:PatternTables.Count -eq 2 -and $script:TiSave -eq 0 -and $script:FkLog.Count -eq 0)
+$z += ($script:TiAsk.Count -eq 1 -and $script:TiAsk[0] -ceq "Oublier la table par motif A → 0 ? / Les écritures suivantes pour le lecteur 0 se feront sans table, jusqu'à ce qu'une autre soit apprise. / Oublier")
+$script:PatternTables['A>1|std'] = New-TmTable 'std'; $script:TiGo = $true; $n = Invoke-PatternForget 'A' '0'
+$z += ($n -eq 2 -and (@($script:PatternTables.Keys) -join ',') -ceq 'A>1|std' -and $script:TiSave -eq 1 -and ($script:FkLog -join '|') -ceq 'Table par motif A → 0 oubliée (2 famille(s)).' -and -not (Test-PatternStored 'A' '0') -and (Test-PatternStored 'A' '1'))
+$n = Invoke-PatternForget 'A' '0'; $n2 = Invoke-PatternForget 'A' ''; $z += ($n -eq 0 -and $n2 -eq 0 -and $script:TiAsk.Count -eq 2 -and $script:TiSave -eq 1)
+Chk 'T8' ($z -notcontains $false) "operation en cours : refus dit, rien ; question refusee : rien ; texte de la question ; acceptee : deux familles retirees, autre couple garde, une ligne, une configuration ; sans table : aucune question ($($z -join ', '))"
+
+'--- T9 : onglet Ecriture refait'
+function Get-TiTab { return "$(@(@($script:WPlanCur.Segs) | Where-Object { [string]$_.K -ceq 'pattern' }).Count) $(@(@($script:WPlanCur.Segs) | Where-Object { [string]$_.K -ceq 'zones' }).Count) $([string]$lblWPlan.Text -like '*table par motif*') $($chkWNoVerify.Enabled)" }
+Set-TiCase $tmCases[0] 'valable'; Set-Setting 'patternTable' $false; $u0 = Get-TiTab
+Set-Setting 'patternTable' $true; $u1 = Get-TiTab
+Set-Setting 'patternTable' $false; $u2 = Get-TiTab
+Set-Setting 'patternTable' $true; $script:TiGo = $true; $n = Invoke-PatternForget 'A' '0'; $u3 = Get-TiTab
+Chk 'T9' ($u0 -ceq '0 1 False False' -and $u1 -ceq '1 0 True True' -and $u2 -ceq $u0 -and $n -eq 2 -and $u3 -ceq $u0) "table annoncee, zones annoncees, texte affiche, case « Sans verification » active : decoche « $u0 », coche « $u1 », redecoche « $u2 », table oubliee « $u3 »"
+
+'--- T10 : suivi de la page « Ecrire »'
+function Update-WrPage { }
+function Start-UnattendedWrite { }
+function Start-LibWrite([string]$mode, $s) { $script:TiLib = $mode }
+function Get-TiSteps { return ((@($script:WrRun.Steps) | ForEach-Object { "$($_.K)=$($_.State) $($_.T)" }) -join ' | ') }
+$script:WrMode = 'slow'; $script:WrSel = @{ Path = [string]$tmCases[0].Img }; $script:TiLib = ''; $script:GwProc = $null
+Set-TiCase $tmCases[0] 'decoche'; $script:WPlanMemo = $null; Start-WrWrite; $sOff = Get-TiSteps; $aOff = $script:WrRun.StepsAlt
+Set-TiCase $tmCases[0] 'valable'; $script:WPlanMemo = $null; Start-WrWrite; $sOn = Get-TiSteps
+Update-WrSteps $script:WrRun; $sOn1 = Get-TiSteps                       # avant la decision : rien ne change
+$script:TmSrc = @{ Src = ''; Code = 1 }; [void](Invoke-TmCase $tmCases[0] 'valable' -WriteOnly)
+$np = $script:WrRun.NoPat; $script:WriteProg = $null; $script:WriteWarm = $null; Update-WrSteps $script:WrRun; $sKo = Get-TiSteps
+Set-TiCase $tmCases[0] 'valable'; $script:WPlanMemo = $null; Start-WrWrite; $script:WrRun.NoPat = $false; Update-WrSteps $script:WrRun; $sOk = Get-TiSteps
+$script:WrRun = $null
+Chk 'T10' ($script:TiLib -ceq 'slow' -and $null -eq $aOff -and $sOn -cne $sOff -and $sOn.Contains('table par motif pour le lecteur 0') -and $sOn1 -ceq $sOn -and $np -eq $true -and $sKo -ceq $sOff -and -not $sKo.Contains('table par motif') -and $sOk -ceq $sOn) "annoncee au lancement ; conversion en echec : lignes de l ecriture sans table ; employee : lignes gardees ; apres l echec : $sKo"
+
+"=== bilan logic-table-motif-interface : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$(if ($script:Fail) { " ; NON CONFORMES : $($script:FailIds -join ', ')" }) ; $([int]$sw.Elapsed.TotalSeconds) s"
+if ($script:Fail) { exit 1 }
+exit 0

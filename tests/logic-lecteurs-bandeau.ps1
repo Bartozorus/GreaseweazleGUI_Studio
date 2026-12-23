@@ -213,6 +213,7 @@ function Update-RsFmtFound { }
 function Update-RsCalib { }
 function Update-CmpFmtFound { }
 function Reset-LibDat { }
+function Update-WritePlanUi { }   # 12.15 rc3 : reglage patternTable (Update-SettingDependents)
 function Set-JitterThresholds([int]$ok, [int]$watch) { $script:JitterOk = $ok; $script:JitterWatch = $watch }
 function Test-RawFluxWrite([string]$img, [string]$fmt) { return $false }
 function Get-ImageEncoding([string]$path, [string]$fmt) { return @{ NonMfm = $false; Name = 'MFM' } }
@@ -1575,7 +1576,10 @@ $allow = @('110 Get-CommonArgs Get-DriveConn', '110 Start-DriveDetect Get-DriveC
            '149 New-DrvPage Set-DrivesDialogDetail', '149 New-DrvPage Update-DrivesDialogRecal', '149 New-DrvPage Undo-TargetRecalGesture', '149 New-DrvPage Get-DrivesDialogRow',
            '149 New-DrvPage Invoke-DrivesDialogGesture', '149 New-DrvPage Show-DrivesDialogCurve', '149 Show-DrvPage Get-DrivesDialogRow', '149 Show-DrvPage Update-DrivesDialog',
            '149 Update-DrvPageLayout Get-DriveWidestName', '149 Update-DrvPageLayout Get-DrvTextHeight', '149 Update-DrvPageLayout Get-DrivesStateSamples', '149 Update-DrvPageLayout Get-DrivesDetailSamples', '149 Update-DrvPageLayout Get-DrivesDialogRow', '149 Get-HwChipModel Get-DriveLabel', '510  New-HwChip', '600  Update-HwChip',
-           '149 Get-DrvPageListWidth Get-DriveCableText', '149 Get-DrvPageListWidth Get-DriveWidestName', '149 Update-DrvPageLayout Get-DriveConnGroupText')
+           '149 Get-DrvPageListWidth Get-DriveCableText', '149 Get-DrvPageListWidth Get-DriveWidestName', '149 Update-DrvPageLayout Get-DriveConnGroupText',
+           '143 Invoke-PatternForget Get-DriveEditRefusal')
+# 12.15 rc3 (etape 12) : « Oublier… » de la table par motif (143), pour tous, lecteurs enregistres ou non : refus commun
+# pendant une operation ou une calibration B ; ajoute a dessein
 # 12.15 rc2 (D8-o) : largeur de la liste de la page « Lecteurs » (Get-DrvPageListWidth, 149), pour tous comme
 # Update-DrvPageLayout qui l appelle : textes des en-tetes de connexion (nappe) et nom le plus large admis ; ajoutes a dessein ;
 # cloture de l etape 1 : en-tetes refaits par Update-DrvPageLayout (Get-DriveConnGroupText, sans la nappe sur une liste etroite)

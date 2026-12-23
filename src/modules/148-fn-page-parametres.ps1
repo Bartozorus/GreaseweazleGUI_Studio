@@ -93,6 +93,7 @@ function Invoke-SetAction([string]$id) {
         'jitter'  { Show-JitterSettings }
         'libDat'  { Select-LibDatFile }
         'delays'  { Show-Tab $tabD }
+        'patTab'  { [void](Invoke-PatternForget ([string]$cmbDrive.Text) ([string](Get-TargetDrive))) }   # 12.15 rc3 (143)
     }
 }
 
@@ -101,6 +102,7 @@ function Get-SetActionValue([string]$id) {
     switch ($id) {
         'jitter' { return ((T 'SAIN sous {0} ns, À SURVEILLER sous {1} ns') -f "$($script:JitterOk)", "$($script:JitterWatch)") }
         'libDat' { $p = [string](Get-Setting 'libDat'); if ($p) { return [System.IO.Path]::GetFileName($p) } else { return (T 'aucune') } }
+        'patTab' { return (Get-PatternStateText ([string]$cmbDrive.Text) ([string](Get-TargetDrive))) }   # 12.15 rc3 : couple du bandeau
     }
     return ''
 }
@@ -202,9 +204,13 @@ function Update-SetMods {
     # Liens « modifie » et nombre de reglages differents de leur valeur par defaut des lignes montrees ; etat actif des
     # miroirs (un compteur grise dans son onglet l est aussi ici) ; valeurs a cote des boutons
     if (-not $script:SetRows) { return }
-    $n = 0
+    $n = 0; $re = $false
     foreach ($r in $script:SetRows) {
-        if ($r.Kind -eq 'act') { if ($r.Val) { $t = Get-SetActionValue ([string]$r.Act); if ($r.Val.Text -cne $t) { $r.Val.Text = $t } }; continue }
+        if ($r.Kind -eq 'act') {
+            if ($r.Val) { $t = Get-SetActionValue ([string]$r.Act); if ($r.Val.Text -cne $t) { $r.Val.Text = $t; if ($r.Shown) { $re = $true } } }
+            if ([string]$r.Act -ceq 'patTab') { $en = [bool](Test-PatternStored ([string]$cmbDrive.Text) ([string](Get-TargetDrive))); if ($r.Ctl.Enabled -ne $en) { $r.Ctl.Enabled = $en } }
+            continue
+        }
         # Etat tenu sur la ligne (IsMod, Shown) : la propriete Visible d un controle d une page cachee se lit toujours fausse
         $mod = Test-SetRowModified $r
         $r.IsMod = $mod; $r.Mod.Visible = $mod
@@ -217,6 +223,7 @@ function Update-SetMods {
             try { Set-SettingCtlValue $r.Ctl ([string]$r.Src) (Get-Setting ([string]$r.Src)) } finally { $script:SettingSync = $sv }
         }
     }
+    if ($re) { Update-SetLayout }   # 12.15 rc3 : place d une ligne selon la longueur de sa valeur
     if ($lblSetCount) {
         $t = Get-SetCountText $n; if ($lblSetCount.Text -cne $t) { $lblSetCount.Text = $t }
         # Relecture finale : place du compte d apres son texte (plus long des qu un reglage est modifie)
@@ -282,13 +289,27 @@ function Update-SetLayout {
             $r.Ctl.Location = New-Object System.Drawing.Point($ctlX, 7)
             $r.Mod.Location = New-Object System.Drawing.Point(($ctlX - 10 - $r.Mod.PreferredWidth), 12)
             $lw = [math]::Max(60, $r.Mod.Left - 8 - 12)
-            if ($r.Val) { $r.Val.Location = New-Object System.Drawing.Point([math]::Max(12, $ctlX - 12 - $r.Val.PreferredWidth), 13); $lw = [math]::Max(60, $r.Val.Left - 8 - 12) }
+            # 12.15 rc3 : valeur trop longue pour tenir entre le titre entier et le bouton, ou sur plusieurs lignes (table par
+            # motif, deux familles) : sous le titre, sur la largeur de la ligne
+            $under = $false
+            if ($r.Val) {
+                $r.Val.MaximumSize = [System.Drawing.Size]::Empty
+                $under = ([string]$r.Val.Text).Contains("`n") -or ($r.Val.PreferredWidth -gt $ctlX - 12 - 12 - 8 - $r.Lbl.PreferredWidth)
+                if ($under) { $lw = [math]::Max(60, $ctlX - 12 - 12) }
+                else { $r.Val.Location = New-Object System.Drawing.Point([math]::Max(12, $ctlX - 12 - $r.Val.PreferredWidth), 13); $lw = [math]::Max(60, $r.Val.Left - 8 - 12) }
+            }
             # 12.15 rc2 (etape 7, rendu) : titre plus large que sa place (titre long a la taille minimale de la fenetre) :
             # sur deux lignes ou plus au lieu d etre coupe
             $th = 22
             if ($r.Lbl.PreferredWidth -gt $lw) { $th = [math]::Max(22, [int]$r.Lbl.GetPreferredSize((New-Object System.Drawing.Size($lw, 0))).Height) }
             $r.Lbl.SetBounds(12, 11, $lw, $th)
             $dy = 16 + $th
+            if ($under) {
+                $vs = $r.Val.GetPreferredSize((New-Object System.Drawing.Size(($bw - 24), 0)))
+                $r.Val.MaximumSize = New-Object System.Drawing.Size(($bw - 24), 0)
+                $r.Val.Location = New-Object System.Drawing.Point(12, [math]::Max($dy, $r.Ctl.Bottom + 1))
+                $dy = $r.Val.Top + [int]$vs.Height + 5
+            }
             $dx = 12
         }
         $dw = [math]::Max(80, $bw - $dx - 12)

@@ -168,6 +168,7 @@ function Update-RsFmtFound { }
 function Update-RsCalib { }
 function Update-CmpFmtFound { }
 function Reset-LibDat { }
+function Update-WritePlanUi { }   # 12.15 rc3 : reglage patternTable (Update-SettingDependents)
 function Set-JitterThresholds([int]$ok, [int]$watch) { $script:JitterOk = $ok; $script:JitterWatch = $watch }
 function Test-RawFluxWrite([string]$img, [string]$fmt) { return $false }
 function Get-ImageEncoding([string]$path, [string]$fmt) { return @{ NonMfm = $false; Name = 'MFM' } }

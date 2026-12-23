@@ -42,8 +42,9 @@ Chk 'X1' ($blocks.Count -eq $nList -and $nList -gt 0) "$($blocks.Count) instruct
 # X2 : un test qui recopie une instruction Add-Type de l application dans son fichier de travail la compile, sur le poste
 # de developpement aussi (regle du poste : aucune compilation nouvelle sans l avoir voulue). Recenses dans le texte des
 # tests, celui-ci mis a part (il ne compile qu avec -Ci) : recherche d une instruction Add-Type dans les modules, ou appel
-# de Get-Cal2CurveFit (cal2-commun.ps1). La phrase « Sans -Ci » de tests\README.md doit nommer ces tests, et eux seuls
-$rxFind = [regex]::Escape("GetCommandName() -eq 'Add-Type'")
+# de Get-Cal2CurveFit (cal2-commun.ps1), ou reprise du harnais de logic-table-motif-ecriture, dont l instruction Add-Type
+# est executee sans etre ecrite dans la suite qui le reprend. La phrase « Sans -Ci » de tests\README.md doit nommer ces tests, et eux seuls
+$rxFind = [regex]::Escape("GetCommandName() -eq 'Add-Type'") + '|' + [regex]::Escape("Join-Path `$PSScriptRoot 'logic-table-motif-ecriture.ps1'")
 $users = @()
 foreach ($f in @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter 'logic-*.ps1' -File | Sort-Object Name)) {
     if ($f.Name -eq 'logic-csharp-compilation.ps1') { continue }

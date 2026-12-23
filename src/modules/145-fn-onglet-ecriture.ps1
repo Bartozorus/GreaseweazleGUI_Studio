@@ -117,7 +117,7 @@ function Register-WPlanCtl($c) {
     elseif ($c -is [System.Windows.Forms.TextBox]) { $c.Add_TextChanged({ Update-WritePlanUi -Typing:([bool]$this.Focused) }); $c.Add_Leave({ Update-WritePlanUi }) }
 }
 
-function Get-WritePlan {
+function Get-WritePlan([switch]$NoPattern) {
     # 12.11 (L10, specification « onglet-ecriture » § 2.5, corrigee par B1 du plan) : ce que ferait le bouton ECRIRE
     # (Start-WriteTabWrite) avec l onglet tel qu il est : @{ Refuse ; Segs }. Refuse : texte d un refus connu, dans l ordre
     # ou le clic les rencontre (fichier image absent, Start-ImageWrite ; lecteur cible, Get-TargetWriteInfo ; « Test
@@ -222,14 +222,23 @@ function Get-WritePlan {
     # infobulle de la case « Sans verification » et du champ « Essais » (Update-WVerifyUi)
     # 12.12 rc9 : verification du contenu par l application a la place de celle de gw (Get-WriteContentPlan, 140), sur
     # les memes entrees que Start-ImageWrite (effacement du controle, options de l ecriture)
-    $r.Verify = Get-WriteVerifyPlan $cp (Get-WriteContentPlan $img $slow $cp ([string]$ep.Check) $userTs (@(Get-CommonArgs) + @(Get-WriteFormatArgs)))
+    $wo = @(Get-CommonArgs) + @(Get-WriteFormatArgs)
+    $ctp = Get-WriteContentPlan $img $slow $cp ([string]$ep.Check) $userTs $wo
+    # 12.15 rc3 : table par motif (Test-PatternLikely, 143 : conditions de Get-PatternPlan connues sans conversion ; reglage
+    # patternTable decoche : faux, rien ne change) : comme Start-ImageWrite, la verification de gw reste pour les pistes
+    # ecrites depuis l image, et les corrections de zones et de tete sont suspendues (plus bas). NoPattern : le plan de la
+    # meme ecriture si la table est ecartee au lancement (Start-WrWrite, 147)
+    $pat = (-not $NoPattern) -and [bool](Test-PatternLikely $img $slow $tw $cp $wh.Heads $userTs $wo ([string]$ep.Check))
+    if ($pat) { $ctp.On = $false }
+    $r.Verify = Get-WriteVerifyPlan $cp $ctp
     # Image flux ecrite telle quelle (Test-RawFluxWrite, 140) : gw ne verifie que les pistes MasterTrack (tools/write.py),
     # jamais un flux brut, quels que soient la case « Sans verification » et le champ « Essais » : la ligne le dit
     $vraw = (-not $r.Verify.NoVerify -and (Test-RawFluxWrite $img $fmt))
     $vseg = if ($vraw -and $script:Restore -and $script:Restore.Regular) { (T 'sans vérification gw (image flux)') } elseif ($vraw) { (T 'sans vérification gw (image flux écrite telle quelle)') } else { Get-WriteVerifyText $r.Verify 'seg' }
     # rc10 : verification faite au controle (contenu compare par l application) ou pendant l ecriture (gw) ; sans objet
     # sans aucune des deux
-    [void]$sg.Add(@{ T = $vseg; Crit = $false; K = 'verify'; Skip = ($vraw -or ([bool]$r.Verify.NoVerify -and -not [bool]$r.Verify.ByCheck)); Tie = $(if ($r.Verify.ByCheck) { 'check' } else { 'heads' }) })
+    if ($pat) { [void]$sg.Add(@{ T = (T "contenu vérifié par l'application pour les pistes écrites avec la table par motif, par gw pour les autres"); Crit = $false; K = 'verify'; Skip = $false; Tie = 'check' }) }
+    else { [void]$sg.Add(@{ T = $vseg; Crit = $false; K = 'verify'; Skip = ($vraw -or ([bool]$r.Verify.NoVerify -and -not [bool]$r.Verify.ByCheck)); Tie = $(if ($r.Verify.ByCheck) { 'check' } else { 'heads' }) }) }
     # Lecteur cible : courbes croisees ecrites (texte du journal de Start-ImageWrite), ou sans effet (meme texte). 12.11
     # (rc2) : avec la courbe propre du lecteur qui ecrit (Xfer, Get-TargetWriteInfo) : courbe de cette disquette x facteur
     # par cylindre de la calibration croisee (Get-TargetTransferPlan) ; sans elle, texte de la rc1. Segment critique (la
@@ -246,12 +255,15 @@ function Get-WritePlan {
         if ($x.EndsWith('.')) { $x = $x.Substring(0, $x.Length - 1) }
         [void]$sg.Add(@{ T = ($x.Substring(0, 1).ToLower() + $x.Substring(1)); Crit = $true; S = ((T 'lecteur cible {0} sans effet') -f "$($tw.Tgt)"); K = 'target' })
     }
+    # 12.15 rc3 : table par motif, apres la precompensation ; sans nombre de pistes (la conversion de l image n est pas faite)
+    if ($pat) { [void]$sg.Add(@{ T = ((T 'table par motif pour le lecteur {0}') -f "$($tw.Tgt)"); Crit = $true; S = (T 'table par motif'); K = 'pattern' }) }
     # 12.11 rc7 (R16) : correction par zones au controle (Get-WriteZonePlan, 140, sur le meme controle $cp : celle de
     # Start-ImageWrite), apres le lecteur cible ; descriptif (retire par la coupe avant les segments critiques)
     # 12.13 : correction d une tete entiere (Get-WriteHeadFixPlan, 140, reglage actif par defaut) : meme ligne, selon ce
     # qui est demande ; elle ne joue que pour une tete dont le facteur de la disquette n est pas mesure (rc6 : ou mesure par
     # la marge seulement), ce que le plan ne sait pas encore (la mesure sur l image precede l ecriture)
     $zOn = [bool](Get-WriteZonePlan ([bool]$tw.Xfer) $cp $rep).On; $hOn = [bool](Get-WriteHeadFixPlan ([bool]$tw.Xfer) $cp $rep).On
+    if ($pat) { $zOn = $false; $hOn = $false }   # suspendues pour cette ecriture (Start-ImageWrite, 140)
     if ($zOn -and $hOn) { [void]$sg.Add(@{ T = (T "correction des zones écartées de l'attendu, et d'une tête entière si son facteur n'a pas été mesuré ou seulement par la marge, d'après la relecture par le lecteur qui écrit"); Crit = $false; K = 'zones' }) }
     elseif ($zOn) { [void]$sg.Add(@{ T = (T "correction des zones écartées de l'attendu, d'après la relecture par le lecteur qui écrit"); Crit = $false; K = 'zones' }) }
     elseif ($hOn) { [void]$sg.Add(@{ T = (T "correction d'une tête écartée de l'attendu si son facteur n'a pas été mesuré ou seulement par la marge, d'après la relecture par le lecteur qui écrit"); Crit = $false; K = 'zones' }) }
@@ -274,6 +286,7 @@ function Get-WritePlanSig {
     # 12.14 (relecture du lot A) : reglage trackLenFix : la consigne de mesure de la ligne le lit (Test-ContentMeasurable,
     # 276 : pistes d une autre longueur ecartees de la mesure sur l image)
     # 12.15 : reglage eraseHfreqPasses (passes de l effacement d une ecriture lente, segment de l effacement)
+    # 12.15 rc3 : reglage patternTable, date et validite de la table du couple (Get-PatternSig, 143)
     $img = [string]$txtWFile.Text
     $fi = 'absent'
     try { $it = Get-Item -LiteralPath $img -ErrorAction Stop; $fi = "$($it.GetType().Name)|$($it.Length)|$($it.LastWriteTimeUtc.Ticks)" } catch { }
@@ -293,7 +306,7 @@ function Get-WritePlanSig {
     $parts = @([string]$script:Lang, $img, $fi, [string]$cmbWFmt.Text, [string]$cmbDrive.Text, (Get-DriveLabel ([string]$cmbDrive.Text)), (Get-TargetDrive),
                "$($chkWSlow.Checked)|$($chkWPreErase.Checked)|$($chkWEraseEmpty.Checked)|$($chkWPostCheck.Checked)|$($numWRepair.Value)|$($chkWLevel.Checked)|$($cmbWCalMode.SelectedIndex)",
                "$($cmbWProfile.SelectedIndex)|$($chkWPrecomp.Checked)|$($chkWHard.Checked)|$($chkWTG43.Checked)", [string]$txtWPrecomp.Text, [string]$txtWPrecomp1.Text, [string]$txtWTracks.Text, [string]$cmbWDensel.Text,
-               [string](Get-Setting 'calMode'), [string](Get-Setting 'levelBeforeWriteMode'), [string](Get-Setting 'measureAsk'), [string](Get-Setting 'targetHeadFix'), [string](Get-Setting 'trackLenFix'), [string](Get-Setting 'eraseHfreqPasses'), (@(Get-WriteAdvChanges) -join '|'),
+               [string](Get-Setting 'calMode'), [string](Get-Setting 'levelBeforeWriteMode'), [string](Get-Setting 'measureAsk'), [string](Get-Setting 'targetHeadFix'), [string](Get-Setting 'trackLenFix'), [string](Get-Setting 'eraseHfreqPasses'), [string](Get-PatternSig), (@(Get-WriteAdvChanges) -join '|'),
                $rs, "$($script:ScpStatsOk)|$($script:CalHardNsUser)", $cv.ToString(), $ls, [string]$script:LevelBrand, $km.ToString())
     return ($parts -join "`n")
 }

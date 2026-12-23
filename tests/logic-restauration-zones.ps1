@@ -25,6 +25,11 @@ $Wt = Get-TestRoot $Wt
 #  W   cloture de l etape 2 : vraie Invoke-WriteCheckAnalysis (170) avec Rep.ZoneRef, relecture d une copie en SCP :
 #      copie reproduite hors des pistes faibles, saine au bilan ; copie aplatie dans Rep.Weak (bouchons : contenu,
 #      empreinte, zones de la correction, fin du controle).
+#  P   12.15 rc3 (P8) : vraies Invoke-WriteCheckAnalysis, Get-IpfZoneDiffs et Get-ContentRef (170) sur des fichiers SCP :
+#      piste protegee d un IPF relue, comparee a la conversion de l image (gw convert fabrique) : zones concordantes, ecart
+#      sous et au-dessus de ScpCzDiffCross, zone absente, relecture non mesurable (P6), piste non protegee, image qui n est pas un IPF, conversion absente ou
+#      en echec, piste sans zone dans l image, piste absente de la relecture, passe suivante ; une ligne au plus, bilan
+#      identique avec et sans la conversion.
 #  V   vraie Finish-Restore (300) : verdict « avec reserve : protection reproduite, non verifiee », icone h1 ; sans zone :
 #      verdict d avant ; vraie Write-RestoreReport : ligne « Zones », ligne « Fin de tete ».
 #  U   B3c / D8-b, vraie Complete-RestoreRead, lecture et mesures bouchonnees (Read-ScpFile, Get-TrackMetrics) : 160 pistes
@@ -81,6 +86,7 @@ $want = @(@('150-fn-pistes-densite.ps1', 'Get-TrackKeyOrder'), @('150-fn-pistes-
           @('300-fn-restauration.ps1', 'Get-RestoreKeepCyls'), @('170-fn-controle-ecriture.ps1', 'Invoke-WriteCheckAnalysis'), @('170-fn-controle-ecriture.ps1', 'Test-RepFakeIndex'),
           @('170-fn-controle-ecriture.ps1', 'Set-CopyUnstable'), @('170-fn-controle-ecriture.ps1', 'Merge-RepRetries'), @('170-fn-controle-ecriture.ps1', 'Get-TargetStrictKeys'),
           @('170-fn-controle-ecriture.ps1', 'Test-RepIgnored'), @('170-fn-controle-ecriture.ps1', 'Get-RepUncompared'), @('300-fn-restauration.ps1', 'Get-RestoreNotComparedText'), @('300-fn-restauration.ps1', 'Get-RestoreNotCountedText'),   # 12.15 rc3
+          @('170-fn-controle-ecriture.ps1', 'Get-IpfZoneDiffs'), @('170-fn-controle-ecriture.ps1', 'Get-ContentRef'), @('192-fn-marge-flux.ps1', 'Read-ScpTrackRevs'), @('192-fn-marge-flux.ps1', 'Get-ScpRevTable'),   # 12.15 rc3 (P8)
           @('300-fn-restauration.ps1', 'Get-RestoreRegularInfo'), @('300-fn-restauration.ps1', 'Get-RegularPrecText'),   # 12.15 rc3 : flux regularise
           @('300-fn-restauration.ps1', 'Get-RestoreFluxDetail'), @('300-fn-restauration.ps1', 'Get-RestoreWeakOrigin'))   # 12.15 rc2 (etape 4) : appelees par Finish-Restore
 $srcFn = @{}
@@ -418,6 +424,75 @@ Chk 'W2' (-not $w2.Ok -and ($w2.Weak -join ',') -ceq '0.0' -and $w2.Lv -ge 1 -an
 Remove-Item -LiteralPath $fJ -Force
 Remove-Item -LiteralPath $fO -Force
 
+'--- P : zones de densite d une piste protegee d un IPF (P8, vraie Invoke-WriteCheckAnalysis)'
+# Conversion : tours reguliers (bruit de 5 ns), zones de $zA2 et $zB2 ; relectures : memes donnees, bruit de 50 ns. $o :
+# Copy (tours relus de la piste 0.1, $null : absente), Prot (pistes protegees), Ref (tours de la conversion), Conv (0 : bonne ;
+# 1 : code retour 1 ; 'sans' : pas de comparaison), Round. Piste 1.0 : saine, sans zone
+$script:ContentCheckWaitMs = 1000
+$pS = New-CzTrack 13 120 3 @() 50 200
+$pRef = New-CzTrack 11 700 2 @($zA2, $zB2) 5 200
+function Invoke-RzIpf($o) {
+    $fc = Join-Path $here 'ipf-controle.scp'; $fr = Join-Path $here 'ipf-reference.scp'
+    $t = @{ 2 = $pS }; if ($null -ne $o.Copy) { $t[1] = $o.Copy }
+    Write-RzScp $fc $t 3
+    $c = $null
+    if ("$($o.Conv)" -cne 'sans') {
+        Write-RzScp $fr @{ 1 = $o.Ref } 2
+        $pr = New-Object psobject -Property @{ ExitCode = [int]$o.Conv }
+        $pr | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value { param($ms) return $true }
+        $c = @{ Path = $fr; Proc = $pr; Why = ''; Ref = $null; Done = @{}; Skip = @{}; Sure = @{}; Guard = @{}; Unsure = @{}; By = $false; Gap = @{} }
+    }
+    $ig = @{}; foreach ($k in @($o.Prot)) { $ig[$k] = $true }
+    $script:WriteTracks = @{}; $script:WriteRetries = @{}; $script:RLog.Clear(); $script:WcaEnd = 0
+    $script:Rep = @{ Round = [int]$o.Round; Max = 0; Scope = @{ '0.1' = $true; '1.0' = $true }; Scps = @($fc); State = @{}; Retries = @{}; Rewrites = @{}; Written = @{}; Weak = @('0.1', '1.0'); Ignore = $ig
+                     IpfProt = $(if ($o.NoIpf) { $null } else { $ig }); Content = $c; ZoneRes = @{}; ReadOpts = @(); Base = @() }
+    $script:Lang = $(if ($o.En) { 'en' } else { 'fr' })
+    try { Invoke-WriteCheckAnalysis } finally { $script:Lang = 'fr' }
+    $er = ''; try { $null = Get-IpfZoneDiffs $script:Rep @('0.1', '1.0') } catch { $er = "$($_.Exception.Message)" }   # l appelant avale l erreur : vue ici
+    foreach ($f in $fc, $fr) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } }
+    $lz = @($script:RLog | Where-Object { $_ -like '*zones de densit*' -or $_ -like '*density zones*' })
+    $st = @(foreach ($k in '0.1', '1.0') { $s = $script:Rep.State[$k]; "$k=$([int]$s.Level)/$([bool]$s.Bad)" }) -join ' '
+    return @{ Z = $lz; Rest = @($script:RLog | Where-Object { $lz -notcontains $_ }); St = $st; Weak = (@($script:Rep.Weak) -join ','); End = $script:WcaEnd; Err = $er }
+}
+function New-IpO([double]$fb, $over = @{}) {
+    $o = @{ Copy = (New-CzTrack 11 300 3 @($zA2, @(107.0, 125.0, $fb)) 50 200); Prot = @('0.1'); Ref = $pRef; Conv = 0; Round = 0; NoIpf = $false; En = $false }
+    foreach ($k in $over.Keys) { $o[$k] = $over[$k] }
+    return $o
+}
+$cRef = Get-ScpCellZones $pRef
+$dOf = { param($c) (Test-ScpZoneMatch $cRef (Get-ScpCellZones $c) $false).MaxDiff }
+$oEq = New-IpO 1.055; $oUn = New-IpO 1.067; $oOv = New-IpO 1.080
+$dv = @((& $dOf $oEq.Copy), (& $dOf $oUn.Copy), (& $dOf $oOv.Copy))
+$pEq = Invoke-RzIpf $oEq; $pUn = Invoke-RzIpf $oUn; $pOv = Invoke-RzIpf $oOv
+Chk 'P1' (@($cRef.Zones).Count -eq 2 -and $dv[0] -lt 1.0 -and $dv[1] -gt 1.0 -and $dv[1] -lt 1.5 -and "$($pEq.Err)$($pUn.Err)$($pOv.Err)" -ceq '' -and $pEq.Z.Count -eq 0 -and $pUn.Z.Count -eq 0) "zones concordantes ($('{0:0.00}' -f $dv[0]) point) ou ecart sous le seuil de 1,5 ($('{0:0.00}' -f $dv[1])) : aucune ligne"
+$zr = @($cRef.Zones)[1]
+$exP = "Contrôle : zones de densité de 1 piste(s) protégée(s) différentes à la relecture de celles de l'image IPF : 0.1 (vitesse de la zone de $([math]::Round([double]$zr.T0)) à $([math]::Round([double]$zr.T1)) ms écartée de $(Format-UiNum $dv[2] '0.00') point(s)). Simple constat, sans effet sur le bilan ni sur les réécritures."
+Chk 'P2' ($dv[2] -gt 1.5 -and $pOv.Z.Count -eq 1 -and [string]$pOv.Z[0] -ceq $exP) "ecart au-dessus du seuil : $(@($pOv.Z).Count) ligne, « $(if ($pOv.Z.Count) { $pOv.Z[0] }) »"
+$flat = New-CzTrack 11 300 3 @() 50 200
+$pFl = Invoke-RzIpf (New-IpO 1.055 @{ Copy = $flat }); $pEn = Invoke-RzIpf (New-IpO 1.055 @{ Copy = $flat; En = $true })
+$wF = @(foreach ($z in @($cRef.Zones)) { "zone absente de $([math]::Round([double]$z.T0)) à $([math]::Round([double]$z.T1)) ms" }) -join ' ; '
+$wE = @(foreach ($z in @($cRef.Zones)) { "zone from $([math]::Round([double]$z.T0)) to $([math]::Round([double]$z.T1)) ms missing" }) -join '; '
+Chk 'P3' ($pFl.Z.Count -eq 1 -and ([string]$pFl.Z[0]).Contains(" : 0.1 ($wF). Simple constat") -and $pEn.Z.Count -eq 1 -and [string]$pEn.Z[0] -ceq "Check: density zones of 1 protected track(s) differ on read-back from those of the IPF image: 0.1 ($wE). For information only, no effect on the result or on the rewrites.") "zones absentes de la relecture, en francais et en anglais : « $(if ($pEn.Z.Count) { $pEn.Z[0] }) »"
+# Memes relectures sans conversion : etat des pistes, reecritures, fin du controle et autres lignes identiques
+$nOv = Invoke-RzIpf (New-IpO 1.080 @{ Conv = 'sans' }); $nFl = Invoke-RzIpf (New-IpO 1.055 @{ Copy = $flat; Conv = 'sans' })
+$same = { param($a, $b) $a.St -ceq $b.St -and $a.Weak -ceq $b.Weak -and $a.End -eq $b.End -and ($a.Rest -join "`n") -ceq ($b.Rest -join "`n") }
+Chk 'P4' ($nOv.Z.Count -eq 0 -and $nFl.Z.Count -eq 0 -and (& $same $pOv $nOv) -and (& $same $pFl $nFl) -and $pOv.Weak -ceq '' -and $pOv.End -eq 1 -and @($pOv.Rest | Where-Object { $_.StartsWith('Contrôle complet : 2 piste(s) mesurée(s), 1 saine(s)') }).Count -eq 1) "constat seul : etat ($($pOv.St)), reecritures « $($pOv.Weak) » et autres lignes identiques avec et sans la conversion ; sans conversion : aucune ligne"
+$q = [ordered]@{
+    'piste non protegee'                  = (New-IpO 1.080 @{ Prot = @('1.0') })
+    'image qui n est pas un IPF'          = (New-IpO 1.080 @{ NoIpf = $true })
+    'conversion en echec'                 = (New-IpO 1.080 @{ Conv = 1 })
+    'piste sans zone dans l image'        = (New-IpO 1.080 @{ Ref = (New-CzTrack 11 700 2 @() 5 200) })
+    'piste absente de la relecture'       = (New-IpO 1.080 @{ Copy = $null })
+    'passe suivante'                      = (New-IpO 1.080 @{ Round = 1 })
+}
+$qb = @(foreach ($n in $q.Keys) { $x = Invoke-RzIpf $q[$n]; if ($x.Z.Count -ne 0 -or $x.Rest.Count -eq 0 -or $x.Err) { "$n : $($x.Z.Count) ligne(s) $($x.Err)" } })
+Chk 'P5' ($qb.Count -eq 0) "aucune ligne : $(@($q.Keys) -join ', ')$(if ($qb.Count) { ' ; ECARTS : ' + ($qb -join ' ; ') })"
+# Relecture non mesurable (cellule hors de 1 700 a 2 300 ns) : rien n a ete compare, la ligne ne dit pas « differentes »
+$dead = New-CzTrack 11 300 3 @() 50 200 3000
+$oNm = New-IpO 1.055 @{ Copy = $dead }; $pNm = Invoke-RzIpf $oNm; $oNm.En = $true; $pNe = Invoke-RzIpf $oNm
+Chk 'P6' (-not (Get-ScpCellZones $dead).Ok -and "$($pNm.Err)$($pNe.Err)" -ceq '' -and $pNm.Z.Count -eq 1 -and [string]$pNm.Z[0] -ceq "Contrôle : zones de densité de 1 piste(s) protégée(s) de l'image IPF non mesurables à la relecture : 0.1. Simple constat, sans effet sur le bilan ni sur les réécritures." -and $pNe.Z.Count -eq 1 -and [string]$pNe.Z[0] -ceq 'Check: density zones of 1 protected track(s) of the IPF image cannot be measured on read-back: 0.1. For information only, no effect on the result or on the rewrites.' -and $pNm.Weak -ceq '') "relecture non mesurable : « $(@($pNm.Z) -join ' | ') » ; en anglais : « $(@($pNe.Z) -join ' | ') »"
+$script:Rep = $null
+
 '--- V : verdict et rapport (vraies Finish-Restore et Write-RestoreReport)'
 $script:VRes = $null
 function Show-RestoreResult([bool]$ok, [string]$text, [string]$icon = '') { $script:VRes = @{ Ok = $ok; Text = $text; Icon = $icon } }
@@ -601,7 +676,9 @@ $keys = @('zones non mesurables sur la copie', 'zone absente de {0} à {1} ms', 
           "{0} pistes : {1} saines, {2} à surveiller, {3} critiques, {4} à zone instable, {5} non formatées (cylindres {6})",
           "{0} pistes : {1} saines, {2} à surveiller, {3} critiques, {4} non formatées (cylindres {5})",
           ' (avec réserve : protection reproduite, non vérifiée)',
-          "Contrôle après écriture : piste {0} : zones de vitesse décalée de l'original reproduites (écart de {1} point(s) au plus, mesurées par deux lecteurs différents).")
+          "Contrôle après écriture : piste {0} : zones de vitesse décalée de l'original reproduites (écart de {1} point(s) au plus, mesurées par deux lecteurs différents).",
+          "Contrôle : zones de densité de {0} piste(s) protégée(s) différentes à la relecture de celles de l'image IPF : {1}. Simple constat, sans effet sur le bilan ni sur les réécritures.",
+          "Contrôle : zones de densité de {0} piste(s) protégée(s) de l'image IPF non mesurables à la relecture : {1}. Simple constat, sans effet sur le bilan ni sur les réécritures.")
 $bad = @()
 foreach ($k in $keys) {
     $v = [string]$script:I18n[$k]

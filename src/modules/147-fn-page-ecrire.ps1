@@ -180,6 +180,10 @@ function Get-WrModeMinutes([string]$mode) {
     # double densite, ecriture, relecture de 3 tours) et, quand elle precede l ecriture (Test-WrModeMeasure), la mesure sur
     # l image (Get-ContentMeasureMinutes, 276 : 40 cylindres, 80 pistes, 3 passes, sans prechauffage : celui de
     # l ecriture la precede et l ecriture qui suit le saute)
+    # 12.15 rc3 : « Soignee » avec la table par motif (Test-PatternLikely, 143) : ecriture sans la verification de gw, plus une
+    # minute (conversion de l image et preparation du flux) [estimation de la conception]. Champ Pistes : ce que « Soignee » en
+    # garde (Set-WritePreset, 140 : pas, tetes echangees) ; limite : profil autre qu « Auto » ou precompensation decochee dans
+    # l onglet, que « Soignee » remettrait, laissent la table hors du compte
     $img = [string]$txtWFile.Text; $fmt = [string]$cmbWFmt.Text
     if (@('fast', 'slow') -notcontains $mode -or -not $img) { return $null }
     $n = 160
@@ -197,6 +201,13 @@ function Get-WrModeMinutes([string]$mode) {
             $opts = @('write') + @(Get-CommonArgs) + @(Get-WriteFormatArgs)
             $by = [bool](Get-WriteContentPlan $img $true @{ Post = $true; Blocker = (Get-WriteCheckBlocker $img $fmt) } (Get-EraseMode $hd) '' $opts).On
         } catch { $by = $false }
+        try {
+            if (Test-PatternOn) {
+                $xt = ([string](Get-TSpecExtras $txtWTracks.Text)).TrimStart(':')
+                $wh = Get-WriteHeads $img $xt $true ([bool]$chkWEraseEmpty.Checked)
+                if (Test-PatternLikely $img $true (Get-TargetWriteInfo $img $fmt $true) @{ Post = $true; Blocker = (Get-WriteCheckBlocker $img $fmt) } $wh.Heads $xt $opts (Get-EraseMode $hd) -Preset) { $by = $true; $sec += 60.0 }
+            }
+        } catch { }
         # Cloture de l etape 5 : flux brut ecrit tel quel (Test-RawFluxWrite, 140) : gw ne le verifie pas (journaux du
         # 19/12/2026 : 37 s par tete contre 84 s pour une ecriture verifiee) : pas de cout de verification
         $raw = $false; try { $raw = [bool](Test-RawFluxWrite $img $fmt) } catch { $raw = $false }
@@ -233,8 +244,14 @@ function Get-WrPlanLines($p, [string]$mode) {
     if ($p.Refuse) { $out.Add(@{ T = [string]$p.Refuse; Ink = 'err'; K = 'refuse'; Skip = $false; Tie = '' }); return @($out) }
     $cn = Get-WrCalibNote $mode
     if ($cn) { $out.Add(@{ T = (& $cap $cn); Ink = 'warn'; K = 'calib'; Skip = $false; Tie = '' }) }
+    # 12.15 rc3 : table par motif (segment 'pattern', Get-WritePlan) : dite a la suite de la ligne du lecteur cible : une
+    # ligne de plus ferait retirer « Tout ce que contient la disquette sera remplace » (Select-WrLines, huit au plus)
+    $pts = @(@($p.Segs) | Where-Object { $_ -and [string]$_.K -ceq 'pattern' })
+    $ptj = ($pts.Count -gt 0 -and @(@($p.Segs) | Where-Object { $_ -and [string]$_.K -ceq 'target' }).Count -gt 0)
     foreach ($s in @($p.Segs)) {
         if (-not ($s -and [string]$s.T)) { continue }
+        if ($ptj -and [string]$s.K -ceq 'pattern') { continue }
+        if ($ptj -and [string]$s.K -ceq 'target') { $s = @{ T = ([string]$s.T + (T ' ; ') + [string]$pts[0].T); Crit = $s.Crit; K = 'target'; Skip = $s.Skip; Tie = $s.Tie } }
         $ink = $(if ($s.Crit) { 'warn' } else { 'text' })
         if ([string]$s.K -ceq 'check' -and -not $s.Skip -and [string]$s.TC -and [int]$s.Rep -gt 0) {
             $out.Add(@{ T = (& $cap ([string]$s.TC)); Ink = $ink; K = 'check'; Skip = $false; Tie = '' })
@@ -293,9 +310,12 @@ function Start-WrWrite {
     $script:WrNote = ''
     $script:WriteProgLast = $null; $script:LibOpLast = $null
     # rc10 : Steps, lignes du suivi (New-WrSteps : celles de « Ce qui va se passer ») ; Reach, rang de l etape la plus
-    # avancee vue (Update-WrSteps) ; VerT, resultat de la verification du contenu une fois faite
+    # avancee vue (Update-WrSteps) ; VerT, resultat de la verification du contenu une fois faite. 12.15 rc3 : table par motif
+    # annoncee : StepsAlt, lignes de la meme ecriture sans elle, montrees si elle est ecartee au lancement (NoPat)
+    $alt = $null
+    if ($p -and @(@($p.Segs) | Where-Object { $_ -and [string]$_.K -ceq 'pattern' }).Count -gt 0) { try { $alt = @(New-WrSteps (Get-WritePlan -NoPattern) ([string]$script:WrMode)) } catch { $alt = $null } }
     $script:WrRun = @{ Start = (Get-Date); Mode = [string]$script:WrMode; Sel = $s; Last = $script:LastCheck; Done = $false; Drive = [string]$cmbDrive.Text; Target = [string](Get-TargetDrive); Text0 = [string]$lblWCal.Text
-                       Steps = @(New-WrSteps $p ([string]$script:WrMode)); Reach = -1; VerT = '' }
+                       Steps = @(New-WrSteps $p ([string]$script:WrMode)); Reach = -1; VerT = ''; StepsAlt = $alt }
     $script:WrView = 'run'
     Update-WrPage
     Start-UnattendedWrite
@@ -401,8 +421,10 @@ function Update-WrSteps($r) {
     # du contenu : faite a la premiere analyse du controle (Rep.Measured), avec son resultat (Run.VerT,
     # Get-WrVerifyDoneText) ; jamais en meme temps que la relecture. Calibration et mesure (tenues par $script:Cal du debut
     # a la fin, Run.Seen) depassees sans avoir ete vues : non faites ('miss' : ecriture sans mesure choisie a la
-    # confirmation). Mesure : son resultat (Get-WrMeasureDone). Lignes d information : inchangees
+    # confirmation). Mesure : son resultat (Get-WrMeasureDone). Lignes d information : inchangees. 12.15 rc3 : table par motif
+    # annoncee puis ecartee au lancement (NoPat, Get-PatternPlan, 143) : lignes de l ecriture sans elle (StepsAlt)
     if (-not $r -or -not $r.Steps) { return }
+    if ($r.NoPat -and $r.StepsAlt) { $r.Steps = @($r.StepsAlt); $r.StepsAlt = $null }
     $rk = @{ calib = 0; measure = 2; erase = 4; heads = 5; check = 7; rewrite = 8 }
     $ph = Get-WrPhase
     $k = [string]$ph.K

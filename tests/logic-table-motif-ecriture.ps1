@@ -1353,9 +1353,10 @@ Clear-TmFiles
 $imA = New-TmIpfOf 'sure.ipf' @((New-CcTrk 0 0 2 $bS), (New-CcTrk 1 0 2 $bS), (New-CcTrk 1 1 2 $bS))
 $script:TmSrc = @{ Src = (New-TmRefFile 'sure-ref.scp' @{ '0.0' = @{ F = $fxS; W = 0 }; '1.0' = @{ F = $fxS; W = 0 }; '1.1' = @{ F = $fxS; W = 0 } }); Code = 0 }
 $scA = @{ Img = $imA; Tgt = $true }
-$cA0 = Get-TmCmds (Invoke-TmCase $scA 'decoche' -WriteOnly); $cA = Get-TmCmds (Invoke-TmCase $scA 'valable' -WriteOnly)
+$cA0 = Get-TmCmds (Invoke-TmCase $scA 'decoche' -WriteOnly)
+$script:WrRun = @{}; $cA = Get-TmCmds (Invoke-TmCase $scA 'valable' -WriteOnly); $nA = $script:WrRun.NoPat; $script:WrRun = $null   # NoPat : table employee, suivi de la page « Ecrire »
 $dif = Compare-TmText (Get-TmWant $cA0 @{ 0 = '0,2-81'; 1 = '0,2-81' } @{ 0 = '1'; 1 = '1' }) $cA
-Chk '6b9' ($dif -ceq '' -and @($cA0 | Where-Object { $_ -match '^write .*--no-verify' }).Count -eq 2 -and @($cA | Where-Object { $_ -match '--no-verify' }).Count -eq 0 -and $script:Rep -and -not $script:Rep.ByContent -and @(Get-TmLog 'Écriture lente : 4 commande(s) gw write').Count -eq 1) "verification du contenu par l application non employee a la place de gw ; tete 0 directe, flux, tete 1 directe, flux ; ecart : $(if ($dif) { $dif } else { 'aucun' })"
+Chk '6b9' ($dif -ceq '' -and $nA -is [bool] -and -not $nA -and @($cA0 | Where-Object { $_ -match '^write .*--no-verify' }).Count -eq 2 -and @($cA | Where-Object { $_ -match '--no-verify' }).Count -eq 0 -and $script:Rep -and -not $script:Rep.ByContent -and @(Get-TmLog 'Écriture lente : 4 commande(s) gw write').Count -eq 1) "verification du contenu par l application non employee a la place de gw ; tete 0 directe, flux, tete 1 directe, flux ; ecart : $(if ($dif) { $dif } else { 'aucun' })"
 } catch { Chk '6b9' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
 try {
 # Champ Pistes : seuls les cylindres demandes ; aucune piste directe : pas de commande directe ; tete 1 seule sans piste a table

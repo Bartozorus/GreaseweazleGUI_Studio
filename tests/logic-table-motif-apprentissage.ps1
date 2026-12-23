@@ -17,6 +17,8 @@ $Wt = Get-TestRoot $Wt
 #  U      mise a jour des classes : 499 et 500 intervalles, zone voisine, 200 ns ; courbe refaite avant l ecriture, ou
 #         courbe commune remplacee par des courbes par tete ; recalage change sous une table en place.
 #  P      place de l appel dans l analyse d une mesure (190).
+#  C      (lot 4) confirmation avant d enregistrer : textes francais et anglais, une seule question, refus sans effet,
+#         question seulement quand une table peut etre apprise. Ailleurs, la fenetre repond « Apprendre » ($script:FkGo).
 # Non couvert ici : emploi de la table a l ecriture (lot suivant), vraie Save-Config, materiel.
 Import-TestWinForms
 $ErrorActionPreference = 'Stop'
@@ -54,14 +56,22 @@ $gen = Join-Path $here 'gen-table-motif-apprentissage.ps1'
 $script:Log = New-Object System.Collections.Generic.List[string]
 function Append-Log([string]$text, $raw = $false) { $script:Log.Add($text) }
 function Save-Config { $script:Saves++; return $true }
+function Update-WritePlanUi { $script:FkPlan++ }   # « Ce qui va se passer » de l onglet Ecriture
+function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '') {
+    # Aucune fenetre : question relevee, reponse de $script:FkGo (vrai : « Apprendre »)
+    $script:FkAsk += , @{ Title = $Title; Heading = $Heading; Text = $Text; Go = $GoText; Alt = $AltText; Stored = $script:PatternTables.Count; Saves = $script:Saves }
+    return $script:FkGo
+}
 function Test-TargetWriteSameDisk($mem, $data, $tracks) { return $script:FkDisk }
 $cmbDrive = New-Object System.Windows.Forms.ComboBox; $cmbDrive.Text = 'ALPHA'
 $XD = '12/11/2026 15:20'; $NAN = [double]::NaN; $CEL0 = 2003.7
 function Reset-Fk {
+    $script:FkAsk = @(); $script:FkGo = $true
     $script:Log.Clear(); $script:Saves = 0; $script:Lang = 'fr'; $script:FkDisk = 'same'; $script:AlignLoop = $false; $script:TargetWriteScpCache = $null
     $script:TargetRecal = @{}; $script:LastTargetWrites = @{}; $script:PatternTables = @{}; $script:DriveCurves = @{}
     foreach ($k in 'std_h0', 'std_h1', 'long_h0', 'long_h1') { $script:DriveCurves["ALPHA>BETA|$k"] = @{ Drive = 'ALPHA'; Target = 'BETA'; Date = $XD; Spec = '0=60:40=44'; Family = ''; Calc = $script:CalibCalc } }
     Set-Setting 'patternTable' $true
+    $script:FkPlan = 0                                     # apres le reglage, qui la refait aussi (Update-SettingDependents)
 }
 $tw = @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'std' }
 $xp = @{ T = @{ 0 = @{ Spec = '0=50:40=40'; Recal = -3 }; 1 = @{ Spec = '0=48:40=38'; Recal = 2 } } }
@@ -310,6 +320,27 @@ Chk 'U6' ($r -ceq 'stored' -and $gp -le 1 -and -not $e.D.ContainsKey('0.3') -and
 Reset-Fk; $script:PatternTables[$TK] = $eA; $m = Set-FkWrite (New-FkWf); $m.H['0'].O = 9; $m.Prot = [string[]]@(70..79 | ForEach-Object { "$_.0"; "$_.1" })
 $r = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1; $e = $script:PatternTables[$TK]
 Chk 'U7' ($r -ceq 'stored' -and $e.OTab['0'] -eq 9 -and $e.OTab['1'] -eq 2 -and -not $e.D.ContainsKey('0.3') -and -not $e.N.ContainsKey('0.3') -and $e.D.ContainsKey('0.2') -and $e.D['1.3'] -ceq $eA.D['1.3'] -and $eA.D.ContainsKey('0.3')) "recalage change sous la table en place : zone non mesuree de cette tete retiree, elle avait ete apprise au-dessus de l ancien ; tete au recalage inchange : zone gardee"
+
+# =====================================================================================================================
+'--- C : confirmation (lot 4)'
+$cz = @()
+foreach ($lg in 'fr', 'en') {
+    Reset-Fk; $script:Lang = $lg; $script:FkGo = $false
+    $m = Set-FkWrite (New-FkWf); $r = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1; $q = @($script:FkAsk)[0]
+    $wl = 'Table par motif ALPHA → BETA non apprise : non confirmé.'; $wh = 'Apprendre la table par motif ?'; $wg = 'Apprendre'; $wa = 'Ne pas apprendre'
+    $wt = "Confirmez seulement si la disquette mesurée est bien celle de cette écriture : une autre disquette du même contenu donnerait une table fausse."
+    if ($lg -ceq 'en') { $wl = 'Pattern table ALPHA → BETA not learned: not confirmed.'; $wh = 'Learn the pattern table?'; $wg = 'Learn'; $wa = 'Do not learn'; $wt = [string]$script:I18n[$wt] }
+    if ($r -cne 'refused' -or (Get-FkLog) -cne $wl -or $script:PatternTables.Count -ne 0 -or $script:Saves -ne 0 -or @($script:FkAsk).Count -ne 1) { $cz += "$lg refus : $r, « $(Get-FkLog) », $($script:PatternTables.Count) table(s), $(@($script:FkAsk).Count) question(s)" }
+    if ($q.Heading -cne $wh -or $q.Go -cne $wg -or $q.Alt -cne $wa -or -not $wt -or -not $q.Text.EndsWith($wt) -or -not $q.Text.Contains('ALPHA → BETA') -or -not $q.Text.Contains('essai.ipf') -or -not $q.Text.Contains([string]$m.Date)) { $cz += "$lg texte : $($q.Heading) / $($q.Text) / $($q.Go) / $($q.Alt)" }
+}
+Chk 'C1' ($cz.Count -eq 0) "refus : rien d enregistre, une ligne, une question ; titre, couple, image, date et heure de l ecriture, avertissement, boutons, francais et anglais ; ecarts : $(if ($cz.Count) { $cz -join ' | ' } else { 'aucun' })"
+Reset-Fk; [void](Set-FkWrite (New-FkWf)); $r1 = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1; $q1 = @($script:FkAsk); $e1 = $script:PatternTables[$TK]; $a1 = [string]$e1.Reads; $d1 = [string]$e1.D['0.0']; $s1 = $script:Saves; $u1 = $script:FkPlan
+$script:Log.Clear(); $script:FkAsk = @(); $script:FkGo = $false; [void](Set-FkWrite (New-FkWf)); $r2 = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1; $e2 = $script:PatternTables[$TK]
+Chk 'C2' ($r1 -ceq 'stored' -and $u1 -eq 1 -and $script:FkPlan -eq 1 -and $q1.Count -eq 1 -and $q1[0].Stored -eq 0 -and $q1[0].Saves -eq 0 -and $s1 -eq 1 -and $r2 -ceq 'refused' -and @($script:FkAsk).Count -eq 1 -and [object]::ReferenceEquals($e1, $e2) -and [string]$e2.Reads -ceq $a1 -and [string]$e2.D['0.0'] -ceq $d1 -and $script:Saves -eq 1) "« Apprendre » : question avant l enregistrement, table gardee ; mise a jour refusee : table en place inchangee ($r2) ; phrase de l onglet Ecriture refaite une fois, a l enregistrement seul"
+Reset-Fk; [void](Set-FkWrite (New-FkWf)); $script:FkDisk = 'other'; $r3 = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1; $n3 = @($script:FkAsk).Count
+Reset-Fk; [void](Set-FkWrite (New-FkWf 'defaut' 'defaut')); $r4 = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1; $n4 = @($script:FkAsk).Count
+Reset-Fk; Set-Setting 'patternTable' $false; [void](Set-FkWrite (New-FkWf)); $r5 = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1; $n5 = @($script:FkAsk).Count
+Chk 'C3' ($r3 -cne 'stored' -and $r4 -ceq 'refused' -and $r5 -ceq 'off' -and ($n3 + $n4 + $n5) -eq 0) "aucune question sans table a apprendre : autre disquette ($r3), facteurs non mesures ($r4), reglage decoche ($r5)"
 
 # =====================================================================================================================
 '--- P : appel'
