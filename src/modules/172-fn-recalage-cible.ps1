@@ -664,6 +664,16 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
     $how = [string]$p.How
     $prev = $p.Prev
     foreach ($f in 'Written', 'PlanTracks', 'Check', 'ImgPath', 'How', 'Src', 'Tgt', 'Prev') { $p.Remove($f) }
+    # 12.15 rc3 (etape 12g) : ecriture sans empreinte (sans controle, par exemple) : elle a pu reecrire la disquette d une
+    # memoire plus ancienne de ce lecteur cible, quel que soit le lecteur qui l avait ecrite, si l image est la meme ou
+    # inconnue. Cette memoire-ci sera retiree par l ecriture suivante du couple (Get-TargetWriteOlder) : la date reste donc avec
+    # les plus anciennes qui portent la table par motif (Pat.Over), que la mesure n apprend plus (Get-PatternLearnWhy, 143)
+    if (@($p.Fp | Where-Object { $_ }).Count -eq 0) {
+        $olds = @($prev); foreach ($k in @($script:LastTargetWrites.Keys)) { $x = Split-CrossDrive ([string]$k); if ($x -and [string]$x.Tgt -ceq $tgt) { $olds += $script:LastTargetWrites[$k] } }
+        foreach ($m in @($olds)) { foreach ($o in @(@($m) + @($m.Older))) {
+            if ($o -and $o.Pat -and (-not [string]$o.Image -or -not [string]$p.Image -or [string]$o.Image -ieq [string]$p.Image)) { $o.Pat.Over = [string]$p.Date }
+        } }
+    }
     # 12.15 rc2 (C5.4) : memoires des autres disquettes gardees avec celle-ci (Get-TargetWriteOlder)
     $p.Older = Get-TargetWriteOlder $p $prev
     $script:LastTargetWrites[$pk] = $p

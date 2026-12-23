@@ -95,6 +95,9 @@ $script:SettingDefs['drive'] = @{ Codes = @('A', 'B', '0', '1', '2', '3') }
 # 12.15 : effacement d une ecriture lente en une seule passe, comme en 12.14 (Get-WriteErasePasses, 150 ; N passes :
 # logic-effacement-passes)
 function Get-WriteErasePasses([bool]$slow) { return 1 }
+# 12.15 rc3 : aucun effacement renforce des pistes difficiles (150), sans rapport avec --precomp : logic-effacement-renforce
+function Test-HardErase([bool]$slow, [string]$mode) { return $false }
+function Get-HardErasePlan([string]$img, [string]$fmt, [bool]$slow, [string]$mode, [int]$np, $keys, $tw) { return @{ Keys = @(); Pre = 0; Post = 0 } }
 $script:Version = '12.10'; $script:RsStepNames = @('Lire', 'Verifier', 'Changer', 'Sonder', 'Calibrer', 'Ecrire', 'Controler', 'Comparer')
 $script:PrecompThresholdNs = 1950
 $form = New-Object System.Windows.Forms.Form; $form.Font = New-Object System.Drawing.Font('Segoe UI', 9.75)

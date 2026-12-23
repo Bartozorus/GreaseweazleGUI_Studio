@@ -321,6 +321,7 @@ $defsNew = New-Gen $Wt $genNew $fnNew $asgNew @('$script:CalHardMaxNs')
 # Complete-WriteCheck et (relecture rc7) Stop-WriteCheck reelles, gardees a part (cas Z7, dans une portee avec leurs bouchons)
 $fnX = @('Get-RepAsymExcess', 'Get-RepAsymGain', 'Get-AsymGainText', 'Get-WriteZoneGap', 'Get-WriteZoneScan', 'Get-WriteZoneSpec', 'Get-RepHeadSpec', 'Find-WriteZones', 'Format-WriteZone',
          'Start-WriteZonePass', 'Complete-WriteZonePass', 'Get-WriteZoneCount', 'Invoke-RepNextCmd', 'Complete-WriteCheck', 'Get-TargetStrictKeys', 'Get-TargetStrictText', 'Get-TargetAsymWarn', 'Set-ContentVerdicts', 'Get-ContentVerdict', 'Get-ContentDiffCounts', 'Set-ContentOff', 'Test-ContentOff', 'Get-CheckTrackMap', 'Test-RepIgnored', 'Get-RepUncompared', 'Stop-WriteCheck',
+         'Get-RepBlankText',          # 12.15 rc3 : ligne des pistes effacees et non reecrites
          'Get-WriteZoneHeadAdvice',   # 12.11 (version finale) : conseil des zones qui couvrent presque toute une tete
          'Get-WriteZoneHeadCover',    # 12.13 rc6 : couverture d une tete par ses zones de meme sens (conseil, tete mesuree par la marge)
          'Get-WriteHeadLine', 'Get-WriteHeadZones', 'Set-WriteHeadApplied', 'Format-WriteHeadDz', 'Complete-WriteHeadZone', 'Get-WriteHeadFixText', 'Get-RepPassWhat',   # 12.13 : tete entiere, libelle de la passe
@@ -3202,6 +3203,31 @@ try {
     $r8a = New-PmRep40 $fx8 $dr8 @($dr8[4..23]); $p8a = Invoke-PmShow $r8a; $a8a = Get-TargetAsymWarn $r8a
     $r8b = New-PmRep40 $fx8 $dr8 @(); $p8b = Invoke-PmShow $r8b; $a8b = Get-TargetAsymWarn $r8b
     Chk 'PM8' ([string]$p8a.Res.AsymJudge -ceq '' -and [string]$p8a.Res.AsymText -ceq ($pmKN -f '56') -and -not $a8a.Warn -and [string]$a8a.Text -ceq '' -and [string]$p8b.Res.AsymJudge -ceq 'off' -and $a8b.Warn -and ([string]$a8b.Text).Contains("éloignée de l'attendu")) "24 pistes directes dont 4 a asymetrie attendue : « $($p8a.Res.AsymText) », avis $($a8a.Warn) ; les 24 : jugement « $($p8b.Res.AsymJudge) », avis $($a8b.Warn)"
+    # PM9 (etape 12g) : seuils du jugement, de part et d autre : pistes directes tete 0 / tete 1 (les autres du flux), tete 0 loin de
+    # l attendu ou non -> jugement / pistes jugees
+    foreach ($c in @(@('a', 19, 0, $false, '/0', '19 en tout'), @('b', 20, 0, $false, 'ok/20', '20 en tout'), @('c', 10, 10, $false, 'ok/20', '10 et 10, 20 en tout'), @('d', 10, 9, $false, '/0', '10 et 9, 19 en tout'),
+                     @('e', 9, 25, $true, 'ok/25', '9 loin de l attendu sur une tete, 25 sur l autre'), @('f', 10, 25, $true, 'off/35', '10 loin de l attendu sur une tete, 25 sur l autre'), @('g', 9, 9, $true, '/0', 'les deux tetes sous le seuil'))) {
+        $d0 = @(for ($i = 0; $i -lt $c[1]; $i++) { "$i.0" }); $d1 = @(for ($i = 0; $i -lt $c[2]; $i++) { "$i.1" }); $fx = @(foreach ($i in 0..39) { foreach ($h in 0, 1) { if (($d0 + $d1) -notcontains "$i.$h") { "$i.$h" } } })
+        $rp = New-PmRep40 $fx $(if ($c[3]) { $d0 } else { @() }) @(); $p = Invoke-PmShow $rp; $s = Get-AsymSummary @($rp.State.Values); $g = "$($p.Res.AsymJudge)/$([int]$s.NExp)"
+        Chk "PM9$($c[0])" ($g -ceq $c[4] -and [int]$s.NJ -eq 80 - $c[1] - $c[2] -and (Get-TargetAsymWarn $rp).Warn -eq ($c[4] -clike 'off*')) "$($c[5]) : $g (attendu $($c[4]))"
+    }
+    # PM10 (etape 12g) : ecriture avec la table : le score ne compte pas l ecart que le resume ne juge pas (Set-AsymHeadTrend) :
+    # pistes directes tete 0 / tete 1 (les autres du flux), la tete 0 loin de l attendu, meme relecture dans tous les cas -> score de
+    # la piste 0.0 et pire piste sur l autre tete ou non. 57 : le jitter seul, comme une piste du flux ; 237 : ecart compte
+    $s10 = @(foreach ($c in @(@(1, 40), @(9, 40), @(10, 40), @(12, 7), @(10, 9), @(10, 10), @(20, 0))) {
+        $d0 = @(for ($i = 0; $i -lt $c[0]; $i++) { "$i.0" }); $d1 = @(for ($i = 0; $i -lt $c[1]; $i++) { "$i.1" }); $fx = @(foreach ($i in 0..39) { foreach ($h in 0, 1) { if (($d0 + $d1) -notcontains "$i.$h") { "$i.$h" } } })
+        $rp = New-PmRep40 $fx $d0 @(); $p = Invoke-PmShow $rp; $m = $rp.State['0.0']
+        "$($c[0])+$($c[1])=$([int]$m.Score)/$($m.AsymDev.ToString('0.000', $inv))/$([string]$p.Res.Worst -clike '*.0')/$([string]$p.Res.AsymJudge)" })
+    Chk 'PM10' (($s10 -join ' ') -ceq '1+40=57/0.090/False/ok 9+40=57/0.090/False/ok 10+40=237/0.090/True/off 12+7=57/0.090/True/ 10+9=57/0.090/True/ 10+10=237/0.090/True/off 20+0=237/0.090/True/off') "pistes directes par tete = score de 0.0 / son ecart, inchange / pire piste sur la tete 0 / jugement : $($s10 -join ' ')"
+    # PM11 (etape 12g) : sans piste du flux, scores identiques a ceux du commit 5215fb1, au point pres (releves sur son code) : ecarts qui
+    # varient d un cylindre a l autre ; tete 0 entiere, puis reduite a 5 pistes, comptee quand meme ; table dont toutes les pistes ont ete
+    # reecrites depuis l image : de meme
+    $s11 = @(foreach ($w in 'sans', 'directes') {
+        $rp = New-PmRep40 $null @() @(); if ($w -ceq 'directes') { $rp.Pat = @{ Flux = @{}; Direct = @{} } }
+        foreach ($i in 0..39) { $rp.State["$i.0"] = Get-TrackMetrics (New-TrackX (0.010 + 0.0015 * $i) (0.012 + 0.0005 * $i)); $rp.State["$i.1"] = Get-TrackMetrics (New-TrackX (0.040 - 0.0005 * $i) 0.030) }
+        $z = @(foreach ($n in 40, 5) { for ($i = $n; $i -lt 40; $i++) { $rp.State.Remove("$i.0") }; $p = Invoke-PmShow $rp; (@(foreach ($k in '0.0', '2.0', '4.0', '15.0', '39.0', '0.1', '20.1', '39.1') { if ($rp.State.ContainsKey($k)) { [int]$rp.State[$k].Score } }) -join ',') + "/$($p.Res.Avg)/$($p.Res.Score)" })
+        $z -join ' ' })
+    Chk 'PM11' ($s11[0] -ceq '57,57,60,103,196,137,117,98/119/196 65,65,65,137,117,98/112/137' -and $s11[1] -ceq $s11[0]) "sans table, scores de 0.0 a 39.1, moyenne et pire score, tete 0 entiere puis a 5 pistes : $($s11 -join ' | ')"
     $script:TargetWritePending = $pmKeepP
 } catch { Chk 'PM1' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.PositionMessage)"; $script:Lang = 'fr' }
 
@@ -3578,8 +3604,8 @@ $nsSt['1.1'] = Get-TrackMetrics (New-NsTrack)
 $nsE12 = ''
 try { $null = Show-WriteCheckTable @{ State = $nsSt; Rewrites = @{}; Retries = @{}; Ignore = $null; SrcWeak = $null } } catch { $nsE12 = "$($_.Exception.Message)" }
 $nsR12 = $script:LastRes; $nsRw12 = @(Get-NsRow '1.1')
-# Fonctions de 170, sauf les deux qui decident d une piste perdue sur la copie d un original (12.15 rc3 : essai M3 de logic-controle-copie)
-$ns170 = @((Get-Ast (Join-Path $mods '170-fn-controle-ecriture.ps1')).FindAll({ param($x) $x -is $tFn }, $false) | Where-Object { @('Test-RepIgnored', 'Get-RepUncompared') -cnotcontains $_.Name } | ForEach-Object { $_.Extent.Text }) -join "`n"
+# Fonctions de 170, sauf les trois qui decident d une piste perdue sur la copie d un original (12.15 rc3 : essais M3 et M7 de logic-controle-copie)
+$ns170 = @((Get-Ast (Join-Path $mods '170-fn-controle-ecriture.ps1')).FindAll({ param($x) $x -is $tFn }, $false) | Where-Object { @('Test-RepIgnored', 'Get-RepUncompared', 'Get-ContentCmpSummary') -cnotcontains $_.Name } | ForEach-Object { $_.Extent.Text }) -join "`n"
 $ns12 = (-not $nsE12 -and $nsSt['1.1'].NoSignal -eq $true -and $nsRw12.Count -eq 1 -and [string]$nsRw12[0].SubItems[1].Text -ceq 'CRITIQUE' -and [string]$nsRw12[0].Tag.State -ceq 'h2' -and [string]$nsRw12[0].SubItems[6].Text -ceq ('{0:N0}' -f 60661) -and
          $nsR12.Count -eq 10 -and $nsR12.Avg -eq 6182 -and $nsR12.Score -eq 60661 -and [string]$nsR12.Worst -ceq '1.1' -and [string]$nsR12.AsymText -ceq ($kPos -f '10', '10', '0,036', '91') -and
          @(@($lvAl.Items) | Where-Object { [string]$_.SubItems[1].Text -like '*SIGNAL*' -or $_.Tag.ContainsKey('NoSig') }).Count -eq 0 -and @($script:RLog | Where-Object { $_ -like '*sans signal*' }).Count -eq 0 -and

@@ -740,9 +740,9 @@ $c17 = @{ Cmp = (New-CcCmp @{ '8.0' = 0; '9.0' = 0; '10.0' = 0; '11.0' = 0 } @{ 
 $wo17 = Get-RestoreWeakOrigin $rd17 @('8.0', '9.0', '10.0', '11.0') $c17
 Chk 'F17' ((@($wo17.Same) -join ',') -ceq '10.0,11.0' -and (@($wo17.Other) -join ',') -ceq '8.0,9.0' -and [string]$wo17.Why['10.0'] -ceq 'à surveiller' -and [string]$wo17.Why['11.0'] -ceq "raccord d'écriture près de l'index" -and -not $srcFn['Get-RestoreWeakOrigin'].Contains("(T 'critique')") -and -not $srcFn['Get-RestoreWeakOrigin'].Contains("(T 'hors norme')")) "Same « $(@($wo17.Same) -join ',') » (10.0 a surveiller, 11.0 raccord), Other « $(@($wo17.Other) -join ',') » (8.0 hors norme, 9.0 critique) ; branches retirees de la source"
 # Cloture de l etape 4 : etape 7 de la barre de restauration (vraie Start-RestoreCompare) d une copie de flux
-function Invoke-CcCompare($chk) {
+function Invoke-CcCompare($chk, $unf = $null) {   # $unf : pistes non formatees de l original
     $script:RsCalls.Clear(); $script:RLog.Clear()
-    $script:Restore = @{ Mode = 'flux'; Drive = 'ALPHA'; Read = @{ WeakKeys = @{}; Edge = $null }; Preserved = @(); Name = 'essai'; Start = (Get-Date); Steps = @{}; Plan = 'flux'; Report = $fRep; Choice = 'flux'; SpliceWarn = @() }
+    $script:Restore = @{ Mode = 'flux'; Drive = 'ALPHA'; Read = @{ WeakKeys = @{}; Edge = $null; UnfKeys = $unf }; Preserved = @(); Name = 'essai'; Start = (Get-Date); Steps = @{}; Plan = 'flux'; Report = $fRep; Choice = 'flux'; SpliceWarn = @() }
     $script:LastCheck = $chk
     Start-RestoreCompare
     if (Test-Path -LiteralPath $fRep) { Remove-Item -LiteralPath $fRep -Force }
@@ -1213,6 +1213,43 @@ $rpM.Ignore = $null; $tiM += "$([int](Test-RepIgnored $rpM '0.1'))"
 $rpU = @{ SpliceRef = 1; Content = @{ Orig = 'o'; Why = ''; Done = @{}; Slip = @{} }; Ignore = @{ '0.1' = $true }; SrcOver = @{ '0.1' = $true }; State = @{ '0.1' = @{ Level = 2 } } }
 $uM = @(Get-RepUncompared $rpU @('0.1')) -join ','; $rpU.State['0.1'].NoSignal = $true; $uM += '/' + (@(Get-RepUncompared $rpU @('0.1')) -join ',')
 Chk 'M3' (($tiM -join ' ') -ceq '11 01 01 01 01 0' -and $uM -ceq '0.1/') "Test-RepIgnored, piste hors norme puis piste critique de l original : meme contenu, different, illisible, absente, sans signal, sans liste : $($tiM -join ' ') ; Get-RepUncompared, lisible puis sans signal : $uM"
+# M7 (etape 12g) : etape 7 de la barre (vraie Start-RestoreCompare) : piste perdue sur la copie nommee, etape en echec,
+# « aucune difference » seulement quand aucune ne manque ; retablie par une reecriture, ou jamais perdue : ligne d avant
+$tcL = 'piste(s) 0.1 absente(s) ou illisible(s) sur la copie, non comparée(s) ; 3 piste(s) comparée(s), sans différence'
+$ok4 = "step 7 ok|contenu de 4 piste(s) comparé à l'original, aucune différence"; $r7 = @()
+$n7 = Invoke-CcN @($f2, $f2, $f2) $null; $n7b = Invoke-CcN @($f2, $f2, $f2) @($f2, $f2, $f2)
+foreach ($x in @('hors norme absente', $ma), @('hors norme illisible', $mb), @('hors norme absente, 5 passes', $mc), @('hors norme illisible, 5 passes', $md), @('ordinaire absente', $n7)) {
+    $s7 = (Invoke-CcCompare $x[1].Lc) -join '/'; if ($s7 -cne "step 7 fail|$tcL" -or $x[1].Fin.Ok) { $r7 += "$($x[0]) : « $s7 »" }
+    if (@($x[1].Fin.Rep | Where-Object { "$_".StartsWith('Règles') -and "$_".Contains('contenu des pistes comparables comparé') }).Count -ne 1) { $r7 += "$($x[0]) : rapport" }
+}
+$q7 = Invoke-CcLRest $null 2 $null $f2 @($f2, $f2, $f2)
+foreach ($x in @('retablie', $q7), @('jamais perdue', $n7b), @('hors norme retablie', $mf), @('hors norme illisible puis retablie', $mg)) { $s7 = (Invoke-CcCompare $x[1].Lc) -join '/'; if ($s7 -cne $ok4 -or @($x[1].Lc.Cmp.Lost).Count -ne 0) { $r7 += "$($x[0]) : « $s7 »" } }
+if ($q7.W -cne '[0.1][]') { $r7 += "retablie : passes $($q7.W)" }
+$script:Lang = 'en'; $s7 = (Invoke-CcCompare $ma.Lc) -join '/'; $script:Lang = 'fr'
+if ($s7 -cne 'step 7 fail|track(s) 0.1 missing or unreadable on the copy, not compared; 3 track(s) compared, no difference') { $r7 += "anglais : « $s7 »" }
+# Avec une piste differente ; aucune comparee ; comparee a une passe, puis absente : le resultat d avant ne compte plus
+$k7 = $okChk.Clone(); $k7.Ok = $false; $k7.Cmp = New-CcCmp @{ '3.0' = 2; '4.0' = 0; '5.0' = 0 } @{}; $k7.Cmp.Diff = @('3.0'); $k7.Cmp.Lost = @('5.0'); $s7 = (Invoke-CcCompare $k7) -join '/'
+if ($s7 -cne "step 7 fail|contenu différent de l'original sur 1 piste(s), 2 comparée(s) ; piste(s) 5.0 absente(s) ou illisible(s) sur la copie, non comparée(s)") { $r7 += "differente : « $s7 »" }
+$k7.Cmp = New-CcCmp @{} @{}; $k7.Cmp.Lost = @('5.0'); $s7 = (Invoke-CcCompare $k7) -join '/'
+if ($s7 -cne 'step 7 fail|piste(s) 5.0 absente(s) ou illisible(s) sur la copie, non comparée(s)') { $r7 += "aucune comparee : « $s7 »" }
+$k7.Cmp = New-CcCmp @{ '3.0' = 0; '4.0' = 0 } @{}; $k7.Cmp.Lost = @('5.0'); $k7.Cmp.Near = @('3.0'); $s7 = (Invoke-CcCompare $k7) -join '/'
+if ($s7 -cne "step 7 fail|piste(s) 5.0 absente(s) ou illisible(s) sur la copie, non comparée(s) ; 2 piste(s) comparée(s), sans différence (sauf près des endroits irréguliers de l'original sur 1 piste(s), où une différence ne serait pas distinguée)") { $r7 += "endroits irreguliers : « $s7 »" }
+$rp7 = @{ State = @{ '0.0' = @{}; '0.1' = @{ Bad = $true; Missing = $true }; '1.0' = @{ Bad = $true }; '1.1' = @{ NoSignal = $true }; '2.0' = @{ Bad = $true }; '2.1' = @{ Bad = $true; Missing = $true }; '3.0' = @{ Bad = $true } }
+          Unf = @{ '2.1' = $true }; Ignore = @{ '3.0' = $true }; SrcOver = $null; Content = @{ Orig = 'o'; Why = ''; Done = @{ '0.0' = 0; '0.1' = 0; '2.0' = 0 }; Slip = @{ '0.1' = 0 }; Excl = @{}; Skip = @{ '1.0' = $true; '1.1' = $true } } }
+$l7 = @((Get-ContentCmpSummary $rp7).Lost) -join ','
+if ($l7 -cne '0.1,1.0,1.1') { $r7 += "Lost « $l7 »" }
+# Pistes non comparees sans etre perdues (exclue, sans repere commun ; 3.0, comparee a travers l index, n en est pas) : leur nombre
+$m7 = { $x = New-CcCmp @{ '3.0' = 0; '4.0' = 0 } @{} @{ '6.0' = 'nojudge' } @{ '3.0' = $true; '7.0' = $true; '8.0' = $true }; $x.Lost = @(); return $x }
+$t7 = "contenu de 2 piste(s) comparé à l'original, aucune différence"; $u7 = @{ '8.0' = $true }
+$k7.Cmp = & $m7; $s7 = (Invoke-CcCompare $k7) -join '/'; if ($s7 -cne "step 7 ok|$t7 ; 3 autre(s) piste(s) non comparée(s)") { $r7 += "non comparees : « $s7 »" }
+$s7 = (Invoke-CcCompare $k7 $u7) -join '/'; if ($s7 -cne "step 7 ok|$t7 ; 2 autre(s) piste(s) non comparée(s)") { $r7 += "dont une non formatee : « $s7 »" }
+$script:Lang = 'en'; $s7 = (Invoke-CcCompare $k7 $u7) -join '/'; $script:Lang = 'fr'; if (-not $s7.EndsWith('; 2 other track(s) not compared') -or $s7 -match 'piste') { $r7 += "non comparees, anglais : « $s7 »" }
+$k7.Cmp.Lost = @('7.0'); $s7 = (Invoke-CcCompare $k7 $u7) -join '/'
+if ($s7 -cne 'step 7 fail|piste(s) 7.0 absente(s) ou illisible(s) sur la copie, non comparée(s) ; 2 piste(s) comparée(s), sans différence ; 1 autre(s) piste(s) non comparée(s)') { $r7 += "perdue et non comparee : « $s7 »" }
+$k7.Cmp = & $m7; $k7.Cmp.Diff = @('4.0'); $s7 = (Invoke-CcCompare $k7 $u7) -join '/'
+if ($s7 -cne "step 7 fail|contenu différent de l'original sur 1 piste(s), 2 comparée(s) ; 2 autre(s) piste(s) non comparée(s)") { $r7 += "differente et non comparees : « $s7 »" }
+$k7.Cmp = New-CcCmp @{ '3.0' = 0; '4.0' = 0 } @{} @{} @{ '3.0' = $true; '8.0' = $true }; $s7 = (Invoke-CcCompare $k7 $u7) -join '/'; if ($s7 -cne "step 7 ok|$t7") { $r7 += "tout compare, une non formatee : « $s7 »" }
+Chk 'M7' ($r7.Count -eq 0) "etape 7 et rapport : piste perdue nommee, etape en echec ; retablie ou jamais perdue : « contenu de 4 piste(s)… aucune difference » ; pistes perdues : « $l7 » (ni non formatee, ni ignoree, ni comparee) ; ecarts : $(if ($r7.Count) { $r7 -join ' | ' } else { 'aucun' })"
 # Piste « a surveiller » par son jitter (JitKeys), regularisee, encore faible au meme contenu : plus excusee
 $mR = Invoke-CcLRest @($j130, $j130, $j130) 6 { param($r) $script:FluxWrite = @{ Regular = $true; Reg = @('0.1'); Points = @() } }
 $fwM = @{ Src = $fNO; Splice = $false; Regular = $true; Reg = @('0.1'); Points = @(); Kept = @(); NoFollow = @() }

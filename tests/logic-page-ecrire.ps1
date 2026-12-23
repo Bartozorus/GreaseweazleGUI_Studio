@@ -73,7 +73,7 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-
     foreach ($fd in (Get-PeAst $f.FullName).FindAll({ param($x) $x -is $tFn }, $false)) { $all[$fd.Name] = $fd }
 }
 $p147 = @((Get-PeAst (Join-Path $mods '147-fn-page-ecrire.ps1')).FindAll({ param($x) $x -is $tFn }, $false) | ForEach-Object { $_.Name })
-$load = @($p147 + @('Set-Busy', 'Test-AlignAssistShown', 'Get-AppBusy', 'Get-CheckTrackMap', 'Test-RepIgnored', 'Get-RepUncompared', 'Exit-CheckTab', 'Enter-CheckTab', 'Start-LibWrite', 'Set-WritePreset', 'Get-FaceSafeWrite', 'Exit-OpOverride', 'Complete-WriteProgress', 'Get-TSpecExtras', 'Get-GwCmdUnits', 'Sort-TrackKeys', 'Format-TrackList', 'Get-TrackKeyOrder', 'Format-CylList', 'Get-RepPassWhat'))
+$load = @($p147 + @('Set-Busy', 'Test-AlignAssistShown', 'Get-AppBusy', 'Get-CheckTrackMap', 'Test-RepIgnored', 'Get-RepUncompared', 'Exit-CheckTab', 'Enter-CheckTab', 'Start-LibWrite', 'Set-WritePreset', 'Get-ErasePassSplit', 'Get-FaceSafeWrite', 'Exit-OpOverride', 'Complete-WriteProgress', 'Get-TSpecExtras', 'Get-GwCmdUnits', 'Sort-TrackKeys', 'Format-TrackList', 'Get-TrackKeyOrder', 'Format-CylList', 'Get-RepPassWhat'))
 $miss = @($load | Where-Object { -not $all.ContainsKey($_) })
 if ($miss.Count) { throw "fonctions introuvables : $($miss -join ', ')" }
 $sb = New-Object System.Text.StringBuilder

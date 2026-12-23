@@ -154,6 +154,7 @@ function Update-SettingDependents([string]$k) {
         'patternTable'     { Update-WritePlanUi }                  # 12.15 rc3 : la table change ce que l onglet Ecriture annonce
         'trackLenFix'      { Update-WritePlanUi }                  # 12.15 rc3 : pistes ecartees de la mesure : mesure sur l image possible ou non
         'eraseHfreqPasses' { Update-WritePlanUi }                  # 12.15 rc3 : nombre d effacements annonce
+        'hardErase'        { Update-WritePlanUi }                  # 12.15 rc3 : effacement renforce des pistes difficiles annonce
     }
 }
 

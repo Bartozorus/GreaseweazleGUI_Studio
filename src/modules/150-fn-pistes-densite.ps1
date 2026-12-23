@@ -541,16 +541,26 @@ function New-HfreqEraseCmds($keys, [string]$extras = '', $driveArgs = $null) {
     return ,$out.ToArray()
 }
 
+function ConvertTo-PlainEraseCmds($cmds) {
+    # 12.15 rc3 : memes commandes en effacement simple : celles de New-HfreqEraseCmds sans --hfreq (memes pistes, memes options
+    # de lecteur, meme ordre), les commandes recues ne changent pas. Tableau de string[] protege par la virgule : pas de @()
+    # autour de l appel
+    $out = New-Object System.Collections.Generic.List[object]
+    foreach ($c in $cmds) { $out.Add([string[]]@(@($c) | Where-Object { [string]$_ -cne '--hfreq' })) }
+    return ,$out.ToArray()
+}
+
 function Format-EraseTracks($cmds) {
     # Pistes des commandes de New-HfreqEraseCmds pour le journal : valeurs de --tracks, separees par « ; »
     return ((@(foreach ($c in @($cmds)) { foreach ($a in @($c)) { if ("$a" -like '--tracks=*') { "$a".Substring(9) } } })) -join (T ' ; '))
 }
 
 function Get-WriteErasePasses([bool]$slow) {
-    # 12.15 : nombre d effacements haute frequence complets et successifs (memes commandes gw erase --hfreq, appel apres
-    # appel, jamais --revs) avant l ecriture de l image (Start-ImageWrite, 140 ; ligne « Ce qui va se passer », 145 ;
-    # duree de la page « Ecrire », 147) : reglage eraseHfreqPasses (040, page « Parametres »), borne de 1 a 16, en
-    # ecriture lente (« Soignee ») ; 1, comme en 12.14, en ecriture rapide. Les effacements de la mesure sur l image, des
+    # 12.15 : nombre total d effacements complets et successifs (memes pistes, appel apres appel, jamais --revs) avant
+    # l ecriture de l image (Start-ImageWrite, 140 ; ligne « Ce qui va se passer », 145 ; duree de la page « Ecrire »,
+    # 147) : reglage eraseHfreqPasses (040, page « Parametres »), borne de 1 a 16, en ecriture lente (« Soignee ») ; 1,
+    # comme en 12.14, en ecriture rapide. 12.15 rc3 : passes simples et haute frequence comptees ensemble, partage par
+    # Get-ErasePassSplit ; le reglage garde son nom. Les effacements de la mesure sur l image, des
     # calibrations, des reecritures du controle et de l outil « Effacer » n en dependent pas. Restauration : 1, comme en
     # 12.15 rc1 (12.15 rc3 : les passes du reglage, suivies par la rc2, n ont pas montre de gain suffisant sur une copie de
     # flux)
@@ -558,6 +568,50 @@ function Get-WriteErasePasses([bool]$slow) {
     $n = ConvertTo-SettingValue 'eraseHfreqPasses' (Get-Setting 'eraseHfreqPasses')
     if ($null -eq $n) { return 1 }
     return [int]$n
+}
+
+function Get-ErasePassSplit([int]$n) {
+    # 12.15 rc3 : partage des N passes de Get-WriteErasePasses, sans etat : @{ Plain : passes simples, les premieres ; Hf :
+    # passes haute frequence, ensuite }. A partir de PlainEraseMinPasses (040) : la moitie arrondie a l inferieur, puis le
+    # reste ; en dessous, ou constante absente : toutes haute frequence
+    $min = [int]$script:PlainEraseMinPasses
+    $p = if ($min -gt 1 -and $n -ge $min) { [int][math]::Floor($n / 2) } else { 0 }
+    return @{ Plain = $p; Hf = $n - $p }
+}
+
+function Test-HardErase([bool]$slow, [string]$mode) {
+    # 12.15 rc3 : champ de l effacement renforce des pistes difficiles (reglage hardErase, 040), celui des passes du reglage
+    # eraseHfreqPasses : ecriture lente (« Soignee »), effacement haute frequence des pistes connues ($mode, Mode de
+    # Get-WriteErasePlan : case de l effacement cochee, double densite, pas de --pre-erase) ; jamais en restauration
+    if (-not $slow -or $script:Restore -or $mode -cne 'hfreq' -or [int]$script:HardErasePasses -lt 1) { return $false }
+    return [bool](Get-Setting 'hardErase')
+}
+
+function Get-HardEraseKeys([string]$img, [string]$fmt, [bool]$slow, $tw, $keys) {
+    # 12.15 rc3 : pistes difficiles parmi les pistes ecrites $keys, que l application traite deja a part : piste tres longue
+    # (Get-TrackLenBeyond, 142) et piste protegee d une image IPF (Get-IpfProtectedKeys, 274 : celle que Set-WriteIpfIgnore,
+    # 170, ecarte du jugement du controle). Connues par l en-tete de l image, avant toute ecriture. Une erreur de lecture ne
+    # donne aucune piste et n arrete jamais l ecriture. Tableau trie, protege par la virgule : pas de @() autour de l appel
+    $d = @{}
+    try { foreach ($k in @((Get-IpfProtectedKeys $img).Keys)) { $d[[string]$k] = $true } } catch { }
+    if ([System.IO.Path]::GetExtension("$img").ToLower() -eq '.ipf') { try { foreach ($k in @((Get-TrackLenBeyond $img $fmt $slow $tw).Keys)) { $d[[string]$k] = $true } } catch { } }
+    if ($d.Count -eq 0) { return ,@() }
+    return ,(Sort-TrackKeys @(@($keys) | Where-Object { $_ -and $d.ContainsKey([string]$_) }))
+}
+
+function Get-HardErasePlan([string]$img, [string]$fmt, [bool]$slow, [string]$mode, [int]$np, $keys, $tw) {
+    # 12.15 rc3, regle A : passes ajoutees sur les seules pistes difficiles autour des $np passes du reglage : @{ Keys ; Pre ;
+    # Post } : Pre effacements simples avant elles, Post effacements haute frequence apres elles. Avec les passes du reglage,
+    # une piste difficile recoit HardErasePasses (040) effacements simples puis autant de haute frequence, jamais un simple
+    # apres un haute frequence. Keys vide : hors du champ (Test-HardErase), aucune piste difficile, ou rien a ajouter (16)
+    $r = @{ Keys = @(); Pre = 0; Post = 0 }
+    if (-not (Test-HardErase $slow $mode)) { return $r }
+    $s = Get-ErasePassSplit $np
+    $pre = [math]::Max(0, [int]$script:HardErasePasses - [int]$s.Plain); $post = [math]::Max(0, [int]$script:HardErasePasses - [int]$s.Hf)
+    if ($pre + $post -eq 0) { return $r }
+    $k = Get-HardEraseKeys $img $fmt $slow $tw $keys
+    if (@($k).Count -gt 0) { $r.Keys = @($k); $r.Pre = [int]$pre; $r.Post = [int]$post }
+    return $r
 }
 
 function Get-TSpecKeys([string]$tspec) {

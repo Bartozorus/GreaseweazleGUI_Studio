@@ -874,7 +874,7 @@ $script:WPlanMemo = $null
 $p10 = @(); $p10s = @()
 foreach ($np in 1, 8, 3) { Set-Setting 'eraseHfreqPasses' $np; $p10 += (Get-PlEraseSeg); $p10s += (Get-WritePlanSig) }
 Set-Setting 'eraseHfreqPasses' 1
-$p10Want = @((T 'effacement haute fréquence des pistes'), ((T 'effacement haute fréquence des pistes, {0} passes') -f '8'), ((T 'effacement haute fréquence des pistes, {0} passes') -f '3'))
+$p10Want = @((T 'effacement haute fréquence des pistes'), ((T '{0} effacements des pistes : {1} simples puis {2} haute fréquence') -f '8', '4', '4'), ((T 'effacement haute fréquence des pistes, {0} passes') -f '3'))   # 12.15 rc3 : partage a partir de 8 passes
 Chk 'P10' (($p10 -join ' | ') -ceq ($p10Want -join ' | ') -and $p10s[0] -cne $p10s[1] -and $p10s[1] -cne $p10s[2]) "ligne en memoire apres un changement du reglage des passes (1, 8, 3) : « $($p10 -join ' | ') » ; signatures differentes a chaque changement : $($p10s[0] -cne $p10s[1] -and $p10s[1] -cne $p10s[2])"
 if ($Before) {
     $ra = $res['avant-fr']

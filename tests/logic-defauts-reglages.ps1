@@ -52,7 +52,7 @@ function Format-DrVal($v) { if ($v -is [bool]) { return "`$$($v.ToString().ToLow
 $expect = @('drive=A', 'calMode=std', 'slowWrite=$false', 'warmSlowWrite=$true', 'warmFullCalib=$true', 'warmMinutes=5', 'levelBeforeWrite=$true',
             'levelBeforeWriteMode=content', 'measureAsk=ask', 'contentKMid=0.6', 'contentKLow=0.25', 'contentKeepMeasures=5', 'precompProfile=auto',
             'precompThresholdNs=1950', 'homeCalHeads=$true', 'homeCalCyls=0', 'curveTrend=$true', 'alignPreset=std', 'alTargetJudge=$true',
-            'targetHeadFix=$true', 'trackLenFix=$true', 'eraseHfreqPasses=8', 'fluxSplice=$true', 'restoreRegular=$false', 'patternTable=$false', 'jitterOk=120', 'jitterWatch=250', 'cleanPasses=3', 'cleanLinger=500',
+            'targetHeadFix=$true', 'trackLenFix=$true', 'eraseHfreqPasses=8', 'hardErase=$true', 'fluxSplice=$true', 'restoreRegular=$false', 'patternTable=$false', 'jitterOk=120', 'jitterWatch=250', 'cleanPasses=3', 'cleanLinger=500',
             'restoreFormat=auto')
 $got = @(foreach ($k in @($script:SettingDefs.Keys)) { "$k=$(Format-DrVal $script:SettingDefs[$k].Def)" })
 $miss = @($expect | Where-Object { $got -cnotcontains $_ }); $extra = @($got | Where-Object { $expect -cnotcontains $_ })

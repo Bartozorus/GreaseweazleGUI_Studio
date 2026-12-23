@@ -28,16 +28,27 @@ function Get-WriteWarmupTSpec([string]$userTs, [int[]]$heads, [string]$image) {
 function Invoke-WriteQueueNext {
     # Ecriture lente : commande gw write suivante (une par tete) ; pistes et retries de la precedente cumules pour le controle.
     # 12.8.2 : la file commence par les commandes gw erase --hfreq de l effacement avant l ecriture (Start-ImageWrite,
-    # ecriture rapide comprise)
+    # ecriture rapide comprise), precedees en 12.15 rc3 des passes simples, sans --hfreq, d une ecriture soignee
     if ($script:WriteQueue.Count -eq 0) { return }
     Merge-RepRetries
     $cmd = [string[]]$script:WriteQueue.Dequeue()
     # 12.15 : effacement en N passes (ErasePass, Start-ImageWrite, 140) : ligne de journal au lancement de la premiere
-    # commande de chaque passe
+    # commande de chaque passe ; 12.15 rc3 : la ligne dit la nature de la passe (Plain : les premieres, effacement simple)
     $ep = $script:ErasePass
-    if ($ep -and @($cmd).Count -gt 0 -and [string]$cmd[0] -ceq 'erase' -and [int]$ep.Per -gt 0) {
+    # 12.15 rc3 : passes renforcees des pistes difficiles (Hard, Get-HardErasePlan, 150), avant puis apres celles du reglage :
+    # une ligne au lancement de chaque groupe, et hors du compte « passe k sur N » (In : 'pre', 'post', '' sinon)
+    $er = ($ep -and @($cmd).Count -gt 0 -and [string]$cmd[0] -ceq 'erase' -and [int]$ep.Per -gt 0)
+    if ($er -and $ep.Hard) {
+        $hd = $ep.Hard; $i = [int]$hd.Seen; $hd.Seen = $i + 1
+        $n0 = [int]$hd.Pre * [int]$hd.Per; $n1 = $n0 + [int]$ep.N * [int]$ep.Per
+        $hd.In = $(if ($i -lt $n0) { 'pre' } elseif ($i -ge $n1) { 'post' } else { '' })
+        if ($hd.In -ceq 'pre' -and $i -eq 0) { Append-Log ((T "Effacement renforcé des pistes difficiles ({0}) : {1} effacement(s) simple(s) de ces seules pistes, avant l'effacement de toutes les pistes.") -f (Format-TrackList $hd.Keys), "$($hd.Pre)") }
+        if ($hd.In -ceq 'post' -and $i -eq $n1) { Append-Log ((T "Effacement renforcé des pistes difficiles ({0}) : {1} effacement(s) haute fréquence de ces seules pistes, après l'effacement de toutes les pistes.") -f (Format-TrackList $hd.Keys), "$($hd.Post)") }
+        if ($hd.In) { $er = $false }
+    }
+    if ($er) {
         $k = [int][math]::Floor([int]$ep.Done / [int]$ep.Per) + 1
-        if ([int]$ep.Done % [int]$ep.Per -eq 0 -and $k -le [int]$ep.N) { Append-Log ((T 'Effacement haute fréquence : passe {0} sur {1}.') -f "$k", "$($ep.N)") }
+        if ([int]$ep.N -gt 1 -and [int]$ep.Done % [int]$ep.Per -eq 0 -and $k -le [int]$ep.N) { Append-Log ($(if ($k -le [int]$ep.Plain) { (T 'Effacement simple : passe {0} sur {1}.') } else { (T 'Effacement haute fréquence : passe {0} sur {1}.') }) -f "$k", "$($ep.N)") }
         $ep.Done = [int]$ep.Done + 1
     }
     Start-Gw $cmd

@@ -1489,6 +1489,11 @@ function Set-AsymHeadTrend($tracks) {
     # (bruit de la mesure, decalage propre de ces pistes, 040) qui ne vient pas de la precompensation, que la division
     # triplerait et que la droite reporterait sur les pistes de donnees. Tete aux pistes toutes de part 1 (donnees, ou
     # sans gain structurel) : valeurs d avant
+    # 12.15 rc3 (etape 12g) : ecriture avec la table par motif (pistes AsymSkip) : l ecart que Get-AsymSummary ne juge pas ne pese
+    # pas dans le score : memes seuils (040), AsymJudgeMinHead pistes a asymetrie attendue sur la tete, puis AsymJudgeMin sur
+    # les tetes qui restent. En dessous, il est compte pour 0 : seule de sa tete, une piste ecrite depuis l image etait notee
+    # sur son propre ecart, et non sur une tendance, et son score dependait du reglage de la table pour les memes commandes
+    # et la meme relecture. Sans piste AsymSkip, rien ne change
     if (-not $tracks) { return 0 }
     $by = @{}
     foreach ($k in @($tracks.Keys)) {
@@ -1501,8 +1506,18 @@ function Set-AsymHeadTrend($tracks) {
         if (-not $by.ContainsKey($h)) { $by[$h] = New-Object System.Collections.Generic.List[object] }
         $by[$h].Add(@{ C = [int]$p[0]; E = [double]$m.AsymDev / $sh; M = $m; Sh = $sh })
     }
+    $nh = @{}; $nk = 0; $skip = $false
+    foreach ($m in @($tracks.Values)) { if ($m -and $m.AsymSkip -and -not $m.Bad -and -not (Test-AsymNA $m)) { $skip = $true; break } }
+    if ($skip) {
+        foreach ($h in @($by.Keys)) { $hk = $h.Substring(0, 1); $nh[$hk] = $by[$h].Count + [int]$nh[$hk] }
+        foreach ($hk in @($nh.Keys)) { if ([int]$nh[$hk] -ge [int]$script:AsymJudgeMinHead) { $nk += [int]$nh[$hk] } }
+    }
     $n = 0
     foreach ($h in @($by.Keys)) {
+        if ($skip -and ([int]$nh[$h.Substring(0, 1)] -lt [int]$script:AsymJudgeMinHead -or $nk -lt [int]$script:AsymJudgeMin)) {
+            foreach ($q in $by[$h]) { $q.M.AsymJudge = 0.0; $q.M.Score = Get-TrackScore $q.M }
+            continue
+        }
         $ln = Get-WriteHeadLine $by[$h].ToArray() ([int]$script:AsymTrendBlock)
         if (-not $ln) { continue }
         foreach ($q in $by[$h]) { $q.M.AsymJudge = [math]::Max(0.0, [double]$ln.A + [double]$ln.B * [int]$q.C) * [double]$q.Sh; $q.M.Score = Get-TrackScore $q.M; $n++ }

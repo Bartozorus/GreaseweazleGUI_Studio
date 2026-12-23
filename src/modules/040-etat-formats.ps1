@@ -162,7 +162,7 @@ $script:GwIsWrite   = $false    # le gw en cours est un 'write' : on capture les
 $script:GwIsErase   = $false    # 12.8.2 : le gw en cours est un 'erase' (pistes effacees, « Command Failed » avec le code 0)
 $script:GwCmdFailed = $false    # 12.8.2 : « Command Failed » d un gw erase en cours (Get-GwEndRule)
 $script:EraseLog    = $null     # 12.8.2 : pistes effacees et ecrites de l operation en cours (Start-ImageWrite, 170)
-$script:ErasePass   = $null     # 12.15 : passes de l effacement haute frequence avant l ecriture (Start-ImageWrite, 140 ; Invoke-WriteQueueNext, 160)
+$script:ErasePass   = $null     # 12.15 : passes de l effacement avant l ecriture, simples (Plain) puis haute frequence (Start-ImageWrite, 140 ; Invoke-WriteQueueNext, 160)
 $script:GwSoft      = $false    # le gw en cours est une lecture de prechauffage : code retour et piste manquante sans effet
 $script:GwLastCode  = 0         # code retour du dernier gw termine (prechauffage)
 # 12.11 rc3 (R5) : gw sans port (« could not open port » : rien lu ni ecrit) : une nouvelle tentative de la meme commande
@@ -367,8 +367,10 @@ $script:AsymExpOkTol = 0.005
 $script:AsymExpNearTol = 0.02
 $script:AsymExpInPct = 80
 # 12.15 rc3 : ecriture avec la table par motif : pistes a asymetrie attendue qu il faut au moins, hors celles du flux
-# prepare, pour juger l asymetrie de la disquette (Get-AsymSummary, 190, que Get-TargetAsymWarn, 170, reprend) ;
-# AsymJudgeMinHead : et sur une tete, pour que cette tete compte dans le jugement (il est fait tete par tete)
+# prepare, pour juger l asymetrie de la disquette (Get-AsymSummary, 190, que Get-TargetAsymWarn, 170, reprend) et pour que
+# le score compte leur ecart a l attendu (Set-AsymHeadTrend, 190) ;
+# AsymJudgeMinHead : et sur une tete, pour que cette tete compte dans le jugement (il est fait tete par tete) ; 10 par tete
+# est une valeur de prudence, non mesuree
 $script:AsymJudgeMin = 20
 $script:AsymJudgeMinHead = 10
 # 12.11 rc7 (R16) : correction par zones d une ecriture pour un lecteur cible (Get-WriteZoneScan, 170), au controle complet,
@@ -655,8 +657,29 @@ $script:WriteSplice = $null
 $script:WrRewriteShare = 0.25
 # 12.15 rc2 (D8-13) : effacements haute frequence avant chaque reecriture d une passe du controle (pistes faibles et
 # zones, Invoke-WriteCheckAnalysis, 170), double densite : 1, comme en rc1 (essai du 20/12/2026 : 3 effacements au lieu
-# d un, sans gain mesurable). Ne depend pas du reglage eraseHfreqPasses (ecriture de l image)
+# d un, sans gain mesurable). Ne depend pas du reglage eraseHfreqPasses (ecriture de l image). 12.15 rc3 : remplace, pour
+# peu de pistes en ecriture soignee, par l effacement renforce (HardErasePasses, plus bas)
 $script:RewriteErasePasses = 1
+# 12.15 rc3 : nombre de passes d effacement avant une ecriture soignee (reglage eraseHfreqPasses) a partir duquel la premiere
+# moitie, arrondie a l inferieur, se fait en effacement simple (gw erase sans --hfreq) et le reste en haute frequence
+# (Get-ErasePassSplit, 150). Faits mesures le 23/12/2026, sur un seul disque et un seul couple de lecteurs, disque
+# auparavant reecrit en entier par le lecteur cible, lectures du lecteur cible : (1) a nombre de passes egal, une moitie
+# simple puis une moitie haute frequence laisse moins de traces de l ancien contenu que des passes toutes haute frequence ;
+# (2) des passes simples suivies d une seule passe haute frequence sont moins bonnes que des passes toutes haute frequence :
+# au moins autant de passes haute frequence que de simples, et la derniere avant l ecriture est haute frequence ; (3) sous
+# ce nombre de passes, rien n a ete essaye : toutes restent haute frequence ; (4) la relecture par le lecteur qui ecrit ne
+# montre pas de degradation avec la moitie simple
+$script:PlainEraseMinPasses = 8
+# 12.15 rc3 : effacement renforce des pistes difficiles (reglage hardErase, plus bas) : HardErasePasses effacements simples
+# puis HardErasePasses effacements haute frequence, la recette du reglage a 16 passes, sur les seules pistes concernees.
+# Regle A, avant l ecriture (Get-HardErasePlan, 150) : pistes tres longues ou protegees d une image IPF. Regle B, avant une
+# reecriture du controle (Invoke-WriteCheckAnalysis, 170) : pistes de la passe, quand elles sont HardRewriteMaxTracks au
+# plus (au-dela, c est le disque entier qui est en cause : effacement d avant). La recette a 16 passes a ete mesuree meilleure
+# que celle a 8 sur des pistes ORDINAIRES d une disquette, avec un couple de lecteurs ; son emploi sur les pistes difficiles
+# est une extrapolation, non mesuree sur ces pistes. Le lecteur qui ecrit ne voit presque pas ce que ces passes enlevent :
+# l application ne detecte donc pas un besoin d effacement, elle applique la recette la ou la marge de lecture est la plus mince
+$script:HardErasePasses = 8
+$script:HardRewriteMaxTracks = 16
 # 12.15 rc2 (A3, cloture de l etape 4) : piste ecrite avec un point de fin d ecriture (bloc WRSP) : (a) ecarte l espace vide
 # du point, de son debut a la synchro qui le suit, et ContentSpliceWrspMarginNs de plus de chaque cote (Get-ContentSpliceWin,
 # 170) ; (b) decide seule de sa reecriture (Set-ContentVerdicts). Rejeu du 20/12/2026 (copie ecrite avec ces points, relue
@@ -810,10 +833,15 @@ $script:SettingDefs = [ordered]@{
     # 12.14 : precompensation adaptee a la longueur de chaque piste d une image IPF (Get-TrackLenPlan, 142), active par
     # defaut ; ligne de la page « Parametres » (540), sans case dans l onglet Ecriture. Cle neuve write.trackLenFix
     trackLenFix        = @{ Sec = 'write';   Key = 'trackLenFix';        Type = 'bool';   Def = $true }
-    # 12.15 : effacements haute frequence complets et successifs avant l ecriture de l image en ecriture lente (« Soignee »)
+    # 12.15 : nombre TOTAL d effacements complets et successifs avant l ecriture de l image en ecriture lente (« Soignee »)
     # (Get-WriteErasePasses, 150) ; 1 : un seul, comme en 12.14. Ligne de la page « Parametres » (540). Cle neuve
-    # write.eraseHfreqPasses, ignoree par une version precedente
+    # write.eraseHfreqPasses, ignoree par une version precedente. 12.15 rc3 : il compte les passes simples et les passes
+    # haute frequence (PlainEraseMinPasses, plus haut ; Get-ErasePassSplit, 150) ; la cle garde son nom, pour que les
+    # configurations existantes restent lues
     eraseHfreqPasses   = @{ Sec = 'write';   Key = 'eraseHfreqPasses';   Type = 'int';    Def = 8;        Min = 1; Max = 16 }
+    # 12.15 rc3 : effacement renforce des pistes difficiles d une ecriture soignee (HardErasePasses, plus haut ;
+    # Test-HardErase, 150), coche par defaut. Cle neuve write.hardErase, ignoree par une version precedente
+    hardErase          = @{ Sec = 'write';   Key = 'hardErase';          Type = 'bool';   Def = $true }
     # 12.15 rc2 (A1, A5) : copie de flux SCP ecrite avec un point de fin d ecriture dans un espace vide (bloc WRSP d un fichier
     # derive, New-FluxWriteImage, 192), coche par defaut ; variable FluxSpliceOn. Cle neuve write.fluxSplice
     fluxSplice         = @{ Sec = 'write';   Key = 'fluxSplice';         Type = 'bool';   Def = $true;    Var = 'FluxSpliceOn' }

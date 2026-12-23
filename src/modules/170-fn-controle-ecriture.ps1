@@ -297,6 +297,7 @@ function Invoke-RepNextCmd {
     if ($rep.Round -eq 0) { $lblWCal.Text = (T 'Contrôle après écriture : relecture de toutes les pistes...') }
     # 12.11 rc7 (R16) : passe 1 avec des zones ecartees de l attendu (Start-WriteZonePass) : pistes faibles et pistes des zones
     elseif ((Get-RepPassWhat $rep) -and $cmd[0] -eq 'write') { $lblWCal.Text = ((T "Contrôle après écriture : réécriture {0}/{1} de {2} piste(s) ({3})...") -f "$($rep.Round)", "$($rep.Max)", "$($rep.Weak.Count)", (Get-RepPassWhat $rep)) }
+    elseif ($rep.HardPass -and $cmd[0] -eq 'erase') { $lblWCal.Text = ((T "Contrôle après écriture : effacement renforcé avant la réécriture {0}/{1} de {2} piste(s) ({3})...") -f "$($rep.Round)", "$($rep.Max)", "$($rep.Weak.Count)", $(if (Get-RepPassWhat $rep) { Get-RepPassWhat $rep } else { (T 'pistes faibles') })) }   # 12.15 rc3
     elseif ((Get-RepPassWhat $rep) -and $cmd[0] -eq 'erase') { $lblWCal.Text = ((T "Contrôle après écriture : effacement haute fréquence avant la réécriture {0}/{1} de {2} piste(s) ({3})...") -f "$($rep.Round)", "$($rep.Max)", "$($rep.Weak.Count)", (Get-RepPassWhat $rep)) }
     elseif ($cmd[0] -eq 'write') { $lblWCal.Text = ((T "Contrôle après écriture : réécriture {0}/{1} de {2} piste(s) faible(s)...") -f "$($rep.Round)", "$($rep.Max)", "$($rep.Weak.Count)") }
     elseif ($cmd[0] -eq 'erase') { $lblWCal.Text = ((T "Contrôle après écriture : effacement haute fréquence avant la réécriture {0}/{1} de {2} piste(s) faible(s)...") -f "$($rep.Round)", "$($rep.Max)", "$($rep.Weak.Count)") }
@@ -730,9 +731,15 @@ function Invoke-WriteCheckAnalysis {
         foreach ($g in $groups) { $wts += @{ Ts = "$g$extras"; Cmd = $wbase } }
     }
     $ers = @()
+    # 12.15 rc3, regle B (Rep.HardErase, Start-ImageWrite, 140 ; reglage hardErase) : passe de HardRewriteMaxTracks pistes au plus
+    # (040) : l effacement de chaque reecriture devient HardErasePasses effacements simples puis autant de haute frequence,
+    # des memes pistes ; au-dela, et hors du champ (restauration, ecriture rapide, --pre-erase) : comme avant. HardPass :
+    # textes de la passe ; suivi des pistes effacees (EraseLog) : le meme
+    $hard = [bool]($hf -and $rep.HardErase -and @($weak).Count -le [int]$script:HardRewriteMaxTracks)
+    $rep.HardPass = $hard
     foreach ($wt in $wts) {
         # 12.15 rc2 (D8-13) : RewriteErasePasses effacements (040 ; 1, comme en rc1 ; constante absente : 1)
-        if ($hf) { $ec = [string[]](@('erase') + $eda + @('--hfreq', "--tracks=$($wt.Ts)")); $nEr = [int][math]::Max(1, [int]$script:RewriteErasePasses); for ($iEr = 0; $iEr -lt $nEr; $iEr++) { $rep.Pending.Enqueue($ec) }; $ers += ,$ec }
+        if ($hf) { $ec = [string[]](@('erase') + $eda + @('--hfreq', "--tracks=$($wt.Ts)")); $nEr = [int][math]::Max(1, [int]$script:RewriteErasePasses); if ($hard) { $nEr = [int]$script:HardErasePasses; $ep0 = [string[]](ConvertTo-PlainEraseCmds @(, $ec))[0]; for ($iEr = 0; $iEr -lt $nEr; $iEr++) { $rep.Pending.Enqueue($ep0) } }; for ($iEr = 0; $iEr -lt $nEr; $iEr++) { $rep.Pending.Enqueue($ec) }; $ers += ,$ec }
         # 12.15 rc2 (A1) : fichier ecrit par l ecriture initiale (Rep.WriteImage, Start-ImageWrite : copie de flux avec ses
         # points de fin d ecriture), sinon l image
         $wimg = if ($rep.WriteImage) { [string]$rep.WriteImage } else { [string]$rep.Image }
@@ -742,7 +749,8 @@ function Invoke-WriteCheckAnalysis {
     $script:EraseLog = $null
     if ($hf -and $ers.Count -gt 0) {
         $script:EraseLog = @{ Owner = 'check'; Round = [int]$rep.Round; Erased = @{}; Written = @{} }
-        if (Get-RepPassWhat $rep) { Append-Log ((T "Effacement haute fréquence des pistes à réécrire ({1}) avant leur réécriture (disquette double densité) : {0}.") -f (Format-EraseTracks $ers), (Get-RepPassWhat $rep)) }
+        if ($hard) { Append-Log ((T "Effacement renforcé des pistes à réécrire ({1}) avant leur réécriture (disquette double densité), {2} effacements simples puis {3} haute fréquence : {0}.") -f (Format-EraseTracks $ers), $(if (Get-RepPassWhat $rep) { Get-RepPassWhat $rep } else { (T 'pistes faibles') }), "$([int]$script:HardErasePasses)", "$([int]$script:HardErasePasses)") }
+        elseif (Get-RepPassWhat $rep) { Append-Log ((T "Effacement haute fréquence des pistes à réécrire ({1}) avant leur réécriture (disquette double densité) : {0}.") -f (Format-EraseTracks $ers), (Get-RepPassWhat $rep)) }
         else { Append-Log ((T "Effacement haute fréquence des pistes faibles avant leur réécriture (disquette double densité) : {0}.") -f (Format-EraseTracks $ers)) }
     }
     Add-RepReads $groups $extras
@@ -1778,12 +1786,19 @@ function Get-ContentCmpSummary($rep) {
     # 12.15 rc2 (A3, B2) : bilan de la comparaison a l original pour la restauration (LastCheck.Cmp, Finish-Restore, 300) :
     # $null sans comparaison a l original, sinon @{ Why ; Done ; Slip ; Excl ; Skip (copies, derniere mesure de chaque
     # piste) ; Diff (pistes au contenu encore different) ; Near (12.15 rc3 : pistes hors norme de l original, differentes
-    # seulement pres de ses endroits irreguliers, Rep.Content.OvRaw) }
+    # seulement pres de ses endroits irreguliers, Rep.Content.OvRaw) ; Lost (etape 12g : pistes perdues : absentes de la
+    # derniere relecture, ou illisibles ou sans signal et non comparees ; une piste absente garde dans Done et Slip le
+    # resultat d une passe d avant, qui ne vaut plus ; ni les pistes non formatees, ni celles que le controle ne compte pas) }
     $c = $rep.Content
     if (-not $c -or -not $c.Orig) { return $null }
     $diff = Sort-TrackKeys @(@($rep.State.Keys) | Where-Object { $rep.State[$_] -and [string]$rep.State[$_].Content -ceq 'diff' })
     $near = @(); if ($c.OvRaw) { $near = Sort-TrackKeys @(@($c.OvRaw.Keys) | Where-Object { $diff -notcontains $_ }) }
-    return @{ Why = [string]$c.Why; Done = $c.Done.Clone(); Slip = $c.Slip.Clone(); Excl = $c.Excl.Clone(); Skip = $c.Skip.Clone(); Diff = @($diff); Near = @($near) }
+    $lost = Sort-TrackKeys @(foreach ($k0 in @($rep.State.Keys)) {
+        $k = [string]$k0; $m = $rep.State[$k0]
+        if (-not $m -or $diff -contains $k -or ($rep.Unf -and $rep.Unf.ContainsKey($k)) -or (Test-RepIgnored $rep $k)) { continue }
+        if ($m.Missing -or (($m.Bad -or $m.NoSignal) -and -not $c.Done.ContainsKey($k))) { $k }
+    })
+    return @{ Why = [string]$c.Why; Done = $c.Done.Clone(); Slip = $c.Slip.Clone(); Excl = $c.Excl.Clone(); Skip = $c.Skip.Clone(); Diff = @($diff); Near = @($near); Lost = @($lost) }
 }
 
 function Get-ContentCheckText($rep) {
@@ -1813,13 +1828,18 @@ function Get-ContentCheckText($rep) {
     # 12.13 (version finale) : pistes protegees contre la copie de l image IPF (Rep.IpfProt, non jugees) : ni comparees,
     # ni differentes, ni non comparees dans la ligne ; leur nombre a part
     $ipfC = { param($k) $rep.IpfProt -and $rep.IpfProt.ContainsKey([string]$k) }
-    $dk = @(@($c.Done.Keys) | Where-Object { -not (& $ipfC $_) })
-    $skN = @(@($c.Skip.Keys) | Where-Object { -not (& $ipfC $_) }).Count
+    # Etape 12g : pistes du flux prepare restees non verifiees (Get-PatternOpen, 143), par exemple sans la ligne « Write all »
+    # de gw : leur comparaison ne vaut rien, elles ne comptent ni comme comparees ni comme non comparees, leur nombre a part ;
+    # celles au contenu different restent dites differentes
+    $opn = @{}; if ($rep.Pat) { foreach ($k in @(Get-PatternOpen $rep)) { if (-not ($c.Done.ContainsKey($k) -and [int]$c.Done[$k] -gt 0)) { $opn[$k] = $true } } }
+    $dk = @(@($c.Done.Keys) | Where-Object { -not (& $ipfC $_) -and -not $opn.ContainsKey([string]$_) })
+    $skN = @(@($c.Skip.Keys) | Where-Object { -not (& $ipfC $_) -and -not $opn.ContainsKey([string]$_) }).Count
     $pN = @(@(@($c.Done.Keys) + @($c.Skip.Keys)) | Where-Object { & $ipfC $_ }).Count
     $n = $dk.Count
     if ($n -eq 0) { return '' }
     $bad = Sort-TrackKeys @($dk | Where-Object { [int]$c.Done[$_] -gt 0 })   # tableau, vide compris (pas de @() autour)
     $sk = $(if ($skN -gt 0) { (T ' ; {0} piste(s) non comparée(s)') -f "$skN" } else { '' }) + $(if ($pN -gt 0) { (T " ; {0} piste(s) protégée(s) contre la copie de l'image IPF, non jugée(s)") -f "$pN" } else { '' })
+    if ($opn.Count -gt 0) { $sk += ((T ' ; {0} piste(s) du flux préparé non vérifiée(s)') -f "$($opn.Count)") }
     $ns = if ($c.Sure) { @($dk | Where-Object { $c.Sure.ContainsKey([string]$_) }).Count } else { 0 }
     if ($ns -eq 0) {
         if ($bad.Count -eq 0) { return ((T "Vérification du contenu (à l'essai) : {0} piste(s) comparée(s) au flux que gw tire de l'image, aucune différence{1}.") -f "$n", $sk) }
@@ -1893,14 +1913,16 @@ function Set-ContentVerdicts($rep, $expected) {
 
 function Get-ContentVerdict($rep, [bool]$gwError = $false) {
     # rc9 (etape 2) : ce que la verification du contenu ajoute au verdict du controle : @{ Text (suite du verdict, ''
-    # sans rien a dire) ; Level (3 : erreur) ; Short (bilan court) }. Pistes dont le contenu differe encore de l image
+    # sans rien a dire) ; Level (3 : erreur) ; Short (bilan court) ; Redo (etape 12g : le texte dit deja quoi faire, reecrire
+    # l image, ou l ecrire sur une autre disquette quand un contenu differe : Get-PatternOpenText, 143, ne dit pas de la
+    # reecrire) }. Pistes dont le contenu differe encore de l image
     # (State[k].Content 'diff', derniere mesure) ; ecriture sans la verification de gw dont la comparaison a fait
     # defaut : reference non obtenue (Rep.Content.Why) ou pistes non comparees ('none'). Rien apres une erreur de gw
     # (le verdict dit deja le controle interrompu)
     # 12.15 rc3 : piste du flux prepare non comparable a l image ('nocmp', 143) : comme une piste differente, meme sans
     # comparaison lancee ; plus de la moitie des pistes sous garde-fou : texte propre (l image sera ecrite sans la table par
     # motif) ; sinon leur nombre, le dernier filet de Complete-WriteCheck les nomme
-    $r = @{ Text = ''; Level = 0; Short = '' }
+    $r = @{ Text = ''; Level = 0; Short = ''; Redo = $false }
     $c = $rep.Content
     if ($gwError) { return $r }
     $nc = @(); if ($rep.Pat) { $nc = @(Get-PatternNoCmp $rep) }
@@ -1909,7 +1931,7 @@ function Get-ContentVerdict($rep, [bool]$gwError = $false) {
         $nx = $nc.Count + @(@($rep.State.Values) | Where-Object { $_ -and [string]$_.Content -ceq 'diff' }).Count
         if ($nx * 2 -gt $nAll) {
             $r.Text = ((T " ; contenu différent de l'image, ou non comparable à elle, sur {0} piste(s) sur {1}  ->  réécrivez l'image : elle sera écrite sans la table par motif, avec la vérification de gw") -f "$nx", "$nAll")
-            $r.Level = 3; $r.Short = ((T "contenu différent de l'image ou non comparable sur {0} piste(s) sur {1}") -f "$nx", "$nAll")
+            $r.Redo = $true; $r.Level = 3; $r.Short = ((T "contenu différent de l'image ou non comparable sur {0} piste(s) sur {1}") -f "$nx", "$nAll")
             return $r
         }
     }
@@ -1918,7 +1940,7 @@ function Get-ContentVerdict($rep, [bool]$gwError = $false) {
         # ecriture sans la verification de gw (Rep.ByContent) sans comparaison lancee : rien n a verifie le contenu
         if ($rep.ByContent) {
             $r.Text = (T " ; contenu non vérifié (comparaison non lancée), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée")
-            $r.Level = 3; $r.Short = (T 'contenu de la disquette non vérifié')
+            $r.Redo = $true; $r.Level = 3; $r.Short = (T 'contenu de la disquette non vérifié')
         }
         return $r
     }
@@ -1944,7 +1966,7 @@ function Get-ContentVerdict($rep, [bool]$gwError = $false) {
     if ($c.Why) {
         if (-not $c.By) { return $r }
         $r.Text = ((T " ; contenu non vérifié ({0}), alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée") -f "$($c.Why)")
-        $r.Level = 3; $r.Short = (T 'contenu de la disquette non vérifié')
+        $r.Redo = $true; $r.Level = 3; $r.Short = (T 'contenu de la disquette non vérifié')
         return $r
     }
     $diff = Sort-TrackKeys @(@($rep.State.Keys) | Where-Object { $rep.State[$_] -and [string]$rep.State[$_].Content -ceq 'diff' })
@@ -1953,16 +1975,16 @@ function Get-ContentVerdict($rep, [bool]$gwError = $false) {
     if ($diff.Count -gt 0 -and $rep.Safety -and $diff.Count * 2 -gt $nSt) {
         # plus de la moitie des pistes sous garde-fou : la comparaison ne convient pas a l image (Set-ContentOff)
         $r.Text += ((T " ; contenu différent de l'image sur {0} piste(s) sur {1} : la comparaison de l'application ne convient sans doute pas à cette image  ->  réécrivez l'image : la vérification de gw sera gardée et la comparaison ne décidera plus pour elle") -f "$($diff.Count)", "$nSt")
-        $r.Level = 3; $r.Short = ((T "contenu différent de l'image sur {0} piste(s) sur {1}") -f "$($diff.Count)", "$nSt")
+        $r.Redo = $true; $r.Level = 3; $r.Short = ((T "contenu différent de l'image sur {0} piste(s) sur {1}") -f "$($diff.Count)", "$nSt")
     } elseif ($diff.Count -gt 0) {
         # rc10 : piste dont le contenu differe encore de l image a la fin : illisible
         $r.Text += ((T " ; {0} piste(s) illisible(s), contenu différent de l'image : {1}  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette") -f "$($diff.Count)", "$(Format-TrackList $diff)")
-        $r.Level = 3; $r.Short = ((T "{0} piste(s) illisible(s) : {1}") -f "$($diff.Count)", "$(Format-TrackList $diff)")
+        $r.Redo = $true; $r.Level = 3; $r.Short = ((T "{0} piste(s) illisible(s) : {1}") -f "$($diff.Count)", "$(Format-TrackList $diff)")
         $r.ShortN = ((T '{0} piste(s) illisible(s)') -f "$($diff.Count)")   # 12.15 rc3 : sans la liste (Complete-WriteCheck)
     }
     if ($none.Count -gt 0) {
         $r.Text += ((T " ; contenu non vérifié sur {0} piste(s) : {1}, alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée") -f "$($none.Count)", "$(Format-TrackList $none)")
-        $r.Level = 3; if (-not $r.Short) { $r.Short = ((T 'contenu non vérifié sur {0} piste(s)') -f "$($none.Count)") }
+        $r.Redo = $true; $r.Level = 3; if (-not $r.Short) { $r.Short = ((T 'contenu non vérifié sur {0} piste(s)') -f "$($none.Count)") }
     }
     return $r
 }
@@ -2867,7 +2889,7 @@ function Complete-WriteCheck([switch]$GwError) {
     # 12.15 rc3 : dernier filet de la table par motif : une piste du flux prepare, que gw ne verifie pas, sans comparaison
     # reussie de son contenu (Get-PatternOpen, 143) : erreur, quelle que soit la cause
     $pOpen = @(); if ($rep.Pat) { $pOpen = @(Get-PatternOpen $rep) }
-    if ($pOpen.Count -gt 0) { $txt += (T ' ; ') + (Get-PatternOpenText $rep); $lvl = 3 }
+    if ($pOpen.Count -gt 0) { $txt += (T ' ; ') + (Get-PatternOpenText $rep -NoAdvice:([bool]$cv.Redo)); $lvl = 3 }
     # 12.15 rc3 : pistes a la limite de la source : a verifier, a refaire si la relecture en trouve une critique
     if ($lim.Count -gt 0) {
         $txt += ((T " ; {0} piste(s) à la limite de la source, non comptée(s) comme saine(s) : {1} (jitter déjà au-delà de {2} ns dans la source : une autre disquette n'y changerait probablement rien)") -f "$($lim.Count)", "$(Format-TrackList $lim)", "$($script:JitterStdOk)")
@@ -2975,18 +2997,22 @@ function Get-CheckTrackMap($rep) {
     # compte encore des erreurs apres les passes de reecriture (Rep.StrictLeft, critere renforce) : a surveiller, comme
     # le verdict (Get-TargetStrictText)
     # 12.15 rc3 (A3) : piste non comparee a l original ou non formatee : 'skip' ; piste hors norme au contenu different : 'bad'
+    # Etape 12g : 'nocmp' : piste du flux prepare, lisible, dont rien n a verifie le contenu (Get-PatternOpen, 143)
     $m = @{}
     if (-not $rep -or -not $rep.State) { return $m }
     $nk = @{}; foreach ($k in @(Get-RepUncompared $rep @($rep.State.Keys))) { $nk[[string]$k] = $true }
     $wk = @{}; foreach ($k in @($rep.Weak)) { if ($k) { $wk[[string]$k] = $true } }
     $sl = @{}; if ([int]$rep.Round -gt 0) { foreach ($k in @($rep.StrictLeft)) { if ($k) { $sl[[string]$k] = $true } } }
+    $op = @{}; if ($rep.Pat) { foreach ($k in @(Get-PatternOpen $rep)) { $op[[string]$k] = $true } }
     foreach ($k in @($rep.State.Keys)) {
         $s = $rep.State[$k]
         if (-not $s) { continue }
         $ign = [bool]((Test-RepIgnored $rep ([string]$k)) -or $nk.ContainsKey([string]$k) -or ($rep.Unf -and $rep.Unf.ContainsKey([string]$k)))
         if ($ign -or ($s.Unjudged -and -not $s.Bad -and [int]$s.Level -lt 1)) { $m[[string]$k] = 'skip' }
-        elseif ($s.Bad -or [string]$s.Content -ceq 'diff' -or [string]$s.Content -ceq 'nocmp') { $m[[string]$k] = 'bad' }
+        elseif ($s.Bad -or [string]$s.Content -ceq 'diff') { $m[[string]$k] = 'bad' }
+        elseif ([string]$s.Content -ceq 'nocmp') { $m[[string]$k] = 'nocmp' }
         elseif ([int]$s.Level -ge 2 -or $wk.ContainsKey([string]$k)) { $m[[string]$k] = 'weak' }
+        elseif ($op.ContainsKey([string]$k)) { $m[[string]$k] = 'nocmp' }
         elseif ([int]$s.Level -eq 1 -or $sl.ContainsKey([string]$k)) { $m[[string]$k] = 'watch' }
         elseif ($rep.Rewrites -and $rep.Rewrites.ContainsKey($k)) { $m[[string]$k] = 'rew' }
         else { $m[[string]$k] = 'ok' }
@@ -3024,13 +3050,20 @@ function Update-RepPartial {
     if ($el -and [string]$el.Owner -eq 'check' -and [int]$el.Round -eq [int]$rep.Round) {
         $blank = Sort-TrackKeys @(@($rep.Weak) | Where-Object { $el.Erased.ContainsKey([string]$_) -and -not $el.Written.ContainsKey([string]$_) -and -not $remeasured.ContainsKey($_) })
         foreach ($k in $blank) { $mm = Get-TrackMetrics @(); $mm.Missing = $true; $rep.State[$k] = $mm }
-        if (@($blank).Count -gt 0) { Append-Log ((T "Contrôle après écriture : piste(s) effacée(s) en haute fréquence et non réécrite(s) après l'arrêt de gw : {0}. Elles sont vierges sur la disquette : réécrivez l'image.") -f "$(Format-TrackList $blank)") }
+        if (@($blank).Count -gt 0) { Append-Log ((Get-RepBlankText $rep) -f "$(Format-TrackList $blank)") }
     }
     $rep.Weak = Sort-TrackKeys @(@($rep.Weak) | Where-Object { -not $remeasured.ContainsKey($_) -or $rep.State[$_].Bad -or $rep.State[$_].Level -ge 1 })
 }
 
+function Get-RepBlankText($rep) {
+    # 12.15 rc3 : ligne des pistes effacees et non reecrites d une passe arretee (Update-RepPartial, Stop-WriteCheck) : apres un
+    # effacement renforce (Rep.HardPass), qui commence par des effacements simples, elle ne dit plus « en haute frequence »
+    if ($rep.HardPass) { return (T "Contrôle après écriture : piste(s) effacée(s) et non réécrite(s) après l'arrêt de gw : {0}. Elles sont vierges sur la disquette : réécrivez l'image.") }
+    return (T "Contrôle après écriture : piste(s) effacée(s) en haute fréquence et non réécrite(s) après l'arrêt de gw : {0}. Elles sont vierges sur la disquette : réécrivez l'image.")
+}
+
 function Get-WriteStopEraseText {
-    # 12.15 rc2 (D8-c) : arret (bouton « Arreter », 540) pendant l effacement haute frequence qui precede une ecriture
+    # 12.15 rc2 (D8-c) : arret (bouton « Arreter », 540) pendant l effacement, simple ou haute frequence, qui precede une ecriture
     # (EraseLog 'write' de Start-ImageWrite, 140) : commande gw erase en cours ou derniere lancee, commandes d ecriture
     # encore dans la file, aucune piste ecrite. Rend la ligne du journal (passe k sur N d un effacement en N passes,
     # ErasePass), '' sinon. A appeler avant que la file soit videe
@@ -3039,7 +3072,8 @@ function Get-WriteStopEraseText {
     if ($el.Written -and $el.Written.Count -gt 0) { return '' }
     if (-not $script:WriteQueue -or $script:WriteQueue.Count -eq 0) { return '' }
     $ep = $script:ErasePass
-    if ($ep -and [int]$ep.N -gt 1 -and [int]$ep.Per -gt 0 -and [int]$ep.Done -gt 0) {
+    # 12.15 rc3 : passe renforcee des pistes difficiles (Hard.In, 160), hors du compte : texte sans numero de passe
+    if ($ep -and [int]$ep.N -gt 1 -and [int]$ep.Per -gt 0 -and [int]$ep.Done -gt 0 -and -not ($ep.Hard -and $ep.Hard.In)) {
         $k = [int][math]::Min([int]$ep.N, [math]::Ceiling([int]$ep.Done / [double]$ep.Per))
         return ((T "Écriture arrêtée pendant l'effacement (passe {0} sur {1}) : rien n'a été écrit ; les pistes déjà effacées sont vierges.") -f "$k", "$($ep.N)")
     }
@@ -3080,7 +3114,7 @@ function Stop-WriteCheck([switch]$GwError, [switch]$Erasing) {
     if (@($cdx).Count -gt 0) { Append-Log ((T "Contrôle interrompu : le contenu de {0} piste(s) diffère encore de l'image : {1}. Réécrivez l'image.") -f "$(@($cdx).Count)", "$(Format-TrackList $cdx)") }
     if (-not $Erasing -and $rep.ByContent -and (-not $rep.Content -or $rep.Content.Done.Count -eq 0)) { Append-Log (T "La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image.") }
     Complete-TargetWriteMemory $false                     # 12.11 rc8 (R17) : ecriture pour un lecteur cible non gardee (172)
-    if (@($blank).Count -gt 0) { Append-Log ((T "Contrôle après écriture : piste(s) effacée(s) en haute fréquence et non réécrite(s) après l'arrêt de gw : {0}. Elles sont vierges sur la disquette : réécrivez l'image.") -f "$(Format-TrackList $blank)") }
+    if (@($blank).Count -gt 0) { Append-Log ((Get-RepBlankText $rep) -f "$(Format-TrackList $blank)") }
     Set-QualityStale 'checkabort'                         # 12.8 (lot 3a) : resultat de l onglet Qualite perime
     if ($script:Restore) { Stop-Restore (T 'contrôle des pistes interrompu') }
 }

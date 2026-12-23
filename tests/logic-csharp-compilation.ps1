@@ -43,12 +43,21 @@ Chk 'X1' ($blocks.Count -eq $nList -and $nList -gt 0) "$($blocks.Count) instruct
 # de developpement aussi (regle du poste : aucune compilation nouvelle sans l avoir voulue). Recenses dans le texte des
 # tests, celui-ci mis a part (il ne compile qu avec -Ci) : recherche d une instruction Add-Type dans les modules, ou appel
 # de Get-Cal2CurveFit (cal2-commun.ps1), ou reprise du harnais de logic-table-motif-ecriture, dont l instruction Add-Type
-# est executee sans etre ecrite dans la suite qui le reprend. La phrase « Sans -Ci » de tests\README.md doit nommer ces tests, et eux seuls
+# est executee sans etre ecrite dans la suite qui le reprend. N en est pas une suite qui n y prend que des fonctions nommees
+# (toute mention de $fTm, sauf son affectation, est « Export-TmFunctions $fTm @( ») : l instruction, hors de toute fonction du
+# harnais, n est alors ni copiee ni executee ; ces fonctions sont verifiees sans Add-Type (logic-effacement-renforce, etape 12g).
+# La phrase « Sans -Ci » de tests\README.md doit nommer ces tests, et eux seuls
 $rxFind = [regex]::Escape("GetCommandName() -eq 'Add-Type'") + '|' + [regex]::Escape("Join-Path `$PSScriptRoot 'logic-table-motif-ecriture.ps1'")
 $users = @()
+$tk = $null; $er = $null
+$tmAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'logic-table-motif-ecriture.ps1'), [ref]$tk, [ref]$er)
+$tmCs = @($tmAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Extent.Text -match 'Add-Type' }, $true) | ForEach-Object { $_.Name })
+$rxSet = [regex]::Escape("`$fTm = Join-Path `$PSScriptRoot 'logic-table-motif-ecriture.ps1'")
 foreach ($f in @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter 'logic-*.ps1' -File | Sort-Object Name)) {
     if ($f.Name -eq 'logic-csharp-compilation.ps1') { continue }
     $t = [System.IO.File]::ReadAllText($f.FullName)
+    $nUse = [regex]::Matches($t, '\$fTm\b').Count; $nFn = [regex]::Matches($t, 'Export-TmFunctions \$fTm @\(').Count
+    if ($tmCs.Count -eq 0 -and $nFn -gt 0 -and [regex]::Matches($t, $rxSet).Count -eq 1 -and $nUse -eq ($nFn + 1)) { $t = [regex]::Replace($t, $rxSet, '') }
     if ($t -match $rxFind -or $t -match '(?m)^[^#\r\n]*\bGet-Cal2CurveFit\b') { $users += $f.BaseName }
 }
 $doc = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'README.md'))

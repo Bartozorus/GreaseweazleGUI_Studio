@@ -310,6 +310,8 @@ function New-PatternWriteMem($kl, [double]$q = 0, $tab = $null, $w = $null, $dir
     #    ecrit, 'h.z' -> texte ; vide tant que le controle ne l a pas calculee).
     # No, ajoute a la fin de l ecriture (Complete-TargetWriteMemory, 172) et seulement s il y en a : pistes des cylindres 1 a
     # 79 que gw n a pas ecrites (Get-PatternUnwritten), que la mesure n apprend pas
+    # Over, de meme (etape 12g) : date de la derniere ecriture plus recente pour ce lecteur cible, de la meme image ou d une
+    # image inconnue, dont la memoire n a pas d empreinte (Get-PatternLearnWhy)
     $k2 = @{}; foreach ($h in 0, 1) { $k2["$h"] = [bool]($kl -and ($kl[$h] -eq $true -or $kl["$h"] -eq $true)) }
     if (-not ($q -gt 0)) { $bs = @{}; if ($base) { foreach ($z in @($base.Keys)) { $bs[[string]$z] = [string]$base[$z] } }; return @{ Q = 0.0; KL = $k2; Base = $bs } }
     $d = @{}; $o2 = @{}; $w2 = @{}; $cf = @{ R = @($script:PatternR[0], $script:PatternR[1]); A = @($script:PatternA[0], $script:PatternA[1]); B = @($script:PatternB[0], $script:PatternB[1]) }
@@ -341,6 +343,7 @@ function ConvertTo-PatternMemCfg($p) {
         $o['w'] = (ConvertTo-PatternMapCfg $p.W); $o['oTab'] = (ConvertTo-PatternMapCfg $p.OTab); $o['dir'] = @(@($p.Dir) | Where-Object { $_ } | ForEach-Object { [string]$_ })
     } elseif ($p.Base -and $p.Base.Count -gt 0) { $o['base'] = (ConvertTo-PatternMapCfg $p.Base) }
     $no = @(@($p.No) | Where-Object { $_ }); if ($no.Count -gt 0) { $o['no'] = @($no | ForEach-Object { [string]$_ }) }
+    if ([string]$p.Over) { $o['over'] = [string]$p.Over }
     return $o
 }
 
@@ -352,9 +355,10 @@ function ConvertFrom-PatternMemCfg($v) {
     $kl = @{}; foreach ($h in '0', '1') { $kl[$h] = ($v.kl.$h -eq $true) }
     # Pistes non ecrites (No) : champ absent sans elles, et dans une configuration d avant ce champ
     $no = [string[]]@(@($v.no) | Where-Object { $null -ne $_ -and [string]$_ -match '^\d+\.[01]$' } | ForEach-Object { [string]$_ })
+    $ov = ''; if ([string]$v.over -match '^\d{2}/\d{2}/\d{4} \d{2}:\d{2}$') { $ov = [string]$v.over }   # Over : absent de meme
     if ($q -eq 0) {
         $bs = ConvertFrom-PatternZoneCfg $v.base 'ns'; if ($null -eq $bs) { $bs = @{} }
-        $r = @{ Q = 0.0; KL = $kl; Base = $bs }; if ($no.Count -gt 0) { $r.No = $no }
+        $r = @{ Q = 0.0; KL = $kl; Base = $bs }; if ($no.Count -gt 0) { $r.No = $no }; if ($ov) { $r.Over = $ov }
         return $r
     }
     $d = ConvertFrom-PatternZoneCfg $v.d 'ns'
@@ -366,6 +370,7 @@ function ConvertFrom-PatternMemCfg($v) {
     $r = @{ Q = [double]$q; D = $d; R = [string]$v.r; A = [string]$v.a; B = [string]$v.b; OTab = $ot; W = $w; KL = $kl
             Dir = [string[]]@(@($v.dir) | Where-Object { $null -ne $_ -and [string]$_ -match '^\d+\.[01]$' } | ForEach-Object { [string]$_ }) }
     if ($no.Count -gt 0) { $r.No = $no }
+    if ($ov) { $r.Over = $ov }
     return $r
 }
 
@@ -488,15 +493,19 @@ function Get-PatternLearnWhy($wm, $amk, $at) {
     # quelque lecteur que ce soit, dont la memoire n a pas d empreinte (sans controle apres ecriture, par exemple) : elle a pu
     # reecrire cette disquette avec la meme image, et sa memoire ne peut pas dire que c est une autre. Ecriture d une autre
     # image (nom du fichier) : admise, l empreinte vient de montrer que la disquette porte encore le contenu de celle-ci
+    # Etape 12g : cette memoire sans empreinte peut avoir ete remplacee depuis par celle d une troisieme ecriture
+    # (Get-TargetWriteOlder, 172) : la memoire mesuree en garde la date (Pat.Over)
     if ([string]$wm.Disk -cne 'same') { return (T 'disquette non reconnue') }
     $mem = $wm.Mem; $wd = ConvertTo-RecalDate ([string]$mem.At)
+    $ovT = (T "une écriture plus récente pour ce lecteur ({0}) n'a pas gardé de quoi reconnaître sa disquette : celle-ci a peut-être été réécrite depuis")
+    if ([string]$mem.Pat.Over) { return ($ovT -f "$($mem.Pat.Over)") }
     foreach ($k in @($script:LastTargetWrites.Keys)) {
         $x = Split-CrossDrive ([string]$k)
         if (-not $x -or [string]$x.Tgt -cne [string]$wm.Tgt) { continue }
         $m = $script:LastTargetWrites[$k]
         foreach ($o in @(@($m) + @($m.Older))) {
             if ($o -and [string]$o.Image -and [string]$mem.Image -and [string]$o.Image -ine [string]$mem.Image) { continue }
-            if ($o -and @($o.Fp | Where-Object { $_ }).Count -eq 0 -and (ConvertTo-RecalDate ([string]$o.At)) -gt $wd) { return ((T "une écriture plus récente pour ce lecteur ({0}) n'a pas gardé de quoi reconnaître sa disquette : celle-ci a peut-être été réécrite depuis") -f "$($o.Date)") }
+            if ($o -and @($o.Fp | Where-Object { $_ }).Count -eq 0 -and (ConvertTo-RecalDate ([string]$o.At)) -gt $wd) { return ($ovT -f "$($o.Date)") }
         }
     }
     $chg = ($mem.OldRule -eq $true -or [string]$mem.Calc -cne [string]$script:CalibCalc -or [string]$mem.Rule -cne [string]$script:TargetRule)
@@ -978,12 +987,14 @@ function Get-PatternOpen($rep) {
     foreach ($k in (Sort-TrackKeys @(@($rep.Pat.Flux.Keys) | Where-Object { -not $rep.Pat.Ok.ContainsKey([string]$_) }))) { [string]$k }
 }
 
-function Get-PatternOpenText($rep, [switch]$WrittenOnly) {
+function Get-PatternOpenText($rep, [switch]$WrittenOnly, [switch]$NoAdvice) {
     # Texte de ces pistes pour le verdict et le journal ; '' sans elles. -WrittenOnly : arret pendant l ecriture : seulement
-    # celles que gw a deja ecrites (Rep.Written, et WriteTracks pour la commande en cours)
+    # celles que gw a deja ecrites (Rep.Written, et WriteTracks pour la commande en cours). -NoAdvice : sans « Reecrivez
+    # l image » : le verdict vient de le dire, ou conseille une autre disquette (Get-ContentVerdict, 170 : Redo)
     $k = @(Get-PatternOpen $rep)
     if ($WrittenOnly) { $k = @($k | Where-Object { ($rep.Written -and $rep.Written.ContainsKey($_)) -or ($script:WriteTracks -and $script:WriteTracks.ContainsKey($_)) }) }
     if ($k.Count -eq 0) { return '' }
+    if ($NoAdvice) { return ((T '{0} piste(s) écrites par le flux préparé non vérifiées : {1}') -f "$($k.Count)", (Format-TrackList $k)) }
     return ((T "{0} piste(s) écrites par le flux préparé non vérifiées : {1}. Réécrivez l'image.") -f "$($k.Count)", (Format-TrackList $k))
 }
 

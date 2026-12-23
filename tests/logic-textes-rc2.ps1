@@ -68,8 +68,8 @@ foreach ($m in '040', '100', '110', '120', '140', '142', '150', '160', '170', '1
 }
 function Get-FnText([string]$n) { if (-not $fns.ContainsKey($n)) { return '' }; return [string]$fns[$n].Extent.Text }
 # Reglages reels (040) : definitions et seuil du silence de gw
-$set040 = @($asts['040'].FindAll({ param($x) $x -is $tAsg -and @('$script:SettingDefs', '$script:GwSilentWarnSec') -ccontains $x.Left.Extent.Text }, $true) | ForEach-Object { $_.Extent.Text })
-$load = @('ConvertTo-SettingValue', 'Get-Setting', 'Get-WriteErasePasses', 'Get-TSpecExtras', 'Set-WritePreset', 'Get-WriteFactorPlan', 'Test-FluxImage',
+$set040 = @($asts['040'].FindAll({ param($x) $x -is $tAsg -and @('$script:SettingDefs', '$script:GwSilentWarnSec', '$script:PlainEraseMinPasses') -ccontains $x.Left.Extent.Text }, $true) | ForEach-Object { $_.Extent.Text })
+$load = @('ConvertTo-SettingValue', 'Get-Setting', 'Get-WriteErasePasses', 'Get-ErasePassSplit', 'Get-TSpecExtras', 'Set-WritePreset', 'Get-WriteFactorPlan', 'Test-FluxImage',
           'Test-RawFluxWrite', 'Get-WriteHeadSpecs', 'Limit-WriteFactor', 'Get-AsymGainSrc', 'Get-AsymGainText', 'Get-TrackLenValuesText', 'Format-CalDuration',
           'Start-WriteWarmup', 'Start-CalibWarmup', 'Test-GwSilence', 'Read-GwOutput', 'Update-AlTargetUi', 'Get-CurveHeaderLayout', 'New-Group', 'Update-RsCalib')
 $miss = @($load | Where-Object { -not $fns.ContainsKey($_) })
@@ -78,7 +78,7 @@ $gen = Join-Path $here 'gen-textes-rc2.ps1'
 foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '01*-i18n*.ps1' | Sort-Object Name)) { . $f.FullName }
 $script:Lang = 'fr'
 . $gen
-Chk 'TR0' ($miss.Count -eq 0 -and $set040.Count -eq 2 -and [int]$script:GwSilentWarnSec -eq 90) "fonctions extraites : $($load.Count - $miss.Count) sur $($load.Count) (absentes : $(if ($miss.Count) { $miss -join ', ' } else { 'aucune' })) ; seuil du silence de gw : $($script:GwSilentWarnSec) s"
+Chk 'TR0' ($miss.Count -eq 0 -and $set040.Count -eq 3 -and [int]$script:GwSilentWarnSec -eq 90) "fonctions extraites : $($load.Count - $miss.Count) sur $($load.Count) (absentes : $(if ($miss.Count) { $miss -join ', ' } else { 'aucune' })) ; seuil du silence de gw : $($script:GwSilentWarnSec) s"
 $script:JLog = New-Object System.Collections.Generic.List[string]
 function Append-Log([string]$text, $raw = $false) { $script:JLog.Add($text) }
 function Get-Log { $a = @($script:JLog); $script:JLog.Clear(); return ,$a }
@@ -101,14 +101,19 @@ function Invoke-TrPreset($passes, [switch]$NoSummary, [switch]$Quiet, [bool]$unk
     return ,(Get-Log)
 }
 $tr1 = [ordered]@{}
+# 12.15 rc3 (attendu change a dessein) : a partir de 8 passes, la ligne dit le partage simple / haute frequence ; 1 et 7 : texte d avant
+$kSlowP = $kSlow.Replace('(haute fréquence en double densité', '(simple puis haute fréquence en double densité')
+$l7 = Invoke-TrPreset 7; $l9 = Invoke-TrPreset 9
+$tr1['7 passes : texte d avant'] = ($l7.Count -eq 1 -and $l7[0] -ceq ($kSlow + ' Effacement haute fréquence (double densité) en 7 passes.'))
+$tr1['9 passes'] = ($l9.Count -eq 1 -and $l9[0] -ceq ($kSlowP + ' Effacement (double densité) en 9 passes : 4 en effacement simple, puis 5 en effacement haute fréquence.'))
 $l8 = Invoke-TrPreset 8; $l1 = Invoke-TrPreset 1; $l16 = Invoke-TrPreset 16; $l20 = Invoke-TrPreset 20
-$tr1['8 passes'] = ($l8.Count -eq 1 -and $l8[0] -ceq ($kSlow + ' Effacement haute fréquence (double densité) en 8 passes.'))
+$tr1['8 passes'] = ($l8.Count -eq 1 -and $l8[0] -ceq ($kSlowP + ' Effacement (double densité) en 8 passes : 4 en effacement simple, puis 4 en effacement haute fréquence.'))
 $tr1['1 passe (singulier)'] = ($l1.Count -eq 1 -and $l1[0] -ceq ($kSlow + ' Effacement haute fréquence (double densité) en 1 passe.'))
-$tr1['16 passes'] = ($l16.Count -eq 1 -and $l16[0].EndsWith(' en 16 passes.'))
-$tr1['20 ramene a 16 (borne du reglage)'] = ($l20.Count -eq 1 -and $l20[0].EndsWith(' en 16 passes.'))
+$tr1['16 passes'] = ($l16.Count -eq 1 -and $l16[0].EndsWith(' en 16 passes : 8 en effacement simple, puis 8 en effacement haute fréquence.'))
+$tr1['20 ramene a 16 (borne du reglage)'] = ($l20.Count -eq 1 -and $l20[0] -ceq $l16[0])
 $tr1['reglages poses'] = ($chkWSlow.Checked -and $chkWPostCheck.Checked -and $numWRepair.Value -eq 3 -and $numWRetries.Value -eq 10)
 $script:Lang = 'en'; $e8 = Invoke-TrPreset 8; $e1 = Invoke-TrPreset 1; $script:Lang = 'fr'
-$tr1['anglais'] = ($e8.Count -eq 1 -and $e8[0].EndsWith('. High-frequency erase (double density) in 8 passes.') -and $e1[0].EndsWith('. High-frequency erase (double density) in 1 pass.') -and -not ($e8[0] + $e1[0]).Contains('é'))
+$tr1['anglais'] = ($e8.Count -eq 1 -and $e8[0].EndsWith('. Erase (double density) in 8 passes: 4 plain erase, then 4 high-frequency erase.') -and $e8[0].Contains('(plain then high frequency for double density,') -and $e1[0].EndsWith('. High-frequency erase (double density) in 1 pass.') -and -not ($e8[0] + $e1[0]).Contains('é'))
 Chk 'TR1' ((Get-Bad $tr1) -ceq 'aucun') "$(@($tr1.Keys) -join ' ; ') ; ecarts : $(Get-Bad $tr1) ; « $(if ($l8.Count) { $l8[0].Substring([math]::Max(0, $l8[0].Length - 70)) }) »"
 $tr2 = [ordered]@{}
 $n1 = Invoke-TrPreset 8 -NoSummary; $n2 = Invoke-TrPreset 8 -NoSummary -unknown $true; $q1 = Invoke-TrPreset 8 -Quiet -unknown $true

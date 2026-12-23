@@ -157,10 +157,14 @@ function Get-WritePlan([switch]$NoPattern) {
     # Effacement. 12.11 (L10, revue J) : effacement haute frequence sans piste a effacer (champ Pistes hors des pistes de
     # l image) : aucune commande gw erase ni --pre-erase (Start-ImageWrite, New-HfreqEraseCmds), « sans effacement »
     $ep = Get-WriteErasePlan $img $fmt $userTs ([int[]]@($wh.Heads)) ([bool]$chkWPreErase.Checked)
-    # 12.15 : ecriture lente : effacement en N passes (Get-WriteErasePasses, 150), nombre dit quand il depasse 1
-    $np = [int](Get-WriteErasePasses $slow)
-    $et = if ($ep.Mode -eq 'hfreq' -and @($ep.EraseKeys).Count -gt 0) { $(if ($np -gt 1) { (T 'effacement haute fréquence des pistes, {0} passes') -f "$np" } else { (T 'effacement haute fréquence des pistes') }) } elseif ($ep.Mode -eq 'pre') { (T 'pré-effacement de chaque piste') } else { (T 'sans effacement') }
+    # 12.15 : ecriture lente : effacement en N passes (Get-WriteErasePasses, 150), nombre dit quand il depasse 1 ; 12.15 rc3 :
+    # et partage entre passes simples et haute frequence (Get-ErasePassSplit, 150) quand il y a des passes simples
+    $np = [int](Get-WriteErasePasses $slow); $es = Get-ErasePassSplit $np
+    $et = if ($ep.Mode -eq 'hfreq' -and @($ep.EraseKeys).Count -gt 0) { $(if ($es.Plain -gt 0) { (T '{0} effacements des pistes : {1} simples puis {2} haute fréquence') -f "$np", "$($es.Plain)", "$($es.Hf)" } elseif ($np -gt 1) { (T 'effacement haute fréquence des pistes, {0} passes') -f "$np" } else { (T 'effacement haute fréquence des pistes') }) } elseif ($ep.Mode -eq 'pre') { (T 'pré-effacement de chaque piste') } else { (T 'sans effacement') }
     [void]$sg.Add(@{ T = $et; Crit = $false; K = 'erase'; Skip = (-not ($ep.Mode -eq 'hfreq' -and @($ep.EraseKeys).Count -gt 0) -and $ep.Mode -ne 'pre') })
+    # 12.15 rc3 : passes ajoutees aux pistes difficiles (Get-HardErasePlan, 150 : celles de Start-ImageWrite), nombre en tout
+    $he = Get-HardErasePlan $img $fmt $slow ([string]$ep.Mode) $np $ep.EraseKeys $tw
+    if (@($he.Keys).Count -gt 0) { [void]$sg.Add(@{ T = ((T 'effacement renforcé des pistes difficiles ({0}) : {1} simples puis {2} haute fréquence en tout') -f (Format-TrackList $he.Keys), "$([int]$es.Plain + [int]$he.Pre)", "$([int]$es.Hf + [int]$he.Post)"); Crit = $false; K = 'harderase'; Skip = $false }) }
     # Mesure de la disquette : omise quand aucune n est demandee. Forme courte d un segment critique (S, sans sa raison) :
     # employee par la coupe quand les segments critiques ne tiennent pas entiers (Show-WritePlan)
     $mt = ''; $mc = $true; $ms = ''; $nw = ''
@@ -286,7 +290,7 @@ function Get-WritePlanSig {
     # 12.14 (relecture du lot A) : reglage trackLenFix : la consigne de mesure de la ligne le lit (Test-ContentMeasurable,
     # 276 : pistes d une autre longueur ecartees de la mesure sur l image)
     # 12.15 : reglage eraseHfreqPasses (passes de l effacement d une ecriture lente, segment de l effacement)
-    # 12.15 rc3 : reglage patternTable, date et validite de la table du couple (Get-PatternSig, 143)
+    # 12.15 rc3 : reglage patternTable, date et validite de la table du couple (Get-PatternSig, 143) ; reglage hardErase
     $img = [string]$txtWFile.Text
     $fi = 'absent'
     try { $it = Get-Item -LiteralPath $img -ErrorAction Stop; $fi = "$($it.GetType().Name)|$($it.Length)|$($it.LastWriteTimeUtc.Ticks)" } catch { }
@@ -306,7 +310,7 @@ function Get-WritePlanSig {
     $parts = @([string]$script:Lang, $img, $fi, [string]$cmbWFmt.Text, [string]$cmbDrive.Text, (Get-DriveLabel ([string]$cmbDrive.Text)), (Get-TargetDrive),
                "$($chkWSlow.Checked)|$($chkWPreErase.Checked)|$($chkWEraseEmpty.Checked)|$($chkWPostCheck.Checked)|$($numWRepair.Value)|$($chkWLevel.Checked)|$($cmbWCalMode.SelectedIndex)",
                "$($cmbWProfile.SelectedIndex)|$($chkWPrecomp.Checked)|$($chkWHard.Checked)|$($chkWTG43.Checked)", [string]$txtWPrecomp.Text, [string]$txtWPrecomp1.Text, [string]$txtWTracks.Text, [string]$cmbWDensel.Text,
-               [string](Get-Setting 'calMode'), [string](Get-Setting 'levelBeforeWriteMode'), [string](Get-Setting 'measureAsk'), [string](Get-Setting 'targetHeadFix'), [string](Get-Setting 'trackLenFix'), [string](Get-Setting 'eraseHfreqPasses'), [string](Get-PatternSig), (@(Get-WriteAdvChanges) -join '|'),
+               [string](Get-Setting 'calMode'), [string](Get-Setting 'levelBeforeWriteMode'), [string](Get-Setting 'measureAsk'), [string](Get-Setting 'targetHeadFix'), [string](Get-Setting 'trackLenFix'), [string](Get-Setting 'eraseHfreqPasses'), [string](Get-Setting 'hardErase'), [string](Get-PatternSig), (@(Get-WriteAdvChanges) -join '|'),
                $rs, "$($script:ScpStatsOk)|$($script:CalHardNsUser)", $cv.ToString(), $ls, [string]$script:LevelBrand, $km.ToString())
     return ($parts -join "`n")
 }

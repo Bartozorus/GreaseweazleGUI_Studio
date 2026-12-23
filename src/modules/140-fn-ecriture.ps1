@@ -544,18 +544,35 @@ function Start-ImageWrite([switch]$NoWarmup) {
     $perHead = ($slow -and $script:Restore -and $script:Restore.OnOriginal -and @($eraseCmds).Count -gt 0)
     # 12.15 : ecriture lente (« Soignee ») : N effacements complets et successifs, les memes commandes mises N fois dans la
     # file (Get-WriteErasePasses, 150 : reglage eraseHfreqPasses ; 1 en ecriture rapide et en restauration ; 1 passe :
-    # file et journal de la 12.14). ErasePass : ligne « passe k sur N » au lancement de chaque passe (Invoke-WriteQueueNext, 160) ;
+    # file et journal de la 12.14). 12.15 rc3 : les Plain premieres passes (Get-ErasePassSplit, 150) sont des effacements
+    # simples, memes commandes sans --hfreq, les suivantes haute frequence ; aucune passe simple sous PlainEraseMinPasses
+    # (040). ErasePass : ligne « passe k sur N » au lancement de chaque passe (Invoke-WriteQueueNext, 160) ;
     # arret et echec d une passe : ceux d un effacement (file videe, 600). EraseLog, pistes de la ligne de journal et
     # memoire du lecteur cible : celles d une passe
     $np = if ($perHead) { 1 } else { [int](Get-WriteErasePasses ([bool]$slow)) }
-    if (-not $perHead) { for ($p = 1; $p -le $np; $p++) { foreach ($ec in $eraseCmds) { $script:WriteQueue.Enqueue([string[]]$ec) } } }
+    $nPlain = if ($np -gt 1) { [int](Get-ErasePassSplit $np).Plain } else { 0 }
+    # 12.15 rc3, regle A (reglage hardErase ; Get-HardErasePlan, 150) : pistes difficiles seules : Pre effacements simples avant
+    # les passes du reglage, Post effacements haute frequence apres elles, memes commandes et memes options de lecteur ; aucune
+    # hors du champ ou sans piste difficile : file inchangee. ErasePass.Hard : suivi de ces passes (Invoke-WriteQueueNext, 160)
+    $he = Get-HardErasePlan ([string]$txtWFile.Text) ([string]$cmbWFmt.Text) ([bool]$slow) ([string]$em) $np $eraseKeys $tw
+    $hardCmds = @()
+    if (@($he.Keys).Count -gt 0) { $hardCmds = New-HfreqEraseCmds $he.Keys (Get-TSpecExtras $userTs) }
+    if (@($hardCmds).Count -gt 0) { $hardPlain = ConvertTo-PlainEraseCmds $hardCmds; for ($p = 1; $p -le [int]$he.Pre; $p++) { foreach ($ec in $hardPlain) { $script:WriteQueue.Enqueue([string[]]$ec) } } }
+    if ($nPlain -gt 0) { $plainCmds = ConvertTo-PlainEraseCmds $eraseCmds; for ($p = 1; $p -le $nPlain; $p++) { foreach ($ec in $plainCmds) { $script:WriteQueue.Enqueue([string[]]$ec) } } }
+    if (-not $perHead) { for ($p = $nPlain + 1; $p -le $np; $p++) { foreach ($ec in $eraseCmds) { $script:WriteQueue.Enqueue([string[]]$ec) } } }
+    if (@($hardCmds).Count -gt 0) { for ($p = 1; $p -le [int]$he.Post; $p++) { foreach ($ec in $hardCmds) { $script:WriteQueue.Enqueue([string[]]$ec) } } }
     if (@($eraseCmds).Count -gt 0) {
         if ($np -gt 1) {
-            $script:ErasePass = @{ N = $np; Per = @($eraseCmds).Count; Done = 0 }
-            Append-Log ((T "Effacement haute fréquence avant l'écriture (disquette double densité, lecteur {0}) : pistes {1}, en {2} passes, puis écriture sans pré-effacement.") -f "$($cmbDrive.Text)", (Format-EraseTracks $eraseCmds), "$np")
+            $script:ErasePass = @{ N = $np; Per = @($eraseCmds).Count; Done = 0; Plain = $nPlain }
+            if ($nPlain -gt 0) { Append-Log ((T "Effacement avant l'écriture (disquette double densité, lecteur {0}) : pistes {1}, en {2} passes, {3} en effacement simple puis {4} en effacement haute fréquence, puis écriture sans pré-effacement.") -f "$($cmbDrive.Text)", (Format-EraseTracks $eraseCmds), "$np", "$nPlain", "$($np - $nPlain)") }
+            else { Append-Log ((T "Effacement haute fréquence avant l'écriture (disquette double densité, lecteur {0}) : pistes {1}, en {2} passes, puis écriture sans pré-effacement.") -f "$($cmbDrive.Text)", (Format-EraseTracks $eraseCmds), "$np") }
         }
         else { Append-Log ((T "Effacement haute fréquence avant l'écriture (disquette double densité, lecteur {0}) : pistes {1}, puis écriture sans pré-effacement.") -f "$($cmbDrive.Text)", (Format-EraseTracks $eraseCmds)) }
         if ($perHead) { Append-Log (T "Écriture sur une disquette identique à l'original : chaque tête est effacée juste avant son écriture.") }
+        if (@($hardCmds).Count -gt 0) {
+            if (-not $script:ErasePass) { $script:ErasePass = @{ N = $np; Per = @($eraseCmds).Count; Done = 0; Plain = $nPlain } }
+            $script:ErasePass.Hard = @{ Keys = @($he.Keys); Pre = [int]$he.Pre; Post = [int]$he.Post; Per = @($hardCmds).Count; Seen = 0; In = '' }
+        }
     }
     if ($slow) {
         # Ecriture lente : tete 0 sur tout le disque, puis tete 1 (gw applique --precomp par cylindre seulement).
@@ -622,6 +639,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
         $readOpts = @(Get-DriveReadArgs)
         New-WriteCheck $base $txtWFile.Text $userTs ([int]$numWRepair.Value) $readOpts $headPc $emCheck
         if ($pp.On) { $script:Rep.Pat = New-PatternRep $pp }   # 12.15 rc3 : pistes du flux prepare, a verifier par le controle
+        $script:Rep.HardErase = [bool](Test-HardErase ([bool]$slow) ([string]$em))   # 12.15 rc3, regle B : effacement renforce avant une reecriture (170)
         $script:Rep.WriteImage = $wImg                     # 12.15 rc2 (A1) : fichier des reecritures du controle (170)
         $script:Rep.ByContent = [bool]$vp.ByCheck          # 12.12 rc9 : ecriture sans la verification de gw (170)
         # 12.10 : ecriture pour un lecteur cible : le controle relit avec le lecteur qui a ecrit (pas de relecture par la
@@ -756,7 +774,8 @@ function Set-WritePreset([string]$mode, [string]$path, [string]$source = '', [sw
     # 12.15 rc2 (B3a) : NoSummary, restauration (Start-RestoreWrite, 300) : sans la ligne de resume de l ecriture lente,
     # dont les 3 passes de reecriture et les 10 essais ne sont pas ceux de la restauration (RestoreRules, 580 : ses valeurs
     # sont dites par la ligne du plan de la restauration) ; les autres lignes restent. (D8-i) : resume de l ecriture lente
-    # suivi du nombre de passes de l effacement haute frequence (Get-WriteErasePasses, 150)
+    # suivi du nombre de passes de l effacement (Get-WriteErasePasses, 150) ; 12.15 rc3 : et de leur partage
+    # (Get-ErasePassSplit, 150) quand il y a des passes simples
     if (-not $source) { $source = $path }
     $same = ($txtWFile.Text -eq $path -and $script:PresetSource -eq $source)
     $txtWFile.Text = $path; $script:PresetSource = $source
@@ -784,9 +803,10 @@ function Set-WritePreset([string]$mode, [string]$path, [string]$source = '', [sw
     if ($mode -eq 'slow') {
         $chkWPostCheck.Checked = $true; $numWRepair.Value = 3
         if (-not $Quiet -and -not $NoSummary) {
-            $np = [int](Get-WriteErasePasses $true)
-            $et = if ($np -gt 1) { (T 'Effacement haute fréquence (double densité) en {0} passes.') -f "$np" } else { (T 'Effacement haute fréquence (double densité) en 1 passe.') }
-            Append-Log ((T "Écriture lente : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, tête 0 puis tête 1, contrôle de toutes les pistes, 3 passes de réécriture ; vérification du contenu par l'application quand elle s'applique, sinon vérification gw, 10 essais.") + ' ' + $et)
+            $np = [int](Get-WriteErasePasses $true); $es = Get-ErasePassSplit $np
+            $et = if ($es.Plain -gt 0) { (T 'Effacement (double densité) en {0} passes : {1} en effacement simple, puis {2} en effacement haute fréquence.') -f "$np", "$($es.Plain)", "$($es.Hf)" } elseif ($np -gt 1) { (T 'Effacement haute fréquence (double densité) en {0} passes.') -f "$np" } else { (T 'Effacement haute fréquence (double densité) en 1 passe.') }
+            $sl = if ($es.Plain -gt 0) { (T "Écriture lente : image entière, profil Auto, effacement avant l'écriture (simple puis haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, tête 0 puis tête 1, contrôle de toutes les pistes, 3 passes de réécriture ; vérification du contenu par l'application quand elle s'applique, sinon vérification gw, 10 essais.") } else { (T "Écriture lente : image entière, profil Auto, effacement avant l'écriture (haute fréquence en double densité, pré-effacement en haute densité), effacement des pistes vides, tête 0 puis tête 1, contrôle de toutes les pistes, 3 passes de réécriture ; vérification du contenu par l'application quand elle s'applique, sinon vérification gw, 10 essais.") }
+            Append-Log ($sl + ' ' + $et)
         }
     } else {
         $chkWPostCheck.Checked = $false

@@ -32,6 +32,19 @@ $Wt = Get-TestRoot $Wt
 #      boucle (arbre syntaxique) met en file RewriteErasePasses effacements identiques avant chaque reecriture : 1 (valeur
 #      de 040, comme en rc1), 3, constante absente (1) ; sans effacement (haute densite) : reecritures seules ; journal :
 #      un effacement par groupe de pistes, quel que soit le nombre.
+#  12.15 rc3 (etape 12g) : a partir de 8 passes (PlainEraseMinPasses, 040), les E(N/2) premieres sont des effacements simples
+#  (gw erase sans --hfreq), les suivantes haute frequence (Get-ErasePassSplit et ConvertTo-PlainEraseCmds, 150) ; E2, E2b, E5
+#  et E8 : attendus de N = 8 changes a dessein.
+#  R1  partage pour N de 1 a 16 ; constante absente : aucune passe simple.
+#  R2  file de N = 1, 2, 7 (haute frequence seulement, journal d avant), 8, 9, 15, 16 : ordre, derniere passe haute frequence,
+#      memes pistes et memes options de lecteur (port, --fake-index, hswap, une tete, trois commandes par passe).
+#  R3  journal de N = 7, 8, 9, 16, lignes « passe k sur N » comprises, en francais et en anglais.
+#  R4  vraie Read-GwOutput pendant une passe simple puis une passe haute frequence : memes lignes de gw, EraseLog, arret
+#      (vraie Get-WriteStopEraseText), « Command Failed », puis pistes ecrites.
+#  R5  ecriture rapide, restauration (autre disquette, original) et haute densite avec N = 16 : aucun effacement simple ;
+#      commandes de New-HfreqEraseCmds inchangees ; aucun autre effacement n appelle les deux fonctions nouvelles.
+#      Les reecritures du controle n en font que par l effacement renforce (reglage hardErase : logic-effacement-renforce).
+#  R6  textes de la page « Parametres » et de l infobulle : seuil dit = constante, essai sur une disquette et un couple.
 #  I   textes : entrees anglaises ; D CHANGELOG (section 12.15, essai materiel mince, reglable), tests\README.
 # Fonctions et instructions reelles extraites par l arbre syntaxique (comme logic-ecriture-plan), chargees par dot-source ;
 # controles WinForms reels jamais affiches ; images factices sous le dossier de travail. Aucun gw, aucune fenetre, aucune
@@ -97,7 +110,9 @@ $s1 = [ordered]@{
     'lecteurs de ErasePass' = (($rPass -join ',') -ceq 'Get-WriteStopEraseText,Invoke-WriteQueueNext,Start-ImageWrite,Update-WrSteps')   # 12.15 rc2 (D8-c) : Get-WriteStopEraseText
     'autres effacements sans passes' = ($cErase.Count -ge 3 -and $sOther.Count -eq 0)
     'jamais --revs dans un effacement' = (-not $siw.Contains('--revs') -and -not ([string]$fnAst['New-HfreqEraseCmds'].Extent.Text).Contains('--revs'))
-    'une seule mise en file par passe' = ($siw.Contains('for ($p = 1; $p -le $np; $p++) { foreach ($ec in $eraseCmds) { $script:WriteQueue.Enqueue([string[]]$ec) } }'))
+    'une seule mise en file par passe' = ($siw.Contains('for ($p = $nPlain + 1; $p -le $np; $p++) { foreach ($ec in $eraseCmds) { $script:WriteQueue.Enqueue([string[]]$ec) } }') -and $siw.Contains('for ($p = 1; $p -le $nPlain; $p++) { foreach ($ec in $plainCmds) { $script:WriteQueue.Enqueue([string[]]$ec) } }'))
+    'appelants du partage' = (((Get-EpCallers 'Get-ErasePassSplit') -join ',') -ceq 'Get-HardErasePlan,Get-WritePlan,Set-WritePreset,Start-ImageWrite')
+    'effacement simple : ecriture de l image, reecritures renforcees' = (((Get-EpCallers 'ConvertTo-PlainEraseCmds') -join ',') -ceq 'Invoke-WriteCheckAnalysis,Start-ImageWrite')   # 12.15 rc3 : effacement renforce (logic-effacement-renforce)
 }
 Chk 'S1' (@($s1.Keys | Where-Object { -not $s1[$_] }).Count -eq 0) "Get-WriteErasePasses lue par $($cPass -join ', ') ; ErasePass lue par $($rPass -join ', ') ; autres constructeurs d effacement ($($cErase -join ', ')) sans passes ; jamais --revs ; ecarts : $(Get-List @($s1.Keys | Where-Object { -not $s1[$_] }))"
 # S2 (12.15 rc2, D8-13) : boucle des reecritures de Invoke-WriteCheckAnalysis (170), extraite telle quelle et rejouee
@@ -295,18 +310,19 @@ foreach ($id in @('lente', 'lente-h1', 'lente-c', 'lente-controle')) {
     if ($null -ne $r1.EP) { $e1 += "$id : ErasePass pose avec N = 1" }
     $l1 = @($r1.Log | Where-Object { $_.StartsWith(($lineOne -split '\{0\}')[0]) })
     if ($l1.Count -ne 1 -or $l1[0].Contains(' passes')) { $e1 += "$id : ligne de journal de N = 1" }
-    # E2 : N = 8 : 8 blocs identiques au bloc de N = 1, puis les memes ecritures
-    $exp = @(for ($p = 1; $p -le 8; $p++) { $er1 }) + $wr1
+    # E2 : N = 8 : 4 blocs du bloc de N = 1 sans --hfreq, 4 blocs identiques a lui, puis les memes ecritures
+    $erP = @($er1 | ForEach-Object { $_.Replace(' --hfreq', '') })
+    $exp = @(for ($p = 1; $p -le 4; $p++) { $erP }) + @(for ($p = 1; $p -le 4; $p++) { $er1 }) + $wr1
     if (-not (Test-EpSame $r8.Q $exp)) { $e2 += "$id : file ($($r8.Q.Count) commandes, $($exp.Count) attendues)" }
     if ($r8.Chain -ne $r1.Chain + 7 * $nE) { $e2 += "$id : chaine $($r8.Chain) au lieu de $($r1.Chain + 7 * $nE)" }
-    if (-not $r8.EP -or [int]$r8.EP.N -ne 8 -or [int]$r8.EP.Per -ne $nE -or [int]$r8.EP.Done -ne 0) { $e2 += "$id : ErasePass" }
-    $exL = @($r1.Log | ForEach-Object { if ($_ -ceq $l1[0]) { $_ -replace ', puis écriture sans pré-effacement\.$', ', en 8 passes, puis écriture sans pré-effacement.' } else { $_ } })
+    if (-not $r8.EP -or [int]$r8.EP.N -ne 8 -or [int]$r8.EP.Per -ne $nE -or [int]$r8.EP.Done -ne 0 -or [int]$r8.EP.Plain -ne 4) { $e2 += "$id : ErasePass" }
+    $exL = @($r1.Log | ForEach-Object { if ($_ -ceq $l1[0]) { ($_ -replace ', puis écriture sans pré-effacement\.$', ', en 8 passes, 4 en effacement simple puis 4 en effacement haute fréquence, puis écriture sans pré-effacement.') -replace '^Effacement haute fréquence avant', 'Effacement avant' } else { $_ } })
     if (-not (Test-EpSame $r8.Log $exL)) { $e2 += "$id : journal ($(Get-List @(Compare-Object $r8.Log $exL | ForEach-Object { $_.InputObject }) 2))" }
     if (-not (Test-EpSame @($r8.Trace | Where-Object { $_ -notlike 'prechauffage*' -and $_ -notlike 'etapes*' }) @($r1.Trace | Where-Object { $_ -notlike 'prechauffage*' -and $_ -notlike 'etapes*' }))) { $e2 += "$id : traces" }
     if (@($r8.Trace | Where-Object { $_ -like 'gw *' }).Count -ne 0) { $e2 += "$id : gw lance par Start-ImageWrite" }
 }
 Chk 'E1' ($e1.Count -eq 0) "N = 1 (lente, h=1, c=0-39, sans controle) : effacement en tete de file une seule fois, ligne de journal de la 12.14, aucune passe comptee (empreintes de la 12.14 : logic-ecriture-plan P1, P2, reglage a 1) ; ecarts : $(Get-List $e1)"
-Chk 'E2' ($e2.Count -eq 0) "N = 8 : 8 blocs d effacement identiques a celui de N = 1, puis les memes ecritures ; chaine allongee de 7 blocs ; journal identique sauf « en 8 passes » ; ecarts : $(Get-List $e2)"
+Chk 'E2' ($e2.Count -eq 0) "N = 8 : 4 blocs d effacement simple (bloc de N = 1 sans --hfreq), 4 blocs identiques a celui de N = 1, puis les memes ecritures ; chaine allongee de 7 blocs ; journal identique sauf la ligne de l effacement ; ecarts : $(Get-List $e2)"
 
 # --- E2b : vidage de la file par la vraie Invoke-WriteQueueNext
 function Invoke-EpDrain([int]$max) {
@@ -328,7 +344,7 @@ function Invoke-EpDrain([int]$max) {
 $b = @()
 $r8 = Invoke-EpWrite 'lente' 8
 $d8 = Invoke-EpDrain 100
-$exp = @(for ($k = 1; $k -le 8; $k++) { "log Effacement haute fréquence : passe $k sur 8."; 'erase' }) + @('write', 'write')
+$exp = @(for ($k = 1; $k -le 8; $k++) { "log Effacement $(if ($k -le 4) { 'simple' } else { 'haute fréquence' }) : passe $k sur 8."; 'erase' }) + @('write', 'write')
 if (-not (Test-EpSame $d8.Seq $exp)) { $b += "lente : $(Get-List $d8.Seq 4)" }
 $expRun = @(for ($k = 1; $k -le 8; $k++) { "Effacement des pistes, passe $k sur 8…" }) + @('Effacement des pistes, passe 8 sur 8…', 'Effacement des pistes, passe 8 sur 8…')
 if (-not (Test-EpSame $d8.Run $expRun)) { $b += "texte de l etape : $(Get-List $d8.Run 3)" }
@@ -425,12 +441,12 @@ $r8 = Invoke-EpWrite 'lente' 8
 $d = Invoke-EpDrain 3
 $script:Chain.Clear(); $script:WriteQueue.Clear()          # instructions de vidage lues ci-dessus
 $after = Invoke-EpDrain 100
-if (@($d.Seq | Where-Object { $_ -ceq 'erase' }).Count -ne 3 -or @($d.Seq | Where-Object { $_.StartsWith('log ') })[-1] -cne 'log Effacement haute fréquence : passe 3 sur 8.') { $e5 += "passes 1 a 3 : $(Get-List $d.Seq 3)" }
+if (@($d.Seq | Where-Object { $_ -ceq 'erase' }).Count -ne 3 -or @($d.Seq | Where-Object { $_.StartsWith('log ') })[-1] -cne 'log Effacement simple : passe 3 sur 8.') { $e5 += "passes 1 a 3 : $(Get-List $d.Seq 3)" }
 if (@($after.Seq).Count -ne 0) { $e5 += "apres l arret : $(Get-List $after.Seq 3)" }
 # Ecriture suivante : passes recomptees depuis 1 (ErasePass remis a chaque Start-ImageWrite)
 $rn = Invoke-EpWrite 'lente' 8
 $dn = Invoke-EpDrain 1
-if ($dn.Seq[0] -cne 'log Effacement haute fréquence : passe 1 sur 8.') { $e5 += "ecriture suivante : $($dn.Seq[0])" }
+if ($dn.Seq[0] -cne 'log Effacement simple : passe 1 sur 8.') { $e5 += "ecriture suivante : $($dn.Seq[0])" }
 $rf = Invoke-EpWrite 'rapide' 8
 if ($null -ne $rf.EP) { $e5 += 'ecriture rapide suivante : passes d avant gardees' }
 Chk 'E5' ($e5.Count -eq 0) "arret apres la passe 3 : vidage de la file et de la chaine par « Arreter » (540, instruction reelle) ; ni passe 4 ni ecriture lancee ; ecriture suivante recomptee depuis la passe 1, ecriture rapide sans passes ; ecarts : $(Get-List $e5)"
@@ -443,6 +459,127 @@ $script:Chain.Clear(); $script:WriteQueue.Clear()          # branches d echec de
 $after = Invoke-EpDrain 100
 if (@($after.Seq).Count -ne 0 -or $script:Chain.Count -ne 0) { $e6 += 'commande lancee apres l echec' }
 Chk 'E6' ($e6.Count -eq 0) "echec de la passe 3 (code non nul : « Sequence interrompue » ; « Command Failed » avec le code 0 : message de l effacement) : file et chaine videes par les instructions de la 12.14 (600), aucune commande ne suit, controle non lance ; ecarts : $(Get-List $e6)"
+
+# =====================================================================================================================
+'--- R1 a R6 : passes simples puis haute frequence (12.15 rc3)'
+$bad = @()
+$wantP = @{ 1 = 0; 2 = 0; 3 = 0; 6 = 0; 7 = 0; 8 = 4; 9 = 4; 10 = 5; 11 = 5; 12 = 6; 13 = 6; 14 = 7; 15 = 7; 16 = 8 }
+foreach ($n in $wantP.Keys) {
+    $s = Get-ErasePassSplit $n
+    if ([int]$s.Plain -ne $wantP[$n] -or [int]$s.Plain + [int]$s.Hf -ne $n -or [int]$s.Hf -lt [int]$s.Plain -or [int]$s.Hf -lt 1) { $bad += "$n : $($s.Plain) + $($s.Hf)" }
+}
+if ([int]$script:PlainEraseMinPasses -ne 8) { $bad += "constante $($script:PlainEraseMinPasses)" }
+$kp = $script:PlainEraseMinPasses; $script:PlainEraseMinPasses = $null; $s = Get-ErasePassSplit 16; if ([int]$s.Plain -ne 0 -or [int]$s.Hf -ne 16) { $bad += 'constante absente' }; $script:PlainEraseMinPasses = $kp
+Chk 'R1' ($bad.Count -eq 0) "partage : 1 a 7 toutes haute frequence, 8 : 4 et 4, 9 : 4 et 5, 15 : 7 et 8, 16 : 8 et 8, jamais plus de simples que de haute frequence ; constante absente : aucune simple ; ecarts : $(Get-List $bad)"
+
+# Files attendues ecrites en toutes lettres : options de lecteur et pistes de chaque nature
+function Get-EpQueue([string]$id, [int]$n) {
+    Reset-EpState $n; Set-EpScenario $id
+    if ($id -ceq 'lente-c') { $txtWTracks.Text = 'c=0-39:hswap'; $txtWFakeIdx.Text = '300' }
+    $script:EpTrace.Clear(); $script:EpLog.Clear(); $script:WriteQueue.Clear(); $script:Chain.Clear(); $script:WriteArgs = $null; $script:Rep = $null
+    try { Start-ImageWrite } catch { return @{ E = @("erreur $($_.Exception.Message)"); W = @(); L = @() } }
+    $txtWFakeIdx.Text = ''
+    $q = @($script:WriteQueue.ToArray() | ForEach-Object { Get-EpNorm (@($_) -join ' ') })
+    return @{ E = @($q | Where-Object { $_.StartsWith('erase ') }); W = @($q | Where-Object { -not $_.StartsWith('erase ') }); L = @($script:EpLog); First = [string]($q[0]); Q = $q }
+}
+$r2 = @(); $r2n = 0
+$opt = @{ 'lente' = @('erase --drive=A', '--tracks=c=0-79:h=0-1'); 'lente-h1' = @('erase --drive=A', '--tracks=c=0-79:h=1'); 'lente-c' = @('erase --drive=A --fake-index=300', '--tracks=c=0-39:h=0-1:hswap') }
+foreach ($id in 'lente', 'lente-h1', 'lente-c') {
+    $w1 = $null
+    foreach ($n in 1, 2, 7, 8, 9, 15, 16) {
+        $r = Get-EpQueue $id $n; $r2n++
+        if ($null -eq $w1) { $w1 = $r.W; if (@($w1).Count -lt 1) { $r2 += "$id : aucune ecriture" } }
+        $np = [int]$wantP[$n]
+        $want = @(for ($k = 1; $k -le $n; $k++) { if ($k -le $np) { "$($opt[$id][0]) $($opt[$id][1])" } else { "$($opt[$id][0]) --hfreq $($opt[$id][1])" } }) + @($w1)
+        if (-not (Test-EpSame $r.Q $want)) { $r2 += "$id N=$n : $(Get-List $r.Q 9)" }
+        elseif (-not $r.E[-1].Contains(' --hfreq ')) { $r2 += "$id N=$n : derniere passe" }
+        elseif (@($r.Q | Where-Object { $_ -match '--revs|--pre-erase' }).Count) { $r2 += "$id N=$n : option en trop" }
+    }
+}
+# Trois commandes par passe (cylindres aux tetes differentes) : memes commandes, meme ordre, bloc recu inchange
+$blk = New-HfreqEraseCmds @('0.0', '0.1', '1.0', '2.1') ':step=2' @('--drive=A', '--device=COM9')
+$b0 = @($blk | ForEach-Object { @($_) -join ' ' }); $pl = ConvertTo-PlainEraseCmds $blk
+$t3 = 'erase --drive=A --device=COM9 --tracks=c=0:h=0-1:step=2|erase --drive=A --device=COM9 --tracks=c=1:h=0:step=2|erase --drive=A --device=COM9 --tracks=c=2:h=1:step=2'
+if ((@($pl | ForEach-Object { @($_) -join ' ' }) -join '|') -cne $t3 -or @($pl | Where-Object { $_ -isnot [string[]] }).Count) { $r2 += "trois commandes : $(@($pl | ForEach-Object { @($_) -join ' ' }) -join '|')" }
+if (-not (Test-EpSame @($blk | ForEach-Object { @($_) -join ' ' }) $b0) -or $b0[0] -cne 'erase --drive=A --device=COM9 --hfreq --tracks=c=0:h=0-1:step=2') { $r2 += 'bloc haute frequence change' }
+$one = ConvertTo-PlainEraseCmds (New-HfreqEraseCmds @('0.0') '' @('--drive=A')); if (@($one).Count -ne 1 -or (@($one[0]) -join ' ') -cne 'erase --drive=A --tracks=c=0:h=0') { $r2 += 'une seule commande' }
+Chk 'R2' ($r2.Count -eq 0 -and $r2n -eq 21) "$r2n files (deux tetes ; h=1 ; c=0-39 avec hswap et --fake-index) pour 1, 2, 7, 8, 9, 15 et 16 passes, comparees a des commandes ecrites en toutes lettres : passes simples d abord, derniere haute frequence, memes pistes et options, memes ecritures ; port et step, trois commandes par passe ; ecarts : $(Get-List $r2)"
+
+$r3 = @()
+$jHf = "Effacement haute fréquence avant l'écriture (disquette double densité, lecteur A) : pistes c=0-79:h=0-1, en {0} passes, puis écriture sans pré-effacement."
+$jMx = "Effacement avant l'écriture (disquette double densité, lecteur A) : pistes c=0-79:h=0-1, en {0} passes, {1} en effacement simple puis {2} en effacement haute fréquence, puis écriture sans pré-effacement."
+$jMxE = 'Erase before writing (double-density disk, drive A): tracks c=0-79:h=0-1, in {0} passes, {1} plain erase then {2} high-frequency erase, then write without pre-erase.'
+foreach ($n in 2, 7, 8, 9, 16) {
+    $np = [int]$wantP[$n]; $r = Get-EpQueue 'lente' $n
+    $l = @($r.L | Where-Object { $_ -match "^Effacement .*avant l'écriture" }); $w = if ($np) { $jMx -f $n, $np, ($n - $np) } else { $jHf -f $n }
+    if ($l.Count -ne 1 -or $l[0] -cne $w) { $r3 += "N=$n : $(Get-List $l)" }
+    $d = Invoke-EpDrain 100; $lk = @($d.Seq | Where-Object { $_.StartsWith('log ') })
+    if (-not (Test-EpSame $lk @(for ($k = 1; $k -le $n; $k++) { if ($k -le $np) { "log Effacement simple : passe $k sur $n." } else { "log Effacement haute fréquence : passe $k sur $n." } }))) { $r3 += "N=$n passes : $(Get-List $lk 3)" }
+}
+$script:Lang = 'en'; $r = Get-EpQueue 'lente' 8; $d = Invoke-EpDrain 100; $script:Lang = 'fr'
+if (@($r.L | Where-Object { $_ -ceq ($jMxE -f 8, 4, 4) }).Count -ne 1) { $r3 += "anglais : $(Get-List $r.L 2)" }
+$lk = @($d.Seq | Where-Object { $_.StartsWith('log ') }); if ($lk[3] -cne 'log Plain erase: pass 4 of 8.' -or $lk[4] -cne 'log High-frequency erase: pass 5 of 8.') { $r3 += "anglais, passes : $($lk[3]) / $($lk[4])" }
+Chk 'R3' ($r3.Count -eq 0) "journal : 2 et 7 passes, lignes d avant ; 8, 9 et 16 : partage dit, puis « Effacement simple » ou « Effacement haute fréquence : passe k sur N » a chaque passe ; anglais ; ecarts : $(Get-List $r3)"
+
+# R4 : lignes de gw lues par la vraie Read-GwOutput pendant les passes 4 (simple) et 5 (haute frequence), puis l ecriture
+function Show-GwProgress { }   # barre d etat, absente de ce harnais
+function Invoke-EpLines([string[]]$lines) {
+    $script:ProgSeen = New-Object 'System.Collections.Generic.HashSet[string]'
+    $script:OutQueue = New-Object System.Collections.Queue; $script:OutStdoutReader = $null; $script:OutStderrReader = $null; $script:OutStdoutTask = $null; $script:OutStderrTask = $null
+    foreach ($x in $lines) { $script:OutQueue.Enqueue($x) }
+    Read-GwOutput $false
+}
+function Set-EpRunning([string]$verb) { $script:GwIsErase = ($verb -ceq 'erase'); $script:GwIsWrite = ($verb -ceq 'write'); $script:GwCmdFailed = $false; $script:GwVerifyFail = $null; $script:WriteTracks = @{}; $script:WriteRetries = @{} }
+$r4 = @(); $seen = @{}
+$gl = @('Erasing c=0-79:h=0-1, revs=1', 'T0.0: Erasing Track', 'T0.1: Erasing Track', 'T5.0: Erasing Track')
+foreach ($stop in 4, 5) {
+    $r = Get-EpQueue 'lente' 8; $d = Invoke-EpDrain $stop; $cmd = @($script:EpTrace)[-1]
+    if ($cmd.Contains('--hfreq') -ne ($stop -eq 5)) { $r4 += "passe $stop : $cmd" }
+    Set-EpRunning 'erase'; Invoke-EpLines $gl
+    $seen[$stop] = "$(@($script:EraseLog.Erased.Keys | Sort-Object) -join ',') / $($script:EraseLog.Written.Count) / $($script:GwCmdFailed)"
+    $tx = Get-WriteStopEraseText
+    if ($tx -cne "Écriture arrêtée pendant l'effacement (passe $stop sur 8) : rien n'a été écrit ; les pistes déjà effacées sont vierges.") { $r4 += "arret passe $stop : « $tx »" }
+    Invoke-EpLines @('Command Failed: GetFluxStatus: No Index'); if (-not $script:GwCmdFailed) { $r4 += "echec passe $stop non vu" }
+}
+if ($seen[4] -cne '0.0,0.1,5.0 / 0 / False' -or $seen[5] -cne $seen[4]) { $r4 += "EraseLog : $($seen[4]) ; $($seen[5])" }
+# Passe simple, puis piste ecrite : comptee effacee et ecrite ; les autres restent effacees et non ecrites
+$r = Get-EpQueue 'lente' 8; $null = Invoke-EpDrain 1; Set-EpRunning 'erase'; Invoke-EpLines $gl
+$null = Invoke-EpDrain 100; Set-EpRunning 'write'; Invoke-EpLines @('T0.0: Writing Track (Bitcell: 2.000us, 200.0ms total)')
+$left = (@($script:EraseLog.Erased.Keys | Where-Object { -not $script:EraseLog.Written.ContainsKey($_) } | Sort-Object) -join ',')
+if ($left -cne '0.1,5.0') { $r4 += "effacees et non ecrites : $left" }
+$script:GwIsErase = $false; $script:GwIsWrite = $false; $script:GwCmdFailed = $false; $script:OutQueue = $null
+Chk 'R4' ($r4.Count -eq 0) "vraie Read-GwOutput : une passe simple (4) et une passe haute frequence (5) comptent les memes pistes effacees, meme texte d arret, « Command Failed » vu ; piste ecrite ensuite retiree des pistes effacees et non reecrites ($left) ; ecarts : $(Get-List $r4)"
+
+$r5 = @()
+foreach ($id in 'rapide', 'restau-autre', 'restau-orig', 'restau-rapide', 'lente-hd', 'lente-sans') {
+    $a = Invoke-EpWrite $id 16; $e = @($a.Q | Where-Object { $_.StartsWith('erase ') })
+    if ($a.Err) { $r5 += "$id : $($a.Err)" }
+    if (@($e | Where-Object { -not $_.Contains(' --hfreq ') }).Count) { $r5 += "$id : effacement simple" }
+    $nw = switch ($id) { 'rapide' { 1 } 'restau-autre' { 1 } 'restau-rapide' { 1 } 'restau-orig' { 2 } default { 0 } }
+    if ($e.Count -ne $nw) { $r5 += "$id : $($e.Count) effacements ($nw attendus)" }
+    if ($id -ceq 'lente-hd' -and @($a.Q | Where-Object { $_ -match '^write .*--pre-erase' }).Count -lt 1) { $r5 += 'haute densite sans --pre-erase' }
+    if (@($a.Log | Where-Object { $_ -match 'simple' }).Count) { $r5 += "$id : journal" }
+}
+$hx = @(Get-EpCallers 'Get-ErasePassSplit') + @(Get-EpCallers 'ConvertTo-PlainEraseCmds')
+$r5 += @($cErase | Where-Object { $hx -contains $_ -and $_ -cne 'Invoke-WriteCheckAnalysis' })   # reecritures : effacement simple seulement si Rep.HardErase (logic-effacement-renforce, B1)
+# Outil « Effacer » (530) : gestionnaire au niveau du module, hors des fonctions de $cErase : sa seule commande, lue dans le texte
+$s530 = [System.IO.File]::ReadAllText((Get-EpMod '530'), [System.Text.Encoding]::UTF8); $e530 = @([regex]::Matches($s530, "(?m)^.*@\('erase'\).*$") | ForEach-Object { $_.Value.Trim() })
+if ($e530.Count -ne 1 -or $e530[0] -cne "`$a = @('erase') + (Get-CommonArgs) + @('--hfreq')" -or $s530 -match 'Get-ErasePassSplit|ConvertTo-PlainEraseCmds|PlainEraseMinPasses|HardErasePasses') { $r5 += "outil Effacer : $($e530 -join ' | ')" }
+Chk 'R5' ($r5.Count -eq 0) "reglage a 16 : ecriture rapide, restauration (autre disquette, original tete par tete, rapide), haute densite (--pre-erase) et sans effacement : aucun effacement simple, nombre d effacements de la 12.14 ; mesure sur l image, calibrations ($($cErase -join ', ')) et outil « Effacer » (530) sans passe simple ; ecarts : $(Get-List $r5)"
+
+$r6 = @()
+$s540 = [System.IO.File]::ReadAllText((Get-EpMod '540'), [System.Text.Encoding]::UTF8); $s520 = [System.IO.File]::ReadAllText((Get-EpMod '520'), [System.Text.Encoding]::UTF8)
+$dS = @([regex]::Matches($s540, 'T "(Écriture soignée d''une disquette double densité : [^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+$dT = @([regex]::Matches($s520, 'T "(Écriture « Soignée » : [^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+$dE = @([regex]::Matches($s540, 'T "(Les pistes sont effacées avant leur écriture [^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+if ($dS.Count -ne 1 -or $dT.Count -ne 1 -or $dE.Count -ne 1) { $r6 += "textes trouves : $($dS.Count), $($dT.Count), $($dE.Count)" }
+else {
+    foreach ($x in "partir de $($script:PlainEraseMinPasses) passes, la première moitié (arrondie à l'inférieur) se fait en effacement simple, sans signal haute fréquence", 'une seule disquette et un seul couple de lecteurs', "l'écriture rapide, la restauration") { if (-not $dS[0].Contains($x)) { $r6 += "reglage : « $x »" } }
+    if (-not $dT[0].Contains("partir de $($script:PlainEraseMinPasses) passes")) { $r6 += 'infobulle' }
+    foreach ($x in $dS[0], $dT[0], $dE[0]) { $e = [string]$script:I18n[$x]; if (-not $e -or $e -match '[éèàê]' -or -not $e.Contains('high-frequency')) { $r6 += "anglais : $e" } }
+    foreach ($x in $dS[0], $dT[0]) { if (-not ([string]$script:I18n[$x]).Contains('plain erase')) { $r6 += 'anglais sans « plain erase »' } }
+}
+Chk 'R6' ($r6.Count -eq 0) "description du reglage, infobulle et ligne « Effacer la disquette avant d'écrire » : seuil dit = constante ($($script:PlainEraseMinPasses)), essai sur une disquette et un couple de lecteurs dit, entrees anglaises ; ecarts : $(Get-List $r6)"
 
 # =====================================================================================================================
 '--- E7 : durees et barre'
@@ -474,19 +611,21 @@ $e8 = @()
 foreach ($lang in 'fr', 'en') {
     $script:Lang = $lang
     $one = T 'effacement haute fréquence des pistes'
-    $many = (T 'effacement haute fréquence des pistes, {0} passes') -f '8'
+    # 12.15 rc3 : textes en toutes lettres ; a partir de 8 passes, partage dit
+    if ($lang -ceq 'fr') { $w7 = 'effacement haute fréquence des pistes, 7 passes'; $many = '8 effacements des pistes : 4 simples puis 4 haute fréquence'; $w9 = '9 effacements des pistes : 4 simples puis 5 haute fréquence'; $w16 = '16 effacements des pistes : 8 simples puis 8 haute fréquence'; if ($one -cne 'effacement haute fréquence des pistes') { $e8 += 'texte de 1 passe' } }
+    else { $w7 = 'high-frequency erase of the tracks, 7 passes'; $many = '8 erases of the tracks: 4 plain then 4 high-frequency'; $w9 = '9 erases of the tracks: 4 plain then 5 high-frequency'; $w16 = '16 erases of the tracks: 8 plain then 8 high-frequency'; if ($one -cne 'high-frequency erase of the tracks') { $e8 += 'texte anglais de 1 passe' } }
     # 12.15 rc3 : restauration, sur l original ou une autre disquette : une seule
-    $got = [ordered]@{ 'lente 8' = @((Get-EpEraseSeg 'lente' 8), $many); 'lente 1' = @((Get-EpEraseSeg 'lente' 1), $one); 'rapide 8' = @((Get-EpEraseSeg 'rapide' 8), $one); 'restauration 8' = @((Get-EpEraseSeg 'restau-autre' 8), $one); 'restauration original 8' = @((Get-EpEraseSeg 'restau-orig' 8), $one) }
+    $got = [ordered]@{ 'lente 7' = @((Get-EpEraseSeg 'lente' 7), $w7); 'lente 9' = @((Get-EpEraseSeg 'lente' 9), $w9); 'lente 16' = @((Get-EpEraseSeg 'lente' 16), $w16); 'lente 8' = @((Get-EpEraseSeg 'lente' 8), $many); 'lente 1' = @((Get-EpEraseSeg 'lente' 1), $one); 'rapide 8' = @((Get-EpEraseSeg 'rapide' 8), $one); 'restauration 8' = @((Get-EpEraseSeg 'restau-autre' 8), $one); 'restauration original 8' = @((Get-EpEraseSeg 'restau-orig' 8), $one) }
     foreach ($k in @($got.Keys)) { if ($got[$k][0] -cne $got[$k][1]) { $e8 += "$lang $k : « $($got[$k][0]) »" } }
 }
 $script:Lang = 'fr'
 $en8 = $script:I18n['effacement haute fréquence des pistes, {0} passes']
-Chk 'E8' ($e8.Count -eq 0 -and $en8 -ceq 'high-frequency erase of the tracks, {0} passes') "segment de l effacement : « effacement haute fréquence des pistes, 8 passes » en lente (anglais « $($en8 -f 8) »), texte de la 12.14 avec 1 passe, en rapide et en restauration (original, autre disquette) ; ecarts : $(Get-List $e8)"
+Chk 'E8' ($e8.Count -eq 0 -and $en8 -ceq 'high-frequency erase of the tracks, {0} passes') "segment de l effacement en lente : 7 passes, texte d avant (anglais « $($en8 -f 7) ») ; 8, 9 et 16 : « 8 effacements des pistes : 4 simples puis 4 haute fréquence », et l anglais ; texte de la 12.14 avec 1 passe, en rapide et en restauration (original, autre disquette) ; ecarts : $(Get-List $e8)"
 
 # =====================================================================================================================
 '--- I, D : textes, CHANGELOG, README des tests'
 $iBad = @()
-foreach ($fn in @('Start-ImageWrite', 'Invoke-WriteQueueNext', 'Get-WritePlan', 'Get-WrEraseRunText', 'Get-WriteErasePasses')) {
+foreach ($fn in @('Start-ImageWrite', 'Invoke-WriteQueueNext', 'Get-WritePlan', 'Get-WrEraseRunText', 'Get-WriteErasePasses', 'Set-WritePreset')) {
     foreach ($c in $fnAst[$fn].Body.FindAll({ param($x) $x -is $tCmdA -and $x.GetCommandName() -eq 'T' }, $true)) {
         $k = [string]$c.CommandElements[1].Value
         if (-not $script:I18n.ContainsKey($k)) { $iBad += "« $k » ($fn)" }

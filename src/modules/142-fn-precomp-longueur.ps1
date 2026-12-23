@@ -379,6 +379,27 @@ function Get-TrackLenValuesText($plan) {
     return ((T 'Précompensation écrite par piste adaptée : {0}.') -f ($vs -join (T ' ; ')))
 }
 
+function Get-TrackLenBeyond([string]$img, [string]$fmt, [bool]$slow, $tw) {
+    # 12.15 rc3 : pistes tres longues d une image IPF, 'c.h' -> $true : part au-dela de 1, celle ou Get-TrackLenWrite prolonge
+    # la loi (memes longueur de reference, familles et courbes : Get-TrackLenRefBits, Get-TrackLenShareRel). Lue par
+    # l effacement renforce des pistes difficiles (Get-HardEraseKeys, 150). $tw : Get-TargetWriteInfo. La longueur est un
+    # fait de l image : ni le reglage trackLenFix ni le profil --precomp n y changent rien. Table vide : autre image,
+    # famille sans autre famille, image a longues pistes (part bornee a 1), aucune piste de ce genre
+    $out = @{}
+    $bits = Get-IpfTrackBits $img
+    if (-not $bits -or $bits.Count -eq 0) { return $out }
+    $tgt = if ($tw -and $tw.Applies) { [string]$tw.Tgt } else { '' }
+    $fam = if ($tgt) { [string]$tw.Fam } else { [string](Get-WriteImageFamily $img $fmt) }
+    $g = Get-TrackLenOther $fam
+    if (-not $g) { return $out }
+    if ($tgt) { $rf = @($tw.Curves); $rg = @(Get-TargetCurves $g $slow ([string]$tw.Src) $tgt) }
+    else { $rf = Get-FamilyCurves $fam $slow; $rg = Get-FamilyCurves $g $slow }
+    $len = Get-TrackLenFamilyBits $fam (Get-TrackLenCurve $rf 0) (Get-TrackLenCurve $rg 0)
+    $ref = [double](Get-TrackLenRefBits @($bits.Values))
+    foreach ($k in @($bits.Keys)) { if ((Get-TrackLenShareRel ([double]$bits[$k]) $ref ([double]$len.F) ([double]$len.G)) -gt 1) { $out[[string]$k] = $true } }
+    return $out
+}
+
 function Get-TrackLenMeasureSkip([string]$img, [string]$fam, $curvesF, $curvesG) {
     # Mesure de la disquette sur l image (Test-ContentMeasurable, 276) : pistes de l image IPF dont la longueur donne une
     # part t >= TrackLenMinShare depuis la longueur de reference des pistes de l image (meme regle que Get-TrackLenPlan :

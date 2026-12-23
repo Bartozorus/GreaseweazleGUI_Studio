@@ -1367,11 +1367,20 @@ function Start-RestoreCompare {
         if ($cm -and -not $cm.Why) {
             $nc = @{}; foreach ($k in @(@($cm.Done.Keys) + @($cm.Slip.Keys))) { $nc[[string]$k] = $true }
             $nd = @($cm.Diff).Count
-            if ($nd -gt 0) { Set-RsStep 7 'fail' ((T "contenu différent de l'original sur {0} piste(s), {1} comparée(s)") -f "$nd", "$($nc.Count)") }
+            # 12.15 rc3 (etape 12g) : pistes perdues sur la copie (Cmp.Lost) : nommees, en tete (la ligne est coupee a la
+            # largeur de la barre), jamais comptees comme comparees, et l etape n est pas reussie
+            $lk = @(@($cm.Lost) | Where-Object { $_ } | ForEach-Object { [string]$_ }); foreach ($k in $lk) { $nc.Remove($k) }
+            $lt = ''; if ($lk.Count -gt 0) { $lt = ((T 'piste(s) {0} absente(s) ou illisible(s) sur la copie, non comparée(s)') -f "$(Format-TrackList $lk)") }
+            $nr = ''; if (@($cm.Near | Where-Object { $_ }).Count -gt 0) { $nr = ((T " (sauf près des endroits irréguliers de l'original sur {0} piste(s), où une différence ne serait pas distinguée)") -f "$(@($cm.Near).Count)") }   # 12.15 rc3
+            # Pistes non comparees sans etre perdues (Cmp.Excl, Cmp.Skip) : leur nombre a la suite ; rien quand tout est compare ;
+            # non formatees et sans signal de l original hors compte, comme a l ecran de fin (Get-RestoreNotComparedText)
+            $hid = @{}; if ($r.Read) { foreach ($h in @($r.Read.UnfKeys, $r.Read.NoSigKeys)) { if ($h) { foreach ($k in @($h.Keys)) { $hid[[string]$k] = $true } } } }
+            $nq = @(@(@($cm.Excl.Keys) + @($cm.Skip.Keys)) | Where-Object { $_ } | ForEach-Object { [string]$_ } | Where-Object { -not $cm.Done.ContainsKey($_) -and -not $cm.Slip.ContainsKey($_) -and $lk -notcontains $_ -and -not $hid.ContainsKey($_) } | Select-Object -Unique).Count
+            $nt = ''; if ($nq -gt 0) { $nt = ((T ' ; {0} autre(s) piste(s) non comparée(s)') -f "$nq") }
+            if ($nd -gt 0) { Set-RsStep 7 'fail' (((T "contenu différent de l'original sur {0} piste(s), {1} comparée(s)") -f "$nd", "$($nc.Count)") + $(if ($lt) { (T ' ; ') + $lt } else { '' }) + $nt) }
+            elseif ($lt) { Set-RsStep 7 'fail' ($lt + $(if ($nc.Count -gt 0) { (T ' ; ') + ((T '{0} piste(s) comparée(s), sans différence') -f "$($nc.Count)") + $nr } else { '' }) + $nt) }
             elseif ($nc.Count -gt 0) {
-                $d7 = ((T "contenu de {0} piste(s) comparé à l'original, aucune différence") -f "$($nc.Count)")
-                if (@($cm.Near | Where-Object { $_ }).Count -gt 0) { $d7 += ((T " (sauf près des endroits irréguliers de l'original sur {0} piste(s), où une différence ne serait pas distinguée)") -f "$(@($cm.Near).Count)") }   # 12.15 rc3
-                Set-RsStep 7 'ok' $d7
+                Set-RsStep 7 'ok' (((T "contenu de {0} piste(s) comparé à l'original, aucune différence") -f "$($nc.Count)") + $nr + $nt)
             }
             else { Set-RsStep 7 'skip' (T "aucune piste comparable à l'original") }
         }
@@ -1494,7 +1503,7 @@ function Write-RestoreReport([bool]$ok, [string]$verdict) {
     $cmpR = [bool]($script:LastCheck -and $script:LastCheck.Cmp -and -not $script:LastCheck.Cmp.Why)
     # 12.15 rc3 : une piste de la copie non comparee (non formatee comprise) : « contenu des pistes comparables »
     $cmpAll = $true
-    if ($cmpR) { $cm = $script:LastCheck.Cmp; foreach ($k in @(@($cm.Excl.Keys) + @($cm.Skip.Keys))) { if (-not $cm.Done.ContainsKey([string]$k) -and -not $cm.Slip.ContainsKey([string]$k)) { $cmpAll = $false } } }
+    if ($cmpR) { $cm = $script:LastCheck.Cmp; foreach ($k in @(@($cm.Excl.Keys) + @($cm.Skip.Keys))) { if (-not $cm.Done.ContainsKey([string]$k) -and -not $cm.Slip.ContainsKey([string]$k)) { $cmpAll = $false } }; if (@(@($cm.Lost) | Where-Object { $_ }).Count -gt 0) { $cmpAll = $false } }
     if ($pk -eq 'flux' -and $regR) {
         # 12.15 rc3 : memes trois fins que la copie exacte (comparaison faite sur une partie des pistes, sur toutes, non faite)
         $cx = if ($script:ContentCheckOn -and $cmpR -and -not $cmpAll) { (T "contenu des pistes comparables comparé à celui de l'original, autour de l'index compris ; pas de décodage des secteurs") }

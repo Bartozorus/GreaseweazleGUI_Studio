@@ -5,6 +5,13 @@ $Wt = Get-TestRoot $Wt
 # COMMIT DE REFERENCE : 4db9e1e. Les textes figes plus bas ont ete releves sur le code de ce commit, avant tout changement
 # de l etape 12. Ils ne se modifient pas pour faire passer un lot : une difference est une regression, ou une decision a
 # justifier ici, cas par cas.
+# 12.15 rc3, etape 12g (decision justifiee ici) : a partir de 8 passes d effacement, la premiere moitie se fait sans --hfreq
+# (Get-ErasePassSplit, 150). Files figees d une ecriture a 8 passes : les quatre premieres commandes erase perdent --hfreq, et
+# la ligne de journal de l effacement (P01J, P02J, P04J) dit ce partage. Effacement renforce des pistes difficiles (reglage
+# hardErase, coche par defaut ; Get-HardErasePlan, 150 ; Invoke-WriteCheckAnalysis, 170) : quatre effacements simples et quatre
+# haute frequence de la seule piste difficile en plus (P04, P05, P25), chaque reecriture du controle precedee de huit effacements
+# simples puis huit haute frequence au lieu d un, et leurs lignes de journal. Rien d autre ne change : ecritures, --precomp,
+# relectures et memoire (mise a jour et preuve par script).
 #  F  file complete des commandes de chaque cas de la grille (effacements, ecritures avec leurs --precomp, relectures du
 #     controle, reecritures de deux pistes faibles jusqu a la derniere passe, gw convert demande par le controle), comparee
 #     ligne a ligne, a la chaine pres. Grille rejouee (lot 2) reglage absent, decoche (D-), coche sans table (C-) et coche
@@ -48,29 +55,36 @@ function Chk([string]$id, [bool]$ok, [string]$d) {
 $tmRef = [ordered]@{}
 $tmRef['P01'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
 write --drive=A --erase-empty --no-verify --precomp 0=25:8=65:16=105:24=145:32=185:40=225:48=265:56=305:64=345:72=385 --tracks=h=0 "<img>\jeu.ipf"
 write --drive=A --erase-empty --no-verify --precomp 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332 --tracks=h=1 "<img>\jeu.ipf"
 -- controle de 160 pistes
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=25:8=65:16=105:24=145:32=185:40=225:48=265:56=305:64=345:72=385 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r1-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r1-1.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=25:8=65:16=105:24=145:32=185:40=225:48=265:56=305:64=345:72=385 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r2-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r2-1.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=25:8=65:16=105:24=145:32=185:40=225:48=265:56=305:64=345:72=385 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r3-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r3-1.scp"
@@ -80,7 +94,7 @@ convert "<img>\jeu.ipf" "<tmp>\contenu-ref.scp"
 '@
 $tmRef['P01J'] = @'
 Écriture pour le lecteur cible 0 : courbe de cette disquette (lecteur A, tête 0 : courbe du lecteur × 1,00 (k 1 (aucune mesure de ce lecteur pour la marque « (non précisée) »)), tête 1 : courbe du lecteur × 1,00 (k 1 (aucune mesure de ce lecteur pour la marque « (non précisée) »))) × facteur par cylindre de la calibration croisée A → 0 (courbes croisées A → 0 par tête (Standard 2 us, test fin, tête 0 du 02/11/2026 10:00, tête 1 du 02/11/2026 10:00, calcul v12.10)) ; tête 0 : facteur de 1,68 à 2,24, médiane 1,74 ; tête 1 : facteur de 2,08 à 2,83, médiane 2,17.
-Effacement haute fréquence avant l'écriture (disquette double densité, lecteur A) : pistes c=0-79:h=0-1, en 8 passes, puis écriture sans pré-effacement.
+Effacement avant l'écriture (disquette double densité, lecteur A) : pistes c=0-79:h=0-1, en 8 passes, 4 en effacement simple puis 4 en effacement haute fréquence, puis écriture sans pré-effacement.
 Écriture lente : 2 commande(s) gw write, tête 0 puis tête 1 ; precomp tête 0 : 0=25:8=65:16=105:24=145:32=185:40=225:48=265:56=305:64=345:72=385 ; tête 1 : 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332
 Vérification du contenu par l'application : chaque piste relue par le contrôle est comparée à l'image ; une piste différente est réécrite, puis relue et comparée de nouveau ; encore différente après la dernière passe, elle est déclarée illisible. gw ne vérifie pas l'écriture (--no-verify) : sa vérification, qui réessaie jusqu'à une lecture réussie, accepterait une piste qui ne se relit pas de façon fiable.
 Contrôle après écriture pour le lecteur cible 0 : relecture par le lecteur A, pas par le lecteur cible ; les pistes faibles pour le lecteur A sont réécrites (elles le sont très probablement aussi pour le lecteur 0).
@@ -88,13 +102,13 @@ Contrôle après écriture : asymétrie attendue (piste de données) = g × exc�
 Contrôle après écriture : relecture en flux de 160 piste(s) de l'image (3 tours).
 Contrôle complet : 160 piste(s) mesurée(s), 158 saine(s), 2 à surveiller : 1.0, 40.1, 0 critique(s) ou illisible(s).
 Réécriture des pistes faibles, passe 1/3 : 1.0, 40.1
-Effacement haute fréquence des pistes faibles avant leur réécriture (disquette double densité) : c=1:h=0 ; c=40:h=1.
+Effacement renforcé des pistes à réécrire (pistes faibles) avant leur réécriture (disquette double densité), 8 effacements simples puis 8 haute fréquence : c=1:h=0 ; c=40:h=1.
 Remesure après réécriture 1/3 : 2 piste(s), 0 saine(s), 2 à surveiller : 1.0, 40.1, 0 critique(s) ou illisible(s).
 Réécriture des pistes faibles, passe 2/3 : 1.0, 40.1
-Effacement haute fréquence des pistes faibles avant leur réécriture (disquette double densité) : c=1:h=0 ; c=40:h=1.
+Effacement renforcé des pistes à réécrire (pistes faibles) avant leur réécriture (disquette double densité), 8 effacements simples puis 8 haute fréquence : c=1:h=0 ; c=40:h=1.
 Remesure après réécriture 2/3 : 2 piste(s), 0 saine(s), 2 à surveiller : 1.0, 40.1, 0 critique(s) ou illisible(s).
 Réécriture des pistes faibles, passe 3/3 : 1.0, 40.1
-Effacement haute fréquence des pistes faibles avant leur réécriture (disquette double densité) : c=1:h=0 ; c=40:h=1.
+Effacement renforcé des pistes à réécrire (pistes faibles) avant leur réécriture (disquette double densité), 8 effacements simples puis 8 haute fréquence : c=1:h=0 ; c=40:h=1.
 Remesure après réécriture 3/3 : 2 piste(s), 0 saine(s), 2 à surveiller : 1.0, 40.1, 0 critique(s) ou illisible(s).
 '@
 $tmRef['P01M'] = @'
@@ -102,29 +116,36 @@ $tmRef['P01M'] = @'
 '@
 $tmRef['P02'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
 write --drive=A --erase-empty --no-verify --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=h=0 "<img>\jeu.ipf"
 write --drive=A --erase-empty --no-verify --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=h=1 "<img>\jeu.ipf"
 -- controle de 160 pistes
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r1-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r1-1.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r2-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r2-1.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r3-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r3-1.scp"
@@ -135,7 +156,7 @@ convert "<img>\jeu.ipf" "<tmp>\contenu-ref.scp"
 $tmRef['P02J'] = @'
 bouchon : mesure sur l image terminee
 Écriture pour le lecteur cible 0 : courbe de cette disquette (lecteur A, tête 0 : courbe du lecteur × 1,10 (k 1,10 mesuré sur cette disquette), tête 1 : courbe du lecteur × 0,95 (k 0,95 mesuré sur cette disquette)) × facteur par cylindre de la calibration croisée A → 0 (courbes croisées A → 0 par tête (Standard 2 us, test fin, tête 0 du 02/11/2026 10:00, tête 1 du 02/11/2026 10:00, calcul v12.10)) ; tête 0 : facteur de 1,68 à 2,24, médiane 1,74 (c0-72 : hausse demandée par la disquette reportée pour un tiers selon le cylindre, pour deux tiers au même niveau sur ces cylindres) ; tête 1 : facteur de 2,08 à 2,83, médiane 2,17 (c0-72 : écart de la disquette à la courbe du lecteur reporté pour moitié en proportion, pour moitié en ns).
-Effacement haute fréquence avant l'écriture (disquette double densité, lecteur A) : pistes c=0-79:h=0-1, en 8 passes, puis écriture sans pré-effacement.
+Effacement avant l'écriture (disquette double densité, lecteur A) : pistes c=0-79:h=0-1, en 8 passes, 4 en effacement simple puis 4 en effacement haute fréquence, puis écriture sans pré-effacement.
 Écriture lente : 2 commande(s) gw write, tête 0 puis tête 1 ; precomp tête 0 : 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 ; tête 1 : 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320
 Vérification du contenu par l'application : chaque piste relue par le contrôle est comparée à l'image ; une piste différente est réécrite, puis relue et comparée de nouveau ; encore différente après la dernière passe, elle est déclarée illisible. gw ne vérifie pas l'écriture (--no-verify) : sa vérification, qui réessaie jusqu'à une lecture réussie, accepterait une piste qui ne se relit pas de façon fiable.
 Contrôle après écriture pour le lecteur cible 0 : relecture par le lecteur A, pas par le lecteur cible ; les pistes faibles pour le lecteur A sont réécrites (elles le sont très probablement aussi pour le lecteur 0).
@@ -143,13 +164,13 @@ Contrôle après écriture : asymétrie attendue (piste de données) = g × exc�
 Contrôle après écriture : relecture en flux de 160 piste(s) de l'image (3 tours).
 Contrôle complet : 160 piste(s) mesurée(s), 158 saine(s), 2 à surveiller : 1.0, 40.1, 0 critique(s) ou illisible(s).
 Réécriture des pistes faibles, passe 1/3 : 1.0, 40.1
-Effacement haute fréquence des pistes faibles avant leur réécriture (disquette double densité) : c=1:h=0 ; c=40:h=1.
+Effacement renforcé des pistes à réécrire (pistes faibles) avant leur réécriture (disquette double densité), 8 effacements simples puis 8 haute fréquence : c=1:h=0 ; c=40:h=1.
 Remesure après réécriture 1/3 : 2 piste(s), 0 saine(s), 2 à surveiller : 1.0, 40.1, 0 critique(s) ou illisible(s).
 Réécriture des pistes faibles, passe 2/3 : 1.0, 40.1
-Effacement haute fréquence des pistes faibles avant leur réécriture (disquette double densité) : c=1:h=0 ; c=40:h=1.
+Effacement renforcé des pistes à réécrire (pistes faibles) avant leur réécriture (disquette double densité), 8 effacements simples puis 8 haute fréquence : c=1:h=0 ; c=40:h=1.
 Remesure après réécriture 2/3 : 2 piste(s), 0 saine(s), 2 à surveiller : 1.0, 40.1, 0 critique(s) ou illisible(s).
 Réécriture des pistes faibles, passe 3/3 : 1.0, 40.1
-Effacement haute fréquence des pistes faibles avant leur réécriture (disquette double densité) : c=1:h=0 ; c=40:h=1.
+Effacement renforcé des pistes à réécrire (pistes faibles) avant leur réécriture (disquette double densité), 8 effacements simples puis 8 haute fréquence : c=1:h=0 ; c=40:h=1.
 Remesure après réécriture 3/3 : 2 piste(s), 0 saine(s), 2 à surveiller : 1.0, 40.1, 0 critique(s) ou illisible(s).
 '@
 $tmRef['P02M'] = @'
@@ -157,29 +178,36 @@ $tmRef['P02M'] = @'
 '@
 $tmRef['P03'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
 write --drive=A --erase-empty --no-verify --precomp 0=41:8=96:16=138:24=181:32=224:40=267:48=309:56=352:64=395:72=400 --tracks=h=0 "<img>\jeu.ipf"
 write --drive=A --erase-empty --no-verify --precomp 0=58:8=94:16=129:24=164:32=199:40=234:48=270:56=305:64=340:72=375 --tracks=h=1 "<img>\jeu.ipf"
 -- controle de 160 pistes
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=41:8=96:16=138:24=181:32=224:40=267:48=309:56=352:64=395:72=400 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=58:8=94:16=129:24=164:32=199:40=234:48=270:56=305:64=340:72=375 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r1-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r1-1.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=41:8=96:16=138:24=181:32=224:40=267:48=309:56=352:64=395:72=400 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=58:8=94:16=129:24=164:32=199:40=234:48=270:56=305:64=340:72=375 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r2-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r2-1.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=41:8=96:16=138:24=181:32=224:40=267:48=309:56=352:64=395:72=400 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=58:8=94:16=129:24=164:32=199:40=234:48=270:56=305:64=340:72=375 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r3-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r3-1.scp"
@@ -189,29 +217,38 @@ convert "<img>\jeu.ipf" "<tmp>\contenu-ref.scp"
 '@
 $tmRef['P04'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --tracks=c=0:h=1
+4 x erase --drive=A --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0:h=1
 write --drive=A --erase-empty --retries=10 --precomp 0=50:1=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=h=0 "<img>\jeu-melange.ipf"
 write --drive=A --erase-empty --retries=10 --precomp 0=34:8=66:10=75:11=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=h=1 "<img>\jeu-melange.ipf"
 -- controle de 160 pistes
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --retries=10 --precomp 0=50:1=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu-melange.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --retries=10 --precomp 0=34:8=66:10=75:11=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu-melange.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r1-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r1-1.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --retries=10 --precomp 0=50:1=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu-melange.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --retries=10 --precomp 0=34:8=66:10=75:11=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu-melange.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r2-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r2-1.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --retries=10 --precomp 0=50:1=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu-melange.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --retries=10 --precomp 0=34:8=66:10=75:11=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu-melange.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r3-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r3-1.scp"
@@ -224,7 +261,7 @@ bouchon : mesure sur l image terminee
 Écriture pour le lecteur cible 0 : courbe de cette disquette (lecteur A, tête 0 : courbe du lecteur × 1,10 (k 1,10 mesuré sur cette disquette), tête 1 : courbe du lecteur × 0,95 (k 0,95 mesuré sur cette disquette)) × facteur par cylindre de la calibration croisée A → 0 (courbes croisées A → 0 par tête (Standard 2 us, test fin, tête 0 du 02/11/2026 10:00, tête 1 du 02/11/2026 10:00, calcul v12.10)) ; tête 0 : facteur de 1,68 à 2,24, médiane 1,74 (c0-72 : hausse demandée par la disquette reportée pour un tiers selon le cylindre, pour deux tiers au même niveau sur ces cylindres) ; tête 1 : facteur de 2,08 à 2,83, médiane 2,17 (c0-72 : écart de la disquette à la courbe du lecteur reporté pour moitié en proportion, pour moitié en ns).
 Précompensation adaptée à la longueur de 2 piste(s) : 0.0, 10.1. Ces pistes n'ont pas la longueur des autres pistes de l'image (Standard 2 us) et reçoivent la précompensation de leur longueur, entre celle de la famille Standard 2 us et celle de la famille Long track 1,89 us ; tête 0 : cylindre 0, 36 → 50 ns ; tête 1 : cylindre 10, 66 → 75 ns.
 Précompensation écrite par piste adaptée : piste 0.0 : 36 → 50 ns ; piste 10.1 : 66 → 75 ns.
-Effacement haute fréquence avant l'écriture (disquette double densité, lecteur A) : pistes c=0-79:h=0-1, en 8 passes, puis écriture sans pré-effacement.
+Effacement avant l'écriture (disquette double densité, lecteur A) : pistes c=0-79:h=0-1, en 8 passes, 4 en effacement simple puis 4 en effacement haute fréquence, puis écriture sans pré-effacement.
 Écriture lente : 2 commande(s) gw write, tête 0 puis tête 1 ; precomp tête 0 : 0=50:1=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 ; tête 1 : 0=34:8=66:10=75:11=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320
 Contrôle après écriture pour le lecteur cible 0 : relecture par le lecteur A, pas par le lecteur cible ; les pistes faibles pour le lecteur A sont réécrites (elles le sont très probablement aussi pour le lecteur 0).
 Contrôle après écriture : asymétrie attendue (piste de données) = g × excès de précompensation / cellule, réduite selon son contenu pour une piste presque vide ; tête 0 : g = 1,63, deux fois la pente mesurée sur l'image ; tête 1 : g = 1,53, deux fois la pente mesurée sur l'image.
@@ -232,13 +269,13 @@ Contrôle après écriture : relecture en flux de 160 piste(s) de l'image (3 tou
 Contrôle : 1 piste(s) protégée(s) contre la copie dans l'image IPF (densité non standard), non jugée(s) : ni réécrite(s) ni comptée(s) : 0.1. Seul le logiciel lancé sur sa machine dit si la protection fonctionne.
 Contrôle complet : 160 piste(s) mesurée(s), 157 saine(s), 2 à surveiller : 1.0, 40.1, 0 critique(s) ou illisible(s).
 Réécriture des pistes faibles, passe 1/3 : 1.0, 40.1
-Effacement haute fréquence des pistes faibles avant leur réécriture (disquette double densité) : c=1:h=0 ; c=40:h=1.
+Effacement renforcé des pistes à réécrire (pistes faibles) avant leur réécriture (disquette double densité), 8 effacements simples puis 8 haute fréquence : c=1:h=0 ; c=40:h=1.
 Remesure après réécriture 1/3 : 2 piste(s), 0 saine(s), 2 à surveiller : 1.0, 40.1, 0 critique(s) ou illisible(s).
 Réécriture des pistes faibles, passe 2/3 : 1.0, 40.1
-Effacement haute fréquence des pistes faibles avant leur réécriture (disquette double densité) : c=1:h=0 ; c=40:h=1.
+Effacement renforcé des pistes à réécrire (pistes faibles) avant leur réécriture (disquette double densité), 8 effacements simples puis 8 haute fréquence : c=1:h=0 ; c=40:h=1.
 Remesure après réécriture 2/3 : 2 piste(s), 0 saine(s), 2 à surveiller : 1.0, 40.1, 0 critique(s) ou illisible(s).
 Réécriture des pistes faibles, passe 3/3 : 1.0, 40.1
-Effacement haute fréquence des pistes faibles avant leur réécriture (disquette double densité) : c=1:h=0 ; c=40:h=1.
+Effacement renforcé des pistes à réécrire (pistes faibles) avant leur réécriture (disquette double densité), 8 effacements simples puis 8 haute fréquence : c=1:h=0 ; c=40:h=1.
 Remesure après réécriture 3/3 : 2 piste(s), 0 saine(s), 2 à surveiller : 1.0, 40.1, 0 critique(s) ou illisible(s).
 '@
 $tmRef['P04M'] = @'
@@ -246,29 +283,38 @@ $tmRef['P04M'] = @'
 '@
 $tmRef['P05'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --tracks=c=0:h=1
+4 x erase --drive=A --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0:h=1
 write --drive=A --erase-empty --retries=10 --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=h=0 "<img>\jeu-melange.ipf"
 write --drive=A --erase-empty --retries=10 --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=h=1 "<img>\jeu-melange.ipf"
 -- controle de 160 pistes
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --retries=10 --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu-melange.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --retries=10 --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu-melange.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r1-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r1-1.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --retries=10 --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu-melange.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --retries=10 --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu-melange.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r2-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r2-1.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --retries=10 --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu-melange.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --retries=10 --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu-melange.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r3-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r3-1.scp"
@@ -278,29 +324,36 @@ convert "<img>\jeu-melange.ipf" "<tmp>\contenu-ref.scp"
 '@
 $tmRef['P06'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
 write --drive=A --erase-empty --retries=10 --precomp 0=49:8=98:16=148:24=197:32=246:40=296:48=345:56=394:64=444:72=470 --tracks=h=0 "<img>\jeu-long.ipf"
 write --drive=A --erase-empty --retries=10 --precomp 0=44:8=83:16=122:24=162:32=201:40=241:48=280:56=319:64=359:72=398 --tracks=h=1 "<img>\jeu-long.ipf"
 -- controle de 160 pistes
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --retries=10 --precomp 0=49:8=98:16=148:24=197:32=246:40=296:48=345:56=394:64=444:72=470 --tracks=c=1:h=0 "<img>\jeu-long.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --retries=10 --precomp 0=44:8=83:16=122:24=162:32=201:40=241:48=280:56=319:64=359:72=398 --tracks=c=40:h=1 "<img>\jeu-long.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r1-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r1-1.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --retries=10 --precomp 0=49:8=98:16=148:24=197:32=246:40=296:48=345:56=394:64=444:72=470 --tracks=c=1:h=0 "<img>\jeu-long.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --retries=10 --precomp 0=44:8=83:16=122:24=162:32=201:40=241:48=280:56=319:64=359:72=398 --tracks=c=40:h=1 "<img>\jeu-long.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r2-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r2-1.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --retries=10 --precomp 0=49:8=98:16=148:24=197:32=246:40=296:48=345:56=394:64=444:72=470 --tracks=c=1:h=0 "<img>\jeu-long.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --retries=10 --precomp 0=44:8=83:16=122:24=162:32=201:40=241:48=280:56=319:64=359:72=398 --tracks=c=40:h=1 "<img>\jeu-long.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r3-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r3-1.scp"
@@ -310,7 +363,8 @@ convert "<img>\jeu-long.ipf" "<tmp>\contenu-ref.scp"
 '@
 $tmRef['P07'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
 write --drive=A --erase-empty --no-verify --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=h=0 "<img>\jeu.ipf"
 write --drive=A --erase-empty --no-verify --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=h=1 "<img>\jeu.ipf"
 -- controle de 160 pistes
@@ -328,9 +382,11 @@ erase --drive=A --hfreq --tracks=c=0-79:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=0-79:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1 "<tmp>\check-r2-0.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r3-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r3-1.scp"
@@ -340,29 +396,36 @@ convert "<img>\jeu.ipf" "<tmp>\contenu-ref.scp"
 '@
 $tmRef['P08'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1:hswap
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1:hswap
+4 x erase --drive=A --tracks=c=0-79:h=0-1:hswap
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1:hswap
 write --drive=A --erase-empty --retries=10 --precomp 0=58:8=94:16=129:24=164:32=199:40=234:48=270:56=305:64=340:72=375 --tracks=hswap:h=0 "<img>\jeu.ipf"
 write --drive=A --erase-empty --retries=10 --precomp 0=41:8=96:16=138:24=181:32=224:40=267:48=309:56=352:64=395:72=400 --tracks=hswap:h=1 "<img>\jeu.ipf"
 -- controle de 160 pistes
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1:hswap "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0:hswap
+8 x erase --drive=A --tracks=c=1:h=0:hswap
+8 x erase --drive=A --hfreq --tracks=c=1:h=0:hswap
 write --drive=A --erase-empty --retries=10 --precomp 0=58:8=94:16=129:24=164:32=199:40=234:48=270:56=305:64=340:72=375 --tracks=c=1:h=0:hswap "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1:hswap
+8 x erase --drive=A --tracks=c=40:h=1:hswap
+8 x erase --drive=A --hfreq --tracks=c=40:h=1:hswap
 write --drive=A --erase-empty --retries=10 --precomp 0=41:8=96:16=138:24=181:32=224:40=267:48=309:56=352:64=395:72=400 --tracks=c=40:h=1:hswap "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0:hswap "<tmp>\check-r1-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1:hswap "<tmp>\check-r1-1.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1:h=0:hswap
+8 x erase --drive=A --tracks=c=1:h=0:hswap
+8 x erase --drive=A --hfreq --tracks=c=1:h=0:hswap
 write --drive=A --erase-empty --retries=10 --precomp 0=58:8=94:16=129:24=164:32=199:40=234:48=270:56=305:64=340:72=375 --tracks=c=1:h=0:hswap "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1:hswap
+8 x erase --drive=A --tracks=c=40:h=1:hswap
+8 x erase --drive=A --hfreq --tracks=c=40:h=1:hswap
 write --drive=A --erase-empty --retries=10 --precomp 0=41:8=96:16=138:24=181:32=224:40=267:48=309:56=352:64=395:72=400 --tracks=c=40:h=1:hswap "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0:hswap "<tmp>\check-r2-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1:hswap "<tmp>\check-r2-1.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0:hswap
+8 x erase --drive=A --tracks=c=1:h=0:hswap
+8 x erase --drive=A --hfreq --tracks=c=1:h=0:hswap
 write --drive=A --erase-empty --retries=10 --precomp 0=58:8=94:16=129:24=164:32=199:40=234:48=270:56=305:64=340:72=375 --tracks=c=1:h=0:hswap "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1:hswap
+8 x erase --drive=A --tracks=c=40:h=1:hswap
+8 x erase --drive=A --hfreq --tracks=c=40:h=1:hswap
 write --drive=A --erase-empty --retries=10 --precomp 0=41:8=96:16=138:24=181:32=224:40=267:48=309:56=352:64=395:72=400 --tracks=c=40:h=1:hswap "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0:hswap "<tmp>\check-r3-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1:hswap "<tmp>\check-r3-1.scp"
@@ -371,29 +434,36 @@ read --drive=A --revs=3 --tracks=c=40:h=1:hswap "<tmp>\check-r3-1.scp"
 '@
 $tmRef['P09'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
 write --drive=A --erase-empty --no-verify --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=h=0 "<img>\jeu.ipf"
 write --drive=A --erase-empty --no-verify --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=h=1 "<img>\jeu.ipf"
 -- controle de 160 pistes
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r1-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r1-1.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r2-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r2-1.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r3-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r3-1.scp"
@@ -403,15 +473,18 @@ convert "<img>\jeu.ipf" "<tmp>\contenu-ref.scp"
 '@
 $tmRef['P10'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
 write --drive=A --erase-empty --no-verify --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=h=0 "<img>\jeu.ipf"
 write --drive=A --erase-empty --no-verify --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=h=1 "<img>\jeu.ipf"
 -- controle de 160 pistes
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r1-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r1-1.scp"
@@ -427,23 +500,29 @@ write --drive=A --erase-empty --no-verify --precomp 0=34:8=66:16=97:24=129:32=16
 -- controle de 160 pistes
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r1-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r1-1.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r2-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r2-1.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r3-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r3-1.scp"
@@ -453,27 +532,32 @@ convert "<img>\jeu.ipf" "<tmp>\contenu-ref.scp"
 '@
 $tmRef['P12'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
 write --drive=A --erase-empty --retries=10 --precomp 0=25:8=65:16=105:24=145:32=185:40=225:48=265:56=305:64=345:72=385 --tracks=h=0 "<img>\jeu.ipf"
 write --drive=A --erase-empty --retries=10 --precomp 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332 --tracks=h=1 "<img>\jeu.ipf"
 -- references demandees : 0
 '@
 $tmRef['P13'] = @'
 -- ecriture ; prechauffage c=0,10,19:h=1
-8 x erase --drive=A --hfreq --tracks=c=0-19:h=1
+4 x erase --drive=A --tracks=c=0-19:h=1
+4 x erase --drive=A --hfreq --tracks=c=0-19:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332 --tracks=c=0-19:h=1 "<img>\jeu.ipf"
 -- controle de 20 pistes
 read --drive=A --revs=3 --tracks=c=0-19:h=1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1,12:h=1
+8 x erase --drive=A --tracks=c=1,12:h=1
+8 x erase --drive=A --hfreq --tracks=c=1,12:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332 --tracks=c=1,12:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1,12:h=1 "<tmp>\check-r1-0.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1,12:h=1
+8 x erase --drive=A --tracks=c=1,12:h=1
+8 x erase --drive=A --hfreq --tracks=c=1,12:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332 --tracks=c=1,12:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1,12:h=1 "<tmp>\check-r2-0.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1,12:h=1
+8 x erase --drive=A --tracks=c=1,12:h=1
+8 x erase --drive=A --hfreq --tracks=c=1,12:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332 --tracks=c=1,12:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1,12:h=1 "<tmp>\check-r3-0.scp"
 -- controle termine
@@ -482,29 +566,36 @@ convert "<img>\jeu.ipf" "<tmp>\contenu-ref.scp"
 '@
 $tmRef['P14'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
 write --drive=A --erase-empty --no-verify --precomp 0=25:8=65:16=105:24=145:32=185:40=225:48=265:56=305:64=345:72=385 --tracks=h=0 "<img>\jeu.ipf"
 write --drive=A --erase-empty --no-verify --precomp 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332 --tracks=h=1 "<img>\jeu.ipf"
 -- controle de 160 pistes
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=25:8=65:16=105:24=145:32=185:40=225:48=265:56=305:64=345:72=385 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r1-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r1-1.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=25:8=65:16=105:24=145:32=185:40=225:48=265:56=305:64=345:72=385 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r2-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r2-1.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=25:8=65:16=105:24=145:32=185:40=225:48=265:56=305:64=345:72=385 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r3-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r3-1.scp"
@@ -514,29 +605,36 @@ convert "<img>\jeu.ipf" "<tmp>\contenu-ref.scp"
 '@
 $tmRef['P15'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
 write --drive=A --erase-empty --no-verify --tracks=h=0 "<img>\jeu.ipf"
 write --drive=A --erase-empty --no-verify --tracks=h=1 "<img>\jeu.ipf"
 -- controle de 160 pistes
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r1-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r1-1.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r2-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r2-1.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r3-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r3-1.scp"
@@ -577,29 +675,36 @@ convert "<img>\jeu.ipf" "<tmp>\contenu-ref.scp"
 '@
 $tmRef['P17'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
 write --drive=A --erase-empty --no-verify --precomp 0=4:8=32:16=59:24=87:32=114:40=142:48=169:56=197:64=224:72=252 --tracks=h=0 "<img>\jeu.ipf"
 write --drive=A --erase-empty --no-verify --precomp 0=7:8=23:16=39:24=55:32=71:40=87:48=104:56=120:64=136:72=152 --tracks=h=1 "<img>\jeu.ipf"
 -- controle de 160 pistes
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=4:8=32:16=59:24=87:32=114:40=142:48=169:56=197:64=224:72=252 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=7:8=23:16=39:24=55:32=71:40=87:48=104:56=120:64=136:72=152 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r1-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r1-1.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=4:8=32:16=59:24=87:32=114:40=142:48=169:56=197:64=224:72=252 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=7:8=23:16=39:24=55:32=71:40=87:48=104:56=120:64=136:72=152 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r2-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r2-1.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=4:8=32:16=59:24=87:32=114:40=142:48=169:56=197:64=224:72=252 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=7:8=23:16=39:24=55:32=71:40=87:48=104:56=120:64=136:72=152 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r3-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r3-1.scp"
@@ -640,29 +745,36 @@ convert "<img>\jeu.ipf" "<tmp>\contenu-ref.scp"
 '@
 $tmRef['P19'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
 write --drive=A --erase-empty --no-verify --format=amiga.amigados --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=h=0 "<img>\jeu.adf"
 write --drive=A --erase-empty --no-verify --format=amiga.amigados --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=h=1 "<img>\jeu.adf"
 -- controle de 160 pistes
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --format=amiga.amigados --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu.adf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --format=amiga.amigados --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu.adf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r1-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r1-1.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --format=amiga.amigados --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu.adf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --format=amiga.amigados --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu.adf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r2-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r2-1.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --format=amiga.amigados --precomp 0=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu.adf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --format=amiga.amigados --precomp 0=34:8=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu.adf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r3-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r3-1.scp"
@@ -672,29 +784,36 @@ convert --format=amiga.amigados "<img>\jeu.adf" "<tmp>\contenu-ref.scp"
 '@
 $tmRef['P20'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
 write --drive=A --erase-empty --no-verify --format=amiga.amigados --precomp 0=4:8=29:16=54:24=79:32=104:40=129:48=154:56=179:64=204:72=229 --tracks=h=0 "<img>\jeu.adf"
 write --drive=A --erase-empty --no-verify --format=amiga.amigados --precomp 0=7:8=24:16=41:24=58:32=75:40=92:48=109:56=126:64=143:72=160 --tracks=h=1 "<img>\jeu.adf"
 -- controle de 160 pistes
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --format=amiga.amigados --precomp 0=4:8=29:16=54:24=79:32=104:40=129:48=154:56=179:64=204:72=229 --tracks=c=1:h=0 "<img>\jeu.adf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --format=amiga.amigados --precomp 0=7:8=24:16=41:24=58:32=75:40=92:48=109:56=126:64=143:72=160 --tracks=c=40:h=1 "<img>\jeu.adf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r1-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r1-1.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --format=amiga.amigados --precomp 0=4:8=29:16=54:24=79:32=104:40=129:48=154:56=179:64=204:72=229 --tracks=c=1:h=0 "<img>\jeu.adf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --format=amiga.amigados --precomp 0=7:8=24:16=41:24=58:32=75:40=92:48=109:56=126:64=143:72=160 --tracks=c=40:h=1 "<img>\jeu.adf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r2-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r2-1.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --format=amiga.amigados --precomp 0=4:8=29:16=54:24=79:32=104:40=129:48=154:56=179:64=204:72=229 --tracks=c=1:h=0 "<img>\jeu.adf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --format=amiga.amigados --precomp 0=7:8=24:16=41:24=58:32=75:40=92:48=109:56=126:64=143:72=160 --tracks=c=40:h=1 "<img>\jeu.adf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r3-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r3-1.scp"
@@ -704,27 +823,34 @@ convert --format=amiga.amigados "<img>\jeu.adf" "<tmp>\contenu-ref.scp"
 '@
 $tmRef['P21'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,39:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-1:h=0-1
+4 x erase --drive=A --tracks=c=0-1:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-1:h=0-1
 write --drive=A --erase-empty --retries=10 --tracks=h=0 "<img>\jeu.scp"
 write --drive=A --erase-empty --retries=10 --tracks=h=1 "<img>\jeu.scp"
 -- controle de 4 pistes
 read --drive=A --revs=3 --tracks=c=0-1:h=0-1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --retries=10 --tracks=c=1:h=0 "<img>\jeu.scp"
-erase --drive=A --hfreq --tracks=c=1:h=1
+8 x erase --drive=A --tracks=c=1:h=1
+8 x erase --drive=A --hfreq --tracks=c=1:h=1
 write --drive=A --erase-empty --retries=10 --tracks=c=1:h=1 "<img>\jeu.scp"
 read --drive=A --revs=3 --tracks=c=1:h=0-1 "<tmp>\check-r1-0.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --retries=10 --tracks=c=1:h=0 "<img>\jeu.scp"
-erase --drive=A --hfreq --tracks=c=1:h=1
+8 x erase --drive=A --tracks=c=1:h=1
+8 x erase --drive=A --hfreq --tracks=c=1:h=1
 write --drive=A --erase-empty --retries=10 --tracks=c=1:h=1 "<img>\jeu.scp"
 read --drive=A --revs=3 --tracks=c=1:h=0-1 "<tmp>\check-r2-0.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --retries=10 --tracks=c=1:h=0 "<img>\jeu.scp"
-erase --drive=A --hfreq --tracks=c=1:h=1
+8 x erase --drive=A --tracks=c=1:h=1
+8 x erase --drive=A --hfreq --tracks=c=1:h=1
 write --drive=A --erase-empty --retries=10 --tracks=c=1:h=1 "<img>\jeu.scp"
 read --drive=A --revs=3 --tracks=c=1:h=0-1 "<tmp>\check-r3-0.scp"
 -- controle termine
@@ -786,29 +912,36 @@ read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r3-1.scp"
 '@
 $tmRef['P24'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
 write --drive=A --erase-empty --no-verify --precomp 0=25:8=65:16=105:24=145:32=185:40=225:48=265:56=305:64=345:72=385 --tracks=h=0 "<img>\jeu.ipf"
 write --drive=A --erase-empty --no-verify --precomp 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332 --tracks=h=1 "<img>\jeu.ipf"
 -- controle de 160 pistes
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=25:8=65:16=105:24=145:32=185:40=225:48=265:56=305:64=345:72=385 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r1-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r1-1.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=25:8=65:16=105:24=145:32=185:40=225:48=265:56=305:64=345:72=385 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r2-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r2-1.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --precomp 0=25:8=65:16=105:24=145:32=185:40=225:48=265:56=305:64=345:72=385 --tracks=c=1:h=0 "<img>\jeu.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --precomp 0=35:8=68:16=101:24=134:32=167:40=200:48=233:56=266:64=299:72=332 --tracks=c=40:h=1 "<img>\jeu.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r3-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r3-1.scp"
@@ -818,29 +951,38 @@ convert "<img>\jeu.ipf" "<tmp>\contenu-ref.scp"
 '@
 $tmRef['P25'] = @'
 -- ecriture ; prechauffage c=0,10,20,30,40,50,60,70,79:h=0-1
-8 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --tracks=c=0:h=1
+4 x erase --drive=A --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0-79:h=0-1
+4 x erase --drive=A --hfreq --tracks=c=0:h=1
 write --drive=A --erase-empty --no-verify --retries=10 --precomp 0=50:1=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=h=0 "<img>\jeu-melange.ipf"
 write --drive=A --erase-empty --no-verify --retries=10 --precomp 0=34:8=66:10=75:11=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=h=1 "<img>\jeu-melange.ipf"
 -- controle de 160 pistes
 read --drive=A --revs=3 --tracks=c=0-79:h=0-1 "<tmp>\check-r0-0.scp"
 -- passe 1
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --retries=10 --precomp 0=50:1=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu-melange.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --retries=10 --precomp 0=34:8=66:10=75:11=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu-melange.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r1-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r1-1.scp"
 -- passe 2
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --retries=10 --precomp 0=50:1=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu-melange.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --retries=10 --precomp 0=34:8=66:10=75:11=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu-melange.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r2-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r2-1.scp"
 -- passe 3
-erase --drive=A --hfreq --tracks=c=1:h=0
+8 x erase --drive=A --tracks=c=1:h=0
+8 x erase --drive=A --hfreq --tracks=c=1:h=0
 write --drive=A --erase-empty --no-verify --retries=10 --precomp 0=50:1=36:8=77:16=118:24=159:32=201:40=242:48=283:56=324:64=365:72=400 --tracks=c=1:h=0 "<img>\jeu-melange.ipf"
-erase --drive=A --hfreq --tracks=c=40:h=1
+8 x erase --drive=A --tracks=c=40:h=1
+8 x erase --drive=A --hfreq --tracks=c=40:h=1
 write --drive=A --erase-empty --no-verify --retries=10 --precomp 0=34:8=66:10=75:11=66:16=97:24=129:32=161:40=193:48=224:56=256:64=288:72=320 --tracks=c=40:h=1 "<img>\jeu-melange.ipf"
 read --drive=A --revs=3 --tracks=c=1:h=0 "<tmp>\check-r3-0.scp"
 read --drive=A --revs=3 --tracks=c=40:h=1 "<tmp>\check-r3-1.scp"
@@ -1196,7 +1338,7 @@ if ($iw -ge 0) {
     $v = [int][regex]::Match($w[$iw], '--precomp \S*=(\d+) ').Groups[1].Value
     $t1[$iw] = $w[$iw] -replace '(--precomp \S*=)\d+ ', "`${1}$($v + 1) "
     $t2[$iw] = $w[$iw + 1]; $t2[$iw + 1] = $w[$iw]
-    $t5[1] = $w[1] -replace '^8 x ', '7 x '
+    $t5[1] = $w[1] -replace '^4 x ', '3 x '
 }
 $tBad = @()
 if ($iw -lt 0) { $tBad += 'aucune ecriture avec --precomp dans P02' }
@@ -1318,8 +1460,11 @@ $zfOff = [bool]$script:Rep.ZoneFix; $mxOff = Format-TmValue $script:Rep.AsymMix;
 $r6 = Invoke-TmCase $sc6 'valable' -WriteOnly; $c6 = Get-TmCmds $r6; $rep6 = $script:Rep; $mem6 = $script:TargetWritePending; $pp6 = $script:PatternPlan
 $w6 = Get-TmWant $cOff @{ 0 = '0,2,4-81'; 1 = '0-81' } @{ 0 = '1,3'; 1 = '' }
 $dif = Compare-TmText $w6 $c6
-$e6 = @($c6 | Where-Object { $_ -match '^erase .*--hfreq' }).Count; $eOff = @($cOff | Where-Object { $_ -match '^erase ' }).Count; $c6 = @('') + @($c6 | Select-Object -Skip $e6)
-$ok6 = ($dif -ceq '' -and $e6 -eq $eOff -and $e6 % 8 -eq 0 -and $e6 -gt 0 -and $c6.Count -eq 4 -and $c6[1] -match ' --precomp \S+ --tracks=c=0,2,4-81:h=0 "<img>\\six.ipf"$' -and $c6[2] -match ' --tracks=c=1,3:h=0 "<tmp>\\motif-ecrit\.scp"$' -and $c6[2] -notmatch '--precomp' -and $c6[3] -match ' --precomp \S+ --tracks=c=0-81:h=1 ')
+# 12.15 rc3 : 1.1, protegee, recoit en plus quatre effacements simples avant et quatre haute frequence apres (regle A)
+$x6 = { foreach ($c in $args[0]) { if ($c -match '^(\d+) x (.*)$') { @($Matches[2]) * [int]$Matches[1] } else { $c } } }
+$c6 = @(& $x6 $c6); $cOffX = @(& $x6 $cOff)
+$e6 = @($c6 | Where-Object { $_ -match '^erase ' }).Count; $eH6 = @($c6 | Select-Object -Skip ([int]($e6 / 2)) | Where-Object { $_ -match '^erase .*--hfreq' }).Count; $eP6 = @($c6 | Select-Object -First ([int]($e6 / 2)) | Where-Object { $_ -match '^erase ' -and $_ -notmatch '--hfreq' }).Count; $eOff = @($cOffX | Where-Object { $_ -match '^erase ' }).Count; $eA6 = @($c6 | Select-Object -First 4 | Where-Object { $_ -match '^erase ' -and $_.EndsWith(' --tracks=c=1:h=1') }).Count + @($c6 | Select-Object -First $e6 | Select-Object -Last 4 | Where-Object { $_.EndsWith(' --hfreq --tracks=c=1:h=1') }).Count; $c6 = @('') + @($c6 | Select-Object -Skip $e6)
+$ok6 = ($dif -ceq '' -and $eA6 -eq 8 -and $e6 -eq $eOff -and $e6 % 8 -eq 0 -and $e6 -gt 0 -and $eP6 -eq $e6 / 2 -and $eH6 -eq $e6 / 2 -and $c6.Count -eq 4 -and $c6[1] -match ' --precomp \S+ --tracks=c=0,2,4-81:h=0 "<img>\\six.ipf"$' -and $c6[2] -match ' --tracks=c=1,3:h=0 "<tmp>\\motif-ecrit\.scp"$' -and $c6[2] -notmatch '--precomp' -and $c6[3] -match ' --precomp \S+ --tracks=c=0-81:h=1 ')
 Chk '6b1' ($ok6 -and @($c6 | Where-Object { $_ -match '^write ' -and ($_ -notmatch '--retries=\d+' -or $_ -match '--no-verify') }).Count -eq 0) "effacements, tete 0 directe puis flux, tete 1 directe seule ; ecart : $(if ($dif) { $dif } else { 'aucun' }) ; $(@($c6 | Select-Object -Skip 1) -join ' | ')"
 Chk '6b2' ((Get-TmDirect) -ceq (Format-TmValue $tmDir) -and $pp6 -and (@($pp6.Tracks.Keys | Sort-Object) -join ',') -ceq '1.0,3.0') "pistes directes et raisons : $(Get-TmDirect)"
 $lj = @(Get-TmLog $tmPre); $l7 = @(Get-TmLog 'Corrections des zones'); $jMax = if ($pp6) { Format-UiNum ([double]$pp6.MaxNs) '0' } else { '?' }

@@ -17,6 +17,9 @@ $Wt = Get-TestRoot $Wt
 #      directes)
 #  7g  bilan court (liste des pistes au seuil CheckListMax, leur nombre au-dela), seule raison du verdict (PatOnly) et conseil ;
 #      asymetrie attendue retrouvee par une piste reecrite depuis l image
+#  7h  (etape 12g) pistes du flux non verifiees : ligne du garde-fou, « reecrivez l image » une fois ; ligne de la verification du
+#      contenu, seulement les pistes vraiment comparees ; carte, etat, couleur et legende propres ; une piste differente en plus : un
+#      seul conseil, l autre disquette (7h4)
 #  11  constat : part du deplacement ecrit retrouvee a la relecture par le lecteur qui ecrit ; table de base
 # Harnais : fonctions extraites de logic-table-motif-ecriture et de logic-cible-facteur ; vraies Start-WriteTabWrite,
 # Start-ImageWrite, Start-WriteCheck, Start-ContentRef (gw absent : aucun processus ; la conversion est ensuite simulee par un
@@ -167,10 +170,12 @@ function Repair-TcContent {
 }
 function Invoke-TcPass([int]$stopAfter = 999) {
     # Commandes en attente, l une apres l autre (vraie Invoke-RepNextCmd), gw simule : pistes ecrites, ligne « Write all » du
-    # fichier de flux, fichier relu. Rend les commandes, sans les effacements repetes
+    # fichier de flux, fichier relu. Rend les commandes, sans les effacements repetes. $stopAfter : etapes, des effacements a la
+    # suite n en faisant qu une (12.15 rc3 : effacement renforce, 16 commandes)
     $o = @(); $n = 0
-    while ($script:Rep -and $script:Rep.Pending.Count -gt 0 -and $n -lt $stopAfter) {
-        $script:FkTrace.Clear(); Invoke-RepNextCmd; $n++
+    $er = $false
+    while ($script:Rep -and $script:Rep.Pending.Count -gt 0 -and ($n -lt $stopAfter -or ($er -and [string]$script:Rep.Pending.Peek()[0] -ceq 'erase'))) {
+        $was = $er; $er = ([string]$script:Rep.Pending.Peek()[0] -ceq 'erase'); $script:FkTrace.Clear(); Invoke-RepNextCmd; if (-not ($er -and $was)) { $n++ }
         $c = [string]$script:FkTrace[0]; $c = $c.Substring(3); $o += (ConvertTo-TmText $c)
         $ts = [regex]::Match($c, '--tracks=(\S+)').Groups[1].Value
         $f = [regex]::Match($c, '"([^"]*)"$').Groups[1].Value
@@ -201,6 +206,21 @@ $flG = @{}; foreach ($k in $grK) { $flG[$k] = $fI }
 $grL = Format-TrackList $(Sort-TrackKeys $grK)
 
 # =====================================================================================================================
+'--- 7b2 : effacement avant les reecritures par le flux prepare (12.15 rc3, reglage hardErase)'
+try {
+    # 40 pistes a table : 17 faibles restent sous la moitie (garde-fou)
+    $r = @(); $t = @(); $rf = @{}; $k7 = @(); $f7 = @{}; foreach ($c in 1..20) { foreach ($h in 0, 1) { $t += (New-CcTrk $c $h 2 $bS); $rf["$c.$h"] = @{ F = $fI; W = 0 }; $k7 += "$c.$h"; $f7["$c.$h"] = $fI } }
+    $im7 = New-TmIpfOf 'quarante.ipf' $t; $rf7 = New-TmRefFile 'quarante-ref.scp' $rf
+    foreach ($n in 1, 16, 17) {
+        $script:TcState = @{}; foreach ($k in $k7[0..($n - 1)]) { $script:TcState[$k] = 'faible' }
+        Start-TcWrite @{ Img = $im7; Tgt = $true; Mes = $true } $f7 $rf7; $rp = $script:Rep; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis
+        $o = @(); $s = 0; $h = 0; $nw = 0; foreach ($c in (Get-TcCmds)) { if ($c.StartsWith('erase ')) { if ($c.Contains('--hfreq')) { $h++ } else { if ($h) { $o += 'ordre' }; $s++ } } elseif ($c.StartsWith('write ')) { $o += "$s/$h"; $s = 0; $h = 0; if ($c.Contains('motif-ecrit.scp')) { $nw++ } } }
+        $u = @($o | Select-Object -Unique) -join ','; $w = $(if ($n -le 16) { '8/8' } else { '0/1' })
+        if (@($rp.Weak).Count -ne $n -or $nw -ne $o.Count -or $nw -lt 1 -or $u -cne $w) { $r += "$n piste(s) : $u, $nw ecriture(s) du flux sur $($o.Count)" }
+    }
+    Chk '7b2' ($r.Count -eq 0) "pistes faibles reecrites par le flux prepare : 1 et 16, 8 effacements simples puis 8 haute frequence ; 17, un haute frequence ; ecarts : $(if ($r.Count) { $r -join ' | ' } else { 'aucun' })"
+} catch { Chk '7b2' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
+
 '--- 7 : relecture de chaque sorte, passes 1 et 2'
 try {
     $script:TcState = @{ '4.0' = 'nc'; '6.0' = 'faible'; '7.0' = 'erreur' }
@@ -215,7 +235,8 @@ try {
     $w1 = @($c1 | Where-Object { $_.StartsWith('write ') }); $e1 = @($c1 | Where-Object { $_.StartsWith('erase ') })
     $okD = ($w1.Count -eq 2 -and $w1[0].Contains(" --precomp $hp0 --tracks=c=2-5:h=0 `"<img>\petite.ipf`"") -and $w1[0].Contains($nr) -and -not $w1[0].Contains('--no-verify'))
     $okF = ($w1.Count -eq 2 -and $w1[1].Contains(' --tracks=c=6-7:h=0 "<tmp>\motif-ecrit.scp"') -and -not $w1[1].Contains('--precomp') -and $w1[1].Contains($nr))
-    Chk '7b0' ($okD -and $okF -and $e1.Count -eq 1 -and $e1[0].EndsWith('--hfreq --tracks=c=2-7:h=0') -and $c1[0] -ceq $e1[0]) "passe 1 : un effacement de toutes, puis l image avec --precomp pour les pistes differentes ou non comparables, le flux pour la faible et celle aux erreurs : $($c1 -join ' | ')"
+    $eq1 = (@($e1 | Select-Object -Unique).Count -eq 2 -and @($e1[0..7] | Where-Object { $_.EndsWith(' --tracks=c=2-7:h=0') -and -not $_.Contains('--hfreq') }).Count -eq 8 -and @($e1[8..15] | Where-Object { $_.EndsWith(' --hfreq --tracks=c=2-7:h=0') }).Count -eq 8)
+    Chk '7b0' ($okD -and $okF -and $e1.Count -eq 16 -and $eq1 -and (@($c1[0..15]) -join '|') -ceq ($e1 -join '|')) "passe 1 : effacement renforce de toutes (8 simples puis 8 haute frequence, 12.15 rc3), puis l image avec --precomp pour les pistes differentes ou non comparables, le flux pour la faible et celle aux erreurs : $($c1 -join ' | ')"
     Chk '7b1' ((Get-TcKeys $rp.Pat.Ok) -ceq '1.0,1.1,8.0,9.0' -and @($script:FkLog | Where-Object { "$_" -ceq "Table par motif : 4 piste(s) au contenu différent ou non comparable, réécrites directement depuis l'image avec la vérification de gw : 2.0, 3.0, 4.0, 5.0" }).Count -eq 1) "pistes verifiees apres le lancement : $(Get-TcKeys $rp.Pat.Ok) (celles de la passe retirees) ; ligne au journal"
     # Passe 1 : gw reussit partout, sauf la piste 2.0 que gw dit n avoir pas ecrite ; 6.0 reste faible, 7.0 devient non comparable
     $script:TcFlux = New-TcGood; $script:TcState = @{ '6.0' = 'faible'; '7.0' = 'nc' }
@@ -279,7 +300,7 @@ $script:TmZones = $false
 
 '--- 7d : exceptions'
 $fSc = ${function:Start-ContentRef}; $fGr = ${function:Get-ContentRef}; $fSv = ${function:Set-ContentVerdicts}; $r = @(); $script:TcState = @{}
-$m14G = { param($lc) $lc -and $lc.Text.Contains("26 piste(s) écrites par le flux préparé non vérifiées : $grL. Réécrivez l'image.") }
+$m14G = { param($lc) $lc -and $lc.Text.Contains(" ; 26 piste(s) écrites par le flux préparé non vérifiées : $grL") -and [regex]::Matches($lc.Text, "(?i)réécrivez l'image").Count -eq 1 }
 foreach ($w in 'Start-ContentRef', 'Add-ContentCheck', 'Set-ContentVerdicts') {
     foreach ($bad in $false, $true) {
         $id = "$w, reference $(if ($bad) { 'absente' } else { 'bonne' })"
@@ -339,7 +360,7 @@ try {
     if (-not $lc -or [int]$lc.Level -ne 3 -or -not $lc.Text.Contains("2 piste(s) écrites par le flux préparé non vérifiées : 4.0, 6.0. Réécrivez l'image.")) { $r += "erreur de gw apres l effacement de la passe 1 : « $($lc.Text) »" }
     # Erreur de gw apres la relecture de la passe : 6.0, relue saine mais comparee a rien ; 4.0, reecrite depuis l image, ne compte plus
     Start-TcWrite $scP (New-TcGood) $rfP; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis; $script:TcState = @{}; [void](Invoke-TcPass); Stop-WriteCheck -GwError; $lc = $script:LastCheck; $script:TcState = @{ '6.0' = 'faible'; '4.0' = 'nc' }
-    if (-not $lc -or [int]$lc.Level -ne 3 -or -not $lc.Text.Contains("1 piste(s) écrites par le flux préparé non vérifiées : 6.0. Réécrivez l'image.") -or [string]$lc.Map['6.0'] -cne 'bad' -or [string]$lc.Map['4.0'] -cne 'rew') { $r += "erreur de gw apres la relecture de la passe 1 : carte $($lc.Map['6.0'])/$($lc.Map['4.0']), « $($lc.Text) »" }
+    if (-not $lc -or [int]$lc.Level -ne 3 -or -not $lc.Text.Contains("1 piste(s) écrites par le flux préparé non vérifiées : 6.0. Réécrivez l'image.") -or [string]$lc.Map['6.0'] -cne 'nocmp' -or [string]$lc.Map['4.0'] -cne 'rew') { $r += "erreur de gw apres la relecture de la passe 1 : carte $($lc.Map['6.0'])/$($lc.Map['4.0']), « $($lc.Text) »" }
     Start-TcWrite $scP (New-TcGood) $rfP; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis; [void](Invoke-TcPass 1); $script:FkLog.Clear(); Stop-WriteCheck; if ((Get-TcM14 '4.0, 6.0' 2) -ne 1) { $r += 'arret pendant la passe 1' }
     Start-TcWrite $scP (New-TcGood) $rfP; $script:FkLog.Clear(); Stop-WriteCheck -Erasing; if ((Get-TcM14 $all10 10) -ne 0) { $r += 'arret pendant l effacement initial : ligne en trop' }
     Chk '7e2' ($r.Count -eq 0 -and @(Get-TmPatternFiles).Count -eq 0) "arret pendant la relecture : toutes les pistes du flux nommees ; erreur de gw ou arret pendant la passe 1 : celles de la passe ; effacement initial : rien ; ecarts : $(if ($r.Count) { $r -join ' | ' } else { 'aucun' })"
@@ -355,7 +376,7 @@ try {
         Start-TcWrite $scP (New-TcGood) $rfP; $rp = $script:Rep; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis; $lc = Invoke-TcToEnd '2.0'
         $sh = '1 piste(s) du flux préparé non vérifiée(s) : 2.0'; $okT = $lc.Text.StartsWith('CONTRÔLE APRÈS ÉCRITURE : 10/11 pistes saines, après réécriture de 1 piste(s) en ') -and -not $lc.Text.Contains('faible') -and $lc.Short -ceq $sh
         if ($wk) { $okT = $lc.Text.StartsWith('CONTRÔLE APRÈS ÉCRITURE : 1 piste(s) encore faible(s) après ') -and $lc.Text.Contains(' passe(s) de réécriture : 6.0  ->  ') -and $lc.Short -ceq "1 piste(s) faible(s) : 6.0 ; $sh" }
-        if ([int]$rp.Round -ne [int]$rp.Max -or [int]$lc.Level -ne 3 -or [string]$lc.Map['2.0'] -cne 'bad' -or -not $okT -or -not $lc.Text.Contains("1 piste(s) écrites par le flux préparé non vérifiées : 2.0. Réécrivez l'image.")) { $r += "passes epuisees : passe $($rp.Round)/$($rp.Max), niveau $($lc.Level), carte $($lc.Map['2.0']), « $($lc.Text) », « $($lc.Short) »" }
+        if ([int]$rp.Round -ne [int]$rp.Max -or [int]$lc.Level -ne 3 -or [string]$lc.Map['2.0'] -cne 'nocmp' -or -not $okT -or -not $lc.Text.Contains("1 piste(s) écrites par le flux préparé non vérifiées : 2.0. Réécrivez l'image.")) { $r += "passes epuisees : passe $($rp.Round)/$($rp.Max), niveau $($lc.Level), carte $($lc.Map['2.0']), « $($lc.Text) », « $($lc.Short) »" }
     }
     # Erreur de gw pendant la commande directe, une fois la piste effacee
     $script:TcState = @{ '2.0' = 'nc' }; Start-TcWrite $scP (New-TcGood) $rfP; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis; [void](Invoke-TcPass 2); $script:WriteTracks = @{}; Stop-WriteCheck -GwError; $lc = $script:LastCheck
@@ -422,7 +443,7 @@ try {
     [void](Invoke-TcPass); Invoke-WriteCheckAnalysis; $map = Get-CheckTrackMap $rp; $vt = Get-WrVerifyDoneText $rp; $script:TcState = @{}; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis; $lc = $script:LastCheck
     Chk '7f0b' (@($mm.Pat.No).Count -eq 148 -and @($mm.Pat.No) -contains '10.0' -and @($mm.Pat.No) -contains '2.1' -and @($smK | Where-Object { @($mm.Pat.No) -contains $_ }).Count -eq 0) "pistes de 1 a 79 que gw n a pas ecrites, reecritures du controle comprises : $(@($mm.Pat.No).Count) gardees avec la memoire"
     Chk '7f0' ($d0 -ceq '0.0' -and (@($mm.Pat.Dir) -join ',') -ceq '0.0,4.0' -and $mm.Pat.Dir -is [string[]]) "memoire de l ecriture : pistes directes « $d0 », puis « $(@($mm.Pat.Dir) -join ',') »"
-    Chk '7f1' ([string]$map['4.0'] -ceq 'bad' -and [string]$map['1.0'] -ceq 'ok' -and $vt.Contains('1 piste(s) non vérifiée(s) : 4.0')) "carte : $($map['4.0']) ; suivi : « $vt »"
+    Chk '7f1' ([string]$map['4.0'] -ceq 'nocmp' -and [string]$map['1.0'] -ceq 'ok' -and $vt.Contains('1 piste(s) non vérifiée(s) : 4.0')) "carte : $($map['4.0']) ; suivi : « $vt »"
     $script:LibOpLast = @{ Written = $true; Stopped = $false; Refused = $false }; $run = @{ Sel = @{ Title = 'Essai'; DiskNo = 0; DiskTot = 0 }; Start = (Get-Date); Drive = 'A'; Target = '0'; Last = $null }
     $e = Get-WrResult $run; $script:Lang = 'en'; $ee = Get-WrResult $run; $script:Lang = 'fr'
     $lc.Pat = 0; $e0 = Get-WrResult $run
@@ -438,6 +459,68 @@ try {
     $script:Lang = 'fr'
     Chk '7f4' ($f.Count -eq 0) "textes en anglais ; ecarts : $(if ($f.Count) { $f -join ' | ' } else { 'aucun' })"
 } catch { $script:Lang = 'fr'; Chk '7f0' $false (Err $_) }
+
+'--- 7h : pistes non verifiees, garde-fou, compte des pistes comparees, carte'
+try {
+    # Garde-fou : toutes non comparables, puis toutes differentes : le conseil une seule fois, ligne exacte au journal
+    $r = @(); $hd = 'CONTRÔLE APRÈS ÉCRITURE : 26/26 pistes faibles'; $he = 'POST-WRITE CHECK: 26/26 '
+    $wGf = @{ fr = @("$hd ou au contenu non vérifié, réécriture automatique non lancée (plus de la moitié des pistes) ; contenu différent de l'image, ou non comparable à elle, sur 26 piste(s) sur 26  ->  réécrivez l'image : elle sera écrite sans la table par motif, avec la vérification de gw ; 26 piste(s) écrites par le flux préparé non vérifiées : $grL",
+                    " ; contenu différent de l'image sur 26 piste(s) sur 26 : la comparaison de l'application ne convient sans doute pas à cette image  ->  réécrivez l'image : la vérification de gw sera gardée et la comparaison ne décidera plus pour elle ; 26 piste(s) écrites par le flux préparé non vérifiées : $grL"); en = @("; 26 track(s) written from the prepared flux not verified: $grL", "; 26 track(s) written from the prepared flux not verified: $grL") }
+    $flD = @{}; foreach ($k in $grK) { $flD[$k] = $fM }
+    foreach ($lg in 'fr', 'en') { foreach ($i in 0, 1) {
+        $script:ContentOff = $null; $script:TcState = @{}; if ($i -eq 0) { foreach ($k in $grK) { $script:TcState[$k] = 'nc' } }
+        $script:Lang = $lg; Start-TcWrite $scG $(if ($i) { $flD } else { $flG }) $rfG; $rp = $script:Rep; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis; $script:Lang = 'fr'
+        $l = @($script:FkLog | Where-Object { "$_".Contains($hd) -or "$_".Contains($he) }); $w = $wGf[$lg][$i]
+        $nR = 0; if ($l.Count) { $nR = [regex]::Matches($l[0], "(?i)réécrivez l'image|write the image again|rewrite the image").Count }
+        if ($l.Count -ne 1 -or -not $rp.Safety -or -not $l[0].Contains($w) -or $l[0].Contains("$w.") -or $nR -ne 1 -or (Get-LogColor $l[0]) -ne $script:LogColors.err) { $r += "$lg $i : $($l.Count) ligne(s), $nR conseil(s), « $($l -join ' / ') »" }
+    } }
+    Chk '7h1' ($r.Count -eq 0) "garde-fou, pistes non comparables puis differentes, francais et anglais : une ligne, un seul « reecrivez l image », pistes nommees, en rouge ; ecarts : $(if ($r.Count) { $r -join ' | ' } else { 'aucun' })"
+} catch { $script:Lang = 'fr'; Chk '7h1' $false (Err $_) }
+try {
+    # 16 pistes sur 26 relues identiques mais dont gw n a pas dit « Write all » : non verifiees, comparaison menee au bout ; puis
+    # une piste differente en plus ; puis les 26 verifiees (ligne d avant) ; puis aucune verifiee (pas de ligne)
+    $r = @(); $sp = @{}; foreach ($k in $grK[0..15]) { $sp[$k] = 'Terminate at index' }; $spA = @{}; foreach ($k in $grK) { $spA[$k] = 'Terminate at index' }
+    $flE = $flG.Clone(); $flE['13.1'] = $fM; $v = "Vérification du contenu : "; $sn = " piste(s) comparée(s) au flux que gw tire de l'image, "
+    foreach ($c in @(@('16 non verifiees', $flG, $sp, "$($v)10$($sn)aucune différence ; 16 piste(s) du flux préparé non vérifiée(s).", 'Content verification: 10 track(s) compared', '; 16 prepared flux track(s) not verified.'),
+                     @('16 non verifiees, une differente', $flE, $sp, "$($v)10$($sn)1 différente(s) : 13.1 ; 16 piste(s) du flux préparé non vérifiée(s).", 'Content verification: 10 track(s) compared', '; 16 prepared flux track(s) not verified.'),
+                     @('toutes verifiees', $flG, @{}, "$($v)26$($sn)aucune différence.", 'Content verification: 26 track(s) compared', 'no difference.'), @('aucune verifiee', $flG, $spA, '', '', ''))) {
+        $script:ContentOff = $null; $script:TcState = @{}; Start-TcWrite $scG $c[1] $rfG 'valable' $c[2]; $rp = $script:Rep; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis
+        $l = @(Get-TmLog 'Vérification du contenu' | Where-Object { -not "$_".Contains('le contenu de 1 piste(s) diffère') }); $script:Lang = 'en'; $e = Get-ContentCheckText $rp; $script:Lang = 'fr'
+        if (($l -join '|') -cne $c[3] -or -not $e.StartsWith($c[4]) -or -not $e.EndsWith($c[5])) { $r += "$($c[0]) : « $($l -join '|') » « $e »" }
+        if ($c[0] -cne 'toutes verifiees' -and [int]$script:LastCheck.Level -ne 3) { $r += "$($c[0]) : niveau $($script:LastCheck.Level)" }
+    }
+    Chk '7h2' ($r.Count -eq 0) "ligne de la verification du contenu : pistes non verifiees hors du compte des comparees et dites a part ; toutes verifiees : ligne d avant ; ecarts : $(if ($r.Count) { $r -join ' | ' } else { 'aucun' })"
+} catch { $script:Lang = 'fr'; Chk '7h2' $false (Err $_) }
+$script:ContentOff = $null; $script:TcState = @{}
+try {
+    # Carte : illisible, differente et faible comme avant ; non verifiee, meme relue saine ; sans table, rien ne change
+    $st = @{ '0.0' = @{ Level = 0 }; '1.0' = @{ Level = 2; Content = 'nocmp' }; '2.0' = @{ Bad = $true; Level = 2; Content = 'nocmp' }; '3.0' = @{ Level = 2; Content = 'diff' }; '4.0' = @{ Level = 1 }; '5.0' = @{ Level = 0 }; '6.0' = @{ Level = 2 }; '7.0' = @{ Level = 0 } }
+    $rm = @{ State = $st; Weak = @('4.0'); Rewrites = @{ '7.0' = 1 }; Pat = @{ Flux = @{}; Ok = @{ '7.0' = $true } } }; foreach ($k in '1.0', '2.0', '3.0', '4.0', '5.0', '6.0', '7.0') { $rm.Pat.Flux[$k] = $true }
+    $f = { param($m) (@($m.Keys | Sort-Object) | ForEach-Object { "$_=$($m[$_])" }) -join ' ' }
+    $m1 = Get-CheckTrackMap $rm; $t1 = & $f $m1; $rm.Remove('Pat'); $st['1.0'].Content = ''; $t2 = & $f (Get-CheckTrackMap $rm)
+    # Dessin : couleur de la case, et legende presente seulement avec une telle piste (pixels de la couleur sous la carte)
+    $vi = [System.Drawing.Color]::FromArgb(112, 88, 168).ToArgb(); $px = @()
+    foreach ($m in $m1, (Get-CheckTrackMap $rm)) {
+        $bm = New-Object System.Drawing.Bitmap(900, 125); $gr = [System.Drawing.Graphics]::FromImage($bm); $gr.Clear([System.Drawing.Color]::White); Invoke-WrMapPaint $gr $m 900; $gr.Dispose()
+        $nl = 0; for ($x = 60; $x -lt 900; $x++) { if ($bm.GetPixel($x, 108).ToArgb() -eq $vi) { $nl++ } }
+        $x0 = 66.0; $cw = (900 - 16 - $x0) / 80; $px += "$([int]($bm.GetPixel([int]($x0 + 1.4 * $cw), 40).ToArgb() -eq $vi))/$([int]($nl -gt 0))"; $bm.Dispose()
+    }
+    Chk '7h3' ($t1 -ceq '0.0=ok 1.0=nocmp 2.0=bad 3.0=bad 4.0=weak 5.0=nocmp 6.0=weak 7.0=rew' -and $t2 -ceq '0.0=ok 1.0=weak 2.0=bad 3.0=bad 4.0=weak 5.0=ok 6.0=weak 7.0=rew' -and ($px -join ' ') -ceq '1/1 0/0' -and $script:I18n['contenu non vérifié'] -ceq 'content not verified') "carte avec table : $t1 ; sans : $t2 ; case et legende violettes : $($px -join ' ')"
+} catch { Chk '7h3' $false (Err $_) }
+
+try {
+    # Une piste au contenu different (sa derniere ecriture vient du flux : non verifiee elle aussi) et cinq non comparables : chaque
+    # conseil (apres « -> ») dit l autre disquette, jamais de reecrire l image, au journal comme a l ecran de fin. Sans elle : 7g1
+    $r = @(); $fl = $flG.Clone(); $fl['13.1'] = $fM; $k5 = @($grK[0..4]); $l5 = Format-TrackList $(Sort-TrackKeys @($k5 + @('13.1')))
+    $w5 = @{ fr = @("écrivez l'image sur une autre disquette ; 6 piste(s) écrites par le flux préparé non vérifiées : $l5", 'autre disquette', "(?i)réécrivez l'image", 'RÉESSAYER, AUTRE DISQUETTE')
+             en = @("write the image to another disk; 6 track(s) written from the prepared flux not verified: $l5", 'another disk', '(?i)write the image again|rewrite the image', 'TRY AGAIN, ANOTHER DISK') }
+    foreach ($lg in 'fr', 'en') {
+        $script:Lang = $lg; $x = Invoke-TcOpen $k5 @() $fl; $script:Lang = 'fr'; $t = [string]$x.L.Text; $w = $w5[$lg]
+        if (-not $t.Contains($w[0]) -or $t.Contains("$($w[0]).") -or @($t -split '  ->  ' | Select-Object -Skip 1 | Where-Object { -not $_.Contains($w[1]) }).Count -gt 0 -or $t -match $w[2] -or [int]$x.L.Level -ne 3 -or $x.L.PatOnly) { $r += "$lg : « $t »" }
+        if ([string]$x.E.Primary.Text -cne $w[3] -or "$($x.E.Text) $($x.E.Advice)" -match $w[2]) { $r += "$lg, ecran de fin : « $($x.E.Primary.Text) » « $($x.E.Text) » « $($x.E.Advice) »" }
+    }
+    Chk '7h4' ($r.Count -eq 0) "une piste differente et des pistes du flux non verifiees : un seul conseil, l autre disquette, francais et anglais ; ecarts : $(if ($r.Count) { $r -join ' | ' } else { 'aucun' })"
+} catch { $script:Lang = 'fr'; Chk '7h4' $false (Err $_) }
 
 '--- 11 : constat a la relecture'
 try {

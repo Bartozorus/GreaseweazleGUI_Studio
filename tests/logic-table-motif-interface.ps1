@@ -4,7 +4,9 @@ $Wt = Get-TestRoot $Wt
 # 12.15 rc3, etape 12, lot 4 : table par motif, ce que l interface dit avant l ecriture, et la ligne « Table apprise ».
 #  T1  reglage absent : « Ce qui va se passer » (segments de Get-WritePlan, lignes de la page « Ecrire »), verification et
 #      durees des cartes, mot pour mot ceux du commit 4db9e1e ($tiRef, releves sur son code : -Wt <copie de ce commit>).
-#      Ces textes ne se modifient pas pour faire passer un lot.
+#      Ces textes ne se modifient pas pour faire passer un lot. 12.15 rc3, etape 12g (decision justifiee ici) : a partir de 8
+#      passes, la moitie des effacements est simple (Get-ErasePassSplit, 150) et le segment « erase » dit ce partage : il change
+#      dans dix textes ; P04, qui a une piste difficile, a en plus le segment « harderase » (Get-HardErasePlan, 150). Rien d autre.
 #  T2  les 25 cas de la grille de logic-table-motif-ecriture : reglage decoche, coche sans table et coche avec une table qui
 #      ne vaut plus : textes, verification et durees identiques a ceux du reglage absent.
 #  T3  table valable : annoncee exactement quand la vraie Start-ImageWrite irait jusqu a la conversion de l image
@@ -16,7 +18,8 @@ $Wt = Get-TestRoot $Wt
 #  T7  etat de la ligne « Table apprise » : deux familles, table qui ne vaut plus, une tete seule, aucune, anglais.
 #  T8  « Oublier… » : refus pendant une operation, confirmation refusee, confirmee (les deux familles, journal, configuration).
 #  T9  onglet Ecriture, image deja choisie : phrase et case « Sans verification » refaites par le seul changement du reglage
-#      (Set-Setting) et par l oubli de la table (Invoke-PatternForget), sans autre evenement.
+#      (Set-Setting) et par l oubli de la table (Invoke-PatternForget), sans autre evenement ; de meme pour le nombre
+#      d effacements (T9b), la longueur des pistes (T9c) et l effacement renforce des pistes difficiles (T9d).
 #  T10 page « Ecrire » : table annoncee puis ecartee au lancement (conversion en echec, vraies Start-WrWrite et
 #      Start-ImageWrite) : le suivi reprend les lignes de l ecriture sans table ; table employee : lignes gardees.
 # Harnais : instructions reelles de logic-table-motif-ecriture, de son titre « Harnais » a ses modes. Aucun gw, aucune
@@ -45,7 +48,7 @@ $tiGen = Join-Path $here 'gen-ti-harnais.ps1'
 $tiRef = [ordered]@{}
 $tiRef['P01'] = @'
 src Lecteur qui écrit : A
-erase effacement haute fréquence des pistes, 8 passes
+erase 8 effacements des pistes : 4 simples puis 4 haute fréquence
 heads écriture tête 0 puis tête 1
 check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
 verify (check) contenu vérifié par l'application
@@ -59,7 +62,7 @@ durees 16 4
 '@
 $tiRef['P02'] = @'
 src Lecteur qui écrit : A
-erase effacement haute fréquence des pistes, 8 passes
+erase 8 effacements des pistes : 4 simples puis 4 haute fréquence
 measure mesure de la disquette : sur l'image à écrire (environ 12 min)
 heads écriture tête 0 puis tête 1
 check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
@@ -74,7 +77,8 @@ durees 24 4
 '@
 $tiRef['P04'] = @'
 src Lecteur qui écrit : A
-erase effacement haute fréquence des pistes, 8 passes
+erase 8 effacements des pistes : 4 simples puis 4 haute fréquence
+harderase effacement renforcé des pistes difficiles (0.1) : 8 simples puis 8 haute fréquence en tout
 measure mesure de la disquette : sur l'image à écrire (environ 12 min)
 heads écriture tête 0 puis tête 1
 check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
@@ -89,7 +93,7 @@ durees 26 4
 '@
 $tiRef['P07'] = @'
 src Lecteur qui écrit : A
-erase effacement haute fréquence des pistes, 8 passes
+erase 8 effacements des pistes : 4 simples puis 4 haute fréquence
 measure mesure de la disquette : sur l'image à écrire (environ 12 min)
 heads écriture tête 0 puis tête 1
 check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
@@ -104,7 +108,7 @@ durees 24 4
 '@
 $tiRef['P09'] = @'
 src Lecteur qui écrit : A
-erase effacement haute fréquence des pistes, 8 passes
+erase 8 effacements des pistes : 4 simples puis 4 haute fréquence
 measure mesure de la disquette : sur l'image à écrire (environ 12 min)
 heads écriture tête 0 puis tête 1
 check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
@@ -120,7 +124,7 @@ durees 24 4
 '@
 $tiRef['P12'] = @'
 src Lecteur qui écrit : A
-erase effacement haute fréquence des pistes, 8 passes
+erase 8 effacements des pistes : 4 simples puis 4 haute fréquence
 heads écriture tête 0 puis tête 1
 check - contrôle complet non demandé
 verify (heads) vérification gw, 10 essai(s) au plus
@@ -132,7 +136,7 @@ durees 16 4
 '@
 $tiRef['P13'] = @'
 src Lecteur qui écrit : A
-erase effacement haute fréquence des pistes, 8 passes
+erase 8 effacements des pistes : 4 simples puis 4 haute fréquence
 heads écriture de la tête 1 seule
 check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
 verify (check) contenu vérifié par l'application
@@ -161,7 +165,7 @@ durees 16 4
 '@
 $tiRef['P17'] = @'
 src Lecteur qui écrit : A
-erase effacement haute fréquence des pistes, 8 passes
+erase 8 effacements des pistes : 4 simples puis 4 haute fréquence
 measure mesure de la disquette : sur l'image à écrire (environ 12 min)
 heads écriture tête 0 puis tête 1
 check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
@@ -173,7 +177,7 @@ durees 24 4
 '@
 $tiRef['P19'] = @'
 src Lecteur qui écrit : A
-erase effacement haute fréquence des pistes, 8 passes
+erase 8 effacements des pistes : 4 simples puis 4 haute fréquence
 measure mesure de la disquette : sur l'image à écrire (environ 12 min)
 heads écriture tête 0 puis tête 1
 check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
@@ -188,7 +192,7 @@ durees 24 4
 '@
 $tiRef['P21'] = @'
 src Lecteur qui écrit : A
-erase effacement haute fréquence des pistes, 8 passes
+erase 8 effacements des pistes : 4 simples puis 4 haute fréquence
 heads écriture tête 0 puis tête 1
 check contrôle de toutes les pistes, 3 passe(s) de réécriture au plus
 verify - (heads) sans vérification gw (image flux écrite telle quelle)
@@ -306,6 +310,10 @@ Chk 'T4' ($b4.Count -eq 0) "$(@($t4.Keys) -join ', ') ; ecarts : $(if ($b4.Count
 
 '--- T5 : durees'
 $du = @{}; foreach ($id in 'P01', 'P02', 'P04') { foreach ($q in @(@('a', $abs), @('v', $val))) { $du["$id$($q[0])"] = @([regex]::Match(($q[1][$id] -join "`n"), '(?m)^durees (\d+) (\d+)$').Groups | Select-Object -Skip 1 | ForEach-Object { [int]$_.Value }) } }
+# 12.15 rc3 : P04 a une piste difficile, dont les effacements ajoutes comptent dans la duree : comparee ici sans eux
+$hp5 = $script:HardErasePasses; $script:HardErasePasses = 0; $c5 = @($tmCases | Where-Object { $_.Id -ceq 'P04' })[0]
+foreach ($q in @(@('a', ''), @('v', 'valable'))) { $du["P04$($q[0])"] = @([regex]::Match(((Get-TiText $c5 $q[1]) -join "`n"), '(?m)^durees (\d+) (\d+)$').Groups | Select-Object -Skip 1 | ForEach-Object { [int]$_.Value }) }
+$script:HardErasePasses = $hp5
 Chk 'T5' ($du['P01v'][0] -eq $du['P01a'][0] + 1 -and $du['P02v'][0] -eq $du['P02a'][0] + 1 -and $du['P04v'][0] -eq $du['P02v'][0] -and $du['P04a'][0] -gt $du['P02a'][0] -and $du['P01v'][1] -eq $du['P01a'][1]) "« Soignee » : $($du['P01a'][0]) min, avec la table $($du['P01v'][0]) ; image que gw verifie : $($du['P04a'][0]), avec la table $($du['P04v'][0]) comme une image du meme nombre de pistes ; « Rapide » inchangee ($($du['P01v'][1]))"
 
 '--- T6 : memoire de la ligne'
@@ -356,6 +364,10 @@ Set-Setting 'eraseHfreqPasses' $n0
 Chk 'T9b' ($ph[8] -cne $ph[1] -and $ph[8] -cne 'perimee' -and $ph[1] -cne 'perimee' -and $ph[8]) "nombre d effacements change dans les parametres : phrase refaite aussitot : « $($ph[8]) » ; « $($ph[1]) »"
 $t0 = [bool](Get-Setting 'trackLenFix'); $w9 = [string]$lblWPlan.Text; $z9 = @(); foreach ($v in (-not $t0), $t0) { $lblWPlan.Text = 'ancienne phrase'; Set-Setting 'trackLenFix' $v; $z9 += [string]$lblWPlan.Text }
 Chk 'T9c' ($w9 -and $z9[0] -and $z9[0] -cne 'ancienne phrase' -and $z9[1] -ceq $w9) "precompensation selon la longueur de la piste changee dans les parametres : phrase refaite, et la meme une fois le reglage remis"
+
+# T9d : effacement renforce des pistes difficiles, sur une image qui en a une (P04) : segment du plan de l onglet
+$h0 = [bool](Get-Setting 'hardErase'); Set-TiCase $c5 ''; $z9 = @(foreach ($v in $true, $false, $true) { Set-Setting 'hardErase' $v; @(@($script:WPlanCur.Segs) | Where-Object { [string]$_.K -ceq 'harderase' }).Count }); Set-Setting 'hardErase' $h0
+Chk 'T9d' ($h0 -and ($z9 -join ' ') -ceq '1 0 1') "effacement renforce coche, decoche, recoche dans les parametres : segment du plan present, retire, revenu aussitot ($($z9 -join ' '))"
 
 '--- T10 : suivi de la page « Ecrire »'
 function Update-WrPage { }

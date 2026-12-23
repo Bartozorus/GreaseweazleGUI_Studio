@@ -194,6 +194,15 @@ function Get-WrModeMinutes([string]$mode) {
     $sec = 0.0
     # 12.15 : effacement en N passes en ecriture lente (Get-WriteErasePasses, 150) ; rapide : un seul
     if (-not $hd) { $sec += [int](Get-WriteErasePasses ($mode -eq 'slow')) * (& $u @('erase') $n) }
+    # 12.15 rc3 : passes ajoutees aux pistes difficiles (Get-HardErasePlan, 150), une commande par groupe de pistes. Celles des
+    # reecritures (regle B, 170) ne sont pas comptees : la passe prevue plus bas porte sur WrRewriteShare des pistes, au-dela
+    # de HardRewriteMaxTracks pour une image de 160 pistes, ou l effacement est celui d avant
+    if (-not $hd -and $mode -eq 'slow') {
+        try {
+            $he = Get-HardErasePlan $img $fmt $true (Get-EraseMode $hd) ([int](Get-WriteErasePasses $true)) (Get-WriteEraseKeys $img $fmt '' ([int[]]@(0, 1))) (Get-TargetWriteInfo $img $fmt $true)
+            if (@($he.Keys).Count -gt 0) { foreach ($ts in (Get-EraseTSpecs $he.Keys)) { $sec += ([int]$he.Pre + [int]$he.Post) * (& $u @('erase', "--tracks=$ts") -1) } }
+        } catch { }
+    }
     if ($mode -eq 'fast') { $sec += & $u (@('write') + $pre) $n }
     else {
         $by = $false
@@ -246,10 +255,14 @@ function Get-WrPlanLines($p, [string]$mode) {
     if ($cn) { $out.Add(@{ T = (& $cap $cn); Ink = 'warn'; K = 'calib'; Skip = $false; Tie = '' }) }
     # 12.15 rc3 : table par motif (segment 'pattern', Get-WritePlan) : dite a la suite de la ligne du lecteur cible : une
     # ligne de plus ferait retirer « Tout ce que contient la disquette sera remplace » (Select-WrLines, huit au plus)
+    # 12.15 rc3 : de meme, effacement renforce des pistes difficiles (segment 'harderase') a la suite de la ligne de l effacement
+    $hds = @(@($p.Segs) | Where-Object { $_ -and [string]$_.K -ceq 'harderase' })
     $pts = @(@($p.Segs) | Where-Object { $_ -and [string]$_.K -ceq 'pattern' })
     $ptj = ($pts.Count -gt 0 -and @(@($p.Segs) | Where-Object { $_ -and [string]$_.K -ceq 'target' }).Count -gt 0)
     foreach ($s in @($p.Segs)) {
         if (-not ($s -and [string]$s.T)) { continue }
+        if ([string]$s.K -ceq 'harderase') { continue }
+        if ($hds.Count -gt 0 -and [string]$s.K -ceq 'erase') { $s = @{ T = ([string]$s.T + (T ' ; ') + [string]$hds[0].T); Crit = $s.Crit; K = 'erase'; Skip = $s.Skip; Tie = $s.Tie } }
         if ($ptj -and [string]$s.K -ceq 'pattern') { continue }
         if ($ptj -and [string]$s.K -ceq 'target') { $s = @{ T = ([string]$s.T + (T ' ; ') + [string]$pts[0].T); Crit = $s.Crit; K = 'target'; Skip = $s.Skip; Tie = $s.Tie } }
         $ink = $(if ($s.Crit) { 'warn' } else { 'text' })
@@ -469,6 +482,7 @@ function Update-WrSteps($r) {
 function Get-WrEraseRunText($ep) {
     # 12.15 : texte de l etape de l effacement en cours (Update-WrSteps) : passe k sur N d un effacement en N passes
     # (ErasePass, Start-ImageWrite, 140 ; Done : commandes d effacement lancees), sinon le texte de la 12.14
+    if ($ep -and $ep.Hard -and $ep.Hard.In) { return (T 'Effacement renforcé des pistes difficiles…') }   # 12.15 rc3 : hors du compte des passes
     if ($ep -and [int]$ep.N -gt 1 -and [int]$ep.Per -gt 0 -and [int]$ep.Done -gt 0) {
         $k = [int][math]::Min([int]$ep.N, [math]::Ceiling([int]$ep.Done / [double]$ep.Per))
         return ((T 'Effacement des pistes, passe {0} sur {1}…') -f "$k", "$($ep.N)")
@@ -932,11 +946,12 @@ function Invoke-WrMapPaint($g, $map, [int]$w) {
     # Carte des pistes : deux rangees (tete 0, tete 1), une case par cylindre (80 au moins ; au-dela, les cases se
     # resserrent), a la couleur de l etat de la piste (Get-CheckTrackMap, 170) ; piste absente du controle : case claire ;
     # graduations et legende. $g : Graphics du panneau, $w : sa largeur. rc10 : piste illisible (contenu different de
-    # l image, ou piste sans flux), rouge fonce
+    # l image, ou piste sans flux), rouge fonce. 12.15 rc3 (etape 12g) : piste du flux prepare au contenu non verifie, violet ;
+    # sa legende seulement quand la carte en a une
     $nc = 80
     if ($map) { foreach ($k in @($map.Keys)) { $c = [int](([string]$k -split '\.')[0]); if ($c + 1 -gt $nc) { $nc = $c + 1 } } }
     $x0 = 66.0; $x1 = [double]$w - 16; $cw = ($x1 - $x0) / $nc
-    $col = @{ ok = $script:Theme.Ok; rew = [System.Drawing.Color]::FromArgb(140, 200, 160); watch = $script:Theme.Warn; weak = $script:Theme.Danger; bad = [System.Drawing.Color]::FromArgb(120, 16, 16); skip = [System.Drawing.Color]::FromArgb(170, 178, 192); none = [System.Drawing.Color]::FromArgb(232, 236, 242) }
+    $col = @{ ok = $script:Theme.Ok; rew = [System.Drawing.Color]::FromArgb(140, 200, 160); watch = $script:Theme.Warn; weak = $script:Theme.Danger; bad = [System.Drawing.Color]::FromArgb(120, 16, 16); nocmp = [System.Drawing.Color]::FromArgb(112, 88, 168); skip = [System.Drawing.Color]::FromArgb(170, 178, 192); none = [System.Drawing.Color]::FromArgb(232, 236, 242) }
     $f = New-Object System.Drawing.Font('Segoe UI', 8.25)
     $ink = New-Object System.Drawing.SolidBrush($script:Theme.Muted)
     try {
@@ -953,7 +968,9 @@ function Invoke-WrMapPaint($g, $map, [int]$w) {
         }
         foreach ($c in @(0, 20, 40, 60, ($nc - 1))) { $g.DrawString("$c", $f, $ink, [single]($x0 + $c * $cw - 2), [single]80) }
         $lx = 66
-        foreach ($lg in @(@('ok', (T 'saine')), @('rew', (T 'réécrite, puis saine')), @('watch', (T 'à surveiller')), @('weak', (T 'faible')), @('bad', (T 'illisible')), @('skip', (T 'non jugée')))) {
+        $lgs = @(@('ok', (T 'saine')), @('rew', (T 'réécrite, puis saine')), @('watch', (T 'à surveiller')), @('weak', (T 'faible')), @('bad', (T 'illisible')), @('skip', (T 'non jugée')))
+        if ($map -and @($map.Values) -ccontains 'nocmp') { $lgs += , @('nocmp', (T 'contenu non vérifié')) }
+        foreach ($lg in $lgs) {
             $b = New-Object System.Drawing.SolidBrush($col[$lg[0]]); $g.FillRectangle($b, $lx, 102, 12, 12); $b.Dispose()
             $g.DrawString([string]$lg[1], $f, $ink, [single]($lx + 16), [single]100)
             $lx += 22 + [int]$g.MeasureString([string]$lg[1], $f).Width

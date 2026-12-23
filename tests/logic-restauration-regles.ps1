@@ -204,6 +204,7 @@ function Get-Setting([string]$k) { if ($k -eq 'restoreFormat') { return [string]
 # 12.15 rc2 (D8-i) : nombre de passes de l effacement haute frequence, cite par la ligne de resume de l ecriture lente de
 # Set-WritePreset (150 non extrait ; cette ligne n est pas jugee ici)
 function Get-WriteErasePasses([bool]$slow) { return 8 }
+function Get-ErasePassSplit([int]$n) { return @{ Plain = 4; Hf = 4 } }   # 12.15 rc3 : meme ligne, non jugee ici
 function Get-FmtCase([string]$f) { if ($script:S.FmtCase -and $script:S.FmtCase.ContainsKey($f)) { return $script:S.FmtCase[$f] }; return $null }
 function Get-ImageEncoding($p, $f) {
     $fc = Get-FmtCase $f

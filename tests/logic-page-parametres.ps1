@@ -278,7 +278,15 @@ if ($r9.Count -eq 1) {
     Set-Setting 'eraseHfreqPasses' 0; $g5 = ([int](Get-Setting 'eraseHfreqPasses') -eq 1 -and [int]$r9[0].Ctl.Value -eq 1)
     Reset-SetRow $r9[0]; Update-SetMods; $g6 = ([int](Get-Setting 'eraseHfreqPasses') -eq 8 -and [int]$r9[0].Ctl.Value -eq 8 -and -not $r9[0].IsMod)
 }
-Chk 'E9' ($g1 -and $f1.Count -eq 1 -and $f1[0] -ceq $t9 -and $f2 -contains $t9 -and $f3 -contains $t9 -and $g2 -and $g3 -and $g4 -and $g5 -and $g6) "ligne « $t9 » : theme Ecriture, compteur 1 a 16, 8 par defaut ($g1) ; recherche « passes effacement » : $($f1 -join ' / ') ; « SOIGNEE » et « effacement » la trouvent ($($f2 -contains $t9), $($f3 -contains $t9)) ; 1 : « modifie » ($g2) ; saisie 16 ($g3) ; 40 ramene a 16 ($g4), 0 a 1 ($g5) ; retour au defaut 8 ($g6)"
+# 12.15 rc3 : la ligne « Effacement renforce des pistes difficiles » (hardErase), juste apres, cite aussi les passes
+Chk 'E9' ($g1 -and ($f1 -join '|') -ceq "$t9|Effacement renforcé des pistes difficiles" -and $f2 -contains $t9 -and $f3 -contains $t9 -and $g2 -and $g3 -and $g4 -and $g5 -and $g6) "ligne « $t9 » : theme Ecriture, compteur 1 a 16, 8 par defaut ($g1) ; recherche « passes effacement » : $($f1 -join ' / ') ; « SOIGNEE » et « effacement » la trouvent ($($f2 -contains $t9), $($f3 -contains $t9)) ; 1 : « modifie » ($g2) ; saisie 16 ($g3) ; 40 ramene a 16 ($g4), 0 a 1 ($g5) ; retour au defaut 8 ($g6)"
+$r9b = @($rows | Where-Object { $_.Src -is [string] -and $_.Src -ceq 'hardErase' }); $h1 = $false; $h2 = $false; $h3 = $false
+if ($r9b.Count -eq 1) {
+    $h1 = ([bool]$r9b[0].Ctl.Checked -and -not $r9b[0].IsMod -and $r9b[0].Kind -ceq 'chk' -and [string]$r9b[0].Cat -ceq 'write')
+    $r9b[0].Ctl.Checked = $false; Update-SetMods; $h2 = (-not (Get-Setting 'hardErase') -and $r9b[0].IsMod)
+    Reset-SetRow $r9b[0]; Update-SetMods; $h3 = ([bool](Get-Setting 'hardErase') -and [bool]$r9b[0].Ctl.Checked)
+}
+Chk 'E9b' ($h1 -and $h2 -and $h3) "ligne « Effacement renforcé des pistes difficiles » : theme Ecriture, cochee par defaut ($h1) ; decochee, « modifie » ($h2) ; retour au defaut ($h3)"
 
 '--- E10 : fin d ecriture et regularisation d une copie de flux (12.15 rc2, A1 et B4)'
 $tA = "Placer la fin de l'écriture d'une copie de flux dans un espace vide"; $tB = "Régulariser le flux d'une copie de flux"

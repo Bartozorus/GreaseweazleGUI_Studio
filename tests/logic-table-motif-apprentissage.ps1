@@ -20,6 +20,8 @@ $Wt = Get-TestRoot $Wt
 #  C      (lot 4) confirmation avant d enregistrer : textes francais et anglais, une seule question, refus sans effet,
 #         question seulement quand une table peut etre apprise. Ailleurs, la fenetre repond « Apprendre » ($script:FkGo).
 #  W      ecriture plus recente pour le meme lecteur : sans empreinte (refus), autre contenu, plus ancienne, autre lecteur cible, autre image.
+#         W2 : la meme, remplacee ensuite par la memoire d une troisieme ecriture (vraies Set-TargetWritePending,
+#         Complete-TargetWriteMemory, Get-TargetWriteOlder et configuration).
 #  T      tetes corrigees au controle sur toute leur etendue ou presque : une, les deux, 23 et 24 pistes restantes.
 #  E      pistes que gw n a pas ecrites : jamais apprises, jamais comptees comme non saines.
 # Non couvert ici : emploi de la table a l ecriture (lot suivant), vraie Save-Config, materiel.
@@ -369,6 +371,43 @@ foreach ($c in @(@('plus recente sans empreinte', 'ALPHA>BETA', 1, $false, 'refu
     }
 }
 Chk 'W1' ($bw2.Count -eq 0) "ecriture plus recente pour le meme lecteur cible dont la memoire n a pas d empreinte : refus, raison au journal, aucune question ; empreinte d un autre contenu, plus ancienne, autre lecteur cible, autre image, aucune : apprise ; ecarts : $(if ($bw2.Count) { $bw2 -join ' | ' } else { 'aucun' })"
+
+# W2 : suites d ecritures reelles. Une ecriture : @( lecteur qui ecrit, lecteur cible, image, empreinte : '' aucune, 'b' celle de
+# la disquette mesuree, 'x' un autre contenu ). La premiere est celle de la disquette mesuree
+$DOV = '11/12/2026 10:00'
+function Invoke-FkSeq($seq, [bool]$cfg) {
+    Reset-Fk; $m0 = $null; $i = 0
+    foreach ($s in $seq) {
+        $m = New-TargetWriteMemory @{ Src = $s[0]; Tgt = $s[1]; Fam = 'std' } (New-FkWf) $xp $rc $true '' $s[2] @(0, 1) $true 160 $null $null
+        Set-TargetWritePending $m; foreach ($c in 0..79) { foreach ($h in 0, 1) { $m.Written["$c.$h"] = $true } }
+        if ($s[3]) { $m.Fp = [string[]]@(1..8 | ForEach-Object { "$($s[3])$(if ($s[3] -ceq 'x') { $i })$_" }); $m.FpTn = 40; $m.FpCell = 2000.0; if ($s[3] -ceq 'x') { $m.FkOther = $true } }
+        Complete-TargetWriteMemory $true; if ($i -eq 0) { $m0 = $m }; $i++
+    }
+    $script:FkOver = [string]$m0.Pat.Over
+    if ($cfg) {   # configuration enregistree puis relue ; FkOther, propre au test, remis
+        $j = (Export-LastTargetWrites) | ConvertTo-Json -Depth 8; $script:FkJson = $j; [void](Import-LastTargetWrites ($j | ConvertFrom-Json))
+        foreach ($k in @($script:LastTargetWrites.Keys)) { $w = $script:LastTargetWrites[$k]; foreach ($o in @(@($w) + @($w.Older))) { if ($o -and @($o.Fp)[0] -like 'x*') { $o.FkOther = $true } } }
+    }
+    $script:Log.Clear(); $script:FkAsk = @(); $script:Saves = 0
+    return (Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1)
+}
+$bw3 = @(); $A = 'ALPHA'; $B = 'BETA'; $E = 'essai.ipf'; $W1s = @($A, $B, $E, 'b')
+foreach ($c in @(@('meme couple', 'refused', @($W1s, @($A, $B, $E, ''), @($A, $B, 'autre.ipf', 'x'))), @('meme couple, image en majuscules', 'refused', @($W1s, @($A, $B, 'ESSAI.IPF', ''), @($A, $B, 'autre.ipf', 'x'))),
+                 @('autre lecteur qui ecrit', 'refused', @($W1s, @('GAMMA', $B, $E, ''), @('GAMMA', $B, 'autre.ipf', 'x'))), @('deux autres ensuite', 'refused', @($W1s, @($A, $B, $E, ''), @($A, $B, 'autre.ipf', 'x'), @($A, $B, 'encore.ipf', 'x'))),
+                 @('autre image avec empreinte', 'stored', @($W1s, @($A, $B, 'autre.ipf', 'x'))), @('autre image sans empreinte, puis une troisieme', 'stored', @($W1s, @($A, $B, 'autre.ipf', ''), @($A, $B, 'encore.ipf', 'x'))),
+                 @('autre lecteur cible', 'stored', @($W1s, @($A, 'ZETA', $E, ''), @($A, 'ZETA', 'autre.ipf', 'x'))), @('meme image, autre contenu avec empreinte', 'stored', @($W1s, @($A, $B, $E, 'x'))),
+                 @('reecrite sans empreinte, puis de nouveau avec', 'stored', @($W1s, @($A, $B, $E, ''), $W1s)))) {
+    foreach ($cfg in $false, $true) {
+        $r = Invoke-FkSeq $c[2] $cfg; $l = Get-FkLog; $ov = $script:FkOver; $id = "$($c[0])$(if ($cfg) { ', configuration relue' })"
+        if ($r -cne $c[1] -or ($r -ceq 'stored') -ne ($script:PatternTables.Count -eq 1)) { $bw3 += "$id : $r « $l »" }
+        if ($c[1] -ceq 'refused' -and ($ov -notmatch '^\d\d/\d\d/\d{4} \d\d:\d\d$' -or $l -cne ($pre + "une écriture plus récente pour ce lecteur ($ov) n'a pas gardé de quoi reconnaître sa disquette : celle-ci a peut-être été réécrite depuis.") -or @($script:FkAsk).Count -ne 0 -or $script:Saves -ne 0)) { $bw3 += "$id : date « $ov », « $l »" }
+        if ($cfg -and ($script:FkJson -match '"over"') -ne ($c[1] -ceq 'refused')) { $bw3 += "$id : champ over dans la configuration" }
+    }
+}
+# Image inconnue d un cote, lue dans la configuration ; date illisible ignoree
+$ov0 = ConvertFrom-PatternMemCfg (([ordered]@{ q = 0; kl = @{ '0' = $true; '1' = $true }; over = $DOV } | ConvertTo-Json) | ConvertFrom-Json); $ov1 = ConvertFrom-PatternMemCfg (([ordered]@{ q = 0; kl = @{ '0' = $true; '1' = $true }; over = 'hier' } | ConvertTo-Json) | ConvertFrom-Json)
+if ($ov0.Over -cne $DOV -or $ov1.ContainsKey('Over')) { $bw3 += "champ over lu : « $($ov0.Over) », illisible « $($ov1.Over) »" }
+Chk 'W2' ($bw3.Count -eq 0) "ecriture plus recente sans empreinte, de la meme image, remplacee par une troisieme : refus garde, date dite, aussi apres relecture de la configuration ; autre image, autre lecteur cible, contenu reconnu : apprise, aucun champ en plus ; ecarts : $(if ($bw3.Count) { $bw3 -join ' | ' } else { 'aucun' })"
 
 '--- T : tetes corrigees en entier au controle'
 $MF = "Table par motif, tête {0} non apprise : corrigée au contrôle après écriture sur toute son étendue ou presque, d'une valeur que la mesure ne sait pas retirer."
