@@ -407,7 +407,7 @@ $tabs.SelectedTab = $tabW; Enter-CheckTab; Exit-CheckTab
 $b1['arret : retour a l onglet d avant'] = ($tabs.SelectedTab -eq $tabW)
 $cwc = [string]$all['Complete-WriteCheck'].Extent.Text; $swc = [string]$all['Stop-WriteCheck'].Extent.Text
 $b1['Complete-WriteCheck : -Stay ; Stop-WriteCheck : retour'] = ($cwc.Contains('Exit-CheckTab -Stay') -and -not $swc.Contains('Exit-CheckTab -Stay') -and $swc.Contains('Exit-CheckTab'))
-$b1['bilan pour l ecran de fin'] = ($cwc.Contains('Healthy = $nSn;') -and $cwc.Contains('$nSn = [math]::Max(0, $nOk - $wkO.Count - $dfK.Count - $lim.Count)') -and   # 12.15 rc3 : sans copie comparee, $wkO = $weak et $dfK vide ; $lim, pistes a la limite de la source, vide sans copie de flux
+$b1['bilan pour l ecran de fin'] = ($cwc.Contains('Healthy = $nSn;') -and $cwc.Contains('$nSn = [math]::Max(0, $nOk - $wkO.Count - $dfK.Count - $lim.Count - $ncP.Count)') -and   # 12.15 rc3 : sans copie comparee, $wkO = $weak et $dfK vide ; $lim, pistes a la limite de la source, vide sans copie de flux ; $ncP, pistes restees non comparees, vide sans table par motif
          $cwc.Contains('Map = (Get-CheckTrackMap $rep)') -and ([string]$all['Show-WriteCheckTable'].Extent.Text).Contains('$script:LastCheckScore = @{ Score = $res.Score; Lvl = $res.Lvl; Worst = $res.Worst; Avg = $res.Avg }') -and $cwc.Contains('Worst = $(if ($sc) { [string]$sc.Worst } else { '''' })'))   # 12.12 finale : piste du score
 $b1Bad = @($b1.Keys | Where-Object { -not $b1[$_] })
 Chk 'B1' ($b1Bad.Count -eq 0) "lot B : $(@($b1.Keys) -join ' ; ') ; ecarts : $(if ($b1Bad.Count) { $b1Bad -join ', ' } else { 'aucun' })"

@@ -237,6 +237,7 @@ $form.Add_FormClosing({
     if ($script:GwProc -and -not $script:GwProc.HasExited) {
         try { $script:GwProc.Kill($true) } catch { try { $script:GwProc.Kill() } catch { } }
     }
+    Close-PatternFiles   # 12.15 rc3 : table par motif : fichiers temporaires de l ecriture arretee (143)
     [void](Save-Config)
     Stop-LibSearch
     if ($script:LibRunspace) { try { $script:LibRunspace.Close(); $script:LibRunspace.Dispose() } catch { } }

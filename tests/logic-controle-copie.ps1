@@ -30,7 +30,8 @@ $Wt = Get-TestRoot $Wt
 #  L   12.15 rc3 : piste deja au-dela du jitter « bon » dans la source d une copie de flux (vraies Get-SrcLimitNoRewrite,
 #      Invoke-WriteCheckAnalysis, Complete-WriteCheck, Complete-RestoreRead, Set-RestoreRepRules, Finish-Restore) : source a
 #      119 ns, inchangee ; a 121 ns, copie saine et proche, aucune reecriture ; avec erreurs ou a plus de 15 ns de la source,
-#      une ; contenu different, passes habituelles ; image IPF ou ADF (aucun jitter de source), inchangee ; piste
+#      une ; contenu different, passes habituelles (hors restauration aussi, et sans declencher le garde-fou de plus de la
+#      moitie des pistes : L13, L14) ; image IPF ou ADF (aucun jitter de source), inchangee ; piste
 #      regularisee exclue ; journal, bilan, ecran de fin, anglais.
 #  T   textes : D8-e (Get-ContentCheckText d une ecriture d image, inchange par ailleurs) en francais et en anglais.
 #  Cloture de l etape 4 : C10 a C12, fenetre du point de fin d ecriture (vraies Get-ContentSpliceWin, Add-ContentSpliceCheck,
@@ -1160,7 +1161,32 @@ $unL = @(@("Contrôle : {0} piste(s) avec un jitter déjà au-delà de {1} ns da
     " ; {0} piste(s) à la limite de la source, non comptée(s) comme saine(s) : {1} (jitter déjà au-delà de {2} ns dans la source : une autre disquette n'y changerait probablement rien)", " ; critique(s) à la relecture parmi elles : {0}", '{0} piste(s) à la limite de la source : {1}', 'jitter déjà élevé, limite de la source') | Where-Object { (T $_) -ceq $_ })
 $script:Lang = 'fr'
 Chk 'L12' ($unL.Count -eq 0) "textes traduits en anglais ; manquants : $(if ($unL.Count) { $unL -join ' | ' } else { 'aucun' })"
-foreach ($p in @($fLO, $fLC, $fLn, $fNO, $fNC)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
+# Copie de flux hors restauration, vraie comparaison du contenu, constatee seulement (aucune piste sure) : contenu different,
+# passes habituelles ; contenu identique, regle de la limite de la source inchangee ; comparaison en defaut : comme avant
+function Invoke-CcLDiff([string]$why) {
+    $rep = Start-CcL $fLn $jitL; $rep.Content = @{ Path = $fLO; Proc = $null; Why = $why; Ref = (Read-ScpTrackRevs $fLO); Done = @{}; Skip = @{}; Sure = @{}; Guard = @{}; Unsure = @{}; By = $false; Gap = @{} }
+    $w = @(); for ($i = 0; $i -lt 4; $i++) { $x = Step-CcL $rep; $w += "[$($x.W)]"; if ($i -eq 0) { $l0 = $x.L; $d0 = @(1, 3 | ForEach-Object { "$($rep.Content.Done["$([math]::Floor($_ / 2)).$($_ % 2)"])" }) -join '/'; $c0 = [string]$rep.State['0.1'].Content }; if (-not $x.W) { break } }
+    return @{ W = ($w -join ''); L = $l0; D = $d0; C = $c0; Lc = $script:LastCheck }
+}
+Write-CcScp $fLn @{ 0 = @($f2, $f2, $f2); 1 = @($jD, $jD, $jD); 2 = @($f2, $f2, $f2); 3 = @($j130, $j130, $j130) } 3
+$u1 = Invoke-CcLDiff ''; $u2 = Invoke-CcLDiff 'panne'
+Chk 'L13' ($u1.W -ceq '[0.1][0.1][0.1][0.1]' -and $u1.L -ceq '1.1=near' -and $u1.D -match '^[1-9]\d*/0$' -and $u1.C -ceq '' -and (@($u1.Lc.SrcLim) -join ',') -ceq '1.1' -and $u2.W -ceq '[]' -and $u2.L -ceq '0.1=near,1.1=near') "hors restauration : 0.1, difference constatee (blocs $($u1.D)) : passes habituelles $($u1.W) ; 1.1, identique : $($u1.L) ; comparaison en defaut : $($u2.L)"
+# Meme cas sur 14 pistes de 24 : le jitter de la source ne declenche pas le garde-fou (disquette ou format en cause), les
+# pistes gardent leurs passes ; verdict et ligne du contenu disent la source. Temoin : memes fichiers sans jitter de source
+$fGO = Join-Path $here 'cc-l-source24.scp'; $fGC = Join-Path $here 'cc-l-copie24.scp'; $tO = @{}; $tC = @{}; $jG = @{}; $scG = @{}; $kG = @()
+for ($tn = 0; $tn -lt 24; $tn++) { $k = "$([math]::Floor($tn / 2)).$($tn % 2)"; $scG[$k] = $true; if ($tn -lt 14) { $kG += $k; $jG[$k] = $mO[1]; $tO[$tn] = @($j121, $j121, $j121); $tC[$tn] = @($jD, $jD, $jD) } else { $tO[$tn] = @($f2, $f2, $f2); $tC[$tn] = @($f2, $f2, $f2) } }
+Write-CcScp $fGO $tO 3; Write-CcScp $fGC $tC 3
+function Invoke-CcLGuard($jit) {
+    $rep = Start-CcL $fGC $jit 2; $rep.Scope = $scG; $rep.Content = @{ Path = $fGO; Proc = $null; Why = ''; Ref = (Read-ScpTrackRevs $fGO); Done = @{}; Skip = @{}; Sure = @{}; Guard = @{}; Unsure = @{}; By = $false; Gap = @{} }
+    $w = @(); $lg = @(); for ($i = 0; $i -lt 3 -and $script:Rep; $i++) { $x = Step-CcL $rep; $w += $x.W; $lg += $x.Log }
+    return @{ W = $w; Log = $lg; Rep = $rep; Lc = $script:LastCheck }
+}
+$v1 = Invoke-CcLGuard $jG; $v0 = Invoke-CcLGuard $null; $kGt = $kG -join ', '
+$eS = " ; 14 piste(s) faible(s) au contenu différent de l'image et au jitter déjà au-delà de 120 ns dans la source : $kGt (la source peut être en cause autant que la disquette)"
+$eC = "Ce constat ne change pas l'état des pistes ; une piste faible dont le jitter dépasse déjà 120 ns dans la source reste réécrite quand son contenu est différent."
+Chk 'L14' (-not $v1.Rep.Safety -and $v1.W.Count -eq 3 -and @($v1.W | Where-Object { $_ -cne ($kG -join ',') }).Count -eq 0 -and [int]$v1.Rep.Round -eq 2 -and ([string]$v1.Lc.Text).Contains($eS) -and [int]$v1.Lc.Level -eq 3 -and @($v1.Log | Where-Object { "$_".EndsWith($eC) }).Count -eq 1 -and @($v1.Log | Where-Object { "$_".StartsWith('Plus de la moitié') }).Count -eq 0 -and
+    $v0.Rep.Safety -and [int]$v0.Rep.Round -eq 0 -and -not ([string]$v0.Lc.Text).Contains('dans la source') -and @($v0.Log | Where-Object { "$_".EndsWith("Ce constat ne change ni l'état des pistes ni les réécritures.") }).Count -eq 1) "14 pistes de 24 au jitter de la source et au contenu different : garde-fou $($v1.Rep.Safety), $($v1.Rep.Round) passes, « $($v1.Lc.Text) » ; sans jitter de source : garde-fou $($v0.Rep.Safety), $($v0.Rep.Round) passe"
+foreach ($p in @($fLO, $fLC, $fLn, $fNO, $fNC, $fGO, $fGC)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
 $script:Restore = $null; $script:LastCheck = $null; $script:Rep = $null
 
 '--- T : textes'

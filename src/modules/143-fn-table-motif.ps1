@@ -3,7 +3,8 @@
 # d apres une table apprise quand le lecteur cible mesure une disquette ecrite pour lui (calcul : ScpPattern, 030 ;
 # constantes Pattern*, 040 ; reglage patternTable, decoche par defaut). Ce module tient le magasin des tables, leur forme
 # dans la configuration, le champ Pat de la memoire d une ecriture (New-TargetWriteMemory, 172) et l apprentissage par une
-# mesure du lecteur cible (Invoke-PatternLearn, appele par Invoke-AlignAnalysis, 190).
+# mesure du lecteur cible (Invoke-PatternLearn, appele par Invoke-AlignAnalysis, 190), et prepare l ecriture avec la table
+# (Get-PatternPlan, appele par Start-ImageWrite, 140) : tri des pistes, flux prepare, fichiers temporaires motif-*.
 #
 # Magasin $script:PatternTables (etat : 560 ; configuration : bloc write.patternTables, 120), cle « source>cible|famille »
 # (famille : std ou long) -> @{ V = 1 ; At (date de l apprentissage) ; Date, Image (ecriture mesuree) ; Calc, Rule (calcul
@@ -530,4 +531,478 @@ function Invoke-PatternLearn($res, $amk, [string]$path = '') {
         [void](Save-Config)
         return 'stored'
     } catch { Append-Log ((T 'Table par motif {0} → {1} non apprise : {2}.') -f $src, $tgt, ([string]$_.Exception.Message).TrimEnd('.', ' ')); return 'refused' }
+}
+
+# --- Ecriture avec la table --------------------------------------------------------------------------------------
+# Piste « a table » : ecrite depuis un fichier de flux prepare par l application (ScpPattern, 030), que gw ne verifie pas ;
+# piste directe : ecrite par gw depuis l image, avec --precomp et sa verification, comme sans la table. $script:PatternPlan :
+# plan de l ecriture en cours (ses fichiers existent), $null sinon.
+
+function Get-PatternPath([string]$base) {
+    # Premier des noms $base.scp, $base-2.scp, $base-3.scp du dossier temporaire qui se laisse supprimer ; '' : tous occupes.
+    # Les suivants, restes d une ecriture precedente, sont supprimes aussi quand ils se laissent faire
+    if (-not (Test-Path -LiteralPath $script:TempDir)) { [void](New-Item -ItemType Directory -Path $script:TempDir -Force) }
+    $r = ''
+    foreach ($n in '', '-2', '-3') {
+        $p = Join-Path $script:TempDir "$base$n.scp"
+        try { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force -ErrorAction Stop }; if (-not $r) { $r = $p } } catch { }
+    }
+    return $r
+}
+
+function Remove-PatternFiles($p = $null) {
+    # Fichiers temporaires d une ecriture avec table supprimes : $p (plan ou Rep.Pat : File, Ref, Hold), sinon le plan en
+    # cours ; sans plan : rien. Hold (fichier ecrit tenu ouvert) est ferme d abord. Echec : une ligne de journal, sans autre
+    # effet (le nom suivant servira a la prochaine ecriture)
+    if ($null -eq $p) { $p = $script:PatternPlan }
+    $script:PatternPlan = $null
+    if ($null -eq $p) { return }
+    if ($p.Hold) { $p.Hold.Dispose() }
+    foreach ($f in @([string]$p.File, [string]$p.Ref, (Join-Path $script:TempDir 'motif-ecrit.tmp'))) {
+        if (-not $f) { continue }
+        try { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force -ErrorAction Stop } }
+        catch { Append-Log ((T 'Table par motif : fichier temporaire {0} non supprimé ({1}).') -f [System.IO.Path]::GetFileName($f), ([string]$_.Exception.Message).TrimEnd('.', ' ')) }
+    }
+}
+
+function Close-PatternFiles {
+    # Fermeture de la fenetre (600), gw deja arrete : fichiers de l ecriture en cours supprimes. gw tient son fichier jusqu a
+    # sa fin, attendue 3 s au plus
+    if (-not $script:PatternPlan) { return }
+    if ($script:GwProc) { try { [void]$script:GwProc.WaitForExit(3000) } catch { } }
+    Remove-PatternFiles
+}
+
+function Start-PatternConvert([string]$image, [string]$ref) {
+    # gw convert de l image vers le flux de reference $ref, lance a part comme Start-ContentRef (170), sans materiel
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $script:GwExe; $psi.Arguments = "convert `"$image`" `"$ref`""; $psi.WorkingDirectory = $script:AppDir
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    return [System.Diagnostics.Process]::Start($psi)
+}
+
+function New-PatternRef([string]$image) {
+    # Flux de reference de l image : @{ Path ; Why (raison de l echec, '' : fait) }. Un fichier deja la n est jamais lu :
+    # supprime avant la conversion, et le fichier rendu doit dater d apres son lancement. Attente de PatternRefWaitMs au
+    # plus, puis arret du seul processus lance ici
+    $r = @{ Path = (Get-PatternPath 'motif-ref'); Why = '' }
+    if (-not $r.Path) { $r.Why = (T 'fichier de référence occupé'); return $r }
+    $t0 = (Get-Date).ToUniversalTime().AddSeconds(-2)   # pas de date de certains systemes de fichiers : 2 s
+    $pr = $null
+    try { $pr = Start-PatternConvert $image $r.Path } catch { $r.Why = ((T 'gw convert non lancé ({0})') -f "$($_.Exception.Message)"); return $r }
+    try {
+        if (-not $pr.WaitForExit([int]$script:PatternRefWaitMs)) {
+            try { $pr.Kill() } catch { }
+            [void]$pr.WaitForExit(5000)
+            $r.Why = ((T 'gw convert non terminé après {0} s') -f "$([int]($script:PatternRefWaitMs / 1000))")
+        } elseif ([int]$pr.ExitCode -ne 0) { $r.Why = ((T 'gw convert a rendu le code {0}') -f "$($pr.ExitCode)") }
+        elseif (-not (Test-Path -LiteralPath $r.Path) -or [System.IO.File]::GetLastWriteTimeUtc($r.Path) -lt $t0) { $r.Why = (T 'fichier de référence absent') }
+    } finally { $pr.Dispose() }
+    return $r
+}
+
+function Read-PatternRef([string]$path) {
+    # Flux de reference lu une fois : @{ Tracks = numero de piste -> List[int[]] des tours non vides, en ns ; Wrsp (168 points
+    # de raccord en tics, $null sans bloc) } ; $null : fichier illisible
+    $d = [System.IO.File]::ReadAllBytes($path)
+    $tt = Get-ScpRevTable $d
+    if ($null -eq $tt) { return $null }
+    $x = Get-ScpExtBlock $d; $t = @{}
+    foreach ($tn in @($tt.Tracks.Keys)) {
+        $l = New-Object 'System.Collections.Generic.List[int[]]'
+        foreach ($rv in @($tt.Tracks[$tn])) { if ([int]$rv.Len -gt 0) { $l.Add([int[]][ScpStats]::Decode($d, [int]$rv.Off, [int]$rv.Len, [int]$tt.Res)) } }
+        $t[[int]$tn] = $l
+    }
+    return @{ Tracks = $t; Wrsp = $(if ($x) { $x.Wrsp } else { $null }) }
+}
+
+function Test-PatternGap($revs, [double]$splice, [long]$bits, $win) {
+    # Le raccord d ecriture de la piste tombe-t-il dans du blanc ? A l index ($splice 0) : le flux de reference ne porte que du
+    # blanc autour de lui (Test-RefIndexGap, 170). Ailleurs : deux tours, et point dans la moitie centrale du blanc de piste
+    # de l image ($win, Get-ContentGapWindows, 170 ; $null : blanc inconnu ou trop court), F0 > F1 : elle passe sur l index
+    if ($splice -le 0) { return [bool](Test-RefIndexGap @{ Flux = $revs[0] } ([double]$script:ContentSureGapNs)) }
+    if ($revs.Count -lt 2 -or $null -eq $win) { return $false }
+    $f = $splice / $bits; $a = [double]$win.F0; $b = [double]$win.F1
+    if ($a -le $b) { return ($f -ge $a -and $f -le $b) }
+    return ($f -ge $a -or $f -le $b)
+}
+
+function Get-PatternDose($xp, [int]$h, [double]$oTab) {
+    # Dose (ns par cylindre) des pistes a table de la tete $h : la courbe ecrite pour le lecteur cible (Get-TargetTransferSpec,
+    # 140), memes arguments ($xp.Args), avec le recalage $oTab de l ecriture ou la table a ete mesuree au lieu du recalage
+    # courant, qui compterait deux fois
+    $x = $xp.Args[$h]
+    return (Get-TargetTransferSpec $x.D $x.Sp $x.X 0 $x.Cap $oTab $x.Base $x.F $x.Hard)
+}
+
+function Get-PatternFlux([string]$img, $xp, $mix, $heads, $sel, $tab, $ref, $base) {
+    # Tri des pistes de l image demandees (tetes $heads, champ Pistes $sel) et calcul de leur flux : @{ Tracks ; Direct (cle ->
+    # raison) ; W (tete -> profil de dose) ; Tn, Built (ScpPattern.File) ; MaxNs, MinNs }. Raisons, la premiere vraie : cyl0,
+    # cyl (au-dela de 79), len (precompensation adaptee a sa longueur, $mix), den (densite non standard, piste absente de la
+    # reference), ref (reference refusee), gap (raccord hors du blanc), tab (zone sans table), max, min, self (bornes et
+    # controle du calcul). Off : pistes a table dont l ecriture finit hors de l index. Pistes que gw n ecrit pas, ni a table ni
+    # directes : vides dans l image, et cylindres au-dela de 81 sans champ Pistes (Get-PatternCyls)
+    $r = @{ Tracks = @{}; Direct = @{}; Off = @{}; W = @{ 0 = ''; 1 = '' }; Tn = $null; Built = $null; MaxNs = 0.0; MinNs = 0.0 }
+    $info = Get-IpfTrackInfo $img
+    if ($null -eq $info) { throw (T 'image illisible') }
+    $win = Get-ContentGapWindows $img $base
+    $dose = @{}
+    foreach ($h in 0, 1) { if ($tab[$h]) { $s = Get-PatternDose $xp $h ([double]$tab[$h].OTab); $dose[$h] = @($s.Values); $r.W[$h] = Build-CurveProfile $s.Values } }
+    $ks = New-Object System.Collections.Generic.List[string]; $ts = New-Object System.Collections.Generic.List[object]
+    foreach ($k in @($info.Keys)) {
+        $p = $k -split '\.'; $c = [int]$p[0]; $h = [int]$p[1]
+        if (@($heads) -notcontains $h -or ($sel.Cyls -and -not $sel.Cyls.ContainsKey($c)) -or (-not $sel.Cyls -and $c -gt 81)) { continue }
+        if ([long]$info[$k].Blocks -le 0 -or [long]$info[$k].Bits -le 0) { continue }
+        $z = Get-PatternZone $c; $i = $info[$k]; $rv = $ref.Tracks[2 * $c + $h]; $why = ''; $t = $null
+        if ($c -eq 0) { $why = 'cyl0' } elseif ($z -lt 0) { $why = 'cyl' }
+        elseif (@($mix) -contains $k) { $why = 'len' }
+        elseif ([long]$i.Den -ne 2 -or $null -eq $rv -or $rv.Count -eq 0) { $why = 'den' }
+        else {
+            $w = [long]0; if ($ref.Wrsp) { $w = [long]$ref.Wrsp[2 * $c + $h] }
+            $t = [ScpPattern]::Reference($rv, $w, [int]$i.Bits, [double]$script:PatternDevNs)
+            if ($t.Why) { $why = 'ref' }
+            elseif (-not (Test-PatternGap $rv ([double]$t.Splice) ([long]$i.Bits) $win[$k])) { $why = 'gap' }
+            elseif (-not $tab[$h] -or -not $tab[$h].Has[$z]) { $why = 'tab' }
+        }
+        if ($why) { $r.Direct[$k] = $why } else { $ks.Add($k); $ts.Add($t) }
+    }
+    $n = $ks.Count
+    if ($n -eq 0) { return $r }
+    $pt = New-Object 'PatTrack[]' $n; $ds = New-Object 'double[]' $n; $tn = New-Object 'int[]' $n
+    $td = New-Object 'double[][]' $n; $cr = New-Object 'double[][]' $n; $ca = New-Object 'double[][]' $n; $cb = New-Object 'double[][]' $n
+    for ($j = 0; $j -lt $n; $j++) {
+        $p = $ks[$j] -split '\.'; $c = [int]$p[0]; $h = [int]$p[1]; $q = $tab[$h]
+        $pt[$j] = $ts[$j]; $tn[$j] = 2 * $c + $h; $ds[$j] = [double]$dose[$h][[math]::Min($c, $dose[$h].Count - 1)]
+        $td[$j] = $q.D[(Get-PatternZone $c)]; $cr[$j] = $q.R; $ca[$j] = $q.A; $cb[$j] = $q.B
+    }
+    $r.Tn = $tn
+    $r.Built = [ScpPattern]::BuildAll($pt, $ds, $td, $cr, $ca, $cb, [double]$script:PatternQ, [double]$script:PatternMaxNs, [double]$script:PatternMinNs)
+    for ($j = 0; $j -lt $n; $j++) {
+        $x = $r.Built[$j]
+        if ($x.Why) { $r.Direct[$ks[$j]] = [string]$x.Why; continue }
+        if ($r.Tracks.Count -eq 0 -or $x.MinNs -lt $r.MinNs) { $r.MinNs = [double]$x.MinNs }
+        if ($x.MaxTabNs -gt $r.MaxNs) { $r.MaxNs = [double]$x.MaxTabNs }
+        $r.Tracks[$ks[$j]] = $true; if ([double]$pt[$j].Splice -gt 0) { $r.Off[$ks[$j]] = $true }
+    }
+    return $r
+}
+
+function Save-PatternFlux([int[]]$tn, $built) {
+    # Fichier de flux ecrit sous un nom provisoire, relu et compare (pistes, intervalles, points de fin d ecriture), puis
+    # renomme : chemin rendu, '' quand les trois noms sont occupes. Relecture differente : exception
+    $b = [ScpPattern]::File($tn, $built)
+    $tmp = Join-Path $script:TempDir 'motif-ecrit.tmp'
+    [System.IO.File]::WriteAllBytes($tmp, $b)
+    $d = [System.IO.File]::ReadAllBytes($tmp); $tt = Get-ScpRevTable $d; $x = Get-ScpExtBlock $d; $n = 0
+    $ok = [bool]($tt -and $x -and $x.Wrsp)
+    for ($i = 0; $ok -and $i -lt $tn.Length; $i++) {
+        $u = $built[$i]; if ($u.Why) { continue }
+        $n++; $rv = @($tt.Tracks[$tn[$i]])
+        $ok = ($rv.Count -eq 2 -and [long]$x.Wrsp[$tn[$i]] -eq [long]$u.Wrsp)
+        foreach ($j in 0, 1) { if ($ok) { $ok = [System.Linq.Enumerable]::SequenceEqual([int[]][ScpStats]::Decode($d, [int]$rv[$j].Off, [int]$rv[$j].Len, 1), [int[]]$(if ($j) { $u.T1 } else { $u.T0 })) } }
+    }
+    if (-not $ok -or $n -ne $tt.Tracks.Count) { throw (T 'flux préparé différent à la relecture du fichier') }
+    $p = Get-PatternPath 'motif-ecrit'
+    if ($p) { [System.IO.File]::Move($tmp, $p) }
+    return $p
+}
+
+function Get-PatternCtxWhy([string]$img, $xp) {
+    # Raison pour laquelle une ecriture soignee pour un lecteur cible n est pas du ressort de la table ; '' : elle l est
+    if ($script:Restore) { return (T 'restauration') }
+    if ([System.IO.Path]::GetExtension($img).ToLower() -ne '.ipf') { return (T "image autre qu'un IPF") }
+    if ([int]$cmbWProfile.SelectedIndex -ne 0 -or -not $chkWPrecomp.Checked) { return (T 'profil de précompensation autre que « Auto »') }
+    if ($null -eq $xp) { return (T 'aucune courbe propre du lecteur qui écrit pour cette image') }
+    if (-not $script:ScpStatsOk) { return (T "module d'analyse SCP indisponible") }
+    return ''
+}
+
+function Get-PatternOptWhy($opts, [string]$userTs) {
+    # Option de l ecriture qui exclut la table ; '' sans elle
+    $o = [string](Test-FluxWriteOpts $opts $userTs)
+    if (-not $o) { $o = [string](@(@($opts) | Where-Object { "$_" -like '--format=*' -or "$_" -like '--diskdefs=*' }) | Select-Object -First 1) }
+    if ($o) { return ((T 'option {0}') -f $o) }
+    if ($chkWNoVerify.Checked) { return (T 'case « Sans vérification » cochée') }
+    if (-not (Get-TSpecSelection $userTs).Ok) { return (T 'cylindres du champ Pistes non reconnus') }
+    return ''
+}
+
+function Get-PatternPlan([string]$img, [bool]$slow, $tw, [string]$tgtDrive, $xp, $tl, $cp, $heads, [string]$userTs, $opts, [string]$eraseMode) {
+    # Decision et preparation d une ecriture avec la table (Start-ImageWrite, 140, apres Get-WriteCheckPlan) : @{ On ; Why ('off',
+    # 'ctx', 'opt', 'check', 'notab', 'ref', 'none', 'err' : premiere condition non remplie) ; Text (ligne de journal, '' sans
+    # rien a dire) ; File, Ref (fichiers temporaires, a supprimer par Remove-PatternFiles) ; Tracks (cles des pistes a table) ;
+    # Off (celles dont l ecriture finit hors de l index) ; Direct (cle -> raison, Get-PatternFlux) ; Dir (les memes cles,
+    # triees) ; W ; Tab ; Q ; MaxNs ; MinNs ; Hold (File tenu ouvert en lecture partagee : gw peut le lire, une autre fenetre
+    # de l application, qui partage le dossier temporaire, ne peut ni le supprimer ni le remplacer) }.
+    # Reglage decoche : retour immediat, aucun effet. ctx, opt, check : dits au journal seulement pour une ecriture soignee
+    # pour un lecteur cible. Une erreur n arrete jamais l ecriture : On faux, une ligne, ecriture habituelle
+    $r = @{ On = $false; Why = 'off'; Text = ''; File = ''; Ref = ''; Tracks = @{}; Off = @{}; Direct = @{}; Dir = @(); W = @{ 0 = ''; 1 = '' }; Tab = @{ 0 = $null; 1 = $null }; Q = 0.0; MaxNs = 0.0; MinNs = 0.0; Hold = $null }
+    if (-not (Test-PatternOn)) { return $r }
+    $r.Why = 'ctx'
+    if (-not $slow -or -not $tgtDrive) { return $r }
+    $no = (T 'Table par motif non employée : {0}. Écriture habituelle.'); $old = [string]$stOp.Text
+    try {
+        $w = Get-PatternCtxWhy $img $xp
+        if (-not $w) { $r.Why = 'opt'; $w = Get-PatternOptWhy $opts $userTs }
+        if (-not $w) {
+            $r.Why = 'check'
+            if (-not $cp.Post -or $cp.Blocker -or [int]$numWRepair.Value -lt 2) { $w = (T 'contrôle après écriture et au moins 2 passes de réécriture nécessaires') }
+            elseif (-not (Test-ContentRefApplies $img $eraseMode $opts $userTs) -or (Test-ContentOff $img)) { $w = (T "contenu de cette image non comparable par l'application") }
+        }
+        $src = [string]$tw.Src; $fam = [string]$tw.Fam
+        if (-not $w) {
+            $r.Why = 'notab'; $any = $false
+            foreach ($h in @($heads)) { $r.Tab[[int]$h] = Get-PatternTable $src $tgtDrive $fam ([int]$h); if ($r.Tab[[int]$h]) { $any = $true } }
+            if (-not $any) {
+                $w = Test-PatternStale $src $tgtDrive $fam
+                if (-not $w) { $w = ((T "aucune table apprise pour {0} → {1} ({2}) ; mesurez cette disquette avec le lecteur {1} après l'écriture pour l'apprendre") -f $src, $tgtDrive, (Get-CalibFamilyName $fam)) }
+            }
+        }
+        if (-not $w) {
+            $r.Why = 'ref'
+            $stOp.Text = (T "Préparation du flux de l'image…"); $status.Refresh()
+            $cf = New-PatternRef $img; $r.Ref = [string]$cf.Path; $w = [string]$cf.Why; $ref = $null
+            if (-not $w) { $ref = Read-PatternRef $r.Ref; if ($null -eq $ref) { $w = (T 'fichier de référence illisible') } }
+            if (-not $w) {
+                $f = Get-PatternFlux $img $xp $(if ($tl) { $tl.Mix } else { $null }) $heads (Get-TSpecSelection $userTs) $r.Tab $ref $opts
+                foreach ($n in 'Tracks', 'Off', 'Direct', 'W', 'MaxNs', 'MinNs') { $r[$n] = $f[$n] }
+                if ($r.Tracks.Count -gt 0) { $r.File = [string](Save-PatternFlux $f.Tn $f.Built); if ($r.File) { $r.Hold = [System.IO.File]::Open($r.File, 'Open', 'Read', 'Read') } else { $w = (T 'fichier du flux préparé occupé') } }
+            }
+            if ($w) { $w = ((T "conversion de l'image impossible ({0})") -f $w) }
+            elseif ($r.Tracks.Count -eq 0) { $r.Why = 'none'; $w = (T "aucune piste de cette écriture ne peut l'employer") }
+        }
+        if ($w) { $r.Text = $no -f $w }
+        else {
+            $r.On = $true; $r.Why = ''; $r.Q = [double]$script:PatternQ
+            $sk = Sort-TrackKeys @($r.Direct.Keys); $r.Dir = [string[]]@($sk)
+            $r.Text = ((T "Table par motif {0} → {1} : {2} piste(s) écrites par un flux préparé (dosage {3}, déplacement maximal {4} ns), {5} piste(s) écrites directement depuis l'image : {6}.") -f $src, $tgtDrive, "$($r.Tracks.Count)",
+                (Format-UiNum $r.Q '0.0#'), (Format-UiNum $r.MaxNs '0'), "$($r.Direct.Count)", $(if ($r.Dir.Count) { Format-TrackList $r.Dir } else { (T 'aucune') }))
+        }
+    } catch { $r.On = $false; $r.Why = 'err'; $r.Text = $no -f ((T 'erreur : {0}') -f ([string]$_.Exception.Message).TrimEnd('.', ' ')) }
+    finally { $stOp.Text = $old }
+    if ($r.On) { $script:PatternPlan = $r } else { Remove-PatternFiles $r; $r.File = ''; $r.Ref = '' }
+    return $r
+}
+
+function Get-PatternCyls($plan, [int]$h, [string]$userTs) {
+    # Cylindres des deux commandes gw write d une tete, syntaxe de gw : @{ Direct ; Flux } ('' : aucune commande). Directs :
+    # ceux du champ Pistes, sinon 0 a 81 (etendue de gw), moins ceux a table
+    $fx = [int[]]@(foreach ($k in @($plan.Tracks.Keys)) { $p = $k -split '\.'; if ([int]$p[1] -eq $h) { [int]$p[0] } })
+    $sel = Get-TSpecSelection $userTs
+    $all = if ($sel.Cyls) { @($sel.Cyls.Keys) } else { 0..81 }
+    return @{ Direct = (Format-CylRanges ([int[]]@($all | Where-Object { $fx -notcontains [int]$_ }))); Flux = (Format-CylRanges $fx) }
+}
+
+function New-PatternRep($plan) {
+    # Champ Pat du controle (Rep, 170) d une ecriture avec table : File, Ref, Hold (Get-PatternPlan) ; Flux : cles dont la derniere ecriture vient du
+    # flux prepare ; Ok : celles dont le contenu a ete compare avec succes depuis (Set-PatternVerdicts seule l ecrit) ; NoCmp :
+    # celles que rien n a pu comparer ; Direct : cles reecrites depuis l image ; Off : ecriture finie hors de l index ;
+    # Forced : cles ou la comparaison decide a cause du flux prepare seul (Add-PatternSure) ; Tab ; Q. Une cle de Flux absente
+    # de Ok n est verifiee par personne (Get-PatternOpen)
+    $fx = @{}; foreach ($k in @($plan.Tracks.Keys)) { $fx[[string]$k] = $true }
+    $of = @{}; if ($plan.Off) { foreach ($k in @($plan.Off.Keys)) { $of[[string]$k] = $true } }
+    return @{ File = [string]$plan.File; Ref = [string]$plan.Ref; Hold = $plan.Hold; Flux = $fx; Ok = @{}; NoCmp = @{}; Direct = @{}; Off = $of; Forced = @{}; Run = $false; Tab = $plan.Tab; Q = [double]$plan.Q }
+}
+
+function Get-PatternAsymMix($mix, $plan) {
+    # Rep.AsymMix d une ecriture avec table : copie de $mix (jamais modifiee) ou les pistes a table n ont pas d asymetrie
+    # attendue ($null, Get-RepAsymExcess, 170) : la table la change expres
+    $o = @{}; if ($mix) { foreach ($k in @($mix.Keys)) { $o[[string]$k] = $mix[$k] } }
+    foreach ($k in @($plan.Tracks.Keys)) { $o[[string]$k] = $null }
+    return $o
+}
+
+function Get-PatternOpen($rep) {
+    # Pistes dont la derniere ecriture vient du flux prepare et dont rien n a verifie le contenu (Rep.Pat : cles de Flux sans
+    # Ok), triees ; aucune sans table. Jamais tirees de Rep.State, vide avant la premiere relecture
+    if (-not $rep -or -not $rep.Pat -or -not $rep.Pat.Flux) { return }
+    foreach ($k in (Sort-TrackKeys @(@($rep.Pat.Flux.Keys) | Where-Object { -not $rep.Pat.Ok.ContainsKey([string]$_) }))) { [string]$k }
+}
+
+function Get-PatternOpenText($rep, [switch]$WrittenOnly) {
+    # Texte de ces pistes pour le verdict et le journal ; '' sans elles. -WrittenOnly : arret pendant l ecriture : seulement
+    # celles que gw a deja ecrites (Rep.Written, et WriteTracks pour la commande en cours)
+    $k = @(Get-PatternOpen $rep)
+    if ($WrittenOnly) { $k = @($k | Where-Object { ($rep.Written -and $rep.Written.ContainsKey($_)) -or ($script:WriteTracks -and $script:WriteTracks.ContainsKey($_)) }) }
+    if ($k.Count -eq 0) { return '' }
+    return ((T "{0} piste(s) écrites par le flux préparé non vérifiées : {1}. Réécrivez l'image.") -f "$($k.Count)", (Format-TrackList $k))
+}
+
+# --- Controle d une ecriture avec la table (170) ------------------------------------------------------------------
+function Add-PatternSure($rep, $c) {
+    # Champ Content du controle ($c, Start-ContentRef, 170) : la comparaison decide pour toute piste du flux prepare, que gw ne
+    # verifie pas (Sure), sans second examen du blanc a l index (Guard : fait avant l ecriture, Test-PatternGap). Pistes qui ne
+    # l etaient pas d elles-memes gardees dans Rep.Pat.Forced : elles perdent cet etat une fois reecrites depuis l image
+    $rep.Pat.Forced = @{}
+    foreach ($k in @($rep.Pat.Flux.Keys)) {
+        if (-not $c.Sure.ContainsKey([string]$k)) { $c.Sure[[string]$k] = $true; $rep.Pat.Forced[[string]$k] = $true }
+        $c.Guard[[string]$k] = $true
+    }
+}
+
+function Compare-PatternTrack($rep, [string]$k, $ro, $revs, [double]$cell, $win) {
+    # Piste du flux prepare relue ($revs) comparee a l image ($ro : tours de gw convert) : nombre de blocs differents ; $null :
+    # non comparable. Compare-ContentRefs (170) ecarte 1 ms de chaque cote de l index : quand l ecriture finit ailleurs, il y a
+    # la des donnees, comparees par Compare-TrackSplice (170) ; il faut alors les deux comparaisons
+    $r = Compare-ContentRefs $ro $revs $cell $win
+    if ($null -eq $r) { return $null }
+    $n = [int]$r.Miss
+    if ($rep.Pat.Off -and $rep.Pat.Off.ContainsKey($k)) {
+        $x = Compare-TrackSplice $ro $revs $cell
+        if ($null -ne $x) { $n += [int]$x.DataMiss } elseif ($n -eq 0) { return $null }
+    }
+    return $n
+}
+
+function Redo-PatternContent($rep, $expected) {
+    # Premier controle d une ecriture avec table dont la comparaison n a pas ete lancee ou a fait defaut : une seule nouvelle
+    # comparaison des pistes du flux prepare avec la reference faite avant l ecriture (Rep.Pat.Ref : meme outil, meme image),
+    # dans un champ Content refait ; une ligne de journal. Encore en defaut : ces pistes restent non verifiees
+    if (-not $rep.Pat -or [int]$rep.Round -ne 0) { return }
+    $c = $rep.Content
+    if ($c -and -not $c.Why) { return }
+    $why = $(if ($c) { [string]$c.Why } else { (T 'comparaison non lancée') }); $ref = $null
+    try { $ref = Read-ScpTrackRevs ([string]$rep.Pat.Ref) } catch { }
+    if ($null -ne $ref -and $ref.Tracks.Count -gt 0) {
+        $n = @{ Path = [string]$rep.Pat.Ref; Proc = $null; Why = ''; Ref = $ref; Done = @{}; Skip = @{}; Sure = @{}; Guard = @{}; Unsure = @{}; By = $false; Gap = @{} }
+        try { $n.Gap = Get-ContentGapWindows ([string]$rep.Image) $rep.Base } catch { $n.Gap = @{} }
+        Add-PatternSure $rep $n
+        $rep.Content = $n
+        Add-ContentCheck $rep @(@($expected) | Where-Object { $rep.Pat.Flux.ContainsKey([string]$_) })
+        if (-not $n.Why) { Append-Log ((T "Table par motif : flux de référence du contrôle indisponible ({0}) ; pistes du flux préparé comparées à celui préparé avant l'écriture.") -f $why.TrimEnd('.', ' ')); return }
+    }
+    Append-Log ((T "Table par motif : flux de référence du contrôle indisponible ({0}), et celui préparé avant l'écriture aussi : pistes du flux préparé non comparées à l'image.") -f $why.TrimEnd('.', ' '))
+}
+
+function Set-PatternVerdicts($rep, $expected) {
+    # Regle unique des pistes du flux prepare, apres Set-ContentVerdicts (170) et hors de sa garde : Rep.Pat.Ok[k] n est pose
+    # qu ici, et seulement si tout est vrai a cette passe : comparaison sans defaut (Rep.Content, Why vide), piste relue, gw a
+    # dit avoir ecrit toute la piste (« Write all »), comparaison faite et sans difference. Sinon, si la piste n est pas deja
+    # « differente » : NoCmp, contenu 'nocmp', niveau critique : reecrite avec les pistes faibles. CmpOnly : elle n a pas
+    # d autre defaut (Complete-WriteCheck, 170 : pas dite faible). Rend ces pistes, triees
+    if (-not $rep.Pat) { return }
+    $c = $rep.Content; $can = [bool]($c -and -not $c.Why -and $null -ne $script:WriteSplice); $out = @()
+    foreach ($k0 in @($expected)) {
+        $k = [string]$k0
+        if (-not $rep.Pat.Flux.ContainsKey($k)) { continue }
+        $m = $rep.State[$k]; $rep.Pat.Ok.Remove($k); $rep.Pat.NoCmp.Remove($k)
+        if (-not $m) { continue }
+        if ($can -and -not $m.Missing -and [string]$m.Content -cne 'diff' -and [string]$script:WriteSplice[$k] -ceq 'Write all' -and $c.Done.ContainsKey($k) -and [int]$c.Done[$k] -eq 0) { $rep.Pat.Ok[$k] = $true; continue }
+        if ([string]$m.Content -ceq 'diff') { continue }
+        $rep.Pat.NoCmp[$k] = $true; $m.CmpOnly = [bool](-not $m.Bad -and [int]$m.Level -lt 1); $m.Content = 'nocmp'; if ([int]$m.Level -lt 2) { $m.Level = 2 }; $out += $k
+    }
+    foreach ($k in (Sort-TrackKeys $out)) { [string]$k }
+}
+
+function Get-PatternNoCmp($rep) {
+    # Pistes au contenu 'nocmp' a leur derniere mesure, triees ; aucune sans table
+    if (-not $rep -or -not $rep.Pat) { return }
+    foreach ($k in (Sort-TrackKeys @(@($rep.State.Keys) | Where-Object { $rep.State[$_] -and [string]$rep.State[$_].Content -ceq 'nocmp' }))) { [string]$k }
+}
+
+function Start-PatternPass($rep, $keys) {
+    # Lancement d une passe de reecriture : pistes de $keys reecrites depuis le flux prepare (cle -> vrai) : passe 1 seulement,
+    # derniere ecriture par ce flux, contenu verifie (piste faible, ou saine avec des erreurs comptees) et fichier encore la.
+    # Les autres : depuis l image, avec --precomp et la verification de gw ; celles au contenu different ou non comparable sont
+    # dites au journal. Toute piste du flux reecrite, par l un ou par l autre, n est plus verifiee : Ok, la ligne « Write all »
+    # et le resultat de la comparaison d avant sont retires
+    $fx = @{}; $bad = @(); $has = (Test-Path -LiteralPath ([string]$rep.Pat.File))
+    foreach ($k0 in @($keys)) {
+        $k = [string]$k0
+        if (-not $rep.Pat.Flux.ContainsKey($k)) { continue }
+        if (-not $rep.Pat.Ok.ContainsKey($k)) { $bad += $k } elseif ([int]$rep.Round -eq 1 -and $has) { $fx[$k] = $true }
+        $rep.Pat.Ok.Remove($k)
+        if ($null -ne $script:WriteSplice) { $script:WriteSplice.Remove($k) }
+        if ($rep.Content) { $rep.Content.Done.Remove($k); $rep.Content.Skip.Remove($k) }
+    }
+    if ($bad.Count -gt 0) { Append-Log ((T "Table par motif : {0} piste(s) au contenu différent ou non comparable, réécrites directement depuis l'image avec la vérification de gw : {1}") -f "$($bad.Count)", "$(Format-TrackList (Sort-TrackKeys $bad))") }
+    return $fx
+}
+
+function Move-PatternDirect($rep) {
+    # Commande de reecriture depuis l image finie (code 0 : Merge-RepRetries, 170) : pistes que gw a ecrites
+    # ($script:WriteTracks) et qui venaient du flux prepare : desormais directes, verifiees par gw ; la comparaison ne decide
+    # plus pour elles que si elle le faisait d elle-meme
+    $rep.Pat.Run = $false
+    foreach ($k0 in @($script:WriteTracks.Keys)) {
+        $k = [string]$k0
+        if (-not $rep.Pat.Flux.ContainsKey($k)) { continue }
+        $rep.Pat.Flux.Remove($k); $rep.Pat.Ok.Remove($k); $rep.Pat.NoCmp.Remove($k); $rep.Pat.Direct[$k] = $true
+        if ($rep.Content) { $rep.Content.Guard.Remove($k); if ($rep.Pat.Forced.ContainsKey($k)) { $rep.Content.Sure.Remove($k) } }
+    }
+}
+
+function Get-PatternReadTables($rep, $mem, $base) {
+    # Tables lues par le lecteur qui ecrit au premier controle : pistes saines de ce controle, hors pistes protegees ou a dose
+    # adaptee. $base $null : ecriture sans table. Sinon : pistes du flux prepare verifiees, zones de $base seulement, avec le
+    # deplacement de la table ecrit. 'h.z' -> liste de @{ D ; N ; W }.
+    # W : table du flux ecrit lui-meme (Rep.Pat.File), calculee comme D, moins la dose de la piste (Pat.W ; regle de gw, une
+    # valeur par classe). La moyenne du deplacement ecrit par classe (Sums.W / C) ne convient pas : il depend aussi des
+    # transitions voisines, et la part retrouvee serait fausse de 0,3 sur une ecriture d essai. Durees du fichier x 4
+    # (ScpPattern.Speed) : lues par pas de 6 ns au lieu de 6,25, resultat remis a l echelle
+    $wd = $null; $wt = $null; if ($null -ne $base) { $wd = [System.IO.File]::ReadAllBytes([string]$rep.Pat.File); $wt = Get-ScpRevTable $wd }
+    $byZ = @{}; $skip = @{}; foreach ($k in @($mem.Prot) + @($mem.Mix)) { if ($k) { $skip[[string]$k] = $true } }
+    foreach ($scp in @($rep.Scps)) {
+        $data = [System.IO.File]::ReadAllBytes($scp); $tt = Get-ScpRevTable $data
+        if ($null -eq $tt) { continue }
+        foreach ($tn in @($tt.Tracks.Keys)) {
+            $c = [int][math]::Floor([int]$tn / 2); $h = [int]$tn % 2; $k = "$c.$h"; $z = Get-PatternZone $c; $m = $rep.State[$k]
+            if ($z -lt 0 -or $skip.ContainsKey($k) -or -not $m -or $m.Bad -or $m.Weak -or [int]$m.Level -ne 0 -or [double]$m.Ooc -ne 0) { continue }
+            if ($null -ne $base -and (-not $base["$h.$z"] -or -not $rep.Pat.Flux.ContainsKey($k) -or -not $rep.Pat.Ok.ContainsKey($k) -or -not $wt -or -not $wt.Tracks[[int]$tn])) { continue }
+            $s = [ScpPattern]::Sums((Read-ScpTrackFlux '' ([int]$tn) $data), $null, $null, $null, $null, 0, 0)
+            if ($s.Why -or $s.Min34 -lt [int]$script:PatternMin34) { continue }
+            $w = $null
+            if ($null -ne $base) {
+                $fl = New-Object 'System.Collections.Generic.List[int[]]'
+                foreach ($rv in @($wt.Tracks[[int]$tn])) { $fl.Add([ScpStats]::Decode($wd, [int]$rv.Off, [int]$rv.Len, 6)) }
+                $x = [ScpPattern]::Sums($fl, $null, $null, $null, $null, 0, 0); if ($x.Why) { continue }
+                $w = [double[]][ScpPattern]::Fit($x.N, $x.S); $do = [double](Get-SpecValue ([string]$mem.Pat.W["$h"]) $c)
+                for ($i = 0; $i -lt 27; $i++) { $w[$i] = $w[$i] * 25 / 24; $j = $i % 9; if ($j -eq 1 -or $j -eq 2) { $w[$i] += $do } elseif ($j -eq 3 -or $j -eq 6) { $w[$i] -= $do } }
+            }
+            if (-not $byZ.ContainsKey("$h.$z")) { $byZ["$h.$z"] = New-Object 'System.Collections.Generic.List[object]' }
+            $byZ["$h.$z"].Add(@{ D = [double[]][ScpPattern]::Fit($s.N, $s.S); N = [long[]]$s.C; W = $w })
+        }
+    }
+    return $byZ
+}
+
+function Invoke-PatternReadback($rep) {
+    # Constat du premier controle, sans effet sur l ecriture ni sur le verdict. Ecriture sans table, reglage coche : table vue
+    # par le lecteur qui ecrit, gardee avec la memoire de l ecriture (Pat.Base ; PatternMinTracks pistes par zone au moins),
+    # recopiee au premier apprentissage. Ecriture avec table, et cette table de base connue : pour chaque couple d intervalles,
+    # part du deplacement ecrit que ce lecteur retrouve (ScpPattern.Response, 030), une ligne par tete ; « - » : non mesuree
+    $mem = $script:TargetWritePending
+    if (-not $mem -or -not $mem.Pat -or [int]$rep.Round -ne 0) { return }
+    try {
+        if (-not ([double]$mem.Pat.Q -gt 0)) {
+            $byZ = Get-PatternReadTables $rep $mem $null; $bs = @{}
+            foreach ($zk in @($byZ.Keys)) {
+                if ($byZ[$zk].Count -lt [int]$script:PatternMinTracks) { continue }
+                $g = Merge-PatternTracks $byZ[$zk].ToArray(); $v = [double[]]$g.D
+                for ($i = 0; $i -lt 27; $i++) { if ($g.N[$i] -le 0 -or [math]::Abs($v[$i]) -gt [double]$script:PatternTabMaxNs) { $v[$i] = [double]::NaN } }
+                $bs[$zk] = ConvertTo-PatternNsText $v
+            }
+            $mem.Pat.Base = $bs
+            return
+        }
+        $e = Get-PatternEntry ([string]$mem.Src) ([string]$mem.Tgt) ([string]$mem.Fam)
+        if (-not $rep.Pat -or -not $e -or -not $e.Base -or $e.Base.Count -eq 0) { return }
+        $byZ = Get-PatternReadTables $rep $mem $e.Base
+        foreach ($h in 0, 1) {
+            $zs = @(0..3 | Where-Object { $byZ.ContainsKey("$h.$_") }); if ($zs.Count -eq 0) { continue }
+            $dd = New-Object 'double[][]' $zs.Count; $ww = New-Object 'double[][]' $zs.Count; $nn = New-Object 'long[][]' $zs.Count
+            for ($j = 0; $j -lt $zs.Count; $j++) {
+                $l = $byZ["$h.$($zs[$j])"].ToArray(); $g = Merge-PatternTracks $l; $gw = Merge-PatternTracks @($l | ForEach-Object { @{ D = $_.W; N = $_.N } }); $b0 = ConvertFrom-PatternNsText ([string]$e.Base["$h.$($zs[$j])"])
+                $d = New-Object 'double[]' 27; $w = New-Object 'double[]' 27; $n = New-Object 'long[]' 27
+                for ($i = 0; $i -lt 27; $i++) {
+                    if ($g.N[$i] -le 0 -or $null -eq $b0 -or [double]::IsNaN($b0[$i])) { continue }
+                    $n[$i] = $g.N[$i]; $d[$i] = $g.D[$i] - $b0[$i]; $w[$i] = $gw.D[$i]
+                }
+                $dd[$j] = $d; $ww[$j] = $w; $nn[$j] = $n
+            }
+            $rs = [ScpPattern]::Response($dd, $ww, $nn)
+            $tx = @(for ($i = 0; $i -lt 9; $i++) { "$(2 + [int][math]::Floor($i / 3))|$(2 + $i % 3) $(if ([double]::IsNaN($rs[$i])) { '-' } else { Format-UiNum $rs[$i] '0.00' })" }) -join (T ' ; ')
+            Append-Log ((T "Table par motif, tête {0} : déplacement relu par le lecteur {1}, en part du déplacement écrit : {2} (constat, sans effet)") -f "$h", "$($mem.Src)", $tx)
+        }
+    } catch { Append-Log ((T "Table par motif : constat à la relecture non fait ({0}).") -f ([string]$_.Exception.Message).TrimEnd('.', ' ')) }
 }

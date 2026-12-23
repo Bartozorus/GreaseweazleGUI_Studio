@@ -469,12 +469,14 @@ function Get-WrMeasureDone($r) {
 function Get-WrVerifyDoneText($rep) {
     # rc10 : resultat de la verification du contenu a la premiere analyse du controle, pour sa ligne du suivi : aucune
     # difference, pistes differentes (illisibles tant qu une reecriture ne les corrige pas), ou comparaison non faite
-    $c = $rep.Content
-    if (-not $c) { return (T "Contenu non comparé à l'image.") }
-    if ($c.Why) { return ((T "Contenu non comparé à l'image ({0}).") -f "$($c.Why)") }
+    # 12.15 rc3 : pistes du flux prepare que rien n a pu comparer ('nocmp', 143) : nommees a la suite
+    $c = $rep.Content; $x = ''
+    if ($rep.Pat) { $nc = @(Get-PatternNoCmp $rep); if ($nc.Count -gt 0) { $x = ' ' + ((T "{0} piste(s) non vérifiée(s) : {1}.") -f "$($nc.Count)", "$(Format-TrackList $nc)") } }
+    if (-not $c) { return (T "Contenu non comparé à l'image.") + $x }
+    if ($c.Why) { return ((T "Contenu non comparé à l'image ({0}).") -f "$($c.Why)") + $x }
     $d = Sort-TrackKeys @(@($rep.State.Keys) | Where-Object { $rep.State[$_] -and [string]$rep.State[$_].Content -ceq 'diff' })
-    if ($d.Count -eq 0) { return (T "Contenu comparé à l'image : aucune différence.") }
-    return ((T "Contenu comparé à l'image : {0} piste(s) différente(s) : {1}.") -f "$($d.Count)", "$(Format-TrackList $d)")
+    if ($d.Count -eq 0) { if ($x) { return (T "Contenu comparé à l'image.") + $x }; return (T "Contenu comparé à l'image : aucune différence.") }
+    return ((T "Contenu comparé à l'image : {0} piste(s) différente(s) : {1}.") -f "$($d.Count)", "$(Format-TrackList $d)") + $x
 }
 
 function Get-WrStepView($s) {
@@ -513,6 +515,8 @@ function Export-WrReport([string]$path = '') {
         $tn = if ($nm -like 'gw-log-*') { 'gw-qualite-' + $nm.Substring(7) } else { $nm + '-pistes' }
         $tp = Join-Path $dir ($tn + '.csv')
         if ($script:WrResult -and $script:WrResult.Map -and $lvAl.Items.Count -gt 0) { if ([int](Export-AlignTable $tp) -gt 0) { $r.Table = $tp } }
+        # 12.15 rc3 : pistes finalement ecrites avec la table par motif (Get-WrResult)
+        if ($script:WrResult -and [int]$script:WrResult.Pat -gt 0) { Append-Log ((T 'Rapport : ') + ((T 'table par motif : {0} piste(s)') -f "$([int]$script:WrResult.Pat)")) }
         if ($r.Table) { Append-Log ((T 'Rapport : journal enregistré dans {0} ; tableau des pistes dans {1}.') -f "$path", "$($r.Table)") }
         else { Append-Log ((T 'Rapport : journal enregistré dans {0} (aucun tableau de pistes pour cette écriture).') -f "$path") }
         Export-LogFile $path
@@ -585,6 +589,8 @@ function Get-WrResult($run) {
         $badQ = ($r.Kind -eq 'ok' -and $null -ne $chk.Score -and [int]$chk.ScoreLvl -ge 3)
         if ($badQ) { $r.Kind = 'watch' }
         $r.Title = switch ($r.Kind) { 'ok' { (T 'Écriture réussie') } 'watch' { (T 'Écriture à vérifier') } default { (T 'Écriture à refaire') } }
+        # 12.15 rc3 : pistes finalement ecrites avec la table par motif (Complete-WriteCheck, 170)
+        if ([int]$chk.Pat -gt 0) { $r.Pat = [int]$chk.Pat; $by += (T ' ; ') + ((T 'table par motif : {0} piste(s)') -f "$([int]$chk.Pat)") }
         $r.Text = (T '{0}. Contrôle : {1}.') -f "$by", "$($chk.Short)"
         $q = if ($null -ne $chk.Score) { '{0} · {1}' -f "$($chk.Score)", (Get-WrScoreWord ([int]$chk.ScoreLvl)) } else { (T 'non mesurée') }
         # rc10 : ecriture a refaire : score des pistes lisibles, sans qualificatif (« bonne » laissait croire le resultat

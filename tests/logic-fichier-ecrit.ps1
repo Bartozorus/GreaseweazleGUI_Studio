@@ -634,11 +634,11 @@ $siw = [string]$fnAst['Start-ImageWrite'].Extent.Text
 $e21 = @()
 if (-not $siw.Contains('$wImg = [string]$txtWFile.Text; $script:FluxWrite = $null; $script:WriteSplice = $null')) { $e21 += 'chemin de depart' }
 if (-not $siw.Contains("if ([System.IO.Path]::GetExtension(`$wImg).ToLower() -eq '.scp') { `$wImg = Invoke-FluxWritePrep")) { $e21 += 'appel hors SCP' }
-if ([regex]::Matches($siw, '"`"\$txtWFile\.Text`""').Count -ne 0 -or [regex]::Matches($siw, '"`"\$wImg`""').Count -ne 2) { $e21 += 'image des commandes' }
+if ([regex]::Matches($siw, '"`"\$txtWFile\.Text`""').Count -ne 0 -or [regex]::Matches($siw, '"`"\$wImg`""').Count -ne 3) { $e21 += 'image des commandes' }
 if (-not $siw.Contains('$script:Rep.WriteImage = $wImg')) { $e21 += 'Rep.WriteImage' }
 $cw = [string]$fnAst['Start-WriteCheck'].Extent.Text; $rw = @($fnAst.Keys | Where-Object { ([string]$fnAst[$_].Extent.Text).Contains('$rep.WriteImage') })
 if (-not $cw.Contains('if ($script:FluxWrite) { $null = Test-FluxWriteGwSplice $rep }') -or $rw.Count -lt 1) { $e21 += "controle : $($rw -join ',')" }
-Chk 'F21' ($e21.Count -eq 0) "Start-ImageWrite : image de gw = chemin de l onglet, remplace seulement pour un SCP par celui d Invoke-FluxWritePrep (qui le rend inchange sur le chemin de la rc1 : F13) ; deux commandes l emploient ; Rep.WriteImage pour les reecritures ; ecarts : $(Get-List $e21)"
+Chk 'F21' ($e21.Count -eq 0) "Start-ImageWrite : image de gw = chemin de l onglet, remplace seulement pour un SCP par celui d Invoke-FluxWritePrep (qui le rend inchange sur le chemin de la rc1 : F13) ; trois commandes l emploient (la troisieme : pistes ecrites depuis l image avec la table par motif) ; Rep.WriteImage pour les reecritures ; ecarts : $(Get-List $e21)"
 
 '--- F22 : octets de l image jamais deroules en object[]'
 $e22 = @()

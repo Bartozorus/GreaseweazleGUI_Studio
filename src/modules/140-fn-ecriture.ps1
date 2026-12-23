@@ -521,7 +521,13 @@ function Start-ImageWrite([switch]$NoWarmup) {
     # les pistes ecrites sont sures (Get-WriteContentPlan, sur les options de l ecriture : $base et celles du format)
     $headPcRaw = if ($slow) { Get-WriteHeadSpecs $userTs $pc0Raw $pc1Raw } else { $null }
     $cp = Get-WriteCheckPlan $txtWFile.Text $cmbWFmt.Text ([bool]$slow) $heads $headPcRaw $pc0Raw ([bool]$postForce)
+    # 12.15 rc3 : table par motif (Get-PatternPlan, 143 ; reglage patternTable, decoche : aucun effet) : pistes ecrites par un
+    # flux prepare, que gw ne verifie pas : le controle du contenu decide pour elles ; les pistes ecrites depuis l image
+    # gardent la verification de gw ($ctp.On faux). WriteSplice : fin d ecriture dite par gw pour chaque piste du flux (110)
+    $pp = Get-PatternPlan ([string]$txtWFile.Text) ([bool]$slow) $tw $tgtDrive $xp $tl $cp $heads $userTs (@($base) + @(Get-WriteFormatArgs)) ([string]$emCheck)
+    if ($pp.Text) { Append-Log $pp.Text }
     $ctp = Get-WriteContentPlan ([string]$txtWFile.Text) ([bool]$slow) $cp ([string]$emCheck) $userTs (@($base) + @(Get-WriteFormatArgs))
+    if ($pp.On) { $ctp.On = $false; $script:WriteSplice = @{} }
     $vp = Get-WriteVerifyPlan $cp $ctp
     $base += $vp.Args
     if (-not $slow -and $pc0) { $base += '--precomp'; $base += $pc0 }
@@ -556,18 +562,26 @@ function Start-ImageWrite([switch]$NoWarmup) {
         # Les champs correspondent aux tetes physiques (calibration) ; hswap : la tete logique h est ecrite par la tete 1 - h
         # (12.11, L10 : Get-WriteHeadSpecs)
         $headPc = Get-WriteHeadSpecs $userTs $pc0 $pc1
+        $nCmd = 0   # commandes gw write d une ecriture avec la table par motif
         foreach ($h in $heads) {
             if ($perHead) {
                 $hk = @(@($eraseKeys) | Where-Object { ([string]$_ -split '\.')[1] -eq "$h" })
                 foreach ($ec in (New-HfreqEraseCmds $hk (Get-TSpecExtras $userTs))) { $script:WriteQueue.Enqueue([string[]]$ec) }
             }
             $cmd = @($base); if ($headPc[$h]) { $cmd += '--precomp'; $cmd += $headPc[$h] }
+            if ($pp.On) {
+                # 12.15 rc3 : cylindres ecrits depuis l image, puis cylindres du flux prepare (sans --precomp : deja dans le flux)
+                $pcy = Get-PatternCyls $pp $h $userTs
+                if ($pcy.Direct) { $nCmd++; $script:WriteQueue.Enqueue([string[]]($cmd + @("--tracks=c=$($pcy.Direct):h=$h", "`"$wImg`""))) }
+                if ($pcy.Flux) { $nCmd++; $script:WriteQueue.Enqueue([string[]](@($base) + @("--tracks=c=$($pcy.Flux):h=$h", "`"$($pp.File)`""))) }
+                continue
+            }
             $script:WriteQueue.Enqueue([string[]]($cmd + @("--tracks=$(Set-TSpecHead $userTs $h)", "`"$wImg`"")))
         }
         $none = (T 'aucune')
         # 12.15 rc3 : precompensation deja dans les pistes regularisees : « aucune » ne vaut que pour gw
         if ($regAsk -and $script:Restore.Regular -and $script:FluxWrite.Prec) { $none = (T 'aucune transmise à gw (déjà mise dans les pistes régularisées)') }
-        Append-Log ((T "Écriture lente : {0} commande(s) gw write, tête 0 puis tête 1 ; precomp tête 0 : {1} ; tête 1 : {2}") -f "$($heads.Count)", "$(if ($headPc[0]) { $headPc[0] } else { $none })", "$(if ($headPc[1]) { $headPc[1] } else { $none })")
+        Append-Log ((T "Écriture lente : {0} commande(s) gw write, tête 0 puis tête 1 ; precomp tête 0 : {1} ; tête 1 : {2}") -f "$(if ($pp.On) { $nCmd } else { $heads.Count })", "$(if ($headPc[0]) { $headPc[0] } else { $none })", "$(if ($headPc[1]) { $headPc[1] } else { $none })")
     }
     # Prechauffage de l ecriture lente (Start-WriteWarmup) : un cylindre sur 10 des pistes ecrites, tetes ecrites
     $warmTs = if ($slow) { Get-WriteWarmupTSpec $userTs ([int[]]$heads) $txtWFile.Text } else { $null }
@@ -592,7 +606,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
         try {
             # 12.14 : pistes dont la precompensation a ete adaptee a leur longueur (Mix) gardees avec la memoire, et courbe
             # de chaque tete telle qu elle est ecrite (profils adaptes : $headPc en ecriture lente, $pc0 en ecriture rapide)
-            $twm = New-TargetWriteMemory $tw $wf $xp $xp.Recal ([bool]$slow) $userTs ([string]$txtWFile.Text) $heads ([bool]($post -and -not $blocker)) (@($eraseKeys | Where-Object { $_ }).Count) $(if ($tl) { $tl.Mix } else { $null })
+            $twm = New-TargetWriteMemory $tw $wf $xp $xp.Recal ([bool]$slow) $userTs ([string]$txtWFile.Text) $heads ([bool]($post -and -not $blocker)) (@($eraseKeys | Where-Object { $_ }).Count) $(if ($tl) { $tl.Mix } else { $null }) $(if ($pp.On) { $pp } else { $null })
             if ($tl -and $tl.Plan -and $tl.Plan.On) { foreach ($lk in @($twm.H.Keys)) { $ws = if ($slow) { $headPc[[int]$lk] } else { $pc0 }; if ($ws) { $twm.H[$lk].W = [string]$ws } } }
             Set-TargetWritePending $twm
         }
@@ -607,6 +621,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
         # Options de lecteur reprises par les relectures de controle (gw read les accepte toutes)
         $readOpts = @(Get-DriveReadArgs)
         New-WriteCheck $base $txtWFile.Text $userTs ([int]$numWRepair.Value) $readOpts $headPc $emCheck
+        if ($pp.On) { $script:Rep.Pat = New-PatternRep $pp }   # 12.15 rc3 : pistes du flux prepare, a verifier par le controle
         $script:Rep.WriteImage = $wImg                     # 12.15 rc2 (A1) : fichier des reecritures du controle (170)
         $script:Rep.ByContent = [bool]$vp.ByCheck          # 12.12 rc9 : ecriture sans la verification de gw (170)
         # 12.10 : ecriture pour un lecteur cible : le controle relit avec le lecteur qui a ecrit (pas de relecture par la
@@ -624,6 +639,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
             # 12.14 : pistes dont la precompensation a ete adaptee a leur longueur : exces calcule avec la valeur ecrite et
             # le besoin de leur longueur, lu avant Rep.AsymExcess (Get-RepAsymExcess, 170 ; Get-TrackLenAsymExcess, 142)
             if ($tl -and $tl.Asym -and $tl.Asym.Count -gt 0) { $script:Rep.AsymMix = $tl.Asym }
+            if ($pp.On) { $script:Rep.AsymMix = Get-PatternAsymMix $script:Rep.AsymMix $pp }   # 12.15 rc3 : aucune asymetrie attendue
             # 12.11 rc7 (R16) : gain de l asymetrie attendue par tete relue (hswap compris, comme l exces) : 2 x pente de
             # l asymetrie relue de la mesure dont le facteur est applique ($wf.SRel, Get-WriteFactorPlan), sinon le repli
             # (Get-AsymExpGain, 190) ; une ligne de journal. Correction par zones decidee par Get-WriteZonePlan (Rep.ZoneFix,
@@ -645,6 +661,11 @@ function Start-ImageWrite([switch]$NoWarmup) {
             # 12.13 rc6 : methode du facteur mesure par tete relue (Rep.HeadBy : KBy de Get-TargetZoneAdvice ; 'marge' : la
             # correction d une tete entiere est possible aussi pour une tete d origine 'mesure')
             $script:Rep.HeadFix = [bool](Get-WriteHeadFixPlan $true $cp ([int]$numWRepair.Value)).On
+            # 12.15 rc3 : la table change expres l asymetrie que ces corrections reglent
+            if ($pp.On -and ($script:Rep.ZoneFix -or $script:Rep.HeadFix)) {
+                $script:Rep.ZoneFix = $false; $script:Rep.HeadFix = $false
+                Append-Log ((T "Corrections des zones et d'une tête entière suspendues pour cette écriture : la table par motif modifie l'asymétrie que lit le lecteur {0}.") -f "$tgtDrive")
+            }
             if ($script:Rep.ZoneFix -or $script:Rep.HeadFix) { try { $script:Rep.ZoneAdvice = Get-TargetZoneAdvice $wf ([bool]$slow) $userTs ([string]$txtWFile.Text) } catch { $script:Rep.ZoneAdvice = $null } }
             $script:Rep.HeadSrc = $(if ($script:Rep.ZoneAdvice) { $script:Rep.ZoneAdvice.KSrc } else { $null })
             $script:Rep.HeadBy = $(if ($script:Rep.ZoneAdvice) { $script:Rep.ZoneAdvice.KBy } else { $null })
@@ -2141,6 +2162,8 @@ function Get-TargetTransferPlan($tw, $wf, $td, [bool]$slow) {
     # facteur de cette ecriture comme pour le meme lecteur ($wf, Get-WriteFactorPlan : par tete en ecriture lente, moyenne
     # des deux tetes en ecriture rapide, ConvertTo-ScaledSpec, borne $wf.Hard) ; courbe ecrite : Get-TargetTransferSpec
     # (D, Sp, X), meme borne. Rend @{ P0 ; P1 ; T = @{ 0 ; 1 } (Get-TargetTransferSpec) ; Line ; Recal (Get-TargetRecalPlan, rc8) }
+    # 12.15 rc3 : Args = @{ 0 ; 1 }, arguments passes a Get-TargetTransferSpec pour chaque tete, sans le recalage (dose des
+    # pistes ecrites avec la table par motif : Get-PatternDose, 143)
     $own = @($tw.Own); $xc = @($tw.Curves); $cap = [int]$wf.Hard
     $d0 = [string]$td.P0; $d1 = [string]$td.P1
     # 12.12 : profils avant le facteur et facteur de chaque tete, pour le rapport calcule avant l arrondi au ns
@@ -2156,6 +2179,8 @@ function Get-TargetTransferPlan($tw, $wf, $td, [bool]$slow) {
     $t0 = Get-TargetTransferSpec $d0 ([string]$own[0].Spec) ([string]$xc[0].Spec) 0 $cap ([double]$rc.O[0]) $b0 $k0 $cap
     $t1 = if ($slow) { Get-TargetTransferSpec $d1 ([string]$own[$own.Count - 1].Spec) ([string]$xc[$xc.Count - 1].Spec) 0 $cap ([double]$rc.O[1]) $b1 $k1 $cap } else { $t0 }
     $r = @{ P0 = $t0.Spec; P1 = $t1.Spec; T = @{ 0 = $t0; 1 = $t1 }; Line = ''; Recal = $rc }
+    $r.Args = @{ 0 = @{ D = $d0; Sp = [string]$own[0].Spec; X = [string]$xc[0].Spec; Cap = $cap; Base = $b0; F = $k0; Hard = $cap } }
+    $r.Args[1] = if ($slow) { @{ D = $d1; Sp = [string]$own[$own.Count - 1].Spec; X = [string]$xc[$xc.Count - 1].Spec; Cap = $cap; Base = $b1; F = $k1; Hard = $cap } } else { $r.Args[0] }
     # Origine de D : mesure de cette disquette ou courbe propre, facteur de cette ecriture (texte de Get-WriteFactorSrcText)
     $kt = @{ own = (T 'courbe du lecteur'); quick = (T 'calibration rapide de cette disquette'); complete = (T 'mesure complète de cette disquette') }
     $src = [string]$tw.Src; $tgt = [string]$tw.Tgt

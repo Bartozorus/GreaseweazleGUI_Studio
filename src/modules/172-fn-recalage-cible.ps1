@@ -647,6 +647,11 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
         }
         $n = @($rep.Written.Keys).Count
         if ($n -eq 0) { $n = @($rep.State.Keys).Count }
+        # 12.15 rc3 : ecriture avec la table par motif : pistes finalement reecrites depuis l image, sans elle (143)
+        if ($p.Pat -and [double]$p.Pat.Q -gt 0 -and $rep.Pat -and $rep.Pat.Direct.Count -gt 0) {
+            $dr = Sort-TrackKeys @(@(@($p.Pat.Dir) + @($rep.Pat.Direct.Keys)) | Where-Object { $_ } | Select-Object -Unique)
+            $p.Pat.Dir = [string[]]@($dr)
+        }
     } else { $n = @($p.Written.Keys).Count }
     if ($n -eq 0) { $n = [int]$p.PlanTracks }
     $p.Tracks = $n
