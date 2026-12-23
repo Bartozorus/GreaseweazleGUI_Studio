@@ -3073,7 +3073,9 @@ $script:I18n["Contrôle après écriture : effacement renforcé avant la réécr
 $script:I18n["Effacement renforcé des pistes à réécrire ({1}) avant leur réécriture (disquette double densité), {2} effacements simples puis {3} haute fréquence : {0}."] = 'Reinforced erase of the tracks to rewrite ({1}) before their rewrite (double-density disk), {2} plain erases then {3} high-frequency: {0}.'
 $script:I18n["Contrôle après écriture : piste(s) effacée(s) et non réécrite(s) après l'arrêt de gw : {0}. Elles sont vierges sur la disquette : réécrivez l'image."] = 'Check after writing: track(s) erased and not rewritten after gw stopped: {0}. They are blank on the disk: write the image again.'
 $script:I18n['Effacement renforcé des pistes difficiles'] = 'Reinforced erase of difficult tracks'
-$script:I18n["Écriture soignée d'une disquette double densité, avec effacement avant l'écriture : les pistes dont la marge de lecture est la plus mince reçoivent en tout 8 effacements simples puis 8 effacements haute fréquence. Avant l'écriture : pistes très longues ou protégées contre la copie d'une image IPF, les autres gardant les passes réglées ci-dessus. Au contrôle : pistes à réécrire, quand une passe en compte 16 au plus. Chaque effacement ajouté dure quelques secondes ; au contrôle, ils peuvent ajouter une à quelques minutes par passe, non comptées dans la durée annoncée. Cette recette a été mesurée meilleure que celle à 8 passes sur des pistes ordinaires d'une disquette, avec un couple de lecteurs ; son emploi sur les pistes difficiles est une extrapolation, non mesurée sur ces pistes. Le lecteur qui écrit ne voit presque pas ce que ces passes enlèvent : Studio ne détecte pas un besoin d'effacement. Sans effet sur l'écriture rapide et la restauration."] = 'Careful write of a double-density disk, with an erase before writing: the tracks with the thinnest read margin get 8 plain erases then 8 high-frequency erases in all. Before writing: very long or copy-protected tracks of an IPF image, the others keeping the passes set above. During the check: tracks to rewrite, when a pass has 16 at most. Each added erase takes a few seconds; during the check, they can add one to a few minutes per pass, not counted in the announced duration. This recipe was measured better than the 8-pass one on ordinary tracks of one disk, with one pair of drives; its use on difficult tracks is an extrapolation, not measured on those tracks. The writing drive sees almost nothing of what these passes remove: Studio does not detect a need for erasing. No effect on fast write and restore.'
+$script:I18n["Écriture soignée d'une disquette double densité, avec effacement avant l'écriture : les pistes dont la marge de lecture est la plus mince reçoivent en tout 8 effacements simples puis 8 effacements haute fréquence. Avant l'écriture : pistes très longues ou protégées contre la copie d'une image IPF, les autres gardant les passes réglées ci-dessus. Au contrôle : pistes à réécrire, quand une passe en compte 16 au plus. Chaque effacement ajouté dure quelques secondes ; au contrôle, ils ajoutent le plus souvent moins d'une minute par passe, deux minutes environ quand elle réécrit 16 pistes, non comptées dans la durée annoncée. Cette recette a été mesurée meilleure que celle à 8 passes sur des pistes ordinaires d'une disquette, avec un couple de lecteurs ; son emploi sur les pistes difficiles est une extrapolation, non mesurée sur ces pistes. Le lecteur qui écrit ne voit presque pas ce que ces passes enlèvent : Studio ne détecte pas un besoin d'effacement. Sans effet sur l'écriture rapide et la restauration."] = 'Careful write of a double-density disk, with an erase before writing: the tracks with the thinnest read margin get 8 plain erases then 8 high-frequency erases in all. Before writing: very long or copy-protected tracks of an IPF image, the others keeping the passes set above. During the check: tracks to rewrite, when a pass has 16 at most. Each added erase takes a few seconds; during the check, they usually add less than a minute per pass, about two minutes when it rewrites 16 tracks, not counted in the announced duration. This recipe was measured better than the 8-pass one on ordinary tracks of one disk, with one pair of drives; its use on difficult tracks is an extrapolation, not measured on those tracks. The writing drive sees almost nothing of what these passes remove: Studio does not detect a need for erasing. No effect on fast write and restore.'
+# 12.15 rc3 (etape 12h) : erreur de gw pendant une passe, seules des pistes differentes restent (Complete-WriteCheck, 170)
+$script:I18n[" ; contenu de {0} piste(s) encore différent de l'image : {1}. Réécrivez l'image."] = '; content of {0} track(s) still different from the image: {1}. Rewrite the image.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -19854,18 +19856,26 @@ function Get-PatternAsymMix($mix, $plan) {
     return $o
 }
 
-function Get-PatternOpen($rep) {
+function Get-PatternOpen($rep, [switch]$NoDiff) {
     # Pistes dont la derniere ecriture vient du flux prepare et dont rien n a verifie le contenu (Rep.Pat : cles de Flux sans
-    # Ok), triees ; aucune sans table. Jamais tirees de Rep.State, vide avant la premiere relecture
+    # Ok), triees ; aucune sans table. Jamais tirees de Rep.State, vide avant la premiere relecture. -NoDiff (etape 12h), pour
+    # les textes montres : sans celles dont la derniere mesure dit le contenu different (State[k].Content 'diff') : comparees,
+    # elles sont dites differentes, pas non verifiees. Les decisions (niveau, reecritures) gardent la liste entiere. Piste deja
+    # reecrite depuis l image par une commande que gw n a pas finie (Pat.Run, WriteTracks) : sa mesure date d avant cette
+    # reecriture, elle reste non verifiee
     if (-not $rep -or -not $rep.Pat -or -not $rep.Pat.Flux) { return }
-    foreach ($k in (Sort-TrackKeys @(@($rep.Pat.Flux.Keys) | Where-Object { -not $rep.Pat.Ok.ContainsKey([string]$_) }))) { [string]$k }
+    foreach ($k in (Sort-TrackKeys @(@($rep.Pat.Flux.Keys) | Where-Object { -not $rep.Pat.Ok.ContainsKey([string]$_) }))) {
+        if ($NoDiff -and $rep.State -and $rep.State[[string]$k] -and [string]$rep.State[[string]$k].Content -ceq 'diff' -and
+            -not ($rep.Pat.Run -and $script:WriteTracks -and $script:WriteTracks.ContainsKey([string]$k))) { continue }
+        [string]$k
+    }
 }
 
 function Get-PatternOpenText($rep, [switch]$WrittenOnly, [switch]$NoAdvice) {
-    # Texte de ces pistes pour le verdict et le journal ; '' sans elles. -WrittenOnly : arret pendant l ecriture : seulement
+    # Texte de ces pistes (-NoDiff) pour le verdict et le journal ; '' sans elles. -WrittenOnly : arret pendant l ecriture : seulement
     # celles que gw a deja ecrites (Rep.Written, et WriteTracks pour la commande en cours). -NoAdvice : sans « Reecrivez
     # l image » : le verdict vient de le dire, ou conseille une autre disquette (Get-ContentVerdict, 170 : Redo)
-    $k = @(Get-PatternOpen $rep)
+    $k = @(Get-PatternOpen $rep -NoDiff)
     if ($WrittenOnly) { $k = @($k | Where-Object { ($rep.Written -and $rep.Written.ContainsKey($_)) -or ($script:WriteTracks -and $script:WriteTracks.ContainsKey($_)) }) }
     if ($k.Count -eq 0) { return '' }
     if ($NoAdvice) { return ((T '{0} piste(s) écrites par le flux préparé non vérifiées : {1}') -f "$($k.Count)", (Format-TrackList $k)) }
@@ -25250,7 +25260,7 @@ function Get-ContentCheckText($rep) {
         if ($rep.Pat) {
             # 12.15 rc3 : table par motif : defaut au premier controle ou pendant une passe (WhyPass, Set-PatternVerdicts, 143) ;
             # les pistes verifiees avant, ou reecrites depuis l image, le restent : seules celles encore en attente sont nommees
-            $op = @(Get-PatternOpen $rep); $ot = $(if ($op.Count) { Format-TrackList $op } else { (T 'aucune') }); $y = "$($c.Why)".TrimEnd('.', ' ')
+            $op = @(Get-PatternOpen $rep -NoDiff); $ot = $(if ($op.Count) { Format-TrackList $op } else { (T 'aucune') }); $y = "$($c.Why)".TrimEnd('.', ' ')
             $wp = [int]$(if ($null -ne $c.WhyPass) { $c.WhyPass } else { $rep.Round })
             if ($wp -gt 0) { return ((T "Vérification du contenu : comparaison à l'image interrompue à la passe de réécriture {0}, {1}. Pistes du flux préparé encore non vérifiées : {2}.") -f "$wp", $y, $ot) }
             return ((T "Vérification du contenu : comparaison à l'image non aboutie au premier contrôle, {0}. Pistes du flux préparé encore non vérifiées : {1}.") -f $y, $ot)
@@ -25263,13 +25273,16 @@ function Get-ContentCheckText($rep) {
     # Etape 12g : pistes du flux prepare restees non verifiees (Get-PatternOpen, 143), par exemple sans la ligne « Write all »
     # de gw : leur comparaison ne vaut rien, elles ne comptent ni comme comparees ni comme non comparees, leur nombre a part ;
     # celles au contenu different restent dites differentes
-    $opn = @{}; if ($rep.Pat) { foreach ($k in @(Get-PatternOpen $rep)) { if (-not ($c.Done.ContainsKey($k) -and [int]$c.Done[$k] -gt 0)) { $opn[$k] = $true } } }
-    $dk = @(@($c.Done.Keys) | Where-Object { -not (& $ipfC $_) -and -not $opn.ContainsKey([string]$_) })
+    $opn = @{}; if ($rep.Pat) { foreach ($k in @(Get-PatternOpen $rep -NoDiff)) { if (-not ($c.Done.ContainsKey($k) -and [int]$c.Done[$k] -gt 0)) { $opn[$k] = $true } } }
+    # Etape 12h : piste differente a sa derniere mesure, dont une passe interrompue a retire le resultat (Start-PatternPass, 143)
+    # sans la relire : comparee et differente, comme dans le reste du bilan
+    $dfX = @{}; if ($rep.Pat) { foreach ($k in @(Get-PatternOpen $rep)) { if (-not $opn.ContainsKey($k) -and -not $c.Done.ContainsKey($k)) { $dfX[$k] = $true } } }
+    $dk = @(@(@($c.Done.Keys) + @($dfX.Keys)) | Where-Object { -not (& $ipfC $_) -and -not $opn.ContainsKey([string]$_) })
     $skN = @(@($c.Skip.Keys) | Where-Object { -not (& $ipfC $_) -and -not $opn.ContainsKey([string]$_) }).Count
     $pN = @(@(@($c.Done.Keys) + @($c.Skip.Keys)) | Where-Object { & $ipfC $_ }).Count
     $n = $dk.Count
     if ($n -eq 0) { return '' }
-    $bad = Sort-TrackKeys @($dk | Where-Object { [int]$c.Done[$_] -gt 0 })   # tableau, vide compris (pas de @() autour)
+    $bad = Sort-TrackKeys @($dk | Where-Object { $dfX.ContainsKey([string]$_) -or [int]$c.Done[$_] -gt 0 })   # tableau, vide compris (pas de @() autour)
     $sk = $(if ($skN -gt 0) { (T ' ; {0} piste(s) non comparée(s)') -f "$skN" } else { '' }) + $(if ($pN -gt 0) { (T " ; {0} piste(s) protégée(s) contre la copie de l'image IPF, non jugée(s)") -f "$pN" } else { '' })
     if ($opn.Count -gt 0) { $sk += ((T ' ; {0} piste(s) du flux préparé non vérifiée(s)') -f "$($opn.Count)") }
     $ns = if ($c.Sure) { @($dk | Where-Object { $c.Sure.ContainsKey([string]$_) }).Count } else { 0 }
@@ -26320,8 +26333,12 @@ function Complete-WriteCheck([switch]$GwError) {
     if ($cv.Text) { $txt += $cv.Text; if ([int]$cv.Level -gt $lvl) { $lvl = [int]$cv.Level } }
     # 12.15 rc3 : dernier filet de la table par motif : une piste du flux prepare, que gw ne verifie pas, sans comparaison
     # reussie de son contenu (Get-PatternOpen, 143) : erreur, quelle que soit la cause
-    $pOpen = @(); if ($rep.Pat) { $pOpen = @(Get-PatternOpen $rep) }
-    if ($pOpen.Count -gt 0) { $txt += (T ' ; ') + (Get-PatternOpenText $rep -NoAdvice:([bool]$cv.Redo)); $lvl = 3 }
+    # Etape 12h : $pOpen decide (niveau, PatOnly) ; $pNv, sans les pistes au contenu different, deja nommees : dans les textes
+    $pOpen = @(); $pNv = @(); if ($rep.Pat) { $pOpen = @(Get-PatternOpen $rep); $pNv = @(Get-PatternOpen $rep -NoDiff) }
+    if ($pOpen.Count -gt 0) { $lvl = 3 }
+    if ($pNv.Count -gt 0) { $txt += (T ' ; ') + (Get-PatternOpenText $rep -NoAdvice:([bool]$cv.Redo)) }
+    # Erreur de gw : Get-ContentVerdict ne dit rien ; s il ne reste que des pistes differentes, elles et le conseil sont dits ici
+    elseif ($pOpen.Count -gt 0 -and $GwError) { $txt += ((T " ; contenu de {0} piste(s) encore différent de l'image : {1}. Réécrivez l'image.") -f "$($pOpen.Count)", "$(Format-TrackList $pOpen)") }
     # 12.15 rc3 : pistes a la limite de la source : a verifier, a refaire si la relecture en trouve une critique
     if ($lim.Count -gt 0) {
         $txt += ((T " ; {0} piste(s) à la limite de la source, non comptée(s) comme saine(s) : {1} (jitter déjà au-delà de {2} ns dans la source : une autre disquette n'y changerait probablement rien)") -f "$($lim.Count)", "$(Format-TrackList $lim)", "$($script:JitterStdOk)")
@@ -26366,23 +26383,23 @@ function Complete-WriteCheck([switch]$GwError) {
     if ($taw.Warn -and -not $GwError -and $n -gt 0 -and $weak.Count -eq 0) { $short = (T "{0}/{1} pistes saines, disquette déconseillée pour le lecteur cible") -f "$nOk", "$n" }
     if ($cv.Short) { $short = [string]$cv.Short }         # rc9 : le contenu d abord (different de l image, ou non verifie)
     if ($cv.Short -and $dfK.Count -gt 0 -and $wkO.Count -gt 0) { $short += (T ' ; ') + ((T "{0} piste(s) faible(s) : {1}") -f "$($wkO.Count)", "$(Format-TrackList $wkO)") }   # 12.15 rc3
-    if ($pOpen.Count -gt 0) {
-        $pTxt = ((T '{0} piste(s) du flux préparé non vérifiée(s) : {1}') -f "$($pOpen.Count)", "$(Format-TrackList $pOpen)")
-        $wkP = @($wkA | Where-Object { $pOpen -notcontains $_ })
-        if ($pOpen.Count + $wkP.Count -le [int]$script:CheckListMax) {
+    if ($pNv.Count -gt 0) {
+        $pTxt = ((T '{0} piste(s) du flux préparé non vérifiée(s) : {1}') -f "$($pNv.Count)", "$(Format-TrackList $pNv)")
+        $wkP = @($wkA | Where-Object { $pNv -notcontains $_ })
+        if ($pNv.Count + $wkP.Count -le [int]$script:CheckListMax) {
             if ($GwError -or $cv.Short -or $wkA.Count -gt 0) { $short += (T ' ; ') + $pTxt } else { $short = $pTxt }
         } else {
             # Trop de pistes pour l ecran de fin : leur nombre sur le total ; le journal les nomme (les 24 premieres et le
             # nombre des autres, Format-TrackList). Garde-fou aux pistes differentes : le texte du contenu a deja ce compte
-            $pTxt = ((T '{0} piste(s) du flux préparé non vérifiée(s) sur {1} (voir le journal)') -f "$($pOpen.Count)", "$([math]::Max($n, $pOpen.Count))")
+            $pTxt = ((T '{0} piste(s) du flux préparé non vérifiée(s) sur {1} (voir le journal)') -f "$($pNv.Count)", "$([math]::Max($n, $pNv.Count))")
             $nDf = @(@($rep.State.Values) | Where-Object { $_ -and [string]$_.Content -ceq 'diff' }).Count
-            if ($GwError) { $short = ((T 'erreur de gw ; {0} piste(s) sur {1} non vérifiée(s) (voir le journal)') -f "$($pOpen.Count)", "$([math]::Max($n, $pOpen.Count))") }
+            if ($GwError) { $short = ((T 'erreur de gw ; {0} piste(s) sur {1} non vérifiée(s) (voir le journal)') -f "$($pNv.Count)", "$([math]::Max($n, $pNv.Count))") }
             elseif ($cv.ShortN) { $short = [string]$cv.ShortN + (T ' ; ') + $pTxt }
             elseif ($rep.Safety -and $cv.Short -and $nDf -gt 0) { $short = [string]$cv.Short + (T ' (voir le journal)') }
             elseif ($wkP.Count -gt 0) { $short = ((T '{0} piste(s) faible(s)') -f "$($wkP.Count)") + (T ' ; ') + $pTxt }
             else { $short = $pTxt }
         }
-    }
+    } elseif ($pOpen.Count -gt [int]$script:CheckListMax -and $rep.Safety -and $cv.Short -and -not $GwError) { $short = [string]$cv.Short + (T ' (voir le journal)') }   # toutes differentes : texte d avant
     if ($lim.Count -gt 0 -and -not $GwError) {
         if ($weak.Count -eq 0 -and -not $cv.Short) { $short = (T "{0}/{1} pistes saines") -f "$nSn", "$n" }
         $short += (T ' ; ') + ((T "{0} piste(s) à la limite de la source : {1}") -f "$($lim.Count)", "$(Format-TrackList $lim)")
@@ -26542,6 +26559,8 @@ function Stop-WriteCheck([switch]$GwError, [switch]$Erasing) {
         Remove-PatternFiles $rep.Pat
         $pTxt = Get-PatternOpenText $rep -WrittenOnly:([int]$rep.Round -eq 0)
         if ($pTxt -and -not $Erasing) { Append-Log $pTxt }
+        # Etape 12h : piste differente deja reecrite par la commande arretee : dite non verifiee, pas encore differente
+        $pNv = @(Get-PatternOpen $rep -NoDiff); $cdx = @($cdx | Where-Object { $pNv -notcontains [string]$_ })
     }
     if (@($cdx).Count -gt 0) { Append-Log ((T "Contrôle interrompu : le contenu de {0} piste(s) diffère encore de l'image : {1}. Réécrivez l'image.") -f "$(@($cdx).Count)", "$(Format-TrackList $cdx)") }
     if (-not $Erasing -and $rep.ByContent -and (-not $rep.Content -or $rep.Content.Done.Count -eq 0)) { Append-Log (T "La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image.") }
@@ -52107,7 +52126,7 @@ $rowsSet += New-SetRow 'write' (T 'Durée du préchauffage, en minutes') (T 'Au 
 # une restauration n efface qu une fois ; 12.15 rc3 : premiere moitie simple a partir de 8 (PlainEraseMinPasses, 040)
 $rowsSet += New-SetRow 'write' (T "Passes d'effacement avant une écriture soignée") (T "Écriture soignée d'une disquette double densité : effacements complets de ses pistes avant l'écriture de l'image, environ 40 s chacun. À partir de 8 passes, la première moitié (arrondie à l'inférieur) se fait en effacement simple, sans signal haute fréquence, et le reste en effacement haute fréquence ; en dessous, toutes en haute fréquence. Essayé sur une seule disquette et un seul couple de lecteurs : à nombre de passes égal, il restait moins de traces de l'ancien contenu. 1 : un seul, comme avant, sauf pour les pistes difficiles si le réglage suivant est coché. Sans effet sur l'écriture rapide, la restauration, la mesure de la disquette, les calibrations et les réécritures du contrôle.") 'num' 'eraseHfreqPasses'
 # 12.15 rc3 : effacement renforce des pistes difficiles (reglage hardErase, HardErasePasses et HardRewriteMaxTracks, 040)
-$rowsSet += New-SetRow 'write' (T 'Effacement renforcé des pistes difficiles') (T "Écriture soignée d'une disquette double densité, avec effacement avant l'écriture : les pistes dont la marge de lecture est la plus mince reçoivent en tout 8 effacements simples puis 8 effacements haute fréquence. Avant l'écriture : pistes très longues ou protégées contre la copie d'une image IPF, les autres gardant les passes réglées ci-dessus. Au contrôle : pistes à réécrire, quand une passe en compte 16 au plus. Chaque effacement ajouté dure quelques secondes ; au contrôle, ils peuvent ajouter une à quelques minutes par passe, non comptées dans la durée annoncée. Cette recette a été mesurée meilleure que celle à 8 passes sur des pistes ordinaires d'une disquette, avec un couple de lecteurs ; son emploi sur les pistes difficiles est une extrapolation, non mesurée sur ces pistes. Le lecteur qui écrit ne voit presque pas ce que ces passes enlèvent : Studio ne détecte pas un besoin d'effacement. Sans effet sur l'écriture rapide et la restauration.") 'chk' 'hardErase'
+$rowsSet += New-SetRow 'write' (T 'Effacement renforcé des pistes difficiles') (T "Écriture soignée d'une disquette double densité, avec effacement avant l'écriture : les pistes dont la marge de lecture est la plus mince reçoivent en tout 8 effacements simples puis 8 effacements haute fréquence. Avant l'écriture : pistes très longues ou protégées contre la copie d'une image IPF, les autres gardant les passes réglées ci-dessus. Au contrôle : pistes à réécrire, quand une passe en compte 16 au plus. Chaque effacement ajouté dure quelques secondes ; au contrôle, ils ajoutent le plus souvent moins d'une minute par passe, deux minutes environ quand elle réécrit 16 pistes, non comptées dans la durée annoncée. Cette recette a été mesurée meilleure que celle à 8 passes sur des pistes ordinaires d'une disquette, avec un couple de lecteurs ; son emploi sur les pistes difficiles est une extrapolation, non mesurée sur ces pistes. Le lecteur qui écrit ne voit presque pas ce que ces passes enlèvent : Studio ne détecte pas un besoin d'effacement. Sans effet sur l'écriture rapide et la restauration.") 'chk' 'hardErase'
 # 12.15 rc2 (A1, A5) : point de fin d ecriture d une copie de flux (reglage fluxSplice, 040 ; Invoke-FluxWritePrep, 140)
 $rowsSet += New-SetRow 'write' (T "Placer la fin de l'écriture d'une copie de flux dans un espace vide") (T "Copie de flux SCP (restauration, ou image SCP de l'onglet Écriture) : quand l'index d'une piste tombe au milieu des données, la fin de l'écriture y laisserait un petit décalage. Studio place alors cette fin dans un espace vide de la piste, si la piste en a un de façon sûre, dans une copie de l'image ; l'original n'est pas modifié. Décoché : chaque piste est écrite d'un index à l'autre, comme avant.") 'chk' 'fluxSplice'
 $rowsSet += New-SetRow 'write' (T "Corriger les zones écartées de l'attendu (lecteur cible)") (T "Écriture pour un lecteur cible : des cylindres voisins dont l'asymétrie relue s'écarte dans le même sens de l'attendu sont réécrits avec une précompensation corrigée.") 'chk' $chkWZones $true

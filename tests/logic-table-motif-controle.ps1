@@ -19,7 +19,7 @@ $Wt = Get-TestRoot $Wt
 #      asymetrie attendue retrouvee par une piste reecrite depuis l image
 #  7h  (etape 12g) pistes du flux non verifiees : ligne du garde-fou, « reecrivez l image » une fois ; ligne de la verification du
 #      contenu, seulement les pistes vraiment comparees ; carte, etat, couleur et legende propres ; une piste differente en plus : un
-#      seul conseil, l autre disquette (7h4)
+#      seul conseil, l autre disquette (7h4), et la piste differente jamais comptee parmi les non verifiees (7h5 a 7h7)
 #  11  constat : part du deplacement ecrit retrouvee a la relecture par le lecteur qui ecrit ; table de base
 # Harnais : fonctions extraites de logic-table-motif-ecriture et de logic-cible-facteur ; vraies Start-WriteTabWrite,
 # Start-ImageWrite, Start-WriteCheck, Start-ContentRef (gw absent : aucun processus ; la conversion est ensuite simulee par un
@@ -415,7 +415,7 @@ try {
     if ($x.L.Short -cne "1 piste(s) faible(s) ; $mx piste(s) du flux préparé non vérifiée(s) sur 26 (voir le journal)" -or $x.L.PatOnly -or $x.E.Primary.Text -cne $oth -or -not $x.L.Text.Contains(' de réécriture : 13.1  ->  ')) { $r += "au-dela : « $($x.L.Short) », $($x.L.PatOnly), $($x.E.Primary.Text)" }
     # Une piste au contenu different en plus
     $fl = $flG.Clone(); $fl['13.1'] = $fM; $x = Invoke-TcOpen @($grK[0..($mx - 1)]) @() $fl
-    if ($x.L.Short -cne "1 piste(s) illisible(s) ; $($mx + 1) piste(s) du flux préparé non vérifiée(s) sur 26 (voir le journal)" -or $x.L.PatOnly -or $x.E.Primary.Text -cne $oth) { $r += "piste differente : « $($x.L.Short) », $($x.L.PatOnly), $($x.E.Primary.Text)" }
+    if ($x.L.Short -cne "1 piste(s) illisible(s) ; $mx piste(s) du flux préparé non vérifiée(s) sur 26 (voir le journal)" -or $x.L.PatOnly -or $x.E.Primary.Text -cne $oth) { $r += "piste differente : « $($x.L.Short) », $($x.L.PatOnly), $($x.E.Primary.Text)" }
     Chk '7g2' ($r.Count -eq 0) "avec une piste faible ou differente en plus : conseil habituel, autre disquette ; ecarts : $(if ($r.Count) { $r -join ' | ' } else { 'aucun' })"
     # Garde-fou : toutes non comparables, puis toutes differentes ; anglais
     $r = @(); $x = Invoke-TcOpen $grK
@@ -465,7 +465,7 @@ try {
     # Garde-fou : toutes non comparables, puis toutes differentes : le conseil une seule fois, ligne exacte au journal
     $r = @(); $hd = 'CONTRÔLE APRÈS ÉCRITURE : 26/26 pistes faibles'; $he = 'POST-WRITE CHECK: 26/26 '
     $wGf = @{ fr = @("$hd ou au contenu non vérifié, réécriture automatique non lancée (plus de la moitié des pistes) ; contenu différent de l'image, ou non comparable à elle, sur 26 piste(s) sur 26  ->  réécrivez l'image : elle sera écrite sans la table par motif, avec la vérification de gw ; 26 piste(s) écrites par le flux préparé non vérifiées : $grL",
-                    " ; contenu différent de l'image sur 26 piste(s) sur 26 : la comparaison de l'application ne convient sans doute pas à cette image  ->  réécrivez l'image : la vérification de gw sera gardée et la comparaison ne décidera plus pour elle ; 26 piste(s) écrites par le flux préparé non vérifiées : $grL"); en = @("; 26 track(s) written from the prepared flux not verified: $grL", "; 26 track(s) written from the prepared flux not verified: $grL") }
+                    " ; contenu différent de l'image sur 26 piste(s) sur 26 : la comparaison de l'application ne convient sans doute pas à cette image  ->  réécrivez l'image : la vérification de gw sera gardée et la comparaison ne décidera plus pour elle (relu par "); en = @("; 26 track(s) written from the prepared flux not verified: $grL", '; content different from the image on 26 track(s) out of 26: the comparison by the application probably does not suit this image  ->  write the image again: the gw verification will be kept and the comparison will no longer decide for it (') }
     $flD = @{}; foreach ($k in $grK) { $flD[$k] = $fM }
     foreach ($lg in 'fr', 'en') { foreach ($i in 0, 1) {
         $script:ContentOff = $null; $script:TcState = @{}; if ($i -eq 0) { foreach ($k in $grK) { $script:TcState[$k] = 'nc' } }
@@ -509,11 +509,11 @@ try {
 } catch { Chk '7h3' $false (Err $_) }
 
 try {
-    # Une piste au contenu different (sa derniere ecriture vient du flux : non verifiee elle aussi) et cinq non comparables : chaque
+    # Une piste au contenu different (dite differente, pas non verifiee) et cinq non comparables : chaque
     # conseil (apres « -> ») dit l autre disquette, jamais de reecrire l image, au journal comme a l ecran de fin. Sans elle : 7g1
-    $r = @(); $fl = $flG.Clone(); $fl['13.1'] = $fM; $k5 = @($grK[0..4]); $l5 = Format-TrackList $(Sort-TrackKeys @($k5 + @('13.1')))
-    $w5 = @{ fr = @("écrivez l'image sur une autre disquette ; 6 piste(s) écrites par le flux préparé non vérifiées : $l5", 'autre disquette', "(?i)réécrivez l'image", 'RÉESSAYER, AUTRE DISQUETTE')
-             en = @("write the image to another disk; 6 track(s) written from the prepared flux not verified: $l5", 'another disk', '(?i)write the image again|rewrite the image', 'TRY AGAIN, ANOTHER DISK') }
+    $r = @(); $fl = $flG.Clone(); $fl['13.1'] = $fM; $k5 = @($grK[0..4]); $l5 = Format-TrackList $(Sort-TrackKeys $k5)
+    $w5 = @{ fr = @("écrivez l'image sur une autre disquette ; 5 piste(s) écrites par le flux préparé non vérifiées : $l5", 'autre disquette', "(?i)réécrivez l'image", 'RÉESSAYER, AUTRE DISQUETTE')
+             en = @("write the image to another disk; 5 track(s) written from the prepared flux not verified: $l5", 'another disk', '(?i)write the image again|rewrite the image', 'TRY AGAIN, ANOTHER DISK') }
     foreach ($lg in 'fr', 'en') {
         $script:Lang = $lg; $x = Invoke-TcOpen $k5 @() $fl; $script:Lang = 'fr'; $t = [string]$x.L.Text; $w = $w5[$lg]
         if (-not $t.Contains($w[0]) -or $t.Contains("$($w[0]).") -or @($t -split '  ->  ' | Select-Object -Skip 1 | Where-Object { -not $_.Contains($w[1]) }).Count -gt 0 -or $t -match $w[2] -or [int]$x.L.Level -ne 3 -or $x.L.PatOnly) { $r += "$lg : « $t »" }
@@ -521,6 +521,66 @@ try {
     }
     Chk '7h4' ($r.Count -eq 0) "une piste differente et des pistes du flux non verifiees : un seul conseil, l autre disquette, francais et anglais ; ecarts : $(if ($r.Count) { $r -join ' | ' } else { 'aucun' })"
 } catch { $script:Lang = 'fr'; Chk '7h4' $false (Err $_) }
+
+try {
+    # Une piste comparee et trouvee differente n est pas « non verifiee » (etape 12h) : meme compte et memes pistes au journal
+    # (ligne de la verification, ligne finale), au bilan court, a l ecran de fin et sur la carte ; elle n y est que differente.
+    # Quatre non verifiees, aucune differente : textes d avant, mot pour mot ; une differente seule : rien sur des non verifiees
+    $r = @(); $fl = $flG.Clone(); $fl['13.1'] = $fM; $k3 = @('2.0', '5.1', '9.0'); $k4 = @('2.0', '5.1', '9.0', '12.1'); $l3 = '2.0, 5.1, 9.0'; $l4 = '2.0, 5.1, 9.0, 12.1'
+    $rxN = 'non vérifiée|not verified|unverified'; $rxP = 'flux préparé non vérifiée|prepared flux(?: track\(s\))? not verified'
+    $w = @{ 'fr3' = @("Vérification du contenu : 23 piste(s) comparée(s) au flux que gw tire de l'image, 1 différente(s) : 13.1 ; 3 piste(s) du flux préparé non vérifiée(s).", "écrivez l'image sur une autre disquette ; 3 piste(s) écrites par le flux préparé non vérifiées : $l3 (relu par ", '1 piste(s) illisible(s) ; 3 piste(s) du flux préparé non vérifiée(s) sur 26 (voir le journal)')
+            'en3' = @('Content verification: 23 track(s) compared with the flux gw derives from the image, 1 different: 13.1; 3 prepared flux track(s) not verified.', "write the image to another disk; 3 track(s) written from the prepared flux not verified: $l3 (", '1 unreadable track(s); 3 prepared flux track(s) not verified out of 26 (see the log)')
+            'fr4' = @("Vérification du contenu : 22 piste(s) comparée(s) au flux que gw tire de l'image, aucune différence ; 4 piste(s) du flux préparé non vérifiée(s).", "CONTRÔLE APRÈS ÉCRITURE : 22/26 pistes saines, après réécriture de 4 piste(s) en 3 passe(s) ; contenu non comparable à l'image sur 4 piste(s) ; 4 piste(s) écrites par le flux préparé non vérifiées : $l4. Réécrivez l'image. (relu par le lecteur A, pas par le lecteur cible 0)", '4 piste(s) du flux préparé non vérifiée(s) sur 26 (voir le journal)')
+            'en4' = @('Content verification: 22 track(s) compared with the flux gw derives from the image, no difference; 4 prepared flux track(s) not verified.', "POST-WRITE CHECK: 22/26 healthy tracks, after rewriting 4 track(s) in 3 pass(es); content not comparable with the image on 4 track(s); 4 track(s) written from the prepared flux not verified: $l4. Rewrite the image. (read back by drive A, not by target drive 0)", '4 prepared flux track(s) not verified out of 26 (see the log)') }
+    foreach ($lg in 'fr', 'en') { foreach ($n in 3, 4) {
+        $script:Lang = $lg; $x = Invoke-TcOpen $(if ($n -eq 3) { $k3 } else { $k4 }) @() $(if ($n -eq 3) { $fl } else { $flG }); $script:Lang = 'fr'; $e = $w["$lg$n"]
+        $lv = @($script:FkLog | Where-Object { "$_".StartsWith('Vérification du contenu') -or "$_".StartsWith('Content verification') } | Select-Object -Last 1); $nk = @(@($x.L.Map.Values) | Where-Object { [string]$_ -ceq 'nocmp' }).Count
+        if (($lv -join '|') -cne $e[0] -or -not ([string]$x.L.Text).Contains($e[1]) -or ($n -eq 4 -and [string]$x.L.Text -cne $e[1]) -or [string]$x.L.Short -cne $e[2] -or -not ([string]$x.E.Text).Contains($e[2])) { $r += "$lg, $n : « $($lv -join ' | ') » « $($x.L.Text) » « $($x.L.Short) » « $($x.E.Text) »" }
+        if ($nk -ne $n -or [int]$x.L.Level -ne 3 -or [string]$x.L.Map['13.1'] -cne $(if ($n -eq 3) { 'bad' } else { 'ok' }) -or [bool]$x.L.PatOnly -ne ($n -eq 4)) { $r += "$lg, $n : $nk sur la carte, 13.1 $($x.L.Map['13.1']), niveau $($x.L.Level), $($x.L.PatOnly)" }
+    }
+        # Deux non verifiees et la differente : au seuil du bilan court, chaque piste nommee une fois
+        $script:Lang = $lg; $x = Invoke-TcOpen @('2.0', '5.1') @() $fl; $script:Lang = 'fr'
+        if ([string]$x.L.Short -cne $(if ($lg -ceq 'fr') { '1 piste(s) illisible(s) : 13.1 ; 2 piste(s) du flux préparé non vérifiée(s) : 2.0, 5.1' } else { '1 unreadable track(s): 13.1; 2 prepared flux track(s) not verified: 2.0, 5.1' })) { $r += "$lg, deux : « $($x.L.Short) »" }
+        $script:Lang = $lg; $x = Invoke-TcOpen @() @() $fl; $script:Lang = 'fr'; $a = "$($script:FkLog -join "`n")`n$($x.L.Text)`n$($x.L.Short)`n$($x.E.Text)`n$($x.E.Advice)"
+        if ($a -match $rxN -or -not ([string]$x.L.Text).Contains($(if ($lg -ceq 'fr') { " ; 1 piste(s) illisible(s), contenu différent de l'image : 13.1  ->  " } else { '; 1 unreadable track(s), content different from the image: 13.1  ->  ' })) -or [int]$x.L.Level -ne 3 -or $x.L.PatOnly) { $r += "$lg, une differente seule : « $a »" }
+    }
+    Chk '7h5' ($r.Count -eq 0) "une differente et trois non verifiees : trois partout, francais et anglais ; quatre non verifiees : textes d avant ; une differente seule : aucune non verifiee ; ecarts : $(if ($r.Count) { $r -join ' | ' } else { 'aucun' })"
+    # Passe 1 interrompue avant la reecriture de 1.1, differente (tete 1), une fois 4.0, non comparable, effacee (tete 0) : 4.0 seule
+    # est non verifiee, 1.1 est dite faible ou non remesuree (erreur de gw) ou au contenu different (arret). Relecture pas encore
+    # finie : toutes les pistes ecrites par le flux, comme avant (7e2)
+    $r = @(); $fl = New-TcGood; $fl['1.1'] = $fM
+    foreach ($er in $true, $false) {
+        $script:TcState = @{ '4.0' = 'nc' }; Start-TcWrite $scP $fl $rfP; $rp = $script:Rep; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis; $okF = $rp.Pat.Flux.ContainsKey('1.1'); [void](Invoke-TcPass 1); $script:FkLog.Clear()
+        Stop-WriteCheck -GwError:$er; $lg = $script:FkLog -join "`n"; $l1 = @($script:FkLog | Where-Object { "$_" -match $rxP })
+        $w1 = $(if ($er) { ' : 1.1, 4.0  ->  ' } else { "Contrôle interrompu : le contenu de 1 piste(s) diffère encore de l'image : 1.1." })
+        $w2 = $(if ($er) { "Vérification du contenu : 10 piste(s) comparée(s) au flux que gw tire de l'image, 1 différente(s) : 1.1 ; 1 piste(s) du flux préparé non vérifiée(s)." } else { $w1 })
+        if (-not $okF -or $l1.Count -ne $(if ($er) { 2 } else { 1 }) -or (Get-TcM14 '4.0' 1) -ne 1 -or -not $lg.Contains($w1) -or -not $lg.Contains($w2)) { $r += "erreur de gw $er : « $lg »" }
+        if ($er -and ([int]$script:LastCheck.Level -ne 3 -or [string]$script:LastCheck.Short -cne 'contrôle interrompu par une erreur gw ; 1 piste(s) du flux préparé non vérifiée(s) : 4.0' -or [string]$script:LastCheck.Map['1.1'] -cne 'bad')) { $r += "bilan court : « $($script:LastCheck.Short) », carte $($script:LastCheck.Map['1.1'])" }
+    }
+    Chk '7h6' ($r.Count -eq 0 -and @(Get-TmPatternFiles).Count -eq 0) "erreur de gw ou arret pendant la passe 1, avant la reecriture d une piste differente : elle n est pas dite non verifiee ; ecarts : $(if ($r.Count) { $r -join ' | ' } else { 'aucun' })"
+} catch { $script:Lang = 'fr'; Chk '7h5' $false (Err $_) }
+try {
+    # 1.1 seule, differente, passe 1 interrompue. Avant sa reecriture (0 etape) : dite differente, avec le conseil de reecrire l image.
+    # Une fois effacee puis reecrite depuis l image (2 etapes), sans relecture : sa mesure ne vaut plus, elle est non verifiee
+    $r = @(); $fl = New-TcGood; $fl['1.1'] = $fM
+    $w = @{ 'fr0' = @("Vérification du contenu : 11 piste(s) comparée(s) au flux que gw tire de l'image, 1 différente(s) : 1.1.", " ; contenu de 1 piste(s) encore différent de l'image : 1.1. Réécrivez l'image. (relu par ", 'contrôle interrompu par une erreur gw')
+            'en0' = @('Content verification: 11 track(s) compared with the flux gw derives from the image, 1 different: 1.1.', '; content of 1 track(s) still different from the image: 1.1. Rewrite the image. (', $null)
+            'fr2' = @("Vérification du contenu : 10 piste(s) comparée(s) au flux que gw tire de l'image, aucune différence ; 1 piste(s) du flux préparé non vérifiée(s).", " ; 1 piste(s) écrites par le flux préparé non vérifiées : 1.1. Réécrivez l'image. (relu par ", 'contrôle interrompu par une erreur gw ; 1 piste(s) du flux préparé non vérifiée(s) : 1.1')
+            'en2' = @('Content verification: 10 track(s) compared with the flux gw derives from the image, no difference; 1 prepared flux track(s) not verified.', '; 1 track(s) written from the prepared flux not verified: 1.1. Rewrite the image. (', $null) }
+    foreach ($lg in 'fr', 'en') { foreach ($n in 0, 2) { foreach ($er in $true, $false) {
+        $script:TcState = @{}; Start-TcWrite $scP $fl $rfP; $rp = $script:Rep; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis; [void](Invoke-TcPass $n)
+        # gw simule ne note pas les ecritures dans EraseLog : fait ici, comme Read-GwOutput
+        if ($n -eq 2) { $script:EraseLog.Written['1.1'] = $true }
+        $okS = ([string]$rp.State['1.1'].Content -ceq 'diff' -and $rp.Pat.Flux.ContainsKey('1.1') -and [bool]$rp.Pat.Run -eq ($n -eq 2))
+        $script:FkLog.Clear(); $script:Lang = $lg; Stop-WriteCheck -GwError:$er; $script:Lang = 'fr'; $j = $script:FkLog -join "`n"; $e = $w["$lg$n"]
+        if (-not $okS) { $r += "$lg, $n, $er : etat de depart" }
+        if ($er) {
+            if (-not $j.Contains($e[0]) -or -not ([string]$script:LastCheck.Text).Contains($e[1]) -or ($e[2] -and [string]$script:LastCheck.Short -cne $e[2]) -or [int]$script:LastCheck.Level -ne 3 -or [string]$script:LastCheck.Map['1.1'] -cne 'bad') { $r += "$lg, $n, erreur : « $j » « $($script:LastCheck.Short) »" }
+        } elseif (($j -match $rxP) -ne ($n -eq 2) -or ($j -match "diffère encore de l'image : 1\.1|still differs from the image: 1\.1") -ne ($n -eq 0)) { $r += "$lg, $n, arret : « $j »" }
+    } } }
+    Chk '7h7' ($r.Count -eq 0 -and @(Get-TmPatternFiles).Count -eq 0) "passe 1 interrompue, seule une piste differente : avant sa reecriture, differente et conseil de reecrire l image ; apres, non verifiee, et plus dite differente ; ecarts : $(if ($r.Count) { $r -join ' | ' } else { 'aucun' })"
+} catch { $script:Lang = 'fr'; Chk '7h7' $false (Err $_) }
+$script:ContentOff = $null; $script:TcState = @{}
 
 '--- 11 : constat a la relecture'
 try {

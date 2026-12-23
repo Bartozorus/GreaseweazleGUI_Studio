@@ -980,18 +980,26 @@ function Get-PatternAsymMix($mix, $plan) {
     return $o
 }
 
-function Get-PatternOpen($rep) {
+function Get-PatternOpen($rep, [switch]$NoDiff) {
     # Pistes dont la derniere ecriture vient du flux prepare et dont rien n a verifie le contenu (Rep.Pat : cles de Flux sans
-    # Ok), triees ; aucune sans table. Jamais tirees de Rep.State, vide avant la premiere relecture
+    # Ok), triees ; aucune sans table. Jamais tirees de Rep.State, vide avant la premiere relecture. -NoDiff (etape 12h), pour
+    # les textes montres : sans celles dont la derniere mesure dit le contenu different (State[k].Content 'diff') : comparees,
+    # elles sont dites differentes, pas non verifiees. Les decisions (niveau, reecritures) gardent la liste entiere. Piste deja
+    # reecrite depuis l image par une commande que gw n a pas finie (Pat.Run, WriteTracks) : sa mesure date d avant cette
+    # reecriture, elle reste non verifiee
     if (-not $rep -or -not $rep.Pat -or -not $rep.Pat.Flux) { return }
-    foreach ($k in (Sort-TrackKeys @(@($rep.Pat.Flux.Keys) | Where-Object { -not $rep.Pat.Ok.ContainsKey([string]$_) }))) { [string]$k }
+    foreach ($k in (Sort-TrackKeys @(@($rep.Pat.Flux.Keys) | Where-Object { -not $rep.Pat.Ok.ContainsKey([string]$_) }))) {
+        if ($NoDiff -and $rep.State -and $rep.State[[string]$k] -and [string]$rep.State[[string]$k].Content -ceq 'diff' -and
+            -not ($rep.Pat.Run -and $script:WriteTracks -and $script:WriteTracks.ContainsKey([string]$k))) { continue }
+        [string]$k
+    }
 }
 
 function Get-PatternOpenText($rep, [switch]$WrittenOnly, [switch]$NoAdvice) {
-    # Texte de ces pistes pour le verdict et le journal ; '' sans elles. -WrittenOnly : arret pendant l ecriture : seulement
+    # Texte de ces pistes (-NoDiff) pour le verdict et le journal ; '' sans elles. -WrittenOnly : arret pendant l ecriture : seulement
     # celles que gw a deja ecrites (Rep.Written, et WriteTracks pour la commande en cours). -NoAdvice : sans « Reecrivez
     # l image » : le verdict vient de le dire, ou conseille une autre disquette (Get-ContentVerdict, 170 : Redo)
-    $k = @(Get-PatternOpen $rep)
+    $k = @(Get-PatternOpen $rep -NoDiff)
     if ($WrittenOnly) { $k = @($k | Where-Object { ($rep.Written -and $rep.Written.ContainsKey($_)) -or ($script:WriteTracks -and $script:WriteTracks.ContainsKey($_)) }) }
     if ($k.Count -eq 0) { return '' }
     if ($NoAdvice) { return ((T '{0} piste(s) écrites par le flux préparé non vérifiées : {1}') -f "$($k.Count)", (Format-TrackList $k)) }

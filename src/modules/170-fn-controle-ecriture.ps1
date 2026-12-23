@@ -1818,7 +1818,7 @@ function Get-ContentCheckText($rep) {
         if ($rep.Pat) {
             # 12.15 rc3 : table par motif : defaut au premier controle ou pendant une passe (WhyPass, Set-PatternVerdicts, 143) ;
             # les pistes verifiees avant, ou reecrites depuis l image, le restent : seules celles encore en attente sont nommees
-            $op = @(Get-PatternOpen $rep); $ot = $(if ($op.Count) { Format-TrackList $op } else { (T 'aucune') }); $y = "$($c.Why)".TrimEnd('.', ' ')
+            $op = @(Get-PatternOpen $rep -NoDiff); $ot = $(if ($op.Count) { Format-TrackList $op } else { (T 'aucune') }); $y = "$($c.Why)".TrimEnd('.', ' ')
             $wp = [int]$(if ($null -ne $c.WhyPass) { $c.WhyPass } else { $rep.Round })
             if ($wp -gt 0) { return ((T "Vérification du contenu : comparaison à l'image interrompue à la passe de réécriture {0}, {1}. Pistes du flux préparé encore non vérifiées : {2}.") -f "$wp", $y, $ot) }
             return ((T "Vérification du contenu : comparaison à l'image non aboutie au premier contrôle, {0}. Pistes du flux préparé encore non vérifiées : {1}.") -f $y, $ot)
@@ -1831,13 +1831,16 @@ function Get-ContentCheckText($rep) {
     # Etape 12g : pistes du flux prepare restees non verifiees (Get-PatternOpen, 143), par exemple sans la ligne « Write all »
     # de gw : leur comparaison ne vaut rien, elles ne comptent ni comme comparees ni comme non comparees, leur nombre a part ;
     # celles au contenu different restent dites differentes
-    $opn = @{}; if ($rep.Pat) { foreach ($k in @(Get-PatternOpen $rep)) { if (-not ($c.Done.ContainsKey($k) -and [int]$c.Done[$k] -gt 0)) { $opn[$k] = $true } } }
-    $dk = @(@($c.Done.Keys) | Where-Object { -not (& $ipfC $_) -and -not $opn.ContainsKey([string]$_) })
+    $opn = @{}; if ($rep.Pat) { foreach ($k in @(Get-PatternOpen $rep -NoDiff)) { if (-not ($c.Done.ContainsKey($k) -and [int]$c.Done[$k] -gt 0)) { $opn[$k] = $true } } }
+    # Etape 12h : piste differente a sa derniere mesure, dont une passe interrompue a retire le resultat (Start-PatternPass, 143)
+    # sans la relire : comparee et differente, comme dans le reste du bilan
+    $dfX = @{}; if ($rep.Pat) { foreach ($k in @(Get-PatternOpen $rep)) { if (-not $opn.ContainsKey($k) -and -not $c.Done.ContainsKey($k)) { $dfX[$k] = $true } } }
+    $dk = @(@(@($c.Done.Keys) + @($dfX.Keys)) | Where-Object { -not (& $ipfC $_) -and -not $opn.ContainsKey([string]$_) })
     $skN = @(@($c.Skip.Keys) | Where-Object { -not (& $ipfC $_) -and -not $opn.ContainsKey([string]$_) }).Count
     $pN = @(@(@($c.Done.Keys) + @($c.Skip.Keys)) | Where-Object { & $ipfC $_ }).Count
     $n = $dk.Count
     if ($n -eq 0) { return '' }
-    $bad = Sort-TrackKeys @($dk | Where-Object { [int]$c.Done[$_] -gt 0 })   # tableau, vide compris (pas de @() autour)
+    $bad = Sort-TrackKeys @($dk | Where-Object { $dfX.ContainsKey([string]$_) -or [int]$c.Done[$_] -gt 0 })   # tableau, vide compris (pas de @() autour)
     $sk = $(if ($skN -gt 0) { (T ' ; {0} piste(s) non comparée(s)') -f "$skN" } else { '' }) + $(if ($pN -gt 0) { (T " ; {0} piste(s) protégée(s) contre la copie de l'image IPF, non jugée(s)") -f "$pN" } else { '' })
     if ($opn.Count -gt 0) { $sk += ((T ' ; {0} piste(s) du flux préparé non vérifiée(s)') -f "$($opn.Count)") }
     $ns = if ($c.Sure) { @($dk | Where-Object { $c.Sure.ContainsKey([string]$_) }).Count } else { 0 }
@@ -2888,8 +2891,12 @@ function Complete-WriteCheck([switch]$GwError) {
     if ($cv.Text) { $txt += $cv.Text; if ([int]$cv.Level -gt $lvl) { $lvl = [int]$cv.Level } }
     # 12.15 rc3 : dernier filet de la table par motif : une piste du flux prepare, que gw ne verifie pas, sans comparaison
     # reussie de son contenu (Get-PatternOpen, 143) : erreur, quelle que soit la cause
-    $pOpen = @(); if ($rep.Pat) { $pOpen = @(Get-PatternOpen $rep) }
-    if ($pOpen.Count -gt 0) { $txt += (T ' ; ') + (Get-PatternOpenText $rep -NoAdvice:([bool]$cv.Redo)); $lvl = 3 }
+    # Etape 12h : $pOpen decide (niveau, PatOnly) ; $pNv, sans les pistes au contenu different, deja nommees : dans les textes
+    $pOpen = @(); $pNv = @(); if ($rep.Pat) { $pOpen = @(Get-PatternOpen $rep); $pNv = @(Get-PatternOpen $rep -NoDiff) }
+    if ($pOpen.Count -gt 0) { $lvl = 3 }
+    if ($pNv.Count -gt 0) { $txt += (T ' ; ') + (Get-PatternOpenText $rep -NoAdvice:([bool]$cv.Redo)) }
+    # Erreur de gw : Get-ContentVerdict ne dit rien ; s il ne reste que des pistes differentes, elles et le conseil sont dits ici
+    elseif ($pOpen.Count -gt 0 -and $GwError) { $txt += ((T " ; contenu de {0} piste(s) encore différent de l'image : {1}. Réécrivez l'image.") -f "$($pOpen.Count)", "$(Format-TrackList $pOpen)") }
     # 12.15 rc3 : pistes a la limite de la source : a verifier, a refaire si la relecture en trouve une critique
     if ($lim.Count -gt 0) {
         $txt += ((T " ; {0} piste(s) à la limite de la source, non comptée(s) comme saine(s) : {1} (jitter déjà au-delà de {2} ns dans la source : une autre disquette n'y changerait probablement rien)") -f "$($lim.Count)", "$(Format-TrackList $lim)", "$($script:JitterStdOk)")
@@ -2934,23 +2941,23 @@ function Complete-WriteCheck([switch]$GwError) {
     if ($taw.Warn -and -not $GwError -and $n -gt 0 -and $weak.Count -eq 0) { $short = (T "{0}/{1} pistes saines, disquette déconseillée pour le lecteur cible") -f "$nOk", "$n" }
     if ($cv.Short) { $short = [string]$cv.Short }         # rc9 : le contenu d abord (different de l image, ou non verifie)
     if ($cv.Short -and $dfK.Count -gt 0 -and $wkO.Count -gt 0) { $short += (T ' ; ') + ((T "{0} piste(s) faible(s) : {1}") -f "$($wkO.Count)", "$(Format-TrackList $wkO)") }   # 12.15 rc3
-    if ($pOpen.Count -gt 0) {
-        $pTxt = ((T '{0} piste(s) du flux préparé non vérifiée(s) : {1}') -f "$($pOpen.Count)", "$(Format-TrackList $pOpen)")
-        $wkP = @($wkA | Where-Object { $pOpen -notcontains $_ })
-        if ($pOpen.Count + $wkP.Count -le [int]$script:CheckListMax) {
+    if ($pNv.Count -gt 0) {
+        $pTxt = ((T '{0} piste(s) du flux préparé non vérifiée(s) : {1}') -f "$($pNv.Count)", "$(Format-TrackList $pNv)")
+        $wkP = @($wkA | Where-Object { $pNv -notcontains $_ })
+        if ($pNv.Count + $wkP.Count -le [int]$script:CheckListMax) {
             if ($GwError -or $cv.Short -or $wkA.Count -gt 0) { $short += (T ' ; ') + $pTxt } else { $short = $pTxt }
         } else {
             # Trop de pistes pour l ecran de fin : leur nombre sur le total ; le journal les nomme (les 24 premieres et le
             # nombre des autres, Format-TrackList). Garde-fou aux pistes differentes : le texte du contenu a deja ce compte
-            $pTxt = ((T '{0} piste(s) du flux préparé non vérifiée(s) sur {1} (voir le journal)') -f "$($pOpen.Count)", "$([math]::Max($n, $pOpen.Count))")
+            $pTxt = ((T '{0} piste(s) du flux préparé non vérifiée(s) sur {1} (voir le journal)') -f "$($pNv.Count)", "$([math]::Max($n, $pNv.Count))")
             $nDf = @(@($rep.State.Values) | Where-Object { $_ -and [string]$_.Content -ceq 'diff' }).Count
-            if ($GwError) { $short = ((T 'erreur de gw ; {0} piste(s) sur {1} non vérifiée(s) (voir le journal)') -f "$($pOpen.Count)", "$([math]::Max($n, $pOpen.Count))") }
+            if ($GwError) { $short = ((T 'erreur de gw ; {0} piste(s) sur {1} non vérifiée(s) (voir le journal)') -f "$($pNv.Count)", "$([math]::Max($n, $pNv.Count))") }
             elseif ($cv.ShortN) { $short = [string]$cv.ShortN + (T ' ; ') + $pTxt }
             elseif ($rep.Safety -and $cv.Short -and $nDf -gt 0) { $short = [string]$cv.Short + (T ' (voir le journal)') }
             elseif ($wkP.Count -gt 0) { $short = ((T '{0} piste(s) faible(s)') -f "$($wkP.Count)") + (T ' ; ') + $pTxt }
             else { $short = $pTxt }
         }
-    }
+    } elseif ($pOpen.Count -gt [int]$script:CheckListMax -and $rep.Safety -and $cv.Short -and -not $GwError) { $short = [string]$cv.Short + (T ' (voir le journal)') }   # toutes differentes : texte d avant
     if ($lim.Count -gt 0 -and -not $GwError) {
         if ($weak.Count -eq 0 -and -not $cv.Short) { $short = (T "{0}/{1} pistes saines") -f "$nSn", "$n" }
         $short += (T ' ; ') + ((T "{0} piste(s) à la limite de la source : {1}") -f "$($lim.Count)", "$(Format-TrackList $lim)")
@@ -3110,6 +3117,8 @@ function Stop-WriteCheck([switch]$GwError, [switch]$Erasing) {
         Remove-PatternFiles $rep.Pat
         $pTxt = Get-PatternOpenText $rep -WrittenOnly:([int]$rep.Round -eq 0)
         if ($pTxt -and -not $Erasing) { Append-Log $pTxt }
+        # Etape 12h : piste differente deja reecrite par la commande arretee : dite non verifiee, pas encore differente
+        $pNv = @(Get-PatternOpen $rep -NoDiff); $cdx = @($cdx | Where-Object { $pNv -notcontains [string]$_ })
     }
     if (@($cdx).Count -gt 0) { Append-Log ((T "Contrôle interrompu : le contenu de {0} piste(s) diffère encore de l'image : {1}. Réécrivez l'image.") -f "$(@($cdx).Count)", "$(Format-TrackList $cdx)") }
     if (-not $Erasing -and $rep.ByContent -and (-not $rep.Content -or $rep.Content.Done.Count -eq 0)) { Append-Log (T "La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image.") }
