@@ -1087,11 +1087,13 @@ function Update-RestoreSpliceWarn($r) {
     # 12.15 rc2 (etape 5) : pistes a verifier (SpliceWarn, Finish-Restore) recalculees sur le fichier ecrit : pistes de
     # Data sans point ecrit (Get-RestoreSpliceView), toutes celles de Data sans fichier derive ; pistes ignorees au
     # controle (critiques, a zone instable) jamais citees, comme a la lecture (Complete-RestoreRead) ; 12.15 rc3 (A3) :
-    # pistes hors norme citees
+    # pistes hors norme citees ; disquette identique a l original (OnOriginal) : pistes des cylindres preserves jamais
+    # citees, elles ne sont pas ecrites
     if (-not $r -or -not $r.Read -or -not $r.Read.Splice) { return }
     $v = Get-RestoreSpliceView $r
     $rk = if ($v) { @($v.Risk) } else { @($r.Read.Splice.Data) }
     $rd = $r.Read
+    if ($r.OnOriginal) { $rk = @($rk | Where-Object { @($r.Preserved) -notcontains [int](([string]$_ -split '\.')[0]) }) }
     $r.SpliceWarn = Sort-TrackKeys @($rk | Where-Object { -not ($rd.CritKeys -and $rd.CritKeys.ContainsKey([string]$_)) -and -not ($rd.WeakKeys -and $rd.WeakKeys.ContainsKey([string]$_)) })
 }
 
@@ -1456,15 +1458,17 @@ function Write-RestoreReport([bool]$ok, [string]$verdict) {
     # suivis par gw ; sans fichier derive, toutes les pistes de Data finissent a l index)
     if ($r.Mode -eq 'flux' -and $r.Read -and $r.Read.Splice) {
         $sp = $null; if ($script:FluxWrite) { $sp = Get-RestoreSpliceView $r }
+        # Disquette identique a l original : pistes des cylindres preserves, non ecrites, hors de ces lignes
+        $prs = @(); if ($r.OnOriginal) { $prs = @($r.Preserved) }
         if ($sp) {
-            $pl = Sort-TrackKeys @(@($sp.Points) | Where-Object { @($sp.Data) -contains $_ })
-            $ri = Sort-TrackKeys @($sp.Risk)
+            $pl = Sort-TrackKeys @(@($sp.Points) | Where-Object { @($sp.Data) -contains $_ -and $prs -notcontains [int](([string]$_ -split '\.')[0]) })
+            $ri = Sort-TrackKeys @(@($sp.Risk) | Where-Object { $prs -notcontains [int](([string]$_ -split '\.')[0]) })
             $fe = ''
             if ($ri.Count -gt 0) { $fe = ((T "Fin d'écriture : placée dans un espace vide sur {0} piste(s) ({1}) ; à l'index sur {2} piste(s) dont l'index tombe dans des données ({3}).") -f "$($pl.Count)", "$(Format-TrackList $pl)", "$($ri.Count)", "$(Format-TrackList $ri)") }
             elseif ($pl.Count -gt 0) { $fe = ((T "Fin d'écriture : placée dans un espace vide sur {0} piste(s) ({1}).") -f "$($pl.Count)", "$(Format-TrackList $pl)") }
             if ($fe) { $L.Add($fe + (Get-RestoreUncheckedText $r @(@($pl) + @($ri)))) }
         } else {
-            $da = Sort-TrackKeys @($r.Read.Splice.Data)
+            $da = Sort-TrackKeys @(@($r.Read.Splice.Data) | Where-Object { $prs -notcontains [int](([string]$_ -split '\.')[0]) })
             if ($da.Count -gt 0) { $L.Add(((T "Fin d'écriture : à l'index sur {0} piste(s) dont l'index tombe dans des données ({1}).") -f "$($da.Count)", "$(Format-TrackList $da)") + (Get-RestoreUncheckedText $r $da)) }
         }
     }
@@ -1564,22 +1568,27 @@ function Get-RestoreWeakOrigin($r, $weakKeys, $chk = $null) {
     # irregulier : piste a zones de vitesse decalee (ZoneKeys), au raccord du duplicateur (JoinKeys) ou a surveiller (Lv 1).
     # Etape 5 (reste de l etape 4) : branches « hors norme » (OverKeys) et « critique » (Lv >= 2) retirees :
     # ces pistes sont dans Rep.Ignore (Set-RestoreRepRules), donc jamais faibles au controle (Invoke-WriteCheckAnalysis,
-    # 170), sauf, 12.15 rc3, une piste hors norme au contenu different ; une telle cle passee ici tombe dans Other. Contenu confirme a la derniere mesure ($chk, sinon LastCheck) : piste a zones,
+    # 170), sauf, 12.15 rc3, une piste hors norme au contenu different, absente ou illisible ; une telle cle passee ici tombe
+    # dans Other. Relecture de la rc3 : piste au jitter deja eleve sur l original (JitKeys) mais regularisee (FluxWrite.Reg) :
+    # le flux ecrit ne porte plus ce jitter (Set-RestoreRepRules), ni « a surveiller » ni le raccord n excusent plus la
+    # copie ; l excuse reste pour ses erreurs seules, ou pour un raccord sans jitter eleve. Contenu confirme a la derniere mesure ($chk, sinon LastCheck) : piste a zones,
     # son verdict de zone (Zones[k].Ok) ; autre piste, (a) et (b) sans bloc different (Cmp.Done, Cmp.Slip). Rend
     # @{ Same (pistes ainsi confirmees) ; Other (les autres) ; Why (cle -> etat de l original, texte) }
     if ($null -eq $chk) { $chk = $script:LastCheck }
     $res = @{ Same = @(); Other = @(); Why = @{} }
     $rd = $null; if ($r) { $rd = $r.Read }
     $cmp = $null; if ($chk) { $cmp = $chk.Cmp }
+    $rgK = @(); if ($script:FluxWrite -and $script:FluxWrite.Regular) { $rgK = @($script:FluxWrite.Reg | ForEach-Object { [string]$_ }) }
     foreach ($k0 in @($weakKeys)) {
         $k = [string]$k0
         if (-not $k) { continue }
         $why = ''; $zk = $false
         if ($rd) {
+            $rj = [bool]($rgK -contains $k -and $rd.JitKeys -and $rd.JitKeys.ContainsKey($k))
             if ($rd.ZoneKeys -and $rd.ZoneKeys.ContainsKey($k)) { $why = (T 'zones de vitesse décalée'); $zk = $true }
-            elseif ($rd.JoinKeys -and $rd.JoinKeys.ContainsKey($k)) { $why = (T "raccord d'écriture près de l'index") }
+            elseif (-not $rj -and $rd.JoinKeys -and $rd.JoinKeys.ContainsKey($k)) { $why = (T "raccord d'écriture près de l'index") }
             elseif ($chk -and @($chk.SrcLim) -contains $k) { $why = (T 'jitter déjà élevé, limite de la source') }   # 12.15 rc3
-            elseif ($rd.Lv -and $rd.Lv.ContainsKey($k) -and [int]$rd.Lv[$k] -eq 1 -and -not ($rd.OverKeys -and $rd.OverKeys.ContainsKey($k))) { $why = (T 'à surveiller') }
+            elseif ($rd.Lv -and $rd.Lv.ContainsKey($k) -and [int]$rd.Lv[$k] -eq 1 -and -not ($rd.OverKeys -and $rd.OverKeys.ContainsKey($k)) -and -not $rj) { $why = (T 'à surveiller') }
         }
         $same = $false
         if ($why) {
@@ -1808,9 +1817,10 @@ function Fail-Restore([int]$step, [string]$why) {
     if (-not $r) { return }
     # Revue 12.8.2 : echec pendant l ecriture sur une disquette identique a l original (« Ecraser quand meme ») : pistes
     # effacees en haute frequence par cette ecriture (EraseLog de Start-ImageWrite, remis a $null par Start-RestoreWrite)
-    # et jamais ecrites ensuite : citees au journal et dans le resultat, avec l image lue qui les contient
+    # et jamais ecrites ensuite : citees au journal et dans le resultat, avec l image lue qui les contient. Relecture de la
+    # rc3 : de meme pour une passe de reecriture du controle (Owner 'check', Invoke-WriteCheckAnalysis, 170)
     $lost = @()
-    if ($r.OnOriginal -and [string]$r.Stage -eq 'write' -and $script:EraseLog -and [string]$script:EraseLog.Owner -eq 'write') {
+    if ($r.OnOriginal -and [string]$r.Stage -eq 'write' -and $script:EraseLog -and @('write', 'check') -contains [string]$script:EraseLog.Owner) {
         $el = $script:EraseLog
         $lost = Sort-TrackKeys @(@($el.Erased.Keys) | Where-Object { -not $el.Written.ContainsKey([string]$_) })
     }

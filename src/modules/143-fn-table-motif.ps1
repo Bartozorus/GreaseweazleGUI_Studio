@@ -229,13 +229,24 @@ function ConvertFrom-PatternZoneCfg($o, [string]$kind) {
 }
 
 function ConvertFrom-PatternOTabCfg($o, $d) {
-    # Recalages @{ '0' ; '1' } (ns) de la configuration ; $null quand celui d une tete qui a une zone ($d) est illisible
+    # Recalages @{ '0' ; '1' } (ns) de la configuration ; $null quand celui d une tete qui a une zone ($d) est illisible, ou
+    # quand l un d eux depasse TargetRecalCapNs en absolu (040) : une ecriture n en applique jamais de plus grand
+    # (Get-TargetRecalNs, 172), et la dose des pistes a table le reprend tel quel
     $r = @{ '0' = 0.0; '1' = 0.0 }
     foreach ($h in '0', '1') {
         $x = $null; if ($null -ne $o) { $x = ConvertTo-FiniteOrNull $o.$h }
+        if ($null -ne $x -and [math]::Abs([double]$x) -gt [double]$script:TargetRecalCapNs) { return $null }
         if ($null -ne $x) { $r[$h] = [double]$x } elseif (@($d.Keys | Where-Object { ([string]$_).StartsWith("$h.") }).Count -gt 0) { return $null }
     }
     return $r
+}
+
+function Test-PatternCoefCfg([string]$r, [string]$a, [string]$b) {
+    # Reponses R, A et B d une table lue dans la configuration : 18 valeurs chacune ; R de PatternRMin a PatternRMax (040) ;
+    # A et B, effets du deplacement precedent et du suivant, a PatternRMin au plus en absolu : l effet d un voisin ne depasse
+    # jamais la plus petite reponse admise a son propre deplacement (valeurs livrees : 0,289 au plus)
+    $m = [double]$script:PatternRMin
+    return ($null -ne (ConvertFrom-PatternCoefText $r $m ([double]$script:PatternRMax)) -and $null -ne (ConvertFrom-PatternCoefText $a (-$m) $m) -and $null -ne (ConvertFrom-PatternCoefText $b (-$m) $m))
 }
 
 function ConvertTo-PatternCfg($e) {
@@ -250,14 +261,13 @@ function ConvertTo-PatternCfg($e) {
 
 function ConvertFrom-PatternCfg($v) {
     # Objet de la configuration -> entree du magasin ; $null : forme d une autre version (v autre que 1), nombre de valeurs
-    # faux, valeur au-dela de PatternTabMaxNs, reponse R hors de PatternRMin a PatternRMax, effectifs absents d une zone,
-    # recalage illisible, ou aucune zone
+    # faux, valeur au-dela de PatternTabMaxNs, reponse R, A ou B hors de ses bornes (Test-PatternCoefCfg), effectifs absents
+    # d une zone, recalage illisible ou au-dela de son plafond (ConvertFrom-PatternOTabCfg), ou aucune zone
     if ($null -eq $v -or $v -isnot [System.Management.Automation.PSCustomObject] -or [string]$v.v -cne '1') { return $null }
     $d = ConvertFrom-PatternZoneCfg $v.d 'ns'; $n = ConvertFrom-PatternZoneCfg $v.n 'n'; $bs = ConvertFrom-PatternZoneCfg $v.base 'ns'
     if ($null -eq $d -or $null -eq $n -or $null -eq $bs -or $d.Count -eq 0) { return $null }
     foreach ($k in @($d.Keys)) { if (-not $n.ContainsKey($k)) { return $null } }
-    if ($null -eq (ConvertFrom-PatternCoefText ([string]$v.r) ([double]$script:PatternRMin) ([double]$script:PatternRMax)) -or
-        $null -eq (ConvertFrom-PatternCoefText ([string]$v.a)) -or $null -eq (ConvertFrom-PatternCoefText ([string]$v.b))) { return $null }
+    if (-not (Test-PatternCoefCfg ([string]$v.r) ([string]$v.a) ([string]$v.b))) { return $null }
     $ot = ConvertFrom-PatternOTabCfg $v.oTab $d
     if ($null -eq $ot) { return $null }
     $xk = @{}; $xd = @{}; foreach ($h in '0', '1') { $xk[$h] = [string]$v.xKey.$h; $xd[$h] = [string]$v.xDate.$h }
@@ -297,7 +307,9 @@ function New-PatternWriteMem($kl, [double]$q = 0, $tab = $null, $w = $null, $dir
     #    employee ($tab : @{ 0 ; 1 } -> Get-PatternTable ou $null), profils de dose des pistes a table ($w : @{ 0 ; 1 }) et
     #    pistes ecrites depuis l image ($dir, cles 'c.h') : valeurs, pas un renvoi, car le magasin peut changer avant la mesure ;
     #  - ecriture sans table ($q = 0, premier apprentissage) : @{ Q = 0 ; KL ; Base } ($base : table vue par le lecteur qui
-    #    ecrit, 'h.z' -> texte ; vide tant que le controle ne l a pas calculee)
+    #    ecrit, 'h.z' -> texte ; vide tant que le controle ne l a pas calculee).
+    # No, ajoute a la fin de l ecriture (Complete-TargetWriteMemory, 172) et seulement s il y en a : pistes des cylindres 1 a
+    # 79 que gw n a pas ecrites (Get-PatternUnwritten), que la mesure n apprend pas
     $k2 = @{}; foreach ($h in 0, 1) { $k2["$h"] = [bool]($kl -and ($kl[$h] -eq $true -or $kl["$h"] -eq $true)) }
     if (-not ($q -gt 0)) { $bs = @{}; if ($base) { foreach ($z in @($base.Keys)) { $bs[[string]$z] = [string]$base[$z] } }; return @{ Q = 0.0; KL = $k2; Base = $bs } }
     $d = @{}; $o2 = @{}; $w2 = @{}; $cf = @{ R = @($script:PatternR[0], $script:PatternR[1]); A = @($script:PatternA[0], $script:PatternA[1]); B = @($script:PatternB[0], $script:PatternB[1]) }
@@ -328,6 +340,7 @@ function ConvertTo-PatternMemCfg($p) {
         $o['d'] = (ConvertTo-PatternMapCfg $p.D); $o['r'] = [string]$p.R; $o['a'] = [string]$p.A; $o['b'] = [string]$p.B
         $o['w'] = (ConvertTo-PatternMapCfg $p.W); $o['oTab'] = (ConvertTo-PatternMapCfg $p.OTab); $o['dir'] = @(@($p.Dir) | Where-Object { $_ } | ForEach-Object { [string]$_ })
     } elseif ($p.Base -and $p.Base.Count -gt 0) { $o['base'] = (ConvertTo-PatternMapCfg $p.Base) }
+    $no = @(@($p.No) | Where-Object { $_ }); if ($no.Count -gt 0) { $o['no'] = @($no | ForEach-Object { [string]$_ }) }
     return $o
 }
 
@@ -337,29 +350,70 @@ function ConvertFrom-PatternMemCfg($v) {
     $q = ConvertTo-FiniteOrNull $v.q
     if ($null -eq $q -or $q -lt 0 -or $q -gt 1 -or $null -eq $v.kl) { return $null }
     $kl = @{}; foreach ($h in '0', '1') { $kl[$h] = ($v.kl.$h -eq $true) }
+    # Pistes non ecrites (No) : champ absent sans elles, et dans une configuration d avant ce champ
+    $no = [string[]]@(@($v.no) | Where-Object { $null -ne $_ -and [string]$_ -match '^\d+\.[01]$' } | ForEach-Object { [string]$_ })
     if ($q -eq 0) {
         $bs = ConvertFrom-PatternZoneCfg $v.base 'ns'; if ($null -eq $bs) { $bs = @{} }
-        return @{ Q = 0.0; KL = $kl; Base = $bs }
+        $r = @{ Q = 0.0; KL = $kl; Base = $bs }; if ($no.Count -gt 0) { $r.No = $no }
+        return $r
     }
     $d = ConvertFrom-PatternZoneCfg $v.d 'ns'
     if ($null -eq $d -or $d.Count -eq 0) { return $null }
-    if ($null -eq (ConvertFrom-PatternCoefText ([string]$v.r) ([double]$script:PatternRMin) ([double]$script:PatternRMax)) -or
-        $null -eq (ConvertFrom-PatternCoefText ([string]$v.a)) -or $null -eq (ConvertFrom-PatternCoefText ([string]$v.b))) { return $null }
+    if (-not (Test-PatternCoefCfg ([string]$v.r) ([string]$v.a) ([string]$v.b))) { return $null }
     $ot = ConvertFrom-PatternOTabCfg $v.oTab $d
     if ($null -eq $ot) { return $null }
     $w = @{}; foreach ($h in '0', '1') { $w[$h] = [string]$v.w.$h }
-    return @{ Q = [double]$q; D = $d; R = [string]$v.r; A = [string]$v.a; B = [string]$v.b; OTab = $ot; W = $w; KL = $kl
-              Dir = [string[]]@(@($v.dir) | Where-Object { $null -ne $_ -and [string]$_ -match '^\d+\.[01]$' } | ForEach-Object { [string]$_ }) }
+    $r = @{ Q = [double]$q; D = $d; R = [string]$v.r; A = [string]$v.a; B = [string]$v.b; OTab = $ot; W = $w; KL = $kl
+            Dir = [string[]]@(@($v.dir) | Where-Object { $null -ne $_ -and [string]$_ -match '^\d+\.[01]$' } | ForEach-Object { [string]$_ }) }
+    if ($no.Count -gt 0) { $r.No = $no }
+    return $r
+}
+
+function Get-PatternUnwritten($mem, $written) {
+    # Pistes des cylindres 1 a 79 des tetes de l ecriture $mem que gw n a pas dit avoir ecrites ($written : cles 'c.h' ; vide
+    # ou absent : inconnu, aucune) : absentes de l image, vides, ou hors du champ Pistes. Elles portent encore ce que la
+    # disquette portait avant : lues saines, elles fausseraient la table
+    if ($null -eq $written -or $written.Count -eq 0) { return }
+    foreach ($h in @($mem.H.Keys | ForEach-Object { [string]$_ } | Sort-Object)) { foreach ($c in 1..79) { if (-not $written.ContainsKey("$c.$h")) { "$c.$h" } } }
+}
+
+function Get-PatternSkip($mem) {
+    # Pistes d une ecriture qui n apprennent jamais la table, cle 'c.h' -> vrai : protegees, a dose adaptee a leur longueur,
+    # et celles que gw n a pas ecrites
+    $r = @{}; foreach ($k in @($mem.Prot) + @($mem.Mix) + @($mem.Pat.No)) { if ($k) { $r[[string]$k] = $true } }
+    return $r
 }
 
 function Get-PatternMemState($mem) {
     # Ce qu une mesure par le lecteur cible pourra apprendre d une ecriture dont la memoire porte Pat : @{ Learn (une tete au
-    # moins a son facteur mesure sur la disquette, et la disquette a une empreinte : sans elle, elle ne serait pas reconnue) ;
-    # Fp ; Miss (tetes ecrites sans facteur mesure, triees) }
+    # moins peut apprendre, et la disquette a une empreinte : sans elle, elle ne serait pas reconnue) ; Fp ; Miss (tetes
+    # ecrites sans facteur mesure sur la disquette, triees) ; Full (tetes au facteur mesure, mais que le controle a corrigees
+    # sur trop de cylindres d une valeur inconnue de la mesure, Get-PatternTrackDose : correction de tete entiere surtout) }.
+    # Une tete peut apprendre si les pistes que Get-PatternLearn retiendrait, toutes saines, suffisent : PatternMinTracksHead
+    # en tout et PatternMinTracks dans une zone. Trop peu de pistes ecrites, sans correction : ni Miss, ni Full
     $hs = @($mem.H.Keys | ForEach-Object { [string]$_ } | Sort-Object)
     $miss = @($hs | Where-Object { $mem.Pat.KL[$_] -ne $true })
     $fp = (@($mem.Fp | Where-Object { $_ }).Count -gt 0)
-    return @{ Learn = ($fp -and $miss.Count -lt $hs.Count); Fp = $fp; Miss = $miss }
+    $skip = Get-PatternSkip $mem; $full = @(); $can = 0
+    foreach ($lk in $hs) {
+        if ($miss -contains $lk) { continue }
+        $h = [int]$lk; $tab = Get-PatternWriteTab $mem.Pat $h; $n = New-Object int[] 4; $all = New-Object int[] 4
+        foreach ($c in 1..79) {
+            if ($skip.ContainsKey("$c.$lk")) { continue }
+            $z = Get-PatternZone $c; $all[$z]++
+            if ($null -ne (Get-PatternTrackDose $mem $h $c $tab)) { $n[$z]++ }
+        }
+        $ok = @(foreach ($q in $n, $all) { $s = $q | Measure-Object -Sum -Maximum; ($s.Sum -ge [int]$script:PatternMinTracksHead -and $s.Maximum -ge [int]$script:PatternMinTracks) })
+        if ($ok[0]) { $can++ } elseif ($ok[1]) { $full += $lk }
+    }
+    return @{ Learn = ($fp -and $can -gt 0); Fp = $fp; Miss = $miss; Full = $full }
+}
+
+function Get-PatternMemLines($st) {
+    # Lignes de journal des tetes qui n apprendront pas la table ($st : Get-PatternMemState), les memes a la fin de l ecriture
+    # (Complete-TargetWriteMemory, 172) et a la mesure (Invoke-PatternLearn)
+    foreach ($lk in @($st.Miss)) { (T 'Table par motif, tête {0} non apprise : facteur de la disquette non mesuré sur elle.') -f $lk }
+    foreach ($lk in @($st.Full)) { (T "Table par motif, tête {0} non apprise : corrigée au contrôle après écriture sur toute son étendue ou presque, d'une valeur que la mesure ne sait pas retirer.") -f $lk }
 }
 
 # --- Apprentissage par une mesure du lecteur cible (onglet Qualite) --------------------------------------------------
@@ -430,15 +484,26 @@ function Get-PatternLearnWhy($wm, $amk, $at) {
     # $amk : cle 'c.h' -> metriques de la mesure ; $at : heure de la mesure. Empreinte exigee (elle
     # prouve le meme contenu, pas la meme disquette : une autre copie de la meme image passe ici, Confirm-PatternLearn demande) ;
     # regle de la courbe ecrite, calcul et courbe croisee de l ecriture encore ceux d aujourd hui, pour chaque tete qui
-    # pourrait apprendre ; meme famille ; mesure posterieure a l ecriture
+    # pourrait apprendre ; meme famille ; mesure posterieure a l ecriture. Aucune ecriture plus recente pour ce lecteur, de
+    # quelque lecteur que ce soit, dont la memoire n a pas d empreinte (sans controle apres ecriture, par exemple) : elle a pu
+    # reecrire cette disquette avec la meme image, et sa memoire ne peut pas dire que c est une autre. Ecriture d une autre
+    # image (nom du fichier) : admise, l empreinte vient de montrer que la disquette porte encore le contenu de celle-ci
     if ([string]$wm.Disk -cne 'same') { return (T 'disquette non reconnue') }
-    $mem = $wm.Mem
+    $mem = $wm.Mem; $wd = ConvertTo-RecalDate ([string]$mem.At)
+    foreach ($k in @($script:LastTargetWrites.Keys)) {
+        $x = Split-CrossDrive ([string]$k)
+        if (-not $x -or [string]$x.Tgt -cne [string]$wm.Tgt) { continue }
+        $m = $script:LastTargetWrites[$k]
+        foreach ($o in @(@($m) + @($m.Older))) {
+            if ($o -and [string]$o.Image -and [string]$mem.Image -and [string]$o.Image -ine [string]$mem.Image) { continue }
+            if ($o -and @($o.Fp | Where-Object { $_ }).Count -eq 0 -and (ConvertTo-RecalDate ([string]$o.At)) -gt $wd) { return ((T "une écriture plus récente pour ce lecteur ({0}) n'a pas gardé de quoi reconnaître sa disquette : celle-ci a peut-être été réécrite depuis") -f "$($o.Date)") }
+        }
+    }
     $chg = ($mem.OldRule -eq $true -or [string]$mem.Calc -cne [string]$script:CalibCalc -or [string]$mem.Rule -cne [string]$script:TargetRule)
     foreach ($h in @($mem.H.Keys)) { if ($mem.Pat.KL["$h"] -eq $true -and -not (Get-PatternCurveKey $mem $wm.Src $wm.Tgt "$h")) { $chg = $true } }
     if ($chg) { return (T "table ou courbe changée depuis l'écriture") }
     $rf = Get-TargetReadFamily $amk
     if ([string]$rf.Fam -cne [string]$mem.Fam) { return ((T "famille de la relecture : {0} (cellule médiane {1} ns), celle de l'écriture : {2}") -f $(if ($rf.Fam) { Get-CalibFamilyName $rf.Fam } else { '-' }), (Format-UiNum ([double]$rf.Cell) '0'), (Get-CalibFamilyName ([string]$mem.Fam))) }
-    $wd = ConvertTo-RecalDate ([string]$mem.At)
     if ($null -ne $at -and $wd -ne [datetime]::MinValue -and ([datetime]$at) -lt $wd) { return ((T "relecture antérieure à l'écriture du {0}") -f "$($mem.Date)") }
     return ''
 }
@@ -475,13 +540,13 @@ function Get-PatternTrackDose($mem, [int]$h, [int]$c, $tab) {
 function Get-PatternLearn($mem, [string]$src, [string]$tgt, $amk, [string]$path) {
     # Entree du magasin apprise sur une mesure admise (Get-PatternLearnWhy), sans rien changer : @{ Why ('' : apprise) ; Entry ;
     # Zones ; Tracks ; Max }. Pistes ecartees d office : hors zones (cylindre 0, au-dela de 79), protegees, a dose adaptee a
-    # leur longueur, zone corrigee sans correction connue, moins de PatternMin34 intervalles de 3 ou de 4 cellules. Les autres :
+    # leur longueur, que gw n a pas ecrites (Get-PatternSkip), zone corrigee sans correction connue, moins de PatternMin34 intervalles de 3 ou de 4 cellules. Les autres :
     # saines (niveau 0, sans erreur ni zone instable), PatternMaxBad autres au plus sur toute la disquette. Seules les tetes
     # dont le facteur a ete mesure sur la disquette apprennent (Pat.KL). Zone : PatternMinTracks pistes, tete :
     # PatternMinTracksHead ; sinon inchangee
     $r = @{ Why = ''; Entry = $null; Zones = 0; Tracks = 0; Max = 0.0 }
     $data = Get-TargetWriteScpBytes $path
-    $skip = @{}; foreach ($k in @($mem.Prot) + @($mem.Mix)) { if ($k) { $skip[[string]$k] = $true } }
+    $skip = Get-PatternSkip $mem
     $old = Get-PatternEntry $src $tgt ([string]$mem.Fam)
     $keep = [bool]($old -and [string]$old.Calc -ceq [string]$script:CalibCalc -and [string]$old.Rule -ceq [string]$script:TargetRule)
     # Reponse du lecteur : celle de la table en place, de l ecriture, sinon celle livree (040) ; jamais reapprise
@@ -547,9 +612,10 @@ function Get-PatternLearn($mem, [string]$src, [string]$tgt, $amk, [string]$path)
 
 function Confirm-PatternLearn($mem, [string]$src, [string]$tgt) {
     # Confirmation avant d enregistrer une table apprise ou mise a jour (modele : Invoke-TargetRecalOffer, 172) : l empreinte
-    # reconnait un contenu, pas une disquette : une autre copie de la meme image passerait. Vrai pour « Apprendre » seulement
+    # reconnait un contenu, pas une disquette : une autre copie de la meme image passerait, comme la meme disquette reecrite
+    # depuis par un autre moyen. Vrai pour « Apprendre » seulement
     $t = ((T "Le lecteur {0} a mesuré une disquette au contenu de celle que le lecteur {1} a écrite pour lui.`n`nCouple de lecteurs : {1} → {0}`nImage : « {2} »`nÉcriture gardée en mémoire : {3}") -f $tgt, $src, "$($mem.Image)", "$($mem.Date)") + "`n`n" +
-         (T 'Confirmez seulement si la disquette mesurée est bien celle de cette écriture : une autre disquette du même contenu donnerait une table fausse.')
+         (T "Confirmez seulement si la disquette mesurée est bien celle de cette écriture et n'a pas été réécrite depuis : une autre disquette du même contenu, ou une réécriture, donnerait une table fausse.")
     return [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading (T 'Apprendre la table par motif ?') -Text $t -GoText (T 'Apprendre') -GoGlyph 'Check' -Level 'info' -Picto 'data' -AltText (T 'Ne pas apprendre'))
 }
 
@@ -557,7 +623,7 @@ function Invoke-PatternLearn($res, $amk, [string]$path = '') {
     # Fin d une mesure de l onglet Qualite (Invoke-AlignAnalysis, 190), avant la proposition du recalage : reglage coche,
     # mesure simple par le lecteur cible d une disquette ecrite pour lui et reconnue par son empreinte : table du couple
     # apprise ou remise a jour (Get-PatternLearn), une ligne de journal, configuration enregistree. Refus : une ligne qui dit
-    # pourquoi ; tete sans facteur mesure sur la disquette : une ligne par tete. Rien au journal, rien de calcule quand
+    # pourquoi ; tete qui ne peut pas apprendre (Get-PatternMemLines) : une ligne par tete. Rien au journal, rien de calcule quand
     # l ecriture a ete faite reglage decoche (memoire sans Pat), pendant une mesure continue ou sans ecriture en memoire.
     # Une erreur est dite au journal et laisse la suite de la mesure se faire. $amk : cle 'c.h' -> metriques ; $path : SCP de
     # la mesure. Rend 'off', 'none', 'refused' ou 'stored'. Table prete : confirmation (Confirm-PatternLearn) avant de
@@ -571,9 +637,9 @@ function Invoke-PatternLearn($res, $amk, [string]$path = '') {
     try {
         $why = Get-PatternLearnWhy $wm $amk $res.At
         if (-not $why) {
-            $miss = @((Get-PatternMemState $mem).Miss)
-            foreach ($lk in $miss) { Append-Log ((T 'Table par motif, tête {0} non apprise : facteur de la disquette non mesuré sur elle.') -f $lk) }
-            if ($miss.Count -ge $mem.H.Count) { return 'refused' }
+            $st = Get-PatternMemState $mem
+            foreach ($l in @(Get-PatternMemLines $st)) { Append-Log $l }
+            if (@($st.Miss).Count + @($st.Full).Count -ge $mem.H.Count) { return 'refused' }
             $r = Get-PatternLearn $mem $src $tgt $amk $path
             $why = [string]$r.Why
         }
@@ -811,7 +877,7 @@ function Get-PatternSig {
     return $o
 }
 
-function Get-PatternPlan([string]$img, [bool]$slow, $tw, [string]$tgtDrive, $xp, $tl, $cp, $heads, [string]$userTs, $opts, [string]$eraseMode) {
+function Get-PatternPlan([string]$img, [bool]$slow, $tw, [string]$tgtDrive, $xp, $tl, $cp, $heads, [string]$userTs, $opts, [string]$eraseMode, $wf = $null) {
     # Decision et preparation d une ecriture avec la table (Start-ImageWrite, 140, apres Get-WriteCheckPlan) : @{ On ; Why ('off',
     # 'ctx', 'opt', 'check', 'notab', 'ref', 'none', 'err' : premiere condition non remplie) ; Text (ligne de journal, '' sans
     # rien a dire) ; File, Ref (fichiers temporaires, a supprimer par Remove-PatternFiles) ; Tracks (cles des pistes a table) ;
@@ -820,7 +886,10 @@ function Get-PatternPlan([string]$img, [bool]$slow, $tw, [string]$tgtDrive, $xp,
     # de l application, qui partage le dossier temporaire, ne peut ni le supprimer ni le remplacer) }.
     # Reglage decoche : retour immediat, aucun effet. ctx, opt, check : dits au journal seulement pour une ecriture soignee
     # pour un lecteur cible. Une erreur n arrete jamais l ecriture : On faux, une ligne, ecriture habituelle. Ecriture lancee de
-    # la page « Ecrire » : WrRun.NoPat dit a son suivi si la table annoncee n est pas employee (Update-WrSteps, 147)
+    # la page « Ecrire » : WrRun.NoPat dit a son suivi si la table annoncee n est pas employee (Update-WrSteps, 147). $wf :
+    # Get-WriteFactorPlan (140) : sans table apprise, la ligne ne propose de mesurer la disquette apres l ecriture que si le
+    # facteur d une tete a ete mesure sur elle (Test-TargetRecalKLearn, 172 ; Pat.KL de la memoire) ; sinon elle dit ce qu il
+    # faudra
     $r = @{ On = $false; Why = 'off'; Text = ''; File = ''; Ref = ''; Tracks = @{}; Off = @{}; Direct = @{}; Dir = @(); W = @{ 0 = ''; 1 = '' }; Tab = @{ 0 = $null; 1 = $null }; Q = 0.0; MaxNs = 0.0; MinNs = 0.0; Hold = $null }
     if ($script:WrRun) { $script:WrRun.NoPat = $true }
     if (-not (Test-PatternOn)) { return $r }
@@ -841,7 +910,11 @@ function Get-PatternPlan([string]$img, [bool]$slow, $tw, [string]$tgtDrive, $xp,
             foreach ($h in @($heads)) { $r.Tab[[int]$h] = Get-PatternTable $src $tgtDrive $fam ([int]$h); if ($r.Tab[[int]$h]) { $any = $true } }
             if (-not $any) {
                 $w = Test-PatternStale $src $tgtDrive $fam
-                if (-not $w) { $w = ((T "aucune table apprise pour {0} → {1} ({2}) ; mesurez cette disquette avec le lecteur {1} après l'écriture pour l'apprendre") -f $src, $tgtDrive, (Get-CalibFamilyName $fam)) }
+                if (-not $w) {
+                    $kl = @(@($heads) | Where-Object { Test-TargetRecalKLearn $wf ([int]$_) $slow }).Count
+                    $w = $(if ($kl -gt 0) { (T "aucune table apprise pour {0} → {1} ({2}) ; pour l'apprendre, mesurez cette disquette avec le lecteur {1} après l'écriture") }
+                           else { (T "aucune table apprise pour {0} → {1} ({2}) ; cette écriture ne permettra pas de l'apprendre, son facteur n'ayant pas été mesuré sur la disquette : il faudra une écriture dont « Mesurer la disquette avant l'écriture lente » aura déterminé ce facteur sur l'image à écrire, puis une mesure de la disquette par le lecteur {1}") }) -f $src, $tgtDrive, (Get-CalibFamilyName $fam)
+                }
             }
         }
         if (-not $w) {
@@ -884,10 +957,10 @@ function New-PatternRep($plan) {
     # flux prepare ; Ok : celles dont le contenu a ete compare avec succes depuis (Set-PatternVerdicts seule l ecrit) ; NoCmp :
     # celles que rien n a pu comparer ; Direct : cles reecrites depuis l image ; Off : ecriture finie hors de l index ;
     # Forced : cles ou la comparaison decide a cause du flux prepare seul (Add-PatternSure) ; Tab ; Q. Une cle de Flux absente
-    # de Ok n est verifiee par personne (Get-PatternOpen)
+    # de Ok n est verifiee par personne (Get-PatternOpen). Mix : Rep.AsymMix d avant Get-PatternAsymMix (Start-ImageWrite)
     $fx = @{}; foreach ($k in @($plan.Tracks.Keys)) { $fx[[string]$k] = $true }
     $of = @{}; if ($plan.Off) { foreach ($k in @($plan.Off.Keys)) { $of[[string]$k] = $true } }
-    return @{ File = [string]$plan.File; Ref = [string]$plan.Ref; Hold = $plan.Hold; Flux = $fx; Ok = @{}; NoCmp = @{}; Direct = @{}; Off = $of; Forced = @{}; Run = $false; Tab = $plan.Tab; Q = [double]$plan.Q }
+    return @{ File = [string]$plan.File; Ref = [string]$plan.Ref; Hold = $plan.Hold; Flux = $fx; Ok = @{}; NoCmp = @{}; Direct = @{}; Off = $of; Forced = @{}; Mix = $null; Run = $false; Tab = $plan.Tab; Q = [double]$plan.Q }
 }
 
 function Get-PatternAsymMix($mix, $plan) {
@@ -965,9 +1038,11 @@ function Set-PatternVerdicts($rep, $expected) {
     # qu ici, et seulement si tout est vrai a cette passe : comparaison sans defaut (Rep.Content, Why vide), piste relue, gw a
     # dit avoir ecrit toute la piste (« Write all »), comparaison faite et sans difference. Sinon, si la piste n est pas deja
     # « differente » : NoCmp, contenu 'nocmp', niveau critique : reecrite avec les pistes faibles. CmpOnly : elle n a pas
-    # d autre defaut (Complete-WriteCheck, 170 : pas dite faible). Rend ces pistes, triees
+    # d autre defaut (Complete-WriteCheck, 170 : pas dite faible). Rend ces pistes, triees. Content.WhyPass : passe ou la
+    # comparaison a fait defaut pour la premiere fois (0 : premier controle), pour la ligne de fin (Get-ContentCheckText, 170)
     if (-not $rep.Pat) { return }
     $c = $rep.Content; $can = [bool]($c -and -not $c.Why -and $null -ne $script:WriteSplice); $out = @()
+    if ($c -and $c.Why -and $null -eq $c.WhyPass) { $c.WhyPass = [int]$rep.Round }
     foreach ($k0 in @($expected)) {
         $k = [string]$k0
         if (-not $rep.Pat.Flux.ContainsKey($k)) { continue }
@@ -1008,12 +1083,13 @@ function Start-PatternPass($rep, $keys) {
 function Move-PatternDirect($rep) {
     # Commande de reecriture depuis l image finie (code 0 : Merge-RepRetries, 170) : pistes que gw a ecrites
     # ($script:WriteTracks) et qui venaient du flux prepare : desormais directes, verifiees par gw ; la comparaison ne decide
-    # plus pour elles que si elle le faisait d elle-meme
+    # plus pour elles que si elle le faisait d elle-meme. Leur asymetrie attendue, si elles en ont une, est retrouvee
     $rep.Pat.Run = $false
     foreach ($k0 in @($script:WriteTracks.Keys)) {
         $k = [string]$k0
         if (-not $rep.Pat.Flux.ContainsKey($k)) { continue }
         $rep.Pat.Flux.Remove($k); $rep.Pat.Ok.Remove($k); $rep.Pat.NoCmp.Remove($k); $rep.Pat.Direct[$k] = $true
+        if ($rep.AsymMix) { $rep.AsymMix.Remove($k); if ($rep.Pat.Mix -and $rep.Pat.Mix.ContainsKey($k)) { $rep.AsymMix[$k] = $rep.Pat.Mix[$k] } }
         if ($rep.Content) { $rep.Content.Guard.Remove($k); if ($rep.Pat.Forced.ContainsKey($k)) { $rep.Content.Sure.Remove($k) } }
     }
 }

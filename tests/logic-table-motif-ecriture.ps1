@@ -916,11 +916,12 @@ function New-TmProc([int]$code, [bool]$slow) {
     $p | Add-Member ScriptMethod Dispose { $this.Freed++ }
     return $p
 }
-$script:TmSrc = $null   # conversion simulee : @{ Src (fichier rendu, '' : aucun) ; Code ; Slow ; Date (date du fichier rendu) }
+$script:TmSrc = $null   # conversion simulee : @{ Src (fichier rendu, '' : aucun) ; Code ; Slow ; Date (date du fichier rendu) ; Throw (lancement refuse) }
 function Start-PatternConvert([string]$image, [string]$ref) {
     # gw convert de la table par motif, jamais lance : arguments releves avec ceux du controle, fichier de reference copie
     $script:TmConv.Add("convert `"$image`" `"$ref`"")
     $r = $script:TmSrc; if (-not $r) { $r = @{ Src = ''; Code = 1 } }
+    if ($r.Throw) { throw [string]$r.Throw }
     if ($r.Src) { [System.IO.File]::WriteAllBytes($ref, [System.IO.File]::ReadAllBytes([string]$r.Src)); if ($r.Date) { [System.IO.File]::SetLastWriteTimeUtc($ref, [datetime]$r.Date) } }
     $script:TmProc = New-TmProc ([int]$r.Code) ([bool]$r.Slow)
     return $script:TmProc
@@ -1492,6 +1493,20 @@ $x = Test-TmUsual "conversion de l'image impossible (gw convert a rendu le code 
 Chk '5c3' ($f3.Count -eq 0) "code de sortie 1 ; ecarts : $(if ($f3.Count) { $f3 -join ' | ' } else { 'aucun' })"
 } catch { Chk '5c3' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
 try {
+$fa = @(); Clear-TmFiles; $script:TmSrc = @{ Src = $rf6; Code = 0; Throw = 'panne d essai' }
+$x = Test-TmUsual "conversion de l'image impossible (gw convert non lancé (panne d essai))"; if ($x) { $fa += $x }; if (@(Get-TmPatternFiles).Count) { $fa += 'fichier laisse' }
+Chk '5c10' ($fa.Count -eq 0) "lancement de gw convert refuse : dit au journal, ecriture habituelle ; ecarts : $(if ($fa.Count) { $fa -join ' | ' } else { 'aucun' })"
+} catch { Chk '5c10' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
+try {
+# Fichier de reference tenu par un autre programme a la fin : une ligne qui le nomme, l autre fichier est supprime
+$fb = @(); Clear-TmFiles; $script:TmSrc = @{ Src = $rf6; Code = 0 }; [void](Invoke-TmCase $sc6 'valable' -WriteOnly)
+$lk = New-Object System.IO.FileStream($pR, 'Open', 'Read', 'None'); $script:FkLog.Clear(); try { Remove-PatternFiles } finally { $lk.Dispose() }
+$l = @(Get-TmLog $tmPre); if ($l.Count -ne 1 -or -not $l[0].StartsWith('Table par motif : fichier temporaire motif-ref.scp non supprimé (') -or -not $l[0].EndsWith(').')) { $fb += "journal : $($l -join ' | ')" }
+if ((@(Get-TmPatternFiles) -join ',') -cne 'motif-ref.scp' -or $script:PatternPlan) { $fb += "restent : $(@(Get-TmPatternFiles) -join ',')" }
+Clear-TmFiles
+Chk '5c11' ($fb.Count -eq 0) "fichier temporaire occupe a la suppression : une ligne, l autre supprime ; ecarts : $(if ($fb.Count) { $fb -join ' | ' } else { 'aucun' })"
+} catch { Chk '5c11' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
+try {
 $f4 = @(); $other = New-TmProc 0 $true; $script:GwProc = $null; $script:TmSrc = @{ Src = $rf6; Code = 0; Slow = $true }
 $x = Test-TmUsual "conversion de l'image impossible (gw convert non terminé après 60 s)"; if ($x) { $f4 += $x }; if (@(Get-TmPatternFiles).Count) { $f4 += 'fichier laisse' }
 if ($script:TmProc.Kills -ne 1 -or $other.Kills -ne 0 -or ($script:TmProc.Waits -join ',') -cne '60000,5000') { $f4 += "arrets $($script:TmProc.Kills), attentes $($script:TmProc.Waits -join ',')" }
@@ -1587,16 +1602,17 @@ Chk '5c7' ($f7.Count -eq 0) "fin du controle : une piste du flux sans comparaiso
 try {
 # Avertissement de l asymetrie : pistes directes seules, 20 au moins
 $script:TargetWritePending = @{ H = @{ '0' = @{ KSrc = 'lecteur' } } }; $f8 = @()
-$fSum = ${function:Get-AsymSummary}; $script:TmAsN = 0
-function Get-AsymSummary($ms) { $script:TmAsN = @($ms).Count; return @{ NExp = @($ms).Count; Judge = 'off' } }
-foreach ($x in @(@($false, 5, 45, $true, 50), @($true, 20, 45, $true, 20), @($true, 19, 45, $false, 19))) {
+# Vraie Get-AsymSummary (elle ecarte les pistes marquees AsymSkip, comme les pose Show-WriteCheckTable). Tete 1 : pistes
+# directes loin de l attendu ; tete 0 : pistes du flux, ou jugees comme les autres sans table
+function New-TmAsym([string]$h, [bool]$skip) { $m = @{ Bad = $false; R3 = 1.56; R4 = 2.06; Asym = 0.12; Cell = 2000.0 }; if ($skip) { $m.AsymSkip = $true } else { $m.AsymExp = 0.03; $m.AsymGap = 0.09; $m.AsymDev = 0.09; $m.AsymHead = $h }; return $m }
+foreach ($x in @(@($false, 5, 45, $true, 50), @($true, 20, 45, $true, 20), @($true, 19, 45, $false, 0))) {
     $rp = @{ Target = '0'; TargetSrc = 'A'; AsymExcess = @{ 0 = @(0) }; State = @{} }; $fx2 = @{}
-    for ($i = 0; $i -lt $x[1]; $i++) { $rp.State["$i.1"] = @{ Asym = 0 } }; for ($i = 0; $i -lt $x[2]; $i++) { $rp.State["$i.0"] = @{ Asym = 0 }; $fx2["$i.0"] = $true }
+    for ($i = 0; $i -lt $x[1]; $i++) { $rp.State["$i.1"] = New-TmAsym '1' $false }; for ($i = 0; $i -lt $x[2]; $i++) { $rp.State["$i.0"] = New-TmAsym '0' $x[0]; $fx2["$i.0"] = $true }
     if ($x[0]) { $rp.Pat = @{ Flux = $fx2; Ok = @{} } }
-    $script:TmAsN = -1; $wa = Get-TargetAsymWarn $rp
-    if ([bool]$wa.Warn -ne $x[3] -or ($script:TmAsN -ge 0 -and $script:TmAsN -ne $x[4])) { $f8 += "$($x[1]) directes : $($wa.Warn), $($script:TmAsN) pistes jugees" }
+    $wa = Get-TargetAsymWarn $rp; $nx = [int](Get-AsymSummary @($rp.State.Values)).NExp
+    if ([bool]$wa.Warn -ne $x[3] -or $nx -ne $x[4]) { $f8 += "$($x[1]) directes : $($wa.Warn), $nx pistes jugees" }
 }
-Set-Item function:Get-AsymSummary $fSum; $script:TargetWritePending = $null
+$script:TargetWritePending = $null
 Chk '6b12' ($f8.Count -eq 0) "asymetrie jugee sur les pistes directes seules, 20 au moins ; ecarts : $(if ($f8.Count) { $f8 -join ' | ' } else { 'aucun' })"
 } catch { Chk '6b12' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
 
@@ -1607,11 +1623,24 @@ if (@($le | Where-Object { "$_".StartsWith('Pattern table A → 0: 2 track(s) wr
 if (@($le | Where-Object { "$_" -ceq 'Zone and whole-head corrections suspended for this write: the pattern table changes the asymmetry read by drive 0.' }).Count -ne 1) { $f9 += 'M7' }
 Clear-TmFiles; $script:TmSrc = @{ Src = ''; Code = 1 }; [void](Invoke-TmCase $sc6 'valable' -WriteOnly)
 if (@($script:FkLog | Where-Object { "$_" -ceq 'Pattern table not used: image conversion failed (gw convert returned code 1). Usual write.' }).Count -ne 1) { $f9 += 'M2, M5' }
-[void](Invoke-TmCase $sc6 'coche' -WriteOnly)
-if (@($script:FkLog | Where-Object { "$_" -ceq 'Pattern table not used: no table learned for A → 0 (Standard 2 us); measure this disk with drive 0 after the write to learn one. Usual write.' }).Count -ne 1) { $f9 += "M3 : $(@($script:FkLog | Where-Object { "$_".StartsWith('Pattern') }))" }
+[void](Invoke-TmCase $scM 'coche' -WriteOnly)   # image entiere : facteur mesure sur la disquette
+if (@($script:FkLog | Where-Object { "$_" -ceq 'Pattern table not used: no table learned for A → 0 (Standard 2 us); to learn one, measure this disk with drive 0 after the write. Usual write.' }).Count -ne 1) { $f9 += "M3 : $(@($script:FkLog | Where-Object { "$_".StartsWith('Pattern') }))" }
 $script:Lang = 'fr'
 Chk '6b13' ($f9.Count -eq 0) "textes en anglais ; ecarts : $(if ($f9.Count) { $f9 -join ' | ' } else { 'aucun' })"
-} catch { Chk '6b13' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
+} catch { $script:Lang = 'fr'; Chk '6b13' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
+try {
+# Aucune table apprise : la ligne promet l apprentissage seulement si le facteur de cette ecriture vient de sa disquette
+$fc = @(); $m3 = 'Table par motif non employée : aucune table apprise pour A → 0 (Standard 2 us) ; '
+$yes = "$($m3)pour l'apprendre, mesurez cette disquette avec le lecteur 0 après l'écriture. Écriture habituelle."
+$not = "$($m3)cette écriture ne permettra pas de l'apprendre, son facteur n'ayant pas été mesuré sur la disquette : il faudra une écriture dont « Mesurer la disquette avant l'écriture lente » aura déterminé ce facteur sur l'image à écrire, puis une mesure de la disquette par le lecteur 0. Écriture habituelle."
+foreach ($c in @(@('avec mesure', $scM, $yes, $true), @('mesure sans facteur', $sc6, $not, $false), @('sans mesure', @{ Img = $imStd; Tgt = $true }, $not, $false), @('facteur de marque', @{ Img = $imStd; Tgt = $true; Reg = 'marque' }, $not, $false))) {
+    [void](Invoke-TmCase $c[1] 'coche' -WriteOnly); $l = @(Get-TmLog $tmPre); $kl = $script:TargetWritePending.Pat.KL
+    if ($l.Count -ne 1 -or $l[0] -cne $c[2] -or ($kl['0'] -or $kl['1']) -ne $c[3]) { $fc += "$($c[0]) : « $($l -join ' | ') », $(Format-TmValue $kl)" }
+}
+$script:Lang = 'en'; [void](Invoke-TmCase @{ Img = $im6; Tgt = $true } 'coche' -WriteOnly); $l = @($script:FkLog | Where-Object { "$_".StartsWith('Pattern table') }); $script:Lang = 'fr'
+if ($l.Count -ne 1 -or $l[0] -cne 'Pattern table not used: no table learned for A → 0 (Standard 2 us); this write will not allow learning one, as its factor was not measured on the disk: it will take a write for which "Measure the disk before the slow write" determined that factor on the image to write, then a measurement of the disk by drive 0. Usual write.') { $fc += "anglais : « $($l -join ' | ') »" }
+Chk '6b16' ($fc.Count -eq 0) "sans table apprise : promesse seulement quand la memoire de l ecriture pourra apprendre ; ecarts : $(if ($fc.Count) { $fc -join ' | ' } else { 'aucun' })"
+} catch { $script:Lang = 'fr'; Chk '6b16' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
 Clear-TmFiles
 
 "=== bilan logic-table-motif-ecriture : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$(if ($script:Fail) { " ; NON CONFORMES : $($script:FailIds -join ', ')" }) ; $([int]$sw.Elapsed.TotalSeconds) s"

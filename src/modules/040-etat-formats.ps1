@@ -261,7 +261,8 @@ $script:TrackLenPairTol = 0.1
 #    le quart de la borne absolue ; un lecteur dont la courbe long track demande deja plus de la moitie de cette borne n a
 #    pas ete essaye pour lui-meme et garde la valeur de la rc1 (decision a confirmer par l essai du bloc Q).
 #  - Kx a 0 : part ramenee a 1, valeur de la rc1 du lecteur qui ecrit pour lui-meme ; Kx a 1 sans borne : loi de la rc1.
-#  - 12.15 rc3 (P3) : W, V1 et les bornes ci-dessus sont pris avant tout arrondi au ns ; un seul arrondi, a la fin
+#  - 12.15 rc3 (P3) : W, V1 et les bornes ci-dessus sont pris avant tout arrondi au ns ; un seul arrondi, a la fin ; la
+#    valeur n est jamais sous celle de la part 1 calculee sur W arrondie (12.14)
 # Limites de l essai : une piste, une disquette, un couple de lecteurs ; pistes longues d autres cylindres : meme gain
 # (hypothese). Reglage trackLenFix decoche : rien de cela (Get-TrackLenWrite)
 $script:TrackLenMaxExcess = 0.112
@@ -365,6 +366,11 @@ $script:AsymTrendBlock = 10
 $script:AsymExpOkTol = 0.005
 $script:AsymExpNearTol = 0.02
 $script:AsymExpInPct = 80
+# 12.15 rc3 : ecriture avec la table par motif : pistes a asymetrie attendue qu il faut au moins, hors celles du flux
+# prepare, pour juger l asymetrie de la disquette (Get-AsymSummary, 190, que Get-TargetAsymWarn, 170, reprend) ;
+# AsymJudgeMinHead : et sur une tete, pour que cette tete compte dans le jugement (il est fait tete par tete)
+$script:AsymJudgeMin = 20
+$script:AsymJudgeMinHead = 10
 # 12.11 rc7 (R16) : correction par zones d une ecriture pour un lecteur cible (Get-WriteZoneScan, 170), au controle complet,
 # tete par tete, sur l ecart mesuree - attendue des pistes saines converti en ns (e = ecart x cellule / g). Lissage :
 # mediane de e sur les cylindres c - WriteZoneHalfWin a c + WriteZoneHalfWin ; cylindre marque du signe de cette mediane
@@ -504,6 +510,10 @@ $script:PatternRMax = 1.6
 # Ecart maximal (ns) d un intervalle du flux converti par gw a un nombre entier de cellules ; attente de cette conversion
 $script:PatternDevNs = 26
 $script:PatternRefWaitMs = 60000
+# Bilan court du controle (ecran de fin) : pistes nommees au plus quand des pistes du flux prepare restent non verifiees ;
+# au-dela, leur nombre, le journal gardant leurs noms (Complete-WriteCheck, 170). 3 : le texte tient sur ses deux lignes avec
+# des noms de lecteurs longs et une piste faible citee a cote
+$script:CheckListMax = 3
 # Reponse du lecteur cible, mesuree sur un seul lecteur cible (un autre peut repondre un peu autrement) : effet sur une
 # transition de son propre deplacement (R), du precedent (A) et du suivant (B). Une ligne par tete (0, 1), 9 couples
 # « intervalle avant | intervalle apres » dans l ordre 2|2, 2|3, 2|4, 3|2, 3|3, 3|4, 4|2, 4|3, 4|4
@@ -808,7 +818,9 @@ $script:SettingDefs = [ordered]@{
     # derive, New-FluxWriteImage, 192), coche par defaut ; variable FluxSpliceOn. Cle neuve write.fluxSplice
     fluxSplice         = @{ Sec = 'write';   Key = 'fluxSplice';         Type = 'bool';   Def = $true;    Var = 'FluxSpliceOn' }
     # 12.15 rc2 (B4) : restauration en copie de flux : flux regularise par l application (ScpStats.Regularize) dans le fichier
-    # derive ; decoche par defaut (un seul essai materiel, le 22/12/2026 : un original, un lecteur). Cle neuve restore.regular
+    # derive ; decoche par defaut (essaye sur un seul original avec un seul couple de lecteurs : pistes regularisees, pistes au
+    # raccord comprises, relues par le lecteur cible aussi bien ou mieux que celles de l original ; pas encore essaye sur la
+    # machine d origine). Cle neuve restore.regular
     restoreRegular     = @{ Sec = 'restore'; Key = 'regular';            Type = 'bool';   Def = $false }
     # 12.15 rc3 : table par motif des ecritures soignees d une image IPF pour un lecteur cible (143) ; decoche par defaut
     # (essaye sur un seul couple de lecteurs). Cle neuve write.patternTable, ignoree par une version precedente

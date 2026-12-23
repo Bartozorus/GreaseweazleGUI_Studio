@@ -637,6 +637,8 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
         return
     }
     $n = 0
+    # 12.15 rc3 : pistes que gw n a pas ecrites, que la mesure ne doit pas apprendre (Get-PatternUnwritten, 143)
+    if ($p.Pat) { $nw = [string[]]@(Get-PatternUnwritten $p $(if ($rep) { $rep.Written } else { $p.Written })); if ($nw.Count -gt 0) { $p.Pat.No = $nw } }
     if ($rep) {
         $p.Verdict = [string](Get-AsymSummary @(@($rep.State.Keys) | ForEach-Object { $rep.State[$_] })).Judge
         foreach ($lk in @($p.H.Keys)) {
@@ -691,7 +693,7 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
         if (@($nlw.Heads).Count -gt 0) { $line += ' ' + ((T "La tête {0} ne servira pas à ce recalage : son facteur n'a pas été mesuré sur la disquette elle-même.") -f ((@($nlw.Heads) | ForEach-Object { "$($_.Phys)" }) -join ', ')) }
         Append-Log ($line + $m17)
     }
-    if ($pst) { foreach ($lk in @($pst.Miss)) { Append-Log ((T 'Table par motif, tête {0} non apprise : facteur de la disquette non mesuré sur elle.') -f $lk) } }
+    if ($pst) { foreach ($l in @(Get-PatternMemLines $pst)) { Append-Log $l } }
     if (-not $script:Restore) { [void](Save-Config) }
 }
 

@@ -647,9 +647,14 @@ function Get-WrResult($run) {
                        else { (T "Piste(s) {0} : le jitter était déjà élevé dans l'image. Une autre disquette n'y changerait probablement rien : essayez celle-ci sur sa machine, ou refaites la capture de l'original, têtes nettoyées. Le détail de chaque piste est dans « Qualité & alignement ».") }
                 $r.Advice = $lmT -f "$(Format-TrackList @($chk.SrcLim))"
             }
-            if ($r.Kind -eq 'redo' -and $ok -gt 0 -and $ok -lt $n -and -not $chk.GwError) { $r.Advice += "`n" + ((T 'Les {0} autres pistes sont saines : la disquette peut servir à un essai, pas à une copie de conservation.') -f "$ok") }
+            # 12.15 rc3 : seule raison : pistes de la table par motif non comparees a l image, sans autre defaut (PatOnly,
+            # Complete-WriteCheck, 170) : la disquette n est pas accusee, a reecrire telle quelle. Pire piste mauvaise : conseil habituel
+            $pto = [bool]($chk.PatOnly -and ($null -eq $chk.Score -or [int]$chk.ScoreLvl -lt 3))
+            if ($pto) { $r.Advice = (T "Que faire ? Réécrivez l'image sur cette même disquette : rien ne la met en cause, mais le contenu d'une partie de ses pistes n'a pas pu être vérifié. Le détail de chaque piste est dans « Qualité & alignement ».") }
+            if ($r.Kind -eq 'redo' -and $ok -gt 0 -and $ok -lt $n -and -not $chk.GwError -and -not $pto) { $r.Advice += "`n" + ((T 'Les {0} autres pistes sont saines : la disquette peut servir à un essai, pas à une copie de conservation.') -f "$ok") }
             $r.Primary = @{ Text = (T 'RÉESSAYER, AUTRE DISQUETTE'); Act = 'again' }
             if ($chk.LimOnly) { $r.Primary = @{ Text = (T 'ÉCRIRE UNE AUTRE DISQUETTE'); Act = 'again' } }
+            if ($pto) { $r.Primary = @{ Text = (T 'RÉÉCRIRE LA DISQUETTE'); Act = 'again' } }
         }
         # 12.13 : ecriture pour un lecteur cible : la qualite affichee est celle relue par le lecteur qui a ecrit
         if ($run.Target -and $null -ne $chk.Score) { $r.Advice += "`n" + ((T "Qualité relue par le lecteur {0} et jugée pour le lecteur {1}, dont la lecture n'est pas mesurée.") -f "$who", (Get-DriveLabel ([string]$run.Target))) }

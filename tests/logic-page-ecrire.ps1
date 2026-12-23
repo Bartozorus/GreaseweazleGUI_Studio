@@ -160,6 +160,14 @@ $r1['limite de la source seule : disquette non accusee'] = ($rlm.Kind -ceq 'watc
 $script:LastCheck = New-PeCheck 3 158; $script:LastCheck.SrcLim = @('4.1', '7.1'); $script:LastCheck.LimOnly = $true
 $rlc = Get-WrResult (New-PeRun); $script:Lang = 'en'; $rle = Get-WrResult (New-PeRun); $script:Lang = 'fr'
 $r1['limite de la source seule, piste critique : capture a refaire'] = ($rlc.Kind -ceq 'redo' -and $rlc.Title -ceq 'Écriture à refaire' -and $rlc.Advice -ceq ("Piste(s) 4.1, 7.1 : le jitter était déjà élevé dans l'image, et la relecture trouve au moins une de ces pistes critique. Une autre disquette n'y changerait probablement rien : refaites la capture de l'original, têtes nettoyées, puis écrivez cette nouvelle image. Le détail de chaque piste est dans « Qualité & alignement »." + "`n" + 'Les 158 autres pistes sont saines : la disquette peut servir à un essai, pas à une copie de conservation.') -and $rlc.Primary.Text -ceq 'ÉCRIRE UNE AUTRE DISQUETTE' -and $rle.Advice -clike 'Track(s) 4.1, 7.1: the jitter was already high in the image, and at least one of these tracks is critical*')
+# 12.15 rc3 : seule raison, des pistes de la table par motif non comparees (PatOnly) : meme disquette ; avec une autre raison (sans
+# PatOnly) ou une pire piste mauvaise : conseil habituel
+$script:LastCheck = New-PeCheck 3 157; $script:LastCheck.PatOnly = $true
+$rpo = Get-WrResult (New-PeRun); $script:Lang = 'en'; $rpe = Get-WrResult (New-PeRun); $script:Lang = 'fr'
+$script:LastCheck.ScoreLvl = 3; $rpq = Get-WrResult (New-PeRun); $script:LastCheck.Score = $null; $rpn = Get-WrResult (New-PeRun); $script:LastCheck = New-PeCheck 3 157; $script:LastCheck.PatOnly = $false; $rpf = Get-WrResult (New-PeRun)
+$poA = "Que faire ? Réécrivez l'image sur cette même disquette : rien ne la met en cause, mais le contenu d'une partie de ses pistes n'a pas pu être vérifié. Le détail de chaque piste est dans « Qualité & alignement »."
+$r1['table par motif, pistes non verifiees seules : meme disquette'] = ($rpo.Kind -ceq 'redo' -and $rpo.Advice -ceq $poA -and $rpo.Primary.Text -ceq 'RÉÉCRIRE LA DISQUETTE' -and $rpo.Primary.Act -ceq 'again' -and $rpn.Advice -ceq $poA -and $rpe.Primary.Text -ceq 'WRITE THE DISK AGAIN' -and $rpe.Advice.StartsWith('What to do? Write the image again on this same disk: ') -and -not $rpe.Advice.Contains('piste'))
+$r1['table par motif, autre raison ou pire piste mauvaise : conseil habituel'] = ($rpq.Advice -ceq $rr.Advice -and $rpq.Primary.Text -ceq 'RÉESSAYER, AUTRE DISQUETTE' -and $rpf.Advice -ceq $rr.Advice -and $rpf.Primary.Text -ceq $rr.Primary.Text)
 $script:LastCheck = New-PeCheck 0 160 $true
 $rg = Get-WrResult (New-PeRun)
 $r1['erreur de gw : a refaire'] = ($rg.Kind -ceq 'redo' -and $rg.Advice -notlike '*autres pistes sont saines*')

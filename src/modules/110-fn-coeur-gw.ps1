@@ -103,6 +103,9 @@ function Get-LogColor([string]$line) {
     # (Get-TargetStrictText, Get-TargetAsymWarn, niveau 2) en orange, comme la barre d etat et la carte de l onglet Qualite
     # (il etait vert). Ligne a part du critere renforce satisfait (« aucune erreur comptee ») : texte courant (le motif general
     # « ERREUR », sans casse, la mettait en rouge)
+    # 12.15 rc3 : bilan aux pistes saines dont des pistes du flux prepare restent non verifiees (Get-PatternOpenText, 143,
+    # niveau 3) : en rouge, avec ou sans conseil a la suite (il etait vert)
+    if ($line -match '^(CONTRÔLE APRÈS ÉCRITURE : \d+/\d+ pistes saines|POST-WRITE CHECK: \d+/\d+ healthy tracks)\b.*(piste\(s\) écrites par le flux préparé non vérifiées|track\(s\) written from the prepared flux not verified)') { return $script:LogColors.err }
     if ($line -match '^(CONTRÔLE APRÈS ÉCRITURE : \d+/\d+ pistes saines|POST-WRITE CHECK: \d+/\d+ healthy tracks)\b.*  ->  ') {
         if ($line -match 'ILLISIBLE|UNREADABLE|vérification de gw sera gardée|gw verification will be kept') { return $script:LogColors.err }
         return $script:LogColors.warn

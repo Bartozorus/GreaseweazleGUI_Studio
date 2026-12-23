@@ -1382,16 +1382,21 @@ function Get-TlRaw([int]$w, [double]$raw, [double]$t, [int]$hard = 400, [double]
 $yaV = @((Get-TrackLenValue 3 2.5 5 30 400 2), (Get-TlRaw 3 3.4 2.5), (Get-TlRaw 3 3.4 1), (Get-TlRaw 3 3.4 1.001), (Get-TlRaw 3 3.4 0.5), (Get-TlRaw 3 3.4 2.5 400 2 3), (Get-TlRaw 3 3.4 2.5 400 2 0 70),
          (Get-TlRaw 3 3.4 2.5 400 2 0 0 19), (Get-TrackLenValue 3 2.5 5 30 400 2 0 0 19), (Get-TlRaw 4 3.6 2.5 400 2 0 0 22), (Get-TrackLenValue 4 2.5 5 30 400 2 0 0 22), (Get-TlRaw 3 3.4 2.5 400 0), (Get-TlRaw 10 9.6 2.5 400 2 0 0 0 40 30),
          (Get-TlRaw 3 3.4 2.5 65), (Get-TlRaw 70 70.4 2.5 65), (Get-TlRaw 3 ([double]::NaN) 2.5), (Get-TlRaw 3 0 2.5), (Get-TlRaw 3 -1 2.5), (Get-TlRaw 0 0.4 2.5))
+# Plancher au-dela de la part 1 (relecture de la rc3) : jamais sous la valeur de la part 1 sur W arrondie (12.14). W 4 (3,6),
+# t = 1,001 : 22 sans lui, 24 ; W 40 (39,5), RF 10, RG 30, Kx 3,5, t = 1,003 : 119 sans lui, 120 ; W 66 (65,6), V1 = 196,8 au-dela
+# de la borne absolue 195 : 197 sans lui, 198 ; borne de precompensation 20 : 20, elle prime ; W 3 (3,4) : 20, plancher sans effet
+$yaP = @((Get-TlRaw 4 3.6 1.001), (Get-TlRaw 40 39.5 1.003 400 3.5 0 0 0 10 30), (Get-TlRaw 66 65.6 1.5 400 3.5 3.3 195 0 10 30), (Get-TlRaw 4 3.6 1.001 20), (Get-TlRaw 3 3.4 1.001), (Get-TlRaw 4 3.6 1))
+Chk 'YAp' (($yaP -join ',') -ceq '24,120,198,20,20,24') "plancher a la valeur de la part 1 : $($yaP -join ', ') (24, 120, 198, 20, 20, 24)"
 Chk 'YA' (($yaV -join ',') -ceq '63,71,18,20,10,61,70,18,63,76,24,18,8,65,70,63,63,63,0' -and $yaV[1] -is [int]) "valeur avant arrondi, part au-dela de 1 : $($yaV -join ', ') (63, 71, 18, 20, 10, 61, 70, 18, 63, 76, 24, 18, 8, 65, 70, 63, 63, 63, 0)"
 # YB : propriete. Part de 0 a 1 (bornes comprises) : la valeur avant arrondi n a aucun effet ; part au-dela de 1 : un seul
-# arrondi de la formule sur la valeur avant arrondi (recalculee ici), et l arrondi prealable changeait le resultat de
-# plusieurs ns sur une partie des cas
+# arrondi de la formule sur la valeur avant arrondi (recalculee ici), jamais sous la valeur de la part 1 sur W arrondie, et
+# l arrondi prealable changeait le resultat de plusieurs ns sur une partie des cas
 $ybN = 0; $ybX = 0; $ybBad = @(); $ybMax = 0
 foreach ($w in 1, 3, 7, 23, 60) { foreach ($q in -0.49, -0.2, 0.3, 0.49) { foreach ($g in 6, 12, 25) {
     foreach ($t in 0, 0.25, 0.5, 0.8, 0.999, 1) { $ybN++; if ((Get-TlRaw $w ($w + $q) $t 400 1.74 0 0 0 5 $g) -ne (Get-TrackLenValue $w $t 5 $g 400 1.74)) { $ybBad += "$w/$q/$g/$t" } }
     foreach ($t in 1.0001, 1.5, 2.4) {
         $ybX++; $x = $w + $q; $v1 = $x * $g / 5.0
-        $e = [int][math]::Min([math]::Round($v1 + 1.74 * ($t - 1) * ($v1 - $x)), 400.0); $a = Get-TlRaw $w $x $t 400 1.74 0 0 0 5 $g
+        $e = [int][math]::Min([math]::Max([math]::Round($v1 + 1.74 * ($t - 1) * ($v1 - $x)), [math]::Round($w * (1.0 + ($g / 5.0 - 1.0)))), 400.0); $a = Get-TlRaw $w $x $t 400 1.74 0 0 0 5 $g
         if ($a -ne $e) { $ybBad += "$w/$q/$g/$t : $a au lieu de $e" }
         $ybMax = [math]::Max($ybMax, [math]::Abs($a - (Get-TrackLenValue $w $t 5 $g 400 1.74)))
     } } } }

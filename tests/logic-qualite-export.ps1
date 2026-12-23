@@ -66,7 +66,7 @@ $refClick = @((Get-ExAst (Join-Path $mods '530-ui-onglets-techniques.ps1')).Find
 if ($refClick.Count -ne 1) { throw "gestionnaire de « Fixer comme reference » : $($refClick.Count) (1 attendu)" }
 $parts.Add("function Invoke-AlRefClick {`r`n" + $refClick[0].Arguments[0].ScriptBlock.EndBlock.Extent.Text + "`r`n}")
 $parts.Add((Get-ExAssign (Join-Path $mods '040-etat-formats.ps1') '$script:QualView'))
-foreach ($k in '$script:ScoreAsymK', '$script:AsymSignPct') { $parts.Add((Get-ExAssign (Join-Path $mods '040-etat-formats.ps1') $k)) }   # 12.11
+foreach ($k in '$script:ScoreAsymK', '$script:AsymSignPct', '$script:AsymJudgeMin', '$script:AsymJudgeMinHead') { $parts.Add((Get-ExAssign (Join-Path $mods '040-etat-formats.ps1') $k)) }   # 12.11
 $gen = Join-Path $here 'gen-1210-export.ps1'
 [System.IO.File]::WriteAllText($gen, ((@($parts) -join "`r`n`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($true)))
 . $gen

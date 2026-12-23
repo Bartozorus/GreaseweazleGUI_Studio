@@ -274,7 +274,7 @@ $fnNew = @('Get-AsymSign', 'Format-AsymCell', 'Get-AsymSummary', 'Get-AsymSummar
 $fnOld = @('Get-AsymRefTable', 'Get-AsymRefs', 'Set-TrackAsymRef')
 $asgCommon = @('$script:HealthErrOk', '$script:JitterStdOk', '$script:JitterStdWatch', '$script:ScpStructMax')
 # 12.11 rc7 (R16) : AsymExpGain (2) remplace par AsymExpGainFallback (1,7) ; constantes de la correction par zones
-$asgNew = @('$script:ScoreAsymK', '$script:AsymSignPct', '$script:AsymExpGainFallback', '$script:AsymTrendBlock', '$script:AsymExpOkTol', '$script:AsymExpNearTol', '$script:AsymExpInPct', '$script:QualCardLine3H', '$script:QualCardRoom',   # 12.11 rc4 (R10) : les quatre dernieres
+$asgNew = @('$script:ScoreAsymK', '$script:AsymSignPct', '$script:AsymExpGainFallback', '$script:AsymTrendBlock', '$script:AsymExpOkTol', '$script:AsymExpNearTol', '$script:AsymExpInPct', '$script:AsymJudgeMin', '$script:AsymJudgeMinHead', '$script:QualCardLine3H', '$script:QualCardRoom',   # 12.11 rc4 (R10) : les quatre dernieres
             '$script:WriteZoneHalfWin', '$script:WriteZoneMinNs', '$script:WriteZoneGap', '$script:WriteZoneMinCyl', '$script:WriteZoneMinTracks', '$script:WriteZoneF', '$script:WriteZoneCapNs', '$script:WriteZoneAccept',
             '$script:WriteZoneHeadPct',   # 12.11 (version finale) : conseil des zones qui couvrent presque toute une tete
             '$script:WriteHeadMinNs', '$script:WriteHeadF', '$script:WriteHeadBlock', '$script:WriteHeadCapNs', '$script:WriteHeadRespMin', '$script:WriteHeadMoreNs', '$script:WriteHeadMaxMult',   # 12.13 : correction d une tete entiere (serie TE)
@@ -632,6 +632,17 @@ foreach ($j7Lang in 'fr', 'en') {
 }
 $script:Lang = 'fr'
 Chk 'J7' ($j7Miss.Count -eq 0 -and ($j7 -join ' ') -ceq 'warn warn err err ok err std std warn warn err err ok err std std') "couleur au journal du bilan du controle suivi d un conseil et de la ligne du critere renforce satisfait, en francais puis en anglais : $($j7 -join ' ') (attendu warn warn err err ok err std std, deux fois) ; cles absentes : $($j7Miss.Count)"
+
+# 12.15 rc3 : bilan aux pistes saines dont des pistes du flux prepare restent non verifiees (niveau 3) : en rouge, avec ou sans
+# conseil a la suite ; les memes lignes sans ces pistes gardent leur couleur ; la phrase seule (arret), texte courant
+$j8KNv = "{0} piste(s) écrites par le flux préparé non vérifiées : {1}. Réécrivez l'image."; $j8KNc = " ; contenu non comparable à l'image sur {0} piste(s)"
+$j8 = @(); $j8Miss = @($j8KNv, $j8KNc | Where-Object { -not $script:I18n.ContainsKey($_) }).Count
+foreach ($j8Lang in 'fr', 'en') {
+    $script:Lang = $j8Lang; $j8Ok = (T $j7KOk) -f '157', '160'; $j8Nv = (T ' ; ') + ((T $j8KNv) -f '3', '12.0, 40.1, 77.0'); $j8Re = (T $j7KRelu) -f 'Lecteur A', 'Lecteur B'
+    foreach ($j8L in ($j8Ok + ((T $j8KNc) -f '3') + $j8Nv + $j8Re), ($j8Ok + $j8Nv + ((T $j7KAw) -f 'Lecteur B')), ($j8Ok + $j8Re), ($j8Ok + ((T $j7KAw) -f 'Lecteur B')), ((T $j8KNv) -f '1', '6.0'), ((T 'Contrôle après écriture : {0}') -f (Get-AsymSummaryText @{ N = 0; NJ = 142; NExp = 0 }))) { $j8 += [string](Get-LogColor $j8L) }
+}
+$script:Lang = 'fr'
+Chk 'J8' ($j8Miss -eq 0 -and ($j8 -join ' ') -ceq 'err err ok warn std std err err ok warn std std') "bilan aux pistes saines, pistes du flux prepare non verifiees : rouge, avec ou sans conseil ; sans elles : vert, orange avec conseil ; phrase seule, et asymetrie que la table empeche de juger : texte courant ; francais puis anglais : $($j8 -join ' ')"
 
 # ---------------------------------------------------------------- T : infobulles
 "--- T : infobulles"
@@ -3133,6 +3144,67 @@ $script:TargetWritePending = $naKeepP
 $na7f = (-not $naE7w -and $naWz -and -not $naWz.Warn -and [string]$naWz.Text -ceq '' -and $naWw -and [bool]$naWw.Warn -and ([string]$naWw.Text).Contains('BETA'))
 Chk 'NA7' ($na7a -and $na7b -and $na7c -and $na7d -and $na7e -and $na7f) "vrai controle de 8 pistes mesurees, 2 non mesurees et 1 absente : score moyen $($naR7.Avg) (119), pire piste $($naR7.Score) (145), une ligne au journal juste avant la phrase du resume$(if ($naE7) { ' ; erreur : ' + $naE7 }) ($na7a) ; ecriture pour un lecteur cible : score moyen $($naR7t.Avg) (63), jugement « $($naR7t.AsymJudge) », « - » dans « Asym. », « Attendue » et « Écart »$(if ($naE7t) { ' ; erreur : ' + $naE7t }) ($na7b) ; export : $(@($naX11) -join ';') ($na7c) ; piste protegee non mesuree : citee, « $(if ($naRwP.Count) { $naRwP[0].SubItems[1].Text }) » ($na7d) ; temoins sans piste non mesuree : $naW1 et $naW2 ligne ($na7e) ; avis pour le lecteur cible sans piste mesuree : $(if ($naWz) { [bool]$naWz.Warn }), temoin eloigne de l attendu : $(if ($naWw) { [bool]$naWw.Warn })$(if ($naE7w) { ' ; erreur : ' + $naE7w }) ($na7f)"
 
+# ---------------------------------------------------------------- PM : table par motif
+"--- PM : asymetrie des pistes ecrites avec la table par motif (12.15 rc3)"
+# 30 pistes (cylindres 0 a 14), exces 30 ns et gain 2 par tete : attendue 0,030. Pistes directes : 0,034, a 0,004 de l attendue
+# (score 65). Pistes du flux prepare : 0,120 (score 297 si elle comptait), jamais jugees : score 57, case sans couleur
+$pmKN = "L'asymétrie des {0} piste(s) écrite(s) avec la table par motif n'est pas jugée : la table la modifie exprès."; $pmEN = 'The asymmetry of the {0} track(s) written with the pattern table is not assessed: the table changes it on purpose.'
+function New-PmRep($flux, [double]$d3 = 0.016, [double]$d4 = 0.018, [bool]$excess = $true) {
+    # $flux : cles du flux prepare ; $null : ecriture sans table (pas de champ Pat)
+    $st = @{}; foreach ($c in 0..14) { foreach ($h in 0, 1) { $k = "$c.$h"; $st[$k] = $(if ($c -lt 5) { Get-TrackMetrics (New-TrackX 0.060 0.060) } else { Get-TrackMetrics (New-TrackX $d3 $d4) }) } }
+    $r = @{ State = $st; Rewrites = @{}; Retries = @{}; Ignore = $null; SrcWeak = $null; Target = 'BETA'; TargetSrc = 'ALPHA' }
+    if ($excess) { $r.AsymExcess = @{ 0 = [int[]]@(30); 1 = [int[]]@(30) }; $r.AsymGain = @{ 0 = 2.0; 1 = 2.0 } }
+    if ($null -ne $flux) { $r.Pat = @{ Flux = @{}; Direct = @{} }; $r.AsymMix = @{}; foreach ($k in @($flux)) { $r.Pat.Flux[$k] = $true; $r.AsymMix[$k] = $null } }   # comme Get-PatternAsymMix (143)
+    return $r
+}
+function Invoke-PmShow($rep) { Reset-State; $lv = @($rep.State.Keys | Sort-Object | ForEach-Object { [int]$rep.State[$_].Level }) -join ''; $null = Show-WriteCheckTable $rep; return @{ Res = $script:LastRes; Cells = @{}; Lv = $lv; Lv2 = (@($rep.State.Keys | Sort-Object | ForEach-Object { [int]$rep.State[$_].Level }) -join ''); Log = @($script:RLog); All = ((@(Get-CellsX) -join ' ') + '|' + (@($script:RLog) -join '|')) } }
+function Get-PmCell([string]$k) { return @(@(Get-CellsX) | Where-Object { $_.StartsWith("$k=") })[0] }
+function Get-PmExp([string]$k) { $i = @(@($lvAl.Items) | Where-Object { [string]$_.SubItems[0].Text -ceq $k })[0]; return "$($i.SubItems[10].Text)/$($i.SubItems[11].Text)" }
+$pmF10 = @(foreach ($c in 0..4) { "$c.0"; "$c.1" }); $pmF11 = $pmF10 + @('5.0')
+try {
+    # Puis 4.1 reecrite depuis l image (hors du flux), toujours lue a 0,120 : jugee comme les autres (ecart 0,090)
+    $p1d = Invoke-PmShow (New-PmRep @($pmF10[0..8])); $c1d = Get-PmExp '4.1'; $cc1 = Get-PmCell '4.1'
+    $p1 = Invoke-PmShow (New-PmRep $pmF10); $c1 = "$(Get-PmCell '2.0') $(Get-PmExp '2.0') $(Get-PmCell '9.1') $(Get-PmExp '9.1')"
+    $w1 = ($kOk -f 'BETA', '+0,030', '+0,034', 'ALPHA') + ' '
+    Chk 'PM1' ($c1 -ceq '2.0=+0,120/57/-1 -/- 9.1=+0,034/65/0 +0,030/+0,004' -and $c1d -ceq '+0,030/+0,090' -and $cc1.StartsWith('4.1=+0,120/') -and -not $cc1.EndsWith('/-1') -and -not $cc1.Contains('/57/') -and $p1d.Res.AsymText.EndsWith(' ' + ($pmKN -f '9')) -and $p1.Lv -ceq $p1.Lv2 -and [string]$p1.Res.AsymText.StartsWith($w1) -and $p1.Res.AsymText.EndsWith(' ' + ($pmKN -f '10')) -and [string]$p1.Res.AsymJudge -ceq 'ok' -and @($p1.Log | Where-Object { $_.Contains("n'est pas jugée") }).Count -eq 1) "10 pistes du flux, 20 directes a asymetrie attendue : $c1 ; piste reecrite depuis l image loin de l attendu, jugee : $cc1 $c1d ; etats inchanges ; « $($p1.Res.AsymText) »"
+    $p2 = Invoke-PmShow (New-PmRep $pmF11); Set-CheckViewX $p2.Res; $h2 = (Get-HeadMap (Get-AlignTableExport))['Asymétrie']
+    $script:Lang = 'en'; $h2e = (Get-HeadMap (Get-AlignTableExport))['Asymmetry']; $script:Lang = 'fr'
+    Chk 'PM2' ([string]$p2.Res.AsymText -ceq ($pmKN -f '11') -and [string]$p2.Res.AsymJudge -ceq '' -and [string]$p2.Res.AsymLine -ceq '' -and @($p2.Log | Where-Object { $_ -ceq ('Contrôle après écriture : ' + ($pmKN -f '11')) }).Count -eq 1 -and @($p2.Log | Where-Object { $_ -match 'attendu' }).Count -eq 0 -and $h2 -ceq ($pmKN -f '11') -and $h2e -ceq ($pmEN -f '11')) "19 pistes directes (une de moins que le seuil) : aucun jugement, une ligne ; export : « $h2 » ; « $h2e »"
+    # Pistes directes loin de l attendu : dit au seuil, tu juste en dessous
+    $p3 = Invoke-PmShow (New-PmRep $pmF10 0.045 0.045); $p4 = Invoke-PmShow (New-PmRep $pmF11 0.045 0.045)
+    Chk 'PM3' ([string]$p3.Res.AsymJudge -ceq 'off' -and $p3.Res.AsymText.Contains("éloignée de l'attendu") -and [string]$p4.Res.AsymJudge -ceq '' -and -not $p4.Res.AsymText.Contains('attendu')) "pistes directes eloignees de l attendu : 20, jugement « $($p3.Res.AsymJudge) » ; 19, aucun"
+    # Toutes les pistes du flux, et sans asymetrie attendue memorisee : aucune phrase « positive »
+    $all30 = @(foreach ($c in 0..14) { "$c.0"; "$c.1" }); $p5 = Invoke-PmShow (New-PmRep $all30); $p6 = Invoke-PmShow (New-PmRep $pmF11 0.016 0.018 $false)
+    Chk 'PM4' ([string]$p5.Res.AsymText -ceq ($pmKN -f '30') -and [int]$p5.Res.Score -eq 57 -and [string]$p6.Res.AsymText -ceq ($pmKN -f '11')) "toutes les pistes du flux : score de la pire piste $($p5.Res.Score), « $($p5.Res.AsymText) »"
+    # Ecriture sans table, et table dont toutes les pistes ont ete reecrites depuis l image : comme avant, au caractere pres
+    $p7 = Invoke-PmShow (New-PmRep $null); $c7 = Get-PmCell '2.0'; $p8 = Invoke-PmShow (New-PmRep @())
+    Chk 'PM5' ($p7.All -ceq $p8.All -and $c7 -cne '2.0=+0,120/57/-1' -and -not $c7.EndsWith('/-1') -and -not $p7.All.Contains("n'est pas jugée") -and [string]$p7.Res.AsymJudge -cne '' -and @($p7.Log | Where-Object { $_.Contains("de l'attendu") -or $_.Contains("à l'attendu") }).Count -ge 1) "sans table : 2.0 jugee ($c7), jugement « $($p7.Res.AsymJudge) » ; toutes reecrites depuis l image : identique"
+    # Piste du flux illisible, et piste du flux a l asymetrie non mesuree : ni l une ni l autre dans le compte
+    $r9 = New-PmRep $pmF11; $mm = Get-TrackMetrics @(); $mm.Missing = $true; $r9.State['0.0'] = $mm; $r9.State['1.1'] = Get-TrackMetrics (New-NaTrackA); $p9 = Invoke-PmShow $r9; $s9 = Get-AsymSummary @($r9.State.Values)
+    Chk 'PM6' ([string]$p9.Res.AsymText -ceq ($pmKN -f '9') -and [int]$s9.NA -eq 1 -and [int]$s9.NJ -eq 9 -and [int]$s9.N -eq 19 -and (Get-PmCell '1.1') -ceq '1.1=-/57/-1' -and $p9.Res.Bad -eq 1) "piste du flux illisible, piste du flux non mesuree : NA $($s9.NA), NJ $($s9.NJ), N $($s9.N)"
+    # Table d une seule tete (40 cylindres, 1.0 a 39.0 du flux) : les pistes directes de l autre tete ne jugent pas la disquette
+    # tant qu elles sont moins de 10, meme loin de l attendu ; a 10, si. Avis pour le lecteur cible (vraie
+    # Get-TargetAsymWarn, facteur non mesure) : toujours d accord avec le resume
+    $pmKeepP = $script:TargetWritePending; $script:TargetWritePending = @{ H = @{ '0' = @{ KSrc = 'courbe' } } }
+    function New-PmRep40($flux, $far, $none) {
+        $r = New-PmRep $flux; $r.State = @{}
+        foreach ($c in 0..39) { foreach ($h in 0, 1) { $k = "$c.$h"; $r.State[$k] = $(if (@($flux) -contains $k -or @($far) -contains $k) { Get-TrackMetrics (New-TrackX 0.060 0.060) } else { Get-TrackMetrics (New-TrackX 0.016 0.018) }) } }
+        foreach ($k in @($none)) { if ($k) { $r.AsymMix[$k] = $null } }
+        return $r
+    }
+    $pm7 = @(foreach ($n in 1, 9, 10) {
+        $fx = @(foreach ($c in $n..39) { "$c.0" }); $fr = @(foreach ($c in 0..($n - 1)) { "$c.0" })
+        $rp = New-PmRep40 $fx $fr @(); $p = Invoke-PmShow $rp; $a = Get-TargetAsymWarn $rp
+        "$n=$($p.Res.AsymJudge)/$($a.Warn)/$($p.Res.AsymText.Contains("éloignée de l'attendu"))/$((Get-AsymSummary @($rp.State.Values)).NExp)" })
+    Chk 'PM7' (($pm7 -join ' ') -ceq '1=ok/False/False/40 9=ok/False/False/40 10=off/True/True/50') "table sur la tete 0 seule, ses 1, 9 et 10 pistes directes loin de l attendu, tete 1 conforme (jugement/avis/phrase/pistes jugees) : $($pm7 -join ' ')"
+    # 24 pistes directes : 20 sans asymetrie attendue et 4 loin d elle, rien n est juge ; toutes avec, avis donne
+    $fx8 = @(foreach ($c in 12..39) { "$c.0"; "$c.1" }); $dr8 = @(foreach ($c in 0..11) { "$c.0"; "$c.1" })
+    $r8a = New-PmRep40 $fx8 $dr8 @($dr8[4..23]); $p8a = Invoke-PmShow $r8a; $a8a = Get-TargetAsymWarn $r8a
+    $r8b = New-PmRep40 $fx8 $dr8 @(); $p8b = Invoke-PmShow $r8b; $a8b = Get-TargetAsymWarn $r8b
+    Chk 'PM8' ([string]$p8a.Res.AsymJudge -ceq '' -and [string]$p8a.Res.AsymText -ceq ($pmKN -f '56') -and -not $a8a.Warn -and [string]$a8a.Text -ceq '' -and [string]$p8b.Res.AsymJudge -ceq 'off' -and $a8b.Warn -and ([string]$a8b.Text).Contains("éloignée de l'attendu")) "24 pistes directes dont 4 a asymetrie attendue : « $($p8a.Res.AsymText) », avis $($a8a.Warn) ; les 24 : jugement « $($p8b.Res.AsymJudge) », avis $($a8b.Warn)"
+    $script:TargetWritePending = $pmKeepP
+} catch { Chk 'PM1' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.PositionMessage)"; $script:Lang = 'fr' }
+
 # NA8 : cles des deux lignes dans la table I18n (011), textes anglais ; couleur au journal : texte courant
 $naMiss = @($naKM, $naKC | Where-Object { -not $script:I18n.ContainsKey($_) })
 $naEn = @($naKM, $naKC | ForEach-Object { [string]$script:I18n[$_] })
@@ -3506,12 +3578,13 @@ $nsSt['1.1'] = Get-TrackMetrics (New-NsTrack)
 $nsE12 = ''
 try { $null = Show-WriteCheckTable @{ State = $nsSt; Rewrites = @{}; Retries = @{}; Ignore = $null; SrcWeak = $null } } catch { $nsE12 = "$($_.Exception.Message)" }
 $nsR12 = $script:LastRes; $nsRw12 = @(Get-NsRow '1.1')
-$ns170 = [System.IO.File]::ReadAllText((Join-Path $mods '170-fn-controle-ecriture.ps1'))
+# Fonctions de 170, sauf les deux qui decident d une piste perdue sur la copie d un original (12.15 rc3 : essai M3 de logic-controle-copie)
+$ns170 = @((Get-Ast (Join-Path $mods '170-fn-controle-ecriture.ps1')).FindAll({ param($x) $x -is $tFn }, $false) | Where-Object { @('Test-RepIgnored', 'Get-RepUncompared') -cnotcontains $_.Name } | ForEach-Object { $_.Extent.Text }) -join "`n"
 $ns12 = (-not $nsE12 -and $nsSt['1.1'].NoSignal -eq $true -and $nsRw12.Count -eq 1 -and [string]$nsRw12[0].SubItems[1].Text -ceq 'CRITIQUE' -and [string]$nsRw12[0].Tag.State -ceq 'h2' -and [string]$nsRw12[0].SubItems[6].Text -ceq ('{0:N0}' -f 60661) -and
          $nsR12.Count -eq 10 -and $nsR12.Avg -eq 6182 -and $nsR12.Score -eq 60661 -and [string]$nsR12.Worst -ceq '1.1' -and [string]$nsR12.AsymText -ceq ($kPos -f '10', '10', '0,036', '91') -and
          @(@($lvAl.Items) | Where-Object { [string]$_.SubItems[1].Text -like '*SIGNAL*' -or $_.Tag.ContainsKey('NoSig') }).Count -eq 0 -and @($script:RLog | Where-Object { $_ -like '*sans signal*' }).Count -eq 0 -and
-         -not $ns170.Contains('NoSignal') -and -not $ns170.Contains('NoSig'))
-Chk 'NS12' $ns12 "controle apres ecriture : 1.1 relue sans signal « $(if ($nsRw12.Count) { $nsRw12[0].SubItems[1].Text }) », pire piste $($nsR12.Worst) a $($nsR12.Score), score moyen $($nsR12.Avg) (6182), resume « $(Get-Short ([string]$nsR12.AsymText) 60) » (91 points)$(if ($nsE12) { ' ; erreur : ' + $nsE12 }) ; 170 ne lit pas la cle"
+         $ns170.Contains('function Show-WriteCheckTable') -and -not $ns170.Contains('NoSignal') -and -not $ns170.Contains('NoSig'))
+Chk 'NS12' $ns12 "controle apres ecriture : 1.1 relue sans signal « $(if ($nsRw12.Count) { $nsRw12[0].SubItems[1].Text }) », pire piste $($nsR12.Worst) a $($nsR12.Score), score moyen $($nsR12.Avg) (6182), resume « $(Get-Short ([string]$nsR12.AsymText) 60) » (91 points)$(if ($nsE12) { ' ; erreur : ' + $nsE12 }) ; 170 ne lit pas la cle, hors pistes perdues d une copie"
 
 # NS13 : cles de la table I18n (011), textes anglais sans accent, place des valeurs gardee ; couleur au journal (vraie
 # Get-LogColor) : « AUCUNE PISTE FORMATÉE RECONNUE » en avertissement, « SUPPORT SAIN … ; 1 piste(s) sans signal … » en

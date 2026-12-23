@@ -331,6 +331,20 @@ else {
 $g5o = Read-FeGw $s5
 Chk 'F5' ($e5.Count -eq 0 -and $g5o.CsOk -and -not $g5o.ExtOk) "fichier derive de $($s5.Length) + 692 octets : decalages de la table et du pied de page augmentes de 692, pistes et tours identiques, somme de controle juste ; relu par la transcription de gw : « Write all » aux pistes 0.0 et 1.0 (point sur la transition du plan, reste 0, tour 0 entier puis le tour 1 jusqu au point), « Terminate at index » aux autres ; original sans bloc ; ecarts : $(Get-List $e5)"
 
+# F5b (relecture de la rc3) : enregistrement interrompu apres une partie du fichier : rien ne reste, la raison est rendue ;
+# echec avant l enregistrement : fichier deja la non touche ; chemin d un dossier : dossier garde ; puis ecriture normale
+$d5b = Join-Path $img 'f5b - écriture.scp'; $dir5 = Join-Path $img 'f5b dossier - écriture.scp'; $null = New-Item -ItemType Directory -Path $dir5
+[System.IO.File]::WriteAllText($d5b, 'avant'); $n5a = New-FluxWriteImage (Join-Path $img 'f5b-absent.scp') $d5b $p5 $true $false $null $null $null
+$k5 = (Test-Path -LiteralPath $d5b) -and [System.IO.File]::ReadAllText($d5b) -ceq 'avant'
+$real5 = ${function:Write-FluxFileBytes}; $script:Part5 = $false
+function Write-FluxFileBytes([string]$dst, [byte[]]$data) { [System.IO.File]::WriteAllText($dst, 'debut'); $script:Part5 = (Test-Path -LiteralPath $dst); throw 'disque plein' }
+$n5b = New-FluxWriteImage (Join-Path $img 'f5.scp') $d5b $p5 $true $false $null $null $s5
+$g5b = Test-Path -LiteralPath $d5b
+${function:Write-FluxFileBytes} = $real5
+$n5c = New-FluxWriteImage (Join-Path $img 'f5.scp') $dir5 $p5 $true $false $null $null $s5
+$n5d = New-FluxWriteImage (Join-Path $img 'f5.scp') $d5b $p5 $true $false $null $null $s5
+Chk 'F5b' (-not $n5a.Ok -and $k5 -and $script:Part5 -and -not $n5b.Ok -and [string]$n5b.Why -ceq 'disque plein' -and [string]$n5b.Path -ceq '' -and -not $g5b -and -not $n5c.Ok -and [string]$n5c.Why -and (Test-Path -LiteralPath $dir5 -PathType Container) -and $n5d.Ok -and (Test-FeSame ([System.IO.File]::ReadAllBytes($d5b)) 0 $o5 0 $o5.Length)) "enregistrement interrompu : debut ecrit $($script:Part5), reste $g5b, raison « $($n5b.Why) » ; source absente : fichier d avant garde $k5 ; dossier au meme nom garde ; ecriture suivante identique a F5 ($($n5d.Ok))"
+
 # =====================================================================================================================
 '--- F6 : B4 seul (flux regularise)'
 # Pistes de 3 tours de 7 000 intervalles (environ 42 ms) : 1 ms brute a chaque bout de chaque tour ; piste 3 gardee
@@ -626,6 +640,10 @@ $rr = @{ Orig = 'o.scp'; Read = @{ Splice = $sp18; CritKeys = @{ '79.0' = $true 
 $v1 = Get-RestoreSpliceView $rr; Update-RestoreSpliceWarn $rr; $w1 = @($rr.SpliceWarn) -join ','
 $script:FluxWrite.Src = 'autre.scp'; $v2 = Get-RestoreSpliceView $rr; Update-RestoreSpliceWarn $rr; $w2 = @($rr.SpliceWarn) -join ','
 $script:FluxWrite = $null; $v3 = Get-RestoreSpliceView $rr
+# Relecture de la rc3 : disquette identique a l original : pistes des cylindres preserves non citees (74 et 77 ici) ; hors
+# de ce cas, Preserved sans effet
+$w20 = @(foreach ($on in $true, $false) { $rr.OnOriginal = $on; $rr.Preserved = @(74, 77); Update-RestoreSpliceWarn $rr; @($rr.SpliceWarn) -join ',' }); $rr.OnOriginal = $true; $rr.Preserved = @(); Update-RestoreSpliceWarn $rr; $w20 += @($rr.SpliceWarn) -join ','
+Chk 'F20b' (($w20 -join '/') -ceq '75.0,76.1,78.0/74.0,75.0,76.1,77.0,78.0/74.0,75.0,76.1,77.0,78.0') "a verifier : sur l original, cylindres 74 et 77 preserves ; autre disquette ; sur l original, aucun preserve : $($w20 -join ' / ')"
 Chk 'F20' ((@($v1.Points) -join ',') -ceq '74.0,76.1' -and (@($v1.Risk) -join ',') -ceq '75.0,77.0,78.0,79.0' -and $w1 -ceq '75.0,77.0,78.0' -and $null -eq $v2 -and $w2 -ceq '74.0,75.0,76.1,77.0,78.0' -and $null -eq $v3) "points ecrits et suivis : $(@($v1.Points) -join ', ') ; a l index : $(@($v1.Risk) -join ', ') ; a verifier : $w1 (critique jamais citee) ; fichier d un autre original ou aucun : toutes les pistes de Data a l index ($w2)"
 
 # =====================================================================================================================

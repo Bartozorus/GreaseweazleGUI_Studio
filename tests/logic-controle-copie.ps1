@@ -901,7 +901,7 @@ $fNO = Join-Path $here 'cc-n-original.scp'; $fNC = Join-Path $here 'cc-n-copie.s
 function Invoke-CcN([object[]]$orig, [object[]]$copy, $setup = $null, [int]$tnO = 1) {
     # vraies Complete-RestoreRead, Set-RestoreRepRules, Invoke-WriteCheckAnalysis (Max 0), Complete-WriteCheck, puis
     # Finish-Restore avec les pistes a verifier de la lecture ; $orig, $copy : tours de la piste $tnO, les autres identiques
-    $o = @{ 0 = @($f2, $f2, $f2); 1 = @($f2, $f2, $f2); 2 = @($f2, $f2, $f2); 3 = @($f2, $f2, $f2) }; $c = $o.Clone(); $o[$tnO] = $orig; $c[$tnO] = $copy
+    $o = @{ 0 = @($f2, $f2, $f2); 1 = @($f2, $f2, $f2); 2 = @($f2, $f2, $f2); 3 = @($f2, $f2, $f2) }; $c = $o.Clone(); $o[$tnO] = $orig; if ($copy) { $c[$tnO] = $copy } else { $c.Remove($tnO) }   # sans tours : piste absente de la copie
     Write-CcScp $fNO $o 3; Write-CcScp $fNC $c 3
     $script:RLog.Clear(); $script:RsCalls.Clear(); $script:GwCapture = $null; $script:FluxSplicePlanCache = $null; $script:FluxSpliceOn = $false; $script:FluxWrite = $null
     $script:Restore = @{ Orig = $fNO; Mode = 'flux'; FakeIndex = $false; Choice = 'flux'; Drive = 'ALPHA'; FluxWhy = '' }
@@ -1115,7 +1115,10 @@ Chk 'L4' ($pN.W -ceq '' -and $pN.L -ceq '0.1=near,1.1=near' -and -not (@($pN.Log
 # Image IPF ou ADF : aucun jitter de source : memes pistes a chaque passe, memes textes et memes commandes qu avec une table vide
 $rI = Start-CcL $fLC $null; $i0 = Step-CcL $rI; $cmdI = @($rI.Pending | ForEach-Object { @($_) -join ' ' }) -join ' | '; $i1 = Step-CcL $rI; $i2 = Step-CcL $rI; $i3 = Step-CcL $rI; $lcI = $script:LastCheck
 $rE = Start-CcL $fLC @{}; $g0 = Step-CcL $rE; $cmdE = @($rE.Pending | ForEach-Object { @($_) -join ' ' }) -join ' | '
-Chk 'L5' ((@($i0.W, $i1.W, $i2.W, $i3.W) | Select-Object -Unique) -ceq '0.0,0.1,1.0,1.1' -and $i0.L -ceq '' -and $cmdI -ceq $cmdE -and $cmdI.Contains('c=0-1:h=0-1') -and [string]$lcI.Text -ceq 'CONTRÔLE APRÈS ÉCRITURE : 4 piste(s) encore faible(s) après 3 passe(s) de réécriture : 0.0, 0.1, 1.0, 1.1  ->  autre type de disquette ou usure, non distingués ; essayez une autre disquette' -and @($lcI.SrcLim).Count -eq 0 -and [string]$lcI.Short -ceq '4 piste(s) faible(s) : 0.0, 0.1, 1.0, 1.1') "image IPF ou ADF : « $($i0.W) » aux trois passes ; « $($lcI.Text) » ; commandes « $cmdI »"
+# Les quatre passes en une seule chaine : -ceq sur un tableau filtrerait et resterait vrai avec une seule passe conforme
+function Test-CcL5($w) { return ((@($w) -join '|') -ceq (@('0.0,0.1,1.0,1.1') * 4 -join '|')) }
+Chk 'L5t' ((Test-CcL5 (@('0.0,0.1,1.0,1.1') * 4)) -and -not (Test-CcL5 @('0.0,0.1,1.0,1.1', '0.0', '0.0,0.1,1.0,1.1', '0.0,0.1,1.0,1.1')) -and -not (Test-CcL5 (@('0.0,0.1,1.0,1.1') * 3))) "comparaison de L5 : vraie sur quatre passes conformes, fausse si une passe differe ou manque"
+Chk 'L5' ((Test-CcL5 @($i0.W, $i1.W, $i2.W, $i3.W)) -and $i0.L -ceq '' -and $cmdI -ceq $cmdE -and $cmdI.Contains('c=0-1:h=0-1') -and [string]$lcI.Text -ceq 'CONTRÔLE APRÈS ÉCRITURE : 4 piste(s) encore faible(s) après 3 passe(s) de réécriture : 0.0, 0.1, 1.0, 1.1  ->  autre type de disquette ou usure, non distingués ; essayez une autre disquette' -and @($lcI.SrcLim).Count -eq 0 -and [string]$lcI.Short -ceq '4 piste(s) faible(s) : 0.0, 0.1, 1.0, 1.1') "image IPF ou ADF : « $($i0.W) » aux trois passes ; « $($lcI.Text) » ; commandes « $cmdI »"
 # Bornes et cas exclus (vraie Get-SrcLimitNoRewrite)
 function Get-CcL1([double]$j, [double]$sj, $more = @{}, [int]$rew = 0) {
     $m = @{ Bad = $false; Missing = $false; Ooc = 0.0; Dr = 0.0; Stab = 0.0; StabJ = 0.0; J = $j; Level = 1; Content = '' }; foreach ($k in @($more.Keys)) { $m[$k] = $more[$k] }
@@ -1125,15 +1128,17 @@ function Get-CcL1([double]$j, [double]$sj, $more = @{}, [int]$rew = 0) {
 $b6 = @((Get-CcL1 135.9 121), (Get-CcL1 136 121), (Get-CcL1 130 121 @{ Ooc = 2.0 }), (Get-CcL1 130 121 @{ Ooc = 2.4 }), (Get-CcL1 130 121 @{ Dr = 0.4 }), (Get-CcL1 130 121 @{ StabJ = 3.0 }), (Get-CcL1 150 121 @{} 1), (Get-CcL1 130 121 @{ Content = 'diff' } 2), (Get-CcL1 130 121 @{ Bad = $true } 2), (Get-CcL1 130 121 @{ CopyDefect = $true } 2), (Get-CcL1 90 121))
 Chk 'L6' (($b6 -join ' ') -ceq '1near 0 1near 0 0 0 1left 0 0 0 1near') "bornes : $($b6 -join ' ') (14,9 ns ; 15 ns ; 2 erreurs par tour, seuil d une piste saine ; 2,4 ; trou ; tours differents ; deja reecrite ; contenu different, illisible et zone instable : passes habituelles ; copie meilleure que la source)"
 # Restauration : vraies Complete-RestoreRead et Set-RestoreRepRules, contenu compare a l original
-function Invoke-CcLRest([object[]]$copy, [int]$steps, $setup = $null, $orig = $j121) {
+function Invoke-CcLRest([object[]]$copy, [int]$steps, $setup = $null, $orig = $j121, [object[]]$then = $null) {
+    # $then : lecture de la piste 0.1 apres sa premiere reecriture (le fichier de la copie est refait) ; sans elle, la meme a toutes les passes
     Write-CcScp $fNO @{ 0 = @($f2, $f2, $f2); 1 = @($orig, $orig, $orig); 2 = @($f2, $f2, $f2); 3 = @($f2, $f2, $f2) } 3
-    Write-CcScp $fNC @{ 0 = @($f2, $f2, $f2); 1 = $copy; 2 = @($f2, $f2, $f2); 3 = @($f2, $f2, $f2) } 3
+    $tcp = @{ 0 = @($f2, $f2, $f2); 2 = @($f2, $f2, $f2); 3 = @($f2, $f2, $f2) }; if ($copy) { $tcp[1] = $copy }   # sans tours : piste absente
+    Write-CcScp $fNC $tcp 3
     $script:RLog.Clear(); $script:RsCalls.Clear(); $script:GwCapture = $null; $script:FluxSplicePlanCache = $null; $script:FluxSpliceOn = $false; $script:FluxWrite = $null
     $script:Restore = @{ Orig = $fNO; Mode = 'flux'; FakeIndex = $false; Choice = 'flux'; Drive = 'ALPHA'; FluxWhy = '' }
     Complete-RestoreRead
     $rs = $script:Restore; if ($setup) { & $setup $rs }
     $rep = New-CcVRep $fNC $null 5; $script:Restore = $rs; Set-RestoreRepRules; Start-ContentRef $rep; $script:LastCheck = $null
-    $w = @(); for ($i = 0; $i -lt $steps; $i++) { $script:RLog.Clear(); Invoke-WriteCheckAnalysis; $w += "[$(@($rep.Weak) -join ',')]" }
+    $w = @(); for ($i = 0; $i -lt $steps; $i++) { $script:RLog.Clear(); Invoke-WriteCheckAnalysis; $w += "[$(@($rep.Weak) -join ',')]"; if ($i -eq 0 -and $then) { $tcp[1] = $then; Write-CcScp $fNC $tcp 3 } }
     $lg = @($script:RLog); $lc = $script:LastCheck; $jit = $rep.SrcJit; $script:Restore = $null; $script:Rep = $null; $script:FluxWrite = $null
     $fin = $null; if ($lc) { $fin = Invoke-CcFinish $lc $rs.Read @() }
     $script:FluxSpliceOn = $true
@@ -1186,6 +1191,49 @@ $eS = " ; 14 piste(s) faible(s) au contenu différent de l'image et au jitter d�
 $eC = "Ce constat ne change pas l'état des pistes ; une piste faible dont le jitter dépasse déjà 120 ns dans la source reste réécrite quand son contenu est différent."
 Chk 'L14' (-not $v1.Rep.Safety -and $v1.W.Count -eq 3 -and @($v1.W | Where-Object { $_ -cne ($kG -join ',') }).Count -eq 0 -and [int]$v1.Rep.Round -eq 2 -and ([string]$v1.Lc.Text).Contains($eS) -and [int]$v1.Lc.Level -eq 3 -and @($v1.Log | Where-Object { "$_".EndsWith($eC) }).Count -eq 1 -and @($v1.Log | Where-Object { "$_".StartsWith('Plus de la moitié') }).Count -eq 0 -and
     $v0.Rep.Safety -and [int]$v0.Rep.Round -eq 0 -and -not ([string]$v0.Lc.Text).Contains('dans la source') -and @($v0.Log | Where-Object { "$_".EndsWith("Ce constat ne change ni l'état des pistes ni les réécritures.") }).Count -eq 1) "14 pistes de 24 au jitter de la source et au contenu different : garde-fou $($v1.Rep.Safety), $($v1.Rep.Round) passes, « $($v1.Lc.Text) » ; sans jitter de source : garde-fou $($v0.Rep.Safety), $($v0.Rep.Round) passe"
+'--- M : relecture de la rc3, pistes perdues ou regularisees'
+# Piste hors norme de l original (0.1) absente ou illisible sur la copie : jamais ignoree. Une seule passe permise (Max 0),
+# puis les passes habituelles (Max 5) ; temoins : lisible et identique (N2), lisible et differente (N1, L8)
+$sh = New-Object 'int[]' 20; for ($i = 0; $i -lt 20; $i++) { $sh[$i] = 4000 }; $bad3 = @($sh, $sh, $sh)
+$ma = Invoke-CcN $same3 $null; $mb = Invoke-CcN $same3 $bad3
+$okM = @(foreach ($x in $ma, $mb) {
+    (@($x.Read.OverKeys.Keys) -join ',') -ceq '0.1' -and (@($x.Lc.Weak) -join ',') -ceq '0.1' -and -not $x.Lc.Ok -and [int]$x.Lc.Healthy -eq 3 -and [string]$x.Lc.Map['0.1'] -ceq 'bad' -and -not ([string]$x.Lc.Text).Contains('déjà hors norme') -and ([string]$x.Lc.Text).Contains('0.1') -and
+    -not $x.Fin.Ok -and ([string]$x.Fin.V).StartsWith('RESTAURATION ÉCHOUÉE') -and ([string]$x.Fin.V).Contains('0.1') -and -not ([string]$x.Fin.D).Contains('déjà irrégulière') })
+Chk 'M1' (($okM -join ',') -ceq 'True,True' -and [bool]$ma.Rep.State['0.1'].Bad -and [bool]$mb.Rep.State['0.1'].Bad) "piste hors norme de l original absente : « $($ma.Lc.Text) » / « $($ma.Fin.V) » / « $($ma.Fin.D) » ; illisible : « $($mb.Lc.Text) » / « $($mb.Fin.V) »"
+$mc = Invoke-CcLRest $null 6 $null $nX; $md = Invoke-CcLRest $bad3 6 $null $nX; $me = Invoke-CcLRest $same3 1 $null $nX
+$w6 = '[0.1]' * 6
+Chk 'M2' ($mc.W -ceq $w6 -and $md.W -ceq $w6 -and -not $mc.Fin.Ok -and -not $md.Fin.Ok -and ([string]$mc.Fin.V).Contains('0.1') -and ([string]$md.Fin.V).Contains('0.1') -and $me.W -ceq '[]' -and $me.Lc.Ok) "passes de reecriture : absente $($mc.W), illisible $($md.W), « $($mc.Lc.Text) » / « $($mc.Fin.V) » ; lisible et identique : aucune ($($me.W))"
+# Retablie par la premiere reecriture : plus faible, plus reecrite, restauration non echouee
+$mf = Invoke-CcLRest $null 2 $null $nX $same3; $mg = Invoke-CcLRest $bad3 2 $null $nX $same3
+Chk 'M2b' ($mf.W -ceq '[0.1][]' -and $mg.W -ceq '[0.1][]' -and $mf.Lc.Ok -and $mg.Lc.Ok -and $mf.Fin.Ok -and $mg.Fin.Ok -and -not ([string]$mf.Fin.V).StartsWith('RESTAURATION ÉCHOUÉE')) "piste hors norme absente ou illisible, relue identique apres une reecriture : $($mf.W), $($mg.W), « $($mf.Lc.Text) » / « $($mf.Fin.V) »"
+$rpM = @{ Ignore = @{ '0.1' = $true; '1.0' = $true }; SrcOver = @{ '0.1' = $true }; State = @{} }
+$tiM = @(foreach ($s in @{ Content = '' }, @{ Content = 'diff' }, @{ Bad = $true }, @{ Missing = $true }, @{ NoSignal = $true }) { $rpM.State['0.1'] = $s; $rpM.State['1.0'] = $s; "$([int](Test-RepIgnored $rpM '0.1'))$([int](Test-RepIgnored $rpM '1.0'))" })
+$rpM.Ignore = $null; $tiM += "$([int](Test-RepIgnored $rpM '0.1'))"
+# Meme piste non comparee : citee a part quand elle est lisible, pas quand elle est sans signal (deja comptee perdue)
+$rpU = @{ SpliceRef = 1; Content = @{ Orig = 'o'; Why = ''; Done = @{}; Slip = @{} }; Ignore = @{ '0.1' = $true }; SrcOver = @{ '0.1' = $true }; State = @{ '0.1' = @{ Level = 2 } } }
+$uM = @(Get-RepUncompared $rpU @('0.1')) -join ','; $rpU.State['0.1'].NoSignal = $true; $uM += '/' + (@(Get-RepUncompared $rpU @('0.1')) -join ',')
+Chk 'M3' (($tiM -join ' ') -ceq '11 01 01 01 01 0' -and $uM -ceq '0.1/') "Test-RepIgnored, piste hors norme puis piste critique de l original : meme contenu, different, illisible, absente, sans signal, sans liste : $($tiM -join ' ') ; Get-RepUncompared, lisible puis sans signal : $uM"
+# Piste « a surveiller » par son jitter (JitKeys), regularisee, encore faible au meme contenu : plus excusee
+$mR = Invoke-CcLRest @($j130, $j130, $j130) 6 { param($r) $script:FluxWrite = @{ Regular = $true; Reg = @('0.1'); Points = @() } }
+$fwM = @{ Src = $fNO; Splice = $false; Regular = $true; Reg = @('0.1'); Points = @(); Kept = @(); NoFollow = @() }
+$rdM = @{ Orig = $fNO; Read = $mR.Read }; $woM = @{}
+foreach ($cM in 'reg', 'decoche', 'autre', 'sans', 'erreurs', 'raccord', 'raccord decoche', 'raccord seul') {
+    $script:FluxWrite = $fwM.Clone(); $rdM.Read = $mR.Read
+    if ($cM -ceq 'decoche') { $script:FluxWrite.Regular = $false; $script:FluxWrite.Reg = @() } elseif ($cM -ceq 'autre') { $script:FluxWrite.Reg = @('1.0') } elseif ($cM -ceq 'sans') { $script:FluxWrite = $null }
+    elseif ($cM -ceq 'erreurs') { $rdM.Read = $mR.Read.Clone(); $rdM.Read.JitKeys = @{} }
+    elseif ($cM -clike 'raccord*') {   # piste aussi au raccord du duplicateur
+        $rdM.Read = $mR.Read.Clone(); $rdM.Read.JoinKeys = @{ '0.1' = $true }
+        if ($cM -ceq 'raccord decoche') { $script:FluxWrite.Regular = $false; $script:FluxWrite.Reg = @() } elseif ($cM -ceq 'raccord seul') { $rdM.Read.JitKeys = @{} }
+    }
+    $o = Get-RestoreWeakOrigin $rdM @('0.1') $mR.Lc; $woM[$cM] = "$(@($o.Same) -join ',')/$(@($o.Other) -join ',')/$($o.Why['0.1'])"
+}
+Chk 'M4' ($mR.W -ceq $w6 -and $mR.Lc.WeakEnd -and [int]$mR.Lc.Cmp.Done['0.1'] -eq 0 -and $woM['reg'] -ceq '/0.1/' -and $woM['autre'] -ceq '0.1//à surveiller' -and $woM['decoche'] -ceq $woM['autre'] -and $woM['sans'] -ceq $woM['autre'] -and $woM['erreurs'] -ceq $woM['autre'] -and $woM['raccord'] -ceq '/0.1/' -and $woM['raccord decoche'] -ceq "0.1//raccord d'écriture près de l'index" -and $woM['raccord seul'] -ceq $woM['raccord decoche']) "piste au jitter eleve sur l original : regularisee « $($woM['reg']) » ; autre piste regularisee « $($woM['autre']) » ; reglage decoche « $($woM['decoche']) » ; sans fichier derive « $($woM['sans']) » ; a surveiller par ses erreurs seules « $($woM['erreurs']) » ; au raccord aussi : regularisee « $($woM['raccord']) », reglage decoche « $($woM['raccord decoche']) », sans jitter eleve « $($woM['raccord seul']) »"
+$script:FluxWrite = $fwM.Clone(); $m5 = Invoke-CcFinish $mR.Lc $mR.Read @() 'fr' $null @{ Orig = $fNO }; $script:FluxWrite = $null; $m5n = Invoke-CcFinish $mR.Lc $mR.Read @() 'fr' $null @{ Orig = $fNO }
+Chk 'M5' (-not $m5.Ok -and ([string]$m5.V).StartsWith('RESTAURATION ÉCHOUÉE') -and ([string]$m5.V).Contains('0.1') -and $m5n.V -ceq 'RESTAURATION TERMINÉE, À VÉRIFIER') "ecran de fin : regularisee « $($m5.V) » / « $($m5.D) » ; non regularisee « $($m5n.V) »"
+# Rapport : disquette identique a l original, cylindre 3 preserve : sa piste n est pas citee dans « Fin d ecriture »
+$m6 = Invoke-CcFinish $okChk @{} @() 'fr' $spl @{ OnOriginal = $true; Preserved = @(3) }; $m6b = Invoke-CcFinish $okChk @{} @() 'fr' $spl @{ OnOriginal = $true; Preserved = @(3, 4) }
+$l6 = @($m6.Rep | Where-Object { $_.StartsWith("Fin d'écriture") }); $l6b = @($m6b.Rep | Where-Object { $_.StartsWith("Fin d'écriture") })
+Chk 'M6' ($l6.Count -eq 1 -and $l6[0].Contains('(4.0)') -and -not $l6[0].Contains('3.0') -and $l6b.Count -eq 0) "rapport, cylindre 3 preserve : « $($l6 -join ' | ') » ; cylindres 3 et 4 : $($l6b.Count) ligne"
 foreach ($p in @($fLO, $fLC, $fLn, $fNO, $fNC, $fGO, $fGC)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
 $script:Restore = $null; $script:LastCheck = $null; $script:Rep = $null
 

@@ -89,24 +89,28 @@ function Test-SrcOverErr($m) {
     # 12.8.2 (decision du 27/10/2026) : piste de la source (original en restauration, image SCP de l onglet Ecriture) deja
     # hors norme par ses erreurs, au-dela du seuil SAIN (HealthErrOk, Get-HealthLevel) : protection (Copylock) ou defaut
     # d origine, qu une reecriture ne peut pas corriger. Le controle de la copie l ignore comme une piste critique : ni
-    # reecrite, ni comptee faible. Piste illisible : non (deja critique).
+    # reecrite, ni comptee faible, sauf copie differente, absente ou illisible (Test-RepIgnored). Piste de la source
+    # illisible : non (deja critique).
     return ($null -ne $m -and -not $m.Bad -and [double]$m.Ooc -gt $script:HealthErrOk)
 }
 
 function Test-RepIgnored($rep, [string]$k) {
     # 12.15 rc3 (A3) : piste que le controle ne compte pas (Rep.Ignore). Exception : piste hors norme de la source
     # (Rep.SrcOver) dont le contenu differe de l original (State[k].Content 'diff', copie d une restauration) : comptee et
-    # reecrite comme une autre piste differente ; ses propres hors classe ne la font jamais reecrire
+    # reecrite comme une autre piste differente ; ses propres hors classe ne la font jamais reecrire. Relecture de la rc3 :
+    # de meme quand elle est absente, illisible ou sans signal sur la copie alors que la source la lisait (Test-SrcOverErr) :
+    # ignoree, la copie incomplete etait dite reussie
     if (-not $rep.Ignore -or -not $rep.Ignore.ContainsKey($k)) { return $false }
+    if (-not $rep.SrcOver -or -not $rep.SrcOver.ContainsKey($k)) { return $true }
     $m = $rep.State[$k]
-    return (-not ($m -and [string]$m.Content -ceq 'diff' -and $rep.SrcOver -and $rep.SrcOver.ContainsKey($k)))
+    return (-not ($m -and ([string]$m.Content -ceq 'diff' -or $m.Bad -or $m.Missing -or $m.NoSignal)))
 }
 
 function Get-RepUncompared($rep, $keys) {
     # 12.15 rc3 (A3) : copie d une restauration en copie de flux (Rep.SpliceRef) : pistes de $keys que le controle n a pas pu
     # comparer a l original (ni (a) ni (b)) alors que leur mesure les ferait compter saines : un decalage n y serait pas
     # vu, elles ne sont pas comptees comme saines et sont citees a part. Piste hors norme de l original (Rep.SrcOver) :
-    # citee quel que soit son niveau. Hors compte ici : piste non formatee (Rep.Unf), illisible, faible, non jugee, et
+    # citee quel que soit son niveau. Hors compte ici : piste non formatee (Rep.Unf), illisible ou sans signal, faible, non jugee, et
     # piste a zones dont les zones sont reproduites (jugee par elles). Comparaison non faite pour toute la copie (options,
     # original illisible) : seulement les pistes hors norme. Rend les pistes triees
     $out = @()
@@ -114,7 +118,7 @@ function Get-RepUncompared($rep, $keys) {
     $c = $rep.Content; $done = [bool]($c -and $c.Orig -and -not $c.Why)
     foreach ($k0 in @($keys)) {
         $k = [string]$k0; $m = $rep.State[$k]
-        if (-not $m -or $m.Bad -or $m.Missing -or ($rep.Unf -and $rep.Unf.ContainsKey($k))) { continue }
+        if (-not $m -or $m.Bad -or $m.Missing -or $m.NoSignal -or ($rep.Unf -and $rep.Unf.ContainsKey($k))) { continue }
         $ov = [bool]($rep.SrcOver -and $rep.SrcOver.ContainsKey($k))
         if ($done) {
             if ($c.Done.ContainsKey($k) -or $c.Slip.ContainsKey($k)) { continue }
@@ -446,11 +450,9 @@ function Get-TargetAsymWarn($rep, [bool]$gwError = $false) {
     if (-not $p -or -not $p.H) { return $r }
     $nm = @(@($p.H.Keys) | Where-Object { $p.H[$_] -and [string]$p.H[$_].KSrc -cne 'mesure' })
     if ($nm.Count -eq 0) { return $r }
-    # 12.15 rc3 : table par motif : pistes ecrites depuis l image seulement (la table change expres l asymetrie des autres) ;
-    # moins de 20 : aucun jugement
-    $ks = @($rep.State.Keys)
-    if ($rep.Pat) { $ks = @($ks | Where-Object { -not $rep.Pat.Flux.ContainsKey([string]$_) }); if ($ks.Count -lt 20) { return $r } }
-    $s = Get-AsymSummary @($ks | ForEach-Object { $rep.State[$_] })
+    # 12.15 rc3 : table par motif : memes pistes que le resume du controle (Show-WriteCheckTable, appelee avant, a marque
+    # AsymSkip celles du flux prepare) : Get-AsymSummary decide seule s il en reste assez a juger
+    $s = Get-AsymSummary @($rep.State.Keys | ForEach-Object { $rep.State[$_] })
     if (-not $s -or [int]$s.NExp -le 0 -or [string]$s.Judge -cne 'off') { return $r }
     $r.Warn = $true
     $r.Text = (T " ; pour le lecteur cible {0} : asymétrie éloignée de l'attendu sur une disquette dont le facteur n'a pas été mesuré, sa lecture par le lecteur {0} n'est pas assurée  ->  préférez une autre disquette pour un lecteur que l'application ne relira pas") -f "$($rep.Target)"
@@ -604,7 +606,7 @@ function Invoke-WriteCheckAnalysis {
             if ($izn.Count -gt 0) { Append-Log ((T "Contrôle : zones de densité de {0} piste(s) protégée(s) de l'image IPF non mesurables à la relecture : {1}. Simple constat, sans effet sur le bilan ni sur les réécritures.") -f "$($izn.Count)", "$(Format-TrackList $izn)") }
             if ($izd.Count -gt 0) { Append-Log ((T "Contrôle : zones de densité de {0} piste(s) protégée(s) différentes à la relecture de celles de l'image IPF : {1}. Simple constat, sans effet sur le bilan ni sur les réécritures.") -f "$($izd.Count)", ($izd -join (T ' ; '))) }
         }
-        # 12.15 rc3 (A3) : piste hors norme au contenu different de l original : gardee parmi les critiques (Test-RepIgnored)
+        # 12.15 rc3 (A3) : piste hors norme au contenu different de l original, absente ou illisible : gardee parmi les critiques (Test-RepIgnored)
         $ign = @(@($watch) + @($crit) | Where-Object { (Test-RepIgnored $rep $_) -and -not ($rep.IpfProt -and $rep.IpfProt.ContainsKey($_)) -and $unf -notcontains $_ -and $unc -notcontains $_ })
         $ovr = @($ign | Where-Object { $rep.SrcOver -and $rep.SrcOver.ContainsKey($_) })
         $ign = @($ign | Where-Object { -not ($rep.SrcOver -and $rep.SrcOver.ContainsKey($_)) })
@@ -1798,7 +1800,14 @@ function Get-ContentCheckText($rep) {
     }
     if ($c.Why) {
         if ($c.By) { return ((T "Vérification du contenu : non faite, {0}. La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié.") -f "$($c.Why)") }
-        if ($rep.Pat -and $rep.Pat.Flux.Count -gt 0) { return ((T "Vérification du contenu : non faite, {0}. gw ne vérifie pas les pistes écrites par le flux préparé : leur contenu n'est pas vérifié.") -f "$($c.Why)".TrimEnd('.', ' ')) }   # 12.15 rc3
+        if ($rep.Pat) {
+            # 12.15 rc3 : table par motif : defaut au premier controle ou pendant une passe (WhyPass, Set-PatternVerdicts, 143) ;
+            # les pistes verifiees avant, ou reecrites depuis l image, le restent : seules celles encore en attente sont nommees
+            $op = @(Get-PatternOpen $rep); $ot = $(if ($op.Count) { Format-TrackList $op } else { (T 'aucune') }); $y = "$($c.Why)".TrimEnd('.', ' ')
+            $wp = [int]$(if ($null -ne $c.WhyPass) { $c.WhyPass } else { $rep.Round })
+            if ($wp -gt 0) { return ((T "Vérification du contenu : comparaison à l'image interrompue à la passe de réécriture {0}, {1}. Pistes du flux préparé encore non vérifiées : {2}.") -f "$wp", $y, $ot) }
+            return ((T "Vérification du contenu : comparaison à l'image non aboutie au premier contrôle, {0}. Pistes du flux préparé encore non vérifiées : {1}.") -f $y, $ot)
+        }
         return ((T "Vérification du contenu (à l'essai) : non faite, {0}. La vérification de gw et le contrôle n'en dépendent pas.") -f "$($c.Why)")
     }
     # 12.13 (version finale) : pistes protegees contre la copie de l image IPF (Rep.IpfProt, non jugees) : ni comparees,
@@ -1949,6 +1958,7 @@ function Get-ContentVerdict($rep, [bool]$gwError = $false) {
         # rc10 : piste dont le contenu differe encore de l image a la fin : illisible
         $r.Text += ((T " ; {0} piste(s) illisible(s), contenu différent de l'image : {1}  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette") -f "$($diff.Count)", "$(Format-TrackList $diff)")
         $r.Level = 3; $r.Short = ((T "{0} piste(s) illisible(s) : {1}") -f "$($diff.Count)", "$(Format-TrackList $diff)")
+        $r.ShortN = ((T '{0} piste(s) illisible(s)') -f "$($diff.Count)")   # 12.15 rc3 : sans la liste (Complete-WriteCheck)
     }
     if ($none.Count -gt 0) {
         $r.Text += ((T " ; contenu non vérifié sur {0} piste(s) : {1}, alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée") -f "$($none.Count)", "$(Format-TrackList $none)")
@@ -2662,6 +2672,9 @@ function Show-WriteCheckTable($rep) {
     # AsymHead : tete de la piste qui porte une asymetrie attendue ('0' ou '1', tiree de sa cle), pour le jugement tete
     # par tete du resume (Get-AsymSummary, 190 : courbe ecrite et facteur de la disquette sont par tete)
     $asymFor = $null
+    # 12.15 rc3 : piste dont la derniere ecriture vient du flux de la table par motif, qui change expres son asymetrie :
+    # mesuree, montree, mais non jugee (AsymSkip : ni score, ni couleur, ni resume, 190)
+    if ($rep.Pat) { foreach ($k in $keys) { $m = $rep.State[$k]; if ($m -and -not $m.Bad -and $rep.Pat.Flux.ContainsKey([string]$k)) { $m.AsymSkip = $true; $m.Score = Get-TrackScore $m } } }
     # 12.11 rc7 (R16) : gain de la tete de chaque piste (Get-RepAsymGain : 2 x pente mesuree sur l image, sinon le repli)
     if ($rep.AsymExcess) {
         foreach ($k in $keys) { $e = Get-RepAsymExcess $rep $k; if ($null -ne $e) { Set-TrackAsymExpected $rep.State[$k] $e (Get-RepAsymGain $rep $k); if ($rep.State[$k] -and $null -ne $rep.State[$k].AsymExp) { $rep.State[$k].AsymHead = [string](@($k -split '\.')[1]) } } }
@@ -2901,7 +2914,20 @@ function Complete-WriteCheck([switch]$GwError) {
     if ($cv.Short -and $dfK.Count -gt 0 -and $wkO.Count -gt 0) { $short += (T ' ; ') + ((T "{0} piste(s) faible(s) : {1}") -f "$($wkO.Count)", "$(Format-TrackList $wkO)") }   # 12.15 rc3
     if ($pOpen.Count -gt 0) {
         $pTxt = ((T '{0} piste(s) du flux préparé non vérifiée(s) : {1}') -f "$($pOpen.Count)", "$(Format-TrackList $pOpen)")
-        if ($GwError -or $cv.Short -or $wkA.Count -gt 0) { $short += (T ' ; ') + $pTxt } else { $short = $pTxt }
+        $wkP = @($wkA | Where-Object { $pOpen -notcontains $_ })
+        if ($pOpen.Count + $wkP.Count -le [int]$script:CheckListMax) {
+            if ($GwError -or $cv.Short -or $wkA.Count -gt 0) { $short += (T ' ; ') + $pTxt } else { $short = $pTxt }
+        } else {
+            # Trop de pistes pour l ecran de fin : leur nombre sur le total ; le journal les nomme (les 24 premieres et le
+            # nombre des autres, Format-TrackList). Garde-fou aux pistes differentes : le texte du contenu a deja ce compte
+            $pTxt = ((T '{0} piste(s) du flux préparé non vérifiée(s) sur {1} (voir le journal)') -f "$($pOpen.Count)", "$([math]::Max($n, $pOpen.Count))")
+            $nDf = @(@($rep.State.Values) | Where-Object { $_ -and [string]$_.Content -ceq 'diff' }).Count
+            if ($GwError) { $short = ((T 'erreur de gw ; {0} piste(s) sur {1} non vérifiée(s) (voir le journal)') -f "$($pOpen.Count)", "$([math]::Max($n, $pOpen.Count))") }
+            elseif ($cv.ShortN) { $short = [string]$cv.ShortN + (T ' ; ') + $pTxt }
+            elseif ($rep.Safety -and $cv.Short -and $nDf -gt 0) { $short = [string]$cv.Short + (T ' (voir le journal)') }
+            elseif ($wkP.Count -gt 0) { $short = ((T '{0} piste(s) faible(s)') -f "$($wkP.Count)") + (T ' ; ') + $pTxt }
+            else { $short = $pTxt }
+        }
     }
     if ($lim.Count -gt 0 -and -not $GwError) {
         if ($weak.Count -eq 0 -and -not $cv.Short) { $short = (T "{0}/{1} pistes saines") -f "$nSn", "$n" }
@@ -2919,12 +2945,16 @@ function Complete-WriteCheck([switch]$GwError) {
     # l ecran de fin de la page « Ecrire » (147). rc10 : pistes saines = pistes comptees moins les pistes encore faibles
     # (la rc9 ne les retirait pas : « 160 sur 160 » sous un verdict « a refaire »)
     $sc = $script:LastCheckScore
+    # 12.15 rc3 : PatOnly : seule raison du verdict, des pistes du flux prepare restees non comparees a l image, sans autre
+    # defaut (garde-fou compris) : l ecran de fin conseille de reecrire la meme disquette (Get-WrResult, 147)
+    $patO = ($pOpen.Count -gt 0 -and -not $GwError -and $lim.Count -eq 0 -and -not $stx.Warn -and -not $taw.Warn -and
+             @(@(@($pOpen) + @($weak)) | Where-Object { -not $rep.State[$_] -or [string]$rep.State[$_].Content -cne 'nocmp' -or -not $rep.State[$_].CmpOnly }).Count -eq 0)
     $script:LastCheck = @{ Ok = ($lvl -eq 0); Level = $lvl; Text = $txt; Short = $short; Weak = (Sort-TrackKeys @(@($weak) + $lim)); Measured = ($n - $ipfK.Count); Rounds = $rep.Round; Rewrites = $nRew; GwError = [bool]$GwError
                            Healthy = $nSn; Uncmp = $uncK; Unf = $unfK; NotCnt = @(@($ignK) + @($unjK)); Score = $(if ($sc) { $sc.Score } else { $null }); ScoreLvl = $(if ($sc) { [int]$sc.Lvl } else { 3 }); Map = (Get-CheckTrackMap $rep)
                            Worst = $(if ($sc) { [string]$sc.Worst } else { '' }); Zones = $rep.ZoneRes   # 12.15 rc2 (B1) : zones jugees
                            # 12.15 rc3 : pistes a la limite de la source (aussi dans Weak) ; LimOnly : seule raison du verdict
                            SrcLim = $lim; LimOnly = ($lim.Count -gt 0 -and $weak.Count -eq 0 -and -not $GwError -and [int]$cv.Level -eq 0 -and -not $stx.Warn -and -not $taw.Warn)
-                           Pat = $(if ($rep.Pat) { $rep.Pat.Flux.Count } else { 0 })   # 12.15 rc3 : pistes finalement ecrites avec la table par motif
+                           Pat = $(if ($rep.Pat) { $rep.Pat.Flux.Count } else { 0 }); PatOnly = [bool]$patO   # 12.15 rc3 : pistes finalement ecrites avec la table par motif
                            Cmp = $cmpS; WeakEnd = ($wkEnd -and [int]$cv.Level -eq 0 -and -not $stx.Warn -and -not $taw.Warn) }   # 12.15 rc2 (A3, B2)
     if ($script:Restore) {
         if ($GwError) { Stop-Restore (T 'erreur gw pendant le contrôle des pistes') } else { Invoke-RestoreNext }

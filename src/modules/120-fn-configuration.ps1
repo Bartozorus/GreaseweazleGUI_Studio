@@ -152,6 +152,8 @@ function Update-SettingDependents([string]$k) {
         'compareFormat'    { Update-CmpFmtFound }
         'libDat'           { Reset-LibDat }
         'patternTable'     { Update-WritePlanUi }                  # 12.15 rc3 : la table change ce que l onglet Ecriture annonce
+        'trackLenFix'      { Update-WritePlanUi }                  # 12.15 rc3 : pistes ecartees de la mesure : mesure sur l image possible ou non
+        'eraseHfreqPasses' { Update-WritePlanUi }                  # 12.15 rc3 : nombre d effacements annonce
     }
 }
 

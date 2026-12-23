@@ -1187,9 +1187,9 @@ $okB = [bool](Save-ConfigSansMotif); $txtB = [System.IO.File]::ReadAllText($scri
 $script:SettingDefs = $keepDefs
 $rxPt = [regex]',\r?\n\s+"patternTable":\s+false'
 Chk 'C2w' ($okA -and $okB -and $ptStmts.Count -eq 2 -and $defPt.Def -eq $false -and $rxPt.Matches($txtA).Count -eq 1 -and $txtA.Length -gt 500 -and $rxPt.Replace($txtA, '') -ceq $txtB -and -not $txtB.Contains('pattern')) "sans table, reglage decoche : fichier identique, a l octet pres, a celui de Save-Config sans les $($ptStmts.Count) instructions du lot ni le reglage, a la cle write.patternTable pres ($($txtA.Length) caracteres, $($txtB.Length) sans elle)"
-$ns27 = ConvertTo-PatternNsText @(1..27 | ForEach-Object { $_ - 14.5 }); $n27 = ConvertTo-PatternCountText @(1..27 | ForEach-Object { 1000 * $_ }); $u18 = ConvertTo-PatternCoefText @(, @(1..9 | ForEach-Object { 1.0 }) + , @(1..9 | ForEach-Object { 1.1 }))
+$ns27 = ConvertTo-PatternNsText @(1..27 | ForEach-Object { $_ - 14.5 }); $n27 = ConvertTo-PatternCountText @(1..27 | ForEach-Object { 1000 * $_ }); $u18 = ConvertTo-PatternCoefText @(, @(1..9 | ForEach-Object { 1.0 }) + , @(1..9 | ForEach-Object { 1.1 })); $v18 = ConvertTo-PatternCoefText @(, @(1..9 | ForEach-Object { 0.2 }) + , @(1..9 | ForEach-Object { -0.1 }))
 $script:PatternTables['A>0|std'] = @{ V = 1; At = '2026-11-20 18:00:00'; Date = '20/11/2026 17:00'; Image = 'essai.ipf'; Calc = $script:CalibCalc; Rule = '2'; XKey = @{ '0' = 'std_h0'; '1' = 'std_h1' }; XDate = @{ '0' = '05/11/2026 10:00'; '1' = '05/11/2026 10:00' }
-                                     OTab = @{ '0' = -23.0; '1' = 4.0 }; R = $u18; A = $u18; B = $u18; D = @{ '0.0' = $ns27; '1.3' = $ns27 }; N = @{ '0.0' = $n27; '1.3' = $n27 }; P = @{ '0.0' = 19; '1.3' = 15 }; Base = @{ '0.0' = $ns27 }; Reads = 2 }
+                                     OTab = @{ '0' = -23.0; '1' = 4.0 }; R = $u18; A = $v18; B = $v18; D = @{ '0.0' = $ns27; '1.3' = $ns27 }; N = @{ '0.0' = $n27; '1.3' = $n27 }; P = @{ '0.0' = 19; '1.3' = 15 }; Base = @{ '0.0' = $ns27 }; Reads = 2 }
 $ptWas = (Export-PatternTables) | ConvertTo-Json -Depth 8 -Compress
 Step-LnClock 5; $svP = [bool](Save-Config); $txtP = [System.IO.File]::ReadAllText($script:ConfigFile, [System.Text.Encoding]::UTF8)
 Clear-LnMemory; $ldP = [bool](Load-Config); $ptNow = (Export-PatternTables) | ConvertTo-Json -Depth 8 -Compress; $lgP = Get-LogN '*par motif*'

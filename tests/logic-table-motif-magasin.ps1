@@ -149,9 +149,12 @@ Chk '10a' ($im.N -eq 2 -and $im.Bad -eq 0 -and $script:PatternTables.Count -eq 2
 $n0 = @(foreach ($x in @($null, 'texte', 5, @(1, 2))) { $script:PatternTables = @{ 'X>Y|std' = @{} }; $i = Import-PatternTables $x; "$($i.N)$($i.Bad)$($script:PatternTables.Count)" }) -join ','
 $script:PatternTables = $null; $nn = (Export-PatternTables).Count; $script:PatternTables = @{}
 Chk '10b' ($n0 -ceq '000,000,000,000' -and $nn -eq 0 -and (Export-PatternTables).Count -eq 0) "sans bloc (ou bloc d une autre nature) : magasin vide, rien de compte ; magasin vide ou absent : rien a ecrire"
+$z17 = (@(1..17 | ForEach-Object { '0' }) -join ',')
 $bads = [ordered]@{
+    'a 0,401' = @{ a = "$z17,401" }; 'a -0,401' = @{ a = "$z17,-401" }; 'b 0,401' = @{ b = "$z17,401" }; 'b -0,401' = @{ b = "$z17,-401" }
+    'recalage 32,1' = @{ oTab = [pscustomobject]@{ '0' = 0; '1' = 32.1 } }; 'recalage -32,1' = @{ oTab = [pscustomobject]@{ '0' = -32.1; '1' = 0 } }
     'V 2' = @{ v = 2 }; 'V absent' = @{ v = $null }; '26 valeurs' = @{ d = [pscustomobject]@{ '0.0' = $z26 } }; '200,1 ns' = @{ d = [pscustomobject]@{ '0.0' = "$z26,2001" } }; 'reponse 1,601' = @{ r = "$k17,1601" }; 'reponse 0,399' = @{ r = "$k17,399" }
-    '17 reponses' = @{ a = $k17 }; 'effectifs d une zone absents' = @{ n = [pscustomobject]@{ '0.0' = (@(1..27) -join ',') } }; '26 effectifs' = @{ n = [pscustomobject]@{ '0.0' = $z26 } }; 'aucune zone' = @{ d = [pscustomobject]@{} }
+    '17 reponses' = @{ a = $z17 }; 'effectifs d une zone absents' = @{ n = [pscustomobject]@{ '0.0' = (@(1..27) -join ',') } }; '26 effectifs' = @{ n = [pscustomobject]@{ '0.0' = $z26 } }; 'aucune zone' = @{ d = [pscustomobject]@{} }
     'zone 0.4' = @{ d = [pscustomobject]@{ '0.4' = "$z26,0" } }; 'table texte' = @{ d = 'x' }; 'recalage illisible' = @{ oTab = [pscustomobject]@{ '0' = 'abc'; '1' = 0 } }; 'table vue 28 valeurs' = @{ base = [pscustomobject]@{ '0.0' = "$z26,0,0" } } }
 $b10 = @()
 foreach ($bn in @($bads.Keys)) {
@@ -162,6 +165,11 @@ foreach ($bn in @($bads.Keys)) {
 }
 foreach ($bk in 'ALPHA|std', 'ALPHA>BETA', 'ALPHA>BETA|hd', 'ALPHA>BETA|std_h0') { $o = New-Object PSObject; Add-Member -InputObject $o -MemberType NoteProperty -Name $bk -Value ($j0 | ConvertFrom-Json).'ALPHA>BETA|std'; $i = Import-PatternTables $o; if ($i.N -ne 0 -or $i.Bad -ne 1) { $b10 += "cle $bk" } }
 Chk '10c' ($b10.Count -eq 0) "$($bads.Count) entrees refusees (V 2, 26 valeurs, au-dela de 200 ns, reponse hors de 0,4 a 1,6...) et 4 cles illisibles : ignorees et comptees une fois, l autre table gardee ; ecarts : $(if ($b10.Count) { $b10 -join ' ; ' } else { 'aucun' })"
+# Aux bornes : admis et relus tels quels ; bornes = plafond du recalage et plus petite reponse R admise ; valeurs livrees dedans
+$o = $j0 | ConvertFrom-Json; $o.'ALPHA>BETA|std'.a = "$z17,400"; $o.'ALPHA>BETA|std'.b = "$z17,-400"; $o.'ALPHA>BETA|std'.oTab = [pscustomobject]@{ '0' = -32; '1' = 32 }
+$i = Import-PatternTables ((Get-Sig $o) | ConvertFrom-Json); $eb = $script:PatternTables['ALPHA>BETA|std']; $wide = 0.0
+foreach ($h in 0, 1) { foreach ($x in @($script:PatternA[$h]) + @($script:PatternB[$h])) { $wide = [math]::Max($wide, [math]::Abs($x)) } }
+Chk '10c2' ($i.N -eq 2 -and $i.Bad -eq 0 -and $eb.OTab['0'] -eq -32 -and $eb.OTab['1'] -eq 32 -and $eb.A.EndsWith(',400') -and $eb.B.EndsWith(',-400') -and $script:TargetRecalCapNs -eq 32 -and $script:PatternRMin -eq 0.4 -and $wide -lt $script:PatternRMin) "recalage de +/- 32 ns, effets des voisins de +/- 0,4 : admis ; valeurs livrees : $wide au plus"
 Reset-Fk; $script:PatternTables['ALPHA>BETA|std'] = New-FkEntry; $script:PatternTables['ALPHA>BETA|long'] = New-FkEntry 'long'; $script:PatternTables['GAMMA>BETA|std'] = New-FkEntry
 $s0 = Get-Sig (ConvertTo-PatternCfg $script:PatternTables['ALPHA>BETA|std'])
 $ck = Edit-DriveData 'ALPHA' 'DELTA' -Check; $kc = @($script:PatternTables.Keys | Sort-Object) -join ' '
@@ -199,11 +207,11 @@ $wf0 = @{ Apply = $true; K = @{ 0 = 1.0; 1 = 1.0 }; Src = @{ 0 = 'defaut'; 1 = '
 $FP = [string[]]@(1..8 | ForEach-Object { "bloc$_" })
 function New-FkTab { return @{ Q = 0.8; Tab = @{ 0 = (Get-PatternTable 'ALPHA' 'BETA' 'std' 0); 1 = (Get-PatternTable 'ALPHA' 'BETA' 'std' 1) }; W = @{ 0 = '0=55:40=44'; 1 = '0=47:40=37' }; Dir = @('0.0', '0.1', '12.1') } }
 function New-FkMem($wf, $pat = $null, [string]$ts = '', [bool]$slow = $true, $t = $tw) { return (New-TargetWriteMemory $t $wf $xp $rc $slow $ts 'essai.ipf' @(0, 1) $true 160 $null $pat) }
-function End-FkWrite($m, [bool]$print = $true) {
-    # Fin reelle d une ecriture reussie sans controle rendu ; $print : empreinte prise par le controle. Rend les lignes, sans la date
+function End-FkWrite($m, [bool]$print = $true, $rep = $null) {
+    # Fin reelle d une ecriture reussie, sans controle rendu ou avec ($rep) ; $print : empreinte prise par le controle. Rend les lignes, sans la date
     $script:Log.Clear(); $script:LastTargetWrites = @{}
     if ($print) { $m.Fp = $FP; $m.FpTn = 40; $m.FpCell = 2000.0 }
-    $script:TargetWritePending = $m; Complete-TargetWriteMemory $true
+    $script:TargetWritePending = $m; Complete-TargetWriteMemory $true $rep
     return (@($script:Log.ToArray()) -join "`n") -replace '\d\d/\d\d/\d{4} \d\d:\d\d', 'DATE'
 }
 $M10 = 'tête {0} : écriture faite avec la table par motif, son asymétrie ne dit rien de la courbe croisée'
@@ -253,13 +261,46 @@ $jr = Get-Sig ([ordered]@{ write = [ordered]@{ lastTargetWrite2 = (Export-LastTa
 Chk '7c8' ($im.N -eq 1 -and $im.Bad -eq 0 -and $jr -ceq $jm -and $mr.Pat.Q -eq 0.8 -and $mr.Pat.KL['0'] -eq $true -and $mr.Pat.KL['1'] -eq $false -and (@($mr.Pat.Dir) -join ',') -ceq '0.0,0.1,12.1' -and (Test-SameNs (Get-PatternWriteTab $mr.Pat 1).D[2] (New-FkNs 1 2)) -and
             $mr.Older[0].Pat.Q -eq 0 -and $mr.Older[0].Pat.Base['0.0'] -ceq $mb.Pat.Base['0.0'] -and (Get-TargetWriteKLearnWhy $mr '1') -ceq ($M10 -f '1')) "memoire et memoire plus ancienne relues a l identique ($($jm.Length) caracteres), table employee comprise"
 $b8 = @()
-foreach ($bn in 'q', 'd', 'r', 'kl') {
+foreach ($bn in 'q', 'd', 'r', 'kl', 'a', 'b', 'o') {
     $o = $jm | ConvertFrom-Json; $po = $o.write.lastTargetWrite2.'ALPHA>BETA'.pat
-    switch ($bn) { 'q' { $po.q = 1.2 }; 'd' { $po.d.'0.0' = $z26 }; 'r' { $po.r = "$k17,1601" }; 'kl' { $po.kl = $null } }
+    switch ($bn) { 'q' { $po.q = 1.2 }; 'd' { $po.d.'0.0' = $z26 }; 'r' { $po.r = "$k17,1601" }; 'kl' { $po.kl = $null }; 'a' { $po.a = "$z17,401" }; 'b' { $po.b = "$z17,-401" }; 'o' { $po.oTab.'1' = -32.1 } }
     $i = Import-LastTargetWrites $o.write.lastTargetWrite2; $mx = $script:LastTargetWrites['ALPHA>BETA']
     if ($i.N -ne 1 -or $mx.ContainsKey('Pat') -or $mx.H['0'].KLearn -ne $false -or -not (Get-TargetWriteKLearnWhy $mx '0')) { $b8 += $bn }
 }
 Chk '7c9' ($b8.Count -eq 0) "champ Pat illisible (part au-dela de 1, 26 valeurs, reponse hors bornes, facteurs absents) : memoire gardee sans lui, le recalage reste refuse ; ecarts : $(if ($b8.Count) { $b8 -join ', ' } else { 'aucun' })"
+$o = $jm | ConvertFrom-Json; $po = $o.write.lastTargetWrite2.'ALPHA>BETA'.pat; $po.a = "$z17,-400"; $po.b = "$z17,400"; $po.oTab = [pscustomobject]@{ '0' = 32; '1' = -32 }
+[void](Import-LastTargetWrites $o.write.lastTargetWrite2); $mx = $script:LastTargetWrites['ALPHA>BETA']
+Chk '7c9b' ($mx.Pat -and $mx.Pat.OTab['0'] -eq 32 -and $mx.Pat.OTab['1'] -eq -32 -and $mx.Pat.A.EndsWith(',-400') -and -not $mx.Pat.ContainsKey('No') -and -not $jm.Contains('"no"')) 'champ Pat aux bornes : admis ; sans piste non ecrite : aucun champ de plus, ni en memoire ni dans la configuration'
+# Pistes que gw n a pas ecrites, relevees a la fin de l ecriture
+$wAll = @{}; foreach ($c in 0..79) { foreach ($h in 0, 1) { $wAll["$c.$h"] = $true } }; $b11 = @()
+foreach ($q in 0, 1) {
+    $px = $null; if ($q) { $script:PatternTables['ALPHA>BETA|std'] = New-FkEntry; $px = New-FkTab }
+    $wn = $wAll.Clone(); foreach ($k in '0.0', '12.1', '45.0') { $wn.Remove($k) }
+    $m = New-FkMem $wf2 $px; $m.Written = $wn; $l = End-FkWrite $m; $m = $script:LastTargetWrites['ALPHA>BETA']
+    if ((@($m.Pat.No) -join ',') -cne '45.0,12.1' -or $l.Contains('non apprise')) { $b11 += "table $q : $(@($m.Pat.No) -join ',') « $l »" }
+    $j = Get-Sig (Export-LastTargetWrites); [void](Import-LastTargetWrites ($j | ConvertFrom-Json)); if ((@($script:LastTargetWrites['ALPHA>BETA'].Pat.No) -join ',') -cne '45.0,12.1' -or (Get-Sig (Export-LastTargetWrites)) -cne $j) { $b11 += "table $q : relue autrement" }
+    $m = New-FkMem $wf2 $px; $m.Written = $wAll.Clone(); [void](End-FkWrite $m); if ($script:LastTargetWrites['ALPHA>BETA'].Pat.ContainsKey('No')) { $b11 += "table $q : tout ecrit, champ en trop" }
+    # Champ Pistes : 23 pistes par tete, rien a apprendre et rien de promis ; 24 : promis
+    foreach ($nt in 23, 24) {
+        $wn = @{}; foreach ($c in 1..$nt) { foreach ($h in 0, 1) { $wn["$c.$h"] = $true } }
+        $m = New-FkMem $wf2 $px; $m.Written = $wn; $l = End-FkWrite $m; $pr = ($l.Contains('mettra la table à jour') -or $l.Contains($M17))
+        if ($pr -ne ($nt -eq 24) -or $l.Contains('non apprise')) { $b11 += "table $q, $nt pistes : « $l »" }
+    }
+}
+Chk '7c11' ($b11.Count -eq 0) "pistes 1 a 79 non ecrites par gw gardees avec la memoire, relues de la configuration ; tout ecrit : aucun champ ; 23 pistes par tete : aucune promesse, 24 : promesse ; ecarts : $(if ($b11.Count) { $b11 -join ' | ' } else { 'aucun' })"
+# Tete corrigee en entier au controle (vraies Get-TargetWriteZoneCyls et Get-TargetWriteZoneDz) : aucune promesse pour elle
+$MF = "Table par motif, tête {0} non apprise : corrigée au contrôle après écriture sur toute son étendue ou presque, d'une valeur que la mesure ne sait pas retirer."
+$b12 = @()
+foreach ($hs in @(@(), @(0), @(0, 1))) {
+    $rep = @{ State = @{}; Round = 1; Written = $wAll.Clone(); HeadPrecompOrig = @{ 0 = '0=50:40=40'; 1 = '0=48:40=38' }; HeadPrecomp = @{ 0 = '0=60:40=50'; 1 = '0=58:40=48' }; Zones = @($hs | ForEach-Object { @{ H = $_; C0 = 0; C1 = 79; Head = $true; State = 'ok' } }) }
+    $l = End-FkWrite (New-FkMem $wf2) $true $rep; $w = $OLD; if ($hs.Count -lt 2) { $w += $M17 }; foreach ($h in $hs) { $w += "`n" + ($MF -f $h) }
+    if ($l -cne $w) { $b12 += "$($hs.Count) tete(s) : « $l »" }
+}
+# Zones locales gardees sur presque toute la tete 0, de correction connue : elle apprend toujours, promesse gardee, aucune raison
+$rep = @{ State = @{}; Round = 1; Written = $wAll.Clone(); HeadPrecompOrig = @{ 0 = '0=50:40=40'; 1 = '0=48:40=38' }; HeadPrecomp = @{ 0 = '0=60:40=50'; 1 = '0=48:40=38' }; Zones = @(@{ H = 0; C0 = 0; C1 = 69; Head = $false; State = 'ok' }) }
+$m = New-FkMem $wf2; $m.Pat.KL['1'] = $false; $l = End-FkWrite $m $true $rep; $nz = $script:LastTargetWrites['ALPHA>BETA'].H['0'].ZoneDz.Count
+if ($nz -ne 70 -or -not $l.Contains($M17) -or $l.Contains($MF -f 0)) { $b12 += "zones locales ($nz cylindres) : « $l »" }
+Chk '7c12' ($b12.Count -eq 0) "correction de tete entiere au controle : une tete, sa raison, promesse gardee pour l autre ; les deux : plus de promesse, deux raisons ; aucune : ligne d avant ; zones locales sur 70 cylindres : promesse gardee ; ecarts : $(if ($b12.Count) { $b12 -join ' | ' } else { 'aucun' })"
 # Relecture par le lecteur cible (vraie Invoke-TargetRecalOffer jusqu au refus) : la raison, aucune fenetre
 $script:AlignLoop = $false; $script:QualView = @{ Pass = 0 }; $script:UiMarks = $null
 function Get-TargetWriteMemoryFor($d, $p = '', $t = $null) { return @{ Mem = $script:FkMem; Src = 'ALPHA'; Tgt = 'BETA'; Disk = 'same' } }

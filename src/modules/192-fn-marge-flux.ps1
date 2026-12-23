@@ -212,6 +212,11 @@ function Get-ScpExtBlock([byte[]]$d) {
     return $res
 }
 
+function Write-FluxFileBytes([string]$dst, [byte[]]$data) {
+    # Ecriture du fichier derive de New-FluxWriteImage ; a part pour que les essais simulent un disque plein
+    [System.IO.File]::WriteAllBytes($dst, $data)
+}
+
 function New-FluxWriteImage([string]$src, [string]$dst, $plan, [bool]$splice, [bool]$regular, $keep = $null, $prec = $null, [byte[]]$data = $null) {
     # Fichier derive ecrit a la place de l original $src : $dst. $plan : Get-FluxSplicePlan (190) de l ORIGINAL ($null :
     # aucun point, aucune cellule) ; $splice : bloc WRSP ; $regular : flux regularise ; $keep : cles 'c.h' recopiees brutes ;
@@ -235,6 +240,7 @@ function New-FluxWriteImage([string]$src, [string]$dst, $plan, [bool]$splice, [b
     # nulle) ; Zeroed ; Values (numero de piste -> valeur) ; Reg (cles regularisees) ; Kept ; Guard (cle -> raison) }.
     # Ok faux : aucun fichier ecrit, l original est ecrit comme avant
     $res = @{ Ok = $false; Why = ''; Path = ''; Points = @(); Zeroed = @(); Values = @{}; Reg = @(); Kept = @(); Guard = @{} }
+    $wr = $false
     try {
         # Jamais « $d = if (...) { $data } » : la sortie de l instruction deroulerait le tableau d octets en object[]
         # (conversion de tout le fichier a chaque appel .NET : minutes sur une image de 68 Mo)
@@ -331,8 +337,13 @@ function New-FluxWriteImage([string]$src, [string]$dst, $plan, [bool]$splice, [b
         [Array]::Copy([BitConverter]::GetBytes([uint32]$cs), 0, $out, 12, 4)
         $dir = [System.IO.Path]::GetDirectoryName($dst)
         if ($dir -and -not (Test-Path -LiteralPath $dir)) { [void](New-Item -ItemType Directory -Path $dir -Force) }
-        [System.IO.File]::WriteAllBytes($dst, $out)
+        $wr = $true
+        Write-FluxFileBytes $dst $out
         $res.Ok = $true; $res.Path = $dst
-    } catch { $res.Ok = $false; $res.Path = ''; $res.Why = "$($_.Exception.Message)" }
+    } catch {
+        $res.Ok = $false; $res.Path = ''; $res.Why = "$($_.Exception.Message)"
+        # Relecture de la rc3 : enregistrement interrompu (disque plein) : aucun fichier tronque laisse au nom d un flux valable
+        if ($wr) { try { [System.IO.File]::Delete($dst) } catch { } }
+    }
     return $res
 }

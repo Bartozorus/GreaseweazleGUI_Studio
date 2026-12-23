@@ -1409,8 +1409,10 @@ function Get-TrackScore($m) {
     # 12.13 : ecart juge sur la tendance de sa tete (AsymJudge, Set-AsymHeadTrend) quand elle est posee
     # 12.14 rc2 : asymetrie non mesuree (AsymNA, Get-TrackMetrics) : comptee pour 0 ; de meme, par precaution, une valeur
     # non finie dans des metriques construites ailleurs : le score reste un nombre
+    # 12.15 rc3 : asymetrie mesuree mais non jugee (AsymSkip : piste ecrite par le flux de la table par motif, qui la change
+    # expres ; Show-WriteCheckTable, 170) : comptee pour 0 aussi
     $a = if ($null -ne $m.AsymJudge) { [double]$m.AsymJudge } elseif ($null -ne $m.AsymDev) { [double]$m.AsymDev } else { [double]$m.Asym }
-    if ($m.AsymNA -or [double]::IsNaN($a) -or [double]::IsInfinity($a)) { $a = 0.0 }
+    if ($m.AsymNA -or $m.AsymSkip -or [double]::IsNaN($a) -or [double]::IsInfinity($a)) { $a = 0.0 }
     return [math]::Round([double]$m.J + [double]$script:ScoreAsymK * $a + 5 * [double]$m.Ooc + 50 * [double]$m.Dr + [double]$m.Stab, 0)
 }
 
@@ -1620,11 +1622,16 @@ function Get-AsymSummary($ms) {
     # lisibles, comme le score moyen, ou ces pistes comptent pour 0. Aucune piste mesuree : N = 0 et resume vide, comme
     # sans piste lisible (ni NExp ni Judge : lus comme 0 et '' par les appelants). Avant : une seule asymetrie NaN
     # rendait la somme NaN et sa conversion en entier levait une exception
+    # 12.15 rc3 : pistes ecrites avec la table par motif, a l asymetrie mesuree mais non jugee (AsymSkip) : comptees a part,
+    # dans NJ, comme les non mesurees dans NA. Avec elles, une tete a moins de AsymJudgeMinHead pistes a asymetrie attendue
+    # sort du jugement (table d une seule tete : son cylindre 0, toujours ecrit depuis l image, decidait seul), et moins de
+    # AsymJudgeMin pistes restantes : aucun jugement (NExp 0, Judge '', Kind '') ; sans elles, rien ne change
     $ok = New-Object System.Collections.Generic.List[object]
     foreach ($x in $ms) { if ($null -ne $x -and -not $x.Bad) { $ok.Add($x) } }
     $mes = New-Object System.Collections.Generic.List[object]
-    foreach ($x in $ok) { if (-not (Test-AsymNA $x)) { $mes.Add($x) } }
-    $s = @{ N = $mes.Count; NA = $ok.Count - $mes.Count; Pos = 0; Neg = 0; Med = 0.0; Points = 0; Kind = '' }
+    $nj = 0
+    foreach ($x in $ok) { if (-not (Test-AsymNA $x)) { if ($x.AsymSkip) { $nj++ } else { $mes.Add($x) } } }
+    $s = @{ N = $mes.Count; NA = $ok.Count - $mes.Count - $nj; NJ = $nj; Pos = 0; Neg = 0; Med = 0.0; Points = 0; Kind = '' }
     if ($mes.Count -eq 0) { return $s }
     $sum = 0.0
     foreach ($m in $mes) {
@@ -1651,6 +1658,13 @@ function Get-AsymSummary($ms) {
     $s.NExp = 0; $s.Judge = ''
     $ex = New-Object System.Collections.Generic.List[object]
     foreach ($m in $mes) { if ($null -ne $m.AsymExp) { $ex.Add($m) } }
+    if ($nj -gt 0) {   # 12.15 rc3
+        $nh = @{}; foreach ($m in $ex) { $hk = [string]$m.AsymHead; $nh[$hk] = 1 + [int]$nh[$hk] }
+        $kp = New-Object System.Collections.Generic.List[object]
+        foreach ($m in $ex) { if ([int]$nh[[string]$m.AsymHead] -ge [int]$script:AsymJudgeMinHead) { $kp.Add($m) } }
+        if ($kp.Count -lt [int]$script:AsymJudgeMin) { $s.Kind = ''; $kp.Clear() }
+        $ex = $kp
+    }
     if ($ex.Count -gt 0) {
         $s.NExp = $ex.Count; $s.In = 0; $dev = 0.0
         foreach ($m in $mes) { $dev += $(if ($null -ne $m.AsymJudge) { [double]$m.AsymJudge } elseif ($null -ne $m.AsymDev) { [double]$m.AsymDev } else { [double]$m.Asym }) }   # 12.13 : comme Get-TrackScore
@@ -1694,6 +1708,14 @@ function Get-AsymSummaryText($s, [switch]$Always, $For = $null) {
     # (Judge : conforme, proche, eloignee), donne les medianes attendue et mesuree, signees, et la part de l ecart dans le
     # score moyen a cote de celle de l asymetrie mesuree ; elle ne dit rien de ce que lira le lecteur cible, sinon que ce
     # n est pas predit. Sans $For : phrases de toujours
+    # 12.15 rc3 : pistes ecrites avec la table par motif (NJ) : une phrase dit que leur asymetrie n est pas jugee ; seule quand
+    # il reste trop peu de pistes a asymetrie attendue, a la suite du jugement des autres sinon
+    if ($null -ne $s -and [int]$s.NJ -gt 0) {
+        $tj = (T "L'asymétrie des {0} piste(s) écrite(s) avec la table par motif n'est pas jugée : la table la modifie exprès.") -f "$([int]$s.NJ)"
+        if (-not $For -or [int]$s.NExp -le 0) { return $tj }
+        $o = $s.Clone(); $o.NJ = 0
+        return ((Get-AsymSummaryText $o -For $For) + ' ' + $tj)
+    }
     if ($null -eq $s -or [int]$s.N -le 0) { return '' }
     if ($For -and [int]$s.NExp -gt 0) {
         $sg = '+0.000;-0.000;0.000'
@@ -1827,7 +1849,8 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
     # la case garde la valeur mesuree
     # 12.14 : piste protegee d un IPF (-Prot), non jugee : la case « Asym. » garde le fond et la couleur de texte par
     # defaut de la liste (ses intervalles voulus ne disent rien de l ecriture) ; les autres cases gardent leur niveau
-    if (-not $Prot -and -not $NoSig -and -not (Test-AsymNA $m)) { $lvAs  = Get-AlLevel 'asym' $(if ($null -ne $m.AsymDev) { $m.AsymDev } else { $m.Asym });  $it.SubItems[8].BackColor = $script:AlColors[$lvAs];   $it.SubItems[8].ForeColor = $script:AlFg[$lvAs] }
+    # 12.15 rc3 : de meme pour une piste ecrite avec la table par motif (AsymSkip)
+    if (-not $Prot -and -not $NoSig -and -not $m.AsymSkip -and -not (Test-AsymNA $m)) { $lvAs  = Get-AlLevel 'asym' $(if ($null -ne $m.AsymDev) { $m.AsymDev } else { $m.Asym });  $it.SubItems[8].BackColor = $script:AlColors[$lvAs];   $it.SubItems[8].ForeColor = $script:AlFg[$lvAs] }
     # 12.8 (lot 3b, D15) : icone d etat (colonne Etat) et icone de score (colonne Score), 16 px, dessinees par DrawSubItem
     $it.Tag = @{ State = $(if ($nj) { 'hq' } else { "h$hl" }); Score = $(if ($NoSig) { '' } else { "q$lvSc" }); M = $m }   # 12.10 : M, metriques de la piste (export du tableau)
     if ($NoSig) { $it.Tag.NoSig = $true }

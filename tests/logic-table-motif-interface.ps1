@@ -348,6 +348,15 @@ Set-Setting 'patternTable' $false; $u2 = Get-TiTab
 Set-Setting 'patternTable' $true; $script:TiGo = $true; $n = Invoke-PatternForget 'A' '0'; $u3 = Get-TiTab
 Chk 'T9' ($u0 -ceq '0 1 False False' -and $u1 -ceq '1 0 True True' -and $u2 -ceq $u0 -and $n -eq 2 -and $u3 -ceq $u0) "table annoncee, zones annoncees, texte affiche, case « Sans verification » active : decoche « $u0 », coche « $u1 », redecoche « $u2 », table oubliee « $u3 »"
 
+# T9b : les deux autres reglages dont depend la phrase : nombre d effacements annonce ; pistes ecartees de la mesure sur l image
+# (seul le nouveau calcul de la phrase est verifie pour lui : cette image n a pas de piste d une autre longueur)
+$ph = @{}; $n0 = Get-Setting 'eraseHfreqPasses'
+foreach ($v in 8, 1) { Set-Setting 'eraseHfreqPasses' $v; $ph[$v] = [string]$lblWPlan.Text; Update-WritePlanUi; if ([string]$lblWPlan.Text -cne $ph[$v]) { $ph[$v] = 'perimee' } }
+Set-Setting 'eraseHfreqPasses' $n0
+Chk 'T9b' ($ph[8] -cne $ph[1] -and $ph[8] -cne 'perimee' -and $ph[1] -cne 'perimee' -and $ph[8]) "nombre d effacements change dans les parametres : phrase refaite aussitot : « $($ph[8]) » ; « $($ph[1]) »"
+$t0 = [bool](Get-Setting 'trackLenFix'); $w9 = [string]$lblWPlan.Text; $z9 = @(); foreach ($v in (-not $t0), $t0) { $lblWPlan.Text = 'ancienne phrase'; Set-Setting 'trackLenFix' $v; $z9 += [string]$lblWPlan.Text }
+Chk 'T9c' ($w9 -and $z9[0] -and $z9[0] -cne 'ancienne phrase' -and $z9[1] -ceq $w9) "precompensation selon la longueur de la piste changee dans les parametres : phrase refaite, et la meme une fois le reglage remis"
+
 '--- T10 : suivi de la page « Ecrire »'
 function Update-WrPage { }
 function Start-UnattendedWrite { }

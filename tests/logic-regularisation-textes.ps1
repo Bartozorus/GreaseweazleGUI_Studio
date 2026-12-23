@@ -258,10 +258,10 @@ Chk 'T11' ($e11.Count -eq 0) "ecran de fin : pistes regularisees, precompensatio
 
 '--- T12, T13 : description, infobulle et recensement'
 $s540 = Get-Content -LiteralPath (Join-Path $m '540-ui-accueil-restauration-barre.ps1') -Encoding UTF8 -Raw
-$fin12 = "Essayé sur un seul original, avec un seul couple de lecteurs : les pistes régularisées y sont lues par le lecteur cible aussi bien ou mieux que l'original. La copie n'a pas encore été essayée sur la machine d'origine."
+$fin12 = "Essayé sur un seul original, avec un seul couple de lecteurs : les pistes régularisées, pistes au raccord d'écriture comprises, y ont été relues par le lecteur cible aussi bien ou mieux que celles de l'original. La copie n'a pas encore été essayée sur la machine d'origine."
 $ds = @([regex]::Matches($s540, '"(Restauration par copie de flux : [^"]*)"') | ForEach-Object { $_.Groups[1].Value })
 $bt = @([regex]::Matches($s540, '"(Affiche la courbe de précompensation appliquée par la restauration[^"]*)"') | ForEach-Object { $_.Groups[1].Value })
-$ok12 = ($ds.Count -eq 1 -and $ds[0].EndsWith(" $fin12") -and -not $s540.Contains('Pas encore essayé sur le matériel') -and -not $ds[0].Contains("ou au raccord d'écriture") -and $ds[0].Contains("le raccord d'écriture près de l'index n'est pas modifié.") -and [string]$script:I18n[$ds[0]] -like '*Tried on a single original, with a single pair of drives: there, the regularised tracks are read by the target drive as well as or better than the original. The copy has not yet been tried on the original machine.')
+$ok12 = ($ds.Count -eq 1 -and $ds[0].EndsWith(" $fin12") -and -not $s540.Contains('Pas encore essayé sur le matériel') -and -not $ds[0].Contains("ou au raccord d'écriture") -and $ds[0].Contains("le raccord d'écriture près de l'index n'est pas modifié.") -and [string]$script:I18n[$ds[0]] -like '*Tried on a single original, with a single pair of drives: there, the regularised tracks, including those with a write splice, were read back by the target drive as well as or better than those of the original. The copy has not yet been tried on the original machine.')
 $ok12b = ($bt.Count -eq 1 -and $bt[0].Contains('cochée, la courbe double densité du lecteur') -and $bt[0].Contains('copie exacte du flux non régularisée (écrite sans précompensation)') -and [string]$script:I18n[$bt[0]] -like '*exact flux copy not regularised*')
 $s040 = Get-Content -LiteralPath (Join-Path $m '040-etat-formats.ps1') -Encoding UTF8 -Raw
 $def = [regex]::Match($s040, 'restoreRegular\s*=\s*@\{[^\r\n]*?Def = (\$\w+)').Groups[1].Value

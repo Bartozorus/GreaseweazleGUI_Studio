@@ -524,7 +524,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
     # 12.15 rc3 : table par motif (Get-PatternPlan, 143 ; reglage patternTable, decoche : aucun effet) : pistes ecrites par un
     # flux prepare, que gw ne verifie pas : le controle du contenu decide pour elles ; les pistes ecrites depuis l image
     # gardent la verification de gw ($ctp.On faux). WriteSplice : fin d ecriture dite par gw pour chaque piste du flux (110)
-    $pp = Get-PatternPlan ([string]$txtWFile.Text) ([bool]$slow) $tw $tgtDrive $xp $tl $cp $heads $userTs (@($base) + @(Get-WriteFormatArgs)) ([string]$emCheck)
+    $pp = Get-PatternPlan ([string]$txtWFile.Text) ([bool]$slow) $tw $tgtDrive $xp $tl $cp $heads $userTs (@($base) + @(Get-WriteFormatArgs)) ([string]$emCheck) $wf
     if ($pp.Text) { Append-Log $pp.Text }
     $ctp = Get-WriteContentPlan ([string]$txtWFile.Text) ([bool]$slow) $cp ([string]$emCheck) $userTs (@($base) + @(Get-WriteFormatArgs))
     if ($pp.On) { $ctp.On = $false; $script:WriteSplice = @{} }
@@ -639,7 +639,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
             # 12.14 : pistes dont la precompensation a ete adaptee a leur longueur : exces calcule avec la valeur ecrite et
             # le besoin de leur longueur, lu avant Rep.AsymExcess (Get-RepAsymExcess, 170 ; Get-TrackLenAsymExcess, 142)
             if ($tl -and $tl.Asym -and $tl.Asym.Count -gt 0) { $script:Rep.AsymMix = $tl.Asym }
-            if ($pp.On) { $script:Rep.AsymMix = Get-PatternAsymMix $script:Rep.AsymMix $pp }   # 12.15 rc3 : aucune asymetrie attendue
+            if ($pp.On) { $script:Rep.Pat.Mix = $script:Rep.AsymMix; $script:Rep.AsymMix = Get-PatternAsymMix $script:Rep.AsymMix $pp }   # 12.15 rc3 : aucune asymetrie attendue
             # 12.11 rc7 (R16) : gain de l asymetrie attendue par tete relue (hswap compris, comme l exces) : 2 x pente de
             # l asymetrie relue de la mesure dont le facteur est applique ($wf.SRel, Get-WriteFactorPlan), sinon le repli
             # (Get-AsymExpGain, 190) ; une ligne de journal. Correction par zones decidee par Get-WriteZonePlan (Rep.ZoneFix,

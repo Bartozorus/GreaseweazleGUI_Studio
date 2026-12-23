@@ -288,6 +288,17 @@ foreach ($c in @(@('fr', $true), @('en', $true), @('fr', $false))) {
 }
 $script:Lang = 'fr'
 Chk 'R20' (($t20 -join '/') -ceq 'Restauration terminée, à vérifier|True/Restore finished, to be checked|True/Restauration réussie avec réserve|True') "barre d etat : $($t20 -join ' / ')"
+# R21 (relecture de la rc3) : disquette d origine, pistes effacees et non reecrites citees aussi quand l arret survient
+# pendant une passe de reecriture du controle ; rien sur une autre disquette, ni quand tout a ete reecrit
+$t21 = @(foreach ($c in @('write', $true, $false), @('check', $true, $false), @('check', $false, $false), @('check', $true, $true), @('autre', $true, $false)) {
+    New-Rs 'flux'; $script:Restore.Stage = 'write'; $script:Restore.OnOriginal = $c[1]; $script:Calls.Clear()
+    $script:EraseLog = @{ Owner = $c[0]; Round = 1; Erased = @{ '12.0' = $true; '12.1' = $true }; Written = @{ '12.0' = $true } }; if ($c[2]) { $script:EraseLog.Written['12.1'] = $true }
+    Fail-Restore 6 'essai'
+    $x = "Pistes de la disquette d'origine effacées et non réécrites : 12.1. Leur contenu est dans l'image lue orig.adf : écrivez cette image sur la disquette pour les rétablir."
+    "$(@(Get-CallsPre "Append-Log $x").Count)$(@($script:Calls | Where-Object { ([string]$_).StartsWith('Show-RestoreResult ') -and ([string]$_).Contains($x) }).Count)$(@($script:Calls | Where-Object { ([string]$_).Contains('effacées et non réécrites') }).Count)"
+})
+$script:EraseLog = $null; $script:Restore = $null
+Chk 'R21' (($t21 -join ' ') -ceq '112 112 000 000 000') "pistes perdues citees au journal et a l ecran de fin (journal, ecran, total) : ecriture, passe de reecriture du controle, autre disquette, tout reecrit, autre commande : $($t21 -join ' / ')"
 $fr = $allAst['Fail-Restore']
 $callsFr = @($fr.Body.FindAll({ param($x) $x -is [System.Management.Automation.Language.CommandAst] -and $x.GetCommandName() -eq 'Close-Restore' }, $true)).Count
 $sr = $allAst['Stop-Restore']

@@ -15,7 +15,8 @@
 #   TrackLenExtMaxRatio x V1 et max(V1, TrackLenExtTargetMaxNs) ; lecteur qui ecrit pour lui-meme : TrackLenExtGainSelf et
 #   max(V1, TrackLenExtSelfMaxNs), jamais sous V1, la valeur de la 12.15 rc1, et seulement quand V1 ne depasse pas
 #   TrackLenExtSelfBaseMaxNs) ; Get-TrackLenWrite ;
-#   au-dela de la part 1 seulement, W est prise avant ses arrondis au ns (12.15 rc3, P3 : la pente y est forte) ;
+#   au-dela de la part 1 seulement, W est prise avant ses arrondis au ns (12.15 rc3, P3 : la pente y est forte), la valeur
+#   n etant jamais sous celle de la 12.14 (part 1 sur W arrondie) ;
 #   jusqu a la part 1 : W'(c) = W(c) x (1 + t x (RG(c) / RF(c) - 1)), arrondi au ns ;
 # W : valeur de la tete apres toutes les autres regles (facteur de la disquette, courbe pour le lecteur cible, recalage) ;
 # RF, RG : courbes des deux familles de meme origine que la courbe ecrite et de la meme tete physique (courbes croisees
@@ -133,7 +134,8 @@ function Get-TrackLenValue([int]$w, [double]$t, [double]$rf, [double]$rg, [int]$
     # 12.15 rc3 (P3) : $raw, valeur W avant ses arrondis (NaN, defaut : W). Au-dela de 1, la pente est forte : 1 ns d arrondi
     # de W vaut jusqu a 20 ns environ de V. La loi prolongee et ses trois bornes ($rMax, $selfMax, $baseMax) sont donc
     # calculees sur $raw, arrondies une seule fois a la fin. Part au plus 1, ou ramenee a 1 (RG au plus RF, $kx nul,
-    # $baseMax) : calcul sur W arrondi, inchange
+    # $baseMax) : calcul sur W arrondi, inchange. Plancher au-dela de 1 : valeur de la part 1 sur W arrondi (12.14) ; sans
+    # lui, une part a peine au-dela de 1, ou V1 au-dela de $selfMax, donnait moins qu elle quand $raw est sous W
     if (-not ($t -gt 0) -or $w -le 0 -or -not ($rf -gt 0)) { return $w }
     if ($rg -lt 0) { $rg = 0.0 }
     if ($t -gt 1 -and -not ($rg -gt $rf)) { $t = 1.0 }
@@ -150,6 +152,7 @@ function Get-TrackLenValue([int]$w, [double]$t, [double]$rf, [double]$rg, [int]$
         if ($selfMax -gt 0) { $v = [math]::Min($v, [math]::Max($v1, $selfMax)) }
     }
     $v = [math]::Round($v)
+    if ($t -gt 1) { $v = [math]::Max($v, [math]::Round([double]$w * (1.0 + ($rg / $rf - 1.0)))) }
     return [int][math]::Max(0.0, [math]::Min($v, [double][math]::Max($hard, $w)))
 }
 

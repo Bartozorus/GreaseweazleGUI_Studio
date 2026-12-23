@@ -19,6 +19,9 @@ $Wt = Get-TestRoot $Wt
 #  P      place de l appel dans l analyse d une mesure (190).
 #  C      (lot 4) confirmation avant d enregistrer : textes francais et anglais, une seule question, refus sans effet,
 #         question seulement quand une table peut etre apprise. Ailleurs, la fenetre repond « Apprendre » ($script:FkGo).
+#  W      ecriture plus recente pour le meme lecteur : sans empreinte (refus), autre contenu, plus ancienne, autre lecteur cible, autre image.
+#  T      tetes corrigees au controle sur toute leur etendue ou presque : une, les deux, 23 et 24 pistes restantes.
+#  E      pistes que gw n a pas ecrites : jamais apprises, jamais comptees comme non saines.
 # Non couvert ici : emploi de la table a l ecriture (lot suivant), vraie Save-Config, materiel.
 Import-TestWinForms
 $ErrorActionPreference = 'Stop'
@@ -62,7 +65,7 @@ function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [strin
     $script:FkAsk += , @{ Title = $Title; Heading = $Heading; Text = $Text; Go = $GoText; Alt = $AltText; Stored = $script:PatternTables.Count; Saves = $script:Saves }
     return $script:FkGo
 }
-function Test-TargetWriteSameDisk($mem, $data, $tracks) { return $script:FkDisk }
+function Test-TargetWriteSameDisk($mem, $data, $tracks) { if ($mem.FkOther) { return 'other' }; return $script:FkDisk }   # FkOther : empreinte d un autre contenu
 $cmbDrive = New-Object System.Windows.Forms.ComboBox; $cmbDrive.Text = 'ALPHA'
 $XD = '12/11/2026 15:20'; $NAN = [double]::NaN; $CEL0 = 2003.7
 function Reset-Fk {
@@ -328,7 +331,7 @@ foreach ($lg in 'fr', 'en') {
     Reset-Fk; $script:Lang = $lg; $script:FkGo = $false
     $m = Set-FkWrite (New-FkWf); $r = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1; $q = @($script:FkAsk)[0]
     $wl = 'Table par motif ALPHA → BETA non apprise : non confirmé.'; $wh = 'Apprendre la table par motif ?'; $wg = 'Apprendre'; $wa = 'Ne pas apprendre'
-    $wt = "Confirmez seulement si la disquette mesurée est bien celle de cette écriture : une autre disquette du même contenu donnerait une table fausse."
+    $wt = "Confirmez seulement si la disquette mesurée est bien celle de cette écriture et n'a pas été réécrite depuis : une autre disquette du même contenu, ou une réécriture, donnerait une table fausse."
     if ($lg -ceq 'en') { $wl = 'Pattern table ALPHA → BETA not learned: not confirmed.'; $wh = 'Learn the pattern table?'; $wg = 'Learn'; $wa = 'Do not learn'; $wt = [string]$script:I18n[$wt] }
     if ($r -cne 'refused' -or (Get-FkLog) -cne $wl -or $script:PatternTables.Count -ne 0 -or $script:Saves -ne 0 -or @($script:FkAsk).Count -ne 1) { $cz += "$lg refus : $r, « $(Get-FkLog) », $($script:PatternTables.Count) table(s), $(@($script:FkAsk).Count) question(s)" }
     if ($q.Heading -cne $wh -or $q.Go -cne $wg -or $q.Alt -cne $wa -or -not $wt -or -not $q.Text.EndsWith($wt) -or -not $q.Text.Contains('ALPHA → BETA') -or -not $q.Text.Contains('essai.ipf') -or -not $q.Text.Contains([string]$m.Date)) { $cz += "$lg texte : $($q.Heading) / $($q.Text) / $($q.Go) / $($q.Alt)" }
@@ -341,6 +344,57 @@ Reset-Fk; [void](Set-FkWrite (New-FkWf)); $script:FkDisk = 'other'; $r3 = Invoke
 Reset-Fk; [void](Set-FkWrite (New-FkWf 'defaut' 'defaut')); $r4 = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1; $n4 = @($script:FkAsk).Count
 Reset-Fk; Set-Setting 'patternTable' $false; [void](Set-FkWrite (New-FkWf)); $r5 = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1; $n5 = @($script:FkAsk).Count
 Chk 'C3' ($r3 -cne 'stored' -and $r4 -ceq 'refused' -and $r5 -ceq 'off' -and ($n3 + $n4 + $n5) -eq 0) "aucune question sans table a apprendre : autre disquette ($r3), facteurs non mesures ($r4), reglage decoche ($r5)"
+
+# =====================================================================================================================
+'--- W : ecriture plus recente'
+$bw2 = @()
+foreach ($c in @(@('plus recente sans empreinte', 'ALPHA>BETA', 1, $false, 'refused'), @('plus recente, autre contenu', 'ALPHA>BETA', 1, $true, 'stored'), @('autre lecteur qui ecrit, plus recente sans empreinte', 'GAMMA>BETA', 1, $false, 'refused'),
+                 @('autre lecteur qui ecrit, plus ancienne sans empreinte', 'GAMMA>BETA', -60, $false, 'stored'), @('autre lecteur cible, plus recente sans empreinte', 'ALPHA>ZETA', 1, $false, 'stored'), @('aucune autre', '', 0, $true, 'stored'),
+                 @('autre image, plus recente sans empreinte', 'ALPHA>BETA', 1, $false, 'stored', 'autre.ipf'), @('autre lecteur qui ecrit, autre image sans empreinte', 'GAMMA>BETA', 1, $false, 'stored', 'autre.ipf'),
+                 @('meme image, autre casse, sans empreinte', 'ALPHA>BETA', 1, $false, 'refused', 'ESSAI.IPF'), @('image inconnue, sans empreinte', 'ALPHA>BETA', 1, $false, 'refused', ''))) {
+    Reset-Fk; $m = Set-FkWrite (New-FkWf); $n = $null
+    if ($c[1]) {
+        $n = New-Object hashtable $m; $dn = (Get-Date).AddMinutes($c[2]); $n.At = $dn.ToString('yyyy-MM-dd HH:mm:ss'); $n.Date = $dn.ToString('dd/MM/yyyy HH:mm')
+        if ($c[3]) { $n.Fp = [string[]]@('x1', 'x2', 'x3', 'x4'); $n.FkOther = $true } else { $n.Fp = $null }
+        if ($c.Count -gt 5) { $n.Image = $c[5] }
+        if ($c[1] -ceq 'ALPHA>BETA') { $n.Older = @($m) }      # meme couple : la memoire mesuree est gardee avec la plus recente
+        $script:LastTargetWrites[$c[1]] = $n
+    }
+    $r = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1; $l = Get-FkLog
+    if ($r -cne $c[4] -or ($r -ceq 'stored') -ne ($script:PatternTables.Count -eq 1)) { $bw2 += "$($c[0]) : $r « $l »" }
+    if ($c[4] -ceq 'refused') {
+        if ($l -cne ($pre + "une écriture plus récente pour ce lecteur ($($n.Date)) n'a pas gardé de quoi reconnaître sa disquette : celle-ci a peut-être été réécrite depuis.") -or @($script:FkAsk).Count -ne 0 -or $script:Saves -ne 0) { $bw2 += "$($c[0]) : « $l », $(@($script:FkAsk).Count) question(s)" }
+        $script:Log.Clear(); $script:Lang = 'en'; [void](Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1); $l = Get-FkLog; $script:Lang = 'fr'
+        if ($l -cne "Pattern table ALPHA → BETA not learned: a more recent write for this drive ($($n.Date)) kept nothing to recognise its disk by: this one may have been rewritten since.") { $bw2 += "$($c[0]), anglais : « $l »" }
+    }
+}
+Chk 'W1' ($bw2.Count -eq 0) "ecriture plus recente pour le meme lecteur cible dont la memoire n a pas d empreinte : refus, raison au journal, aucune question ; empreinte d un autre contenu, plus ancienne, autre lecteur cible, autre image, aucune : apprise ; ecarts : $(if ($bw2.Count) { $bw2 -join ' | ' } else { 'aucun' })"
+
+'--- T : tetes corrigees en entier au controle'
+$MF = "Table par motif, tête {0} non apprise : corrigée au contrôle après écriture sur toute son étendue ou presque, d'une valeur que la mesure ne sait pas retirer."
+$bt = @()
+foreach ($c in @(@('une tete', @(0), 79, 'stored', 4), @('les deux', @(0, 1), 79, 'refused', 0), @('aucune', @(), 79, 'stored', 8), @('23 pistes restantes', @(0), 56, 'stored', 4), @('24 pistes restantes', @(0), 55, 'stored', 6))) {   # 56 a 79 : 9 pistes dans une zone, 15 dans l autre
+    Reset-Fk; $m = Set-FkWrite (New-FkWf); foreach ($h in $c[1]) { $m.H["$h"].Zones = [int[]]@(0..$c[2]) }
+    $st = Get-PatternMemState $m; $r = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1; $nz = 0; if ($script:PatternTables[$TK]) { $nz = $script:PatternTables[$TK].D.Count }
+    $ex = @(); if ($c[2] -ge 56) { $ex = @($c[1] | ForEach-Object { $MF -f $_ }) }; $l = @($script:Log.ToArray()); $lf = @($l | Where-Object { $_.Contains(', tête ') })
+    if ($r -cne $c[3] -or $nz -ne $c[4] -or ($lf -join '|') -cne ($ex -join '|') -or $st.Learn -ne ($c[3] -ceq 'stored') -or @($st.Full).Count -ne $ex.Count -or $st.Miss.Count -ne 0) { $bt += "$($c[0]) : $r, $nz zone(s), Learn $($st.Learn), Full $(@($st.Full) -join ',') « $($l -join ' / ') »" }
+    if ($c[3] -ceq 'refused' -and ($l.Count -ne 2 -or @($script:FkAsk).Count -ne 0 -or $script:Saves -ne 0)) { $bt += "$($c[0]) : $($l.Count) ligne(s), $(@($script:FkAsk).Count) question(s)" }
+}
+# Une tete corrigee en entier, l autre sans facteur mesure sur la disquette : chacune sa raison
+Reset-Fk; $m = Set-FkWrite (New-FkWf 'mesure' 'defaut'); $m.H['0'].Zones = [int[]]@(0..79); $r = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1
+if ($r -cne 'refused' -or (Get-FkLog) -cne (($M18 -f 1) + "`n" + ($MF -f 0))) { $bt += "corrigee et sans facteur : $r « $(Get-FkLog) »" }
+$script:Lang = 'en'; $le = @(Get-PatternMemLines @{ Miss = @(); Full = @('1') }); $script:Lang = 'fr'
+if ($le.Count -ne 1 -or $le[0] -cne 'Pattern table, head 1 not learned: corrected at the post-write check over all or nearly all of its extent, by a value that the measurement cannot take out.') { $bt += "anglais : « $le »" }
+Chk 'T1' ($bt.Count -eq 0) "correction de tete entiere de valeur inconnue : cette tete n est pas apprise et sa raison est dite, l autre l est ; les deux : refus, deux lignes, aucune question ; 23 pistes restantes : non apprise, 24 : ses deux zones fournies le sont ; ecarts : $(if ($bt.Count) { $bt -join ' | ' } else { 'aucun' })"
+
+'--- E : pistes non ecrites'
+$be = @()
+Reset-Fk; $m = Set-FkWrite (New-FkWf); $m.Pat.No = [string[]]@('70.0', '71.0'); $r = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1; $e = $script:PatternTables[$TK]
+if ($r -cne 'stored' -or $e.P['0.3'] -ne 13 -or $e.P['1.3'] -ne 15) { $be += "saines : $r, $($e.P['0.3'])/$($e.P['1.3']) pistes" }
+Reset-Fk; $m = Set-FkWrite (New-FkWf); $m.Pat.No = [string[]]@(20..31 | ForEach-Object { "$_.1" }); $am = New-FkAmk; foreach ($c in 20..31) { $am["$c.1"].Level = 3 }; $r = Invoke-PatternLearn (New-FkRes) $am $P1; $e = $script:PatternTables[$TK]
+if ($r -cne 'stored' -or $e.P['1.1'] -ne 12) { $be += "12 non saines : $r « $(Get-FkLog) »" }
+$m.Pat.Remove('No'); $script:PatternTables = @{}; $r = Invoke-PatternLearn (New-FkRes) $am $P1; if ($r -cne 'refused') { $be += "temoin, les memes ecrites : $r" }
+Chk 'E1' ($be.Count -eq 0) "pistes que gw n a pas ecrites : saines, ecartees de la table ; 12 non saines, non comptees (ecrites, elles feraient refuser la mesure) ; ecarts : $(if ($be.Count) { $be -join ' | ' } else { 'aucun' })"
 
 # =====================================================================================================================
 '--- P : appel'
