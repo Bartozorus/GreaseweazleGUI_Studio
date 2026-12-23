@@ -497,6 +497,10 @@ $script:PatternMinCls = 500
 $script:PatternStepNs = 30
 $script:PatternMin34 = 300
 $script:PatternMaxBad = 8
+# Table lue dans la configuration : valeur maximale (ns, en absolu) ; bornes admises de la reponse R
+$script:PatternTabMaxNs = 200
+$script:PatternRMin = 0.4
+$script:PatternRMax = 1.6
 # Ecart maximal (ns) d un intervalle du flux converti par gw a un nombre entier de cellules ; attente de cette conversion
 $script:PatternDevNs = 26
 $script:PatternRefWaitMs = 60000
@@ -806,6 +810,9 @@ $script:SettingDefs = [ordered]@{
     # 12.15 rc2 (B4) : restauration en copie de flux : flux regularise par l application (ScpStats.Regularize) dans le fichier
     # derive ; decoche par defaut (un seul essai materiel, le 22/12/2026 : un original, un lecteur). Cle neuve restore.regular
     restoreRegular     = @{ Sec = 'restore'; Key = 'regular';            Type = 'bool';   Def = $false }
+    # 12.15 rc3 : table par motif des ecritures soignees d une image IPF pour un lecteur cible (143) ; decoche par defaut
+    # (essaye sur un seul couple de lecteurs). Cle neuve write.patternTable, ignoree par une version precedente
+    patternTable       = @{ Sec = 'write';   Key = 'patternTable';       Type = 'bool';   Def = $false }
     jitterOk           = @{ Sec = 'quality'; Key = 'jitterOk';           Type = 'int';    Def = $script:JitterStdOk;    Min = 30; Max = 300; Var = 'JitterOk' }
     jitterWatch        = @{ Sec = 'quality'; Key = 'jitterWatch';        Type = 'int';    Def = $script:JitterStdWatch; Min = 40; Max = 600; Var = 'JitterWatch' }
     cleanPasses        = @{ Sec = 'tools';   Key = 'passes';             Type = 'int';    Def = 3;        Min = 1; Max = 20 }

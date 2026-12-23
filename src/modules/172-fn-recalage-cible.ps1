@@ -241,6 +241,9 @@ function Get-TargetWriteKLearnWhy($mem, [string]$lk) {
     # 12.12 (rc5) : ecriture faite sous une regle anterieure de la courbe ecrite (memoire d une version precedente,
     # Import-LastTargetWrites -Legacy) : son ecart relu ne vaut pas pour la regle actuelle
     if ($mem -and $mem.OldRule -eq $true) { return ((T "tête {0} : écriture faite avec la règle d'une version précédente, réécrivez la disquette avec cette version") -f $lk) }
+    # 12.15 rc3 : ecriture faite avec la table par motif (Pat, 143) : elle change l asymetrie relue ; avant l origine du
+    # facteur, qui n y est pour rien
+    if ($mem -and $mem.Pat -and [double]$mem.Pat.Q -gt 0) { return ((T 'tête {0} : écriture faite avec la table par motif, son asymétrie ne dit rien de la courbe croisée') -f $lk) }
     $hm = $null
     if ($mem -and $mem.H) { $hm = $mem.H[$lk] }
     $ks = if ($hm) { [string]$hm.KSrc } else { '' }
@@ -417,7 +420,7 @@ function Get-TargetRecalPlan($tw, $wf, $xc, [bool]$slow) {
     return $r
 }
 
-function New-TargetWriteMemory($tw, $wf, $xp, $rc, [bool]$slow, [string]$userTs, [string]$img, $heads, [bool]$check, [int]$planTracks, $mix = $null) {
+function New-TargetWriteMemory($tw, $wf, $xp, $rc, [bool]$slow, [string]$userTs, [string]$img, $heads, [bool]$check, [int]$planTracks, $mix = $null, $pat = $null) {
     # Memoire d une ecriture pour un lecteur cible, posee au lancement (Start-ImageWrite, 140 : $script:TargetWritePending)
     # et gardee a la fin de l ecriture (Complete-TargetWriteMemory) : identifiant, lecteurs, famille, image, ecriture lente
     # ou rapide, tetes logiques ecrites, controle prevu ; par tete logique ecrite (H, cle '0' ou '1') : tete physique qui
@@ -427,6 +430,9 @@ function New-TargetWriteMemory($tw, $wf, $xp, $rc, [bool]$slow, [string]$userTs,
     # (KMeasured : le recalage s applique) et s il apprend (KLearn, version finale : mesure sur la disquette elle-meme,
     # Test-TargetRecalKLearn), cylindres des zones. $planTracks : pistes de l operation (Get-WriteErasePlan), repli du
     # nombre de pistes ecrites
+    # 12.15 rc3 : reglage patternTable coche, ecriture lente, tete physique = tete logique : champ Pat (New-PatternWriteMem,
+    # 143). $pat : @{ Q ; Tab ; W ; Dir } d une ecriture faite avec la table (Q > 0) : KLearn faux, la vraie valeur est dans
+    # Pat.KL ; sans $pat : forme sans table (premier apprentissage). Reglage decoche : aucun champ de plus
     $map = Get-WriteHeadSpecs $userTs 0 1
     $hs = @{}
     foreach ($lh in @($heads | ForEach-Object { [int]$_ } | Sort-Object -Unique)) {
@@ -440,11 +446,19 @@ function New-TargetWriteMemory($tw, $wf, $xp, $rc, [bool]$slow, [string]$userTs,
         $hs["$lh"] = @{ Phys = $p; W = [string]$t.Spec; O = [int]$t.Recal; ORecal = $ro; XDate = $rx; XKey = $rk
                          K = [math]::Round($kv, 3); KSrc = $ks; KMeasured = [bool](Test-TargetRecalKMeasured $wf $p $slow); KLearn = [bool](Test-TargetRecalKLearn $wf $p $slow); Zones = [int[]]@(); ZoneDz = @{} }
     }
+    $pm = $null
+    if ($slow -and (Test-PatternOn) -and @('std', 'long') -contains [string]$tw.Fam -and @($hs.Keys | Where-Object { [int]$hs[$_].Phys -ne [int]$_ }).Count -eq 0) {
+        $kl = @{}; foreach ($lk in @($hs.Keys)) { $kl[[int]$lk] = [bool]$hs[$lk].KLearn }
+        if ($pat -and [double]$pat.Q -gt 0) {
+            $pm = New-PatternWriteMem $kl ([double]$pat.Q) $pat.Tab $pat.W $pat.Dir
+            foreach ($lk in @($hs.Keys)) { $hs[$lk].KLearn = $false }
+        } else { $pm = New-PatternWriteMem $kl }
+    }
     # Aucune tete n apprend : consigne de la ligne de fin d ecriture decidee maintenant, d apres l onglet au lancement
     # (Get-TargetWriteLearnHow) ; How, comme ImgPath, n est pas garde dans la memoire finale
     $how = ''
     # Consigne seulement : une erreur ici ne prive pas l ecriture de sa memoire (raison du refus a la relecture)
-    if (@($hs.Values | Where-Object { $_.KLearn }).Count -eq 0) { try { $how = Get-TargetWriteLearnHow $wf $slow $img } catch { $how = '' } }
+    if (-not ($pm -and [double]$pm.Q -gt 0) -and @($hs.Values | Where-Object { $_.KLearn }).Count -eq 0) { try { $how = Get-TargetWriteLearnHow $wf $slow $img } catch { $how = '' } }
     # 12.13 (version finale) : pistes protegees contre la copie de l image IPF (densite non standard, Get-IpfProtectedKeys,
     # 274), triees, gardees avec la memoire : la mesure de qualite par le lecteur cible ne les juge pas (Get-TargetWriteProt)
     # et la relecture ne les compte pas (Get-TargetRecalReadback) ; aucune hors IPF
@@ -458,10 +472,12 @@ function New-TargetWriteMemory($tw, $wf, $xp, $rc, [bool]$slow, [string]$userTs,
     $now = Get-Date
     # 12.15 rc2 : marque de la disquette de l ecriture (C5.7 : $wf.Brand, Get-WriteFactorPlan, 140) ; empreinte de la
     # relecture de controle (C5.4, D8-l : Update-TargetWriteFp ; aucune sans controle)
-    return @{ Id = 'W' + $now.ToString('yyyyMMddHHmmss', [System.Globalization.CultureInfo]::InvariantCulture); Src = [string]$tw.Src; Tgt = [string]$tw.Tgt
+    $r = @{ Id = 'W' + $now.ToString('yyyyMMddHHmmss', [System.Globalization.CultureInfo]::InvariantCulture); Src = [string]$tw.Src; Tgt = [string]$tw.Tgt
               Fam = [string]$tw.Fam; Image = [System.IO.Path]::GetFileName($img); Prot = $prot; Mix = $mx; Slow = $slow; Heads = [int[]]@($hs.Keys | ForEach-Object { [int]$_ } | Sort-Object)
               Check = $check; Written = @{}; PlanTracks = $planTracks; ImgPath = $img; How = $how; Tracks = 0; H = $hs; Verdict = ''; Calc = [string]$script:CalibCalc; Rule = [string]$script:TargetRule; Date = ''; At = ''
               Brand = $(if ($wf) { [string]$wf.Brand } else { '' }); Fp = $null; FpTn = -1; FpCell = 0.0 }
+    if ($pm) { $r.Pat = $pm }
+    return $r
 }
 
 function Set-TargetWritePending($p) {
@@ -650,17 +666,27 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
     # l image est impossible) ; la memoire est gardee quand meme : une relecture par le lecteur cible dit alors pourquoi
     # elle n est pas proposee, et non qu aucune ecriture n est en memoire. Tete exclue nommee par la tete physique qui l a
     # ecrite, comme les lignes du facteur de cette ecriture (Get-TargetTransferPlan, 140)
+    # 12.15 rc3 : ecriture avec la table par motif (Pat.Q > 0) : ligne propre, qui ne promet une mise a jour de la table que
+    # si une mesure peut la faire (Get-PatternMemState, 143) ; sans table, reglage coche : la ligne habituelle, suivie de la
+    # promesse du premier apprentissage ; une ligne par tete qui n apprendra pas la table
+    $pst = $null; if ($p.Pat) { $pst = Get-PatternMemState $p }
     $nlw = Get-TargetWriteNoLearn $p
-    if ($nlw.All) {
+    if ($pst -and [double]$p.Pat.Q -gt 0) {
+        $pl = if ($pst.Learn) { (T "Écriture pour le lecteur cible {0} faite avec la table par motif et gardée en mémoire ({1}, {2} piste(s)) : une mesure de cette disquette par le lecteur {0} dans l'onglet « Qualité & alignement » mettra la table à jour, pas la courbe croisée {3} → {0}.") }
+              else { (T "Écriture pour le lecteur cible {0} faite avec la table par motif et gardée en mémoire ({1}, {2} piste(s)) : une mesure de cette disquette par le lecteur {0} ne mettra à jour ni la table, ni la courbe croisée {3} → {0}.") }
+        Append-Log ($pl -f $tgt, "$($p.Date)", "$n", $src)
+    } elseif ($nlw.All) {
         $line = (T "Écriture pour le lecteur cible {0} terminée ({1}, {2} piste(s)) : elle ne pourra pas recaler la courbe croisée {3} → {0}, car son facteur n'a pas été mesuré sur la disquette elle-même.") -f $tgt, "$($p.Date)", "$n", $src
         $ht = Get-TargetWriteLearnHowText $how
         if ($ht) { $line += ' ' + $ht }
         Append-Log $line
     } else {
+        $m17 = ''; if ($pst -and $pst.Learn) { $m17 = ' ' + (T 'Cette mesure apprendra aussi la table par motif.') }
         $line = (T "Écriture pour le lecteur cible {0} gardée en mémoire ({1}, {2} piste(s)) : une mesure de cette disquette par le lecteur {0} dans l'onglet « Qualité & alignement » pourra recaler la courbe croisée {3} → {0}.") -f $tgt, "$($p.Date)", "$n", $src
         if (@($nlw.Heads).Count -gt 0) { $line += ' ' + ((T "La tête {0} ne servira pas à ce recalage : son facteur n'a pas été mesuré sur la disquette elle-même.") -f ((@($nlw.Heads) | ForEach-Object { "$($_.Phys)" }) -join ', ')) }
-        Append-Log $line
+        Append-Log ($line + $m17)
     }
+    if ($pst) { foreach ($lk in @($pst.Miss)) { Append-Log ((T 'Table par motif, tête {0} non apprise : facteur de la disquette non mesuré sur elle.') -f $lk) } }
     if (-not $script:Restore) { [void](Save-Config) }
 }
 
@@ -1512,6 +1538,7 @@ function ConvertTo-TargetWriteMemCfg($m) {
     if ([string]$m.Brand) { $d['brand'] = [string]$m.Brand }
     $fp = @($m.Fp | Where-Object { $_ } | ForEach-Object { [string]$_ })
     if ($fp.Count -gt 0 -and [int]$m.FpTn -ge 0) { $d['fp'] = $fp; $d['fpTn'] = [int]$m.FpTn; $d['fpCell'] = [math]::Round([double]$m.FpCell, 1) }
+    if ($m.Pat) { $d['pat'] = ConvertTo-PatternMemCfg $m.Pat }   # 12.15 rc3 : table par motif (143)
     return $d
 }
 
@@ -1568,10 +1595,15 @@ function ConvertFrom-TargetWriteMemCfg($v, [bool]$legacy = $false) {
     $ftn = -1; if ($null -ne $v.fpTn) { $ftn = [int]$v.fpTn }
     $fc = Get-ConfigDouble $v.fpCell 0.0
     $okFp = ($fp.Count -ge 6 -and $ftn -ge 0 -and $fc -gt 0)
-    return @{ Id = [string]$v.id; Date = [string]$v.date; At = [string]$v.at; Image = [string]$v.image; Fam = [string]$v.fam; Slow = ($v.slow -eq $true)
+    # 12.15 rc3 : pat (143) ; absent : pas de champ Pat ; illisible : Pat absent, l ecriture n apprend pas la table, et si elle
+    # a ete faite avec, kLearn faux empeche deja le recalage
+    $pt = $null; if ($null -ne $v.pat) { $pt = ConvertFrom-PatternMemCfg $v.pat }
+    $r = @{ Id = [string]$v.id; Date = [string]$v.date; At = [string]$v.at; Image = [string]$v.image; Fam = [string]$v.fam; Slow = ($v.slow -eq $true)
               Prot = [string[]]@(@($v.prot) | Where-Object { $null -ne $_ -and [string]$_ -match '^\d+\.[01]$' } | ForEach-Object { [string]$_ })
               Mix = [string[]]@(@($v.mix) | Where-Object { $null -ne $_ -and [string]$_ -match '^\d+\.[01]$' } | ForEach-Object { [string]$_ })
               Tracks = [int]$v.tracks; Heads = [int[]]@(@($v.heads) | Where-Object { $null -ne $_ } | ForEach-Object { [int]$_ }); Verdict = [string]$v.verdict; Calc = [string]$v.calc; H = $hs
               Rule = [string]$v.rule; OldRule = [bool]($legacy -or [string]$v.rule -cne [string]$script:TargetRule)
               Brand = [string]$v.brand; Fp = $(if ($okFp) { $fp } else { $null }); FpTn = $(if ($okFp) { $ftn } else { -1 }); FpCell = $(if ($okFp) { $fc } else { 0.0 }) }
+    if ($pt) { $r.Pat = $pt }
+    return $r
 }

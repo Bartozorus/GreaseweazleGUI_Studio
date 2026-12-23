@@ -730,6 +730,8 @@ function Save-Config {
     if ($lwCfg.Count -gt 0) { $cfg.write['lastTargetWrite2'] = $lwCfg }
     $rsCfg = Export-TargetRecalSince   # 12.15 rc2 (C5.2) : dates d oubli des relectures, bloc ignore par une version anterieure
     if ($rsCfg.Count -gt 0) { $cfg.write['targetRecalSince'] = $rsCfg }
+    $ptCfg = Export-PatternTables      # 12.15 rc3 : tables par motif (143), que le reglage soit coche ou non ; une version anterieure ignore ce bloc
+    if ($ptCfg.Count -gt 0) { $cfg.write['patternTables'] = $ptCfg }
     Export-Settings $cfg
     if ($script:OpOverride) { Set-OpOverrideConfig $cfg }
     # 12.15 rc2 (D8-g) : enregistrement seulement quand le contenu change (environ 90 ecritures par seance sur le partage
@@ -921,6 +923,8 @@ function Load-Config {
     # apprentissage (OldRule). Le bloc anterieur des recalages est garde tel quel pour l enregistrement (Save-Config)
     $script:TargetRecalLegacy = Get-Cfg $w 'targetRecal' $null
     $rsi = Import-TargetRecalSince (Get-Cfg $w 'targetRecalSince' $null)   # 12.15 rc2 (C5.2) : avant les recalages (Get-TargetRecalNs)
+    $pti = Import-PatternTables (Get-Cfg $w 'patternTables' $null)         # 12.15 rc3 (143) : entree refusee ignoree, une ligne
+    if ([int]$pti.Bad -gt 0) { Append-Log ((T "Configuration : {0} table(s) par motif illisible(s) ou d'une autre version, ignorée(s).") -f "$($pti.Bad)") }
     $tr2 = Get-Cfg $w 'targetRecal2' $null
     if ($null -ne $tr2) { $tri = Import-TargetRecal $tr2 }
     else {

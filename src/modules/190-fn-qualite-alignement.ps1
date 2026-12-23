@@ -2494,6 +2494,8 @@ function Invoke-AlignAnalysis {
     } finally { $lvAl.EndUpdate() }
     Set-AlNumColumnWidths                                 # 12.11 (version finale) : colonnes des nombres a leur plus longue case (195)
     Set-QualityResult $res                                # 12.8 (lot 3a) : carte et tableau en couleurs (12.9 : sans graphique)
+    # 12.15 rc3 : meme relecture, reglage « table par motif » coche : table du lecteur cible apprise (143)
+    [void](Invoke-PatternLearn $res $amk ([string]$script:AlignTmp))
     # 12.11 rc8 (R17) : relecture par le lecteur cible d une ecriture gardee en memoire pour lui : recalage de la courbe
     # croisee propose (confirmation) ou refus dit au journal (Invoke-TargetRecalOffer, 172) ; rien pour une autre mesure
     [void](Invoke-TargetRecalOffer $res $amk ([string]$script:AlignTmp))   # 12.15 rc2 (C5.4, D8-l) : disquette reconnue

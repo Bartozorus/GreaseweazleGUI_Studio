@@ -106,6 +106,7 @@ $want = [ordered]@{
     '172' = @('Export-TargetRecal', 'Export-LastTargetWrites', 'Import-TargetRecal', 'Import-LastTargetWrites', 'Get-TargetRecalNs', 'Get-TargetRecalSummaryText', 'Get-TargetRecalEntry', 'Get-TargetRecalKey',
               'Get-TargetRecalReads', 'ConvertTo-RecalDate', 'Remove-TargetRecal', 'Get-TargetRuleShift', 'Get-TargetRecalItemK',
               'Export-TargetRecalSince', 'Import-TargetRecalSince', 'Get-TargetRecalSince', 'Select-TargetRecalItems', 'ConvertTo-TargetWriteMemCfg', 'ConvertFrom-TargetWriteMemCfg')   # 12.15 rc2 (C5.2, C5.4)
+    '143' = @('Export-PatternTables', 'Import-PatternTables', 'ConvertTo-PatternCfg', 'ConvertFrom-PatternCfg', 'ConvertTo-PatternMemCfg', 'ConvertFrom-PatternMemCfg')   # 12.15 rc3 (Save-Config, Load-Config)
     '145' = @('Update-WSourceLabel')
     '210' = @('Draw-PictoFloppy', 'Draw-PictoDrive')
     '220' = @('Get-CurveDate', 'Get-DriveFamilyCurves', 'Set-PrecompFieldsOwner')   # 12.15 rc2 (C3) : proprietaire des champs (Set-Defaults, Load-Config)
@@ -1110,13 +1111,20 @@ $p3a = ($dS.Any -and $dS.Keep -and $dS.Alt -ceq 'Retirer seulement le nom' -and 
 Set-DriveCurve '1' 'std' (New-Cv '1' 'std' $null '07/11/2026 10:00' '0=29:40=69')
 $dM2 = Get-DriveDeletePlan (Get-LbRow 'Mitsumi D359')
 $p3b = (-not $dM2.Keep -and -not $dM2.Alt -and -not $dM2.Text.Contains('Retirer seulement le nom'))
+# 12.15 rc3 : tables par motif du lecteur, ecrivain ou cible, citees et comptees ; celles des autres non ; sans table : rien
+$script:PatternTables = @{ 'Mitsumi D359>0|std' = @{}; 'Mitsumi D359>0|long' = @{}; 'A>Mitsumi D359|std' = @{}; 'A>1|std' = @{}; 'A>0|std' = @{} }
+$dM3 = Get-DriveDeletePlan (Get-LbRow 'Mitsumi D359'); $ptS = 'Ses tables par motif apprises pour un lecteur cible ({0}) sont retirées aussi.'
+$script:AskAnswer = 'close'; $script:Asks.Clear(); $rC = Remove-ConnDataEntry (Get-LbRow '1'); $askC = [string]$script:Asks[0].Text
+$script:PatternTables = @{ 'A>0|std' = @{} }; $script:Asks.Clear(); [void](Remove-ConnDataEntry (Get-LbRow '1')); $askC0 = [string]$script:Asks[0].Text
+$p3d = ($dM3.Text -ceq ($dM2.Text + "`n`n" + ($ptS -f 3)) -and -not $rC.Ok -and $askC.EndsWith("`n`n" + ($ptS -f 1)) -and $askC0.Length -gt 100 -and -not $askC0.Contains('motif'))
+$script:PatternTables = $null
 [void](Remove-NamedDrive 'Mitsumi D359'); Update-DriveList; $script:DriveCurves.Remove('1|std') | Out-Null
 $script:AskAnswer = 'alt'; $script:Asks.Clear(); $script:Log.Clear()
 Select-LbDrive 'Sony MPF920'
 $rK = Remove-DriveEntry (Get-LbRow 'Sony MPF920')
 $p3c = ($rK.Ok -and $script:Asks[0].Level -ceq 'danger' -and $script:Asks[0].AltText -ceq 'Retirer seulement le nom' -and $script:Asks[0].GoText -ceq 'Supprimer avec ses calibrations' -and $rK.Text -ceq 'Nom « Sony MPF920 » retiré : ses calibrations sont rangées sous la connexion A, sans nom de lecteur.' -and (Get-DriveCurve 'A' 'std') -and [string]$cmbDrive.Text -ceq 'A' -and -not (Test-DriveRegistered 'Sony MPF920'))
 $script:AskAnswer = 'go'
-Chk 'P3' ($p3a -and $p3b -and $p3c) "suppression : « Retirer seulement le nom » propose seulement quand le lecteur non enregistre de la connexion n a aucune donnee ; la case (T44) ne nomme aucune des deux issues, chaque bouton nomme la sienne (T45, T46) ; niveau danger ; retrait du nom : calibrations sous A, bandeau sur A ($p3a/$p3b/$p3c)"
+Chk 'P3' ($p3a -and $p3b -and $p3c -and $p3d) "suppression : « Retirer seulement le nom » propose seulement quand le lecteur non enregistre de la connexion n a aucune donnee ; la case (T44) ne nomme aucune des deux issues, chaque bouton nomme la sienne (T45, T46) ; niveau danger ; retrait du nom : calibrations sous A, bandeau sur A ; tables par motif du lecteur citees et comptees, lecteur nomme ou sans nom ($p3a/$p3b/$p3c/$p3d)"
 # P4 : textes qui annoncent la copie (T38, T42) affiches si et seulement si la copie est faite
 Reset-LbWorld 'p4'
 [void](Add-LbDrive 'Cible Seule' 'A'); [void](Add-LbDrive 'Vide' 'B'); [void](Add-LbDrive 'Courbes' '0')

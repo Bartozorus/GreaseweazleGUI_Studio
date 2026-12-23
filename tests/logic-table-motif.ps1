@@ -61,7 +61,8 @@ function Test-PmNear($got, $want, [double]$tol) {
 
 # --- C0 : constantes -----------------------------------------------------------------------------------------------------
 $c0 = [ordered]@{ PatternQ = 0.8; PatternMaxNs = 140; PatternMinNs = 3200; PatternSpeed = 4; PatternSweeps = 6; PatternMinTracks = 6; PatternMinTracksHead = 24; PatternMinCls = 500
-    PatternStepNs = 30; PatternMin34 = 300; PatternMaxBad = 8; PatternDevNs = 26; PatternRefWaitMs = 60000 }
+    PatternStepNs = 30; PatternMin34 = 300; PatternMaxBad = 8; PatternDevNs = 26; PatternRefWaitMs = 60000
+    PatternTabMaxNs = 200; PatternRMin = 0.4; PatternRMax = 1.6 }   # lot 2 : bornes de la table lue dans la configuration
 $cBad = @(foreach ($k in $c0.Keys) { $v = Get-Variable -Scope Script -Name $k -ValueOnly -ErrorAction SilentlyContinue; if ($null -eq $v -or [double]$v -ne [double]$c0[$k]) { "$k = $v" } })
 $zt = @($script:PatternZones | ForEach-Object { "$($_[0])-$($_[1])" }) -join ','
 if ($zt -cne '1-19,20-43,44-64,65-79') { $cBad += "zones $zt" }
@@ -73,7 +74,7 @@ foreach ($k in 'R', 'A', 'B') {
     $v = Get-Variable -Scope Script -Name "Pattern$k" -ValueOnly
     if ($v.Count -ne 2 -or $v[0].Length -ne 9 -or -not (Test-PmNear @($v[0] + $v[1]) $rab[$k] 0)) { $cBad += "Pattern$k" }
 }
-Chk 'C0' ($cBad.Count -eq 0 -and $nCst -eq 17) "$nCst constantes de la table par motif dans 040 ; écarts : $(if ($cBad.Count) { $cBad -join ', ' } else { 'aucun' })"
+Chk 'C0' ($cBad.Count -eq 0 -and $nCst -eq 20) "$nCst constantes de la table par motif dans 040 ; écarts : $(if ($cBad.Count) { $cBad -join ', ' } else { 'aucun' })"
 $r0 = [double[]]$script:PatternR[0]; $a0 = [double[]]$script:PatternA[0]; $b0 = [double[]]$script:PatternB[0]; $z9 = New-Object double[] 9
 $q8 = [double]$script:PatternQ; $mx = [double]$script:PatternMaxNs; $mn = [double]$script:PatternMinNs; $dv = [double]$script:PatternDevNs
 

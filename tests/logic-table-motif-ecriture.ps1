@@ -7,8 +7,8 @@ $Wt = Get-TestRoot $Wt
 # justifier ici, cas par cas.
 #  F  file complete des commandes de chaque cas de la grille (effacements, ecritures avec leurs --precomp, relectures du
 #     controle, reecritures de deux pistes faibles jusqu a la derniere passe, gw convert demande par le controle), comparee
-#     ligne a ligne, a la chaine pres. Aujourd hui : le reglage n existe pas. Les lots suivants rejoueront la grille avec le
-#     reglage decoche, puis coche sans table valable, et devront rendre les MEMES textes ($tmModes).
+#     ligne a ligne, a la chaine pres. Grille rejouee (lot 2) reglage absent, decoche (D-), coche sans table (C-) et coche
+#     avec une table qui ne vaut plus (O-) : les MEMES textes ($tmModes).
 #  J  lignes de journal, et M champs de la memoire de l ecriture pour le lecteur cible (forme de la configuration), de trois
 #     cas : a comparer reglage decoche seulement.
 #  T  la comparaison sait echouer : un ns change, une commande en trop, en moins, ou deux commandes echangees sont vus (T1) ;
@@ -1018,10 +1018,21 @@ function Set-TmCaseSettings([string]$name) {
         default { throw "reglages de cas inconnus : $name" }
     }
 }
+function New-TmStaleTable([string]$fam) {
+    # Table complete des deux tetes, apprise avec des courbes croisees d une autre date
+    $ns = ConvertTo-PatternNsText @(1..27 | ForEach-Object { 2.0 * ($_ - 14) }); $d = @{}; $n = @{}
+    foreach ($h in 0, 1) { foreach ($z in 0..3) { $d["$h.$z"] = $ns; $n["$h.$z"] = ConvertTo-PatternCountText @(1..27 | ForEach-Object { 1000 }) } }
+    return @{ V = 1; At = ''; Date = ''; Image = 'essai.ipf'; Calc = $script:CalibCalc; Rule = $script:TargetRule; XKey = @{ '0' = "$($fam)_h0"; '1' = "$($fam)_h1" }; XDate = @{ '0' = '01/01/2001 00:00'; '1' = '01/01/2001 00:00' }; OTab = @{ '0' = 0.0; '1' = 0.0 }
+              R = (ConvertTo-PatternCoefText $script:PatternR); A = (ConvertTo-PatternCoefText $script:PatternA); B = (ConvertTo-PatternCoefText $script:PatternB); D = $d; N = $n; P = @{}; Base = @{}; Reads = 1 }
+}
 function Set-TmModeSettings([string]$name) {
     # Reglages d un mode de la grille ($tmModes), apres ceux du cas ; nom inconnu : erreur. Lots suivants : une ligne par mode
     switch ($name) {
         '' { }
+        'decoche' { Set-Setting 'patternTable' $false }
+        'coche' { Set-Setting 'patternTable' $true; $script:PatternTables = @{} }
+        # table apprise, mais sur une courbe croisee refaite depuis : elle ne vaut plus
+        'perimee' { Set-Setting 'patternTable' $true; $script:PatternTables = @{ 'A>0|std' = (New-TmStaleTable 'std'); 'A>0|long' = (New-TmStaleTable 'long') } }
         default { throw "mode inconnu : $name" }
     }
 }
@@ -1119,7 +1130,10 @@ function Measure-TmCmd([string[]]$l) {
 # =====================================================================================================================
 # Modes de la grille. Aujourd hui : le code tel qu il est. Lots suivants : reglage decoche, puis coche sans table valable
 # (Reg : nom pour Set-TmModeSettings ; Full : journal et memoire compares aussi, reglage absent ou decoche)
-$tmModes = @( @{ Id = ''; T = 'reglage absent'; Reg = ''; Full = $true } )
+$tmModes = @( @{ Id = ''; T = 'reglage absent'; Reg = ''; Full = $true }
+              @{ Id = 'D-'; T = 'table par motif decochee'; Reg = 'decoche'; Full = $true }
+              @{ Id = 'C-'; T = 'table par motif cochee, aucune table'; Reg = 'coche'; Full = $false }
+              @{ Id = 'O-'; T = 'table par motif cochee, table perimee'; Reg = 'perimee'; Full = $false } )
 $rel = New-Object System.Collections.Generic.List[string]
 foreach ($md in $tmModes) {
     "--- $($md.T)"

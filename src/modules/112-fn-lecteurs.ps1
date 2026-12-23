@@ -196,7 +196,8 @@ function Edit-DriveData([string]$from, [string]$to, [switch]$Check) {
     # (4) $script:LevelShifts ; (5) $script:LevelBrands ; (6) $script:ContentMeasures ; (7) $script:TargetDrives, comme
     # source et comme cible ; (8) $script:DriveLast ; 12.11 rc8 (R17) : (9) cles de $script:TargetRecal
     # (« source>cible|famille_hN ») et (10) de $script:LastTargetWrites (« source>cible »), la source comme la cible (leurs
-    # entrees ne portent pas les lecteurs : la cle les dit). La vue ($script:PrecompCurves) n est jamais ecrite ici :
+    # entrees ne portent pas les lecteurs : la cle les dit) ; 12.15 rc3 : (12) cles de $script:PatternTables
+    # (« source>cible|famille »), de meme. La vue ($script:PrecompCurves) n est jamais ecrite ici :
     # l appelant la refait par Sync-PrecompCurves.
     # Jamais de fusion : refus sans effet si $to porte deja une donnee (Get-DriveData : Any) ou si une cle d arrivee
     # existe deja. $to egal a $from a la casse pres (correction de casse d un nom) : admis, ce refus ne s applique pas.
@@ -214,7 +215,7 @@ function Edit-DriveData([string]$from, [string]$to, [switch]$Check) {
     $refuse = if ($toConn) { ((T 'La connexion {0} a déjà des données sans nom de lecteur (courbes, lecteur cible, niveaux, mémoire par marque ou facteurs) : le nom ne peut pas être retiré seul.') -f $to) } else { ((T 'Le lecteur {0} a déjà des données (courbes, lecteur cible, niveaux, mémoire par marque ou facteurs) : celles de la connexion {1} ne peuvent pas lui être attribuées.') -f $to, $from) }
     # --- Premier temps : calcul, sans effet -------------------------------------------------------------------------
     $fix = @(); $n = 0; $clash = $false
-    $nCurves = @{}; $nOld = [ordered]@{}; $nOldLv = @{}; $nLv = @{}; $nBr = @(); $nCm = @(); $nTd = @{}; $nLast = @{}; $nRc = @{}; $nLw = @{}; $nRs = @{}
+    $nCurves = @{}; $nOld = [ordered]@{}; $nOldLv = @{}; $nLv = @{}; $nBr = @(); $nCm = @(); $nTd = @{}; $nLast = @{}; $nRc = @{}; $nLw = @{}; $nRs = @{}; $nPt = @{}
     # 12.13 : (11) bloc des recalages d une version anterieure (TargetRecalLegacy, 120 : objet lu du JSON, rendu tel quel
     # a l enregistrement) : memes cles « source>cible|famille_hN », certaines suivies de « + ». Sans cela, un lecteur
     # renomme y restait sous son ancien nom : revenue, la version anterieure ne retrouvait plus ses recalages
@@ -319,6 +320,15 @@ function Edit-DriveData([string]$from, [string]$to, [switch]$Check) {
                 $nRs.Add($nk, $e.Value)
             }
         }
+        # (12) 12.15 rc3 : tables par motif (143), cle « source>cible|famille »
+        if ($null -ne $script:PatternTables) {
+            foreach ($e in @($script:PatternTables.GetEnumerator())) {
+                $nk = [string](Get-DriveMovedKey ([string]$e.Key) $from $to).Key
+                if (-not $nk) { continue }
+                if ($nPt.Contains($nk)) { $clash = $true }
+                $nPt.Add($nk, $e.Value)
+            }
+        }
         if ($hasLg) {
             foreach ($pp in @($script:TargetRecalLegacy.PSObject.Properties)) {
                 $q = [string]$pp.Name; $plus = ''
@@ -347,6 +357,7 @@ function Edit-DriveData([string]$from, [string]$to, [switch]$Check) {
     if ($null -ne $script:TargetRecal) { $script:TargetRecal = $nRc }
     if ($null -ne $script:LastTargetWrites) { $script:LastTargetWrites = $nLw }
     if ($null -ne $script:TargetRecalSince) { $script:TargetRecalSince = $nRs }   # 12.15 rc2 (C5.2)
+    if ($null -ne $script:PatternTables) { $script:PatternTables = $nPt }         # 12.15 rc3
     if ($hasLg) {
         # meme objet, proprietes renommees : les cles ont ete calculees sans conflit au premier temps
         foreach ($pn in @($script:TargetRecalLegacy.PSObject.Properties | ForEach-Object { [string]$_.Name })) { $script:TargetRecalLegacy.PSObject.Properties.Remove($pn) }
@@ -1504,6 +1515,15 @@ function Invoke-DriveEditPlan($plan) {
     return $res
 }
 
+function Get-DrivePatternText([string]$drv) {
+    # 12.15 rc3 : phrase des confirmations de suppression sur les tables par motif (143) du lecteur $drv, qui ecrit ou cible
+    # (Edit-DriveData les retire) ; '' sans table
+    if ($null -eq $script:PatternTables) { return '' }
+    $n = @($script:PatternTables.Keys | Where-Object { @((([string]$_) -split '\|')[0] -split '>') -contains $drv }).Count
+    if ($n -eq 0) { return '' }
+    return ("`n`n" + ((T 'Ses tables par motif apprises pour un lecteur cible ({0}) sont retirées aussi.') -f "$n"))
+}
+
 function Get-DriveDeletePlan($row) {
     # 12.11 (lot LN-b) : decision du bouton « Supprimer... » (lecteur nomme seulement), et ses textes, sans rien changer :
     # @{ Error ; Name ; Conn ; Any ; Keep ; N ; Heading ; Text ; Check ; Go ; Alt ; Question ; TextDel ; TextKeep }. Avec
@@ -1524,6 +1544,7 @@ function Get-DriveDeletePlan($row) {
     if ($p.Any) {
         $p.Heading = (T 'Supprimer le lecteur « {0} » ?') -f $nm
         $p.Text = (T "Sont retirés : ses calibrations ({0}), ses niveaux, sa mémoire par marque, ses facteurs mesurés et son lecteur cible, ainsi que les courbes croisées dont il est le lecteur cible et le choix de ce lecteur comme cible d'un autre.`n`nL'application ne peut pas annuler cette suppression. Elle copie d'abord la configuration dans « {1}.lecteurs-….bak », dans le même dossier : pour revenir en arrière, fermez l'application, puis remettez cette copie à la place de « {1} ».") -f (Get-DriveDataText $dt), [System.IO.Path]::GetFileName([string]$script:ConfigFile)
+        $p.Text += (Get-DrivePatternText $nm)
         if ($p.Keep) { $p.Text += "`n`n" + ((T '« Retirer seulement le nom » : ses calibrations restent, rangées sous la connexion {0}, sans nom de lecteur.') -f $c); $p.Alt = (T 'Retirer seulement le nom') }
         $p.Check = (T 'Le lecteur « {0} » ne servira plus') -f $nm
         $p.Go = (T 'Supprimer avec ses calibrations')
@@ -1574,6 +1595,7 @@ function Remove-ConnDataEntry($row) {
     $n = @($dt['Keys']).Count + @($dt['Cross']).Count
     $lab = (T '{0} (sans nom)') -f $c
     $txt = (T "Sont retirés : ses calibrations ({0}), ses niveaux, sa mémoire par marque, ses facteurs mesurés et son lecteur cible, ainsi que les courbes croisées dont il est le lecteur cible et le choix de ce lecteur comme cible d'un autre.`n`nL'application ne peut pas annuler cette suppression. Elle copie d'abord la configuration dans « {1}.lecteurs-….bak », dans le même dossier : pour revenir en arrière, fermez l'application, puis remettez cette copie à la place de « {1} ».") -f (Get-DriveDataText $dt), [System.IO.Path]::GetFileName([string]$script:ConfigFile)
+    $txt += (Get-DrivePatternText $c)
     if (-not (Show-AppConfirm -Title (T 'Lecteurs') -Heading ((T 'Supprimer les calibrations de « {0} » ?') -f $lab) -Text $txt -Check ((T 'Les calibrations de « {0} » ne serviront plus') -f $lab) -GoText (T 'Supprimer ses calibrations') -GoGlyph 'Delete' -Level 'danger')) { return $res }
     $chk = Edit-DriveData $c '' -Check
     if (-not $chk.Ok) { $res.Error = $(if ($chk.Why) { [string]$chk.Why } else { (T "Configuration non sauvegardée : rien n'a été modifié (voir le journal).") }); return $res }

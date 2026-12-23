@@ -350,6 +350,10 @@ function Reset-CalibProfiles {
     if ($script:TargetRecal) { $nRc = @(@($script:TargetRecal.Keys) | Where-Object { $script:TargetRecal[$_] }).Count }
     if ($script:LastTargetWrites) { $nLw = @(@($script:LastTargetWrites.Keys) | Where-Object { $script:LastTargetWrites[$_] }).Count }
     if ($nRc + $nLw -gt 0) { $msg += "`n" + ((T "Les recalages des courbes croisées ({0}) et la mémoire des dernières écritures pour un lecteur cible ({1}) sont effacés aussi.") -f "$nRc", "$nLw") }
+    # 12.15 rc3 : tables par motif (143) effacees aussi, quel que soit le reglage ; elles ne se retrouvent que par une mesure
+    $nPt = 0
+    if ($script:PatternTables) { $nPt = @(@($script:PatternTables.Keys) | Where-Object { $script:PatternTables[$_] }).Count }
+    if ($nPt -gt 0) { $msg += "`n" + ((T "Les tables par motif apprises pour un lecteur cible ({0}) sont effacées aussi : seule une nouvelle mesure par ce lecteur en apprendra une autre.") -f "$nPt") }
     # 12.7 : boite par Show-AppMessage (code modifie), comme les autres messages de la 12.7
     $r = Show-AppMessage $msg (T 'Effacer les calibrations') 'YesNo' 'Warning'
     if ($r -ne 'Yes') { return }
@@ -362,6 +366,7 @@ function Reset-CalibProfiles {
     $script:ContentMeasures = @()                                     # 12.8.1 : facteurs mesures
     $script:TargetRecal = @{}; $script:LastTargetWrites = @{}         # 12.11 rc8 (R17) : recalages et memoire des ecritures pour un lecteur cible
     $script:TargetRecalSince = @{}                                     # 12.15 rc2 (C5.2) : dates d oubli des relectures
+    $script:PatternTables = @{}                                        # 12.15 rc3 : tables par motif
     $script:TargetRecalLegacy = $null                                 # 12.12 (rc5) : et le bloc des recalages d une version anterieure
     $script:PrecompStd = $script:PrecompStdDefault; $script:PrecompLong = $script:PrecompLongDefault
     if ($script:CurveForm -and -not $script:CurveForm.IsDisposed) { $script:CurveForm.Close() }
@@ -370,6 +375,7 @@ function Reset-CalibProfiles {
     Append-Log ((T "Calibrations effacées : {0} courbe(s) ({1}) ; profils standard et long track remis aux valeurs d'origine ({2} ; {3}).") -f "$($curves.Count)", "$list", "$($script:PrecompStdDefault)", "$($script:PrecompLongDefault)")
     if ($nCm -gt 0) { Append-Log ((T "Facteurs mesurés des lecteurs effacés avec les calibrations ({0}).") -f "$nCm") }
     if ($nRc + $nLw -gt 0) { Append-Log ((T "Recalages des courbes croisées ({0}) et mémoire des dernières écritures pour un lecteur cible ({1}) effacés avec les calibrations.") -f "$nRc", "$nLw") }
+    if ($nPt -gt 0) { Append-Log ((T "Tables par motif effacées avec les calibrations ({0}).") -f "$nPt") }
     [void](Save-Config)
 }
 

@@ -90,6 +90,7 @@ $want = [ordered]@{
     '172' = @('Export-TargetRecal', 'Export-LastTargetWrites', 'Import-TargetRecal', 'Import-LastTargetWrites', 'Get-TargetRecalNs',
               'Get-TargetRuleShift', 'Get-TargetRecalItemK', 'ConvertTo-RecalDate', 'Get-TargetRecalKey', 'Remove-TargetRecal',
               'Export-TargetRecalSince', 'Import-TargetRecalSince', 'Get-TargetRecalSince', 'Select-TargetRecalItems', 'ConvertTo-TargetWriteMemCfg', 'ConvertFrom-TargetWriteMemCfg')   # 12.15 rc2 (C5.2, C5.4)
+    '143' = @('*')   # 12.15 rc3 : tables par motif et champ Pat des memoires (Save-Config, Load-Config, Edit-DriveData)
     '190' = @('ConvertTo-AlignRefLabel')   # 12.15 (etape 9) : etiquette de la reference relue par Load-Config
     '220' = @('Get-CurveDate', 'Get-DriveFamilyCurves', 'Set-PrecompFieldsOwner')   # 12.15 rc2 (C3) : proprietaire des champs (Set-Defaults, Load-Config)
     '230' = @('Set-PrecompBound', 'Test-CurveHd', 'Get-CalibFamilyName', 'Get-Median', 'Get-SpecValue', 'Get-CurveCalc', 'Get-CurveCalcRef', 'Test-CurveCalcOk', 'Get-CurveCalcText', 'ConvertTo-CurveConfig', 'ConvertTo-LevelConfig', 'ConvertTo-LevelBrandConfig',
@@ -125,10 +126,10 @@ $wantState = [ordered]@{
               '$script:JitterOk', '$script:JitterWatch', '$script:AlignRefLabel', '$script:SettingDefs', '$script:Settings', '$script:SettingCtl', '$script:SettingOf', '$script:SettingSync', '$script:OpOverride',
               '$script:ContentKMid', '$script:ContentKLow', '$script:ContentKeepMeasures', '$script:HomeCalApp', '$script:HomeCalFmt',
               '$script:DriveReg', '$script:DriveLast', '$script:DriveChecked', '$script:DriveCur', '$script:DriveRescued', '$script:DriveRescueText', '$script:DriveRescuePairs', '$script:DriveBlockKeep',
-              '$script:DriveNameMax', '$script:DriveListWidth', '$script:DriveBackupKeep', '$script:DriveReserved')
+              '$script:DriveNameMax', '$script:DriveListWidth', '$script:DriveBackupKeep', '$script:DriveReserved', '$script:PatternTabMaxNs', '$script:PatternRMin', '$script:PatternRMax')
     '550' = @('$script:CleanPrefs')
     '560' = @('$script:CalRedo', '$script:CalHardNsDefault', '$script:CalHardMinNs', '$script:CalHardMaxNs', '$script:CalHardNs', '$script:CalWarmupDefault', '$script:CalWarmupMinutes', '$script:DriveCurves', '$script:PrecompCurves',
-              '$script:CurveKeys', '$script:LevelFormat', '$script:LevelShifts', '$script:LevelBrand', '$script:LevelBrands', '$script:ConfigRefBackupKeep', '$script:TargetDrives', '$script:CalHardNsUser', '$script:CalHardAuto')
+              '$script:CurveKeys', '$script:LevelFormat', '$script:LevelShifts', '$script:LevelBrand', '$script:LevelBrands', '$script:ConfigRefBackupKeep', '$script:TargetDrives', '$script:CalHardNsUser', '$script:CalHardAuto', '$script:PatternTables')
     '565' = @('$script:ContentKMax', '$script:ContentMeasures')
 }
 $stateParts = New-Object System.Collections.Generic.List[string]
@@ -252,7 +253,7 @@ function Clear-LnMemory {
     # Memoire d une session neuve : aucune donnee, registre vide, application au repos
     $script:DriveCurves = @{}; foreach ($k in $script:CurveKeys) { $script:PrecompCurves[$k] = $null }
     $script:PrecompStd = $script:PrecompStdDefault; $script:PrecompLong = $script:PrecompLongDefault
-    $script:OldCalib = $null; $script:LevelShifts = @{}; $script:LevelBrands = @(); $script:ContentMeasures = @(); $script:TargetDrives = @{}; $script:LevelBrand = ''
+    $script:OldCalib = $null; $script:LevelShifts = @{}; $script:LevelBrands = @(); $script:ContentMeasures = @(); $script:TargetDrives = @{}; $script:LevelBrand = ''; $script:PatternTables = @{}
     $script:DriveReg = [ordered]@{}; $script:DriveLast = @{}; $script:DriveChecked = ''; $script:DriveCur = ''
     $script:DriveRescued = $false; $script:DriveRescueText = $null; $script:DriveRescuePairs = $null; $script:DriveBlockKeep = $false
     $script:Restore = $null; $script:Cal = $null; $script:Rep = $null; $script:WriteWarm = $null; $script:Detect = $null; $script:GwProc = $null
@@ -1167,6 +1168,37 @@ foreach ($sh in @($shapes.Keys)) {
 Reset-Settings
 Chk 'C2v' ($e2v.Count -eq 0) "$($d2v -join ' ; ') ; ecarts : $(if ($e2v.Count) { $e2v -join ' ; ' } else { 'aucun' })"
 
+# C2w (12.15 rc3) : tables par motif, vraies Save-Config et Load-Config. Sans table, reglage decoche : fichier identique, a
+# l octet pres, a celui de Save-Config privee des deux instructions du lot (le texte prive est celui du commit 4db9e1e :
+# compare hors depot), reglage retire de la table, a la seule cle write.patternTable pres. Avec une table : bloc ecrit et
+# relu a l identique, reglage decoche compris ; entree V 2 : ignoree, une ligne ; fichier sans le bloc : magasin vide
+Start-LnCase 'c2w'; $script:LastCfgSave = $null
+$okA = [bool](Save-Config); $txtA = [System.IO.File]::ReadAllText($script:ConfigFile, [System.Text.Encoding]::UTF8)
+$ptStmts = @($saveAst.Body.FindAll({ param($x) ($x -is $tAsg -and $x.Extent.Text.StartsWith('$ptCfg = ')) -or ($x -is [System.Management.Automation.Language.IfStatementAst] -and $x.Extent.Text.StartsWith('if ($ptCfg.Count')) }, $true) | Sort-Object { $_.Extent.StartOffset } -Descending)
+$barePt = $saveTxt
+foreach ($st in $ptStmts) { $barePt = $barePt.Remove($st.Extent.StartOffset - $saveAst.Extent.StartOffset, $st.Extent.Text.Length) }
+$genPt = Join-Path $here 'gen-save-sans-motif.ps1'
+[System.IO.File]::WriteAllText($genPt, $barePt.Replace('function Save-Config {', 'function Save-ConfigSansMotif {') + "`r`n", (New-Object System.Text.UTF8Encoding($true)))
+. $genPt
+$defPt = $script:SettingDefs['patternTable']; $keepDefs = [ordered]@{}; foreach ($k in @($script:SettingDefs.Keys)) { $keepDefs[$k] = $script:SettingDefs[$k] }
+$script:SettingDefs.Remove('patternTable'); $script:LastCfgSave = $null
+$okB = [bool](Save-ConfigSansMotif); $txtB = [System.IO.File]::ReadAllText($script:ConfigFile, [System.Text.Encoding]::UTF8)
+$script:SettingDefs = $keepDefs
+$rxPt = [regex]',\r?\n\s+"patternTable":\s+false'
+Chk 'C2w' ($okA -and $okB -and $ptStmts.Count -eq 2 -and $defPt.Def -eq $false -and $rxPt.Matches($txtA).Count -eq 1 -and $txtA.Length -gt 500 -and $rxPt.Replace($txtA, '') -ceq $txtB -and -not $txtB.Contains('pattern')) "sans table, reglage decoche : fichier identique, a l octet pres, a celui de Save-Config sans les $($ptStmts.Count) instructions du lot ni le reglage, a la cle write.patternTable pres ($($txtA.Length) caracteres, $($txtB.Length) sans elle)"
+$ns27 = ConvertTo-PatternNsText @(1..27 | ForEach-Object { $_ - 14.5 }); $n27 = ConvertTo-PatternCountText @(1..27 | ForEach-Object { 1000 * $_ }); $u18 = ConvertTo-PatternCoefText @(, @(1..9 | ForEach-Object { 1.0 }) + , @(1..9 | ForEach-Object { 1.1 }))
+$script:PatternTables['A>0|std'] = @{ V = 1; At = '2026-11-20 18:00:00'; Date = '20/11/2026 17:00'; Image = 'essai.ipf'; Calc = $script:CalibCalc; Rule = '2'; XKey = @{ '0' = 'std_h0'; '1' = 'std_h1' }; XDate = @{ '0' = '05/11/2026 10:00'; '1' = '05/11/2026 10:00' }
+                                     OTab = @{ '0' = -23.0; '1' = 4.0 }; R = $u18; A = $u18; B = $u18; D = @{ '0.0' = $ns27; '1.3' = $ns27 }; N = @{ '0.0' = $n27; '1.3' = $n27 }; P = @{ '0.0' = 19; '1.3' = 15 }; Base = @{ '0.0' = $ns27 }; Reads = 2 }
+$ptWas = (Export-PatternTables) | ConvertTo-Json -Depth 8 -Compress
+Step-LnClock 5; $svP = [bool](Save-Config); $txtP = [System.IO.File]::ReadAllText($script:ConfigFile, [System.Text.Encoding]::UTF8)
+Clear-LnMemory; $ldP = [bool](Load-Config); $ptNow = (Export-PatternTables) | ConvertTo-Json -Depth 8 -Compress; $lgP = Get-LogN '*par motif*'
+[System.IO.File]::WriteAllText($script:ConfigFile, ([regex]'"v":\s+1').Replace($txtP, '"v": 2', 1), $utf8)
+Clear-LnMemory; [void](Load-Config); $nV2 = $script:PatternTables.Count; $lgV2 = Get-LogN "Configuration : 1 table(s) par motif illisible(s) ou d'une autre version, ignorée(s)."
+[System.IO.File]::WriteAllText($script:ConfigFile, $txtA, $utf8)
+$script:PatternTables = @{ 'X>Y|std' = @{} }; [void](Load-Config); $nNo = $script:PatternTables.Count
+Chk 'C2x' ($svP -and $ldP -and $txtP.Contains('"patternTables"') -and $ptWas.Length -gt 400 -and $ptNow -ceq $ptWas -and $lgP -eq 0 -and $nV2 -eq 0 -and $lgV2 -eq 1 -and $nNo -eq 0) "une table : bloc write.patternTables ecrit et relu a l identique ($($ptNow.Length) caracteres, $lgP ligne) ; V 2 : $nV2 table, $lgV2 ligne de journal ; fichier sans le bloc : $nNo table"
+$script:PatternTables = @{}; $script:LastCfgSave = $null
+
 # C3, C6 : bloc absent, copie presente (ce qu une 12.10 laisse apres avoir enregistre)
 function Remove-LnDrivesBlock([string]$path, [switch]$NamedTargets) {
     # Ce qu une version anterieure retire a son premier enregistrement : le bloc drives, les lecteurs cibles a nom
@@ -1489,7 +1521,8 @@ Chk 'I5b' ($regOwners -ceq "Add-NamedDrive`nImport-DriveRegistry`nRemove-NamedDr
 # I6 : Edit-DriveData est, dans le module 112, la seule fonction qui ecrit un porteur de l identite ; tables neuves
 # 12.11 rc8 (R17) : recalages des courbes croisees et memoire des ecritures pour un lecteur cible, porteurs (9) et (10)
 # 12.15 rc2 (C5.2) : dates d oubli des relectures par couple « source>cible », porteur (11)
-$carriers = @('script:DriveCurves', 'script:OldCalib', 'script:LevelShifts', 'script:LevelBrands', 'script:ContentMeasures', 'script:TargetDrives', 'script:TargetRecal', 'script:LastTargetWrites', 'script:TargetRecalSince')
+# 12.15 rc3 : tables par motif, porteur (12)
+$carriers = @('script:DriveCurves', 'script:OldCalib', 'script:LevelShifts', 'script:LevelBrands', 'script:ContentMeasures', 'script:TargetDrives', 'script:TargetRecal', 'script:LastTargetWrites', 'script:TargetRecalSince', 'script:PatternTables')
 $ast112 = Get-LnAst (Get-LnModule $mods '112')
 $carW = @(); $fieldW = @()
 foreach ($a in $ast112.FindAll({ param($x) $x -is $tAsg }, $true)) {
@@ -1500,7 +1533,7 @@ foreach ($a in $ast112.FindAll({ param($x) $x -is $tAsg }, $true)) {
     if ($a.Left -is $tIdx -and $a.Left.Target -is $tMem -and [string]$a.Left.Target.Extent.Text -eq '$f.O') { $fieldW += "$(Get-LnOwner $a) : $($a.Left.Extent.Text)" }
 }
 $carM = @($ast112.FindAll({ param($x) $x -is $tInv -and $x.Member -is $tStr -and $mutators -contains [string]$x.Member.Value }, $true) | Where-Object { $e = $_.Expression; while ($e -is $tIdx -or $e -is $tMem) { if ($e -is $tIdx) { $e = $e.Target } else { $e = $e.Expression } }; $e -is $tVar -and $carriers -contains [string]$e.VariablePath.UserPath } | ForEach-Object { "$(Get-LnOwner $_) : $($_.Extent.Text)" })
-$carWant = @('$script:DriveCurves', '$script:OldCalib.Curves', '$script:OldCalib.Levels', '$script:LevelShifts', '$script:LevelBrands', '$script:ContentMeasures', '$script:TargetDrives', '$script:TargetRecal', '$script:LastTargetWrites', '$script:TargetRecalSince')
+$carWant = @('$script:DriveCurves', '$script:OldCalib.Curves', '$script:OldCalib.Levels', '$script:LevelShifts', '$script:LevelBrands', '$script:ContentMeasures', '$script:TargetDrives', '$script:TargetRecal', '$script:LastTargetWrites', '$script:TargetRecalSince', '$script:PatternTables')
 $editAst = Get-LnFnAst $mods '112' 'Edit-DriveData'
 $editAsg = @($editAst.Body.FindAll({ param($x) $x -is $tAsg }, $true))
 $scriptAsg = @($editAsg | Where-Object { $_.Left.Extent.Text -like '$script:*' })
@@ -1510,7 +1543,7 @@ foreach ($a in $editAsg) { if ($a.Left -is $tVar -and $newVars -contains $a.Left
 $badInit = @($newVars | Where-Object { -not $inits.ContainsKey($_) -or @($inits[$_] | Where-Object { @('@{}', '[ordered]@{}', '@()') -cnotcontains $_ -and $_ -notmatch '^\$n\w+ \+ |^,' }).Count -gt 0 -or @('@{}', '[ordered]@{}', '@()') -cnotcontains @($inits[$_])[0] })
 $wholeOnly = @($scriptAsg | Where-Object { $_.Left -is $tIdx -or $_.Right -isnot [System.Management.Automation.Language.CommandExpressionAst] -or $_.Right.Expression -isnot $tVar }).Count
 $carOwners = (@($carW | ForEach-Object { ($_ -split ' : ')[0] } | Sort-Object -Unique) -join ','); $fieldOwners = (@($fieldW | ForEach-Object { ($_ -split ' : ')[0] } | Sort-Object -Unique) -join ',')
-Chk 'I6' ($carOwners -ceq 'Edit-DriveData' -and (@($carW | ForEach-Object { ($_ -split ' : ')[1] }) -join ',') -ceq ($carWant -join ',') -and $carM.Count -eq 0 -and $fieldOwners -ceq 'Edit-DriveData' -and $scriptAsg.Count -eq 11 -and $badInit.Count -eq 0 -and $wholeOnly -eq 0 -and $editAst.Extent.Text -notmatch '\$script:PrecompCurves\[') "dans le module 112, Edit-DriveData est la seule fonction qui ecrit un porteur de l identite ($($carWant.Count) tables et les champs Drive et Target ; avec `$script:DriveLast, les dix porteurs) : affectations de tables entieres seulement, chacune construite a partir d une table vide (@{}, [ordered]@{} ou @()), aucun ajout ni retrait dans une table en place ; la vue n y est jamais ecrite (tables : $carOwners ; champs : $fieldOwners ; $($scriptAsg.Count) affectations, $($carM.Count) retrait(s) ou ajout(s) en place, $($badInit.Count) table(s) non neuve(s), $wholeOnly affectation(s) partielle(s))"
+Chk 'I6' ($carOwners -ceq 'Edit-DriveData' -and (@($carW | ForEach-Object { ($_ -split ' : ')[1] }) -join ',') -ceq ($carWant -join ',') -and $carM.Count -eq 0 -and $fieldOwners -ceq 'Edit-DriveData' -and $scriptAsg.Count -eq 12 -and $badInit.Count -eq 0 -and $wholeOnly -eq 0 -and $editAst.Extent.Text -notmatch '\$script:PrecompCurves\[') "dans le module 112, Edit-DriveData est la seule fonction qui ecrit un porteur de l identite ($($carWant.Count) tables et les champs Drive et Target ; avec `$script:DriveLast, les dix porteurs) : affectations de tables entieres seulement, chacune construite a partir d une table vide (@{}, [ordered]@{} ou @()), aucun ajout ni retrait dans une table en place ; la vue n y est jamais ecrite (tables : $carOwners ; champs : $fieldOwners ; $($scriptAsg.Count) affectations, $($carM.Count) retrait(s) ou ajout(s) en place, $($badInit.Count) table(s) non neuve(s), $wholeOnly affectation(s) partielle(s))"
 $rd = [System.IO.File]::ReadAllText((Join-Path $mods 'README.md'), [System.Text.Encoding]::UTF8)
 $ch = [System.IO.File]::ReadAllText((Join-Path $Wt 'CHANGELOG.md'), [System.Text.Encoding]::UTF8)
 $trd = [System.IO.File]::ReadAllText((Join-Path $Wt 'tests\README.md'), [System.Text.Encoding]::UTF8)
