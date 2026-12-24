@@ -1580,6 +1580,7 @@ $allow = @('110 Get-CommonArgs Get-DriveConn', '110 Start-DriveDetect Get-DriveC
            '149 Update-DrvPageLayout Get-DriveWidestName', '149 Update-DrvPageLayout Get-DrvTextHeight', '149 Update-DrvPageLayout Get-DrivesStateSamples', '149 Update-DrvPageLayout Get-DrivesDetailSamples', '149 Update-DrvPageLayout Get-DrivesDialogRow', '149 Get-HwChipModel Get-DriveLabel', '510  New-HwChip', '600  Update-HwChip',
            '149 Get-DrvPageListWidth Get-DriveCableText', '149 Get-DrvPageListWidth Get-DriveWidestName', '149 Update-DrvPageLayout Get-DriveConnGroupText',
            '143 Invoke-PatternForget Get-DriveEditRefusal', '143 Invoke-PatternForget Get-DriveNow', '143 Invoke-PatternResume Get-DriveEditRefusal',
+           '143 Invoke-PatternForgetAway Get-DriveEditRefusal', '143 Invoke-PatternForgetAway Get-DriveNow',
            '143 Read-PatternRescue Get-DriveField', '143 Save-PatternRescue Get-DriveNow', '143 Move-PatternRescue Get-DriveMovedKey')
 # 12.15 rc3 (etape 12i) : copie de secours des tables par motif (143), pour tous : lecture d un champ, date, cle deplacee avec
 # les donnees d un lecteur, et le refus commun pour « Reprendre… » ; ajoutes a dessein

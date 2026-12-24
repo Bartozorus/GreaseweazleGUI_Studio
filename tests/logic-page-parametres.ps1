@@ -54,7 +54,7 @@ $want120 = @('ConvertTo-SettingValue', 'Get-Setting', 'Set-SettingStore', 'Set-S
 $a120 = Get-PpAst (Join-Path $mods '120-fn-configuration.ps1')
 $f120 = @{}; foreach ($fd in $a120.FindAll({ param($x) $x -is $fnAst }, $false)) { $f120[$fd.Name] = $fd }
 foreach ($n in $want120) { [void]$sb.AppendLine($f120[$n].Extent.Text) }
-$want143 = @('Get-PatternStateText', 'Test-PatternStored', 'Invoke-PatternForget', 'Get-PatternTabAct', 'Get-PatternPairs', 'Get-PatternTabPair', 'Get-PatternRescuePath', 'Get-PatternKey', 'Sync-PatternRescue', 'Save-PatternRescue', 'Get-PatternAwayLine', 'Get-PatternAwayTabs')
+$want143 = @('Get-PatternStateText', 'Test-PatternStored', 'Invoke-PatternForget', 'Get-PatternTabAct', 'Get-PatternPairs', 'Get-PatternTabPair', 'Get-PatternRescuePath', 'Get-PatternKey', 'Sync-PatternRescue', 'Save-PatternRescue', 'Get-PatternAwayLine', 'Get-PatternAwayTabs', 'Get-PatternAwayBtn')
 foreach ($fd in (Get-PpAst (Join-Path $mods '143-fn-table-motif.ps1')).FindAll({ param($x) $x -is $fnAst }, $false)) { if ($want143 -contains $fd.Name) { [void]$sb.AppendLine($fd.Extent.Text) } }
 # Table des reglages et ses dependances (040), telles quelles
 $st040 = @((Get-PpAst (Join-Path $mods '040-etat-formats.ps1')).EndBlock.Statements)
@@ -102,6 +102,9 @@ function Get-PatternEntry([string]$s, [string]$t, [string]$f) { if ($s -ceq 'ALP
 function Get-PatternTable([string]$s, [string]$t, [string]$f, [int]$h) { if (Get-PatternEntry $s $t $f) { return @{ Has = @($true, $true, $true, $true) } }; return $null }
 function Remove-PatternTable([string]$s, [string]$t) { $n = $script:PpTab.Count; Set-PpTab @{}; return $n }
 function Invoke-PatternResume([string]$s, [string]$t) { $script:Calls.Add("reprise $s $t"); return 1 }
+function Invoke-PatternForgetAway { $script:Calls.Add('oubli absents'); $script:PatternRescue = $null; $script:ConfigFile = ''; return 1 }   # etape 12l
+function Get-PatternWant { }
+function Find-PatternCopy { return @{ File = ''; N = 0 } }
 function Get-DriveEditRefusal { return $script:PpBusy }
 function Update-WritePlanUi { $script:Calls.Add('Update-WritePlanUi') }
 function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$GoText = '', [string]$Level = '') { $script:Calls.Add("Show-AppConfirm $Heading"); return $script:PpGo }
@@ -411,6 +414,10 @@ if ($rP.Count -ne 1 -or $rT.Count -ne 1) { $e12 += "lignes : $($rP.Count), $($rT
     Set-PpTab @{ std = '2026-12-23 10:00:00' }; Update-SetMods; if ($rT.Ctl.Text -cne 'Reprendre…') { $e12 += 'une famille seule en copie : pas « Reprendre… »' }
     Set-PpTab @{ std = '2026-12-23 10:00:00'; long = '2026-12-22 09:00:00' }; Update-SetMods; if ($rT.Ctl.Text -cne 'Oublier…' -or -not $rT.Ctl.Enabled) { $e12 += 'retour a « Oublier… »' }
     $script:ConfigFile = ''; $script:PatternRescue = $null; Set-PpTab @{}; Update-SetMods; if ($rT.Ctl.Enabled) { $e12 += 'bouton actif sans table ni copie' }
+    # Etape 12l : tables d un lecteur absent, sans table pour le lecteur choisi : « Oublier… » actif, agit sur elles, puis grise
+    $script:ConfigFile = 'x'; $script:PatternRescue = @{ Path = 'x.motifs'; Items = @{ 'ALPHA>OMEGA|long' = @{ Off = ''; Table = @{}; Prev = $null } }; Text = ''; Why = '' }; Update-SetMods; $en = "$($rT.Ctl.Enabled) $($rT.Ctl.Text)"
+    $script:Calls.Clear(); $rT.Ctl.PerformClick(); if ($en -cne 'True Oublier…' -or @($script:Calls)[0] -cne 'oubli absents' -or $rT.Ctl.Enabled) { $e12 += "lecteurs absents : $en, « $(@($script:Calls) -join '|') », puis $($rT.Ctl.Enabled)" }
+    $script:ConfigFile = ''; $script:PatternRescue = $null; Update-SetMods
 }
 Chk 'E12' ($e12.Count -eq 0) "« $tP » : cochee par defaut, apres « Calibration du lecteur », description, « modifie », recherche ; « Table apprise » : aucune puis deux familles, bouton, refus pendant une operation, question refusee, acceptee ; tables dans la seule copie de secours : « Reprendre… » ; ecarts : $(if ($e12.Count) { $e12 -join ' ; ' } else { 'aucun' })"
 

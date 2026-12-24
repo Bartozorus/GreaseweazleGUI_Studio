@@ -93,7 +93,7 @@ function Invoke-SetAction([string]$id) {
         'jitter'  { Show-JitterSettings }
         'libDat'  { Select-LibDatFile }
         'delays'  { Show-Tab $tabD }
-        'patTab'  { $pr = Get-PatternTabPair ([string]$cmbDrive.Text); if ($pr) { if ($pr.Act -ceq 'resume') { [void](Invoke-PatternResume $pr.Src $pr.Tgt) } else { [void](Invoke-PatternForget $pr.Src $pr.Tgt) } } }   # 12.15 rc3 (143)
+        'patTab'  { $pr = Get-PatternTabPair ([string]$cmbDrive.Text); if ($pr) { if ($pr.Act -ceq 'resume') { [void](Invoke-PatternResume $pr.Src $pr.Tgt) } elseif ($pr.Act -ceq 'away') { [void](Invoke-PatternForgetAway) } else { [void](Invoke-PatternForget $pr.Src $pr.Tgt) } } }   # 12.15 rc3 (143)
     }
 }
 
@@ -210,7 +210,8 @@ function Update-SetMods {
             if ($r.Val) { $t = Get-SetActionValue ([string]$r.Act); if ($r.Val.Text -cne $t) { $r.Val.Text = $t; if ($r.Shown) { $re = $true } } }
             if ([string]$r.Act -ceq 'patTab') {
                 # 12.15 rc3 : couple du lecteur choisi, celui qui ecrit ou la cible (Get-PatternTabPair, 143) ; « Reprendre… » des
-                # qu une de ses familles n est plus que dans la copie de secours
+                # qu une de ses familles n est plus que dans la copie de secours ; sans couple, « Oublier… » reste actif pour les
+                # tables de lecteurs absents (Act 'away')
                 $pr = Get-PatternTabPair ([string]$cmbDrive.Text); $pa = ''; if ($pr) { $pa = [string]$pr.Act }; $en = [bool]$pa
                 if ($r.Ctl.Enabled -ne $en) { $r.Ctl.Enabled = $en }
                 $bt = if ($pa -ceq 'resume') { (T 'Reprendre…') } else { (T 'Oublier…') }

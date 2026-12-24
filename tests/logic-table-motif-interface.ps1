@@ -298,12 +298,14 @@ $bL = @()
 foreach ($c in @(@('coche', $tiLA), @('perimee', $tiLA), @('decoche', ''), @('valable', ''), @('une-tete', $tiLC))) {
     foreach ($sc in $tmCases) {
         Set-TiCase $sc $c[0]; if ($c[0] -ceq 'une-tete' -and @('P04', 'P05', 'P06', 'P25') -contains $sc.Id) { continue }   # table d une tete : famille standard seulement
-        $l = [string](Get-WritePlan).Learn; $script:Restore = $null
+        $pn = Get-WritePlan; $l = [string]$pn.Learn; $script:Restore = $null
+        $x = [string]$pn.LearnNext; $wx = $l.Replace('Après cette écriture', 'Après la prochaine écriture').Replace('mesurez la disquette', 'mesurez sa disquette'); if ($x -cne $wx) { $bL += "$($c[0]) $($sc.Id) prochaine « $x »" }   # etape 12l
         $w = $(if (@('P02', 'P04', 'P05', 'P06', 'P07', 'P09', 'P10', 'P11', 'P25') -contains $sc.Id) { $c[1] } else { '' }); if ($l -cne $w) { $bL += "$($c[0]) $($sc.Id) « $l »" }
     }
 }
 Set-TiCase $tmCases[1] 'coche'; Set-Setting 'measureAsk' 'nomeasure'; if ((Get-WritePlan).Learn) { $bL += 'mesure refusee' }; Set-Setting 'measureAsk' 'ask'
 Set-TiCase $tmCases[1] 'coche'; $txtWTracks.Text = 'c=0-19'; if ((Get-WritePlan).Learn) { $bL += 'ecriture partielle' }; $txtWTracks.Text = ''
+$script:Lang = 'en'; $x = [string](Get-WritePlan).LearnNext; $script:Lang = 'fr'; if ($x -cne 'After the next write, before giving drive 0 back, measure its disk with it in "Quality & alignment" ("Full (0-79)", heads 0+1): it may let the pattern table be learned, which the next "Careful" writes for that drive will use.') { $bL += "anglais, prochaine « $x »" }
 $script:Lang = 'en'; $l = [string](Get-WritePlan).Learn; $script:Lang = 'fr'; if (-not $l.StartsWith('After this write, before giving drive 0 back, measure the disk with it in "Quality & alignment" ("Full (0-79)", heads 0+1): it may let the pattern table be learned') -or $l -match 'disquette|écriture') { $bL += "anglais « $l »" }
 Chk 'T2L' ($bL.Count -eq 0) "$($tmCases.Count) cas, cinq etats de la table : annonce de la mesure pour une ecriture soignee et entiere d un IPF pour un lecteur cible, disquette mesuree avant, controle fait, table absente ou incomplete ; rien sinon ; ecarts : $(if ($bL.Count) { $bL -join ' | ' } else { 'aucun' })"
 

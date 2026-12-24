@@ -20,6 +20,8 @@ $Wt = Get-TestRoot $Wt
 #  S13 a S15 etape 12j : remedes possibles seulement, lecteurs absents, configuration illisible gardee.
 #  S16 lecteur recree sous le meme nom, configuration refaite avec les memes noms : la copie qui rend la table est nommee.
 #  S17 « Reprendre… » d une famille quand l autre est en place : « Oublier… » depuis la meme fenetre.
+#  S18 etape 12l : « Oublier… » les tables de lecteurs absents ; S19 : niveau et pictogramme des fenetres ; S20 : rappel de
+#      mesure refait apres une reprise.
 # Non couvert ici : bouton de la page « Parametres » (logic-page-parametres, E12), rendu a l ecran, materiel.
 Import-TestWinForms
 $ErrorActionPreference = 'Stop'
@@ -62,11 +64,11 @@ $gen = Join-Path $here 'gen-table-motif-secours.ps1'
 $script:Log = New-Object System.Collections.Generic.List[string]
 function Append-Log([string]$text, $raw = $false) { $script:Log.Add($text) }
 function Get-LogN([string]$like) { return @($script:Log | Where-Object { $_ -like $like }).Count }
-$script:MsgText = @(); $script:Ask = @(); $script:Go = $false; $script:Alt = $false; $script:BusyWhy = ''
+$script:MsgText = @(); $script:Ask = @(); $script:AskLook = @(); $script:Go = $false; $script:Alt = $false; $script:BusyWhy = ''
 $script:Answer = 'OK'
 function Show-AppMessage([string]$Text, [string]$Title = '', $Buttons = 'OK', $Icon = 'Information') { $script:MsgText += $Text; return $script:Answer }
 function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '') {
-    $script:Ask += "$Heading / $Text / $GoText / $AltText"
+    $script:Ask += "$Heading / $Text / $GoText / $AltText"; $script:AskLook += "$Level $Picto"
     if ($script:Rep8 -and $script:Rep8.ContainsKey($Heading)) { $script:ConfirmChoice = [string]$script:Rep8[$Heading]; return ($script:ConfirmChoice -ceq 'go') }   # reponse par question
     $script:ConfirmChoice = if ($script:Go) { 'go' } elseif ($script:Alt) { 'alt' } else { 'close' }
     return $script:Go
@@ -399,6 +401,56 @@ Reset-Sk 's17v'; $script:PatternTables['A>0|std'] = New-SkTable 'std' '2026-12-2
 $script:Alt = $true; $n = Invoke-PatternResume 'A' '0'; $q = [string]$script:Ask[0]; if ($n -ne 1 -or $script:Ask.Count -ne 1 -or (Get-SkStore) -cne "A>0|long=2026-12-10 18:00:00 $kS" -or -not $q.Contains("La table encore en place n'est pas touchée. Pour la retirer, reprenez d'abord celle-ci : le bouton redevient « Oublier… », qui retire les deux.")) { $b17 += "deux versions : $n, « $(Get-SkStore) », « $q »" }
 if ((Get-PatternTabAct 'A' '0') -cne 'forget') { $b17 += 'deux versions : bouton' }
 Chk 'S17' ($b17.Count -eq 0) "une famille a reprendre, l autre en place : « Reprendre… » permet aussi d « Oublier… » celle-ci, avec sa confirmation ; second bouton pris par une autre version : le texte dit comment faire ; ecarts : $(if ($b17.Count) { $b17 -join ' // ' } else { 'aucun' })"
+
+# Etape 12l : tables de lecteurs absents, que « Table apprise » cite a chaque demarrage : « Oublier… » les marque dans la copie
+$b18 = @(); $hA = 'Oublier les tables apprises avec des lecteurs absents ?'; $tA = "« Table apprise » ne les citera plus. Elles restent dans la copie de secours : quand ces lecteurs seront de nouveau dans la configuration, « Reprendre… » permettra de les rétablir, si leur courbe croisée est encore celle de l'apprentissage."
+$bA = 'Oublier celles des lecteurs absents…'; $lA = 'Tables par motif apprises avec des lecteurs absents : {0} oubliée(s), gardée(s) dans la copie de secours.'
+$script:TNow = New-Object datetime(2026, 12, 23, 9, 0, 0)
+foreach ($n in 'Invoke-PatternForgetAway', 'Get-PatternAwayBtn') { if (-not (Get-Command $n -ErrorAction SilentlyContinue)) { Set-Item -Path "function:script:$n" -Value { return 0 } } }   # source d avant (contre-epreuve)
+function Set-S18([switch]$Pair) {
+    # Configuration ou le lecteur « GAMMA » a ete supprime ; -Pair : ALPHA -> BETA a encore ses tables
+    Reset-Sk 's18'; $script:TNow = New-Object datetime(2026, 12, 1, 9, 0, 0); foreach ($r in @('ALPHA', 'A', 'A'), @('BETA', '0', '0'), @('GAMMA', '1', '')) { [void](Add-NamedDrive $r[0] $r[1] $r[2]) }; $script:TNow = New-Object datetime(2026, 12, 23, 9, 0, 0)
+    foreach ($f in 'std', 'long') { foreach ($h in 0, 1) { Set-DriveCurve 'ALPHA>GAMMA' "$($f)_h$h" (New-SkCurve $f $h $XD) }; $script:PatternTables["ALPHA>GAMMA|$f"] = New-SkTable $f '2026-12-20 18:00:00'; if ($Pair) { $script:PatternTables["ALPHA>BETA|$f"] = New-SkTable $f '2026-12-21 18:00:00' } }
+    $script:LastCfgSave = $null; [void](Save-Config); $script:S18Bak = [System.IO.File]::ReadAllBytes($script:ConfigFile); [void](Remove-NamedDrive 'GAMMA'); $script:LastCfgSave = $null; [void](Save-Config); $script:Log.Clear(); $script:Ask = @(); $script:MsgText = @()
+}
+Set-S18; $s0 = Get-PatternStateText; $p = Get-PatternTabPair 'ALPHA'; $p2 = Get-PatternTabPair ''; if (-not $s0.Contains('La copie de secours garde 2 table(s)') -or [string]$p.Act -cne 'away' -or [string]$p2.Act -cne 'away') { $b18 += "depart : « $s0 », bouton « $($p.Act) », « $($p2.Act) »" }
+$c0 = [System.IO.File]::ReadAllText($script:Resc); $n = Invoke-PatternForgetAway; $q = [string]$script:Ask[0]; if ($n -ne 0 -or [System.IO.File]::ReadAllText($script:Resc) -cne $c0 -or (Get-PatternStateText) -cne $s0) { $b18 += "refusee : $n" }
+if ($q -cne "$hA / Tables de la copie de secours :`n- ALPHA → GAMMA ($fL) : apprise le 20/12/2026 18:00.`n- ALPHA → GAMMA ($fS) : apprise le 20/12/2026 18:00.`n`n$tA / Oublier / ") { $b18 += "question : « $q »" }
+$script:BusyWhy = 'occupe'; $n = Invoke-PatternForgetAway; $script:BusyWhy = ''; if ($n -ne 0 -or ($script:MsgText -join '') -cne 'occupe' -or $script:Ask.Count -ne 1) { $b18 += 'pendant une operation' }
+$cf = [System.IO.File]::ReadAllText($script:ConfigFile); $script:Go = $true; $n = Invoke-PatternForgetAway; $script:Go = $false; $c = Get-SkCopy 'ALPHA>GAMMA|std'
+if ($n -ne 2 -or (Get-PatternStateText) -cne 'aucune' -or (Get-PatternTabPair 'ALPHA') -or [string]$c.forgotten -notmatch '^2026-12-23 09:' -or [string]$c.table.at -cne '2026-12-20 18:00:00' -or @($script:Log)[-1] -cne ($lA -f 2) -or [System.IO.File]::ReadAllText($script:ConfigFile) -cne $cf) { $b18 += "acceptee : $n, « $(Get-PatternStateText) », « $(@($script:Log) -join ' // ') »" }
+# Demarrages suivants, avec et sans configuration : plus rien ; lecteur recree : « Reprendre… » ; copie de la configuration remise : tables de retour
+foreach ($i in 1, 2) { Clear-Sk; [void](Load-Config); $script:LastCfgSave = $null; [void](Save-Config); if ((Get-PatternStateText) -cne 'aucune' -or (Get-LogN '*par motif*')) { $b18 += "demarrage $i : « $(Get-PatternStateText) », « $(@($script:Log) -join ' // ') »" } }
+[void](Add-NamedDrive 'GAMMA' '1'); foreach ($f in 'std', 'long') { foreach ($h in 0, 1) { Set-DriveCurve 'ALPHA>GAMMA' "$($f)_h$h" (New-SkCurve $f $h $XD) } }
+$p = Get-PatternTabPair 'ALPHA'; $script:Go = $true; $n = Invoke-PatternResume 'ALPHA' 'GAMMA'; $script:Go = $false; if ([string]$p.Act -cne 'resume' -or $n -ne 2 -or (Get-SkStore) -cne 'ALPHA>GAMMA|long=2026-12-20 18:00:00 ALPHA>GAMMA|std=2026-12-20 18:00:00') { $b18 += "reprises : « $($p.Act) », $n, « $(Get-SkStore) »" }
+Set-S18; $script:Go = $true; [void](Invoke-PatternForgetAway); $script:Go = $false; [System.IO.File]::WriteAllBytes($script:ConfigFile, $script:S18Bak); Clear-Sk; [void](Load-Config); if ((Get-SkStore) -cne 'ALPHA>GAMMA|long=2026-12-20 18:00:00 ALPHA>GAMMA|std=2026-12-20 18:00:00' -or (Get-PatternStateText).Contains('absents')) { $b18 += "configuration remise : « $(Get-SkStore) »" }
+# Lecteur choisi qui a sa table : second bouton d « Oublier… », puis de « Reprendre… » ; la table en place ne bouge pas
+Set-S18 -Pair; $hP = 'Oublier la table par motif ALPHA → BETA ?'; $st = Get-SkStore; $p = Get-PatternTabPair 'ALPHA'; $script:Rep8 = @{ $hP = 'alt'; $hA = 'go' }; $n = Invoke-PatternForget 'ALPHA' 'BETA'; $script:Rep8 = $null
+if ([string]$p.Act -cne 'forget' -or -not ([string]$script:Ask[0]).EndsWith(" / Oublier / $bA") -or $n -ne 2 -or $script:Ask.Count -ne 2 -or (Get-SkStore) -cne $st -or (Get-PatternStateText).Contains('absents')) { $b18 += "second bouton d Oublier : $n, « $($script:Ask -join ' // ') »" }
+$script:Ask = @(); [void](Invoke-PatternForget 'ALPHA' 'BETA'); if (-not ([string]$script:Ask[0]).EndsWith(' / Oublier / ')) { $b18 += 'second bouton sans objet' }
+Set-S18 -Pair; $script:Go = $true; [void](Invoke-PatternForget 'ALPHA' 'BETA'); $script:Go = $false; $script:Ask = @(); $script:Rep8 = @{ 'Reprendre la table par motif ALPHA → BETA ?' = 'alt'; $hA = 'go' }; $n = Invoke-PatternResume 'ALPHA' 'BETA'; $script:Rep8 = $null
+if ($n -ne 0 -or -not ([string]$script:Ask[0]).EndsWith(" / Reprendre / $bA") -or $script:Ask.Count -ne 2 -or (Get-SkStore) -cne '' -or (Get-PatternStateText) -cne 'aucune') { $b18 += "second bouton de Reprendre : $n, « $($script:Ask -join ' // ') »" }
+Set-S18 -Pair; $script:Go = $true; [void](Invoke-PatternForget 'ALPHA' 'BETA'); $script:Ask = @(); foreach ($f in 'std', 'long') { foreach ($h in 0, 1) { Set-DriveCurve 'ALPHA>BETA' "$($f)_h$h" (New-SkCurve $f $h '22/12/2026 10:00') } }; $n = Invoke-PatternResume 'ALPHA' 'BETA'; $script:Go = $false
+if ($n -ne 0 -or -not ([string]$script:Ask[0]).StartsWith('Table par motif ALPHA → BETA : rien à reprendre / ') -or -not ([string]$script:Ask[0]).EndsWith(" / $bA / ") -or $script:Ask.Count -ne 2 -or (Get-PatternStateText) -cne 'aucune') { $b18 += "rien a reprendre : $n, « $($script:Ask -join ' // ') »" }
+# Copie qui ne peut pas s ecrire : rien n est oublie ; anglais ; aucune table absente : rien
+Set-S18; [System.IO.File]::Delete($script:Resc); [void](New-Item -ItemType Directory -Path $script:Resc); $script:Go = $true; $n = Invoke-PatternForgetAway; $script:Go = $false; if ($n -ne 0 -or ($script:MsgText -join '') -cne "La copie de secours des tables par motif n'a pas pu être écrite (voir le journal) : rien n'est oublié." -or -not (Get-PatternStateText).Contains('garde 2 table(s)')) { $b18 += "copie non ecrite : $n, « $($script:MsgText -join ' // ') »" }
+[System.IO.Directory]::Delete($script:Resc)
+Set-S18; $script:Lang = 'en'; $script:Go = $true; $n = Invoke-PatternForgetAway; $script:Go = $false; $script:Lang = 'fr'; if ($n -ne 2 -or -not ([string]$script:Ask[0]).StartsWith("Forget the tables learned with missing drives? / Tables in the backup copy:`n- ALPHA → GAMMA (") -or -not ([string]$script:Ask[0]).Contains('"Learned table" will no longer mention them. They stay in the backup copy:') -or @($script:Log)[-1] -cne 'Pattern tables learned with missing drives: 2 forgotten, kept in the backup copy.') { $b18 += "anglais : « $($script:Ask -join ' // ') », « $(@($script:Log) -join ' // ') »" }
+Reset-Sk 's18v'; Set-SkBoth; [void](Save-Config); $c0 = [System.IO.File]::ReadAllText($script:Resc); $script:Go = $true; $n = Invoke-PatternForgetAway; $script:Go = $false; if ($n -ne 0 -or $script:Ask.Count -or [System.IO.File]::ReadAllText($script:Resc) -cne $c0) { $b18 += 'aucune table absente' }
+Reset-Sk 's18n'; [void](Save-Config); if ((Invoke-PatternForgetAway) -ne 0 -or (Get-PatternTabPair 'A') -or (Test-Path -LiteralPath $script:Resc)) { $b18 += 'sans copie de secours' }
+Chk 'S18' ($b18.Count -eq 0) "tables de lecteurs absents : « Oublier… » actif, confirmation qui les nomme et dit comment les retrouver, marque dans la copie, ligne disparue, aussi aux demarrages suivants ; « Reprendre… » ou la configuration d avant les rendent ; accessible aussi depuis le couple du lecteur choisi ; ecarts : $(if ($b18.Count) { $b18 -join ' // ' } else { 'aucun' })"
+
+# Niveau et pictogramme : « Reprendre… » informe, « Oublier… » avertit
+Reset-Sk 's19'; Set-SkBoth; [void](Save-Config); $script:AskLook = @(); [void](Invoke-PatternForget 'A' '0'); $script:Go = $true; [void](Invoke-PatternForget 'A' '0'); $script:Go = $false; [void](Invoke-PatternResume 'A' '0'); $script:PatternTables['A>0|std'] = New-SkTable 'std' '2026-12-20 18:00:00'; $script:PatternRescue.Items['A>0|long'].Table.v = 7; [void](Invoke-PatternResume 'A' '0')
+$k = $script:AskLook -join ', '; Chk 'S19' ($k -ceq 'warn warn, warn warn, info data, info data') "fenetre « Reprendre… », a reprendre ou non : information, pas alerte ; « Oublier… » : alerte ($k)"
+
+# Rappel de mesure montre dans les pages (PatternEnd) : table reprise, plus rien n attend : seules restent les disquettes perdues
+$b20 = @(); foreach ($c in @(@('sans disquette perdue', '', $true, ''), @('disquettes perdues', 'PERDUES', $true, 'PERDUES'), @('reprise refusee', '', $false, 'RAPPEL'))) {
+    Reset-Sk 's20'; Set-SkBoth; [void](Save-Config); $script:Go = $true; [void](Invoke-PatternForget 'A' '0'); $script:Go = $c[2]
+    $script:PatternEnd = @{ Text = 'RAPPEL'; Lost = $c[1]; Wait = $true; Img = 'a.ipf'; Tgt = '0' }; $n = Invoke-PatternResume 'A' '0'; $script:Go = $false; $t = [string]$script:PatternEnd.Text; $script:PatternEnd = $null
+    if (($n -gt 0) -ne $c[2] -or $t -cne $c[3]) { $b20 += "$($c[0]) : $n, « $t »" }
+}
+Chk 'S20' ($b20.Count -eq 0) "« Reprendre… » : le rappel de mesure est refait, il ne demande plus une mesure devenue inutile ; disquettes perdues gardees ; ecarts : $(if ($b20.Count) { $b20 -join ' // ' } else { 'aucun' })"
 
 "=== bilan logic-table-motif-secours : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$(if ($script:Fail) { " ; NON CONFORMES : $($script:FailIds -join ', ')" }) ; $([int]$sw.Elapsed.TotalSeconds) s"
 if ($script:Fail) { exit 1 }

@@ -138,8 +138,9 @@ function Get-WritePlan([switch]$NoPattern) {
     $mode = if ($slow) { 'slow' } else { 'fast' }
     $userTs = ([string]$txtWTracks.Text).Trim()
     # 12.15 rc3 (etape 12j) : Learn, annonce de la mesure par le lecteur cible qui ferait apprendre ou completerait la table par
-    # motif (Get-PatternPlanLearn, 143), montree entiere sous la ligne (Update-PatternNotes) ; '' sans objet
-    $r = @{ Refuse = ''; Segs = @(); Verify = $null; Spread = ''; Learn = '' }
+    # motif (Get-PatternPlanLearn, 143), montree entiere sous la ligne (Update-PatternNotes) ; '' sans objet ; LearnNext (etape
+    # 12l) : la meme quand une ecriture vient de finir
+    $r = @{ Refuse = ''; Segs = @(); Verify = $null; Spread = ''; Learn = ''; LearnNext = '' }
     $ex = $false; try { $ex = [bool](Test-Path -LiteralPath $img) } catch { }
     if (-not $ex) { $r.Refuse = (T 'Fichier image introuvable.'); return $r }
     $tw = Get-TargetWriteInfo $img $fmt $slow
@@ -284,7 +285,10 @@ function Get-WritePlan([switch]$NoPattern) {
     $ch = @(Get-WriteAdvChanges)
     if ($ch.Count -gt 0) { [void]$sg.Add(@{ T = ((T 'options avancées : {0}') -f ($ch -join ', ')); Crit = $false; K = 'adv' }) }
     $r.Segs = @($sg)
-    if (-not $NoPattern) { $r.Learn = [string](Get-PatternPlanLearn $img $slow $tw $cp $wh.Heads $userTs $wo ([bool]($mt -and -not $nw -and [string]$lp.Kind -ceq 'content'))) }
+    if (-not $NoPattern) {
+        $r.Learn = [string](Get-PatternPlanLearn $img $slow $tw $cp $wh.Heads $userTs $wo ([bool]($mt -and -not $nw -and [string]$lp.Kind -ceq 'content')))
+        if ($r.Learn) { $r.LearnNext = [string](Get-PatternPlanLearn $img $slow $tw $cp $wh.Heads $userTs $wo $true -Next) }
+    }
     return $r
 }
 
