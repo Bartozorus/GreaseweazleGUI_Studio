@@ -253,17 +253,17 @@ function Get-WrPlanLines($p, [string]$mode) {
     if ($p.Refuse) { $out.Add(@{ T = [string]$p.Refuse; Ink = 'err'; K = 'refuse'; Skip = $false; Tie = '' }); return @($out) }
     $cn = Get-WrCalibNote $mode
     if ($cn) { $out.Add(@{ T = (& $cap $cn); Ink = 'warn'; K = 'calib'; Skip = $false; Tie = '' }) }
-    # 12.15 rc3 : table par motif (segment 'pattern', Get-WritePlan) : dite a la suite de la ligne du lecteur cible : une
+    # 12.15 rc3 : table par motif (segment 'pattern', ou 'patternoff' : non employee, Get-WritePlan) : dite a la suite de la ligne du lecteur cible : une
     # ligne de plus ferait retirer « Tout ce que contient la disquette sera remplace » (Select-WrLines, huit au plus)
     # 12.15 rc3 : de meme, effacement renforce des pistes difficiles (segment 'harderase') a la suite de la ligne de l effacement
     $hds = @(@($p.Segs) | Where-Object { $_ -and [string]$_.K -ceq 'harderase' })
-    $pts = @(@($p.Segs) | Where-Object { $_ -and [string]$_.K -ceq 'pattern' })
+    $pts = @(@($p.Segs) | Where-Object { $_ -and @('pattern', 'patternoff') -ccontains [string]$_.K })
     $ptj = ($pts.Count -gt 0 -and @(@($p.Segs) | Where-Object { $_ -and [string]$_.K -ceq 'target' }).Count -gt 0)
     foreach ($s in @($p.Segs)) {
         if (-not ($s -and [string]$s.T)) { continue }
         if ([string]$s.K -ceq 'harderase') { continue }
         if ($hds.Count -gt 0 -and [string]$s.K -ceq 'erase') { $s = @{ T = ([string]$s.T + (T ' ; ') + [string]$hds[0].T); Crit = $s.Crit; K = 'erase'; Skip = $s.Skip; Tie = $s.Tie } }
-        if ($ptj -and [string]$s.K -ceq 'pattern') { continue }
+        if ($ptj -and @('pattern', 'patternoff') -ccontains [string]$s.K) { continue }
         if ($ptj -and [string]$s.K -ceq 'target') { $s = @{ T = ([string]$s.T + (T ' ; ') + [string]$pts[0].T); Crit = $s.Crit; K = 'target'; Skip = $s.Skip; Tie = $s.Tie } }
         $ink = $(if ($s.Crit) { 'warn' } else { 'text' })
         if ([string]$s.K -ceq 'check' -and -not $s.Skip -and [string]$s.TC -and [int]$s.Rep -gt 0) {
@@ -437,7 +437,11 @@ function Update-WrSteps($r) {
     # confirmation). Mesure : son resultat (Get-WrMeasureDone). Lignes d information : inchangees. 12.15 rc3 : table par motif
     # annoncee puis ecartee au lancement (NoPat, Get-PatternPlan, 143) : lignes de l ecriture sans elle (StepsAlt)
     if (-not $r -or -not $r.Steps) { return }
-    if ($r.NoPat -and $r.StepsAlt) { $r.Steps = @($r.StepsAlt); $r.StepsAlt = $null }
+    # etape 12i : la raison (PatWhy), a la suite de la ligne du lecteur cible comme avant l ecriture (Get-WrPlanLines)
+    if ($r.NoPat -and $r.StepsAlt) {
+        $r.Steps = @($r.StepsAlt); $r.StepsAlt = $null
+        if ($r.PatWhy) { foreach ($s in @($r.Steps)) { if ([string]$s.K -ceq 'target') { $s.T = ([string]$s.T).TrimEnd('.') + (T ' ; ') + ((T 'table par motif non employée : {0}') -f [string]$r.PatWhy) + '.'; break } } }
+    }
     $rk = @{ calib = 0; measure = 2; erase = 4; heads = 5; check = 7; rewrite = 8 }
     $ph = Get-WrPhase
     $k = [string]$ph.K
@@ -551,8 +555,9 @@ function Export-WrReport([string]$path = '') {
         $tn = if ($nm -like 'gw-log-*') { 'gw-qualite-' + $nm.Substring(7) } else { $nm + '-pistes' }
         $tp = Join-Path $dir ($tn + '.csv')
         if ($script:WrResult -and $script:WrResult.Map -and $lvAl.Items.Count -gt 0) { if ([int](Export-AlignTable $tp) -gt 0) { $r.Table = $tp } }
-        # 12.15 rc3 : pistes finalement ecrites avec la table par motif (Get-WrResult)
-        if ($script:WrResult -and [int]$script:WrResult.Pat -gt 0) { Append-Log ((T 'Rapport : ') + ((T 'table par motif : {0} piste(s)') -f "$([int]$script:WrResult.Pat)")) }
+        # 12.15 rc3 : pistes finalement ecrites avec la table par motif, ou raison de son absence (PatT, PatWhy : Get-WrResult)
+        if ($script:WrResult -and $script:WrResult.PatT) { Append-Log ((T 'Rapport : ') + [string]$script:WrResult.PatT) }
+        elseif ($script:WrResult -and $script:WrResult.PatWhy) { Append-Log ((T 'Rapport : ') + ((T 'table par motif non employée : {0}') -f [string]$script:WrResult.PatWhy)) }
         if ($r.Table) { Append-Log ((T 'Rapport : journal enregistré dans {0} ; tableau des pistes dans {1}.') -f "$path", "$($r.Table)") }
         else { Append-Log ((T 'Rapport : journal enregistré dans {0} (aucun tableau de pistes pour cette écriture).') -f "$path") }
         Export-LogFile $path
@@ -607,6 +612,10 @@ function Get-WrResult($run) {
     elseif ([int]$s.DiskNo -gt 0) { $what += ((T ', disque {0}') -f "$($s.DiskNo)") }
     $by = if ($run.Target) { (T '{0}, écrit par le lecteur {1} pour le lecteur {2}') -f "$what", "$who", (Get-DriveLabel ([string]$run.Target)) } else { (T '{0}, écrit par le lecteur {1}') -f "$what", "$who" }
     $r = @{ Kind = ''; Title = ''; Text = ''; Tiles = @(); Map = $null; Advice = ''; Primary = $null; Next = $null }
+    # Etape 12i : le couple a une table que cette ecriture n a pas employee (Get-PatternPlan, 143) : raison en fin de texte,
+    # apres le verdict du controle, que l etiquette (deux lignes) montre toujours ; texte entier en infobulle et au rapport
+    $pno = ''
+    if ($run.PatWhy) { $r.PatWhy = [string]$run.PatWhy; $pno = ((T 'table par motif non employée : {0}') -f $r.PatWhy); $pno = ' ' + $pno.Substring(0, 1).ToUpper() + $pno.Substring(1) + '.' }
     if ($lo.Stopped -and -not $chk) {
         $r.Kind = 'stop'; $r.Title = (T 'Écriture arrêtée')
         $r.Text = (T "{0} : l'écriture a été arrêtée, la disquette n'est peut-être pas entièrement écrite.") -f "$by"
@@ -625,9 +634,12 @@ function Get-WrResult($run) {
         $badQ = ($r.Kind -eq 'ok' -and $null -ne $chk.Score -and [int]$chk.ScoreLvl -ge 3)
         if ($badQ) { $r.Kind = 'watch' }
         $r.Title = switch ($r.Kind) { 'ok' { (T 'Écriture réussie') } 'watch' { (T 'Écriture à vérifier') } default { (T 'Écriture à refaire') } }
-        # 12.15 rc3 : pistes finalement ecrites avec la table par motif (Complete-WriteCheck, 170)
-        if ([int]$chk.Pat -gt 0) { $r.Pat = [int]$chk.Pat; $by += (T ' ; ') + ((T 'table par motif : {0} piste(s)') -f "$([int]$chk.Pat)") }
-        $r.Text = (T '{0}. Contrôle : {1}.') -f "$by", "$($chk.Short)"
+        # 12.15 rc3 : pistes finalement ecrites avec la table par motif (Complete-WriteCheck, 170) ; etape 12i : « sur M » quand
+        # des reecritures sans elle en ont retire (PatN : pistes ecrites avec elle au lancement), meme toutes
+        $np = [int]$chk.Pat; $nm = [int]$chk.PatN
+        if ($nm -gt $np) { $r.PatT = ((T 'table par motif : {0} piste(s) sur {1}') -f "$np", "$nm") } elseif ($np -gt 0) { $r.PatT = ((T 'table par motif : {0} piste(s)') -f "$np") }
+        if ($r.PatT) { $r.Pat = $np; $by += (T ' ; ') + [string]$r.PatT }
+        $r.Text = ((T '{0}. Contrôle : {1}.') -f "$by", "$($chk.Short)") + $pno
         $q = if ($null -ne $chk.Score) { '{0} · {1}' -f "$($chk.Score)", (Get-WrScoreWord ([int]$chk.ScoreLvl)) } else { (T 'non mesurée') }
         # rc10 : ecriture a refaire : score des pistes lisibles, sans qualificatif (« bonne » laissait croire le resultat
         # acceptable)
@@ -679,6 +691,7 @@ function Get-WrResult($run) {
     $r.Kind = if ($good) { 'done' } else { 'fail' }
     $r.Title = if ($good) { (T 'Écriture terminée') } else { (T 'Écriture interrompue') }
     $r.Text = if ($good) { (T '{0}. Écriture rapide : chaque piste vérifiée par gw.') -f "$by" } else { (T "{0}. L'écriture n'est pas allée à son terme : voir le journal.") -f "$by" }
+    $r.Text += $pno
     $r.Tiles = @(@{ Cap = (T 'Contrôle'); Val = (T 'non demandé'); Ink = 'muted' },
                  @{ Cap = (T 'Vérification gw'); Val = $(if ($good) { (T 'réussie') } else { (T 'en échec') }); Ink = $(if ($good) { 'ok' } else { 'err' }) },
                  @{ Cap = (T 'Pistes réécrites'); Val = '0'; Ink = 'text' },
@@ -911,16 +924,19 @@ function Update-PagesEnabled {
 
 function Show-WrResultView($res) {
     # Ecran de fin (Get-WrResult) : bandeau a la couleur du verdict, quatre cases, carte des pistes (controle seulement),
-    # conseil, boutons ; positions recalculees (sans carte, le conseil et les boutons remontent)
+    # conseil, boutons ; positions recalculees (sans carte, le conseil et les boutons remontent ; texte du bandeau de plus de
+    # deux lignes, 12.15 rc3 : le bandeau grandit et la suite descend)
     if (-not $res) { return }
     $pnlWrBanner.Tag = [string]$res.Kind
     $lblWrResTitle.Text = [string]$res.Title
     $lblWrResTitle.ForeColor = switch ([string]$res.Kind) { 'ok' { $script:Theme.Ok } 'done' { $script:Theme.Ok } 'watch' { $script:Theme.WarnInk } default { $script:Theme.Danger } }
     $lblWrResText.Text = [string]$res.Text
     $tip.SetToolTip($lblWrResText, [string]$res.Text)
+    $lblWrResText.Height = [math]::Max(38, [int]$lblWrResText.GetPreferredSize((New-Object System.Drawing.Size($lblWrResText.Width, 0))).Height)
+    $pnlWrBanner.Height = $lblWrResText.Bottom + 4
     $pnlWrBanner.Invalidate()
     for ($i = 0; $i -lt 4; $i++) {
-        $tl = $script:WrTiles[$i]; $d = @($res.Tiles)[$i]
+        $tl = $script:WrTiles[$i]; $tl.Top = $pnlWrBanner.Bottom + 10; $d = @($res.Tiles)[$i]
         if ($d) { $tl.Tag.Cap.Text = [string]$d.Cap; $tl.Tag.Val.Text = [string]$d.Val; $tl.Tag.Val.ForeColor = Get-WrInk ([string]$d.Ink) }
     }
     $y = $script:WrTiles[0].Bottom + 10

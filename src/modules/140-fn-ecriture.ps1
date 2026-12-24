@@ -526,6 +526,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
     # gardent la verification de gw ($ctp.On faux). WriteSplice : fin d ecriture dite par gw pour chaque piste du flux (110)
     $pp = Get-PatternPlan ([string]$txtWFile.Text) ([bool]$slow) $tw $tgtDrive $xp $tl $cp $heads $userTs (@($base) + @(Get-WriteFormatArgs)) ([string]$emCheck) $wf
     if ($pp.Text) { Append-Log $pp.Text }
+    if ($pp.More) { Append-Log $pp.More }
     $ctp = Get-WriteContentPlan ([string]$txtWFile.Text) ([bool]$slow) $cp ([string]$emCheck) $userTs (@($base) + @(Get-WriteFormatArgs))
     if ($pp.On) { $ctp.On = $false; $script:WriteSplice = @{} }
     $vp = Get-WriteVerifyPlan $cp $ctp

@@ -301,6 +301,7 @@ $btnAlStart.Add_Click({
         [void](Show-AppMessage (T 'Le module d''analyse SCP n''a pas pu être compilé (Add-Type).') (T 'Mesure') 'OK' 'Warning'); return
     }
     $script:AlignLoop = [bool]$chkAlLoop.Checked
+    if (-not (Confirm-PatternMeasure)) { return }         # 12.15 rc3 : ecritures en attente de la table par motif (143)
     $script:AlLastMove = 0
     $script:QualView.Pass = 0                             # 12.8 (lot 3a) : nouvelle serie, passes de la mesure continue depuis 1
     Start-AlignCycle

@@ -480,6 +480,8 @@ $script:TargetRecalMaxGapNs = 20
 # 12.13 rc4, rc5 : la hausse au-dessus de X est reportee en partie a sa mediane quand D est la courbe propre multipliee
 # par un facteur k > 1 (140) ; hors garde-fous (XferHalfXShare, plancher min(regle unique, D)), cette mediane, donc le
 # niveau sur lequel un recalage se regle, ne change pas : regle '2' gardee, recalages appris repris
+# 12.15 rc3 (etape 12i), avant de changer TargetRule : comme CalibCalc (000), il perime toutes les tables par motif apprises
+# (champ Rule, Test-PatternValid, 143), que l utilisateur ne peut parfois plus reapprendre : prevoir leur conversion
 $script:TargetRule = '2'
 # Le recalage n est plus tenu par regime d ecriture (rc1 a rc4 : entree « + » pour un facteur au-dessus de 1).
 # TargetRecalItemKMin : minutes au plus entre la fin d une mesure sur l image et le lancement de l ecriture qui la suit,
@@ -850,9 +852,9 @@ $script:SettingDefs = [ordered]@{
     # raccord comprises, relues par le lecteur cible aussi bien ou mieux que celles de l original ; pas encore essaye sur la
     # machine d origine). Cle neuve restore.regular
     restoreRegular     = @{ Sec = 'restore'; Key = 'regular';            Type = 'bool';   Def = $false }
-    # 12.15 rc3 : table par motif des ecritures soignees d une image IPF pour un lecteur cible (143) ; decoche par defaut
-    # (essaye sur un seul couple de lecteurs). Cle neuve write.patternTable, ignoree par une version precedente
-    patternTable       = @{ Sec = 'write';   Key = 'patternTable';       Type = 'bool';   Def = $false }
+    # 12.15 rc3 : table par motif des ecritures soignees d une image IPF pour un lecteur cible (143) ; coche par defaut : sans
+    # table apprise, l ecriture reste celle du reglage decoche. Cle neuve write.patternTable, ignoree par une version precedente
+    patternTable       = @{ Sec = 'write';   Key = 'patternTable';       Type = 'bool';   Def = $true }
     jitterOk           = @{ Sec = 'quality'; Key = 'jitterOk';           Type = 'int';    Def = $script:JitterStdOk;    Min = 30; Max = 300; Var = 'JitterOk' }
     jitterWatch        = @{ Sec = 'quality'; Key = 'jitterWatch';        Type = 'int';    Def = $script:JitterStdWatch; Min = 40; Max = 600; Var = 'JitterWatch' }
     cleanPasses        = @{ Sec = 'tools';   Key = 'passes';             Type = 'int';    Def = 3;        Min = 1; Max = 20 }

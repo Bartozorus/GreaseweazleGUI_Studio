@@ -74,6 +74,7 @@ $want = [ordered]@{
     '112' = @('*')
     '120' = @('ConvertTo-SettingValue', 'Get-Cfg', 'Backup-ConfigBeforeRef', 'Export-CurveView', 'Export-DriveCurves', 'Import-DriveCurves', 'Read-DriveCurves', 'Read-CalibBackup', 'Get-CalibBackFiles')
     '140' = @('Get-DriveIds', 'Get-TargetDrive')
+    '143' = @('*')   # 12.15 rc3 : copie de secours des tables par motif (Restore-CalibBack, Reset-CalibProfiles, Edit-DriveData)
     '220' = @('Get-CurveDate', 'Get-DriveFamilyCurves')
     '230' = @('Test-CurveHd', 'Get-CalibFamilyName', 'Get-CurveCalc', 'Get-CurveCalcRef', 'Test-CurveCalcOk', 'Get-CurveCalcText', 'Test-CurveCalcBefore', 'ConvertTo-CurveConfig', 'ConvertFrom-CurveConfig', 'ConvertTo-LevelConfig')
     '240' = @('Get-CurveKeyLabel', 'Get-DriveCurveKey', 'Split-DriveCurveKey', 'Get-DriveCurve', 'Set-DriveCurve', 'Sync-PrecompCurves', 'Get-DriveCurveKeys', 'Get-DriveCurveLabel', 'Split-CrossDrive',

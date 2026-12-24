@@ -153,7 +153,7 @@ $tx = @{ fr = @('Effacement renforcé des pistes difficiles (10.0, 40.1) : {0} e
 $rel.Add('== fin du releve commun')
 if ($hasSet) {
 try {
-    $b = @(); $stop = 'Écriture arrêtée pendant l''effacement : rien n''a été écrit ; les pistes déjà effacées sont vierges.'
+    $b = @(); $tStop = 'Écriture arrêtée pendant l''effacement : rien n''a été écrit ; les pistes déjà effacées sont vierges.'
     foreach ($lg in 'fr', 'en') { foreach ($k in '1', '8') {
         $t = $tab[$k]; [void](Get-ErQueue 'pl' "n=$k"); $script:Lang = $lg; $script:GwIsErase = $true
         $w = @(); $o = @(); $i = 0
@@ -166,7 +166,7 @@ try {
             $hard = ($i -lt 2 * $t[0] -or $i -ge 2 * $t[0] + $t[1] + $t[2])
             $o += $(if ($i -lt 2 * $t[0]) { "S$i" } elseif ($hard) { "H$($i - 2 * $t[0] - $t[1] - $t[2])" } else { "R$($i - 2 * $t[0] + 1)" })
             $run = Get-WrEraseRunText $script:ErasePass; if (($run -ceq $tx[$lg][2]) -ne $hard) { $b += "$lg $k, commande $i : « $run »" }
-            $st = Get-WriteStopEraseText; $gen = (T $stop); if ($hard -or $k -ceq '1') { if ($st -cne $gen) { $b += "$lg $k, arret $i : « $st »" } } elseif ($st -ceq $gen -or -not $st.Contains("$($i - 2 * $t[0] + 1)")) { $b += "$lg $k, arret $i : « $st »" }
+            $st = Get-WriteStopEraseText; $gen = (T $tStop); if ($hard -or $k -ceq '1') { if ($st -cne $gen) { $b += "$lg $k, arret $i : « $st »" } } elseif ($st -ceq $gen -or -not $st.Contains("$($i - 2 * $t[0] + 1)")) { $b += "$lg $k, arret $i : « $st »" }
         }
         if (-not (Test-Same $o $w)) { $b += "$lg $k : $(@(Compare-Object $w $o | Select-Object -First 3 | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join ' , ')" }
         $script:FkLog.Clear(); Invoke-WriteQueueNext; if ($script:FkLog.Count) { $b += "$lg $k : ligne a l ecriture" }

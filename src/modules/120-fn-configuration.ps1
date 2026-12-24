@@ -750,6 +750,7 @@ function Save-Config {
         $cfg | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $script:ConfigFile -Encoding UTF8
         $script:LastCfgSave = @{ Path = $cfPath; Json = $cmpJson }
         if ($drCfg) { [void](Save-DriveRescue $drCfg) }   # 12.11 : copie de secours du registre, si son contenu a change
+        if (-not (Save-PatternRescue $ptCfg)) { $script:LastCfgSave = $null }   # 12.15 rc3 : copie de secours des tables par motif (143) ; echec : l appel suivant reessaie
         if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T 'enregistrement de la configuration') $swCfg.ElapsedMilliseconds }
         return $true
     } catch {
@@ -929,6 +930,7 @@ function Load-Config {
     $rsi = Import-TargetRecalSince (Get-Cfg $w 'targetRecalSince' $null)   # 12.15 rc2 (C5.2) : avant les recalages (Get-TargetRecalNs)
     $pti = Import-PatternTables (Get-Cfg $w 'patternTables' $null)         # 12.15 rc3 (143) : entree refusee ignoree, une ligne
     if ([int]$pti.Bad -gt 0) { Append-Log ((T "Configuration : {0} table(s) par motif illisible(s) ou d'une autre version, ignorée(s).") -f "$($pti.Bad)") }
+    [void](Read-PatternRescue); [void](Resume-PatternRescue)               # 12.15 rc3 (143) : tables que la configuration n a plus et qui valent encore, reprises de leur copie de secours
     $tr2 = Get-Cfg $w 'targetRecal2' $null
     if ($null -ne $tr2) { $tri = Import-TargetRecal $tr2 }
     else {

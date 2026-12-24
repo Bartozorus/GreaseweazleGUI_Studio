@@ -432,7 +432,8 @@ function New-TargetWriteMemory($tw, $wf, $xp, $rc, [bool]$slow, [string]$userTs,
     # nombre de pistes ecrites
     # 12.15 rc3 : reglage patternTable coche, ecriture lente, tete physique = tete logique : champ Pat (New-PatternWriteMem,
     # 143). $pat : @{ Q ; Tab ; W ; Dir } d une ecriture faite avec la table (Q > 0) : KLearn faux, la vraie valeur est dans
-    # Pat.KL ; sans $pat : forme sans table (premier apprentissage). Reglage decoche : aucun champ de plus
+    # Pat.KL ; sans $pat : forme sans table (premier apprentissage). Reglage decoche, ou image autre qu un IPF (la table ne
+    # sert qu a eux, Get-PatternCtxWhy) : aucun champ de plus
     $map = Get-WriteHeadSpecs $userTs 0 1
     $hs = @{}
     foreach ($lh in @($heads | ForEach-Object { [int]$_ } | Sort-Object -Unique)) {
@@ -447,7 +448,7 @@ function New-TargetWriteMemory($tw, $wf, $xp, $rc, [bool]$slow, [string]$userTs,
                          K = [math]::Round($kv, 3); KSrc = $ks; KMeasured = [bool](Test-TargetRecalKMeasured $wf $p $slow); KLearn = [bool](Test-TargetRecalKLearn $wf $p $slow); Zones = [int[]]@(); ZoneDz = @{} }
     }
     $pm = $null
-    if ($slow -and (Test-PatternOn) -and @('std', 'long') -contains [string]$tw.Fam -and @($hs.Keys | Where-Object { [int]$hs[$_].Phys -ne [int]$_ }).Count -eq 0) {
+    if ($slow -and (Test-PatternOn) -and [System.IO.Path]::GetExtension($img) -ieq '.ipf' -and @('std', 'long') -contains [string]$tw.Fam -and @($hs.Keys | Where-Object { [int]$hs[$_].Phys -ne [int]$_ }).Count -eq 0) {
         $kl = @{}; foreach ($lk in @($hs.Keys)) { $kl[[int]$lk] = [bool]$hs[$lk].KLearn }
         if ($pat -and [double]$pat.Q -gt 0) {
             $pm = New-PatternWriteMem $kl ([double]$pat.Q) $pat.Tab $pat.W $pat.Dir
@@ -633,6 +634,7 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
         $had = $script:LastTargetWrites.ContainsKey($pk)
         if ($had) { $script:LastTargetWrites.Remove($pk) }
         Append-Log ((T "Écriture pour le lecteur cible {0} interrompue : elle ne servira pas à recaler la courbe croisée {1} → {0}.") -f $tgt, $src)
+        if ($p.Prev) { $lost = [string](Get-PatternLostLine $p.Prev $src $tgt); if ($lost) { Append-Log $lost } }   # 12.15 rc3 (143)
         if ($had -and -not $script:Restore) { [void](Save-Config) }
         return
     }
@@ -689,21 +691,31 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
     $pst = $null; if ($p.Pat) { $pst = Get-PatternMemState $p }
     $nlw = Get-TargetWriteNoLearn $p
     if ($pst -and [double]$p.Pat.Q -gt 0) {
-        $pl = if ($pst.Learn) { (T "Écriture pour le lecteur cible {0} faite avec la table par motif et gardée en mémoire ({1}, {2} piste(s)) : une mesure de cette disquette par le lecteur {0} dans l'onglet « Qualité & alignement » mettra la table à jour, pas la courbe croisée {3} → {0}.") }
+        $lk = @(Get-PatternLacks $p $src $tgt) -join (T ' ; ')
+        $pl = if ($pst.Learn -and $lk) { (T "Écriture pour le lecteur cible {0} faite avec la table par motif et gardée en mémoire ({1}, {2} piste(s)) : la table sert déjà, mais il lui manque : {4}. Une mesure de cette disquette par le lecteur {0} dans l'onglet « Qualité & alignement » la complétera, sans changer la courbe croisée {3} → {0} ; faites-la tant que ce lecteur est branché à ce PC.") }
+              elseif ($pst.Learn) { (T "Écriture pour le lecteur cible {0} faite avec la table par motif et gardée en mémoire ({1}, {2} piste(s)) : la table sert déjà, sans autre mesure. Facultatif : une mesure de cette disquette par le lecteur {0} dans l'onglet « Qualité & alignement » mettra la table à jour, pas la courbe croisée {3} → {0}.") }
               else { (T "Écriture pour le lecteur cible {0} faite avec la table par motif et gardée en mémoire ({1}, {2} piste(s)) : une mesure de cette disquette par le lecteur {0} ne mettra à jour ni la table, ni la courbe croisée {3} → {0}.") }
-        Append-Log ($pl -f $tgt, "$($p.Date)", "$n", $src)
+        $pl = $pl -f $tgt, "$($p.Date)", "$n", $src, $lk
+        if ($pst.Learn) { $pl += ' ' + (T 'Pour cela, elle doit porter sur les cylindres 0 à 79 des deux têtes (« Complet (0-79) », têtes 0+1).') }
+        Append-Log $pl
     } elseif ($nlw.All) {
         $line = (T "Écriture pour le lecteur cible {0} terminée ({1}, {2} piste(s)) : elle ne pourra pas recaler la courbe croisée {3} → {0}, car son facteur n'a pas été mesuré sur la disquette elle-même.") -f $tgt, "$($p.Date)", "$n", $src
         $ht = Get-TargetWriteLearnHowText $how
         if ($ht) { $line += ' ' + $ht }
         Append-Log $line
     } else {
-        $m17 = ''; if ($pst -and $pst.Learn) { $m17 = ' ' + (T 'Cette mesure apprendra aussi la table par motif.') }
+        $m17 = ''; if ($pst -and $pst.Learn) { $m17 = ' ' + (T 'Cette mesure apprendra aussi la table par motif si elle porte sur les cylindres 0 à 79 des deux têtes (« Complet (0-79) », têtes 0+1).') }
         $line = (T "Écriture pour le lecteur cible {0} gardée en mémoire ({1}, {2} piste(s)) : une mesure de cette disquette par le lecteur {0} dans l'onglet « Qualité & alignement » pourra recaler la courbe croisée {3} → {0}.") -f $tgt, "$($p.Date)", "$n", $src
         if (@($nlw.Heads).Count -gt 0) { $line += ' ' + ((T "La tête {0} ne servira pas à ce recalage : son facteur n'a pas été mesuré sur la disquette elle-même.") -f ((@($nlw.Heads) | ForEach-Object { "$($_.Phys)" }) -join ', ')) }
         Append-Log ($line + $m17)
     }
-    if ($pst) { foreach ($l in @(Get-PatternMemLines $pst)) { Append-Log $l } }
+    if ($pst) {
+        foreach ($l in @(Get-PatternMemLines $pst)) { Append-Log $l }
+        # 12.15 rc3 (etape 12i) : ecriture sans empreinte, que la mesure ne reconnaitra pas
+        $l = [string](Get-PatternNoFpLine $p $pst $src $tgt); if ($l) { Append-Log $l }
+    }
+    # 12.15 rc3 (etape 12i) : ecritures en attente de mesure que la limite de memoires par couple vient de retirer
+    if ($prev) { foreach ($l in @(Get-PatternDropLines $p $prev $src $tgt)) { Append-Log $l } }
     if (-not $script:Restore) { [void](Save-Config) }
 }
 

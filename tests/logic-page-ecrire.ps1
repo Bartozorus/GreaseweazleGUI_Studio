@@ -32,6 +32,7 @@ $Wt = Get-TestRoot $Wt
 #      30/11/2026) : une seule etape en cours a la fois, lignes d information en puce, relecture puis comparaison puis
 #      reecritures, resultat de la mesure (Get-WrMeasureDone), mesure non faite non cochee.
 #  X3  12.15 (etape 9) : ligne du lecteur cible aux noms longs entiere, avant et pendant l ecriture, a deux tailles de page
+#  X4  12.15 rc3 : ecran de fin (Show-WrResultView) : texte du bandeau entier, la suite descend.
 #  X2  rc10 : rendu du suivi (Update-WrRunView) sur de vrais controles : textes, gras, detail sous l etape en cours,
 #      hauteurs.
 #  E1  rc10 : Export-WrReport : journal et tableau des pistes, meme date et heure, ligne de journal ; sans tableau.
@@ -599,6 +600,34 @@ $script:PePlan = @{ Refuse = ''; Segs = @(@{ T = 'effacement'; K = 'erase' }) };
 if ($pnlWr3.Height -ne 72 -or $script:WrPlanLabels[1].Top -ne 48 -or $script:WrPlanLabels[1].Height -ne 18) { $x3Bad += "plan court : cadre de $($pnlWr3.Height) px (72 attendus)" }
 Chk 'X3' ($x3Bad.Count -eq 0) "ligne du lecteur cible aux noms longs, avant et pendant l ecriture : $($x3Info -join ' ; ') ; ecarts : $(if ($x3Bad.Count) { $x3Bad -join ' ; ' } else { 'aucun' })"
 $tabWr = $tabW3; $script:WrView = $view0; $script:WrPlanLabels = $null; $script:WrPlanShown = 0; $script:WrRun = $null
+
+# X4 (12.15 rc3) : ecran de fin, vraie Show-WrResultView sur les controles de 522 (jamais affiches) : texte du bandeau entier
+# (titre long et raison du non-emploi de la table), cases, carte, conseil et boutons sous lui ; texte court : places d avant
+$x4Bad = @(); $genR = Join-Path $here 'gen-ecran-fin.ps1'
+$st4 = @($a522.EndBlock.Statements | ForEach-Object { $_.Extent.Text } | Where-Object { ($_ -match '^function New-Wr(Box|Label)' -or $_ -match '^\$script:WrFont' -or $_ -match '^\$(pnlWrBanner|lblWrRes\w+|pnlWrMap|lblWrMap|pnlWrAdvice|lblWrAdvice|btnWr(Primary|Detail|Export|Lib)|lblWrFoot)\b' -or $_ -match 'WrTiles (=|\+=)') -and $_ -notmatch '^\$\w+\.Add_|^\$tip' })
+[System.IO.File]::WriteAllText($genR, ((@([string]$all['Show-WrResultView'].Extent.Text) + $st4) -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding($true)))
+function Set-Btn($b, [string]$g = '', [string]$s = '') { }
+$th4 = $script:Theme; $script:Theme = $th4.Clone(); $script:Theme.Accent2 = [System.Drawing.Color]::Blue
+$tabF = New-Object System.Windows.Forms.TabPage; $tabF.Font = New-Object System.Drawing.Font('Segoe UI', 9.75); . $genR; Remove-Item -LiteralPath $genR -Force
+$tabF.Controls.AddRange([System.Windows.Forms.Control[]](@($pnlWrBanner) + @($script:WrTiles) + @($pnlWrMap, $pnlWrAdvice, $btnWrPrimary, $btnWrDetail, $btnWrExport, $btnWrLib, $lblWrFoot)))
+$x4H = @()
+foreach ($lg in 'fr', 'en', 'court') {
+    $script:Lang = $(if ($lg -eq 'en') { 'en' } else { 'fr' })
+    $tx = "« Essai », écrit par le lecteur A pour le lecteur 0. Contrôle : 160/160."
+    if ($lg -ne 'court') { $tx = "« $('Titre très long de disquette ' * 3)», écrit par le lecteur $nA pour le lecteur $nB. " + ((T 'Table par motif non employée : {0}.') -f ((T "cette écriture ne permettra pas de l'apprendre, son facteur n'ayant pas été mesuré sur la disquette : il faudra une écriture dont « Mesurer la disquette avant l'écriture lente » aura déterminé ce facteur sur l'image à écrire, puis une mesure de la disquette par le lecteur {0}") -f $nB)) }
+    foreach ($map in $null, @{ '0.0' = 'ok' }) {
+        Show-WrResultView @{ Kind = 'ok'; Title = 'Titre'; Text = $tx; Tiles = @(); Map = $map; Advice = 'Conseil.'; Primary = @{ Text = 'Suivant'; Act = 'next' } }
+        $need = $lblWrResText.GetPreferredSize((New-Object System.Drawing.Size($lblWrResText.Width, 0))).Height; $id = "$lg $(if ($map) { 'carte' } else { 'sans carte' })"
+        if ($lblWrResText.Height -lt $need -or $lblWrResText.Bottom -gt $pnlWrBanner.Height) { $x4Bad += "$id : texte coupe ($($lblWrResText.Height) px pour $need, bandeau $($pnlWrBanner.Height))" }
+        $y = $pnlWrBanner.Bottom + 10; foreach ($p in $script:WrTiles) { if ($p.Top -ne $y) { $x4Bad += "$id : case a $($p.Top) px pour $y" } }
+        $y = $script:WrTiles[0].Bottom + 10; if ($map) { if ($pnlWrMap.Top -ne $y) { $x4Bad += "$id : carte" }; $y = $pnlWrMap.Bottom + 10 }
+        if ($pnlWrAdvice.Top -ne $y -or $btnWrPrimary.Top -ne $pnlWrAdvice.Bottom + 12 -or $lblWrFoot.Top -ne $btnWrPrimary.Bottom + 8) { $x4Bad += "$id : conseil ou boutons" }
+    }
+    $x4H += "$lg $($pnlWrBanner.Height) px"
+    if (($lg -ne 'court') -ne ($pnlWrBanner.Height -gt 88) -or ($lg -eq 'court' -and $script:WrTiles[0].Top -ne 106)) { $x4Bad += "$lg : bandeau de $($pnlWrBanner.Height) px" }
+}
+$script:Lang = 'fr'; $script:WrTiles = $null; $script:Theme = $th4
+Chk 'X4' ($x4Bad.Count -eq 0) "ecran de fin : texte long entier, suite descendue ; texte court : bandeau de 88 px et cases a 106 px, comme avant ($($x4H -join ', ')) ; ecarts : $(if ($x4Bad.Count) { $x4Bad -join ' ; ' } else { 'aucun' })"
 
 # =====================================================================================================================
 '--- E : export du rapport (rc10)'

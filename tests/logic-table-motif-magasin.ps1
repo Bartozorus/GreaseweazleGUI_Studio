@@ -194,7 +194,7 @@ function Get-DriveIds { return @() }
 $script:PrecompStd = $script:PrecompStdDefault; $script:PrecompLong = $script:PrecompLongDefault
 Reset-CalibProfiles; $mg = $script:MsgText; $lg = $script:Log.ToArray() -join "`n"; $np = $script:PatternTables.Count
 Reset-Fk; Reset-CalibProfiles; $mg2 = $script:MsgText; $lg2 = $script:Log.ToArray() -join "`n"
-Chk '10f' ($np -eq 0 -and $mg.Contains("Les tables par motif apprises pour un lecteur cible (2) sont effacées aussi : seule une nouvelle mesure par ce lecteur en apprendra une autre.") -and $lg.Contains('Tables par motif effacées avec les calibrations (2).') -and $mg2.Length -gt 50 -and -not $mg2.Contains('motif') -and -not $lg2.Contains('motif')) "« Effacer les calibrations » : la fenetre cite les deux tables, magasin vide, une ligne de journal ; sans table : rien de plus"
+Chk '10f' ($np -eq 0 -and $mg.Contains("Les tables par motif apprises pour un lecteur cible (2) sont effacées aussi. Leur copie de secours est gardée : une table revient avec sa courbe croisée si « Revenir à une calibration précédente » la rétablit.") -and $lg.Contains('Tables par motif effacées avec les calibrations (2).') -and $mg2.Length -gt 50 -and -not $mg2.Contains('motif') -and -not $lg2.Contains('motif')) "« Effacer les calibrations » : la fenetre cite les deux tables, magasin vide, une ligne de journal ; sans table : rien de plus"
 
 # =====================================================================================================================
 '--- 7c : memoire de l ecriture'
@@ -215,13 +215,13 @@ function End-FkWrite($m, [bool]$print = $true, $rep = $null) {
     return (@($script:Log.ToArray()) -join "`n") -replace '\d\d/\d\d/\d{4} \d\d:\d\d', 'DATE'
 }
 $M10 = 'tête {0} : écriture faite avec la table par motif, son asymétrie ne dit rien de la courbe croisée'
-$M16 = "Écriture pour le lecteur cible BETA faite avec la table par motif et gardée en mémoire (DATE, 160 piste(s)) : une mesure de cette disquette par le lecteur BETA dans l'onglet « Qualité & alignement » mettra la table à jour, pas la courbe croisée ALPHA → BETA."
+$M16 = "Écriture pour le lecteur cible BETA faite avec la table par motif et gardée en mémoire (DATE, 160 piste(s)) : la table sert déjà, sans autre mesure. Facultatif : une mesure de cette disquette par le lecteur BETA dans l'onglet « Qualité & alignement » mettra la table à jour, pas la courbe croisée ALPHA → BETA. Pour cela, elle doit porter sur les cylindres 0 à 79 des deux têtes (« Complet (0-79) », têtes 0+1)."
 $M16b = "Écriture pour le lecteur cible BETA faite avec la table par motif et gardée en mémoire (DATE, 160 piste(s)) : une mesure de cette disquette par le lecteur BETA ne mettra à jour ni la table, ni la courbe croisée ALPHA → BETA."
 $OLD = "Écriture pour le lecteur cible BETA gardée en mémoire (DATE, 160 piste(s)) : une mesure de cette disquette par le lecteur BETA dans l'onglet « Qualité & alignement » pourra recaler la courbe croisée ALPHA → BETA."
 $OLD1 = $OLD + " La tête 1 ne servira pas à ce recalage : son facteur n'a pas été mesuré sur la disquette elle-même."
 $OLD0 = "Écriture pour le lecteur cible BETA terminée (DATE, 160 piste(s)) : elle ne pourra pas recaler la courbe croisée ALPHA → BETA, car son facteur n'a pas été mesuré sur la disquette elle-même."
-$M17 = ' Cette mesure apprendra aussi la table par motif.'
-$M18 = 'Table par motif, tête {0} non apprise : facteur de la disquette non mesuré sur elle.'
+$M17 = ' Cette mesure apprendra aussi la table par motif si elle porte sur les cylindres 0 à 79 des deux têtes (« Complet (0-79) », têtes 0+1).'
+$M18 = "Table par motif, tête {0} non apprise : facteur de la disquette non mesuré sur elle. Pour l'apprendre, réécrivez l'image en « Soignée », disquette mesurée sur l'image à écrire avant l'écriture."
 
 Reset-Fk; $script:PatternTables['ALPHA>BETA|std'] = New-FkEntry
 $m = New-FkMem $wf2 (New-FkTab)
@@ -239,12 +239,17 @@ $l1 = End-FkWrite (New-FkMem $wf2 (New-FkTab)); $kept = $script:LastTargetWrites
 $l2 = End-FkWrite (New-FkMem $wf1 (New-FkTab)); $l3 = End-FkWrite (New-FkMem $wf0 (New-FkTab)); $l4 = End-FkWrite (New-FkMem $wf2 (New-FkTab)) $false
 $c3 = ($l1 -ceq $M16 -and $kept.Pat.Q -eq 0.8 -and $l2 -ceq ($M16 + "`n" + ($M18 -f '1')) -and $l3 -ceq ($M16b + "`n" + ($M18 -f '0') + "`n" + ($M18 -f '1')) -and $l4 -ceq $M16b -and -not ($l1 + $l2 + $l3 + $l4).Contains("son facteur n'a pas été mesuré"))
 Chk '7c3' $c3 "fin d une ecriture avec la table : une mesure mettra la table a jour ; tete 1 sans facteur mesure : nommee ; aucune tete, ou disquette sans empreinte : aucune promesse ; jamais « son facteur n a pas ete mesure »$(if (-not $c3) { " ; lignes : $l1 // $l2 // $l3 // $l4" })"
+# Table incomplete au magasin : la mesure n est pas « facultative », la partie manquante est nommee (tete, zone)
+$tf = New-FkTab; $M16c = "Écriture pour le lecteur cible BETA faite avec la table par motif et gardée en mémoire (DATE, 160 piste(s)) : la table sert déjà, mais il lui manque : {0}. Une mesure de cette disquette par le lecteur BETA dans l'onglet « Qualité & alignement » la complétera, sans changer la courbe croisée ALPHA → BETA ; faites-la tant que ce lecteur est branché à ce PC. Pour cela, elle doit porter sur les cylindres 0 à 79 des deux têtes (« Complet (0-79) », têtes 0+1)."
+$ef = $script:PatternTables['ALPHA>BETA|std']; $script:PatternTables['ALPHA>BETA|std'] = New-FkEntry 'std' @(0); $i1 = End-FkWrite (New-FkMem $wf2 $tf); $i3 = End-FkWrite (New-FkMem $wf1 $tf); $script:Lang = 'en'; $i4 = End-FkWrite (New-FkMem $wf2 $tf); $script:Lang = 'fr'
+$script:PatternTables['ALPHA>BETA|std'] = New-FkEntry; $script:PatternTables['ALPHA>BETA|std'].D.Remove('0.3'); $i2 = End-FkWrite (New-FkMem $wf2 $tf); $script:PatternTables['ALPHA>BETA|std'] = $ef
+Chk '7c3b' ($i1 -ceq ($M16c -f 'tête 1') -and $i2 -ceq ($M16c -f 'tête 0, cylindres 65-79') -and $i3 -ceq ($M16 + "`n" + ($M18 -f '1')) -and $i4.Contains('the table is already in use, but it lacks: head 1. Measuring this disk')) "fin d une ecriture avec une table incomplete : ce qui manque est nomme, la mesure n est plus dite facultative ; tete manquante que cette ecriture ne peut pas apprendre : ligne d avant, et sa raison ; lignes : $i1 // $i2"
 $s1 = End-FkWrite (New-FkMem $wf2); $k0 = $script:LastTargetWrites['ALPHA>BETA']; $s2 = End-FkWrite (New-FkMem $wf1); $s3 = End-FkWrite (New-FkMem $wf0); $s4 = End-FkWrite (New-FkMem $wf2) $false
 $c4 = ($s1 -ceq ($OLD + $M17) -and $k0.Pat.Q -eq 0 -and $k0.Pat.KL['0'] -and $k0.Pat.KL['1'] -and $k0.Pat.Base.Count -eq 0 -and $k0.H['0'].KLearn -eq $true -and (Get-TargetWriteKLearnWhy $k0 '0') -ceq '' -and $s2 -ceq ($OLD1 + $M17 + "`n" + ($M18 -f '1')) -and $s3 -ceq ($OLD0 + "`n" + ($M18 -f '0') + "`n" + ($M18 -f '1')) -and $s4 -ceq $OLD)
 Chk '7c4' $c4 "fin d une ecriture sans table, reglage coche : ligne habituelle suivie de la promesse du premier apprentissage, le recalage reste possible ; tete sans facteur nommee ; sans empreinte ou sans tete mesuree : pas de promesse$(if (-not $c4) { " ; lignes : $s1 // $s2 // $s3 // $s4" })"
 $script:Lang = 'en'; $x1 = End-FkWrite (New-FkMem $wf1 (New-FkTab)); $x2 = End-FkWrite (New-FkMem $wf1); $script:Lang = 'fr'
-Chk '7c5' ($x1.StartsWith('Write for target drive BETA made with the pattern table and kept in memory (DATE, 160 track(s)): measuring this disk with drive BETA in the "Quality & alignment" tab will update the table, not the cross curve ALPHA → BETA.') -and $x1.EndsWith("`nPattern table, head 1 not learned: disk factor not measured on this disk.") -and
-            $x2.Contains(' This measurement will also learn the pattern table.') -and -not ($x1 + $x2).Contains('motif')) "anglais : « $(($x1 -split "`n")[1]) »"
+Chk '7c5' ($x1.StartsWith('Write for target drive BETA made with the pattern table and kept in memory (DATE, 160 track(s)): the table is already in use, no further measurement is needed. Optional: measuring this disk with drive BETA in the "Quality & alignment" tab will update the table, not the cross curve ALPHA → BETA.') -and $x1.EndsWith("`nPattern table, head 1 not learned: disk factor not measured on this disk. To learn it, rewrite the image with `"Careful`", with the disk measured on the image to write before the write.") -and
+            $x2.Contains(' This measurement will also learn the pattern table if it covers cylinders 0 to 79 of both heads ("Full (0-79)", heads 0+1).') -and -not ($x1 + $x2).Contains('motif')) "anglais : « $(($x1 -split "`n")[1]) »"
 $ph = New-FkMem $wf2 (New-FkTab) 'hswap'; $pf = New-FkMem $wf2 $null '' $false; $phd = New-FkMem $wf2 $null '' $true @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'hd' }
 Chk '7c6' (-not $ph.ContainsKey('Pat') -and $ph.H['0'].KLearn -eq $true -and -not $pf.ContainsKey('Pat') -and -not $phd.ContainsKey('Pat')) "tetes echangees (hswap), ecriture rapide, haute densite : aucun champ Pat, apprentissage du recalage inchange"
 $noTab = ''; try { [void](New-FkMem $wf2 @{ Q = 0.8; Tab = @{ 0 = $null; 1 = $null }; W = @{}; Dir = @() }) } catch { $noTab = $_.Exception.Message }
@@ -289,7 +294,7 @@ foreach ($q in 0, 1) {
 }
 Chk '7c11' ($b11.Count -eq 0) "pistes 1 a 79 non ecrites par gw gardees avec la memoire, relues de la configuration ; tout ecrit : aucun champ ; 23 pistes par tete : aucune promesse, 24 : promesse ; ecarts : $(if ($b11.Count) { $b11 -join ' | ' } else { 'aucun' })"
 # Tete corrigee en entier au controle (vraies Get-TargetWriteZoneCyls et Get-TargetWriteZoneDz) : aucune promesse pour elle
-$MF = "Table par motif, tête {0} non apprise : corrigée au contrôle après écriture sur toute son étendue ou presque, d'une valeur que la mesure ne sait pas retirer."
+$MF = "Table par motif, tête {0} non apprise : corrigée au contrôle après écriture sur toute son étendue ou presque, d'une valeur que la mesure ne sait pas retirer. Pour l'apprendre, décochez « Corriger une tête écartée de l'attendu (lecteur cible) » dans la page « Paramètres », puis réécrivez l'image."
 $b12 = @()
 foreach ($hs in @(@(), @(0), @(0, 1))) {
     $rep = @{ State = @{}; Round = 1; Written = $wAll.Clone(); HeadPrecompOrig = @{ 0 = '0=50:40=40'; 1 = '0=48:40=38' }; HeadPrecomp = @{ 0 = '0=60:40=50'; 1 = '0=58:40=48' }; Zones = @($hs | ForEach-Object { @{ H = $_; C0 = 0; C1 = 79; Head = $true; State = 'ok' } }) }
@@ -322,7 +327,20 @@ Set-Setting 'patternTable' $true; $dOn = End-FkWrite (New-FkMem $wf1); $cfgOn = 
 Chk 'D2' ($d1 -ceq $OLD1 -and $d2 -ceq $OLD -and $d3 -ceq $OLD0 -and -not $cfgD.Contains('"pat"') -and $dOn -cne $d1 -and $cfgOn.Contains('"pat"')) "fin de l ecriture et configuration de la memoire : lignes et champs de la 12.15 rc2 ; les memes appels, reglage coche, en different"
 $cfgOld = '{"ALPHA>BETA":{"id":"W1","date":"22/11/2026 10:00","at":"2026-11-22 10:00:00","image":"essai.ipf","prot":[],"mix":[],"fam":"std","slow":true,"tracks":160,"heads":[0,1],"verdict":"ok","calc":"12.10","rule":"2","h":{"0":{"phys":0,"w":"0=50","o":0,"oRecal":0.0,"xDate":"x","xKey":"std_h0","k":0.74,"kSrc":"mesure","kMeasured":true,"kLearn":true,"zones":[]}}}}'
 [void](Import-LastTargetWrites ($cfgOld | ConvertFrom-Json)); $mo = $script:LastTargetWrites['ALPHA>BETA']
-Chk 'D3' (-not $mo.ContainsKey('Pat') -and (Get-TargetWriteKLearnWhy $mo '0') -ceq '' -and -not (Get-Sig (Export-LastTargetWrites)).Contains('"pat"') -and $script:SettingDefs['patternTable'].Def -eq $false -and -not $script:SettingDefs['patternTable'].Contains('Var')) "memoire d une version sans la table : relue sans champ Pat, apprend comme avant ; reglage decoche par defaut"
+Chk 'D3' (-not $mo.ContainsKey('Pat') -and (Get-TargetWriteKLearnWhy $mo '0') -ceq '' -and -not (Get-Sig (Export-LastTargetWrites)).Contains('"pat"') -and $script:SettingDefs['patternTable'].Def -eq $true -and -not $script:SettingDefs['patternTable'].Contains('Var')) "memoire d une version sans la table : relue sans champ Pat, apprend comme avant ; reglage coche par defaut"
+
+# Etape 12i : phrase de la fenetre de choix de la calibration croisee : tables qui valent encore, couple et famille nommes
+Reset-Fk; $z = @((Get-PatternCrossNote 'ALPHA' @('BETA', 'GAMMA')) -ceq ''); $script:PatternTables['ALPHA>BETA|std'] = New-FkEntry
+$x1 = Get-PatternCrossNote 'ALPHA' @('GAMMA', 'BETA'); $z += ($x1.StartsWith("Table par motif apprise sur la courbe actuelle : ALPHA → BETA ($(Get-CalibFamilyName 'std')). ") -and $x1.EndsWith('« Revenir à une calibration précédente » rétablit la courbe et sa table.'))
+$z += ((Get-PatternCrossNote 'ALPHA' @('GAMMA')) -ceq '' -and (Get-PatternCrossNote 'BETA' @('ALPHA')) -ceq '')
+$script:Lang = 'en'; $x2 = Get-PatternCrossNote 'ALPHA' @('BETA'); $script:Lang = 'fr'; $z += ($x2.StartsWith('Pattern table learned on the current curve: ALPHA → BETA (') -and $x2.EndsWith('"Return to a previous calibration" restores the curve and its table.'))
+$script:PatternTables['ALPHA>BETA|std'].Calc = '1.0'; $z += ((Get-PatternCrossNote 'ALPHA' @('BETA')) -ceq '')
+Chk '7i' ($z -notcontains $false) "calibration croisee : « $x1 » ; anglais ; ni table, ni cible concernee, table deja perimee : rien ($($z -join ', '))"
+# Etape 12i : raisons des pistes ecrites directement, une par code de Get-PatternFlux
+$x1 = Get-PatternDirectText @{ '0.0' = 'cyl0'; '0.1' = 'cyl0'; '80.0' = 'cyl'; '12.1' = 'len'; '5.0' = 'den'; '4.1' = 'ref'; '6.0' = 'gap'; '7.0' = 'tab'; '9.0' = 'max'; '8.0' = 'min'; '10.0' = 'self' }
+$script:Lang = 'en'; $x2 = Get-PatternDirectText @{ '0.0' = 'cyl0'; '7.0' = 'tab' }; $script:Lang = 'fr'
+Chk '7j' ($x1 -ceq "Pistes écrites directement depuis l'image, par raison : cylindre 0 : 0.0, 0.1 ; au-delà du cylindre 79 : 80.0 ; précompensation adaptée à la longueur de la piste : 12.1 ; densité, flux de référence ou raccord : 4.1, 5.0, 6.0 ; zone sans table : 7.0 ; déplacement hors des limites : 8.0, 9.0, 10.0." -and
+          $x2 -ceq 'Tracks written directly from the image, by reason: cylinder 0: 0.0; zone without table: 7.0.' -and (Get-PatternDirectText @{}) -ceq '') "raisons : « $x1 » ; « $x2 » ; sans piste directe : rien"
 
 "=== bilan logic-table-motif-magasin : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$(if ($script:Fail) { " ; NON CONFORMES : $($script:FailIds -join ', ')" }) ; $([int]$sw.Elapsed.TotalSeconds) s"
 if ($script:Fail) { exit 1 }

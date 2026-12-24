@@ -686,6 +686,12 @@ $keep = ($script:TargetRecal.Count -eq 2 -and -not $g1.Ok -and $g1.Error)
 $script:ProtectOk = $true
 $g2 = Undo-TargetRecalGesture $s
 Chk 'D3' ($keep -and $g2.Ok -and $script:TargetRecal.Count -eq 0 -and $script:ProtectN -eq 2 -and $script:Saves -eq 1 -and -not $s.Recal.Enabled -and ([string]$s.State.Text).Contains('annulé : 2 tête(s)') -and ([string]$script:ConfirmArgs.Heading).Contains('Annuler le recalage')) 'Annuler le recalage : confirmation, copie de la configuration d abord (echec : rien), recalages retires, enregistre'
+# 12.15 rc3 (etape 12i) : la table par motif du couple n est pas oubliee par ces boutons : une phrase le dit, si elle existe
+function Test-PatternStored([string]$s, [string]$t) { return ("$s>$t" -ceq 'A>0') }
+$t0 = [string]$script:ConfirmArgs.Text; $script:ConfirmAns = $false; $t4 = @()
+foreach ($l in 'fr', 'en') { $script:TargetRecal['A>0|std_h0'] = @{ Ns = -3.7; N = 1; Items = @(@{ WriteId = 'W1'; Est = -7.4; NR = 1 }); XDate = $XD; Calc = $script:CalibCalc; At = '' }; $script:PatternTables = @{ 'A>0|std' = @{} }; $script:Lang = $l; [void](Undo-TargetRecalGesture $s); $t4 += [string]$script:ConfirmArgs.Text }
+$script:Lang = 'fr'; $script:PatternTables = @{}; $script:TargetRecal.Clear(); $script:ConfirmAns = $true
+Chk 'D4' (-not $t0.Contains('table par motif') -and $t4[0].Contains("La table par motif A → 0 est gardée dans les deux cas : si le lecteur 0 a été réparé, ou remplacé sous le même nom, oubliez-la aussi") -and $t4[1].Contains('The pattern table A → 0 is kept in both cases')) "oubli des relectures : phrase sur la table, francais et anglais ; sans table : rien"
 
 # =====================================================================================================================
 # E : « Effacer les calibrations »

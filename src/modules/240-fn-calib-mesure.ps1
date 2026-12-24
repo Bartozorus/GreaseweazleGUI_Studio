@@ -350,10 +350,12 @@ function Reset-CalibProfiles {
     if ($script:TargetRecal) { $nRc = @(@($script:TargetRecal.Keys) | Where-Object { $script:TargetRecal[$_] }).Count }
     if ($script:LastTargetWrites) { $nLw = @(@($script:LastTargetWrites.Keys) | Where-Object { $script:LastTargetWrites[$_] }).Count }
     if ($nRc + $nLw -gt 0) { $msg += "`n" + ((T "Les recalages des courbes croisées ({0}) et la mémoire des dernières écritures pour un lecteur cible ({1}) sont effacés aussi.") -f "$nRc", "$nLw") }
-    # 12.15 rc3 : tables par motif (143) effacees aussi, quel que soit le reglage ; elles ne se retrouvent que par une mesure
+    # 12.15 rc3 : tables par motif (143) effacees aussi, quel que soit le reglage ; leur copie de secours les garde
     $nPt = 0
     if ($script:PatternTables) { $nPt = @(@($script:PatternTables.Keys) | Where-Object { $script:PatternTables[$_] }).Count }
-    if ($nPt -gt 0) { $msg += "`n" + ((T "Les tables par motif apprises pour un lecteur cible ({0}) sont effacées aussi : seule une nouvelle mesure par ce lecteur en apprendra une autre.") -f "$nPt") }
+    # Copie ecrite avant la question : sans elle, le message ne la promet pas
+    if ($nPt -gt 0 -and -not (Save-PatternRescue)) { $msg += "`n" + ((T "Les tables par motif apprises pour un lecteur cible ({0}) sont effacées aussi, et leur copie de secours n'a pas pu être écrite (voir le journal) : répondez Non pour les garder. Une fois effacées, seules des mesures par le lecteur cible en feront apprendre d'autres.") -f "$nPt") }
+    elseif ($nPt -gt 0) { $msg += "`n" + ((T "Les tables par motif apprises pour un lecteur cible ({0}) sont effacées aussi. Leur copie de secours est gardée : une table revient avec sa courbe croisée si « Revenir à une calibration précédente » la rétablit.") -f "$nPt") }
     # 12.7 : boite par Show-AppMessage (code modifie), comme les autres messages de la 12.7
     $r = Show-AppMessage $msg (T 'Effacer les calibrations') 'YesNo' 'Warning'
     if ($r -ne 'Yes') { return }
@@ -366,6 +368,7 @@ function Reset-CalibProfiles {
     $script:ContentMeasures = @()                                     # 12.8.1 : facteurs mesures
     $script:TargetRecal = @{}; $script:LastTargetWrites = @{}         # 12.11 rc8 (R17) : recalages et memoire des ecritures pour un lecteur cible
     $script:TargetRecalSince = @{}                                     # 12.15 rc2 (C5.2) : dates d oubli des relectures
+    [void](Sync-PatternRescue)                                         # 12.15 rc3 : copie de secours a jour avant le retrait
     $script:PatternTables = @{}                                        # 12.15 rc3 : tables par motif
     $script:TargetRecalLegacy = $null                                 # 12.12 (rc5) : et le bloc des recalages d une version anterieure
     $script:PrecompStd = $script:PrecompStdDefault; $script:PrecompLong = $script:PrecompLongDefault
@@ -566,7 +569,9 @@ function Restore-CalibBack($item, [switch]$Confirmed) {
     # d un autre calcul : conservee pour le calcul actuel (KeptFor, comme « Conserver ces courbes » au demarrage). Courbes de
     # ces cles en attente du choix ($script:OldCalib) : retirees de l attente, et les niveaux de la calibration rapide mis de
     # cote avec elles repris dans $script:LevelShifts, comme « Conserver ces courbes » (Resolve-OldCalibrations ; Load-Config
-    # ne garde au demarrage suivant que ceux d une courbe de meme date). Rend $true si le retour est fait
+    # ne garde au demarrage suivant que ceux d une courbe de meme date). 12.15 rc3 : courbe croisee retablie : table par motif
+    # apprise sur elle reprise de sa copie de secours si celle du magasin manque ou ne vaut pas (Resume-PatternRescue, 143),
+    # sauf « oubliee ». Rend $true si le retour est fait
     $info = Get-CalibBackInfo $item
     if (-not $info.Ok -or $info.Same) { return $false }
     if ($info.NeedCheck -and -not $Confirmed) { return $false }
@@ -620,7 +625,9 @@ function Restore-CalibBack($item, [switch]$Confirmed) {
     $rp = @($repl | ForEach-Object { Get-DriveCurveLabel $_ })
     $cv0 = $item.Curves[$names[0]]
     Append-Log ((T "Calibration précédente rétablie : {0} (calibration du {1}, calcul {2}), lue dans {3}. Courbes remplacées : {4}.") -f ($info.Labels -join (T ' ; ')), [string]$item.Date, (Get-CurveCalcText $cv0), [string]$item.File, $(if ($rp.Count -gt 0) { $rp -join (T ' ; ') } else { (T 'aucune') }))
+    $nPt = 0; if ($x -and [string]$item.Family -cne 'hd') { $nPt = [int](Resume-PatternRescue $src $tgt ([string]$item.Family)) }
     [void](Save-Config)
+    if ($nPt -gt 0) { try { Update-WritePlanUi } catch { } }
     return $true
 }
 

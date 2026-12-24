@@ -197,7 +197,8 @@ function Edit-DriveData([string]$from, [string]$to, [switch]$Check) {
     # source et comme cible ; (8) $script:DriveLast ; 12.11 rc8 (R17) : (9) cles de $script:TargetRecal
     # (« source>cible|famille_hN ») et (10) de $script:LastTargetWrites (« source>cible »), la source comme la cible (leurs
     # entrees ne portent pas les lecteurs : la cle les dit) ; 12.15 rc3 : (12) cles de $script:PatternTables
-    # (« source>cible|famille »), de meme. La vue ($script:PrecompCurves) n est jamais ecrite ici :
+    # (« source>cible|famille »), de meme, et celles de leur copie de secours (Move-PatternRescue, 143 ; retrait : elle garde
+    # ses tables). La vue ($script:PrecompCurves) n est jamais ecrite ici :
     # l appelant la refait par Sync-PrecompCurves.
     # Jamais de fusion : refus sans effet si $to porte deja une donnee (Get-DriveData : Any) ou si une cle d arrivee
     # existe deja. $to egal a $from a la casse pres (correction de casse d un nom) : admis, ce refus ne s applique pas.
@@ -357,6 +358,7 @@ function Edit-DriveData([string]$from, [string]$to, [switch]$Check) {
     if ($null -ne $script:TargetRecal) { $script:TargetRecal = $nRc }
     if ($null -ne $script:LastTargetWrites) { $script:LastTargetWrites = $nLw }
     if ($null -ne $script:TargetRecalSince) { $script:TargetRecalSince = $nRs }   # 12.15 rc2 (C5.2)
+    Move-PatternRescue $from $to                                                  # 12.15 rc3 : avant le magasin
     if ($null -ne $script:PatternTables) { $script:PatternTables = $nPt }         # 12.15 rc3
     if ($hasLg) {
         # meme objet, proprietes renommees : les cles ont ete calculees sans conflit au premier temps
@@ -1947,6 +1949,8 @@ function Undo-TargetRecalGesture($s) {
     # 12.15 rc2 (C5.2) : second bouton « Oublier les relectures passees » : relectures du couple gardees (historique) mais
     # plus comptees (Set-TargetRecalSince, 172), pour toutes les familles du couple
     $txt += "`n`n" + ((T "Après une réparation ou un réglage du lecteur {0}, oubliez les relectures passées : le recalage repartira des prochaines relectures, et l'historique reste gardé.") -f "$($x.Tgt)")
+    # 12.15 rc3 (etape 12i) : la table par motif du couple n est ni oubliee ni marquee ici
+    if ($script:PatternTables -and $script:PatternTables.Count -gt 0 -and (Test-PatternStored ([string]$x.Src) ([string]$x.Tgt))) { $txt += "`n`n" + ((T "La table par motif {0} → {1} est gardée dans les deux cas : si le lecteur {1} a été réparé, ou remplacé sous le même nom, oubliez-la aussi (page « Paramètres », ligne « Table apprise », « Oublier… »).") -f "$($x.Src)", "$($x.Tgt)") }
     $go = [bool](Show-AppConfirm -Title (T 'Lecteurs') -Heading ((T 'Annuler le recalage de la courbe croisée {0} → {1} ?') -f "$($x.Src)", "$($x.Tgt)") -Text $txt -GoText (T 'Annuler le recalage') -GoGlyph 'Delete' -Level 'warn' -AltText (T 'Oublier les relectures passées'))
     $forget = (-not $go -and [string]$script:ConfirmChoice -eq 'alt')
     if (-not $go -and -not $forget) { return $res }

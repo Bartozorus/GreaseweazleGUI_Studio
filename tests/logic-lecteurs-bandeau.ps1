@@ -106,7 +106,9 @@ $want = [ordered]@{
     '172' = @('Export-TargetRecal', 'Export-LastTargetWrites', 'Import-TargetRecal', 'Import-LastTargetWrites', 'Get-TargetRecalNs', 'Get-TargetRecalSummaryText', 'Get-TargetRecalEntry', 'Get-TargetRecalKey',
               'Get-TargetRecalReads', 'ConvertTo-RecalDate', 'Remove-TargetRecal', 'Get-TargetRuleShift', 'Get-TargetRecalItemK',
               'Export-TargetRecalSince', 'Import-TargetRecalSince', 'Get-TargetRecalSince', 'Select-TargetRecalItems', 'ConvertTo-TargetWriteMemCfg', 'ConvertFrom-TargetWriteMemCfg')   # 12.15 rc2 (C5.2, C5.4)
-    '143' = @('Export-PatternTables', 'Import-PatternTables', 'ConvertTo-PatternCfg', 'ConvertFrom-PatternCfg', 'ConvertTo-PatternMemCfg', 'ConvertFrom-PatternMemCfg')   # 12.15 rc3 (Save-Config, Load-Config)
+    '143' = @('Export-PatternTables', 'Import-PatternTables', 'ConvertTo-PatternCfg', 'ConvertFrom-PatternCfg', 'ConvertTo-PatternMemCfg', 'ConvertFrom-PatternMemCfg',   # 12.15 rc3 (Save-Config, Load-Config)
+              'Get-PatternRescuePath', 'Read-PatternRescue', 'Sync-PatternRescue', 'Save-PatternRescue', 'Resume-PatternRescue', 'Get-PatternRescueList', 'Get-PatternRescueText', 'Get-PatternCfgText', 'Move-PatternRescue', 'Write-PatternRescueLog',
+              'ConvertTo-PatternMapCfg', 'ConvertFrom-PatternZoneCfg', 'Get-PatternRescueWhy')   # copie de secours des tables
     '145' = @('Update-WSourceLabel')
     '210' = @('Draw-PictoFloppy', 'Draw-PictoDrive')
     '220' = @('Get-CurveDate', 'Get-DriveFamilyCurves', 'Set-PrecompFieldsOwner')   # 12.15 rc2 (C3) : proprietaire des champs (Set-Defaults, Load-Config)
@@ -1577,7 +1579,10 @@ $allow = @('110 Get-CommonArgs Get-DriveConn', '110 Start-DriveDetect Get-DriveC
            '149 New-DrvPage Invoke-DrivesDialogGesture', '149 New-DrvPage Show-DrivesDialogCurve', '149 Show-DrvPage Get-DrivesDialogRow', '149 Show-DrvPage Update-DrivesDialog',
            '149 Update-DrvPageLayout Get-DriveWidestName', '149 Update-DrvPageLayout Get-DrvTextHeight', '149 Update-DrvPageLayout Get-DrivesStateSamples', '149 Update-DrvPageLayout Get-DrivesDetailSamples', '149 Update-DrvPageLayout Get-DrivesDialogRow', '149 Get-HwChipModel Get-DriveLabel', '510  New-HwChip', '600  Update-HwChip',
            '149 Get-DrvPageListWidth Get-DriveCableText', '149 Get-DrvPageListWidth Get-DriveWidestName', '149 Update-DrvPageLayout Get-DriveConnGroupText',
-           '143 Invoke-PatternForget Get-DriveEditRefusal')
+           '143 Invoke-PatternForget Get-DriveEditRefusal', '143 Invoke-PatternForget Get-DriveNow', '143 Invoke-PatternResume Get-DriveEditRefusal',
+           '143 Read-PatternRescue Get-DriveField', '143 Save-PatternRescue Get-DriveNow', '143 Move-PatternRescue Get-DriveMovedKey')
+# 12.15 rc3 (etape 12i) : copie de secours des tables par motif (143), pour tous : lecture d un champ, date, cle deplacee avec
+# les donnees d un lecteur, et le refus commun pour « Reprendre… » ; ajoutes a dessein
 # 12.15 rc3 (etape 12) : « Oublier… » de la table par motif (143), pour tous, lecteurs enregistres ou non : refus commun
 # pendant une operation ou une calibration B ; ajoute a dessein
 # 12.15 rc2 (D8-o) : largeur de la liste de la page « Lecteurs » (Get-DrvPageListWidth, 149), pour tous comme

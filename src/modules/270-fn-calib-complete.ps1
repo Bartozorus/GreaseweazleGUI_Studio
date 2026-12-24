@@ -350,6 +350,8 @@ function Start-CrossCalib([string]$HomeFmt = '', [int]$HomeCyl = 0, $HomeHeads =
         $sameC = @($allT | Where-Object { $targets -cnotcontains $_ })
         if ($sameC.Count -gt 0) { $imgInfo += "`n" + ((T 'Non proposés, parce qu''ils sont sur la connexion {0} du lecteur qui écrit : {1}. Les deux lecteurs d''une calibration croisée sont branchés en même temps, chacun sur sa connexion.') -f (Get-DriveConn $src), (Format-ConnDrives $sameC)) }
     }
+    # 12.15 rc3 (etape 12i) : table par motif apprise sur une courbe que cette calibration remplacerait (143)
+    if ($script:PatternTables -and $script:PatternTables.Count -gt 0) { $pn = Get-PatternCrossNote $src $targets; if ($pn) { $imgInfo += "`n" + $pn } }
     $nPassEst = @($script:CalCoarse).Count + [int]$script:CalMaxVerify
     $swF = Get-CrossSwapEstimate $nPassEst $true ([int]$script:CalMaxRetest) ([int]$script:CalMaxVerify); $swS = Get-CrossSwapEstimate $nPassEst $false ([int]$script:CalMaxRetest) ([int]$script:CalMaxVerify)   # 12.11 : au moins : une seule verification
     $slow0 = if ($null -ne $HomeHeads) { [bool]$HomeHeads } else { [bool]$chkWSlow.Checked }

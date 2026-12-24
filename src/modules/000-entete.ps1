@@ -44,6 +44,10 @@ $script:VersionLabel = '12.15 rc3'
 # mesure et la courbe changent, les courbes du calcul 12.8.2 sont mises de cote au chargement
 # 12.10 : erreur de modele aux forts besoins corrigee a la verification complete (Get-VerifySlope) : la courbe change aux
 # cylindres extrapoles des lecteurs a fort besoin, les courbes du calcul 12.9 sont mises de cote au chargement
+# 12.15 rc3 (etape 12i), avant de changer CalibCalc : une table par motif ne vaut que pour le calcul sous lequel elle a ete
+# apprise (Test-PatternValid, 143). Tout changement perime les tables de tous les couples, et un utilisateur dont le lecteur
+# cible est reparti dans sa machine ne peut plus en apprendre : prevoir la conversion de ces tables (champ Calc) dans le meme
+# lot, ou dire pourquoi elles ne valent plus
 $script:CalibCalc = '12.10'
 # 12.7 : version du calcul de la famille haute densite (hd), distincte : son bareme provisoire changera apres les premieres
 # mesures reelles sans rouvrir le choix des courbes double densite (Get-CurveCalcRef)

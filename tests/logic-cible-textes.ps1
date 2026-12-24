@@ -207,6 +207,10 @@ Set-Scn $imgf 'ibm.720' 0 $true $false 0 $true $false ''
 $r = Start-CrossCalib
 $dl = @(Get-Calls 'Show-CrossCalibDialog*')
 Chk 'C4' ($r.Started -and $dl.Count -eq 1 -and $dl[0].StartsWith("Show-CrossCalibDialog[std] Image de l'onglet Écriture : essai.img (Standard 2 us) ; avec cette famille, ses cylindres sont ceux de la calibration", [System.StringComparison]::Ordinal) -and (Get-Calls 'Start-PrecompCalib(Geom=)').Count -eq 1 -and (Get-Calls 'New-CalibGeometry*').Count -eq 0) "temoin IMG au format ibm.720 : image annoncee et reprise, sans image de geometrie (inchange)"
+# 12.15 rc3 (etape 12i) : table par motif sur une courbe que la calibration remplacerait : phrase a la suite, rien sans table
+function Get-PatternCrossNote([string]$s, $t) { return "NOTE $s > $(@($t) -join ',')" }
+$script:PatternTables = @{ 'x' = 1 }; $c4 = [string]$dl[0]; Set-Scn $imgf 'ibm.720' 0 $true $false 0 $true $false ''; $r = Start-CrossCalib; $dl = @(Get-Calls 'Show-CrossCalibDialog*'); $script:PatternTables = @{}
+Chk 'C4b' ($dl.Count -eq 1 -and ([string]$dl[0]).StartsWith("$c4`nNOTE ", [System.StringComparison]::Ordinal) -and -not $c4.Contains('NOTE')) "phrase sur la table par motif ajoutee au texte de la fenetre de choix : « $($dl[0]) »"
 Set-Scn $adf 'amiga.amigados' 0 $true $false 0 $true $false ''; $chkWHard.Checked = $true
 $r = Start-CrossCalib
 $hardMsg = (T 'Calibration non prise en charge avec secteurs durs ou lecteur 8 pouces (TG43) : l''analyse de flux est calibrée pour le MFM double densité.')

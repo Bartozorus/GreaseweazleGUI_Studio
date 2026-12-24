@@ -93,7 +93,7 @@ function Invoke-SetAction([string]$id) {
         'jitter'  { Show-JitterSettings }
         'libDat'  { Select-LibDatFile }
         'delays'  { Show-Tab $tabD }
-        'patTab'  { [void](Invoke-PatternForget ([string]$cmbDrive.Text) ([string](Get-TargetDrive))) }   # 12.15 rc3 (143)
+        'patTab'  { $pr = Get-PatternTabPair ([string]$cmbDrive.Text); if ($pr) { if ($pr.Act -ceq 'resume') { [void](Invoke-PatternResume $pr.Src $pr.Tgt) } else { [void](Invoke-PatternForget $pr.Src $pr.Tgt) } } }   # 12.15 rc3 (143)
     }
 }
 
@@ -102,7 +102,7 @@ function Get-SetActionValue([string]$id) {
     switch ($id) {
         'jitter' { return ((T 'SAIN sous {0} ns, À SURVEILLER sous {1} ns') -f "$($script:JitterOk)", "$($script:JitterWatch)") }
         'libDat' { $p = [string](Get-Setting 'libDat'); if ($p) { return [System.IO.Path]::GetFileName($p) } else { return (T 'aucune') } }
-        'patTab' { return (Get-PatternStateText ([string]$cmbDrive.Text) ([string](Get-TargetDrive))) }   # 12.15 rc3 : couple du bandeau
+        'patTab' { return (Get-PatternStateText) }   # 12.15 rc3 : tous les couples, quel que soit le lecteur choisi (143)
     }
     return ''
 }
@@ -208,7 +208,14 @@ function Update-SetMods {
     foreach ($r in $script:SetRows) {
         if ($r.Kind -eq 'act') {
             if ($r.Val) { $t = Get-SetActionValue ([string]$r.Act); if ($r.Val.Text -cne $t) { $r.Val.Text = $t; if ($r.Shown) { $re = $true } } }
-            if ([string]$r.Act -ceq 'patTab') { $en = [bool](Test-PatternStored ([string]$cmbDrive.Text) ([string](Get-TargetDrive))); if ($r.Ctl.Enabled -ne $en) { $r.Ctl.Enabled = $en } }
+            if ([string]$r.Act -ceq 'patTab') {
+                # 12.15 rc3 : couple du lecteur choisi, celui qui ecrit ou la cible (Get-PatternTabPair, 143) ; « Reprendre… » des
+                # qu une de ses familles n est plus que dans la copie de secours
+                $pr = Get-PatternTabPair ([string]$cmbDrive.Text); $pa = ''; if ($pr) { $pa = [string]$pr.Act }; $en = [bool]$pa
+                if ($r.Ctl.Enabled -ne $en) { $r.Ctl.Enabled = $en }
+                $bt = if ($pa -ceq 'resume') { (T 'Reprendre…') } else { (T 'Oublier…') }
+                if ($r.Ctl.Text -cne $bt) { $r.Ctl.Text = $bt; $r.Ctl.Width = Get-DlgButtonWidth $bt '' 110; if ($r.Shown) { $re = $true } }
+            }
             continue
         }
         # Etat tenu sur la ligne (IsMod, Shown) : la propriete Visible d un controle d une page cachee se lit toujours fausse

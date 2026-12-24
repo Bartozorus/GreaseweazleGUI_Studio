@@ -54,7 +54,7 @@ $want120 = @('ConvertTo-SettingValue', 'Get-Setting', 'Set-SettingStore', 'Set-S
 $a120 = Get-PpAst (Join-Path $mods '120-fn-configuration.ps1')
 $f120 = @{}; foreach ($fd in $a120.FindAll({ param($x) $x -is $fnAst }, $false)) { $f120[$fd.Name] = $fd }
 foreach ($n in $want120) { [void]$sb.AppendLine($f120[$n].Extent.Text) }
-$want143 = @('Get-PatternStateText', 'Test-PatternStored', 'Invoke-PatternForget')
+$want143 = @('Get-PatternStateText', 'Test-PatternStored', 'Invoke-PatternForget', 'Get-PatternTabAct', 'Get-PatternPairs', 'Get-PatternTabPair', 'Get-PatternRescuePath', 'Get-PatternKey', 'Sync-PatternRescue', 'Save-PatternRescue')
 foreach ($fd in (Get-PpAst (Join-Path $mods '143-fn-table-motif.ps1')).FindAll({ param($x) $x -is $fnAst }, $false)) { if ($want143 -contains $fd.Name) { [void]$sb.AppendLine($fd.Extent.Text) } }
 # Table des reglages et ses dependances (040), telles quelles
 $st040 = @((Get-PpAst (Join-Path $mods '040-etat-formats.ps1')).EndBlock.Statements)
@@ -71,6 +71,7 @@ $gen = Join-Path $here 'gen-pp-fonctions.ps1'
 $genPage = Join-Path $here 'gen-pp-page.ps1'
 [System.IO.File]::WriteAllText($genPage, (($st540[$i0..$i1]) -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding($true)))
 
+function Get-DriveIds { return @('ALPHA', 'BETA', 'GAMMA') }
 # Bouchons et etat : theme, controles des onglets (valeurs de Set-Defaults posees plus bas), listes deja liees
 function T([string]$s) { return $s }
 $script:Lang = 'fr'
@@ -92,13 +93,15 @@ function Update-Library { $script:Calls.Add('Update-Library') }
 function Save-Config { $script:Calls.Add('Save-Config'); return $true }
 function Append-Log([string]$t) { $script:Calls.Add("log $t") }
 # Magasin des tables par motif : $script:PpTab, famille -> date ; couple du bandeau ALPHA → BETA
-$script:PpTab = @{}; $script:PpBusy = ''; $script:PpGo = $false
+$script:PpTab = @{}; $script:PpBusy = ''; $script:PpGo = $false; $script:PatternTables = @{}
+function Set-PpTab($t) { $script:PpTab = $t; $script:PatternTables = @{}; foreach ($f in @($t.Keys)) { $script:PatternTables["ALPHA>BETA|$f"] = @{} } }
 $cmbDrive = New-Object System.Windows.Forms.ComboBox; $cmbDrive.Text = 'ALPHA'
 function Get-TargetDrive { return 'BETA' }
 function Get-CalibFamilyName([string]$f) { if ($f -ceq 'long') { return 'Long track 1,89 us' }; return 'Standard 2 us' }
 function Get-PatternEntry([string]$s, [string]$t, [string]$f) { if ($s -ceq 'ALPHA' -and $t -ceq 'BETA' -and $script:PpTab[$f]) { return @{ At = $script:PpTab[$f] } }; return $null }
 function Get-PatternTable([string]$s, [string]$t, [string]$f, [int]$h) { if (Get-PatternEntry $s $t $f) { return @{ Has = @($true, $true, $true, $true) } }; return $null }
-function Remove-PatternTable([string]$s, [string]$t) { $n = $script:PpTab.Count; $script:PpTab = @{}; return $n }
+function Remove-PatternTable([string]$s, [string]$t) { $n = $script:PpTab.Count; Set-PpTab @{}; return $n }
+function Invoke-PatternResume([string]$s, [string]$t) { $script:Calls.Add("reprise $s $t"); return 1 }
 function Get-DriveEditRefusal { return $script:PpBusy }
 function Update-WritePlanUi { $script:Calls.Add('Update-WritePlanUi') }
 function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$GoText = '', [string]$Level = '') { $script:Calls.Add("Show-AppConfirm $Heading"); return $script:PpGo }
@@ -226,7 +229,7 @@ Chk 'E5' ($s1 -ceq 'precomp,write' -and $s1n -ge 3 -and $h1 -ceq 'Recherche : «
 
 '--- E6 : disposition'
 $e6 = @()
-$script:PpTab = @{ std = '2026-12-23 10:00:00'; long = '2026-12-22 09:00:00' }   # valeur sur deux lignes, sous son titre
+Set-PpTab @{ std = '2026-12-23 10:00:00'; long = '2026-12-22 09:00:00' }   # valeur sur deux lignes, sous son titre
 foreach ($size in @(@(852, 346), @(1772, 700))) {
     $tabSet.Size = New-Object System.Drawing.Size($size[0], $size[1])
     for ($cx = 0; $cx -lt 8; $cx++) {
@@ -374,8 +377,8 @@ Chk 'E11' ($e11.Count -eq 0 -and $tall.Count -ge 1 -and $tallMin.Count -eq 2 -an
 
 '--- E12 : table par motif (12.15 rc3)'
 $tP = 'Table par motif pour le lecteur cible (images IPF, essai)'
-$dP = "Écriture soignée d'une image IPF pour un lecteur cible : Studio déplace chaque transition selon ses voisines, d'après une table apprise quand le lecteur cible mesure une disquette écrite pour lui. Réglé pour ce lecteur : un autre lecteur peut lire un peu moins bien. Essayé sur un seul couple de lecteurs."
-$script:PpTab = @{}; $e12 = @()
+$dP = "1. Écrivez une image IPF en « Soignée » pour le lecteur cible, disquette mesurée sur l'image à écrire avant l'écriture. 2. Choisissez le lecteur cible en haut de la fenêtre et mesurez cette disquette dans « Qualité & alignement » : « Complet (0-79) », têtes 0+1. 3. Cliquez sur « Apprendre » : les écritures suivantes d'une image IPF pour ce lecteur déplacent chaque transition selon ses voisines. Une table sert à un type d'image, standard ou long track : apprenez les deux avant de rendre le lecteur cible, qui n'est ensuite plus nécessaire. Sans table apprise, rien ne change. Un autre lecteur peut lire ces disquettes un peu moins bien. Essayé sur un seul couple de lecteurs."
+Set-PpTab @{}; $e12 = @()
 $rP = @($rows | Where-Object { $_.Src -is [string] -and $_.Src -ceq 'patternTable' }); $rT = @($rows | Where-Object { [string]$_.Act -ceq 'patTab' })
 if ($rP.Count -ne 1 -or $rT.Count -ne 1) { $e12 += "lignes : $($rP.Count), $($rT.Count)" } else {
     $rP = $rP[0]; $rT = $rT[0]
@@ -383,23 +386,33 @@ if ($rP.Count -ne 1 -or $rT.Count -ne 1) { $e12 += "lignes : $($rP.Count), $($rT
     $ord = @($script:SetShown | ForEach-Object { [string]$_.Title }); $ic = [array]::IndexOf($ord, 'Calibration du lecteur')
     if ($ord[$ic + 1] -cne $tP -or $ord[$ic + 2] -cne 'Table apprise' -or $ic -lt 0) { $e12 += "ordre : $($ord -join ' / ')" }
     if ($rP.Kind -cne 'chk' -or [string]$rP.Desc -cne $dP -or $rT.Kind -cne 'act') { $e12 += 'genre ou description' }
-    if ($rP.Ctl.Checked -or $rP.IsMod -or [bool](Get-Setting 'patternTable') -or [bool]$script:SettingDefs['patternTable'].Def) { $e12 += 'cochee par defaut' }
-    $rP.Ctl.Checked = $true; if (-not [bool](Get-Setting 'patternTable') -or -not $rP.IsMod) { $e12 += 'case sans effet' }
-    Reset-SetRow $rP; if ([bool](Get-Setting 'patternTable') -or $rP.IsMod) { $e12 += 'remise au defaut' }
+    if (-not $rP.Ctl.Checked -or $rP.IsMod -or -not [bool](Get-Setting 'patternTable') -or -not [bool]$script:SettingDefs['patternTable'].Def) { $e12 += 'pas cochee par defaut' }
+    $rP.Ctl.Checked = $false; if ([bool](Get-Setting 'patternTable') -or -not $rP.IsMod) { $e12 += 'case sans effet' }
+    Reset-SetRow $rP; if (-not [bool](Get-Setting 'patternTable') -or $rP.IsMod) { $e12 += 'remise au defaut' }
     $txtSetSearch.Text = 'motif'; if (@($script:SetShown | ForEach-Object { [string]$_.Title }) -notcontains $tP) { $e12 += 'recherche « motif »' }
     $txtSetSearch.Text = 'TABLE apprise oublier'; if (@($script:SetShown).Count -ne 1 -or -not [object]::ReferenceEquals(@($script:SetShown)[0], $rT)) { $e12 += 'recherche de la table apprise' }
     $txtSetSearch.Text = ''
     if ([string]$rT.Val.Text -cne 'aucune' -or $rT.Ctl.Enabled -or [string]$rT.Ctl.Text -cne 'Oublier…' -or $rT.Val.Top -ge $rT.Lbl.Bottom) { $e12 += "sans table : « $($rT.Val.Text) », bouton $($rT.Ctl.Enabled)" }
-    $script:PpTab = @{ std = '2026-12-23 10:00:00'; long = '2026-12-22 09:00:00' }; Update-SetMods
+    Set-PpTab @{ std = '2026-12-23 10:00:00'; long = '2026-12-22 09:00:00' }; Update-SetMods
     if ([string]$rT.Val.Text -cne "ALPHA → BETA : Standard 2 us, 8 zone(s), apprise le 23/12/2026`nALPHA → BETA : Long track 1,89 us, 8 zone(s), apprise le 22/12/2026" -or -not $rT.Ctl.Enabled -or $rT.Val.Top -lt $rT.Lbl.Bottom -or $rT.Val.Bottom -gt $rT.LblD.Top) { $e12 += "deux familles : « $($rT.Val.Text) »" }
+    # Meme etat quel que soit le lecteur choisi ; bouton pour la cible aussi, grise pour un lecteur sans table
+    $v0 = [string]$rT.Val.Text; $en = @(foreach ($d in 'BETA', 'GAMMA', 'ALPHA') { $cmbDrive.Text = $d; Update-SetMods; "$($rT.Ctl.Enabled) $([string]$rT.Val.Text -ceq $v0)" }) -join ','
+    if ($en -cne 'True True,False True,True True') { $e12 += "selon le lecteur choisi : $en" }
     $script:Calls.Clear(); $script:PpBusy = 'occupe'; $rT.Ctl.PerformClick(); $c1 = @($script:Calls) -join '|'
     $script:Calls.Clear(); $script:PpBusy = ''; $rT.Ctl.PerformClick(); $c2 = @($script:Calls) -join '|'; $n2 = $script:PpTab.Count
     $script:Calls.Clear(); $script:PpGo = $true; $rT.Ctl.PerformClick(); $c3 = @($script:Calls) -join '|'
     $qF = 'Show-AppConfirm Oublier la table par motif ALPHA → BETA ?'
     if ($c1 -cne 'Show-AppMessage Table par motif' -or $c2 -cne $qF -or $n2 -ne 2 -or $c3 -cne "$qF|log Table par motif ALPHA → BETA oubliée (2 famille(s)).|Save-Config|Update-WritePlanUi") { $e12 += "oubli : « $c1 », « $c2 », « $c3 »" }
     if ([string]$rT.Val.Text -cne 'aucune' -or $rT.Ctl.Enabled -or $rT.Val.Top -ge $rT.Lbl.Bottom) { $e12 += 'ligne pas remise a jour apres l oubli' }
+    # Tables dans la seule copie de secours : le meme bouton devient « Reprendre… », assez large, puis redevient « Oublier… »
+    $script:ConfigFile = 'x'; $script:PatternRescue = @{ Path = 'x.motifs'; Items = @{ 'ALPHA>BETA|long' = @{ Off = ''; Table = @{}; Prev = $null } }; Text = ''; Why = '' }; Update-SetMods
+    $script:Calls.Clear(); $rT.Ctl.PerformClick()
+    if ($rT.Ctl.Text -cne 'Reprendre…' -or -not $rT.Ctl.Enabled -or $rT.Ctl.Width -lt (Get-DlgButtonWidth 'Reprendre…' '' 110) -or @($script:Calls)[0] -cne 'reprise ALPHA BETA') { $e12 += "reprise : « $($rT.Ctl.Text) », $(@($script:Calls) -join '|')" }
+    Set-PpTab @{ std = '2026-12-23 10:00:00' }; Update-SetMods; if ($rT.Ctl.Text -cne 'Reprendre…') { $e12 += 'une famille seule en copie : pas « Reprendre… »' }
+    Set-PpTab @{ std = '2026-12-23 10:00:00'; long = '2026-12-22 09:00:00' }; Update-SetMods; if ($rT.Ctl.Text -cne 'Oublier…' -or -not $rT.Ctl.Enabled) { $e12 += 'retour a « Oublier… »' }
+    $script:ConfigFile = ''; $script:PatternRescue = $null; Set-PpTab @{}; Update-SetMods; if ($rT.Ctl.Enabled) { $e12 += 'bouton actif sans table ni copie' }
 }
-Chk 'E12' ($e12.Count -eq 0) "« $tP » : decochee, apres « Calibration du lecteur », description, « modifie », recherche ; « Table apprise » : aucune puis deux familles, bouton, refus pendant une operation, question refusee, acceptee ; ecarts : $(if ($e12.Count) { $e12 -join ' ; ' } else { 'aucun' })"
+Chk 'E12' ($e12.Count -eq 0) "« $tP » : cochee par defaut, apres « Calibration du lecteur », description, « modifie », recherche ; « Table apprise » : aucune puis deux familles, bouton, refus pendant une operation, question refusee, acceptee ; tables dans la seule copie de secours : « Reprendre… » ; ecarts : $(if ($e12.Count) { $e12 -join ' ; ' } else { 'aucun' })"
 
 $nk = if ($script:Fail) { ' ; non conformes : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-page-parametres : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

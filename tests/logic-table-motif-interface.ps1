@@ -8,20 +8,25 @@ $Wt = Get-TestRoot $Wt
 #      passes, la moitie des effacements est simple (Get-ErasePassSplit, 150) et le segment « erase » dit ce partage : il change
 #      dans dix textes ; P04, qui a une piste difficile, a en plus le segment « harderase » (Get-HardErasePlan, 150). Rien d autre.
 #  T2  les 25 cas de la grille de logic-table-motif-ecriture : reglage decoche, coche sans table et coche avec une table qui
-#      ne vaut plus : textes, verification et durees identiques a ceux du reglage absent.
+#      ne vaut plus : textes, verification et durees identiques a ceux du reglage absent. Etape 12i (decision justifiee ici) :
+#      le couple a une table que l ecriture soignee d un IPF n emploiera pas : la raison est dite, et elle seule est ajoutee
+#      (Split-TiOff) ; aucun ajout sans table, pour une autre image, une restauration ou une ecriture rapide.
 #  T3  table valable : annoncee exactement quand la vraie Start-ImageWrite irait jusqu a la conversion de l image
-#      (Get-PatternPlan) ; sinon, textes du reglage absent. Aucun effet : ni journal, ni conversion, ni fichier.
+#      (Get-PatternPlan) ; sinon, textes du reglage absent et la raison. Aucun effet : ni journal, ni conversion, ni fichier.
 #  T4  textes d une ecriture avec la table, francais et anglais : segment apres le lecteur cible, verification, corrections
 #      suspendues, page « Ecrire » (huit lignes, remplacement du contenu garde).
 #  T5  duree de la carte « Soignee » : sans la verification de gw, plus une minute ; « Rapide » inchangee.
 #  T6  memoire de la ligne (Get-WritePlanSig) : reglage, date et validite de la table.
-#  T7  etat de la ligne « Table apprise » : deux familles, table qui ne vaut plus, une tete seule, aucune, anglais.
+#  T7  etat de la ligne « Table apprise » : deux familles, table qui ne vaut plus, une tete seule, famille sans table, aucune, anglais.
 #  T8  « Oublier… » : refus pendant une operation, confirmation refusee, confirmee (les deux familles, journal, configuration).
 #  T9  onglet Ecriture, image deja choisie : phrase et case « Sans verification » refaites par le seul changement du reglage
 #      (Set-Setting) et par l oubli de la table (Invoke-PatternForget), sans autre evenement ; de meme pour le nombre
 #      d effacements (T9b), la longueur des pistes (T9c) et l effacement renforce des pistes difficiles (T9d).
 #  T10 page « Ecrire » : table annoncee puis ecartee au lancement (conversion en echec, vraies Start-WrWrite et
-#      Start-ImageWrite) : le suivi reprend les lignes de l ecriture sans table ; table employee : lignes gardees.
+#      Start-ImageWrite) : le suivi reprend les lignes de l ecriture sans table, et la raison ; table employee : lignes gardees.
+#  T11 etape 12i : chaque raison de non-emploi, francais et anglais, aux trois endroits : « Ce qui va se passer », ecran de
+#      fin (avec et sans controle), rapport exporte ; la meme que celle du journal.
+#  T12 aucune ligne neuve sans table, reglage decoche, autre image, restauration, ecriture rapide.
 # Harnais : instructions reelles de logic-table-motif-ecriture, de son titre « Harnais » a ses modes. Aucun gw, aucune
 # fenetre, aucun materiel ; donnees fabriquees. Non couvert : rendu a l ecran.
 Import-TestWinForms
@@ -261,11 +266,27 @@ foreach ($sc in $tmCases) {
 [System.IO.File]::WriteAllText((Join-Path $here 'releve.txt'), (($rel.ToArray() -join "`r`n") + "`r`n"), $utf8b)
 if (-not (Get-Command Test-PatternLikely -ErrorAction SilentlyContinue)) { "source sans table par motif : releve seul"; exit 0 }
 
+# Etape 12i : raison attendue par cas quand le couple a une table valable que l ecriture n emploie pas
+$tiWhy = @{ P08 = 'option hswap'; P09 = 'case « Sans vérification » cochée'; P25 = 'case « Sans vérification » cochée'; P14 = 'aucune courbe propre du lecteur qui écrit pour cette image'
+            P10 = 'contrôle après écriture et au moins 2 passes de réécriture nécessaires'; P12 = 'contrôle après écriture et au moins 2 passes de réécriture nécessaires' }
+$tiStale = "la table ne vaut plus : courbe croisée ou calcul de calibration changé depuis l'apprentissage"
+$tiMute = @('P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23')   # ni ecriture soignee d un IPF pour un lecteur cible
+function Split-TiOff([string[]]$x) {
+    # Textes sans la raison de non-emploi (segment, et fin de la ligne du lecteur cible), et cette raison ('' ; 'ecart' : les
+    # deux endroits different)
+    $a = ''; $b = ''; $m = 'table par motif non employée : '; $o = New-Object System.Collections.Generic.List[string]
+    foreach ($s in $x) {
+        if ($s.StartsWith("patternoff ! $m")) { $a = $s.Substring(13 + $m.Length); continue }
+        $i = $s.IndexOf(" ; $m"); if ($s.StartsWith('ligne ') -and $i -gt 0) { $b = $s.Substring($i + 3 + $m.Length).TrimEnd('.'); $s = $s.Substring(0, $i) + '.' }
+        $o.Add($s)
+    }
+    return @{ X = $o.ToArray(); W = $(if ($a -ceq $b) { $a } else { "ecart : « $a », « $b »" }) }
+}
 '--- T2 : sans table valable'
 $side = @()
 foreach ($md in 'decoche', 'coche', 'perimee') {
-    $b = @(); foreach ($sc in $tmCases) { $dif = Compare-TmText $abs[$sc.Id] (Get-TiText $sc $md); if ($dif) { $b += "$($sc.Id) $dif" }; if ($script:TiSide -cne '0 0 0 True') { $side += "$md $($sc.Id) $($script:TiSide)" } }
-    Chk "T2-$md" ($b.Count -eq 0) "$($tmCases.Count) cas : textes, verification et durees du reglage absent ; ecarts : $(if ($b.Count) { $b -join ' | ' } else { 'aucun' })"
+    $b = @(); foreach ($sc in $tmCases) { $q = Split-TiOff (Get-TiText $sc $md); $ew = $(if ($md -cne 'perimee' -or $tiMute -contains $sc.Id) { '' } elseif ($tiWhy[$sc.Id]) { $tiWhy[$sc.Id] } else { $tiStale }); $dif = Compare-TmText $abs[$sc.Id] $q.X; if ($dif) { $b += "$($sc.Id) $dif" }; if ($q.W -cne $ew) { $b += "$($sc.Id) raison « $($q.W) »" }; if ($script:TiSide -cne '0 0 0 True') { $side += "$md $($sc.Id) $($script:TiSide)" } }
+    Chk "T2-$md" ($b.Count -eq 0) "$($tmCases.Count) cas : textes, verification et durees du reglage absent$(if ($md -ceq 'perimee') { ', plus la raison du non-emploi' }) ; ecarts : $(if ($b.Count) { $b -join ' | ' } else { 'aucun' })"
 }
 
 '--- T3 : table valable'
@@ -279,7 +300,8 @@ foreach ($sc in $tmCases) {
         # du cas : elle compte la table quand l ecriture reglee a la main ne l emploierait pas (P09, P10, P12, P16, P25) : une
         # minute de plus, ou la duree de la meme image en P04 quand gw la verifie sans table (P25). Tetes echangees (P08) :
         # « Soignee » garde hswap, qui exclut la table : rien de plus
-        $y = [string[]]@($x); $n = $y.Count - 1; $da = [regex]::Match($abs[$sc.Id][$n], '^durees (\d+) (\d+)$'); $dy = [regex]::Match($y[$n], '^durees (\d+) (\d+)$')
+        $q = Split-TiOff $x; if ($q.W -cne [string]$tiWhy[$sc.Id]) { $b3 += "$($sc.Id) raison « $($q.W) »" }
+        $y = [string[]]@($q.X); $n = $y.Count - 1; $da = [regex]::Match($abs[$sc.Id][$n], '^durees (\d+) (\d+)$'); $dy = [regex]::Match($y[$n], '^durees (\d+) (\d+)$')
         if ($da.Success -and $dy.Success -and [int]$dy.Groups[1].Value -eq $(if ($sc.Img -ceq $imMix) { [int][regex]::Match(($val['P04'] -join "`n"), '(?m)^durees (\d+) ').Groups[1].Value } else { [int]$da.Groups[1].Value + 1 }) -and $dy.Groups[2].Value -ceq $da.Groups[2].Value) { $sl += $sc.Id; $y[$n] = $abs[$sc.Id][$n] }
         $dif = Compare-TmText $abs[$sc.Id] $y; if ($dif) { $b3 += "$($sc.Id) $dif" }
     }
@@ -322,16 +344,16 @@ Set-TiCase $tmCases[0] 'valable'; $s3 = Get-WritePlanSig; $script:WPlanMemo = $n
 $script:PatternTables['A>0|std'].At = '2026-12-23 10:00:00'; $s4 = Get-WritePlanSig
 $script:PatternTables['A>0|std'].XDate = @{ '0' = '01/01/2001 00:00'; '1' = '01/01/2001 00:00' }; $s5 = Get-WritePlanSig; $n1 = @((Get-WritePlanCached).Segs | Where-Object { $_.K -ceq 'pattern' }).Count
 [void](Remove-PatternTable 'A' '0'); $s6 = Get-WritePlanSig
-Chk 'T6' ($s0 -ceq $s1 -and @(@($s1, $s2, $s3, $s4, $s5) | Sort-Object -Unique).Count -eq 5 -and $s6 -ceq $s2 -and $n0 -eq 1 -and $n1 -eq 0) "signature : absent et decoche identiques ; coche, table valable, autre date, table qui ne vaut plus : toutes differentes ; oubliee : celle sans table ; ligne en memoire suivie ($n0 puis $n1)"
+Chk 'T6' ($s0 -ceq $s2 -and @(@($s1, $s2, $s3, $s4, $s5) | Sort-Object -Unique).Count -eq 5 -and $s6 -ceq $s2 -and $n0 -eq 1 -and $n1 -eq 0) "signature : absent (son defaut, coche) et coche identiques ; decoche, table valable, autre date, table qui ne vaut plus : toutes differentes ; oubliee : celle sans table ; ligne en memoire suivie ($n0 puis $n1)"
 
 '--- T7 : etat de la ligne « Table apprise »'
 Set-TiCase $tmCases[0] 'valable'; $script:PatternTables['A>0|std'].At = '2026-12-23 10:00:00'; $script:PatternTables['A>0|long'].At = '2026-12-22 09:00:00'
-$q1 = Get-PatternStateText 'A' '0'; $script:Lang = 'en'; $q1e = Get-PatternStateText 'A' '0'; $script:Lang = 'fr'
+$q1 = Get-PatternStateText; $script:Lang = 'en'; $q1e = Get-PatternStateText; $script:Lang = 'fr'
 $script:PatternTables['A>0|std'].XDate['1'] = '01/01/2001 00:00'; $script:PatternTables['A>0|std'].D.Remove('0.3'); $script:PatternTables['A>0|long'].Calc = '1.0'
-$q2 = Get-PatternStateText 'A' '0'; $q3 = Get-PatternStateText 'A' ''; $q4 = Get-PatternStateText '0' 'A'
+$q2 = Get-PatternStateText; $kp = $script:PatternTables; $script:PatternTables = @{ 'A>0|std' = $kp['A>0|std'] }; $q3 = Get-PatternStateText; $script:PatternTables = @{}; $q4 = Get-PatternStateText; $script:PatternTables = $kp
 $fS = Get-CalibFamilyName 'std'; $fL = Get-CalibFamilyName 'long'
 $w1 = "A → 0 : $fS, 8 zone(s), apprise le 23/12/2026`nA → 0 : $fL, 8 zone(s), apprise le 22/12/2026"; $w2 = "A → 0 : $fS, 3 zone(s), apprise le 23/12/2026`nA → 0 : $fL, ne vaut plus"
-Chk 'T7' ($q1 -ceq $w1 -and $q2 -ceq $w2 -and $q3 -ceq 'aucune' -and $q4 -ceq 'aucune' -and $q1e.StartsWith('A → 0: ') -and $q1e.Contains(', 8 zone(s), learned on 23/12/2026')) "deux familles : « $($q1.Replace("`n", ' / ')) » ; une tete et une famille qui ne valent plus : « $($q2.Replace("`n", ' / ')) » ; sans lecteur cible, autre sens : « $q3 », « $q4 » ; anglais : « $($q1e.Replace("`n", ' / ')) »"
+Chk 'T7' ($q1 -ceq $w1 -and $q2 -ceq $w2 -and $q3 -ceq "A → 0 : $fS, 3 zone(s), apprise le 23/12/2026`nA → 0 : $fL, aucune" -and $q4 -ceq 'aucune' -and $q1e.StartsWith('A → 0: ') -and $q1e.Contains(', 8 zone(s), learned on 23/12/2026')) "deux familles : « $($q1.Replace("`n", ' / ')) » ; une tete et une famille qui ne valent plus : « $($q2.Replace("`n", ' / ')) » ; famille sans table, magasin vide : « $($q3.Replace("`n", ' / ')) », « $q4 » ; anglais : « $($q1e.Replace("`n", ' / ')) »"
 
 '--- T8 : oubli'
 $script:TiAsk = @(); $script:TiMsg = @(); $script:TiSave = 0; $script:TiBusy = ''; $script:TiGo = $false
@@ -342,7 +364,7 @@ function Save-Config { $script:TiSave++; return $true }
 $script:FkLog.Clear(); $z = @()
 $script:TiBusy = 'occupe'; $script:TiGo = $true; $n = Invoke-PatternForget 'A' '0'; $z += ($n -eq 0 -and $script:PatternTables.Count -eq 2 -and $script:TiAsk.Count -eq 0 -and ($script:TiMsg -join '') -ceq 'occupe')
 $script:TiBusy = ''; $script:TiGo = $false; $n = Invoke-PatternForget 'A' '0'; $z += ($n -eq 0 -and $script:PatternTables.Count -eq 2 -and $script:TiSave -eq 0 -and $script:FkLog.Count -eq 0)
-$z += ($script:TiAsk.Count -eq 1 -and $script:TiAsk[0] -ceq "Oublier la table par motif A → 0 ? / Les écritures suivantes pour le lecteur 0 se feront sans table, jusqu'à ce qu'une autre soit apprise. / Oublier")
+$z += ($script:TiAsk.Count -eq 1 -and $script:TiAsk[0] -ceq "Oublier la table par motif A → 0 ? / Les écritures suivantes pour le lecteur 0 se feront sans table, jusqu'à ce qu'une autre soit apprise.`n`nUne copie de secours est gardée : « Reprendre… » la rétablit. / Oublier")
 $script:PatternTables['A>1|std'] = New-TmTable 'std'; $script:TiGo = $true; $n = Invoke-PatternForget 'A' '0'
 $z += ($n -eq 2 -and (@($script:PatternTables.Keys) -join ',') -ceq 'A>1|std' -and $script:TiSave -eq 1 -and ($script:FkLog -join '|') -ceq 'Table par motif A → 0 oubliée (2 famille(s)).' -and -not (Test-PatternStored 'A' '0') -and (Test-PatternStored 'A' '1'))
 $n = Invoke-PatternForget 'A' '0'; $n2 = Invoke-PatternForget 'A' ''; $z += ($n -eq 0 -and $n2 -eq 0 -and $script:TiAsk.Count -eq 2 -and $script:TiSave -eq 1)
@@ -381,8 +403,77 @@ Update-WrSteps $script:WrRun; $sOn1 = Get-TiSteps                       # avant 
 $script:TmSrc = @{ Src = ''; Code = 1 }; [void](Invoke-TmCase $tmCases[0] 'valable' -WriteOnly)
 $np = $script:WrRun.NoPat; $script:WriteProg = $null; $script:WriteWarm = $null; Update-WrSteps $script:WrRun; $sKo = Get-TiSteps
 Set-TiCase $tmCases[0] 'valable'; $script:WPlanMemo = $null; Start-WrWrite; $script:WrRun.NoPat = $false; Update-WrSteps $script:WrRun; $sOk = Get-TiSteps
-$script:WrRun = $null
-Chk 'T10' ($script:TiLib -ceq 'slow' -and $null -eq $aOff -and $sOn -cne $sOff -and $sOn.Contains('table par motif pour le lecteur 0') -and $sOn1 -ceq $sOn -and $np -eq $true -and $sKo -ceq $sOff -and -not $sKo.Contains('table par motif') -and $sOk -ceq $sOn) "annoncee au lancement ; conversion en echec : lignes de l ecriture sans table ; employee : lignes gardees ; apres l echec : $sKo"
+$script:WrRun = $null; $tiKo = " ; table par motif non employée : conversion de l'image impossible (gw convert a rendu le code 1)"
+Chk 'T10' ($script:TiLib -ceq 'slow' -and $null -eq $aOff -and $sOn -cne $sOff -and $sOn.Contains('table par motif pour le lecteur 0') -and $sOn1 -ceq $sOn -and $np -eq $true -and $sKo.Contains($tiKo) -and $sKo.Replace($tiKo, '') -ceq $sOff -and $sOk -ceq $sOn) "annoncee au lancement ; conversion en echec : lignes de l ecriture sans table ; employee : lignes gardees ; apres l echec : $sKo"
+
+'--- T11 : raisons, aux trois endroits'
+if (-not (Get-Command Get-PatternLikely -ErrorAction SilentlyContinue)) { Chk 'T11' $false 'raison du non-emploi absente de cette source' } else {
+function Export-AlignTable([string]$p) { return 0 }
+function Export-LogFile([string]$p) { }
+function Get-TiEnd($sc, [string]$mode, [string]$lang, [int]$pat = 0) {
+    # Annonce, puis ecriture reelle arretee avant gw (Invoke-TmCase), puis ecran de fin (avec controle, sans controle) et rapport
+    $script:WrRun = $null; Set-TiCase $sc $mode; $script:Lang = $lang; $r = @{}
+    $p = Get-WritePlan; $r.Seg = [string](@(@($p.Segs) | Where-Object { [string]$_.K -ceq 'patternoff' } | ForEach-Object { $_.T }) -join '|')
+    $r.Line = [string](@(@(Get-WrPlanLines $p 'slow') | Where-Object { [string]$_.K -ceq 'target' } | ForEach-Object { $_.T }) -join '|')
+    $script:WrRun = @{ Sel = @{ Title = 'Essai'; DiskNo = 0; DiskTot = 0 }; Start = (Get-Date); Drive = 'A'; Target = '0'; Last = $null; NoPat = $false }
+    $script:Restore = $null; [void](Invoke-TmCase $sc $mode -WriteOnly); $script:Restore = $null
+    $r.Log = @($script:FkLog | Where-Object { ([string]$_) -match '^(Table par motif non employée|Pattern table not used)' }); $r.Why = [string]$script:WrRun.PatWhy
+    $script:LibOpLast = @{ Written = $true; Stopped = $false; Refused = $false }; $script:WriteProgLast = @{ Ok = $true }
+    $script:LastCheck = $null; $r.E0 = [string](Get-WrResult $script:WrRun).Text
+    $script:LastCheck = @{ Level = 0; Measured = 160; Healthy = 160; Short = '160/160'; Score = $null; ScoreLvl = 0; Rewrites = 0; Map = @{}; Pat = $pat; PatN = $pat }
+    $script:WrResult = Get-WrResult $script:WrRun; $r.E1 = [string]$script:WrResult.Text
+    $script:FkLog.Clear(); [void](Export-WrReport (Join-Path $here 'rapport.txt')); $r.Rep = @($script:FkLog | Where-Object { ([string]$_) -match 'table par motif|pattern table' })
+    $script:WrRun = $null; $script:LastCheck = $null; $script:WrResult = $null; $script:ContentOff = @{}; $script:Lang = 'fr'
+    return $r
+}
+$script:TmSrc = @{ Src = ''; Code = 1 }
+$fS = Get-CalibFamilyName 'std'
+$t11 = @(
+    @('P08', 'valable', 'option hswap', 'option hswap'), @('P09', 'valable', 'case « Sans vérification » cochée', '"No verification" box checked'),
+    @('P10', 'valable', $tiWhy['P10'], ''), @('P14', 'valable', $tiWhy['P14'], ''), @('P01', 'perimee', $tiStale, 'the table is no longer valid: cross curve or calibration calculation changed since it was learned'),
+    @('P01', 'suspendue', 'comparaison du contenu suspendue après un défaut pendant cette séance ; redémarrez Studio', 'content comparison suspended after a fault in this session; restart Studio'),
+    @('P01', 'suspendue-image', 'comparaison du contenu en défaut sur cette image pendant cette séance', 'content comparison failed on this image during this session'),
+    @('P13', 'une-tete', "aucune table apprise pour la tête 1, A → 0 ($fS)", "no table learned for head 1, A → 0 ($fS)"),
+    @('P01', 'autre-famille', "aucune table apprise pour A → 0 ($fS)", "no table learned for A → 0 ($fS)"),
+    @('P01', 'profil', 'profil de précompensation autre que « Auto »', ''))
+foreach ($c in $t11) {
+    $sc = @($tmCases | Where-Object { $_.Id -ceq $c[0] })[0]; $f = Get-TiEnd $sc $c[1] 'fr'; $e = Get-TiEnd $sc $c[1] 'en'; $b = @()
+    foreach ($q in @(@($f, $c[2], 'table par motif non employée : ', ' ; ', 'Table par motif non employée : '), @($e, $(if ($c[3]) { $c[3] } else { $e.Why }), 'pattern table not used: ', '; ', 'Pattern table not used: '))) {
+        $r = $q[0]; $t = "$($q[2])$($q[1])"; $u = "$($q[4])$($q[1])."
+        if ($r.Seg -cne $t -or -not $r.Line.EndsWith("$($q[3])$t.")) { $b += "annonce « $($r.Line) »" }
+        if ($r.Why -cne $q[1] -or $r.Log.Count -ne 1 -or -not ([string]$r.Log[0]).StartsWith("$($q[4])$($q[1])")) { $b += "journal « $($r.Log -join '|') », raison « $($r.Why) »" }
+        if (-not $r.E0.EndsWith(" $u") -or -not $r.E1.EndsWith(" $u")) { $b += "ecran de fin « $($r.E0) », « $($r.E1) »" }
+        if ($r.Rep.Count -ne 1 -or -not ([string]$r.Rep[0]).EndsWith($t)) { $b += "rapport « $($r.Rep -join '|') »" }
+    }
+    if ($e.Why -ceq $f.Why -and $c[0] -cne 'P08') { $b += 'raison non traduite' }
+    Chk "T11-$($c[0])-$($c[1])" ($b.Count -eq 0) "« $($f.Why) » ; « $($e.Why) » ; ecarts : $(if ($b.Count) { $b -join ' | ' } else { 'aucun' })"
+}
+# Annoncee puis ecartee au lancement : rien avant, la raison ensuite ; conversion en echec, puis erreur du calcul
+$r = Get-TiEnd $tmCases[0] 'valable' 'fr'; $w = "conversion de l'image impossible (gw convert a rendu le code 1)"
+$ok = ($r.Seg -ceq '' -and $r.Line.EndsWith(' ; table par motif pour le lecteur 0.') -and $r.Why -ceq $w -and $r.E1.EndsWith(" Table par motif non employée : $w.") -and $r.Rep.Count -eq 1 -and ([string]$r.Rep[0]).EndsWith($w))
+function New-PatternRef { throw 'panne d essai' }
+$r2 = Get-TiEnd $tmCases[0] 'valable' 'fr'
+Chk 'T11-abandon' ($ok -and $r2.Why -ceq 'erreur : panne d essai' -and $r2.E1.EndsWith(' Table par motif non employée : erreur : panne d essai.') -and $r2.Rep.Count -eq 1) "annoncee, puis « $($r.Why) » et « $($r2.Why) » a l ecran de fin et au rapport"
+
+'--- T12 : aucune ligne neuve'
+$b = @()
+foreach ($c in @(@('P01', 'coche', 1), @('P01', 'decoche', 0), @('P08', 'coche', 1), @('P15', 'valable', 0), @('P16', 'valable', 0), @('P17', 'valable', 0), @('P19', 'valable', 0), @('P21', 'valable', 0), @('P23', 'valable', 0))) {
+    $r = Get-TiEnd (@($tmCases | Where-Object { $_.Id -ceq $c[0] })[0]) $c[1] 'fr'
+    if ($r.Seg -or $r.Why -or $r.Log.Count -ne $c[2] -or $r.Rep.Count -ne 0 -or ($r.Line + $r.E0 + $r.E1) -match 'able par motif') { $b += "$($c[0]) $($c[1]) : « $($r.Seg) », « $($r.Why) », $($r.Log.Count), $($r.Rep.Count), « $($r.E1) »" }
+}
+Chk 'T12' ($b.Count -eq 0) "couple sans table (journal seul, une fois), reglage decoche, sans --precomp, ecriture rapide, sans lecteur cible, ADF, copie de flux, restauration : rien a l annonce, a l ecran de fin ni au rapport ; ecarts : $(if ($b.Count) { $b -join ' | ' } else { 'aucun' })"
+
+# Dernieres raisons, fonctions remplacees : aucune piste ne peut l employer (au lancement seulement), image non comparable
+function New-PatternRef { return @{ Path = ''; Why = '' } }
+function Read-PatternRef { return @{} }
+function Get-PatternFlux { return @{ Tracks = @{}; Off = @{}; Direct = @{ '0.0' = 'cyl0' }; W = @{ 0 = ''; 1 = '' }; MaxNs = 0.0; MinNs = 0.0 } }
+$r = Get-TiEnd $tmCases[0] 'valable' 'fr'; $e = Get-TiEnd $tmCases[0] 'valable' 'en'
+function Test-ContentRefApplies { return $false }
+$r2 = Get-TiEnd $tmCases[0] 'valable' 'fr'; $e2 = Get-TiEnd $tmCases[0] 'valable' 'en'
+$w = "aucune piste de cette écriture ne peut l'employer"; $w2 = "contenu de cette image non comparable par l'application"
+Chk 'T11-fin' ($r.Seg -ceq '' -and $r.Why -ceq $w -and $r.E1.EndsWith(" Table par motif non employée : $w.") -and $r.Rep.Count -eq 1 -and $r2.Why -ceq $w2 -and $r2.Seg -ceq "table par motif non employée : $w2" -and $r2.E1.EndsWith(" : $w2.") -and
+                $e.Why -cne $w -and $e.E1.EndsWith(" Pattern table not used: $($e.Why).") -and $e2.Why -cne $w2 -and $e2.Seg -ceq "pattern table not used: $($e2.Why)") "« $($r.Why) » ; « $($e.Why) » ; « $($r2.Why) » ; « $($e2.Why) »"
+}
 
 "=== bilan logic-table-motif-interface : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$(if ($script:Fail) { " ; NON CONFORMES : $($script:FailIds -join ', ')" }) ; $([int]$sw.Elapsed.TotalSeconds) s"
 if ($script:Fail) { exit 1 }

@@ -43,11 +43,12 @@ Chk 'X1' ($blocks.Count -eq $nList -and $nList -gt 0) "$($blocks.Count) instruct
 # de developpement aussi (regle du poste : aucune compilation nouvelle sans l avoir voulue). Recenses dans le texte des
 # tests, celui-ci mis a part (il ne compile qu avec -Ci) : recherche d une instruction Add-Type dans les modules, ou appel
 # de Get-Cal2CurveFit (cal2-commun.ps1), ou reprise du harnais de logic-table-motif-ecriture, dont l instruction Add-Type
-# est executee sans etre ecrite dans la suite qui le reprend. N en est pas une suite qui n y prend que des fonctions nommees
+# est executee sans etre ecrite dans la suite qui le reprend (de meme par logic-table-motif-apprentissage, repris par
+# logic-table-motif-parcours). N en est pas une suite qui n y prend que des fonctions nommees
 # (toute mention de $fTm, sauf son affectation, est « Export-TmFunctions $fTm @( ») : l instruction, hors de toute fonction du
 # harnais, n est alors ni copiee ni executee ; ces fonctions sont verifiees sans Add-Type (logic-effacement-renforce, etape 12g).
 # La phrase « Sans -Ci » de tests\README.md doit nommer ces tests, et eux seuls
-$rxFind = [regex]::Escape("GetCommandName() -eq 'Add-Type'") + '|' + [regex]::Escape("Join-Path `$PSScriptRoot 'logic-table-motif-ecriture.ps1'")
+$rxFind = [regex]::Escape("GetCommandName() -eq 'Add-Type'") + '|' + [regex]::Escape("Join-Path `$PSScriptRoot 'logic-table-motif-ecriture.ps1'") + '|' + [regex]::Escape("Join-Path `$PSScriptRoot 'logic-table-motif-apprentissage.ps1'")
 $users = @()
 $tk = $null; $er = $null
 $tmAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'logic-table-motif-ecriture.ps1'), [ref]$tk, [ref]$er)

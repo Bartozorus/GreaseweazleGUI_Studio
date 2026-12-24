@@ -1202,13 +1202,20 @@ function New-TmTable([string]$fam) {
 function Set-TmModeSettings([string]$name) {
     # Reglages d un mode de la grille ($tmModes), apres ceux du cas ; nom inconnu : erreur. Lots suivants : une ligne par mode
     switch ($name) {
-        '' { }
+        '' { $script:PatternTables = @{} }                 # absent de la configuration : son defaut
         'decoche' { Set-Setting 'patternTable' $false }
         'coche' { Set-Setting 'patternTable' $true; $script:PatternTables = @{} }
         # table apprise, mais sur une courbe croisee refaite depuis : elle ne vaut plus
         'perimee' { Set-Setting 'patternTable' $true; $script:PatternTables = @{ 'A>0|std' = (New-TmStaleTable 'std'); 'A>0|long' = (New-TmStaleTable 'long') } }
         # table valable des deux familles (lot 3) : courbes croisees de Set-TmCurves
         'valable' { Set-Setting 'patternTable' $true; $script:PatternTables = @{ 'A>0|std' = (New-TmTable 'std'); 'A>0|long' = (New-TmTable 'long') } }
+        # etape 12i : table valable, mais comparaison du contenu suspendue (seance, image), profil force, ou table de l autre famille
+        'suspendue' { Set-TmModeSettings 'valable'; $script:ContentOff = @{ '*' = $true } }
+        'suspendue-image' { Set-TmModeSettings 'valable'; $script:ContentOff = @{}; $script:ContentOff[([string]$txtWFile.Text).ToLower()] = $true }
+        'profil' { Set-TmModeSettings 'valable'; $cmbWProfile.SelectedIndex = 1 }
+        'autre-famille' { Set-TmModeSettings 'valable'; [void]$script:PatternTables.Remove('A>0|std') }
+        # table de la seule tete 0
+        'une-tete' { Set-TmModeSettings 'valable'; foreach ($n in 'D', 'N', 'P') { foreach ($z in 0..3) { [void]$script:PatternTables['A>0|std'][$n].Remove("1.$z") } } }
         default { throw "mode inconnu : $name" }
     }
 }
@@ -1308,10 +1315,19 @@ function Measure-TmCmd([string[]]$l) {
 
 # =====================================================================================================================
 # Modes de la grille. Aujourd hui : le code tel qu il est. Lots suivants : reglage decoche, puis coche sans table valable
-# (Reg : nom pour Set-TmModeSettings ; Full : journal et memoire compares aussi, reglage absent ou decoche)
+# (Reg : nom pour Set-TmModeSettings ; Full : journal et memoire compares aussi, reglage decoche). Etape 12i : le reglage est
+# coche par defaut : absent de la configuration, il vaut coche sans table. Coche, le journal et la memoire figes se comparent
+# aussi, moins ce que le reglage ajoute a dessein (Remove-TmPatAdd) ; decoche, ils se comparent tels quels
+function Remove-TmPatAdd([string]$part, [string[]]$l) {
+    # Journal : lignes « Table par motif ... » ; memoire : champ Pat, dose nulle (son absence est un ecart, commit d avant mis a part)
+    if ($part -ceq 'J') { return , [string[]]@($l | Where-Object { -not $_.StartsWith('Table par motif ') }) }
+    $rx = ' ; pat=\{kl=\{0=(True|False) ; 1=(True|False)\} ; q=0\}'
+    if ($script:SettingDefs['patternTable'].Def -and "$l" -notmatch $rx) { return , [string[]]@('(champ Pat absent)') }
+    return , [string[]]@($l | ForEach-Object { $_ -replace $rx, '' })
+}
 $tmModes = @( @{ Id = ''; T = 'reglage absent'; Reg = ''; Full = $true }
               @{ Id = 'D-'; T = 'table par motif decochee'; Reg = 'decoche'; Full = $true }
-              @{ Id = 'C-'; T = 'table par motif cochee, aucune table'; Reg = 'coche'; Full = $false }
+              @{ Id = 'C-'; T = 'table par motif cochee, aucune table'; Reg = 'coche'; Full = $true }
               @{ Id = 'O-'; T = 'table par motif cochee, table perimee'; Reg = 'perimee'; Full = $false } )
 $rel = New-Object System.Collections.Generic.List[string]
 foreach ($md in $tmModes) {
@@ -1322,7 +1338,8 @@ foreach ($md in $tmModes) {
         foreach ($p in $parts) {
             $id = "$($sc.Id)$(if ($p -cne 'F') { $p })"
             $rel.Add("== $($md.Id)$id"); foreach ($x in $r[$p]) { $rel.Add($x) }
-            $dif = Compare-TmText (Get-TmRef $id) $r[$p]
+            $got = [string[]]@($r[$p]); if ($p -cne 'F' -and $md.Reg -cne 'decoche') { $got = Remove-TmPatAdd $p $got }
+            $dif = Compare-TmText (Get-TmRef $id) $got
             $what = switch ($p) { 'F' { "$(Measure-TmCmd $r.F) commandes" } 'J' { "journal, $(@($r.J).Count) lignes" } 'M' { 'memoire de l ecriture' } }
             Chk "$($md.Id)$id" ($dif -ceq '') "$($sc.T) ; $what ; ecart : $(if ($dif) { $dif } else { 'aucun' })"
         }
@@ -1374,7 +1391,7 @@ function Get-TmLog([string]$start) { return @($script:FkLog | Where-Object { ([s
 
 # 6V : hors des conditions, table valable : texte fige du cas, et la raison ('' : aucune ligne)
 $vCases = [ordered]@{ P08 = 'option hswap'; P09 = 'case « Sans vérification » cochée'; P10 = 'contrôle après écriture et au moins 2 passes'; P12 = 'contrôle après écriture et au moins 2 passes'; P14 = 'aucune courbe propre'; P15 = ''; P16 = ''; P17 = ''; P18 = ''
-                      P19 = 'image autre qu''un IPF'; P20 = ''; P21 = ''; P22 = ''; P23 = 'restauration'; P25 = 'case « Sans vérification » cochée' }
+                      P19 = ''; P20 = ''; P21 = ''; P22 = ''; P23 = ''; P25 = 'case « Sans vérification » cochée' }
 foreach ($id in $vCases.Keys) {
     $sc = @($tmCases | Where-Object { $_.Id -ceq $id })[0]
     $r = Invoke-TmCase $sc 'valable'; $dif = Compare-TmText (Get-TmRef $id) $r.F
@@ -1468,6 +1485,8 @@ $ok6 = ($dif -ceq '' -and $eA6 -eq 8 -and $e6 -eq $eOff -and $e6 % 8 -eq 0 -and 
 Chk '6b1' ($ok6 -and @($c6 | Where-Object { $_ -match '^write ' -and ($_ -notmatch '--retries=\d+' -or $_ -match '--no-verify') }).Count -eq 0) "effacements, tete 0 directe puis flux, tete 1 directe seule ; ecart : $(if ($dif) { $dif } else { 'aucun' }) ; $(@($c6 | Select-Object -Skip 1) -join ' | ')"
 Chk '6b2' ((Get-TmDirect) -ceq (Format-TmValue $tmDir) -and $pp6 -and (@($pp6.Tracks.Keys | Sort-Object) -join ',') -ceq '1.0,3.0') "pistes directes et raisons : $(Get-TmDirect)"
 $lj = @(Get-TmLog $tmPre); $l7 = @(Get-TmLog 'Corrections des zones'); $jMax = if ($pp6) { Format-UiNum ([double]$pp6.MaxNs) '0' } else { '?' }
+$lm = @(Get-TmLog "Pistes écrites directement depuis l'image, par raison : ")
+Chk '6b3b' ($lm.Count -eq 1 -and $lm[0].Contains('cylindre 0 : 0.0 ; ') -and @([regex]::Matches($lm[0], '\d+\.[01]') | ForEach-Object { $_.Value } | Sort-Object) -join ',' -ceq '0.0,1.1,2.0,2.1') "raisons des quatre pistes directes, une ligne de plus au journal : « $($lm -join ' | ') »"
 Chk '6b3' ($lj.Count -eq 1 -and $lj[0] -ceq "Table par motif A → 0 : 2 piste(s) écrites par un flux préparé (dosage 0,8, déplacement maximal $jMax ns), 4 piste(s) écrites directement depuis l'image : 0.0, 1.1, 2.0, 2.1." -and $l7.Count -eq 1 -and $l7[0].EndsWith('que lit le lecteur 0.') -and @($jOff | Where-Object { "$_".StartsWith($tmPre) -or "$_".StartsWith('Corrections des zones') }).Count -eq 0 -and @(Get-TmLog 'Écriture lente : 3 commande(s) gw write').Count -eq 1) "journal : $($lj -join ' | ') ; $($l7 -join ' | ')"
 try {
 $pt = $rep6.Pat
@@ -1769,14 +1788,14 @@ if (@($le | Where-Object { "$_" -ceq 'Zone and whole-head corrections suspended 
 Clear-TmFiles; $script:TmSrc = @{ Src = ''; Code = 1 }; [void](Invoke-TmCase $sc6 'valable' -WriteOnly)
 if (@($script:FkLog | Where-Object { "$_" -ceq 'Pattern table not used: image conversion failed (gw convert returned code 1). Usual write.' }).Count -ne 1) { $f9 += 'M2, M5' }
 [void](Invoke-TmCase $scM 'coche' -WriteOnly)   # image entiere : facteur mesure sur la disquette
-if (@($script:FkLog | Where-Object { "$_" -ceq 'Pattern table not used: no table learned for A → 0 (Standard 2 us); to learn one, measure this disk with drive 0 after the write. Usual write.' }).Count -ne 1) { $f9 += "M3 : $(@($script:FkLog | Where-Object { "$_".StartsWith('Pattern') }))" }
+if (@($script:FkLog | Where-Object { "$_" -ceq 'Pattern table not used: no table learned for A → 0 (Standard 2 us); to learn one, measure all 80 cylinders of this disk with drive 0 after the write. Usual write.' }).Count -ne 1) { $f9 += "M3 : $(@($script:FkLog | Where-Object { "$_".StartsWith('Pattern') }))" }
 $script:Lang = 'fr'
 Chk '6b13' ($f9.Count -eq 0) "textes en anglais ; ecarts : $(if ($f9.Count) { $f9 -join ' | ' } else { 'aucun' })"
 } catch { $script:Lang = 'fr'; Chk '6b13' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
 try {
 # Aucune table apprise : la ligne promet l apprentissage seulement si le facteur de cette ecriture vient de sa disquette
 $fc = @(); $m3 = 'Table par motif non employée : aucune table apprise pour A → 0 (Standard 2 us) ; '
-$yes = "$($m3)pour l'apprendre, mesurez cette disquette avec le lecteur 0 après l'écriture. Écriture habituelle."
+$yes = "$($m3)pour l'apprendre, mesurez les 80 cylindres de cette disquette avec le lecteur 0 après l'écriture. Écriture habituelle."
 $not = "$($m3)cette écriture ne permettra pas de l'apprendre, son facteur n'ayant pas été mesuré sur la disquette : il faudra une écriture dont « Mesurer la disquette avant l'écriture lente » aura déterminé ce facteur sur l'image à écrire, puis une mesure de la disquette par le lecteur 0. Écriture habituelle."
 foreach ($c in @(@('avec mesure', $scM, $yes, $true), @('mesure sans facteur', $sc6, $not, $false), @('sans mesure', @{ Img = $imStd; Tgt = $true }, $not, $false), @('facteur de marque', @{ Img = $imStd; Tgt = $true; Reg = 'marque' }, $not, $false))) {
     [void](Invoke-TmCase $c[1] 'coche' -WriteOnly); $l = @(Get-TmLog $tmPre); $kl = $script:TargetWritePending.Pat.KL

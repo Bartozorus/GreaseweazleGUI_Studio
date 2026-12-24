@@ -201,6 +201,9 @@ $script:TargetRecal = @{}
 $script:LastTargetWrites = @{}
 $script:TargetRecalSince = @{}      # 12.15 rc2 (C5.2) : « source>cible » -> date d oubli des relectures (Set-TargetRecalSince, 172)
 $script:PatternTables = @{}         # 12.15 rc3 : tables par motif, « source>cible|famille » (143) ; bloc write.patternTables (120)
+$script:PatternTold = @{}           # 12.15 rc3 : fenetres et lignes de la table par motif deja montrees (Test-PatternFirst, 143)
+$script:PatternRescue = $null       # 12.15 rc3 : copie de secours des tables par motif, lue (Read-PatternRescue, 143) ; $null : pas encore
+$script:PatternRescueSaid = ''      # 12.15 rc3 : dernier defaut de cette copie dit au journal
 $script:PatternPlan = $null         # 12.15 rc3 : ecriture en cours faite avec la table par motif (Get-PatternPlan, 143) : ses fichiers temporaires
 # 12.12 (rc5) : bloc write.targetRecal d une version anterieure (recalages appris sous la regle precedente de la courbe
 # ecrite), garde tel quel du chargement a l enregistrement pour cette version (120) ; $null sans lui

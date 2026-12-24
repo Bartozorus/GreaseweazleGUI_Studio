@@ -1172,7 +1172,8 @@ Chk 'C2v' ($e2v.Count -eq 0) "$($d2v -join ' ; ') ; ecarts : $(if ($e2v.Count) {
 # C2w (12.15 rc3) : tables par motif, vraies Save-Config et Load-Config. Sans table, reglage decoche : fichier identique, a
 # l octet pres, a celui de Save-Config privee des deux instructions du lot (le texte prive est celui du commit 4db9e1e :
 # compare hors depot), reglage retire de la table, a la seule cle write.patternTable pres. Avec une table : bloc ecrit et
-# relu a l identique, reglage decoche compris ; entree V 2 : ignoree, une ligne ; fichier sans le bloc : magasin vide
+# relu a l identique, reglage decoche compris ; entree V 2 : ignoree, une ligne ; fichier sans le bloc : table reprise de sa
+# copie de secours (.motifs ; tous les cas : logic-table-motif-secours), magasin vide sans la copie
 Start-LnCase 'c2w'; $script:LastCfgSave = $null
 $okA = [bool](Save-Config); $txtA = [System.IO.File]::ReadAllText($script:ConfigFile, [System.Text.Encoding]::UTF8)
 $ptStmts = @($saveAst.Body.FindAll({ param($x) ($x -is $tAsg -and $x.Extent.Text.StartsWith('$ptCfg = ')) -or ($x -is [System.Management.Automation.Language.IfStatementAst] -and $x.Extent.Text.StartsWith('if ($ptCfg.Count')) }, $true) | Sort-Object { $_.Extent.StartOffset } -Descending)
@@ -1185,8 +1186,8 @@ $defPt = $script:SettingDefs['patternTable']; $keepDefs = [ordered]@{}; foreach 
 $script:SettingDefs.Remove('patternTable'); $script:LastCfgSave = $null
 $okB = [bool](Save-ConfigSansMotif); $txtB = [System.IO.File]::ReadAllText($script:ConfigFile, [System.Text.Encoding]::UTF8)
 $script:SettingDefs = $keepDefs
-$rxPt = [regex]',\r?\n\s+"patternTable":\s+false'
-Chk 'C2w' ($okA -and $okB -and $ptStmts.Count -eq 2 -and $defPt.Def -eq $false -and $rxPt.Matches($txtA).Count -eq 1 -and $txtA.Length -gt 500 -and $rxPt.Replace($txtA, '') -ceq $txtB -and -not $txtB.Contains('pattern')) "sans table, reglage decoche : fichier identique, a l octet pres, a celui de Save-Config sans les $($ptStmts.Count) instructions du lot ni le reglage, a la cle write.patternTable pres ($($txtA.Length) caracteres, $($txtB.Length) sans elle)"
+$rxPt = [regex]',\r?\n\s+"patternTable":\s+true'
+Chk 'C2w' ($okA -and $okB -and $ptStmts.Count -eq 2 -and $defPt.Def -eq $true -and $rxPt.Matches($txtA).Count -eq 1 -and $txtA.Length -gt 500 -and $rxPt.Replace($txtA, '') -ceq $txtB -and -not $txtB.Contains('pattern')) "sans table, reglage coche (son defaut) : fichier identique, a l octet pres, a celui de Save-Config sans les $($ptStmts.Count) instructions du lot ni le reglage, a la cle write.patternTable pres ($($txtA.Length) caracteres, $($txtB.Length) sans elle)"
 $ns27 = ConvertTo-PatternNsText @(1..27 | ForEach-Object { $_ - 14.5 }); $n27 = ConvertTo-PatternCountText @(1..27 | ForEach-Object { 1000 * $_ }); $u18 = ConvertTo-PatternCoefText @(, @(1..9 | ForEach-Object { 1.0 }) + , @(1..9 | ForEach-Object { 1.1 })); $v18 = ConvertTo-PatternCoefText @(, @(1..9 | ForEach-Object { 0.2 }) + , @(1..9 | ForEach-Object { -0.1 }))
 $script:PatternTables['A>0|std'] = @{ V = 1; At = '2026-11-20 18:00:00'; Date = '20/11/2026 17:00'; Image = 'essai.ipf'; Calc = $script:CalibCalc; Rule = '2'; XKey = @{ '0' = 'std_h0'; '1' = 'std_h1' }; XDate = @{ '0' = '05/11/2026 10:00'; '1' = '05/11/2026 10:00' }
                                      OTab = @{ '0' = -23.0; '1' = 4.0 }; R = $u18; A = $v18; B = $v18; D = @{ '0.0' = $ns27; '1.3' = $ns27 }; N = @{ '0.0' = $n27; '1.3' = $n27 }; P = @{ '0.0' = 19; '1.3' = 15 }; Base = @{ '0.0' = $ns27 }; Reads = 2 }
@@ -1196,8 +1197,9 @@ Clear-LnMemory; $ldP = [bool](Load-Config); $ptNow = (Export-PatternTables) | Co
 [System.IO.File]::WriteAllText($script:ConfigFile, ([regex]'"v":\s+1').Replace($txtP, '"v": 2', 1), $utf8)
 Clear-LnMemory; [void](Load-Config); $nV2 = $script:PatternTables.Count; $lgV2 = Get-LogN "Configuration : 1 table(s) par motif illisible(s) ou d'une autre version, ignorée(s)."
 [System.IO.File]::WriteAllText($script:ConfigFile, $txtA, $utf8)
-$script:PatternTables = @{ 'X>Y|std' = @{} }; [void](Load-Config); $nNo = $script:PatternTables.Count
-Chk 'C2x' ($svP -and $ldP -and $txtP.Contains('"patternTables"') -and $ptWas.Length -gt 400 -and $ptNow -ceq $ptWas -and $lgP -eq 0 -and $nV2 -eq 0 -and $lgV2 -eq 1 -and $nNo -eq 0) "une table : bloc write.patternTables ecrit et relu a l identique ($($ptNow.Length) caracteres, $lgP ligne) ; V 2 : $nV2 table, $lgV2 ligne de journal ; fichier sans le bloc : $nNo table"
+$script:PatternTables = @{ 'X>Y|std' = @{} }; [void](Load-Config); $nRe = (Export-PatternTables) | ConvertTo-Json -Depth 8 -Compress
+[System.IO.File]::Delete($script:ConfigFile + '.motifs'); $script:PatternTables = @{ 'X>Y|std' = @{} }; [void](Load-Config); $nNo = $script:PatternTables.Count
+Chk 'C2x' ($nRe -ceq $ptWas -and $svP -and $ldP -and $txtP.Contains('"patternTables"') -and $ptWas.Length -gt 400 -and $ptNow -ceq $ptWas -and $lgP -eq 0 -and $nV2 -eq 1 -and $lgV2 -eq 1 -and $nNo -eq 0) "une table : bloc write.patternTables ecrit et relu a l identique ($($ptNow.Length) caracteres, $lgP ligne) ; V 2 : $lgV2 ligne de journal, $nV2 table reprise de la copie de secours ; fichier sans le bloc : table reprise a l identique ; sans la copie : $nNo table"
 $script:PatternTables = @{}; $script:LastCfgSave = $null
 
 # C3, C6 : bloc absent, copie presente (ce qu une 12.10 laisse apres avoir enregistre)

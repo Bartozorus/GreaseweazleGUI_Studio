@@ -2984,6 +2984,7 @@ function Complete-WriteCheck([switch]$GwError) {
                            # 12.15 rc3 : pistes a la limite de la source (aussi dans Weak) ; LimOnly : seule raison du verdict
                            SrcLim = $lim; LimOnly = ($lim.Count -gt 0 -and $weak.Count -eq 0 -and -not $GwError -and [int]$cv.Level -eq 0 -and -not $stx.Warn -and -not $taw.Warn)
                            Pat = $(if ($rep.Pat) { $rep.Pat.Flux.Count } else { 0 }); PatOnly = [bool]$patO   # 12.15 rc3 : pistes finalement ecrites avec la table par motif
+                           PatN = $(if ($rep.Pat) { [int]$rep.Pat.N0 } else { 0 })   # etape 12i : celles ecrites avec elle au lancement
                            Cmp = $cmpS; WeakEnd = ($wkEnd -and [int]$cv.Level -eq 0 -and -not $stx.Warn -and -not $taw.Warn) }   # 12.15 rc2 (A3, B2)
     if ($script:Restore) {
         if ($GwError) { Stop-Restore (T 'erreur gw pendant le contrôle des pistes') } else { Invoke-RestoreNext }

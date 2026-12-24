@@ -231,8 +231,10 @@ function Get-WritePlan([switch]$NoPattern) {
     # 12.15 rc3 : table par motif (Test-PatternLikely, 143 : conditions de Get-PatternPlan connues sans conversion ; reglage
     # patternTable decoche : faux, rien ne change) : comme Start-ImageWrite, la verification de gw reste pour les pistes
     # ecrites depuis l image, et les corrections de zones et de tete sont suspendues (plus bas). NoPattern : le plan de la
-    # meme ecriture si la table est ecartee au lancement (Start-WrWrite, 147)
-    $pat = (-not $NoPattern) -and [bool](Test-PatternLikely $img $slow $tw $cp $wh.Heads $userTs $wo ([string]$ep.Check))
+    # meme ecriture si la table est ecartee au lancement (Start-WrWrite, 147). Etape 12i : le couple a une table que cette
+    # ecriture n emploiera pas : $ptl.Why, sa raison (segment 'patternoff')
+    $ptl = $(if ($NoPattern) { @{ On = $false; Why = '' } } else { Get-PatternLikely $img $slow $tw $cp $wh.Heads $userTs $wo ([string]$ep.Check) })
+    $pat = [bool]$ptl.On
     if ($pat) { $ctp.On = $false }
     $r.Verify = Get-WriteVerifyPlan $cp $ctp
     # Image flux ecrite telle quelle (Test-RawFluxWrite, 140) : gw ne verifie que les pistes MasterTrack (tools/write.py),
@@ -261,6 +263,7 @@ function Get-WritePlan([switch]$NoPattern) {
     }
     # 12.15 rc3 : table par motif, apres la precompensation ; sans nombre de pistes (la conversion de l image n est pas faite)
     if ($pat) { [void]$sg.Add(@{ T = ((T 'table par motif pour le lecteur {0}') -f "$($tw.Tgt)"); Crit = $true; S = (T 'table par motif'); K = 'pattern' }) }
+    elseif ($ptl.Why) { [void]$sg.Add(@{ T = ((T 'table par motif non employée : {0}') -f "$($ptl.Why)"); Crit = $true; S = (T 'table par motif non employée'); K = 'patternoff' }) }
     # 12.11 rc7 (R16) : correction par zones au controle (Get-WriteZonePlan, 140, sur le meme controle $cp : celle de
     # Start-ImageWrite), apres le lecteur cible ; descriptif (retire par la coupe avant les segments critiques)
     # 12.13 : correction d une tete entiere (Get-WriteHeadFixPlan, 140, reglage actif par defaut) : meme ligne, selon ce

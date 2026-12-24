@@ -270,7 +270,7 @@ try {
     Chk '7b2' ($nFx -eq 26 -and $null -eq $script:Rep -and $rp.Safety -and $rp.Pending.Count -eq 0 -and $lc -and [int]$lc.Level -eq 3 -and $off -and $lc.Text.Contains('non comparable') -and $lc.Text.Contains('16 piste(s) écrites par le flux préparé non vérifiées') -and @(Get-TmLog 'Plus de la moitié').Count -eq 1) "16 pistes non comparables sur 26 : aucune commande, niveau $($lc.Level), image notee : $off ; « $($lc.Text) »"
     # L image est ensuite ecrite sans la table, jusqu a la fin de la seance
     $script:TmSrc = @{ Src = $rfG; Code = 0 }; [void](Invoke-TmCase $scG 'valable' -WriteOnly); $l = @(Get-TmLog 'Table par motif non employée')
-    Chk '7b3' ($off -and -not $script:Rep.Pat -and $l.Count -eq 1 -and $l[0].Contains('non comparable')) "ecriture suivante de la meme image : sans la table, « $($l -join ' ') »"
+    Chk '7b3' ($off -and -not $script:Rep.Pat -and $l.Count -eq 1 -and $l[0].Contains('comparaison du contenu en défaut sur cette image pendant cette séance.')) "ecriture suivante de la meme image : sans la table, « $($l -join ' ') »"
     # Reference du controle : code de sortie 1
     $script:TcState = @{}; $script:TcProc = 1; Start-TcWrite $scG $flG $rfG; $script:TcProc = 0; $rp = $script:Rep; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis; $lc = $script:LastCheck
     Chk '7b4' ($rp.Pat.Ok.Count -eq 26 -and $lc -and [int]$lc.Level -eq 0 -and @(Get-TmLog 'Table par motif : flux de référence du contrôle').Count -eq 1) "reference du controle en defaut : pistes du flux comparees a la reference preparee avant l ecriture ($($rp.Pat.Ok.Count) verifiees), niveau $($lc.Level) ; $(@(Get-TmLog 'Table par motif') -join ' | ')"
@@ -350,6 +350,21 @@ try {
     $script:TcState = @{}; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis; $lc = $script:LastCheck
     Chk '7d4' ($c.Count -eq 1 -and $c[0] -match '--precomp \S+ --tracks=c=6:h=0 "<img>\\petite\.ipf"$' -and (Get-TcKeys $rp.Pat.Direct) -ceq '6.0' -and $lc -and [int]$lc.Level -eq 0) "fichier du flux prepare absent a la passe 1 : reecriture depuis l image, « $($c -join ' | ') », niveau $($lc.Level)"
 } catch { Chk '7d4' $false (Err $_) }
+try {
+    # Etape 12i : pistes faibles reecrites depuis le flux a la passe 1 (rien a dire), encore faibles : reecrites depuis l image a
+    # la passe 2, nommees une fois au journal ; bilan « N sur M ». Meme ligne quand le fichier a disparu avant la passe 1
+    $m0 = "Table par motif : {0} piste(s) réécrites directement depuis l'image, sans la table : {1}"; $script:FkLog.Clear()
+    $script:TcState = @{ '6.0' = 'faible'; '3.0' = 'faible' }; Start-TcWrite $scP (New-TcGood) $rfP; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis
+    $n1 = @(Get-TmLog 'Table par motif').Count; $n1 -= @(Get-TmLog 'Table par motif A → 0').Count
+    [void](Invoke-TcPass); $script:Lang = 'en'; Invoke-WriteCheckAnalysis; $script:Lang = 'fr'
+    $le = @($script:FkLog | Where-Object { "$_" -ceq 'Pattern table: 2 track(s) rewritten directly from the image, without the table: 3.0, 6.0' }).Count; $c = Get-TcCmds; $c = @($c | Where-Object { $_.StartsWith('write ') })
+    $script:TcState = @{}; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis; $lc = $script:LastCheck
+    Chk '7d5' ($n1 -eq 0 -and $le -eq 1 -and @($c | Where-Object { $_ -match '<img>' }).Count -ge 1 -and @($c | Where-Object { $_ -match 'motif-ecrit' }).Count -eq 0 -and [int]$lc.Pat -eq 8 -and [int]$lc.PatN -eq 10) "passe 1 : rien au journal ($n1) ; passe 2 : pistes nommees une fois ($le), en anglais ; bilan $($lc.Pat) sur $($lc.PatN) ; $($c -join ' | ')"
+    $script:TcState = @{ '6.0' = 'faible' }; Start-TcWrite $scP (New-TcGood) $rfP; $rp = $script:Rep; [void](Invoke-TcPass); $script:FkLog.Clear()
+    $rp.Pat.Hold.Dispose(); Remove-Item -LiteralPath $rp.Pat.File -Force; Invoke-WriteCheckAnalysis; $l = @(Get-TmLog 'Table par motif : ')
+    Chk '7d6' ($l.Count -eq 1 -and $l[0] -ceq ($m0 -f '1', '6.0')) "fichier du flux disparu : « $($l -join ' | ') »"
+    $script:TcState = @{}; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis
+} catch { $script:Lang = 'fr'; Chk '7d5' $false (Err $_) }
 
 '--- 7e : arrets'
 try {
@@ -446,10 +461,11 @@ try {
     Chk '7f1' ([string]$map['4.0'] -ceq 'nocmp' -and [string]$map['1.0'] -ceq 'ok' -and $vt.Contains('1 piste(s) non vérifiée(s) : 4.0')) "carte : $($map['4.0']) ; suivi : « $vt »"
     $script:LibOpLast = @{ Written = $true; Stopped = $false; Refused = $false }; $run = @{ Sel = @{ Title = 'Essai'; DiskNo = 0; DiskTot = 0 }; Start = (Get-Date); Drive = 'A'; Target = '0'; Last = $null }
     $e = Get-WrResult $run; $script:Lang = 'en'; $ee = Get-WrResult $run; $script:Lang = 'fr'
-    $lc.Pat = 0; $e0 = Get-WrResult $run
-    Chk '7f2' ($e.Text.Contains('table par motif : 9 piste(s)') -and $ee.Text.Contains('pattern table: 9 track(s)') -and -not $e0.Text.Contains('table par motif')) "ecran de fin : « $($e.Text) » ; « $($ee.Text) » ; sans piste du flux : rien"
-    $script:FkLog.Clear(); $lc.Pat = 9; $script:WrResult = $e; function Export-AlignTable([string]$p) { return 1 }; function Export-LogFile([string]$p) { }; [void](Export-WrReport (Join-Path $here 'rapport.txt'))
-    Chk '7f3' (@($script:FkLog | Where-Object { "$_".Contains('table par motif : 9 piste(s)') }).Count -eq 1) "rapport exporte : « $($script:FkLog -join ' | ') »"
+    # Etape 12i : 9 pistes sur les 10 ecrites avec la table ; toutes : le nombre seul ; aucune ne reste : 0 sur 10
+    $lc.PatN = 9; $e9 = Get-WrResult $run; $lc.PatN = 10; $lc.Pat = 0; $ez = Get-WrResult $run; $lc.PatN = 0; $e0 = Get-WrResult $run
+    Chk '7f2' ($e.Text.Contains(' ; table par motif : 9 piste(s) sur 10. ') -and $ee.Text.Contains('; pattern table: 9 track(s) of 10. ') -and $e9.Text.Contains(' ; table par motif : 9 piste(s). ') -and $ez.Text.Contains(' ; table par motif : 0 piste(s) sur 10. ') -and -not $e0.Text.Contains('table par motif')) "ecran de fin : « $($e.Text) » ; « $($ee.Text) » ; « $($e9.Text) » ; « $($ez.Text) » ; ecriture sans table : rien"
+    $script:FkLog.Clear(); $lc.Pat = 9; $lc.PatN = 10; $script:WrResult = $e; function Export-AlignTable([string]$p) { return 1 }; function Export-LogFile([string]$p) { }; [void](Export-WrReport (Join-Path $here 'rapport.txt'))
+    Chk '7f3' (@($script:FkLog | Where-Object { "$_" -ceq 'Rapport : table par motif : 9 piste(s) sur 10' }).Count -eq 1) "rapport exporte : « $($script:FkLog -join ' | ') »"
     # Anglais : M8, garde-fou, reference refaite
     $script:Lang = 'en'; $f = @()
     $script:TcState = @{ '4.0' = 'nc' }; Start-TcWrite $scP (New-TcGood) $rfP; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis

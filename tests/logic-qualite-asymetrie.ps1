@@ -345,11 +345,11 @@ $fnR = @('Invoke-TargetRecalOffer', 'Get-TargetWriteMemoryFor', 'Complete-Target
 $fnW = @('Set-AlNumColumnWidths')
 foreach ($pm in @(@('170-fn-controle-ecriture.ps1', $fnX), @('230-fn-calib-courbe.ps1', @('Get-SpecValue', 'Build-CurveProfile')), @('172-fn-recalage-cible.ps1', $fnR), @('195-fn-qualite-affichage.ps1', $fnW),
                       @('140-fn-ecriture.ps1', @('Get-WriteHeadFixPlan')),   # 12.13 : decision de la correction d une tete entiere (TE11)
-                      @('143-fn-table-motif.ps1', @('Invoke-PatternLearn', 'Test-PatternOn')),   # 12.15 rc3 : table par motif, reglage decoche ici : sans effet
+                      @('143-fn-table-motif.ps1', @('Invoke-PatternLearn', 'Write-PatternOff', 'Test-PatternOn')),   # 12.15 rc3 : table par motif, reglage decoche ici : sans effet
                       @('240-fn-calib-mesure.ps1', @('Split-CrossDrive')))) {   # 12.13 (version finale) : cle « source>cible » de la memoire (TE18)
     foreach ($fd in @((Get-Ast (Join-Path $mods $pm[0])).FindAll({ param($x) $x -is $tFn }, $false))) { if (@($pm[1]) -contains $fd.Name) { $defsX[$fd.Name] = $fd.Extent.Text } }
 }
-$missX = @(@($fnX + @('Get-SpecValue', 'Build-CurveProfile', 'Get-WriteHeadFixPlan', 'Split-CrossDrive', 'Invoke-PatternLearn', 'Test-PatternOn') + $fnR + $fnW) | Where-Object { -not $defsX.ContainsKey($_) })
+$missX = @(@($fnX + @('Get-SpecValue', 'Build-CurveProfile', 'Get-WriteHeadFixPlan', 'Split-CrossDrive', 'Invoke-PatternLearn', 'Write-PatternOff', 'Test-PatternOn') + $fnR + $fnW) | Where-Object { -not $defsX.ContainsKey($_) })
 if ($missX.Count -gt 0) { throw "fonctions $($missX -join ', ') introuvables sous $Wt (lots R10 et R16 absents de cette source ?)" }
 $genX = Join-Path $here 'gen-r10.ps1'
 [System.IO.File]::WriteAllText($genX, ((@($defsX.Keys | Where-Object { @('Invoke-RepNextCmd', 'Complete-WriteCheck', 'Stop-WriteCheck') -notcontains $_ } | Sort-Object | ForEach-Object { $defsX[$_] }) -join "`r`n`r`n") + "`r`n"), $utf8Bom)

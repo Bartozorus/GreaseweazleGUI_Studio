@@ -67,11 +67,12 @@ function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [strin
     $script:FkAsk += , @{ Title = $Title; Heading = $Heading; Text = $Text; Go = $GoText; Alt = $AltText; Stored = $script:PatternTables.Count; Saves = $script:Saves }
     return $script:FkGo
 }
+function Show-AppMessage([string]$text, [string]$title, [string]$buttons = 'OK', [string]$icon = 'Information') { $script:FkMsg += $text; $script:Log.Add($text); return 'OK' }   # fenetre relevee ; la vraie (110) ecrit aussi au journal
 function Test-TargetWriteSameDisk($mem, $data, $tracks) { if ($mem.FkOther) { return 'other' }; return $script:FkDisk }   # FkOther : empreinte d un autre contenu
 $cmbDrive = New-Object System.Windows.Forms.ComboBox; $cmbDrive.Text = 'ALPHA'
 $XD = '12/11/2026 15:20'; $NAN = [double]::NaN; $CEL0 = 2003.7
 function Reset-Fk {
-    $script:FkAsk = @(); $script:FkGo = $true
+    $script:FkAsk = @(); $script:FkGo = $true; $script:FkMsg = @(); $script:PatternTold = @{}
     $script:Log.Clear(); $script:Saves = 0; $script:Lang = 'fr'; $script:FkDisk = 'same'; $script:AlignLoop = $false; $script:TargetWriteScpCache = $null
     $script:TargetRecal = @{}; $script:LastTargetWrites = @{}; $script:PatternTables = @{}; $script:DriveCurves = @{}
     foreach ($k in 'std_h0', 'std_h1', 'long_h0', 'long_h1') { $script:DriveCurves["ALPHA>BETA|$k"] = @{ Drive = 'ALPHA'; Target = 'BETA'; Date = $XD; Spec = '0=60:40=44'; Family = ''; Calc = $script:CalibCalc } }
@@ -143,7 +144,12 @@ $P1 = New-FkScp 'mesure-1.scp' $fx { param($c, $h) 'n' }
 $P2 = New-FkScp 'mesure-2.scp' $fx { param($c, $h) if ($h -eq 0 -and $c -ge 30 -and $c -le 35) { 'd0' } else { 'n' } }
 $P3 = New-FkScp 'mesure-3.scp' $fx { param($c, $h) if ($c -ge 44 -and $c -le 49) { 'court' } else { 'n' } }
 $TK = 'ALPHA>BETA|std'
-$M18 = 'Table par motif, tête {0} non apprise : facteur de la disquette non mesuré sur elle.'
+$M18 = "Table par motif, tête {0} non apprise : facteur de la disquette non mesuré sur elle. Pour l'apprendre, réécrivez l'image en « Soignée », disquette mesurée sur l'image à écrire avant l'écriture."
+# Remedes des refus (Get-PatternCure) : mesure trop courte ou a refaire, trop de pistes non saines, ecriture a refaire
+$RxM = " Dans l'onglet « Qualité & alignement », choisissez « Complet (0-79) » et les têtes 0+1, puis mesurez de nouveau cette disquette avec le lecteur BETA."
+$RxB = " Réécrivez l'image en « Soignée » sur une disquette en bon état, mesurée avant l'écriture, puis mesurez-la avec le lecteur BETA."
+$RxE = " Réécrivez l'image en « Soignée », disquette mesurée avant l'écriture, puis mesurez-la avec le lecteur BETA."
+$RxEe = ' Rewrite the image with "Careful", with the disk measured before the write, then measure it with drive BETA.'
 
 # =====================================================================================================================
 '--- A : apprentissage'
@@ -218,14 +224,14 @@ $r = Invoke-PatternLearn (New-FkRes) $am $P1; $z23 = @($script:PatternTables[$TK
 $am.Remove('24.0'); $script:PatternTables = @{}; $r23 = Invoke-PatternLearn (New-FkRes) $am $P1; $c23 = @($script:PatternTables[$TK].D.Keys | Where-Object { $_ -like '0.*' }).Count
 foreach ($c in 1..79) { $am.Remove("$c.1") }; $script:PatternTables = @{}; $script:Log.Clear(); $rh = Invoke-PatternLearn (New-FkRes) $am $P1; $lh = Get-FkLog
 foreach ($c in 6..79) { $am.Remove("$c.0") }; $script:Log.Clear(); $rz = Invoke-PatternLearn (New-FkRes) $am $P1; $lz = Get-FkLog
-Chk 'A8' ($z23 -eq 1 -and $r23 -ceq 'stored' -and $c23 -eq 0 -and $rh -ceq 'refused' -and $lh -ceq 'Table par motif ALPHA → BETA non apprise : trop peu de pistes saines par tête (il en faut 24).' -and $rz -ceq 'refused' -and $lz -ceq 'Table par motif ALPHA → BETA non apprise : trop peu de pistes saines par zone (il en faut 6).') "24 pistes sur la tete 0 : sa seule zone fournie est apprise ; 23 : tete inchangee ; plus rien a apprendre : « $lh » ; « $lz »"
+Chk 'A8' ($z23 -eq 1 -and $r23 -ceq 'stored' -and $c23 -eq 0 -and $rh -ceq 'refused' -and $lh -ceq "Table par motif ALPHA → BETA non apprise : trop peu de pistes saines par tête (il en faut 24).$RxM" -and $rz -ceq 'refused' -and $lz -ceq "Table par motif ALPHA → BETA non apprise : trop peu de pistes saines par zone (il en faut 6).$RxM") "24 pistes sur la tete 0 : sa seule zone fournie est apprise ; 23 : tete inchangee ; plus rien a apprendre : « $lh » ; « $lz »"
 $st = @(foreach ($kd in 'Level', 'Weak', 'Ooc', 'Bad', 'NoSignal') {
         foreach ($n in 8, 9) {
             Reset-Fk; $m = Set-FkWrite (New-FkWf); $am = New-FkAmk
             foreach ($c in 50..(49 + $n)) { $v = 1; if ($kd -eq 'Bad' -or $kd -eq 'NoSignal') { $v = $true }; $am["$c.0"][$kd] = $v; if ($kd -eq 'NoSignal') { $am["$c.0"].Level = 3 } }
             $r = Invoke-PatternLearn (New-FkRes) $am $P1
             if ($n -eq 8 -and ($r -cne 'stored' -or $script:PatternTables[$TK].P['0.2'] -ne 13)) { "$kd 8 : $r" }
-            if ($n -eq 9 -and ($r -cne 'refused' -or $script:PatternTables.Count -ne 0 -or $script:Saves -ne 0 -or (Get-FkLog) -cne 'Table par motif ALPHA → BETA non apprise : 9 piste(s) non saine(s), 8 au plus.')) { "$kd 9 : $r $(Get-FkLog)" }
+            if ($n -eq 9 -and ($r -cne 'refused' -or $script:PatternTables.Count -ne 0 -or $script:Saves -ne 0 -or (Get-FkLog) -cne "Table par motif ALPHA → BETA non apprise : 9 piste(s) non saine(s), 8 au plus.$RxB")) { "$kd 9 : $r $(Get-FkLog)" }
         } })
 Chk 'A9' ($st.Count -eq 0) "8 pistes non saines (niveau, instabilite, hors classe, illisible, sans signal) : apprise sans elles ; 9 : refus, rien d enregistre ; ecarts : $(if ($st.Count) { $st -join ' ; ' } else { 'aucun' })"
 
@@ -246,18 +252,19 @@ Chk 'F2' ($r -ceq 'refused' -and $script:PatternTables.Count -eq 0 -and $script:
 
 # =====================================================================================================================
 '--- R : refus'
-$pre = 'Table par motif ALPHA → BETA non apprise : '; $chg = "table ou courbe changée depuis l'écriture."
+$pre = 'Table par motif ALPHA → BETA non apprise : '; $chg = "table ou courbe changée depuis l'écriture.$RxE"; $chE = "table or curve changed since the write.$RxEe"
 $cases = [ordered]@{
-    'autre disquette' = @({ $script:FkDisk = 'other' }, 'disquette non reconnue.', 'disk not recognised.')
-    'sans empreinte' = @({ $m.Fp = [string[]]@() }, 'disquette non reconnue.', 'disk not recognised.')
-    'ancienne regle' = @({ $m.OldRule = $true }, $chg, 'table or curve changed since the write.')
-    'calcul' = @({ $m.Calc = '12.7' }, $chg, 'table or curve changed since the write.')
-    'regle' = @({ $m.Rule = '1' }, $chg, 'table or curve changed since the write.')
-    'courbe tete 1' = @({ $script:DriveCurves['ALPHA>BETA|std_h1'].Date = '20/12/2026 09:00' }, $chg, 'table or curve changed since the write.')
-    'courbe retiree' = @({ $script:DriveCurves.Remove('ALPHA>BETA|std_h0') }, $chg, 'table or curve changed since the write.')
-    'courbe commune plus recente' = @({ $script:DriveCurves['ALPHA>BETA|std'] = @{ Drive = 'ALPHA'; Target = 'BETA'; Date = '20/12/2026 09:00'; Spec = '0=61:40=45'; Family = ''; Calc = $script:CalibCalc } }, $chg, 'table or curve changed since the write.')
-    'mesure avant' = @({ $res.At = (Get-Date).AddHours(-3) }, "relecture antérieure à l'écriture du $((Get-Date).ToString('dd/MM/yyyy'))*", '*')
-    'famille' = @({ foreach ($x in @($am.Keys)) { $am[$x].Cell = 1890.0 } }, "famille de la relecture : * (cellule médiane 1890 ns), celle de l'écriture : *", '*')
+    'autre disquette' = @({ $script:FkDisk = 'other' }, "ce n'est pas la disquette d'une écriture gardée en mémoire pour ce lecteur (4 au plus par couple de lecteurs ; une écriture interrompue retire les précédentes).", 'this is not the disk of a write kept in memory for this drive (at most 4 per pair of drives; an interrupted write removes the earlier ones).')
+    'sans empreinte' = @({ $m.Fp = [string[]]@() }, "disquette non reconnue : la dernière écriture pour ce lecteur, du *, n'a pas laissé de quoi reconnaître la sienne (contrôle après écriture absent ou insuffisant). Réécrivez l'image en « Soignée », « Contrôler toutes les pistes » coché, disquette mesurée avant l'écriture, puis mesurez-la avec le lecteur BETA.", 'disk not recognised: the last write for this drive, of *, left nothing to recognise its disk by (post-write check missing or insufficient). Rewrite the image with "Careful", "Check all tracks" ticked, *')
+    'empreinte illisible' = @({ $script:FkDisk = '' }, "la piste 20.0, qui permet de reconnaître la disquette de l'écriture du *, n'a pas pu être lue. Si c'est cette disquette, mesurez-la de nouveau avec le lecteur BETA ; si cette piste reste illisible, réécrivez l'image en « Soignée » sur une autre disquette, mesurée avant l'écriture.", 'track 20.0, by which the disk of the write of * is recognised, could not be read. If it is that disk, *')
+    'ancienne regle' = @({ $m.OldRule = $true }, $chg, $chE)
+    'calcul' = @({ $m.Calc = '12.7' }, $chg, $chE)
+    'regle' = @({ $m.Rule = '1' }, $chg, $chE)
+    'courbe tete 1' = @({ $script:DriveCurves['ALPHA>BETA|std_h1'].Date = '20/12/2026 09:00' }, $chg, $chE)
+    'courbe retiree' = @({ $script:DriveCurves.Remove('ALPHA>BETA|std_h0') }, $chg, $chE)
+    'courbe commune plus recente' = @({ $script:DriveCurves['ALPHA>BETA|std'] = @{ Drive = 'ALPHA'; Target = 'BETA'; Date = '20/12/2026 09:00'; Spec = '0=61:40=45'; Family = ''; Calc = $script:CalibCalc } }, $chg, $chE)
+    'mesure avant' = @({ $res.At = (Get-Date).AddHours(-3) }, "relecture antérieure à l'écriture du $((Get-Date).ToString('dd/MM/yyyy'))*$RxM", '*')
+    'famille' = @({ foreach ($x in @($am.Keys)) { $am[$x].Cell = 1890.0 } }, "famille de la relecture : * (cellule médiane 1890 ns), celle de l'écriture : *$RxM", '*')
 }
 $br = @()
 foreach ($cn in @($cases.Keys)) {
@@ -280,8 +287,8 @@ $bn = @()
 foreach ($c in @(@('decoche', 'off'), @('memoire sans Pat', 'none'), @('continue', 'none'), @('autre lecteur', 'none'), @('autre operation', 'none'), @('sans ecriture', 'none'), @('sans resultat', 'none'), @('memoire sans Pat, autre disquette', 'none'), @('ecriture rapide', 'none'), @('temoin', 'stored'))) {
     Reset-Fk; $m = Set-FkWrite (New-FkWf); $res = New-FkRes; $script:NRead = 0
     switch ($c[0]) {
-        'decoche' { Set-Setting 'patternTable' $false; $script:LastTargetWrites['ALPHA>BETA'].Pat = $m.Pat }
-        'memoire sans Pat' { $m.Remove('Pat') }
+        'decoche' { Set-Setting 'patternTable' $false; $m.Remove('Pat') }
+        'memoire sans Pat' { $m.Remove('Pat'); $m.Image = 'essai.adf' }   # IPF : logic-table-motif-parcours, S
         'continue' { $script:AlignLoop = $true }
         'autre lecteur' { $res.Ctx.Drive = 'ALPHA' }
         'autre operation' { $res.Kind = 'writecheck' }
@@ -290,10 +297,18 @@ foreach ($c in @(@('decoche', 'off'), @('memoire sans Pat', 'none'), @('continue
         'memoire sans Pat, autre disquette' { $m.Remove('Pat'); $script:FkDisk = 'other' }
         'ecriture rapide' { $m.Slow = $false }
     }
-    $r = @(Invoke-PatternLearn $res (New-FkAmk) $P1); $quiet = ($script:Log.Count -eq 0 -and $script:Saves -eq 0 -and $script:NRead -eq 0 -and $script:PatternTables.Count -eq 0)
+    $r = @(Invoke-PatternLearn $res (New-FkAmk) $P1)
+    if ($c[0] -ceq 'sans ecriture') {   # dit une fois par seance et par lecteur, tant qu une famille calibree n a pas de table
+        [void](Invoke-PatternLearn $res (New-FkAmk) $P1); $ls = Get-FkLog
+        if ($script:Log.Count -ne 1 -or -not $ls.StartsWith("Table par motif : aucune écriture pour le lecteur BETA n'est gardée en mémoire, cette mesure n'apprend rien. Sans table : ALPHA → BETA ($(Get-CalibFamilyName 'long')), ALPHA → BETA ($famT). Une écriture interrompue, ou l'application fermée pendant une écriture, retire cette mémoire. ")) { $bn += "sans ecriture : « $ls »" }
+        $script:Log.Clear(); $script:PatternTold = @{}; $eL = New-Object hashtable $eA; $eL.XKey = @{ '0' = 'long_h0'; '1' = 'long_h1' }; $script:PatternTables['ALPHA>BETA|std'] = $eA; $script:PatternTables['ALPHA>BETA|long'] = $eL
+        [void](Invoke-PatternLearn $res (New-FkAmk) $P1); if ($script:Log.Count) { $bn += "sans ecriture, deux tables : « $(Get-FkLog) »" }
+        $script:PatternTables = @{}; $script:DriveCurves = @{}; [void](Invoke-PatternLearn $res (New-FkAmk) $P1)   # aucune courbe croisee : silence
+    }
+    $quiet = ($script:Log.Count -eq 0 -and $script:Saves -eq 0 -and $script:NRead -eq 0 -and $script:PatternTables.Count -eq 0)
     if ($r.Count -ne 1 -or $r[0] -cne $c[1] -or $quiet -ne ($c[0] -ne 'temoin')) { $bn += "$($c[0]) : $($r -join ',') $(Get-FkLog)" }
 }
-Chk 'N1' ($bn.Count -eq 0) "reglage decoche : aucune ligne, resultat off ; ecriture faite reglage decoche, ecriture rapide, mesure continue, autre lecteur, autre operation : aucune ligne, aucun calcul, resultat none ; ecarts : $(if ($bn.Count) { $bn -join ' ; ' } else { 'aucun' })"
+Chk 'N1' ($bn.Count -eq 0) "reglage decoche a l ecriture et a la mesure : aucune ligne, resultat off ; ecriture d une autre image qu un IPF, ecriture rapide, mesure continue, autre lecteur, autre operation : aucune ligne, aucun calcul, resultat none ; ecarts : $(if ($bn.Count) { $bn -join ' ; ' } else { 'aucun' })"
 
 # =====================================================================================================================
 '--- U : classes'
@@ -365,9 +380,9 @@ foreach ($c in @(@('plus recente sans empreinte', 'ALPHA>BETA', 1, $false, 'refu
     $r = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1; $l = Get-FkLog
     if ($r -cne $c[4] -or ($r -ceq 'stored') -ne ($script:PatternTables.Count -eq 1)) { $bw2 += "$($c[0]) : $r « $l »" }
     if ($c[4] -ceq 'refused') {
-        if ($l -cne ($pre + "une écriture plus récente pour ce lecteur ($($n.Date)) n'a pas gardé de quoi reconnaître sa disquette : celle-ci a peut-être été réécrite depuis.") -or @($script:FkAsk).Count -ne 0 -or $script:Saves -ne 0) { $bw2 += "$($c[0]) : « $l », $(@($script:FkAsk).Count) question(s)" }
+        if ($l -cne ($pre + "une écriture plus récente pour ce lecteur ($($n.Date)) n'a pas gardé de quoi reconnaître sa disquette : celle-ci a peut-être été réécrite depuis.$RxE") -or @($script:FkAsk).Count -ne 0 -or $script:Saves -ne 0) { $bw2 += "$($c[0]) : « $l », $(@($script:FkAsk).Count) question(s)" }
         $script:Log.Clear(); $script:Lang = 'en'; [void](Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1); $l = Get-FkLog; $script:Lang = 'fr'
-        if ($l -cne "Pattern table ALPHA → BETA not learned: a more recent write for this drive ($($n.Date)) kept nothing to recognise its disk by: this one may have been rewritten since.") { $bw2 += "$($c[0]), anglais : « $l »" }
+        if ($l -cne "Pattern table ALPHA → BETA not learned: a more recent write for this drive ($($n.Date)) kept nothing to recognise its disk by: this one may have been rewritten since.$RxEe") { $bw2 += "$($c[0]), anglais : « $l »" }
     }
 }
 Chk 'W1' ($bw2.Count -eq 0) "ecriture plus recente pour le meme lecteur cible dont la memoire n a pas d empreinte : refus, raison au journal, aucune question ; empreinte d un autre contenu, plus ancienne, autre lecteur cible, autre image, aucune : apprise ; ecarts : $(if ($bw2.Count) { $bw2 -join ' | ' } else { 'aucun' })"
@@ -400,7 +415,7 @@ foreach ($c in @(@('meme couple', 'refused', @($W1s, @($A, $B, $E, ''), @($A, $B
     foreach ($cfg in $false, $true) {
         $r = Invoke-FkSeq $c[2] $cfg; $l = Get-FkLog; $ov = $script:FkOver; $id = "$($c[0])$(if ($cfg) { ', configuration relue' })"
         if ($r -cne $c[1] -or ($r -ceq 'stored') -ne ($script:PatternTables.Count -eq 1)) { $bw3 += "$id : $r « $l »" }
-        if ($c[1] -ceq 'refused' -and ($ov -notmatch '^\d\d/\d\d/\d{4} \d\d:\d\d$' -or $l -cne ($pre + "une écriture plus récente pour ce lecteur ($ov) n'a pas gardé de quoi reconnaître sa disquette : celle-ci a peut-être été réécrite depuis.") -or @($script:FkAsk).Count -ne 0 -or $script:Saves -ne 0)) { $bw3 += "$id : date « $ov », « $l »" }
+        if ($c[1] -ceq 'refused' -and ($ov -notmatch '^\d\d/\d\d/\d{4} \d\d:\d\d$' -or $l -cne ($pre + "une écriture plus récente pour ce lecteur ($ov) n'a pas gardé de quoi reconnaître sa disquette : celle-ci a peut-être été réécrite depuis.$RxE") -or @($script:FkAsk).Count -ne 0 -or $script:Saves -ne 0)) { $bw3 += "$id : date « $ov », « $l »" }
         if ($cfg -and ($script:FkJson -match '"over"') -ne ($c[1] -ceq 'refused')) { $bw3 += "$id : champ over dans la configuration" }
     }
 }
@@ -410,12 +425,12 @@ if ($ov0.Over -cne $DOV -or $ov1.ContainsKey('Over')) { $bw3 += "champ over lu :
 Chk 'W2' ($bw3.Count -eq 0) "ecriture plus recente sans empreinte, de la meme image, remplacee par une troisieme : refus garde, date dite, aussi apres relecture de la configuration ; autre image, autre lecteur cible, contenu reconnu : apprise, aucun champ en plus ; ecarts : $(if ($bw3.Count) { $bw3 -join ' | ' } else { 'aucun' })"
 
 '--- T : tetes corrigees en entier au controle'
-$MF = "Table par motif, tête {0} non apprise : corrigée au contrôle après écriture sur toute son étendue ou presque, d'une valeur que la mesure ne sait pas retirer."
+$MF = "Table par motif, tête {0} non apprise : corrigée au contrôle après écriture sur toute son étendue ou presque, d'une valeur que la mesure ne sait pas retirer. Pour l'apprendre, décochez « Corriger une tête écartée de l'attendu (lecteur cible) » dans la page « Paramètres », puis réécrivez l'image."
 $bt = @()
 foreach ($c in @(@('une tete', @(0), 79, 'stored', 4), @('les deux', @(0, 1), 79, 'refused', 0), @('aucune', @(), 79, 'stored', 8), @('23 pistes restantes', @(0), 56, 'stored', 4), @('24 pistes restantes', @(0), 55, 'stored', 6))) {   # 56 a 79 : 9 pistes dans une zone, 15 dans l autre
     Reset-Fk; $m = Set-FkWrite (New-FkWf); foreach ($h in $c[1]) { $m.H["$h"].Zones = [int[]]@(0..$c[2]) }
     $st = Get-PatternMemState $m; $r = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1; $nz = 0; if ($script:PatternTables[$TK]) { $nz = $script:PatternTables[$TK].D.Count }
-    $ex = @(); if ($c[2] -ge 56) { $ex = @($c[1] | ForEach-Object { $MF -f $_ }) }; $l = @($script:Log.ToArray()); $lf = @($l | Where-Object { $_.Contains(', tête ') })
+    $ex = @(); if ($c[2] -ge 56) { $ex = @($c[1] | ForEach-Object { $MF -f $_ }) }; $l = @((Get-FkLog) -split "`n"); $lf = @($l | Where-Object { $_.Contains(', tête ') })
     if ($r -cne $c[3] -or $nz -ne $c[4] -or ($lf -join '|') -cne ($ex -join '|') -or $st.Learn -ne ($c[3] -ceq 'stored') -or @($st.Full).Count -ne $ex.Count -or $st.Miss.Count -ne 0) { $bt += "$($c[0]) : $r, $nz zone(s), Learn $($st.Learn), Full $(@($st.Full) -join ',') « $($l -join ' / ') »" }
     if ($c[3] -ceq 'refused' -and ($l.Count -ne 2 -or @($script:FkAsk).Count -ne 0 -or $script:Saves -ne 0)) { $bt += "$($c[0]) : $($l.Count) ligne(s), $(@($script:FkAsk).Count) question(s)" }
 }
@@ -423,7 +438,7 @@ foreach ($c in @(@('une tete', @(0), 79, 'stored', 4), @('les deux', @(0, 1), 79
 Reset-Fk; $m = Set-FkWrite (New-FkWf 'mesure' 'defaut'); $m.H['0'].Zones = [int[]]@(0..79); $r = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1
 if ($r -cne 'refused' -or (Get-FkLog) -cne (($M18 -f 1) + "`n" + ($MF -f 0))) { $bt += "corrigee et sans facteur : $r « $(Get-FkLog) »" }
 $script:Lang = 'en'; $le = @(Get-PatternMemLines @{ Miss = @(); Full = @('1') }); $script:Lang = 'fr'
-if ($le.Count -ne 1 -or $le[0] -cne 'Pattern table, head 1 not learned: corrected at the post-write check over all or nearly all of its extent, by a value that the measurement cannot take out.') { $bt += "anglais : « $le »" }
+if ($le.Count -ne 1 -or $le[0] -cne 'Pattern table, head 1 not learned: corrected at the post-write check over all or nearly all of its extent, by a value that the measurement cannot take out. To learn it, untick "Correct a head away from the expected value (target drive)" on the "Settings" page, then rewrite the image.') { $bt += "anglais : « $le »" }
 Chk 'T1' ($bt.Count -eq 0) "correction de tete entiere de valeur inconnue : cette tete n est pas apprise et sa raison est dite, l autre l est ; les deux : refus, deux lignes, aucune question ; 23 pistes restantes : non apprise, 24 : ses deux zones fournies le sont ; ecarts : $(if ($bt.Count) { $bt -join ' | ' } else { 'aucun' })"
 
 '--- E : pistes non ecrites'

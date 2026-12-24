@@ -4,6 +4,7 @@ dist/
 
 # Fichiers crees a l execution (a cote de gw.exe, jamais dans le depot)
 GreaseweazleGUI.json
+GreaseweazleGUI.json.*
 *.tsv
 
 # Greaseweazle host tools deposes localement pour tester
