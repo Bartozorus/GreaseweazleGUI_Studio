@@ -755,6 +755,7 @@ function Stop-PrecompCalib([switch]$GwError) {
     if ($script:CalRedo -and $script:CalRedo.Stage -eq 'running') { $script:CalRedo.Stage = 'interrupted'; if (-not $script:CalRedo.Why) { $script:CalRedo.Why = (T 'calibration interrompue') } }
     $cal = $script:Cal
     $script:Cal = $null
+    if ($script:PatternEarly) { try { Remove-PatternEarly } catch { } }   # 12.15 rc3 (143) : conversion lancee d avance pour l ecriture annulee
     $script:ProgPlan = $null                              # 12.11 : plan de la passe interrompue retire (barre de progression)
     if ($cal -and $cal.DiskOnly) { Reset-DiskHardNs }     # 12.8 (S3) : borne de precompMaxNs retablie
     # 12.9 (D6) : statut du JSON compagnon ; synthese C (A5) : seulement apres une passe analysee (arret pendant le

@@ -372,6 +372,7 @@ function Start-ContentMeasure($chk) {
     if ($chkWPreErase.Checked -and [string]$ct.EraseMode -eq 'hfreq') { Append-Log (T "Mesure sur l'image : disquette double densité, chaque passe commence par un effacement haute fréquence de ses pistes (gw erase --hfreq) ; écritures sans pré-effacement.") }
     $pbWCal.Value = 0; $pbWCal.Visible = $true; $lblWCal.Visible = $true
     Update-CalibProgress
+    try { Start-PatternEarly $img } catch { }   # 12.15 rc3 (etape 12m) : flux de l image pour la table par motif (143), en arriere-plan ; en echec : prepare au lancement de l ecriture
     Start-CalibWarmup      # prechauffage du lecteur s il y a lieu, puis premiere passe (New-CalibPass, stade 'content')
 }
 
@@ -921,4 +922,5 @@ function Complete-ContentMeasure($cal) {
     if ([string]$src[0] -eq 'mesure' -and [string]$src[1] -eq 'mesure') { Append-Log ((T "Mesure de la disquette sur l'image terminée en {0} : écriture de l'image avec le facteur mesuré.") -f "$durTxt") }
     else { Append-Log ((T "Mesure de la disquette sur l'image terminée en {0} : écriture de l'image (tête 0 : {1} ; tête 1 : {2}).") -f "$durTxt", "$($sum[0])", "$($sum[1])") }
     Start-ImageWrite -NoWarmup:([bool]$cal.WarmSkip)
+    if ($script:PatternEarly) { Remove-PatternEarly }   # ecriture refusee, ou sans la table : conversion d avance sans emploi
 }

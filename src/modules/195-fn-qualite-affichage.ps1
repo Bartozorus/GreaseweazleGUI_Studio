@@ -592,20 +592,24 @@ function Set-QualityTableHeight {
     # 12.15 rc3 (etape 12j) : texte de la table par motif ($lblAlPat, 530) sous le tableau, a la hauteur qu il demande tant que
     # le tableau garde AlTableMinH px (530) ; sinon (journal affiche, petite fenetre) autant de lignes entieres que la place le
     # permet, une au moins, finies par des points de suspension, et le texte entier en infobulle. Jamais au-dessus du haut du
-    # tableau : sans place pour une ligne, etiquette cachee. Etape 12m : texte coupe qui demande plusieurs choses : precede de
-    # la ligne qui les dit toutes (Tag de l etiquette : Get-PatternBrief, 143)
+    # tableau : sans place pour une ligne, etiquette cachee. Etape 12m : texte coupe : precede de la ligne qui dit tout ce qu il
+    # y a a faire (Tag de l etiquette, une variante par ligne : Get-PatternBrief, 143), la plus complete qui tient sur une ligne
     if (-not $lvAl -or -not $lvAl.Parent) { return }
     $room = 0
     if ($lblAlPat) {
         $w = [math]::Max(200, [int]$lvAl.Parent.ClientSize.Width - 2 * [int]$lvAl.Left); $cut = $false
-        $br = [string]$lblAlPat.Tag; if ($br -and ([string]$lblAlPat.Text).StartsWith("$br`n", [System.StringComparison]::Ordinal)) { $lblAlPat.Text = ([string]$lblAlPat.Text).Substring($br.Length + 1) }
+        $brs = @(([string]$lblAlPat.Tag) -split "`n" | Where-Object { $_ })
+        foreach ($br in $brs) { if (([string]$lblAlPat.Text).StartsWith("$br`n", [System.StringComparison]::Ordinal)) { $lblAlPat.Text = ([string]$lblAlPat.Text).Substring($br.Length + 1); break } }
         if ([string]$lblAlPat.Text) {
             $lblAlPat.AutoEllipsis = $false                # hauteur du texte entier
             $ph = [int]$lblAlPat.GetPreferredSize((New-Object System.Drawing.Size($w, 0))).Height
             $av = [int]$lvAl.Parent.ClientSize.Height - [int]$script:AlTableBottomGap - 6 - [int]$lvAl.Top
             $pv = [int]$lblAlPat.Padding.Vertical; $lh = [int]$lblAlPat.Font.Height
             if ($ph -gt $av - [int]$script:AlTableMinH) {
-                if ($br) { $lblAlPat.Text = "$br`n$($lblAlPat.Text)" }
+                if ($brs.Count -gt 0) {
+                    $br = $brs[$brs.Count - 1]; foreach ($b in $brs) { if ([System.Windows.Forms.TextRenderer]::MeasureText($b, $lblAlPat.Font).Width -le $w - [int]$lblAlPat.Padding.Horizontal) { $br = $b; break } }
+                    $lblAlPat.Text = "$br`n$($lblAlPat.Text)"
+                }
                 $cut = $true; $ph = [math]::Min($ph, $pv + $lh * [int][math]::Max(1, [math]::Floor(($av - [int]$script:AlTableMinH - $pv) / $lh)))
             }
             if ($ph -le $av) {

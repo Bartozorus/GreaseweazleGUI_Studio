@@ -671,10 +671,15 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
     # memoire plus ancienne de ce lecteur cible, quel que soit le lecteur qui l avait ecrite, si l image est la meme ou
     # inconnue. Cette memoire-ci sera retiree par l ecriture suivante du couple (Get-TargetWriteOlder) : la date reste donc avec
     # les plus anciennes qui portent la table par motif (Pat.Over), que la mesure n apprend plus (Get-PatternLearnWhy, 143)
+    # Etape 12m : celles qui attendaient leur mesure ($over) sont dites plus bas (Get-PatternOverLines, 143)
+    $over = @()
     if (@($p.Fp | Where-Object { $_ }).Count -eq 0) {
-        $olds = @($prev); foreach ($k in @($script:LastTargetWrites.Keys)) { $x = Split-CrossDrive ([string]$k); if ($x -and [string]$x.Tgt -ceq $tgt) { $olds += $script:LastTargetWrites[$k] } }
-        foreach ($m in @($olds)) { foreach ($o in @(@($m) + @($m.Older))) {
-            if ($o -and $o.Pat -and (-not [string]$o.Image -or -not [string]$p.Image -or [string]$o.Image -ieq [string]$p.Image)) { $o.Pat.Over = [string]$p.Date }
+        $olds = @(@{ S = $src; M = $prev }); foreach ($k in @($script:LastTargetWrites.Keys)) { $x = Split-CrossDrive ([string]$k); if ($x -and [string]$x.Tgt -ceq $tgt) { $olds += @{ S = [string]$x.Src; M = $script:LastTargetWrites[$k] } } }
+        foreach ($m in $olds) { foreach ($o in @(@($m.M) + @($m.M.Older))) {
+            if ($o -and $o.Pat -and (-not [string]$o.Image -or -not [string]$p.Image -or [string]$o.Image -ieq [string]$p.Image)) {
+                if ((Test-PatternOn) -and (Test-PatternWaits $o $m.S $tgt) -and -not (Get-PatternSpent $o $m.S $tgt)) { $over += @{ S = $m.S; M = $o } }
+                $o.Pat.Over = [string]$p.Date
+            }
         } }
     }
     # 12.15 rc2 (C5.4) : memoires des autres disquettes gardees avec celle-ci (Get-TargetWriteOlder)
@@ -717,6 +722,7 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
     }
     # 12.15 rc3 (etape 12i) : ecritures en attente de mesure que la limite de memoires par couple vient de retirer
     $drop = @(); if ($prev) { $drop = @(Get-PatternDropLines $p $prev $src $tgt); foreach ($l in $drop) { Append-Log $l; Add-PatternRunNote $l } }
+    if ($over.Count -gt 0) { foreach ($l in @(Get-PatternOverLines $over $tgt)) { Append-Log $l; Add-PatternRunNote $l } }
     try { Set-PatternEnd $src $tgt $drop $true } catch { }   # etape 12j : onglet « Ecriture », affichage seul
     if (-not $script:Restore) { [void](Save-Config) }
 }
