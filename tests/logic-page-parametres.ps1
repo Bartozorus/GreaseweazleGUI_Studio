@@ -54,7 +54,7 @@ $want120 = @('ConvertTo-SettingValue', 'Get-Setting', 'Set-SettingStore', 'Set-S
 $a120 = Get-PpAst (Join-Path $mods '120-fn-configuration.ps1')
 $f120 = @{}; foreach ($fd in $a120.FindAll({ param($x) $x -is $fnAst }, $false)) { $f120[$fd.Name] = $fd }
 foreach ($n in $want120) { [void]$sb.AppendLine($f120[$n].Extent.Text) }
-$want143 = @('Get-PatternStateText', 'Test-PatternStored', 'Invoke-PatternForget', 'Get-PatternTabAct', 'Get-PatternPairs', 'Get-PatternTabPair', 'Get-PatternRescuePath', 'Get-PatternKey', 'Sync-PatternRescue', 'Save-PatternRescue')
+$want143 = @('Get-PatternStateText', 'Test-PatternStored', 'Invoke-PatternForget', 'Get-PatternTabAct', 'Get-PatternPairs', 'Get-PatternTabPair', 'Get-PatternRescuePath', 'Get-PatternKey', 'Sync-PatternRescue', 'Save-PatternRescue', 'Get-PatternAwayLine', 'Get-PatternAwayTabs')
 foreach ($fd in (Get-PpAst (Join-Path $mods '143-fn-table-motif.ps1')).FindAll({ param($x) $x -is $fnAst }, $false)) { if ($want143 -contains $fd.Name) { [void]$sb.AppendLine($fd.Extent.Text) } }
 # Table des reglages et ses dependances (040), telles quelles
 $st040 = @((Get-PpAst (Join-Path $mods '040-etat-formats.ps1')).EndBlock.Statements)
@@ -377,7 +377,7 @@ Chk 'E11' ($e11.Count -eq 0 -and $tall.Count -ge 1 -and $tallMin.Count -eq 2 -an
 
 '--- E12 : table par motif (12.15 rc3)'
 $tP = 'Table par motif pour le lecteur cible (images IPF, essai)'
-$dP = "1. Écrivez une image IPF en « Soignée » pour le lecteur cible, disquette mesurée sur l'image à écrire avant l'écriture. 2. Choisissez le lecteur cible en haut de la fenêtre et mesurez cette disquette dans « Qualité & alignement » : « Complet (0-79) », têtes 0+1. 3. Cliquez sur « Apprendre » : les écritures suivantes d'une image IPF pour ce lecteur déplacent chaque transition selon ses voisines. Une table sert à un type d'image, standard ou long track : apprenez les deux avant de rendre le lecteur cible, qui n'est ensuite plus nécessaire. Sans table apprise, rien ne change. Un autre lecteur peut lire ces disquettes un peu moins bien. Essayé sur un seul couple de lecteurs."
+$dP = "1. Écrivez une image IPF en « Soignée » pour le lecteur cible, disquette mesurée sur l'image à écrire avant l'écriture.`n2. Choisissez le lecteur cible en haut de la fenêtre et mesurez cette disquette dans « Qualité & alignement » : « Complet (0-79) », têtes 0+1.`n3. Cliquez sur « Apprendre » : les écritures suivantes d'une image IPF pour ce lecteur déplacent chaque transition selon ses voisines.`nUne table sert à un type d'image, standard ou long track : apprenez les deux avant de rendre le lecteur cible, qui n'est ensuite plus nécessaire. Sans table apprise, rien ne change. Un autre lecteur peut lire ces disquettes un peu moins bien. Essayé sur un seul couple de lecteurs."
 Set-PpTab @{}; $e12 = @()
 $rP = @($rows | Where-Object { $_.Src -is [string] -and $_.Src -ceq 'patternTable' }); $rT = @($rows | Where-Object { [string]$_.Act -ceq 'patTab' })
 if ($rP.Count -ne 1 -or $rT.Count -ne 1) { $e12 += "lignes : $($rP.Count), $($rT.Count)" } else {

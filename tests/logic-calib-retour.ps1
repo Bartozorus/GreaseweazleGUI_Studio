@@ -791,7 +791,7 @@ foreach ($mf in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where
     }
 }
 $sig8 = @($watch | ForEach-Object { "$_ <- $((@($calls[$_] | Sort-Object -Unique)) -join ',')" })
-Chk 'R8j' ((@($calls['Resolve-DriveOfEra'] | Sort-Object -Unique) -join ',') -ceq 'Get-CalibBackInfo' -and (@($calls['Get-CalibBackInfo'] | Sort-Object -Unique) -join ',') -ceq 'Get-CalibBackItems,New-CalibBackDialog,Restore-CalibBack,Start-CalibBack' -and (@($calls['Restore-CalibBack'] | Sort-Object -Unique) -join ',') -ceq 'Start-CalibBack' -and (@($calls['Show-CalibBackDialog'] | Sort-Object -Unique) -join ',') -ceq 'Start-CalibBack' -and ($backCalls -join ',') -ceq 'Restore-CalibBack') "decision unique : $($sig8 -join ' ; ') ; motif back : $($backCalls -join ',')"
+Chk 'R8j' ((@($calls['Resolve-DriveOfEra'] | Sort-Object -Unique) -join ',') -ceq 'Get-CalibBackInfo' -and (@($calls['Get-CalibBackInfo'] | Sort-Object -Unique) -join ',') -ceq 'Find-PatternCopy,Get-CalibBackItems,New-CalibBackDialog,Restore-CalibBack,Start-CalibBack' -and (@($calls['Restore-CalibBack'] | Sort-Object -Unique) -join ',') -ceq 'Start-CalibBack' -and (@($calls['Show-CalibBackDialog'] | Sort-Object -Unique) -join ',') -ceq 'Start-CalibBack' -and ($backCalls -join ',') -ceq 'Restore-CalibBack') "decision unique : $($sig8 -join ' ; ') ; motif back : $($backCalls -join ',')"
 $ch = [System.IO.File]::ReadAllText((Join-Path $Wt 'CHANGELOG.md'), [System.Text.Encoding]::UTF8)
 $sec = ''; $mm = [regex]::Match($ch, '(?s)## \[12\.11\].*?(?=\n## \[)'); if ($mm.Success) { $sec = $mm.Value }
 $nouv = ''; $mn = [regex]::Match($sec, '(?s)### Nouveautés.*?(?=\n### )'); if ($mn.Success) { $nouv = $mn.Value }

@@ -1053,6 +1053,11 @@ Chk 'N10' ([string]$x1.Text -ceq ($h10 + '1 piste(s) encore faible(s) après 5 p
     [string]$x2.Text -ceq ($h10 + "2/4 pistes saines, après réécriture de 1 piste(s) en 5 passe(s) ; 2 piste(s) au contenu différent de l'original : 0.1, 1.0") -and [int]$x2.Healthy -eq 2 -and -not $x2.Ok -and -not ([string]$x2.Text).Contains('encore faible')) "faible et differente : « $($x1.Text) », $($x1.Healthy) saines, bilan « $($x1.Short) » ; toutes differentes : « $($x2.Text) »"
 Chk 'N10b' ([string]$x3.Text -ceq ($h10 + '3/4 pistes saines, après réécriture de 1 piste(s) en 1 passe(s)' + $d10) -and [int]$x3.Healthy -eq 3 -and -not $x3.Ok -and [string]$x4.Text -ceq ($h10 + '1 piste(s) encore faible(s) après 5 passe(s) de réécriture : 1.0') -and [int]$x4.Healthy -eq 3 -and $x4.WeakEnd -and
     [string]$x5.Text -ceq ($h10 + '3/4 pistes saines (réécriture automatique désactivée)' + $d10)) "differente qui n est plus reecrite : « $($x3.Text) », $($x3.Healthy) saines ; faible seule : inchange « $($x4.Text) » ; sans reecriture : « $($x5.Text) »"
+# N10d (etape 12j) : ecriture pour un lecteur cible : disquette a refaire (niveau 3) marquee dans sa memoire, qui n attend alors
+# aucune mesure pour la table par motif ; pistes saines : pas de marque
+$n10d = @(foreach ($w in @(@('1.0'), @())) { $script:TargetWritePending = @{ Pat = @{ Q = 0.0 } }; $x = Invoke-CcEnd $w @() 5 5; "$($x.Level) $([bool]$script:TargetWritePending.Pat.Redo)" }) -join ', '
+$script:TargetWritePending = @{}; $null = Invoke-CcEnd @('1.0') @() 5 5; $n10e = $script:TargetWritePending.Count; $script:TargetWritePending = $null
+Chk 'N10d' ($n10d -ceq '3 True, 0 False' -and $n10e -eq 0) "niveau et marque « a refaire » : $n10d ; memoire sans table par motif : inchangee"
 # N10c (cloture) : piste differente (0.1) et pistes non comptees : 1.0 critique sur l original, 1.1 hors norme : le total tombe
 # juste, avec ou sans difference
 function Invoke-CcEndN($diff) {

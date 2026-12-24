@@ -137,7 +137,9 @@ function Get-WritePlan([switch]$NoPattern) {
     $slow = [bool]$chkWSlow.Checked
     $mode = if ($slow) { 'slow' } else { 'fast' }
     $userTs = ([string]$txtWTracks.Text).Trim()
-    $r = @{ Refuse = ''; Segs = @(); Verify = $null; Spread = '' }
+    # 12.15 rc3 (etape 12j) : Learn, annonce de la mesure par le lecteur cible qui ferait apprendre ou completerait la table par
+    # motif (Get-PatternPlanLearn, 143), montree entiere sous la ligne (Update-PatternNotes) ; '' sans objet
+    $r = @{ Refuse = ''; Segs = @(); Verify = $null; Spread = ''; Learn = '' }
     $ex = $false; try { $ex = [bool](Test-Path -LiteralPath $img) } catch { }
     if (-not $ex) { $r.Refuse = (T 'Fichier image introuvable.'); return $r }
     $tw = Get-TargetWriteInfo $img $fmt $slow
@@ -282,6 +284,7 @@ function Get-WritePlan([switch]$NoPattern) {
     $ch = @(Get-WriteAdvChanges)
     if ($ch.Count -gt 0) { [void]$sg.Add(@{ T = ((T 'options avancées : {0}') -f ($ch -join ', ')); Crit = $false; K = 'adv' }) }
     $r.Segs = @($sg)
+    if (-not $NoPattern) { $r.Learn = [string](Get-PatternPlanLearn $img $slow $tw $cp $wh.Heads $userTs $wo ([bool]($mt -and -not $nw -and [string]$lp.Kind -ceq 'content'))) }
     return $r
 }
 
@@ -406,7 +409,7 @@ function Update-WritePlanUi([switch]$Typing) {
         $p = $null
         try { $p = Get-WritePlanCached; $script:WPlanError = '' } catch { $script:WPlanError = [string]$_.Exception.Message; $script:WPlanMemo = $null }
         if ($p) {
-            $script:WPlanCur = $p; Update-WVerifyUi $p.Verify; Update-WLevelSpreadTip ([string]$p.Spread); Show-WritePlan
+            $script:WPlanCur = $p; Update-WVerifyUi $p.Verify; Update-WLevelSpreadTip ([string]$p.Spread); Show-WritePlan; Update-PatternNotes
             # 12.12 rc9 : page « Ecrire » affichee, vue des choix : « Ce qui va se passer » et ses listes a jour (147)
             if ($tabWr -and $script:WrSel -and [string]$script:WrView -eq 'form' -and $tabs.SelectedTab -eq $tabWr -and -not $script:WrSync) { Update-WrFormView }
             return
@@ -415,6 +418,7 @@ function Update-WritePlanUi([switch]$Typing) {
     $script:WPlanCur = $null; $script:WPlanFull = ''
     Update-WVerifyUi
     Update-WLevelSpreadTip ''
+    Update-PatternNotes
     $ch = @(Get-WriteAdvChanges)
     $t = ''
     if ($ch.Count -gt 0) {
@@ -563,6 +567,19 @@ function Set-WriteTabLayout {
     $lblWWarmMinU.Left = $numWWarmMin.Right + 6
     if ($cmbWBound -and $lblWBound) { $cmbWBound.Left = $lblWBound.Left + [System.Windows.Forms.TextRenderer]::MeasureText($lblWBound.Text, $f).Width + 8 }   # 12.11 rc4 (R2)
     $grpWAdv.Visible = [bool]$chkExpert.Checked
+    Set-PatternWLayout                                     # 12.15 rc3
     Update-WAdvLink
     $tabW.AutoScrollPosition = New-Object System.Drawing.Point(0, 0)
+}
+
+function Set-PatternWLayout {
+    # Etiquette de l onglet « Ecriture » : sous le lien des options avancees, a la hauteur de son texte ; le cadre de ces options
+    # (Mode expert) descend d autant, et retrouve sa place de 520 sans texte. Places relatives au lien : l onglet peut etre defile
+    if (-not $lblWPat -or -not $lnkWAdv -or -not $grpWAdv) { return }
+    $h = 0; if ([string]$lblWPat.Text) { $h = [int]$lblWPat.GetPreferredSize((New-Object System.Drawing.Size($lblWPat.Width, 0))).Height }
+    if ($lblWPat.Height -ne $h) { $lblWPat.Height = $h }
+    $y = $lnkWAdv.Top + 24; if ($lblWPat.Top -ne $y) { $lblWPat.Top = $y }
+    $lblWPat.Visible = ($h -gt 0)
+    $y = $lnkWAdv.Top + 28; if ($h -gt 0) { $y += $h + 4 }
+    if ($grpWAdv.Top -ne $y) { $grpWAdv.Top = $y }
 }

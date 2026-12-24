@@ -205,6 +205,8 @@ $script:PatternTold = @{}           # 12.15 rc3 : fenetres et lignes de la table
 $script:PatternAsk = $false         # 12.15 rc3 : mesure en cours lancee par « Mesurer les 80 cylindres » (Confirm-PatternMeasure, 143)
 $script:PatternRescue = $null       # 12.15 rc3 : copie de secours des tables par motif, lue (Read-PatternRescue, 143) ; $null : pas encore
 $script:PatternRescueSaid = ''      # 12.15 rc3 : dernier defaut de cette copie dit au journal
+$script:PatternCopyMemo = @{}       # 12.15 rc3 : copies de la configuration deja cherchees (Find-PatternCopy, 143)
+$script:PatternEnd = $null; $script:PatternNote = ''   # 12.15 rc3 : textes montres de la table par motif (Update-PatternNotes, 143)
 $script:PatternPlan = $null         # 12.15 rc3 : ecriture en cours faite avec la table par motif (Get-PatternPlan, 143) : ses fichiers temporaires
 # 12.12 (rc5) : bloc write.targetRecal d une version anterieure (recalages appris sous la regle precedente de la courbe
 # ecrite), garde tel quel du chargement a l enregistrement pour cette version (120) ; $null sans lui

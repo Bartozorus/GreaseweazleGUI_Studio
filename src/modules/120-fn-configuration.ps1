@@ -787,6 +787,11 @@ function Load-Config {
         $cfg = Get-Content -LiteralPath $script:ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
     } catch {
         Append-Log ((T "Configuration illisible, valeurs par défaut conservées : {0}") -f "$($_.Exception.Message)")
+        # 12.15 rc3 (etape 12j) : fichier garde tel quel : le premier enregistrement le remplacera (une seule copie, comme .motifs)
+        try {
+            $bad = [string]$script:ConfigFile + '.illisible'; [System.IO.File]::Copy([string]$script:ConfigFile, $bad, $true)
+            Append-Log ((T 'Configuration illisible gardée sous le nom {0} ; le prochain enregistrement en écrira une nouvelle.') -f [System.IO.Path]::GetFileName($bad))
+        } catch { Append-Log ((T 'Configuration illisible non gardée : {0}') -f ([string]$_.Exception.Message).Trim()) }
         $h = [string](Get-PatternAloneLine); if ($h) { Append-Log $h }
         return $false
     }

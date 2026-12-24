@@ -14,6 +14,8 @@ $Wt = Get-TestRoot $Wt
 #  W   ecran de fin (vraies Update-WrRun et Get-WrResult, page jamais affichee) : disquette a mesurer avec le lecteur cible,
 #      ecritures qui ne feront plus rien apprendre (interruption, limite de memoires).
 #  E   parcours entier : aucune table, ecriture, question, mesure complete, « Apprendre », table montree et employee.
+#  N   etape 12j, ce que les pages montrent sans fenetre ni journal : fin d une ecriture lancee de l onglet « Ecriture », mesure
+#      sans effet sur la table ; disquette « a refaire » ; question posee une fois par ecriture apres « Garder ma selection ».
 # Non couvert ici : commandes de l ecriture avec et sans table (logic-table-motif-ecriture), empreinte reelle
 # (logic-recalage-rc2), rendu a l ecran, materiel.
 Import-TestWinForms
@@ -303,6 +305,98 @@ try {
     $script:WrRun = $null; $script:WrResult = $null
     Chk 'W2' ($b2.Count -eq 0) "ecritures en attente retirees par une interruption ou par la limite de quatre : dites a l ecran de fin, pas seulement au journal ; ecarts : $(if ($b2.Count) { $b2 -join ' | ' } else { 'aucun' })"
 } catch { $script:Lang = 'fr'; $script:WrRun = $null; Chk 'W1' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
+
+'--- N : textes montres dans les pages'
+try {
+    # Etiquettes reelles de 520 et 530, lien et cadre voisins ; tableau de la page « Qualite » dans une page de 340 px
+    foreach ($x in @(@('520-ui-ecriture.ps1', 'lblWPat|lnkWAdv\b(?!\.Add_|\.Name = .*Click)'), @('530-ui-onglets-techniques.ps1', 'lblAlPat|script:AlTableBottomGap|script:AlTableMinH'))) {
+        $gu = Join-Path $here "gen-parcours-$($x[0])"; $l = @((Get-Ast (Join-Path $mods $x[0])).EndBlock.Statements | ForEach-Object { $_.Extent.Text } | Where-Object { $_ -match "^\`$($($x[1]))" })
+        [System.IO.File]::WriteAllText($gu, (($l -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($true))); . $gu
+    }
+    $gu = Join-Path $here 'gen-parcours-place.ps1'; $l = @((Get-Ast (Join-Path $mods '145-fn-onglet-ecriture.ps1')).EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $_.Name -ceq 'Set-PatternWLayout' } | ForEach-Object { $_.Extent.Text })
+    [System.IO.File]::WriteAllText($gu, (($l -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($true))); . $gu
+    $grpWAdv = New-Object System.Windows.Forms.GroupBox; $grpWAdv.SetBounds(10, 367, 762, 306)
+    $pnQ = New-Object System.Windows.Forms.Panel; $pnQ.Size = New-Object System.Drawing.Size(788, 340); $lvAl = New-Object System.Windows.Forms.ListView; $lvAl.SetBounds(10, 166, 768, 168); $pnQ.Controls.Add($lvAl); if ($lblAlPat) { $pnQ.Controls.Add($lblAlPat) }
+    $txtWFile = New-Object System.Windows.Forms.TextBox; $txtWFile.Text = 'a.ipf'; $script:WPlanCur = $null
+    # Source d avant l etape 12j (contre-epreuve) : etiquettes et fonctions absentes ; chaque essai doit alors echouer de lui-meme
+    if (-not $lblWPat) { $lblWPat = New-Object System.Windows.Forms.Label }; if (-not $lblAlPat) { $lblAlPat = New-Object System.Windows.Forms.Label }
+    if (-not (Get-Command 'Update-PatternNotes' -ErrorAction SilentlyContinue)) { function Update-PatternNotes { }; function Clear-PatternNotes { } }
+    function Reset-Pn { Reset-Pk; $script:PatternEnd = $null; $script:PatternNote = ''; $script:WrRun = $null; $script:Restore = $null; $script:WPlanCur = $null; $txtWFile.Text = 'a.ipf'; Update-PatternNotes }
+    function Get-PnText { return "$($lblWPat.Text)|$($lblAlPat.Text)" }
+    $bn = @(); $LL2 = '2 disquette(s) écrite(s) avant pour le lecteur BETA ne pourront plus faire apprendre la table par motif : réécrivez-les.'
+    foreach ($c in @(@('aucune table', { End-PkWrite 'a.ipf' 'x' }, $LA), @('table partielle', { $script:PatternTables[$TK] = New-PkTable; $script:PatternTables[$TK].D.Remove('0.3'); End-PkWrite 'a.ipf' 'x' }, $LC), @('table complete', { $script:PatternTables[$TK] = New-PkTable; End-PkWrite 'a.ipf' 'x' }, ''),
+                     @('ADF', { End-PkWrite 'a.adf' 'x' }, ''), @('sans empreinte', { End-PkWrite 'a.ipf' '' }, ''), @('reglage decoche', { Set-Setting 'patternTable' $false; End-PkWrite 'a.ipf' 'x' }, ''), @('restauration', { $script:Restore = @{}; End-PkWrite 'a.ipf' 'x' }, ''),
+                     @('page « Ecrire »', { $script:WrRun = @{ Done = $false; Start = (Get-Date) }; End-PkWrite 'a.ipf' 'x' }, ''), @('interrompue', { [void](End-PkWrite 'b.ipf' 'x1_'); [void](End-PkWrite 'c.ipf' 'x2_'); End-PkWrite 'a.ipf' 'y' $false }, $LL2), @('interrompue, rien en attente', { End-PkWrite 'a.ipf' 'y' $false }, ''))) {
+        Reset-Pn; [void](. $c[1]); $t = Get-PnText; if ($t -cne "$($c[2])|$($c[2])" -or @($script:FkAsk).Count -or @($script:FkMsg).Count) { $bn += "$($c[0]) : « $t »" }
+    }
+    # Cinquieme ecriture ; nouvelle ecriture lancee ; reglage decoche puis recoche ; table apprise
+    Reset-Pn; foreach ($i in 1..4) { [void](End-PkWrite "a$i.ipf" "k$($i)_"); $script:LastTargetWrites['ALPHA>BETA'].At = "2026-12-20 10:00:0$i" }; [void](End-PkWrite 'a5.ipf' 'k5_'); $t = $lblWPat.Text
+    if (-not $t.StartsWith($LA + "`n") -or -not $t.Contains("(« a1.ipf ») n'est plus gardée en mémoire (4 au plus par couple de lecteurs)") -or $lblAlPat.Text -cne $t) { $bn += "cinquieme : « $t »" }
+    Set-Setting 'patternTable' $false; Update-PatternNotes; $t0 = Get-PnText; Set-Setting 'patternTable' $true; Update-PatternNotes; if ($t0 -cne '|' -or $lblWPat.Text -cne $t) { $bn += "reglage : « $t0 »" }
+    Clear-PatternNotes; if ((Get-PnText) -cne '|') { $bn += 'nouvelle ecriture' }
+    Reset-Pn; [void](End-PkWrite 'a.ipf' 'x'); [void](Invoke-PatternLearn (New-FkRes) (New-PkAmk $full) $P1); if ($script:PatternTables.Count -ne 1 -or (Get-PnText) -cne '|') { $bn += "apprise : « $(Get-PnText) »" }
+    $gp = (Get-Ast (Join-Path $mods '143-fn-table-motif.ps1')).FindAll({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -ceq 'Get-PatternPlan' }, $true)[0].Extent.Text
+    $i1 = $gp.IndexOf('Clear-PatternNotes'); if ($i1 -lt 0 -or $i1 -gt $gp.IndexOf('if (-not (Test-PatternOn)) { return $r }')) { $bn += 'lancement d une ecriture : textes gardes' }
+    Reset-Pn; $script:Lang = 'en'; [void](End-PkWrite 'a.ipf' 'x'); $script:Lang = 'fr'; if (-not $lblWPat.Text.StartsWith('Before returning drive BETA, measure this disk with it')) { $bn += 'anglais' }
+    Chk 'N1' ($bn.Count -eq 0) "fin d une ecriture de l onglet « Ecriture » : mesure a faire et disquettes perdues dites dans l onglet et dans la page « Qualite », sans fenetre ; rien quand la mesure n apprendrait rien, ni depuis la page « Ecrire » ; effacees par la suite ; ecarts : $(if ($bn.Count) { $bn -join ' | ' } else { 'aucun' })"
+
+    # Annonce de l ecriture suivante, et place des etiquettes
+    $bp = @(); Reset-Pn; if ($lblWPat.Visible -or $grpWAdv.Top -ne 367 -or $lblAlPat.Visible -or $lvAl.Bottom -ne 334) { $bp += "sans texte : cadre a $($grpWAdv.Top), tableau jusqu a $($lvAl.Bottom)" }
+    $script:WPlanCur = @{ Learn = 'ANNONCE' }; Update-PatternNotes; $a1 = Get-PnText; [void](End-PkWrite 'a.ipf' 'x'); Update-PatternNotes; $a2 = $lblWPat.Text; $txtWFile.Text = 'b.ipf'; Update-PatternNotes; $a3 = $lblWPat.Text
+    if ($a1 -cne 'ANNONCE|' -or $a2 -cne $LA -or $a3 -cne "$LA`nANNONCE") { $bp += "annonce : « $a1 », « $a2 », « $a3 »" }
+    $hp = $lblWPat.GetPreferredSize((New-Object System.Drawing.Size($lblWPat.Width, 0))).Height; $hq = $lblAlPat.GetPreferredSize((New-Object System.Drawing.Size($lblAlPat.Width, 0))).Height
+    if ($lblWPat.Height -ne $hp -or $lblWPat.Top -lt $lnkWAdv.Top + 20 -or $grpWAdv.Top -lt $lblWPat.Bottom + 4 -or $lblAlPat.Height -ne $hq -or $lblAlPat.Bottom -ne 334 -or $lvAl.Bottom -ge $lblAlPat.Top) { $bp += "avec texte : $($lblWPat.Bounds), $($grpWAdv.Top) ; $($lblAlPat.Bounds), $($lvAl.Bottom)" }
+    $h1 = $lblWPat.Height; $lblWPat.Width = 400; if ($lblWPat.Height -le $h1 -or $grpWAdv.Top -lt $lblWPat.Bottom + 4) { $bp += 'page plus etroite' }
+    Chk 'N2' ($bp.Count -eq 0) "annonce avant l ecriture, cachee pour la meme image tant que sa disquette attend ; textes entiers, rien ne se recouvre, places de depart sans texte ; ecarts : $(if ($bp.Count) { $bp -join ' | ' } else { 'aucun' })"
+
+    # Place comptee (journal affiche : pages de 301 et 266 px ; carte haute et guide : 220, 196 et 180 px) et texte le plus long :
+    # tableau jamais recouvert, sa hauteur minimale gardee tant qu une ligne de texte tient avec elle, texte entier en infobulle
+    $bh = @(); Reset-Pn; $script:PatternNote = (T "Cette mesure n'apprend pas la table par motif : aucune écriture pour le lecteur {0} n'est gardée en mémoire.") -f 'BETA'; foreach ($i in 1..5) { [void](End-PkWrite "a$i.ipf" "k$($i)_"); $script:LastTargetWrites['ALPHA>BETA'].At = "2026-12-20 10:00:0$i" }
+    $script:PatternEnd = @{ Text = ("$LA`n" + (@(1..2 | ForEach-Object { 'Table par motif ALPHA → BETA : une disquette ne peut plus la faire apprendre. Mesurez plutôt la suivante avec le lecteur BETA.' }) -join "`n")); Wait = $true; Img = 'a.ipf' }
+    $one = $lblAlPat.Font.Height + $lblAlPat.Padding.Vertical
+    foreach ($hp in 700, 301, 266, 220, 196, 180, 301, 700) {
+        $pnQ.Height = $hp; Update-PatternNotes; $txt6 = [string]$lblAlPat.Text; $tt = [string]$tip.GetToolTip($lblAlPat); $av = $hp - 6 - $lvAl.Top; $see = [bool]$lblAlPat.Visible
+        if ($txt6.Length -lt 400) { $bh += "$hp : texte court" }
+        if ($see -ne ($av -ge $one + 6)) { $bh += "$hp : visible $see" }
+        if ($see -and ($lblAlPat.Top -lt $lvAl.Bottom -or $lblAlPat.Bottom -ne $hp - 6 -or $lblAlPat.Height -lt $one)) { $bh += "$hp : $($lblAlPat.Bounds), tableau $($lvAl.Bounds)" }
+        if (-not $see -and $lvAl.Bottom -ne $hp - 6) { $bh += "$hp : sans texte, tableau $($lvAl.Bounds)" }
+        if ($see -and $lvAl.Height -lt [math]::Min(90, $av - $one - 6)) { $bh += "$hp : tableau de $($lvAl.Height) px" }
+        if ($hp -eq 700) { $lblAlPat.AutoEllipsis = $false; if ($tt -or $lblAlPat.Height -ne $lblAlPat.GetPreferredSize((New-Object System.Drawing.Size($lblAlPat.Width, 0))).Height) { $bh += "$hp : coupe" } } elseif ($tt -cne $txt6 -or ($see -and -not $lblAlPat.AutoEllipsis)) { $bh += "$hp : infobulle « $tt »" }
+    }
+    Reset-Pn; if ([string]$tip.GetToolTip($lblAlPat) -or $lblAlPat.Visible) { $bh += 'texte efface' }; $pnQ.Height = 340; Set-QualityTableHeight; if ($lvAl.Bottom -ne 334) { $bh += "place de depart : $($lvAl.Bounds)" }
+    Chk 'N6' ($bh.Count -eq 0) "page « Qualite » courte et texte long : le tableau garde sa place, le texte ne le recouvre jamais et reste entier en infobulle ; page haute : texte entier ; ecarts : $(if ($bh.Count) { $bh -join ' | ' } else { 'aucun' })"
+
+    # Mesure sans effet sur la table : dite dans la page, a chaque fois, et effacee par la mesure suivante
+    $bm = @(); $LM = "Cette mesure n'apprend pas la table par motif : aucune écriture pour le lecteur BETA n'est gardée en mémoire. Pour apprendre une table, écrivez une image IPF en « Soignée », disquette mesurée avant l'écriture, puis mesurez-la avec le lecteur BETA."
+    foreach ($c in @(@('reglage decoche', { $script:LastTargetWrites['ALPHA>BETA'] = New-PkMem 'a.ipf' 5; Set-Setting 'patternTable' $false }, $LO), @('aucune ecriture', { }, $LM), @('aucune ecriture, reglage decoche', { Set-Setting 'patternTable' $false }, ''), @('tables apprises', { foreach ($f in 'std', 'long') { $e = New-PkTable; $e.XKey = @{ '0' = "$($f)_h0"; '1' = "$($f)_h1" }; $script:PatternTables["ALPHA>BETA|$f"] = $e } }, ''),
+                     @('lecteur sans calibration de cible', { $res.Ctx.Drive = 'GAMMA' }, ''), @('lecteur qui ecrit', { $res.Ctx.Drive = 'ALPHA' }, ''), @('mesure continue', { $script:AlignLoop = $true }, ''), @('controle apres ecriture', { $res.Kind = 'check' }, ''))) {
+        Reset-Pn; $res = New-FkRes; . $c[1]; $q = @(foreach ($i in 1, 2) { [void](Invoke-PatternLearn $res (New-PkAmk $full) $P1); [string]$lblAlPat.Text })
+        if ($q[0] -cne $c[2] -or $q[1] -cne $c[2] -or $lblWPat.Text -or @($script:FkMsg).Count -or @($script:FkAsk).Count) { $bm += "$($c[0]) : « $($q -join ' » puis « ') »" }
+    }
+    Reset-Pn; [void](Invoke-PatternLearn (New-FkRes) (New-PkAmk $full) $P1); $r = New-FkRes; $r.Ctx.Drive = 'GAMMA'; [void](Invoke-PatternLearn $r (New-PkAmk $full) $P1); if ($lblAlPat.Text) { $bm += 'mesure suivante' }
+    Reset-Pn; $script:Lang = 'en'; [void](Invoke-PatternLearn (New-FkRes) (New-PkAmk $full) $P1); $script:Lang = 'fr'; if (-not $lblAlPat.Text.StartsWith('This measurement does not learn the pattern table: no write for drive BETA is kept in memory. To learn a table,')) { $bm += "anglais : « $($lblAlPat.Text) »" }
+    Chk 'N3' ($bm.Count -eq 0) "mesure par le lecteur cible sans effet sur la table (reglage decoche, aucune ecriture en memoire) : dite dans la page avec le remede, sans fenetre ; mesure sans rapport avec la table : rien ; ecarts : $(if ($bm.Count) { $bm -join ' | ' } else { 'aucun' })"
+
+    # Disquette « a refaire » : n attend aucune mesure, ni perdue, ni proposee ; marque gardee par la configuration
+    $br = @(); Reset-Pn; [void](End-PkWrite 'r.ipf' 'r_'); $m = $script:LastTargetWrites['ALPHA>BETA']; $w0 = @(Get-PatternWaiting 'BETA').Count; $m.Pat.Redo = $true; $w1 = @(Get-PatternWaiting 'BETA').Count
+    $btnAlStart.PerformClick(); $l = End-PkWrite 'y.ipf' 'y' $false; if ($w0 -ne 1 -or $w1 -ne 0 -or @($script:FkAsk).Count -or $l.Contains('ne pourront plus') -or $lblWPat.Text) { $br += "attente $w0 puis $w1, « $l », « $($lblWPat.Text) »" }
+    Reset-Pn; foreach ($i in 1..4) { [void](End-PkWrite "a$i.ipf" "k$($i)_"); $script:LastTargetWrites['ALPHA>BETA'].At = "2026-12-20 10:00:0$i"; if ($i -eq 1) { $script:LastTargetWrites['ALPHA>BETA'].Pat.Redo = $true } }; $l = End-PkWrite 'a5.ipf' 'k5_'; if ($l.Contains('plus gardée')) { $br += 'cinquieme ecriture' }
+    foreach ($q in 0, 0.5) { foreach ($rd in $true, $false) {
+        $m = New-PkMem 'a.ipf'; if ($q) { $e = New-PkTable; $tb = @{}; foreach ($h in 0, 1) { $tb[$h] = New-PatternTab $e $h }; $m.Pat = New-PatternWriteMem @{ 0 = $true; 1 = $true } $q $tb @{ 0 = ''; 1 = '' } }
+        if ($rd) { $m.Pat.Redo = $true }; $j = ConvertTo-PatternMemCfg $m.Pat | ConvertTo-Json -Depth 12; $p = ConvertFrom-PatternMemCfg ($j | ConvertFrom-Json); if ([bool]$p.Redo -ne $rd -or $j.Contains('redo') -ne $rd -or [double]$p.Q -ne $q) { $br += "configuration, part $q, $rd" }
+    } }
+    Reset-Pn; [void](End-PkWrite 'r.ipf' 'r_'); $script:LastTargetWrites['ALPHA>BETA'].Pat.Redo = $true; if ((Invoke-PatternLearn (New-FkRes) (New-PkAmk $full) $P1) -cne 'stored') { $br += 'mesuree quand meme' }
+    # Fin d une ecriture « a refaire » : la mesure n est pas demandee
+    Reset-Pn; $m = New-TargetWriteMemory $tw (New-FkWf) $xp $rc $true '' 'a.ipf' @(0, 1) $true 160 $null $null; Set-TargetWritePending $m; foreach ($c in 0..79) { foreach ($h in 0, 1) { $m.Written["$c.$h"] = $true } }; $m.Fp = [string[]]@(1..8 | ForEach-Object { "z$_" }); $m.FpTn = 40; $m.FpCell = 2000.0; $m.Pat.Redo = $true; Complete-TargetWriteMemory $true; if ((Get-PnText) -cne '|') { $br += "fin : « $(Get-PnText) »" }
+    Chk 'N4' ($br.Count -eq 0) "disquette « a refaire » : pas en attente de mesure, ni citee comme perdue, ni proposee ; elle apprend encore si vous la mesurez ; ecarts : $(if ($br.Count) { $br -join ' | ' } else { 'aucun' })"
+
+    # « Garder ma selection » : une fois par ecriture en attente et par seance ; « Mesurer » et fenetre fermee : la question reste
+    $bk = @(); Reset-Pn; $script:PkRep[$H80] = 'alt'; $script:LastTargetWrites['ALPHA>BETA'] = New-PkMem 'a.ipf' 9; $n = @(foreach ($i in 1..4) { if ($i -eq 3) { $m2 = New-PkMem 'b.ipf' 5; $m2.Older = @($script:LastTargetWrites['ALPHA>BETA']); $script:LastTargetWrites['ALPHA>BETA'] = $m2 }; $btnAlStart.PerformClick(); @($script:FkAsk).Count }) -join ','
+    if ($n -cne '1,1,2,2' -or @($script:PkRun).Count -ne 4 -or -not ([string]$script:FkAsk[1].Text).Contains('« a.ipf »')) { $bk += "gardee : $n, $(@($script:PkRun).Count) mesures" }
+    foreach ($a in 'go', 'close') { Reset-Pn; $script:PkRep[$H80] = $a; $script:LastTargetWrites['ALPHA>BETA'] = New-PkMem 'a.ipf' 9; $n = @(foreach ($i in 1, 2) { $cmbAlPreset.SelectedIndex = 1; $btnAlStart.PerformClick(); @($script:FkAsk).Count }) -join ','; if ($n -cne '1,2') { $bk += "$a : $n" } }
+    Chk 'N5' ($bk.Count -eq 0) "« Garder ma selection » : la question ne revient que pour une nouvelle ecriture en attente ; ecarts : $(if ($bk.Count) { $bk -join ' | ' } else { 'aucun' })"
+} catch { $script:Lang = 'fr'; $script:WrRun = $null; $script:Restore = $null; Chk 'N1' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
+$lblWPat = $null; $lblAlPat = $null
 
 '--- E : parcours entier'
 try {

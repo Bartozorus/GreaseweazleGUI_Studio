@@ -245,6 +245,9 @@ $script:AlGuideRoom = 0; $script:AlBannerRoom = 0
 # 12.11 (version finale, relecture du rendu) : marge sous le tableau, fixe (Set-QualityTableHeight, 195 : bas a 334 pour
 # un onglet de 340 px)
 $script:AlTableBottomGap = 6
+# 12.15 rc3 (etape 12j) : hauteur que le texte de la table par motif laisse au tableau tant que l onglet le permet (en-tete, deux
+# lignes, barre horizontale : Set-QualityTableHeight, 195)
+$script:AlTableMinH = 90
 
 # 12.11 finale (affichage) : rangee 1 : liste a 170 px (« Standard (0-70 pas 10) » entier), champ des cylindres a 160 px,
 # liste des tetes et suite decalees : aucun libelle ne touche son champ, en francais et en anglais
@@ -481,6 +484,12 @@ $tabAl.Controls.AddRange(@((New-Label (T 'Mesure :') '10,14'), $cmbAlPreset, (Ne
     (New-Label (T 'Têtes :') '488,14'), $cmbAlHead, (New-Label (T 'Tours :') '600,14'), $numAlRevs, $chkAlLoop, $numAlPause, $lblAlPause,
     $btnAlStart, $btnAlRef, $btnAlReset, $chkAlGuide, $lblAlRef, $btnAlExport, $chkAlTarget,
     $btnAlPos0, $btnAlPlus, $btnAlMinus, $lblAlPos, $pnlQualCard, $lblAlReco, $lvAl))
+# 12.15 rc3 (etape 12j) : effet de la mesure sur la table par motif, et mesure a faire apres une ecriture (Update-PatternNotes,
+# 143) : sous le tableau, qui lui laisse la hauteur de son texte, bornee (Set-QualityTableHeight, 195) ; cachee sans texte
+$lblAlPat = New-Object System.Windows.Forms.Label
+$lblAlPat.Name = 'lblAlPat'; $lblAlPat.Location = '10,314'; $lblAlPat.Size = '768,20'; $lblAlPat.Visible = $false
+$lblAlPat.UseMnemonic = $false; $lblAlPat.Padding = '8,3,8,3'; $lblAlPat.BackColor = [System.Drawing.Color]::FromArgb(238, 243, 250)
+$tabAl.Controls.Add($lblAlPat)
 # 12.11 (version finale, relecture du rendu) : marge sous le tableau retablie a chaque changement de taille de l onglet
 # (apres une hauteur ramenee a 0 dans un onglet trop court, l ancrage seul la gardait fausse)
 $tabAl.Add_Resize({ Set-QualityTableHeight })

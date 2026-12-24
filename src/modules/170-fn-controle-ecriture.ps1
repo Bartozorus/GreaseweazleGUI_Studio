@@ -2931,6 +2931,8 @@ function Complete-WriteCheck([switch]$GwError) {
     if ($stx.Note) { Append-Log $stx.Note }               # 12.12 rc8 : critere renforce satisfait, dit a part
     # 12.11 rc8 (R17) : ecriture pour un lecteur cible : memoire de l ecriture gardee (verdict R10, courbe finale et zones),
     # ou retiree apres une erreur de gw (Complete-TargetWriteMemory, 172) ; rien pour une autre ecriture
+    # 12.15 rc3 (etape 12j) : disquette a refaire (niveau 3) : elle n attend pas la mesure qui apprend la table par motif (143)
+    if ($lvl -ge 3 -and $script:TargetWritePending -and $script:TargetWritePending.Pat) { $script:TargetWritePending.Pat.Redo = $true }
     Complete-TargetWriteMemory (-not $GwError) $rep
     # Bilan exploitable par la restauration (accroche : le controle vide la chaine d etapes, rien ne le suit)
     $short = if ($GwError) { (T 'contrôle interrompu par une erreur gw') } elseif ($lvl -eq 0) { (T "{0}/{1} pistes saines") -f "$nSn", "$n" }

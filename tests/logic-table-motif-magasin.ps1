@@ -112,7 +112,7 @@ Chk 'V1' ($v1 -and (Test-PatternStale 'ALPHA' 'BETA' 'std') -ceq '' -and (Test-P
 $e = New-FkEntry; $e.D.Remove('0.1'); $e.D['0.3'] = (@(1..27 | ForEach-Object { 'x' }) -join ','); $script:PatternTables['ALPHA>BETA|std'] = $e
 $t0 = Get-PatternTable 'ALPHA' 'BETA' 'std' 0
 Chk 'V2' ((@($t0.Has) -join ',') -ceq 'True,False,True,False' -and [double]::IsNaN($t0.D[1][13]) -and $t0.D[1].Count -eq 27 -and [double]::IsNaN($t0.D[3][0])) "zone absente et zone dont aucune classe n est deplacee : non apprises, 27 classes non deplacees"
-$M6 = "la table ne vaut plus : courbe croisée ou calcul de calibration changé depuis l'apprentissage ; réapprenez-la avec le lecteur cible, ou rétablissez sa courbe (« Revenir à une calibration précédente »)"
+$M6 = "la table ne vaut plus : courbe croisée ou calcul de calibration changé depuis l'apprentissage ; réapprenez-la avec le lecteur cible"   # aucune copie de la configuration ici (avec une copie : logic-table-motif-secours, S13)
 $M7 = "la table ne vaut plus : elle a été apprise avec un autre calcul que celui de cette version ; réapprenez-la avec le lecteur cible"   # courbe intacte : la retablir ne servirait a rien
 $vb = @()
 function Add-FkCommon([string]$date) { $script:DriveCurves['ALPHA>BETA|std'] = @{ Drive = 'ALPHA'; Target = 'BETA'; Head = $null; Date = $date; Spec = '0=61:40=45'; Family = 'Standard 2 us'; Calc = $script:CalibCalc } }

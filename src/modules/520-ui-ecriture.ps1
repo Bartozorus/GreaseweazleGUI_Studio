@@ -423,9 +423,15 @@ $lblWPlan.UseMnemonic = $false
 $script:WPlanMemo = $null; $script:WPlanCur = $null; $script:WPlanFull = ''; $script:WPlanError = ''
 $lblWPlan.Add_TextChanged({ Update-WPlanTip })
 $lblWPlan.Add_SizeChanged({ Show-WritePlan })
+# 12.15 rc3 (etape 12j) : table par motif : mesure par le lecteur cible a faire apres l ecriture, disquettes perdues pour elle
+# (Update-PatternNotes, 143) ; texte entier, sous le lien, cachee sans texte
+$lblWPat = New-Object System.Windows.Forms.Label
+$lblWPat.Name = 'lblWPat'; $lblWPat.Location = '10,363'; $lblWPat.Size = '762,0'; $lblWPat.Anchor = 'Top,Left,Right'; $lblWPat.Visible = $false
+$lblWPat.UseMnemonic = $false; $lblWPat.Padding = '8,6,8,6'; $lblWPat.BackColor = [System.Drawing.Color]::FromArgb(238, 243, 250)
+$lblWPat.Add_SizeChanged({ Set-PatternWLayout })
 
 # 12.11 (L9) : onglet : les trois etapes, puis le cadre des options avancees (ordre de tabulation)
-$tabW.Controls.AddRange(@($grpWImage, $grpWOpt, $btnWrite, $lnkWAdv, $lblWPlan, $grpWAdv))
+$tabW.Controls.AddRange(@($grpWImage, $grpWOpt, $btnWrite, $lnkWAdv, $lblWPlan, $lblWPat, $grpWAdv))
 $tabW.AutoScroll = $true                                  # fenetre basse ou journal agrandi : defilement plutot que bouton masque
 # 12.11 (L9) : champs a la suite de leur libelle (duree du prechauffage, liste « Mesure : »), case « Sans surveillance »
 # et liste « Lecteur cible » : Set-WriteTabLayout (145), apres Fit-ControlText (600)

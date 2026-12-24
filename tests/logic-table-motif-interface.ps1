@@ -270,7 +270,7 @@ if (-not (Get-Command Test-PatternLikely -ErrorAction SilentlyContinue)) { "sour
 $tiWhy = @{ P08 = 'option hswap'; P09 = 'case « Sans vérification » cochée'; P25 = 'case « Sans vérification » cochée'; P14 = 'aucune courbe propre du lecteur qui écrit pour cette image'
             P16 = "écriture rapide (choisissez « Soignée » pour l'employer)"
             P10 = 'contrôle après écriture et au moins 2 passes de réécriture nécessaires'; P12 = 'contrôle après écriture et au moins 2 passes de réécriture nécessaires' }
-$tiStale = "la table ne vaut plus : courbe croisée ou calcul de calibration changé depuis l'apprentissage ; réapprenez-la avec le lecteur cible, ou rétablissez sa courbe (« Revenir à une calibration précédente »)"
+$tiStale = "la table ne vaut plus : courbe croisée ou calcul de calibration changé depuis l'apprentissage ; réapprenez-la avec le lecteur cible"   # aucune copie de la configuration ici
 $tiMute = @('P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23')   # ni ecriture soignee d un IPF pour un lecteur cible
 function Split-TiOff([string[]]$x) {
     # Textes sans la raison de non-emploi (segment, et fin de la ligne du lecteur cible), et cette raison ('' ; 'ecart' : les
@@ -289,6 +289,23 @@ foreach ($md in 'decoche', 'coche', 'perimee') {
     $b = @(); foreach ($sc in $tmCases) { $q = Split-TiOff (Get-TiText $sc $md); $ew = $(if ($md -cne 'perimee' -or $tiMute -contains $sc.Id) { '' } elseif ($tiWhy[$sc.Id]) { $tiWhy[$sc.Id] } else { $tiStale }); $dif = Compare-TmText $abs[$sc.Id] $q.X; if ($dif) { $b += "$($sc.Id) $dif" }; if ($q.W -cne $ew) { $b += "$($sc.Id) raison « $($q.W) »" }; if ($script:TiSide -cne '0 0 0 True') { $side += "$md $($sc.Id) $($script:TiSide)" } }
     Chk "T2-$md" ($b.Count -eq 0) "$($tmCases.Count) cas : textes, verification et durees du reglage absent$(if ($md -ceq 'perimee') { ', plus la raison du non-emploi' }) ; ecarts : $(if ($b.Count) { $b -join ' | ' } else { 'aucun' })"
 }
+
+'--- T2L : mesure par le lecteur cible annoncee avant l ecriture'
+# Etape 12j : seulement quand elle ferait apprendre ou completerait la table (Get-PatternPlanLearn, 143, champ Learn du plan)
+$tiLP = "Après cette écriture, avant de rendre le lecteur 0, mesurez la disquette avec lui dans « Qualité & alignement » (« Complet (0-79) », têtes 0+1) : elle pourra "
+$tiLA = $tiLP + "faire apprendre la table par motif, qu'emploieront les écritures « Soignée » suivantes pour ce lecteur."; $tiLC = $tiLP + 'compléter la table par motif, à laquelle il manque : tête 1.'
+$bL = @()
+foreach ($c in @(@('coche', $tiLA), @('perimee', $tiLA), @('decoche', ''), @('valable', ''), @('une-tete', $tiLC))) {
+    foreach ($sc in $tmCases) {
+        Set-TiCase $sc $c[0]; if ($c[0] -ceq 'une-tete' -and @('P04', 'P05', 'P06', 'P25') -contains $sc.Id) { continue }   # table d une tete : famille standard seulement
+        $l = [string](Get-WritePlan).Learn; $script:Restore = $null
+        $w = $(if (@('P02', 'P04', 'P05', 'P06', 'P07', 'P09', 'P10', 'P11', 'P25') -contains $sc.Id) { $c[1] } else { '' }); if ($l -cne $w) { $bL += "$($c[0]) $($sc.Id) « $l »" }
+    }
+}
+Set-TiCase $tmCases[1] 'coche'; Set-Setting 'measureAsk' 'nomeasure'; if ((Get-WritePlan).Learn) { $bL += 'mesure refusee' }; Set-Setting 'measureAsk' 'ask'
+Set-TiCase $tmCases[1] 'coche'; $txtWTracks.Text = 'c=0-19'; if ((Get-WritePlan).Learn) { $bL += 'ecriture partielle' }; $txtWTracks.Text = ''
+$script:Lang = 'en'; $l = [string](Get-WritePlan).Learn; $script:Lang = 'fr'; if (-not $l.StartsWith('After this write, before giving drive 0 back, measure the disk with it in "Quality & alignment" ("Full (0-79)", heads 0+1): it may let the pattern table be learned') -or $l -match 'disquette|écriture') { $bL += "anglais « $l »" }
+Chk 'T2L' ($bL.Count -eq 0) "$($tmCases.Count) cas, cinq etats de la table : annonce de la mesure pour une ecriture soignee et entiere d un IPF pour un lecteur cible, disquette mesuree avant, controle fait, table absente ou incomplete ; rien sinon ; ecarts : $(if ($bL.Count) { $bL -join ' | ' } else { 'aucun' })"
 
 '--- T3 : table valable'
 $b3 = @(); $on = @(); $val = @{}; $sl = @()
@@ -431,7 +448,7 @@ $script:TmSrc = @{ Src = ''; Code = 1 }
 $fS = Get-CalibFamilyName 'std'
 $t11 = @(
     @('P08', 'valable', 'option hswap', 'option hswap'), @('P09', 'valable', 'case « Sans vérification » cochée', '"No verification" box checked'),
-    @('P10', 'valable', $tiWhy['P10'], ''), @('P14', 'valable', $tiWhy['P14'], ''), @('P01', 'perimee', $tiStale, 'the table is no longer valid: cross curve or calibration calculation changed since it was learned; learn it again with the target drive, or restore its curve ("Return to a previous calibration")'),
+    @('P10', 'valable', $tiWhy['P10'], ''), @('P14', 'valable', $tiWhy['P14'], ''), @('P01', 'perimee', $tiStale, 'the table is no longer valid: cross curve or calibration calculation changed since it was learned; learn it again with the target drive'),
     @('P16', 'valable', $tiWhy['P16'], 'fast write (choose "Careful" to use it)'),
     @('P01', 'suspendue', 'comparaison du contenu suspendue après un défaut pendant cette séance ; redémarrez Studio', 'content comparison suspended after a fault in this session; restart Studio'),
     @('P01', 'suspendue-image', 'comparaison du contenu en défaut sur cette image pendant cette séance', 'content comparison failed on this image during this session'),

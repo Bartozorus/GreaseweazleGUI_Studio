@@ -948,8 +948,11 @@ function Show-WrResultView($res) {
     if ($hasMap) { $pnlWrMap.Top = $y; $pnlWrMap.Invalidate(); $y = $pnlWrMap.Bottom + 10 }
     $pnlWrAdvice.Top = $y
     $lblWrAdvice.Text = [string]$res.Advice
-    $ah = $lblWrAdvice.GetPreferredSize((New-Object System.Drawing.Size($lblWrAdvice.Width, 0))).Height
-    $lblWrAdvice.Height = [math]::Max(20, [math]::Min(200, $ah)); $pnlWrAdvice.Height = $lblWrAdvice.Height + 20   # 12.15 rc3 : 64 px coupait un conseil de plus de quatre lignes
+    # 12.15 rc3 : texte entier : largeur bornee a la partie visible de la page (Get-WrLineWidth), hauteur sans plafond (la page
+    # defile) ; avant : 788 px fixes, bord droit cache a la taille minimale, et 200 px au plus
+    $aw = Get-WrLineWidth 788
+    $ah = [math]::Max(20, [int]$lblWrAdvice.GetPreferredSize((New-Object System.Drawing.Size($aw, 0))).Height)
+    $lblWrAdvice.Size = New-Object System.Drawing.Size($aw, $ah); $pnlWrAdvice.Size = New-Object System.Drawing.Size(($aw + 24), ($ah + 20))
     $y = $pnlWrAdvice.Bottom + 12
     $btnWrPrimary.Text = [string]$res.Primary.Text
     $glyph = if ([string]$res.Primary.Act -eq 'next') { 'Save' } else { 'Refresh' }

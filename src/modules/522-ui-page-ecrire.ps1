@@ -241,7 +241,7 @@ $script:WrRunCtl = @($pnlWrRun, $btnWrStop)
 $script:WrResCtl = @($pnlWrBanner) + @($script:WrTiles) + @($pnlWrMap, $pnlWrAdvice, $btnWrPrimary, $btnWrDetail, $btnWrExport, $btnWrLib, $lblWrFoot)
 foreach ($c in @($script:WrRunCtl) + @($script:WrResCtl)) { $c.Visible = $false }
 $tabWr.Controls.AddRange(@($script:WrFormCtl) + @($script:WrChoiceCtl) + @($script:WrRunCtl) + @($script:WrResCtl))
-$tabWr.Add_SizeChanged({ if ([string]$script:WrView -eq 'form' -and $script:WrPlanShown) { Set-WrPlanLayout } })
+$tabWr.Add_SizeChanged({ if ([string]$script:WrView -eq 'form' -and $script:WrPlanShown) { Set-WrPlanLayout } elseif ([string]$script:WrView -eq 'result' -and $script:WrResult -and $lblWrAdvice.Width -ne (Get-WrLineWidth 788)) { Show-WrResultView $script:WrResult } })
 Set-Btn $btnWrDrives 'Usb'
 Set-Btn $script:WrOptBtn 'Setting'
 Set-Btn $btnWrGo 'Save' 'primary'

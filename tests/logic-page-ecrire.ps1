@@ -33,6 +33,7 @@ $Wt = Get-TestRoot $Wt
 #      reecritures, resultat de la mesure (Get-WrMeasureDone), mesure non faite non cochee.
 #  X3  12.15 (etape 9) : ligne du lecteur cible aux noms longs entiere, avant et pendant l ecriture, a deux tailles de page
 #  X4  12.15 rc3 : ecran de fin (Show-WrResultView) : texte du bandeau et conseil entiers, la suite descend.
+#  X5  12.15 rc3 : conseil dans la partie visible de la page, quelle que soit sa largeur, sans plafond de hauteur.
 #  X2  rc10 : rendu du suivi (Update-WrRunView) sur de vrais controles : textes, gras, detail sous l etape en cours,
 #      hauteurs.
 #  E1  rc10 : Export-WrReport : journal et tableau des pistes, meme date et heure, ligne de journal ; sans tableau.
@@ -605,10 +606,10 @@ $tabWr = $tabW3; $script:WrView = $view0; $script:WrPlanLabels = $null; $script:
 # (titre long et raison du non-emploi de la table), cases, carte, conseil et boutons sous lui ; texte court : places d avant
 $x4Bad = @(); $genR = Join-Path $here 'gen-ecran-fin.ps1'
 $st4 = @($a522.EndBlock.Statements | ForEach-Object { $_.Extent.Text } | Where-Object { ($_ -match '^function New-Wr(Box|Label)' -or $_ -match '^\$script:WrFont' -or $_ -match '^\$(pnlWrBanner|lblWrRes\w+|pnlWrMap|lblWrMap|pnlWrAdvice|lblWrAdvice|btnWr(Primary|Detail|Export|Lib)|lblWrFoot)\b' -or $_ -match 'WrTiles (=|\+=)') -and $_ -notmatch '^\$\w+\.Add_|^\$tip' })
-[System.IO.File]::WriteAllText($genR, ((@([string]$all['Show-WrResultView'].Extent.Text) + $st4) -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding($true)))
+[System.IO.File]::WriteAllText($genR, ((@([string]$all['Show-WrResultView'].Extent.Text, [string]$all['Get-WrLineWidth'].Extent.Text) + $st4) -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding($true)))
 function Set-Btn($b, [string]$g = '', [string]$s = '') { }
 $th4 = $script:Theme; $script:Theme = $th4.Clone(); $script:Theme.Accent2 = [System.Drawing.Color]::Blue
-$tabF = New-Object System.Windows.Forms.TabPage; $tabF.Font = New-Object System.Drawing.Font('Segoe UI', 9.75); . $genR; Remove-Item -LiteralPath $genR -Force
+$tabF = New-Object System.Windows.Forms.TabPage; $tabF.Width = 900; $tabWr4 = $tabWr; $tabWr = $tabF; $tabF.Font = New-Object System.Drawing.Font('Segoe UI', 9.75); . $genR; Remove-Item -LiteralPath $genR -Force
 $tabF.Controls.AddRange([System.Windows.Forms.Control[]](@($pnlWrBanner) + @($script:WrTiles) + @($pnlWrMap, $pnlWrAdvice, $btnWrPrimary, $btnWrDetail, $btnWrExport, $btnWrLib, $lblWrFoot)))
 $x4H = @()
 foreach ($lg in 'fr', 'en', 'court') {
@@ -627,6 +628,21 @@ foreach ($lg in 'fr', 'en', 'court') {
     $x4H += "$lg $($pnlWrBanner.Height) px"
     if (($lg -ne 'court') -ne ($pnlWrBanner.Height -gt 88) -or ($lg -eq 'court' -and $script:WrTiles[0].Top -ne 106)) { $x4Bad += "$lg : bandeau de $($pnlWrBanner.Height) px" }
 }
+# X5 (etape 12j) : conseil de six textes dans une page etroite puis large : dans la partie visible, entier en hauteur, sans plafond
+$x5 = @(); $x5H = @()
+$ad5 = @("Avant de rendre le lecteur {0}, mesurez cette disquette avec lui dans « Qualité & alignement » (« Complet (0-79) », têtes 0+1) : elle peut faire apprendre la table par motif, qu'emploieront les écritures « Soignée » suivantes pour ce lecteur.") + @(1..5 | ForEach-Object { "Table par motif {0} → {1} ({2}) : l'écriture du {3} (« {4} ») n'est plus gardée en mémoire ({5} au plus par couple de lecteurs), sa disquette ne peut plus la faire apprendre." })
+foreach ($lg in 'fr', 'en') {
+    $script:Lang = $lg; $a5 = @($ad5 | ForEach-Object { (T $_) -f $nA, $nB, 'Long track', '20/12/2026 10:00', 'essai.ipf', '4' }) -join "`n"
+    foreach ($w in 780, 900, 700, 1200) {
+        $tabF.Width = $w; Show-WrResultView @{ Kind = 'ok'; Title = 'Titre'; Text = 'Texte.'; Tiles = @(); Map = $null; Advice = $a5; Primary = @{ Text = 'Suivant'; Act = 'next' } }
+        $vis = $w - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth; $na = $lblWrAdvice.GetPreferredSize((New-Object System.Drawing.Size($lblWrAdvice.Width, 0))).Height; $x5H += "$lg $w : $($lblWrAdvice.Width) x $($lblWrAdvice.Height)"
+        if ($pnlWrAdvice.Right -gt $vis -or $lblWrAdvice.Right -gt $pnlWrAdvice.Width -or $lblWrAdvice.Height -lt $na -or $lblWrAdvice.Bottom -gt $pnlWrAdvice.Height -or $lblWrAdvice.Width -gt 788 -or $btnWrPrimary.Top -ne $pnlWrAdvice.Bottom + 12) { $x5 += "$lg $w : cadre $($pnlWrAdvice.Bounds) pour $vis px, libelle $($lblWrAdvice.Bounds), voulu $na" }
+    }
+}
+if (@($x5H | Where-Object { [int]($_ -replace '^.* x ', '') -gt 200 }).Count -eq 0) { $x5 += 'aucun conseil au-dela de l ancien plafond' }
+if (-not [System.IO.File]::ReadAllText((Join-Path $mods '522-ui-page-ecrire.ps1')).Contains("elseif ([string]`$script:WrView -eq 'result' -and `$script:WrResult -and `$lblWrAdvice.Width -ne (Get-WrLineWidth 788)) { Show-WrResultView `$script:WrResult }")) { $x5 += 'taille changee' }
+$tabWr = $tabWr4
+Chk 'X5' ($x5.Count -eq 0) "conseil de l ecran de fin, six textes : largeur bornee a la partie visible, hauteur du texte ($($x5H -join ' ; ')) ; ecarts : $(if ($x5.Count) { $x5 -join ' ; ' } else { 'aucun' })"
 $script:Lang = 'fr'; $script:WrTiles = $null; $script:Theme = $th4
 Chk 'X4' ($x4Bad.Count -eq 0) "ecran de fin : texte long entier, suite descendue ; texte court : bandeau de 88 px et cases a 106 px, comme avant ($($x4H -join ', ')) ; ecarts : $(if ($x4Bad.Count) { $x4Bad -join ' ; ' } else { 'aucun' })"
 

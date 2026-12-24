@@ -17,6 +17,9 @@ $Wt = Get-TestRoot $Wt
 #  S10 « Revenir a une calibration precedente » (vraie Restore-CalibBack) : table reprise avec sa courbe, sauf « oubliee ».
 #  S11 role du bouton (Get-PatternTabAct) ; textes anglais.
 #  S12 configuration supprimee : dit au demarrage ; copie de la configuration remise a sa place : tables de retour.
+#  S13 a S15 etape 12j : remedes possibles seulement, lecteurs absents, configuration illisible gardee.
+#  S16 lecteur recree sous le meme nom, configuration refaite avec les memes noms : la copie qui rend la table est nommee.
+#  S17 « Reprendre… » d une famille quand l autre est en place : « Oublier… » depuis la meme fenetre.
 # Non couvert ici : bouton de la page « Parametres » (logic-page-parametres, E12), rendu a l ecran, materiel.
 Import-TestWinForms
 $ErrorActionPreference = 'Stop'
@@ -229,7 +232,7 @@ Chk 'S8c' ($n5 -eq 2 -and $st5 -ceq 'A>0|long=2026-12-21 18:00:00 A>0|std=2026-1
 # Une famille seule a manquer ; plus rien de valable : la raison
 $script:Alt = $false; $script:PatternTables.Remove('A>0|long'); $act6 = Get-PatternTabAct 'A' '0'; $script:Go = $true; $n6 = Invoke-PatternResume 'A' '0'
 [void](Invoke-PatternForget 'A' '0'); Set-SkCurves '20/12/2026 10:00'; $script:MsgText = @(); $na = $script:Ask.Count; $n7 = Invoke-PatternResume 'A' '0'; $m7 = $script:MsgText -join ''
-$WX = "ne peut pas être reprise : la courbe croisée A → 0 n'est plus celle de l'apprentissage ; « Revenir à une calibration précédente » la rétablit si une copie la contient."
+$WX = "ne peut pas être reprise : la courbe croisée A → 0 n'est plus celle de l'apprentissage, et aucune copie de la configuration ne la contient ; une nouvelle écriture « Soignée », mesurée par le lecteur cible, en fera apprendre une autre."
 $script:PatternTables['A>0|std'] = New-SkTable 'std' '2026-12-22 20:00:00' 4 '20/12/2026 10:00'; $script:Go = $false; $n8 = Invoke-PatternResume 'A' '0'; $q8 = $script:Ask[-1]
 $script:PatternRescue.Items['A>0|long'].Table.calc = '99.1'; $w9 = @(Get-PatternRescueList 'A' '0' 'long')[0].Why; $script:PatternRescue.Items['A>0|long'].Table.v = 7; $w10 = @(Get-PatternRescueList 'A' '0' 'long')[0].Why
 Chk 'S8d' ($act6 -ceq 'resume' -and $n6 -eq 1 -and $n7 -eq 0 -and $script:Ask.Count -eq $na + 1 -and $m7 -ceq "Tables de la copie de secours :`n- $fL : $WX`n- $fS : $WX" -and $n8 -eq 0 -and $q8.StartsWith('Table par motif A → 0 : rien à reprendre / ') -and $q8.EndsWith("La table encore en place n'est pas touchée. « Oublier… » la retire. / Oublier… / ") -and
@@ -304,7 +307,7 @@ $script:Go = $true; [void](Invoke-PatternForget 'A' '0'); $script:Lang = 'en'; $
 Chk 'S11' ($a0 -ceq '' -and $a1 -ceq '' -and $a2 -ceq 'forget' -and $a3 -ceq '' -and $q.StartsWith('Restore the pattern table A → 0? / Tables in the backup copy:') -and $q.Contains(': learned on 21/12/2026 18:00.') -and $q.EndsWith('With the setting ticked, careful writes of an IPF image for drive 0 will use it again. / Restore / ') -and $l.EndsWith(' restored from the backup copy (learned on 20/12/2026 18:00).') -and $qf.Contains('A backup copy is kept: "Restore…" brings it back.')) "sans table ni copie, sans cible, autre sens : aucun role ; anglais : « $($q.Replace("`n", ' ')) »"
 
 '--- S12 : configuration supprimee ou illisible, puis sa copie remise'
-$e12 = @(); $LS = "Les tables par motif restent dans « GreaseweazleGUI.json.motifs », mais ne servent qu'avec les lecteurs et les courbes de leur apprentissage. Pour les retrouver, fermez l'application et mettez une copie de la configuration (« GreaseweazleGUI.json.….bak », même dossier) à la place de « GreaseweazleGUI.json »."
+$e12 = @(); $LS = "Les tables par motif restent dans « GreaseweazleGUI.json.motifs », mais ne servent qu'avec les lecteurs et les courbes de leur apprentissage. Pour en retrouver 2, fermez l'application et mettez une copie de « GreaseweazleGUI.json.lecteurs-20261222-090000.bak » (même dossier) à la place de « GreaseweazleGUI.json »."
 Reset-Sk 's12a'; [void](Load-Config); if ((Get-LogN '*par motif*') -ne 0) { $e12 += 'premier demarrage : ligne' }
 foreach ($c in 'supprimee', 'illisible') {
     # Copie de la configuration faite avant l apprentissage : ses courbes, aucune table ; les tables viennent de la copie .motifs
@@ -317,6 +320,85 @@ foreach ($c in 'supprimee', 'illisible') {
 }
 $script:Lang = 'en'; [System.IO.File]::Delete($script:ConfigFile); Clear-Sk; $script:Lang = 'en'; [void](Load-Config); $script:Lang = 'fr'; if ((Get-LogN 'The pattern tables remain in "GreaseweazleGUI.json.motifs", but only work with the drives*') -ne 1) { $e12 += "anglais : $(@($script:Log) -join ' | ')" }
 Chk 'S12' ($e12.Count -eq 0) "configuration supprimee ou illisible, tables dans leur copie de secours : dit au demarrage, avec ce qu il faut faire ; copie de la configuration remise a sa place : les deux tables reviennent ; premier demarrage : rien ; ecarts : $(if ($e12.Count) { $e12 -join ' // ' } else { 'aucun' })"
+
+'--- S13 : etape 12j, remedes possibles seulement'
+# Copie de la configuration avec la courbe de la table, avec une autre courbe, aucune copie, copie illisible : « Revenir a une
+# calibration precedente » conseille dans le premier cas seulement (table perimee du magasin, table de la copie de secours)
+$b13 = @(); $sY = "la table ne vaut plus : courbe croisée ou calcul de calibration changé depuis l'apprentissage ; réapprenez-la avec le lecteur cible"; $sR = ', ou rétablissez sa courbe (« Revenir à une calibration précédente »)'
+$wR = "la courbe croisée A → 0 n'est plus celle de l'apprentissage ; « Revenir à une calibration précédente » la rétablit"; $wN = $WX.Substring('ne peut pas être reprise : '.Length).TrimEnd('.')
+foreach ($c in 'courbe', 'une tete', 'autre courbe', 'aucune copie', 'copie illisible', 'autre lecteur') {
+    Reset-Sk 's13'; $bak = $script:ConfigFile + '.ref-20261222-090000.bak'
+    if ($c -ceq 'autre courbe') { Set-SkCurves '18/12/2026 10:00' }; if ($c -ceq 'une tete') { $script:DriveCurves['A>0|std_h1'].Date = '18/12/2026 10:00' }
+    [void](Save-Config); if ($c -cne 'aucune copie') { [System.IO.File]::Copy($script:ConfigFile, $bak) }; if ($c -ceq 'copie illisible') { [System.IO.File]::WriteAllText($bak, "{ `"date`": `"$XD`", tronque", $utf8) }
+    if ($c -ceq 'autre lecteur') { [System.IO.File]::WriteAllText($bak, [System.IO.File]::ReadAllText($bak).Replace('A>0|', '1>0|').Replace('A\u003e0|', '1\u003e0|'), $utf8) }
+    Set-SkCurves '20/12/2026 10:00'; $e = New-SkTable 'std' '2026-12-20 18:00:00'; $script:PatternTables['A>0|std'] = $e
+    $s = [string](Test-PatternStale 'A' '0' 'std'); $w = [string](Get-PatternRescueWhy (ConvertTo-PatternCfg $e | ConvertTo-Json -Depth 12 | ConvertFrom-Json) 'A' '0' 'std'); $yes = @('courbe', 'une tete') -ccontains $c
+    if ($s -cne $(if ($yes) { $sY + $sR } else { $sY }) -or $w -cne $(if ($yes) { $wR } else { $wN })) { $b13 += "$c : « $s », « $w »" }
+}
+Chk 'S13' ($b13.Count -eq 0) "« Revenir a une calibration precedente » conseille seulement si une copie contient la courbe de la table, meme pour une tete ; sinon : reapprendre ; ecarts : $(if ($b13.Count) { $b13 -join ' // ' } else { 'aucun' })"
+
+# Configuration refaite : les tables de la copie de secours attendent des lecteurs absents
+$b14 = @(); $aw = 'La copie de secours garde {0} table(s) apprise(s) avec des lecteurs absents de cette configuration.'; $aB = ' Pour en retrouver {0}, fermez l''application, gardez « GreaseweazleGUI.json » sous un autre nom, puis mettez à sa place une copie de « GreaseweazleGUI.json.lecteurs-20261222-090000.bak » : réglages et lecteurs redeviendront ceux de cette copie.'
+$aN = " Aucune copie de la configuration ne contient leurs courbes : ces tables ne peuvent pas resservir. Une calibration croisée, une écriture « Soignée » d'une image IPF, puis sa mesure par le lecteur cible en feront apprendre d'autres."
+foreach ($c in @(@('copie', "aucune`n$($aw -f 2)$($aB -f 2)"), @('copie d une famille', "aucune`n$($aw -f 2)$($aB -f 1)"), @('sans copie', "aucune`n$($aw -f 2)$aN"), @('une oubliee', "aucune`n$($aw -f 1)$($aB -f 1)"), @('autre calcul', "aucune`n$($aw -f 2)$aN"), @('lecteurs presents', 'aucune'), @('copie de secours absente', 'aucune'))) {
+    Reset-Sk 's14'; [void](Edit-DriveData 'A' 'ALPHA'); [void](Edit-DriveData '0' 'BETA'); if ($c[0] -ceq 'copie d une famille') { foreach ($h in 0, 1) { $script:DriveCurves["ALPHA>BETA|long_h$h"].Date = '18/12/2026 10:00' } }
+    $script:LastCfgSave = $null; [void](Save-Config); foreach ($x in @([System.IO.Directory]::GetFiles((Split-Path -Parent $script:ConfigFile), '*.bak'))) { [System.IO.File]::Delete($x) }
+    if ($c[0] -cne 'sans copie') { [System.IO.File]::Copy($script:ConfigFile, $script:ConfigFile + '.lecteurs-20261222-090000.bak') }
+    foreach ($f in 'std', 'long') { $t = New-SkTable $f '2026-12-20 18:00:00'; if ($c[0] -ceq 'autre calcul') { $t.Calc = '99.1' }; $script:PatternTables["ALPHA>BETA|$f"] = $t }; [void](Save-Config)
+    if ($c[0] -ceq 'une oubliee') { $script:PatternRescue.Items['ALPHA>BETA|long'].Off = '2026-12-21 18:00:00'; [void](Save-PatternRescue @{}) }
+    Clear-Sk; if ($c[0] -ceq 'lecteurs presents') { $script:DriveReg = New-DriveRegTable @(foreach ($r in @('ALPHA', 'A'), @('BETA', '0')) { @{ Name = $r[0]; Conn = $r[1]; Id = "$($r[1])1"; Created = '2026-12-01 10:00:00'; From = ''; At = '' } }) } else { [System.IO.File]::Delete($script:ConfigFile); [void](Load-Config) }
+    if ($c[0] -ceq 'copie de secours absente') { [System.IO.File]::Delete($script:Resc); Clear-Sk }
+    $s = @(foreach ($q in 1, 2) { Get-PatternStateText; $script:LastCfgSave = $null; [void](Save-Config) })   # toujours vrai apres un enregistrement
+    if ($s[0] -cne $c[1] -or $s[1] -cne $c[1]) { $b14 += "$($c[0]) : « $($s -join ' » puis « ') »" }
+}
+Reset-Sk 's14e'; [void](Edit-DriveData 'A' 'ALPHA'); $script:PatternTables['ALPHA>0|std'] = New-SkTable 'std' '2026-12-20 18:00:00'; [void](Save-Config); foreach ($x in @([System.IO.Directory]::GetFiles((Split-Path -Parent $script:ConfigFile), '*.bak'))) { [System.IO.File]::Delete($x) }; Clear-Sk; $script:Lang = 'en'; $s = Get-PatternStateText; $script:Lang = 'fr'
+if (-not $s.EndsWith('The backup copy keeps 1 table(s) learned with drives missing from this configuration. No copy of the configuration contains their curves: these tables cannot be used again. A cross calibration, a "Careful" write of an IPF image, then its measurement by the target drive will let others be learned.')) { $b14 += "anglais : « $s »" }
+Chk 'S14' ($b14.Count -eq 0) "« Table apprise » : tables gardees pour des lecteurs absents, comptees, et copie de la configuration nommee si elle les rend ; « oubliees », lecteurs presents, sans copie de secours : rien ; ecarts : $(if ($b14.Count) { $b14 -join ' // ' } else { 'aucun' })"
+
+# Configuration illisible : gardee avant le premier enregistrement ; copie impossible : dit, chargement inchange
+$b15 = @(); Reset-Sk 's15'; $ill = $script:ConfigFile + '.illisible'; [void](Load-Config); [void](Save-Config); if (Test-Path -LiteralPath $ill) { $b15 += 'configuration saine : copie' }
+foreach ($i in 1, 2) {
+    $bad = "{ `"write`": { tronque $i é"; [System.IO.File]::WriteAllText($script:ConfigFile, $bad, $utf8); Clear-Sk; $l = [bool](Load-Config); [void](Save-Config)
+    if ($l -or [System.IO.File]::ReadAllText($ill) -cne $bad -or (Get-LogN 'Configuration illisible gardée sous le nom GreaseweazleGUI.json.illisible ; le prochain enregistrement en écrira une nouvelle.') -ne 1 -or -not ([System.IO.File]::ReadAllText($script:ConfigFile) | ConvertFrom-Json).write) { $b15 += "essai $i" }
+}
+[System.IO.File]::Delete($ill); [void](New-Item -ItemType Directory -Path $ill); [System.IO.File]::WriteAllText($script:ConfigFile, '{ tronque', $utf8); Clear-Sk; $l = [bool](Load-Config); if ($l -or (Get-LogN 'Configuration illisible non gardée : *') -ne 1) { $b15 += 'copie impossible' }
+Chk 'S15' ($b15.Count -eq 0) "configuration illisible au demarrage : une copie, la derniere, sous .illisible, avant que l enregistrement la remplace ; ecarts : $(if ($b15.Count) { $b15 -join ' // ' } else { 'aucun' })"
+
+# Vraies Add-NamedDrive et Remove-NamedDrive (112) : « Revenir a une calibration precedente » refuse ces copies ; le remede nomme
+# est joue jusqu au bout. Sans copie : aucune promesse
+$b16 = @(); $w16 = "- {0} : ne peut pas être reprise : la courbe croisée ALPHA → BETA n'est plus celle de l'apprentissage, mais une copie de la configuration la contient. Pour retrouver cette courbe et la table, fermez l'application, gardez « GreaseweazleGUI.json » sous un autre nom, puis mettez à sa place une copie de « {1} » : réglages et lecteurs redeviendront ceux de cette copie."
+foreach ($c in 'lecteur recree', 'configuration refaite', 'sans copie') {
+    Reset-Sk 's16'; $script:TNow = New-Object datetime(2026, 12, 1, 9, 0, 0); $r1 = Add-NamedDrive 'ALPHA' 'A' 'A'; $r2 = Add-NamedDrive 'BETA' '0' '0'; $script:TNow = New-Object datetime(2026, 12, 23, 9, 0, 0)
+    foreach ($f in 'std', 'long') { $script:PatternTables["ALPHA>BETA|$f"] = New-SkTable $f '2026-12-20 18:00:00' }; $script:LastCfgSave = $null; [void](Save-Config); $st = Get-SkStore
+    if ($c -ceq 'lecteur recree') { [void](Remove-NamedDrive 'BETA'); [void](Add-NamedDrive 'BETA' '0') }
+    else {
+        [System.IO.File]::Copy($script:ConfigFile, $script:ConfigFile + '.ref-20261222-090000.bak'); [System.IO.File]::Delete($script:ConfigFile); Clear-Sk; [void](Load-Config)
+        [void](Add-NamedDrive 'ALPHA' 'A'); [void](Add-NamedDrive 'BETA' '0')
+    }
+    $script:LastCfgSave = $null; [void](Save-Config)
+    if ($c -ceq 'sans copie') { foreach ($x in @([System.IO.Directory]::GetFiles((Split-Path -Parent $script:ConfigFile), '*.bak'))) { [System.IO.File]::Delete($x) } }
+    $script:MsgText = @(); $n = Invoke-PatternResume 'ALPHA' 'BETA'; $m = $script:MsgText -join ''
+    if (-not $r1.Ok -or -not $r2.Ok -or -not $st -or $n -ne 0 -or (Get-SkStore) -cne '') { $b16 += "$c : depart" }
+    if ($c -ceq 'sans copie') { if (-not $m.Contains('aucune copie de la configuration ne la contient') -or $m.Contains('.bak')) { $b16 += "$c : « $m »" }; continue }
+    $bk = [string][regex]::Match($m, '« (GreaseweazleGUI\.json\.[^ »]+\.bak) »').Groups[1].Value
+    if (-not $bk -or $m -cne "Tables de la copie de secours :`n$($w16 -f $fL, $bk)`n$($w16 -f $fS, $bk)") { $b16 += "$c : « $m »"; continue }
+    $script:Lang = 'en'; $we = @(Get-PatternRescueList 'ALPHA' 'BETA' 'std')[0].Why; $script:Lang = 'fr'; if (-not $we.StartsWith('the cross curve ALPHA → BETA is no longer the one it was learned on, but a copy of the configuration contains it.') -or -not $we.Contains("a copy of `"$bk`"")) { $b16 += "$c, anglais : « $we »" }
+    [System.IO.File]::Copy((Join-Path (Split-Path -Parent $script:ConfigFile) $bk), $script:ConfigFile, $true); Clear-Sk; [void](Load-Config)
+    if ((Get-SkStore) -cne $st -or -not (Test-PatternUsable (Get-PatternEntry 'ALPHA' 'BETA' 'std') 'ALPHA' 'BETA' 'std')) { $b16 += "$c, copie remise : « $(Get-SkStore) »" }
+}
+Chk 'S16' ($b16.Count -eq 0) "lecteur recree sous le meme nom, ou configuration refaite avec les memes noms : « Reprendre… » nomme la copie de la configuration qui contient la courbe, et cette copie remise rend les deux tables ; sans copie : reapprendre ; ecarts : $(if ($b16.Count) { $b16 -join ' // ' } else { 'aucun' })"
+
+# Table standard en place, table long track oubliee : reprendre l une ou oublier l autre depuis la meme fenetre
+$b17 = @(); $hR = 'Reprendre la table par motif A → 0 ?'; $hO = 'Oublier la table par motif A → 0 ?'; $kS = 'A>0|std=2026-12-20 18:00:00'; $kL = 'A>0|long=2026-12-21 18:00:00'
+foreach ($c in @(@('go', '', "$kL $kS", 1, 1), @('alt', 'go', '', 0, 2), @('alt', 'close', $kS, 0, 2), @('close', '', $kS, 0, 1))) {
+    Reset-Sk 's17'; Set-SkBoth; [void](Save-Config); $script:PatternTables.Remove('A>0|long'); $script:PatternRescue.Items['A>0|long'].Off = '2026-12-22 18:00:00'
+    $script:Rep8 = @{ $hR = $c[0]; $hO = $c[1] }; $n = Invoke-PatternResume 'A' '0'; $script:Rep8 = $null; $q = [string]$script:Ask[0]
+    if ($n -ne $c[3] -or (Get-SkStore) -cne $c[2] -or $script:Ask.Count -ne $c[4] -or -not $q.StartsWith("$hR / ") -or -not $q.EndsWith("La table encore en place n'est pas touchée. « Oublier… » la retire. / Reprendre / Oublier…")) { $b17 += "$($c[0]),$($c[1]) : $n, « $(Get-SkStore) », $($script:Ask -join ' // ')" }
+}
+Reset-Sk 's17v'; $script:PatternTables['A>0|std'] = New-SkTable 'std' '2026-12-20 18:00:00'; foreach ($i in 0, 1) { $script:PatternTables['A>0|long'] = New-SkTable 'long' "2026-12-1$i 18:00:00" $i; [void](Save-Config) }; $script:PatternTables.Remove('A>0|long')
+$script:Alt = $true; $n = Invoke-PatternResume 'A' '0'; $q = [string]$script:Ask[0]; if ($n -ne 1 -or $script:Ask.Count -ne 1 -or (Get-SkStore) -cne "A>0|long=2026-12-10 18:00:00 $kS" -or -not $q.Contains("La table encore en place n'est pas touchée. Pour la retirer, reprenez d'abord celle-ci : le bouton redevient « Oublier… », qui retire les deux.")) { $b17 += "deux versions : $n, « $(Get-SkStore) », « $q »" }
+if ((Get-PatternTabAct 'A' '0') -cne 'forget') { $b17 += 'deux versions : bouton' }
+Chk 'S17' ($b17.Count -eq 0) "une famille a reprendre, l autre en place : « Reprendre… » permet aussi d « Oublier… » celle-ci, avec sa confirmation ; second bouton pris par une autre version : le texte dit comment faire ; ecarts : $(if ($b17.Count) { $b17 -join ' // ' } else { 'aucun' })"
 
 "=== bilan logic-table-motif-secours : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$(if ($script:Fail) { " ; NON CONFORMES : $($script:FailIds -join ', ')" }) ; $([int]$sw.Elapsed.TotalSeconds) s"
 if ($script:Fail) { exit 1 }

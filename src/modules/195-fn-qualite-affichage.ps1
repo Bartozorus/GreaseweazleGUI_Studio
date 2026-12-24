@@ -589,8 +589,31 @@ function Set-QualityTableHeight {
     # bas se recalculait sur elle et le tableau gardait une marge basse fausse jusqu au redemarrage. Appels : Set-QualityCardRoom,
     # Set-QualityRowsRoom et changement de taille de l onglet (530), qui retablit la marge apres une hauteur ramenee a 0.
     # Sans parent (tableau hors fenetre) : rien
+    # 12.15 rc3 (etape 12j) : texte de la table par motif ($lblAlPat, 530) sous le tableau, a la hauteur qu il demande tant que
+    # le tableau garde AlTableMinH px (530) ; sinon (journal affiche, petite fenetre) autant de lignes entieres que la place le
+    # permet, une au moins, finies par des points de suspension, et le texte entier en infobulle. Jamais au-dessus du haut du
+    # tableau : sans place pour une ligne, etiquette cachee
     if (-not $lvAl -or -not $lvAl.Parent) { return }
-    $h = [math]::Max(0, [int]$lvAl.Parent.ClientSize.Height - [int]$script:AlTableBottomGap - [int]$lvAl.Top)
+    $room = 0
+    if ($lblAlPat) {
+        $w = [math]::Max(200, [int]$lvAl.Parent.ClientSize.Width - 2 * [int]$lvAl.Left); $cut = $false
+        if ([string]$lblAlPat.Text) {
+            $lblAlPat.AutoEllipsis = $false                # hauteur du texte entier
+            $ph = [int]$lblAlPat.GetPreferredSize((New-Object System.Drawing.Size($w, 0))).Height
+            $av = [int]$lvAl.Parent.ClientSize.Height - [int]$script:AlTableBottomGap - 6 - [int]$lvAl.Top
+            $pv = [int]$lblAlPat.Padding.Vertical; $lh = [int]$lblAlPat.Font.Height
+            if ($ph -gt $av - [int]$script:AlTableMinH) {
+                $cut = $true; $ph = [math]::Min($ph, $pv + $lh * [int][math]::Max(1, [math]::Floor(($av - [int]$script:AlTableMinH - $pv) / $lh)))
+            }
+            if ($ph -le $av) {
+                $room = $ph + 6; $lblAlPat.AutoEllipsis = $cut
+                $lblAlPat.SetBounds($lvAl.Left, ([int]$lvAl.Parent.ClientSize.Height - [int]$script:AlTableBottomGap - $ph), $w, $ph)
+            }
+        }
+        $lblAlPat.Visible = ($room -gt 0)
+        if ($tip) { $tt = $(if ($cut) { [string]$lblAlPat.Text } else { '' }); if ([string]$tip.GetToolTip($lblAlPat) -cne $tt) { $tip.SetToolTip($lblAlPat, $tt) } }
+    }
+    $h = [math]::Max(0, [int]$lvAl.Parent.ClientSize.Height - [int]$script:AlTableBottomGap - $room - [int]$lvAl.Top)
     if ($lvAl.Height -ne $h) { $lvAl.Height = $h }
 }
 

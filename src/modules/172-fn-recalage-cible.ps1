@@ -634,7 +634,8 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
         $had = $script:LastTargetWrites.ContainsKey($pk)
         if ($had) { $script:LastTargetWrites.Remove($pk) }
         Append-Log ((T "Écriture pour le lecteur cible {0} interrompue : elle ne servira pas à recaler la courbe croisée {1} → {0}.") -f $tgt, $src)
-        if ($p.Prev) { $lost = [string](Get-PatternLostLine $p.Prev $src $tgt); if ($lost) { Append-Log $lost; Add-PatternRunNote $lost } }   # 12.15 rc3 (143)
+        $lost = ''; if ($p.Prev) { $lost = [string](Get-PatternLostLine $p.Prev $src $tgt); if ($lost) { Append-Log $lost; Add-PatternRunNote $lost } }   # 12.15 rc3 (143)
+        try { Set-PatternEnd $src $tgt @($lost) $false } catch { }   # etape 12j : affichage seul
         if ($had -and -not $script:Restore) { [void](Save-Config) }
         return
     }
@@ -715,7 +716,8 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
         $l = [string](Get-PatternNoFpLine $p $pst $src $tgt); if ($l) { Append-Log $l }
     }
     # 12.15 rc3 (etape 12i) : ecritures en attente de mesure que la limite de memoires par couple vient de retirer
-    if ($prev) { foreach ($l in @(Get-PatternDropLines $p $prev $src $tgt)) { Append-Log $l; Add-PatternRunNote $l } }
+    $drop = @(); if ($prev) { $drop = @(Get-PatternDropLines $p $prev $src $tgt); foreach ($l in $drop) { Append-Log $l; Add-PatternRunNote $l } }
+    try { Set-PatternEnd $src $tgt $drop $true } catch { }   # etape 12j : onglet « Ecriture », affichage seul
     if (-not $script:Restore) { [void](Save-Config) }
 }
 
