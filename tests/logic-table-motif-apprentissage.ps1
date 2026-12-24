@@ -76,7 +76,7 @@ function Reset-Fk {
     $script:Log.Clear(); $script:Saves = 0; $script:Lang = 'fr'; $script:FkDisk = 'same'; $script:AlignLoop = $false; $script:TargetWriteScpCache = $null
     $script:TargetRecal = @{}; $script:LastTargetWrites = @{}; $script:PatternTables = @{}; $script:DriveCurves = @{}
     foreach ($k in 'std_h0', 'std_h1', 'long_h0', 'long_h1') { $script:DriveCurves["ALPHA>BETA|$k"] = @{ Drive = 'ALPHA'; Target = 'BETA'; Date = $XD; Spec = '0=60:40=44'; Family = ''; Calc = $script:CalibCalc } }
-    Set-Setting 'patternTable' $true
+    Set-Setting 'patternTable' $true; Set-Setting 'targetHeadFix' $true
     $script:FkPlan = 0                                     # apres le reglage, qui la refait aussi (Update-SettingDependents)
 }
 $tw = @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'std' }

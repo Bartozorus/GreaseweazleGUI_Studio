@@ -721,7 +721,7 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
         $l = [string](Get-PatternNoFpLine $p $pst $src $tgt); if ($l) { Append-Log $l }
     }
     # 12.15 rc3 (etape 12i) : ecritures en attente de mesure que la limite de memoires par couple vient de retirer
-    $drop = @(); if ($prev) { $drop = @(Get-PatternDropLines $p $prev $src $tgt); foreach ($l in $drop) { Append-Log $l; Add-PatternRunNote $l } }
+    $drop = @(); if ($prev) { $drop = @(Get-PatternDropLines $p $prev $src $tgt); foreach ($q in $drop) { $l = [string](ConvertTo-PatternShown $q $tgt); Append-Log $l; Add-PatternRunNote $l } }
     if ($over.Count -gt 0) { foreach ($l in @(Get-PatternOverLines $over $tgt)) { Append-Log $l; Add-PatternRunNote $l } }
     try { Set-PatternEnd $src $tgt $drop $true } catch { }   # etape 12j : onglet « Ecriture », affichage seul
     if (-not $script:Restore) { [void](Save-Config) }

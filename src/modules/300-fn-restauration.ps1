@@ -1332,7 +1332,8 @@ function Update-RestoreProgress {
     # Appele par le timer : etape en cours pendant l ecriture deleguee, ligne d avancement, chien de garde
     $r = $script:Restore
     if (-not $r) { return }
-    $busy = (($script:GwProc -and -not $script:GwProc.HasExited) -or $script:Chain.Count -gt 0 -or $script:Rep -or $script:Cal -or $script:WriteWarm -or $r.Waiting -or $r.InCall)
+    # 12.15 rc4 : effacement qui va etre relance (Hang, Test-GwHangEnd, 110) : la restauration n est pas sans suite
+    $busy = (($script:GwProc -and -not $script:GwProc.HasExited) -or $script:Chain.Count -gt 0 -or $script:Rep -or $script:Cal -or $script:WriteWarm -or $r.Waiting -or $r.InCall -or ($script:GwPortRetry -and $script:GwPortRetry.Hang))
     if ($busy) { $r.Idle = Get-Date }
     elseif (((Get-Date) - $r.Idle).TotalSeconds -gt 5) { Stop-Restore (T 'séquence arrêtée sans suite, voir le journal'); return }
     if ($r.Stage -eq 'write') {

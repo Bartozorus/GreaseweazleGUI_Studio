@@ -822,6 +822,7 @@ function Get-CalibStopCause($cal, [bool]$gwError) {
         return @{ Kind = ''; Text = '' }
     }
     if ([string]$cal.StopBy -eq 'scp') { return @{ Kind = 'gw'; Text = (T 'relevé de la passe absent ou illisible') } }
+    if ($script:GwHangMsg) { return @{ Kind = 'gw'; Text = (T 'gw ne répondait plus pendant un effacement') } }      # 12.15 rc4 : surveillant des effacements (Test-GwHangEnd, 110)
     if ([string]$cal.StopBy -eq 'launch') { return @{ Kind = 'gw'; Text = (T "gw n'a pas pu être lancé") } }
     if ($script:GwPortLost) { return @{ Kind = 'gw'; Text = (T "Greaseweazle déconnecté, gw n'a pas pu ouvrir son port, même à la nouvelle tentative") } }
     if ($script:GwLastIncomplete) { return @{ Kind = 'gw'; Text = (T 'commande gw incomplète (disquette protégée en écriture ou absente, lecteur en défaut ?)') } }

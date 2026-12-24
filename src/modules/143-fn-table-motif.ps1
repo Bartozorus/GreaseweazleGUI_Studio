@@ -927,7 +927,8 @@ function Get-PatternMemLines($st) {
     # Lignes de journal des tetes qui n apprendront pas la table ($st : Get-PatternMemState), chacune avec ce qu il faut faire,
     # les memes a la fin de l ecriture (Complete-TargetWriteMemory, 172) et a la mesure (Invoke-PatternLearn)
     foreach ($lk in @($st.Miss)) { ((T 'Table par motif, tête {0} non apprise : facteur de la disquette non mesuré sur elle.') -f $lk) + ' ' + (T "Pour l'apprendre, réécrivez l'image en « Soignée », disquette mesurée sur l'image à écrire avant l'écriture.") }
-    foreach ($lk in @($st.Full)) { ((T "Table par motif, tête {0} non apprise : corrigée au contrôle après écriture sur toute son étendue ou presque, d'une valeur que la mesure ne sait pas retirer.") -f $lk) + ' ' + ((T "Pour l'apprendre, décochez « {0} » dans la page « Paramètres », puis réécrivez l'image.") -f (T "Corriger une tête écartée de l'attendu (lecteur cible)")) }
+    # Etape 12o : reglage deja decoche : il ne reste qu a reecrire
+    foreach ($lk in @($st.Full)) { ((T "Table par motif, tête {0} non apprise : corrigée au contrôle après écriture sur toute son étendue ou presque, d'une valeur que la mesure ne sait pas retirer.") -f $lk) + ' ' + $(if (Get-Setting 'targetHeadFix') { (T "Pour l'apprendre, décochez « {0} » dans la page « Paramètres », puis réécrivez l'image.") -f (T "Corriger une tête écartée de l'attendu (lecteur cible)") } else { (T "Pour l'apprendre, réécrivez l'image en « Soignée », disquette mesurée sur l'image à écrire avant l'écriture.") }) }
 }
 
 function Get-PatternMemWhy($mem, [string]$src, [string]$tgt) {
@@ -1116,7 +1117,8 @@ function Get-PatternDropLines($p, $prev, [string]$src, [string]$tgt) {
     # disquette reecrite : rien, la nouvelle ecriture la remplace ; etape 12m : sauf si la nouvelle est « a refaire », ou n attend
     # aucune mesure (disquette non mesuree avant l ecriture, ecriture rapide), car l empreinte dit le meme contenu et non la meme
     # disquette : la perte est dite. Ecriture remplacee qui n apprenait deja plus rien, remede montre dans les pages
-    # (Get-PatternStaleCure) : il reste montre, sauf si une autre ecriture du couple et de la famille a sa propre consigne
+    # (Get-PatternStaleCure) : il reste montre, sauf si une autre ecriture du couple et de la famille a sa propre consigne.
+    # Etape 12o : un reglage a decocher est toujours dit ici ; ConvertTo-PatternShown l adapte au reglage au moment de le montrer
     if (-not $prev -or -not (Test-PatternOn)) { return }
     $kept = @{}; foreach ($m in @($p.Older)) { if ($m) { $kept[[string]$m.At] = $true } }
     foreach ($m in @(@($prev) + @($prev.Older))) {
@@ -1124,7 +1126,7 @@ function Get-PatternDropLines($p, $prev, [string]$src, [string]$tgt) {
         $sm = Test-TargetWriteFpSame $p $m; $cu = ''; if ($sm) { $cu = [string](Get-PatternStaleCure $m $src $tgt) }
         if ($cu) {
             if ((Test-PatternWaits $p $src $tgt) -or @(@(Get-PatternWaiting $tgt) + @(Get-PatternStale $tgt $null) | Where-Object { $_ -and [string]$_.Src -ceq $src -and [string]$_.Mem.Fam -ceq [string]$m.Fam }).Count -gt 0) { continue }
-            (Get-PatternCure $cu $tgt) + ' ' + ((T "L'écriture de « {1} » qui vient de finir ne peut pas apporter ce qui manque à la table par motif, et elle remplace en mémoire celle du {0}, qui ne le pouvait pas non plus.") -f "$($m.Date)", "$($m.Image)")
+            (Get-PatternCure $cu $tgt -Ask) + ' ' + ((T "L'écriture de « {1} » qui vient de finir ne peut pas apporter ce qui manque à la table par motif, et elle remplace en mémoire celle du {0}, qui ne le pouvait pas non plus.") -f "$($m.Date)", "$($m.Image)")
             continue
         }
         if (-not (Test-PatternWaits $m $src $tgt)) { continue }
@@ -1227,7 +1229,7 @@ function Get-PatternStillEnd([string]$tgt, $but = $null, [switch]$Other) {
     # liste par lecteur cible, $tgt d abord (-Other : les autres seuls), $but exceptee (memoire de celle qui vient d etre ecrite
     # ou mesuree) ; $null quand plus rien n attend. Etape 12m : puis celles que la mesure n apprendra pas (Get-PatternStale),
     # avec leur remede au lieu d une mesure ; etape 12n : ecrire une autre image ('other') n est pas reecrire la disquette (Ot), et
-    # un reglage a decocher avant de reecrire ('full') est dit a part (Fu)
+    # un reglage a decocher avant de reecrire ('full') est dit a part (Fu) ; etape 12o : deja decoche, c est reecrire (Rn)
     $ts = @(if ($tgt -and -not $Other) { $tgt })
     if ($script:LastTargetWrites) { foreach ($k in @($script:LastTargetWrites.Keys | Sort-Object)) { $x = Split-CrossDrive ([string]$k); if ($x -and [string]$x.Tgt -cne $tgt -and $ts -cnotcontains [string]$x.Tgt) { $ts += [string]$x.Tgt } } }
     $mt = @(); $re = $false; $st = @(); $rn = @(); $ot = @(); $fu = @()
@@ -1242,7 +1244,7 @@ function Get-PatternStillEnd([string]$tgt, $but = $null, [switch]$Other) {
                     $q = $(if ($x.Cure -ceq 'full') { (T 'Le contrôle a corrigé cette écriture sur toute une tête ou presque.') } elseif ($mi.Count -lt $x.Mem.H.Count) { (T 'Cette écriture a été faite sans facteur mesuré sur la tête {0} de sa disquette.') -f ($mi -join ', ') } else { (T "Cette écriture a été faite sans facteur mesuré sur sa disquette.") }) + ' ' + $q
                 }
                 $nm = @{ D = $d; N = [System.IO.Path]::GetFileNameWithoutExtension([string]$x.Mem.Image) }
-                if ($x.Cure -ceq 'other') { if ($ot -cnotcontains $d) { $ot += $d } } elseif ($x.Cure -ceq 'full') { $fu += , $nm } else { $re = $true; $rn += , $nm }
+                if ($x.Cure -ceq 'other') { if ($ot -cnotcontains $d) { $ot += $d } } elseif ($x.Cure -ceq 'full' -and (Get-Setting 'targetHeadFix')) { $fu += , $nm } else { $re = $true; $rn += , $nm }
                 $st += (Get-PatternCure $x.Cure $d) + ' ' + $q + "`n" + (Get-PatternWaitText $x)
             }
             foreach ($x in $w) { Set-PatternSaid $x.Mem -Keep }
@@ -1252,18 +1254,28 @@ function Get-PatternStillEnd([string]$tgt, $but = $null, [switch]$Other) {
     return @{ Text = ($l -join "`n"); Wait = $false; Img = ''; Tgt = $tgt; Lost = ''; Own = ''; Ts = $mt; Re = $re; Rn = $rn; Ot = $ot; Fu = $fu; But = $but }
 }
 
+function ConvertTo-PatternShown([string]$lost, [string]$tgt) {
+    # Etape 12o : lignes des disquettes perdues (Get-PatternDropLines) telles qu elles sont montrees : reglage targetHeadFix deja
+    # decoche, « Decochez… » devient « Reecrivez… » ; coche : telles quelles
+    if (-not $lost -or (Get-Setting 'targetHeadFix')) { return $lost }
+    $o = [string](Get-PatternCure 'full' $tgt -Ask); $r = [string](Get-PatternCure 'rewrite' $tgt)
+    return (@(foreach ($x in @($lost -split "`n")) { if ($x.StartsWith($o, [System.StringComparison]::Ordinal)) { $r + $x.Substring($o.Length) } else { $x } }) -join "`n")
+}
+
 function Add-PatternEndLost($e, [string]$lost, [string]$tgt) {
     # Rappel $e (ou $null) avec les lignes des disquettes perdues ; $null sans rien a dire. Etape 12m : apres la mesure de la
     # disquette qui vient d etre ecrite, avant les listes, qui les cachaient dans une petite page. Etape 12n : une perte dont le
-    # remede est une autre image ne demande pas de reecrire (Ot), un reglage a decocher d abord est dit a part (Fu)
+    # remede est une autre image ne demande pas de reecrire (Ot), un reglage a decocher d abord est dit a part (Fu). Etape 12o :
+    # reglage decoche : la ligne montree dit seulement de reecrire (ConvertTo-PatternShown) ; Lost garde la ligne d origine
     if (-not $lost) { return $e }
+    $raw = $lost; $lost = [string](ConvertTo-PatternShown $lost $tgt)
     $m = (T "Mesurez la disquette du {6} (« {7} ») avec le lecteur {1}, pas celle du {3} (« {4} ») : cette écriture n'est plus gardée en mémoire ({5} au plus par couple de lecteurs) et ne peut plus faire apprendre la table par motif {0} → {1} ({2}).")
     $m = $m.Substring(0, $m.IndexOf('{')); $ll = @($lost -split "`n" | Where-Object { $_ -and -not $_.StartsWith($m, [System.StringComparison]::Ordinal) })
     $o = [string](Get-PatternCure 'other' $tgt); $lo = @($ll | Where-Object { $_.StartsWith($o, [System.StringComparison]::Ordinal) }); $ot = @(if ($lo.Count -gt 0) { $tgt })
-    $o = [string](Get-PatternCure 'full' $tgt); $lf = @($ll | Where-Object { $_.StartsWith($o, [System.StringComparison]::Ordinal) }); $fu = @(if ($lf.Count -gt 0) { @{ D = $tgt; N = '' } }); $re = ($ll.Count -gt $lo.Count + $lf.Count)
-    if (-not $e) { return @{ Text = $lost; Wait = $false; Img = ''; Tgt = $tgt; Lost = $lost; Own = ''; Ts = @(); Re = $re; Ot = $ot; Fu = $fu } }
+    $o = [string](Get-PatternCure 'full' $tgt -Ask); $lf = @($ll | Where-Object { $_.StartsWith($o, [System.StringComparison]::Ordinal) }); $fu = @(if ($lf.Count -gt 0) { @{ D = $tgt; N = '' } }); $re = ($ll.Count -gt $lo.Count + $lf.Count)
+    if (-not $e) { return @{ Text = $lost; Wait = $false; Img = ''; Tgt = $tgt; Lost = $raw; Own = ''; Ts = @(); Re = $re; Ot = $ot; Fu = $fu } }
     $own = [string]$e.Own; $l = ([string]$e.Text).Substring($own.Length).TrimStart([char]10)
-    $e.Text = (@($own, $lost, $l) | Where-Object { $_ }) -join "`n"; $e.Lost = $lost; $e.Re = [bool]($e.Re -or $re); if ($re) { $e.Rn = @() }; $e.Ot = @(@($e.Ot) + $ot | Where-Object { $_ } | Select-Object -Unique); $e.Fu = @(@($e.Fu) + $fu | Where-Object { $_ })
+    $e.Text = (@($own, $lost, $l) | Where-Object { $_ }) -join "`n"; $e.Lost = $raw; $e.Re = [bool]($e.Re -or $re); if ($re) { $e.Rn = @() }; $e.Ot = @(@($e.Ot) + $ot | Where-Object { $_ } | Select-Object -Unique); $e.Fu = @(@($e.Fu) + $fu | Where-Object { $_ })
     return $e
 }
 
@@ -1271,7 +1283,8 @@ function Update-PatternEnd([string]$tgt = '') {
     # Table reprise de la copie de secours (Resume-PatternRescue) : le rappel montre ne nomme plus que les ecritures qui attendent
     # encore, et garde les disquettes perdues. Etape 12m : aussi quand une courbe croisee change (Set-DriveCurve, 240), quand un
     # lecteur est renomme ou supprime (Rename-PatternNotes) et apres une mesure refusee ; $tgt : lecteur cible, pour un rappel qui
-    # n existait pas encore. La meme image reste annoncee « a mesurer » tant que son ecriture attend
+    # n existait pas encore. La meme image reste annoncee « a mesurer » tant que son ecriture attend. Etape 12o : aussi quand le
+    # reglage targetHeadFix change (Update-SettingDependents, 120)
     $e = $script:PatternEnd; if (-not $e) { if (-not $tgt) { return }; $e = @{ Tgt = $tgt; Lost = ''; Wait = $false; Img = '' } }
     $n = Add-PatternEndLost (Get-PatternStillEnd ([string]$e.Tgt)) ([string]$e.Lost) ([string]$e.Tgt)
     if ($n -and $e.Wait -and [string]$e.Img -and [string]$e.Tgt) { $f = [System.IO.Path]::GetFileName([string]$e.Img); if (@(Get-PatternWaiting ([string]$e.Tgt) | Where-Object { [string]$_.Mem.Image -ieq $f }).Count -gt 0) { $n.Wait = $true; $n.Img = $e.Img } }
@@ -1359,18 +1372,22 @@ function Get-PatternBrief([string]$note, $e) {
     # sur une ligne est montree. '' quand la premiere ligne du texte dit deja tout : remede de la derniere mesure ($note) seul,
     # disquettes perdues seules, dont la memoire n a plus le nom. $e : rappel (PatternEnd ; But : ecriture que son texte excepte).
     # Etape 12n : remede « une autre image » (Ot) : jamais dans la liste a reecrire ; il ne nomme aucune disquette. Reglage a
-    # decocher avant de reecrire (Fu) : en tete ; seul, la premiere ligne du texte le dit deja
+    # decocher avant de reecrire (Fu) : avant les reecritures ; seul, la premiere ligne du texte le dit deja. Etape 12o : la mesure
+    # a faire vient en premier (le lecteur cible est encore la), comme dans le texte entier ; deux variantes de plus, sans noms de
+    # disquettes puis sans noms de lecteurs, pour que la ligne tienne a la taille minimale de la fenetre. Derniere mesure trop
+    # courte ('cover', 'again') : la disquette en main d abord, a mesurer de nouveau ; derniere variante : elle seule, et l infobulle
     if (-not $e) { return '' }
-    $ts = @($e.Ts | Where-Object { $_ }); $g = @(); $ot = @($e.Ot | Where-Object { $_ })
+    $ts = @($e.Ts | Where-Object { $_ }); $ot = @($e.Ot | Where-Object { $_ })
     $fu = @($e.Fu | Where-Object { $_ })
     if (-not $note -and $ot.Count -eq 1 -and $ts.Count -eq 0 -and -not $e.Re -and $fu.Count -eq 0) { return ((T 'À écrire pour {0} : une autre image IPF du même type de pistes') -f $ot[0]) }
+    $g = @(foreach ($d in $ts) { @{ Me = $true; Re = $false; D = $d; N = @(Get-PatternWaiting $d | Where-Object { -not [object]::ReferenceEquals($_.Mem, $e.But) } | ForEach-Object { [System.IO.Path]::GetFileNameWithoutExtension([string]$_.Mem.Image) } | Select-Object -Unique) } })
     foreach ($d in @($fu | ForEach-Object { $_.D } | Select-Object -Unique)) { $q = @($fu | Where-Object { $_.D -ceq $d } | ForEach-Object { $_.N } | Select-Object -Unique); if ($q -ccontains '') { $q = @() }; $g += , @{ Fu = $true; D = $d; N = $q } }
     if ($e.Re) { $rn = @($e.Rn | Where-Object { $_ }); if ($rn.Count -eq 0) { $g += , @{ Re = $true; D = ''; N = @() } }; foreach ($d in @($rn | ForEach-Object { $_.D } | Select-Object -Unique)) { $g += , @{ Re = $true; D = $d; N = @($rn | Where-Object { $_.D -ceq $d } | ForEach-Object { $_.N } | Select-Object -Unique) } } }
     foreach ($d in $ot) { $g += , @{ Ot = $true; D = $d; N = @() } }
-    foreach ($d in $ts) { $g += , @{ Re = $false; D = $d; N = @(Get-PatternWaiting $d | Where-Object { -not [object]::ReferenceEquals($_.Mem, $e.But) } | ForEach-Object { [System.IO.Path]::GetFileNameWithoutExtension([string]$_.Mem.Image) } | Select-Object -Unique) } }
     $n0 = @($g | ForEach-Object { $_.N.Count } | Sort-Object -Descending)[0]
     if ($g.Count -eq 0 -or (-not $note -and $g.Count -eq 1 -and ($n0 -eq 0 -or $g[0].Fu))) { return '' }
-    $h = @(); if ($note) { $x = ($note -split '[,:\n]')[0].Trim(); $h += $x.Substring(0, 1).ToLower() + $x.Substring(1) }
+    $hd = { param($s) ([string]$s -split '[,:\n]')[0].Trim() }
+    $h = @(); $cv = @(); if ($note) { $x = [string](& $hd $note); if ($x -ieq (& $hd (Get-PatternCure 'cover' ''))) { $cv = @((T 'mesurez de nouveau cette disquette, « Complet (0-79) »')) } else { $h += $x.Substring(0, 1).ToLower() + $x.Substring(1) } }
     $r = @(for ($k = $n0; $k -gt 0; $k--) {
             $l = @(foreach ($q in $g) {
                     if ($q.Ot) { (T 'écrivez une autre image IPF du même type pour {0}') -f $q.D; continue }
@@ -1379,10 +1396,22 @@ function Get-PatternBrief([string]$note, $e) {
                     if ($q.Fu) { (T "décochez un réglage (voir l'infobulle), puis réécrivez {0} pour {1}") -f $s, $q.D; continue }
                     if (-not $note -and $g.Count -eq 1) { $(if ($q.Re) { (T 'À réécrire pour {0} : {1}') } else { (T 'À mesurer avec {0} : {1}') }) -f $q.D, $s } else { $(if ($q.Re) { (T 'réécrivez {0} pour {1}') } else { (T 'mesurez {0} avec {1}') }) -f $s, $q.D }
                 })
-            if (-not $note -and $g.Count -eq 1) { $l[0] } else { (T 'À faire : {0}') -f (($h + $l) -join (T ' ; ')) }
+            if (-not $note -and $g.Count -eq 1) { $l[0] } else { $l = @($l); $k0 = $ts.Count; (T 'À faire : {0}') -f (($cv + @($l | Select-Object -First $k0) + $h + @($l | Select-Object -Skip $k0)) -join (T ' ; ')) }
         })
-    $l = $h; if ($fu.Count -gt 0) { $l += (T "décochez un réglage (voir l'infobulle), puis réécrivez des disquettes") } elseif ($e.Re) { $l += (T 'réécrivez des disquettes') }; if ($ot.Count -gt 0) { $l += (T 'écrivez une autre image IPF du même type pour {0}') -f ($ot -join ', ') }; if ($ts.Count -gt 0) { $l += (T 'mesurez des disquettes avec {0}') -f ($ts -join ', ') }
-    return (@($r) + @((T 'À faire : {0}') -f ($l -join (T ' ; ')))) -join "`n"
+    $l = @($cv); if ($ts.Count -gt 0) { $l += (T 'mesurez des disquettes avec {0}') -f ($ts -join ', ') }; $l += $h; if ($fu.Count -gt 0) { $l += (T "décochez un réglage (voir l'infobulle), puis réécrivez des disquettes") } elseif ($e.Re) { $l += (T 'réécrivez des disquettes') }; if ($ot.Count -gt 0) { $l += (T 'écrivez une autre image IPF du même type pour {0}') -f ($ot -join ', ') }
+    $r = @($r) + @((T 'À faire : {0}') -f ($l -join (T ' ; ')))
+    # Dernier recours : lecteurs nommes, sinon aucun nom, et le remede de la derniere mesure a la fin, fondu avec le meme remede,
+    # ou, s il est de reecrire, avec une reecriture deja dite (le texte entier garde son detail)
+    $re = @(if ($fu.Count -gt 0) { (T "décochez un réglage (voir l'infobulle), puis réécrivez") } elseif ($e.Re) { (T 'réécrivez des disquettes') })
+    $l = $cv + @(if ($ts.Count -gt 0) { (T 'mesurez avec {0}') -f ($ts -join ', ') }) + $h + $re + @(if ($ot.Count -gt 0) { (T 'écrivez une autre image IPF pour {0}') -f ($ot -join ', ') })
+    $r += (T 'À faire : {0}') -f ($l -join (T ' ; '))
+    $c2 = @(foreach ($q in 'other', 'full') { & $hd (Get-PatternCure $q '' -Ask) }); $x = "$h"; if ($c2 -contains $x) { $h = @() }
+    if ($re.Count -gt 0 -and @((& $hd (Get-PatternCure 'rewrite' '')), (& $hd (Get-PatternCure 'bad' '')), (& $hd (T "Écrivez l'image sur une autre disquette, si la disquette mesurée vient d'une écriture à refaire :"))) -contains $x) { $h = @() }
+    if ($x -ieq $c2[1]) { $re = @((T "décochez un réglage (voir l'infobulle), puis réécrivez")) }
+    $l = $cv + @(if ($ts.Count -gt 0) { (T 'mesurez des disquettes') }) + $re + @(if ($ot.Count -gt 0 -or $x -ieq $c2[0]) { (T 'écrivez une autre image IPF') }) + $h
+    $r += (T 'À faire : {0}') -f ($l -join (T ' ; '))
+    if ($cv.Count -gt 0) { $r += (T 'À faire : {0}') -f ((@($cv) + @((T "la suite est dans l'infobulle"))) -join (T ' ; ')) }
+    return $r -join "`n"
 }
 
 function Update-PatternNotes {
@@ -1538,10 +1567,12 @@ function Get-PatternLearnWhy($wm, $amk, $at) {
     return @{ Why = ''; Cure = '' }
 }
 
-function Get-PatternCure([string]$cure, [string]$tgt) {
+function Get-PatternCure([string]$cure, [string]$tgt, [switch]$Ask) {
     # Ce qu il faut faire apres un refus d apprendre : 'cover' (trop peu de pistes mesurees), 'again' (mesure a refaire), 'bad'
     # (trop de pistes non saines), 'other' (image aux pistes utiles trop rares), 'rewrite' (ecriture qui n apprendra plus),
-    # 'nofp' (ecriture sans empreinte), 'miss' (facteur de la disquette non mesure), 'full' (tete entiere corrigee au controle) ; ''
+    # 'nofp' (ecriture sans empreinte), 'miss' (facteur de la disquette non mesure), 'full' (tete entiere corrigee au controle) ; ''.
+    # Etape 12o : 'full' suit le reglage targetHeadFix : deja decoche, reecrire seulement ; -Ask : le decocher dans tous les cas
+    if ($cure -ceq 'full' -and -not $Ask -and -not (Get-Setting 'targetHeadFix')) { $cure = 'rewrite' }
     switch ($cure) {
         { $_ -ceq 'cover' -or $_ -ceq 'again' } { return ((T "Dans l'onglet « Qualité & alignement », choisissez « Complet (0-79) » et les têtes 0+1, puis mesurez de nouveau cette disquette avec le lecteur {0}.") -f $tgt) }
         'bad' { return ((T "Réécrivez l'image en « Soignée » sur une disquette en bon état, mesurée avant l'écriture, puis mesurez-la avec le lecteur {0}.") -f $tgt) }

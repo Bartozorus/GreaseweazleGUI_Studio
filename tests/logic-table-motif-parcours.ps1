@@ -20,7 +20,8 @@ $Wt = Get-TestRoot $Wt
 #      (N9), annonce de la prochaine ecriture (N10). Etape 12m : lecteur renomme ou supprime (N11), courbe refaite ou mesure
 #      refusee (N12), page courte (N13), question d une disquette « a refaire » (N14), demarrage (N15), ecriture saine perdue (N16), conversion lancee d avance (N17), reecriture sans
 #      empreinte (N18). Etape 12n : ligne courte d une table apprise en partie (N19), mesure d une disquette dont aucune tete ne
-#      peut apprendre (N20), conversion lancee avant une ecriture sans mesure (N21).
+#      peut apprendre (N20), conversion lancee avant une ecriture sans mesure (N21). Etape 12o : reglage deja decoche (N22),
+#      ligne courte tenue a la taille minimale de la fenetre (N23).
 # Non couvert ici : commandes de l ecriture avec et sans table (logic-table-motif-ecriture), empreinte reelle
 # (logic-recalage-rc2), rendu a l ecran, materiel.
 Import-TestWinForms
@@ -520,15 +521,15 @@ try {
     Chk 'N12' ($b12.Count -eq 0) "courbe croisee refaite ou mesure refusee : la page ne demande plus de mesurer cette disquette, elle dit de la reecrire puis de la mesurer, et les fenetres de meme, aussi apres une mesure plus courte ; mesure trop courte : la mesure reste demandee ; ecarts : $(if ($b12.Count) { $b12 -join ' | ' } else { 'aucun' })"
 
     # Page courte : disquettes perdues avant les listes, et tout ce qu il y a a faire sur la premiere ligne d un texte coupe
-    $b13 = @(); $tm = { [void](End-PkWrite 'a.ipf' 'x_'); End-PnGamma 'g.ipf'; [void](End-PkWrite 'b.ipf' 'y_' $false) }; $LB = 'À faire : réécrivez des disquettes ; mesurez g avec GAMMA'
+    $b13 = @(); $tm = { [void](End-PkWrite 'a.ipf' 'x_'); End-PnGamma 'g.ipf'; [void](End-PkWrite 'b.ipf' 'y_' $false) }; $LB = 'À faire : mesurez g avec GAMMA ; réécrivez des disquettes'
     Reset-Pn; . $tm; $t = Get-PnBoth; if ($t -cne "$($LL -f 1)`n$wG") { $b13 += "ordre : « $t »" }
     foreach ($hp in 700, 301, 266, 700) { $pnQ.Height = $hp; Set-QualityTableHeight; $t = [string]$lblAlPat.Text; if ($t.StartsWith("$LB`n") -ne ($hp -lt 700) -or $lvAl.Height -lt [math]::Min(90, $hp - 6 - $lvAl.Top - $one - 6) -or ($hp -lt 700 -and [string]$tip.GetToolTip($lblAlPat) -cne $t)) { $b13 += "$hp : tableau de $($lvAl.Height) px, « $t »" } }
     $pnQ.Height = 266; $script:PatternNote = "Écrivez l'image sur une autre disquette, puis mesurez-la avec le lecteur BETA"; Update-PatternNotes; $t = ([string]$lblAlPat.Text -split "`n")[0]; if ($t -cne $LB.Replace('réécrivez', "écrivez l'image sur une autre disquette ; réécrivez")) { $b13 += "avec la derniere mesure : « $t »" }
-    Reset-Pn; $script:Lang = 'en'; . $tm; $script:Lang = 'fr'; $t = ([string]$lblAlPat.Text -split "`n")[0]; if ($t -cne 'To do: rewrite some disks; measure g with GAMMA') { $b13 += "anglais : « $t »" }
+    Reset-Pn; $script:Lang = 'en'; . $tm; $script:Lang = 'fr'; $t = ([string]$lblAlPat.Text -split "`n")[0]; if ($t -cne 'To do: measure g with GAMMA; rewrite some disks') { $b13 += "anglais : « $t »" }
     # Rappel coupe : ligne courte qui nomme le lecteur et les disquettes, tenue sur une ligne ; rien quand tout tient, ni quand la premiere ligne dit deja tout
     $l1 = { ([string]$lblAlPat.Text -split "`n")[0] }; $fit = { [System.Windows.Forms.TextRenderer]::MeasureText((& $l1), $lblAlPat.Font).Width -le $lblAlPat.Width }; $sec = { $script:LastTargetWrites['ALPHA>BETA'].At = '2026-12-20 10:00:01' }
     foreach ($c in @(@('une', { [void](End-PkWrite 'a.ipf' 'x_') }, 'À mesurer avec BETA : a', 'To measure with BETA: a'), @('deux, demarrage', { [void](End-PkWrite 'STD1.ipf' 'x_'); . $sec; [void](End-PkWrite 'LONG1.ipf' 'y_'); $script:PatternEnd = $null; Show-PatternStart }, 'À mesurer avec BETA : LONG1, STD1', 'To measure with BETA: LONG1, STD1'),
-                     @('courbe refaite', { [void](End-PkWrite 'a.ipf' 'x_'); . $cvN }, 'À réécrire pour BETA : a', 'To rewrite for BETA: a'), @('courbe refaite, autre cible', { [void](End-PkWrite 'a.ipf' 'x_'); . $cvN; End-PnGamma 'g.ipf' }, 'À faire : réécrivez a pour BETA ; mesurez g avec GAMMA', 'To do: rewrite a for BETA; measure g with GAMMA'),
+                     @('courbe refaite', { [void](End-PkWrite 'a.ipf' 'x_'); . $cvN }, 'À réécrire pour BETA : a', 'To rewrite for BETA: a'), @('courbe refaite, autre cible', { [void](End-PkWrite 'a.ipf' 'x_'); . $cvN; End-PnGamma 'g.ipf' }, 'À faire : mesurez g avec GAMMA ; réécrivez a pour BETA', 'To do: measure g with GAMMA; rewrite a for BETA'),
                      @('noms longs', { foreach ($z in 1..4) { [void](End-PkWrite "un nom d image assez long pour la ligne, disque $z.ipf" "k$($z)_"); $script:LastTargetWrites['ALPHA>BETA'].At = "2026-12-20 10:00:0$z" } }, 'À mesurer avec BETA : un nom d image assez long pour la ligne, disque 4, un nom d image assez long pour la ligne, disque 3 et 2 de plus', 'To measure with BETA: un nom d image assez long pour la ligne, disque 4, un nom d image assez long pour la ligne, disque 3 and 2 more'),
                      @('nom plus long que la ligne', { [void](End-PkWrite "$('nom tres long ' * 14).ipf" 'x_') }, 'À faire : mesurez des disquettes avec BETA', 'To do: measure some disks with BETA'))) { foreach ($i in 2, 3) {
         Reset-Pn; $pnQ.Height = 266; $script:Lang = $(if ($i -eq 3) { 'en' } else { 'fr' }); try { . $c[1] } finally { $script:Lang = 'fr' }; $t = & $l1; $ok = & $fit; $tt = [string]$tip.GetToolTip($lblAlPat); $u = [string]$lblAlPat.Text; $pnQ.Height = 700; Set-QualityTableHeight; $t7 = [string]$lblAlPat.Text; $pnQ.Height = 266; Set-QualityTableHeight
@@ -645,18 +646,18 @@ try {
     $lng = { Set-PnFam 'long'; try { [void](End-PkWrite 'l.ipf' 'l_') } finally { $tw.Fam = $fO; $rc.XKey = $kO } }; $old = { $script:LastTargetWrites['ALPHA>BETA'].At = '2026-12-20 10:00:01' }
     $prt = { [void](End-PkWrite 'STD1.ipf' 'x_'); . $paW }
     $dcl = { End-PnRedo 'a.ipf' 'x_' { foreach ($h in '0', '1') { $m.H[$h].Zones = [int[]]@(0..79) } }; [void](Invoke-PatternLearn (New-FkRes) (New-PkAmk $full) $P1) }   # reglage a decocher avant de reecrire
-    $DF = "À faire : décochez un réglage (voir l'infobulle), puis réécrivez a pour BETA ; "; $DE = 'To do: untick a setting (see the tooltip), then rewrite a for BETA; '
+    $DF = "décochez un réglage (voir l'infobulle), puis réécrivez a pour BETA"; $DE = 'untick a setting (see the tooltip), then rewrite a for BETA'
     foreach ($c in @(@('seule', { . $prt }, 'À écrire pour BETA : une autre image IPF du même type de pistes', 'To write for BETA: another IPF image with the same type of tracks'),
-                     @('reglage a decocher, une a mesurer', { . $lng; . $old; . $dcl }, ($DF + 'mesurez l avec BETA'), ($DE + 'measure l with BETA')),
-                     @('reglage a decocher, autre cible a mesurer', { . $dcl; End-PnGamma 'g.ipf' }, ($DF + 'mesurez g avec GAMMA'), ($DE + 'measure g with GAMMA')),
-                     @('reglage a decocher, une a reecrire', { . $lng; Set-PatternSaid $script:LastTargetWrites['ALPHA>BETA'] 'bad'; . $old; . $dcl }, ($DF + 'réécrivez l pour BETA'), ($DE + 'rewrite l for BETA')),
-                     @('reglage a decocher, a reecrire, autre cible', { . $lng; Set-PatternSaid $script:LastTargetWrites['ALPHA>BETA'] 'bad'; . $old; . $dcl; End-PnGamma 'g.ipf' }, ($DF + 'réécrivez l pour BETA ; mesurez g avec GAMMA'), ($DE + 'rewrite l for BETA; measure g with GAMMA')),
-                     @('reglage a decocher, reecrite sans mesure, autre cible', { End-PnGamma 'g.ipf'; . $dcl; $script:PatternSaid = @{}; End-PnRedo 'a.ipf' 'x_' { $m.Pat.KL = @{ '0' = $false; '1' = $false } } }, ($DF.Replace('a pour BETA', 'des disquettes') + 'mesurez g avec GAMMA'), ($DE.Replace('a for BETA', 'some disks') + 'measure g with GAMMA')),
-                     @('une a mesurer', { . $lng; . $old; . $prt }, 'À faire : écrivez une autre image IPF du même type pour BETA ; mesurez l avec BETA', 'To do: write another IPF image of the same type for BETA; measure l with BETA'),
+                     @('reglage a decocher, une a mesurer', { . $lng; . $old; . $dcl }, ('À faire : mesurez l avec BETA ; ' + $DF), ('To do: measure l with BETA; ' + $DE)),
+                     @('reglage a decocher, autre cible a mesurer', { . $dcl; End-PnGamma 'g.ipf' }, ('À faire : mesurez g avec GAMMA ; ' + $DF), ('To do: measure g with GAMMA; ' + $DE)),
+                     @('reglage a decocher, une a reecrire', { . $lng; Set-PatternSaid $script:LastTargetWrites['ALPHA>BETA'] 'bad'; . $old; . $dcl }, ('À faire : ' + $DF + ' ; réécrivez l pour BETA'), ('To do: ' + $DE + '; rewrite l for BETA')),
+                     @('reglage a decocher, a reecrire, autre cible', { . $lng; Set-PatternSaid $script:LastTargetWrites['ALPHA>BETA'] 'bad'; . $old; . $dcl; End-PnGamma 'g.ipf' }, ('À faire : mesurez g avec GAMMA ; ' + $DF + ' ; réécrivez l pour BETA'), ('To do: measure g with GAMMA; ' + $DE + '; rewrite l for BETA')),
+                     @('reglage a decocher, reecrite sans mesure, autre cible', { End-PnGamma 'g.ipf'; . $dcl; $script:PatternSaid = @{}; End-PnRedo 'a.ipf' 'x_' { $m.Pat.KL = @{ '0' = $false; '1' = $false } } }, ('À faire : mesurez g avec GAMMA ; ' + $DF.Replace('a pour BETA', 'des disquettes')), ('To do: measure g with GAMMA; ' + $DE.Replace('a for BETA', 'some disks'))),
+                     @('une a mesurer', { . $lng; . $old; . $prt }, 'À faire : mesurez l avec BETA ; écrivez une autre image IPF du même type pour BETA', 'To do: measure l with BETA; write another IPF image of the same type for BETA'),
                      @('une a reecrire', { . $lng; Set-PatternSaid $script:LastTargetWrites['ALPHA>BETA'] 'bad'; . $old; . $prt }, 'À faire : réécrivez l pour BETA ; écrivez une autre image IPF du même type pour BETA', 'To do: rewrite l for BETA; write another IPF image of the same type for BETA'),
-                     @('deux cibles, une a mesurer', { . $prt; End-PnGamma 'g.ipf' }, 'À faire : écrivez une autre image IPF du même type pour BETA ; mesurez g avec GAMMA', 'To do: write another IPF image of the same type for BETA; measure g with GAMMA'),
-                     @('a mesurer, a reecrire, autre image, deux cibles', { . $lng; Set-PatternSaid $script:LastTargetWrites['ALPHA>BETA'] 'bad'; . $old; . $prt; End-PnGamma 'g.ipf' }, 'À faire : réécrivez l pour BETA ; écrivez une autre image IPF du même type pour BETA ; mesurez g avec GAMMA', 'To do: rewrite l for BETA; write another IPF image of the same type for BETA; measure g with GAMMA'),
-                     @('noms longs', { Set-PnFam 'long'; try { [void](End-PkWrite "$('nom tres long ' * 14).ipf" 'l_') } finally { $tw.Fam = $fO; $rc.XKey = $kO }; . $old; . $prt }, 'À faire : écrivez une autre image IPF du même type pour BETA ; mesurez des disquettes avec BETA', 'To do: write another IPF image of the same type for BETA; measure some disks with BETA'),
+                     @('deux cibles, une a mesurer', { . $prt; End-PnGamma 'g.ipf' }, 'À faire : mesurez g avec GAMMA ; écrivez une autre image IPF du même type pour BETA', 'To do: measure g with GAMMA; write another IPF image of the same type for BETA'),
+                     @('a mesurer, a reecrire, autre image, deux cibles', { . $lng; Set-PatternSaid $script:LastTargetWrites['ALPHA>BETA'] 'bad'; . $old; . $prt; End-PnGamma 'g.ipf' }, 'À faire : mesurez g avec GAMMA ; réécrivez l pour BETA ; écrivez une autre image IPF du même type pour BETA', 'To do: measure g with GAMMA; rewrite l for BETA; write another IPF image of the same type for BETA'),
+                     @('noms longs', { Set-PnFam 'long'; try { [void](End-PkWrite "$('nom tres long ' * 14).ipf" 'l_') } finally { $tw.Fam = $fO; $rc.XKey = $kO }; . $old; . $prt }, 'À faire : mesurez des disquettes avec BETA ; écrivez une autre image IPF du même type pour BETA', 'To do: measure some disks with BETA; write another IPF image of the same type for BETA'),
                      @('demarrage', { . $prt; $script:PatternEnd = $null; $script:PatternSaid = @{}; Show-PatternStart }, 'À écrire pour BETA : une autre image IPF du même type de pistes', 'To write for BETA: another IPF image with the same type of tracks'),
                      @('la meme image reecrite sans mesure', { . $prt; End-PnRedo 'STD1.ipf' 'x_' { $m.Pat.KL = @{ '0' = $false; '1' = $false } } }, 'À écrire pour BETA : une autre image IPF du même type de pistes', 'To write for BETA: another IPF image with the same type of tracks'),
                      @('table oubliee depuis', { . $prt; $script:PatternTables = @{}; Update-PatternEnd }, 'À mesurer avec BETA : STD1', 'To measure with BETA: STD1'))) { foreach ($i in 2, 3) {
@@ -664,7 +665,7 @@ try {
         if ($t -cne $c[$i] -or -not $ok) { $b19 += "$($c[0]) : « $t », tient $ok" }
     } }
     $pnQ.Height = 340; Reset-Pn
-    Chk 'N19' ($b19.Count -eq 0) "page « Qualite » courte, table apprise en partie : la ligne dit d ecrire une autre image, jamais de reecrire celle-ci, seule et dans tous les melanges ; reglage a decocher avant de reecrire : dit en tete des melanges ; ecarts : $(if ($b19.Count) { $b19 -join ' | ' } else { 'aucun' })"
+    Chk 'N19' ($b19.Count -eq 0) "page « Qualite » courte, table apprise en partie : la ligne dit d ecrire une autre image, jamais de reecrire celle-ci, seule et dans tous les melanges ; reglage a decocher avant de reecrire : dit dans les melanges, la mesure a faire d abord ; ecarts : $(if ($b19.Count) { $b19 -join ' | ' } else { 'aucun' })"
 
     # Meme image reecrite avec le verdict « a refaire », ou sans rien qui attende une mesure : perte de l ecriture saine dite, memoires inchangees
     $b16 = @(); $LN = "Réécrivez « a.ipf » en « Soignée », disquette mesurée avant l'écriture, puis mesurez-la avec le lecteur BETA : l'écriture qui vient de finir ne peut pas faire apprendre la table par motif, et elle remplace en mémoire celle du <d>, même faite sur une autre disquette, qui le pouvait."; $kl0 = { $m.Pat.KL = @{ '0' = $false; '1' = $false } }
@@ -749,6 +750,59 @@ try {
     Reset-Pn
     Chk 'N20' ($b20.Count -eq 0) "disquette reecrite sans mesure avant l ecriture, ou tetes corrigees en entier, mesuree apres une relance : la raison et le remede restent dans les deux pages, et partent quand l image est reecrite, la table apprise ou oubliee ; de meme quand une seule tete est dans ce cas ; ecarts : $(if ($b20.Count) { $b20 -join ' | ' } else { 'aucun' })"
     Chk 'N18' ($b18.Count -eq 0) "meme image reecrite sans empreinte (« Rapide », ou sans controle) : l ecriture qui attendait sa mesure est dite perdue au journal et a l ecran de fin, son remede dans les deux pages ; une autre qui attend : la mesurer ; rien si elle n attendait plus ; ecarts : $(if ($b18.Count) { $b18 -join ' | ' } else { 'aucun' })"
+
+    # Etape 12o : « Corriger une tete ecartee de l attendu » decoche apres la mesure : le remede ne demande plus de le decocher, dans
+    # les deux pages, sur la ligne courte et apres une relance ; recoche : il le demande de nouveau ; rien d autre ne change
+    $b22 = @(); $G20 = $F20.Substring($F20.IndexOf(' Le contrôle a')); $R20 = (Get-PatternCure 'rewrite' 'BETA') + $G20; $R21 = (Get-PatternCure 'rewrite' 'BETA') + $K2.Substring($K2.IndexOf(' Le contrôle a'))
+    $offH = { Set-Setting 'targetHeadFix' $false }; $onH = { Set-Setting 'targetHeadFix' $true }; $d22 = { End-PnRedo 'a.ipf' 'x_' $fu0; . $ms }
+    $lst = { . $d22; $script:PatternSaid = @{}; End-PnRedo 'a.ipf' 'x_' $kl0 }; $L22 = $LO; $C22 = $F20.Substring(0, $F20.IndexOf(' Le contrôle a'))
+    $lsf = { . $d22; . $offH; $script:PatternSaid = @{}; End-PnRedo 'a.ipf' 'x_' $kl0; if ((Get-FkLog).Contains('Décochez') -or -not (Get-FkLog).Contains((Get-PatternCure 'rewrite' 'BETA') + $L22.Substring(0, 30))) { $b22 += "journal de la fin de l ecriture, reglage decoche : « $(Get-FkLog) »" } }
+    foreach ($c in @(@('coche', { . $d22 }, $F20, ''), @('decoche ensuite', { . $d22; . $offH }, $R20, 'À réécrire pour BETA : a'), @('decoche, puis relance', { . $d22; . $offH; . $rs }, $R20, 'À réécrire pour BETA : a'), @('decoche, puis ecriture suivante lancee', { . $d22; . $offH; Clear-PatternNotes }, $R20, 'À réécrire pour BETA : a'),
+                     @('recoche', { . $d22; . $offH; . $onH }, $F20, ''), @('decoche avant la mesure', { End-PnRedo 'a.ipf' 'x_' $fu0; . $offH; . $ms }, $R20, 'À réécrire pour BETA : a'), @('une seule tete', { End-PnRedo 'a.ipf' 'x_' $fu1; . $ms; . $offH }, $R21, 'À réécrire pour BETA : a'),
+                     @('et une autre cible', { . $d22; End-PnGamma 'g.ipf'; . $offH }, $null, 'À faire : mesurez g avec GAMMA ; réécrivez a pour BETA'), @('reecrite sans mesure', { . $lst }, ($C22 + $L22), ''), @('reecrite sans mesure, decoche', { . $lst; . $offH }, ((Get-PatternCure 'rewrite' 'BETA') + $L22), ''),
+                     @('reecrite sans mesure, decoche, recoche', { . $lst; . $offH; . $onH }, ($C22 + $L22), ''), @('decoche, reecrite sans mesure', { . $lsf }, ((Get-PatternCure 'rewrite' 'BETA') + $L22), ''), @('decoche, reecrite sans mesure, recoche', { . $lsf; . $onH }, ($C22 + $L22), ''),
+                     @('ecriture qui attend sa mesure', { [void](End-PkWrite 'a.ipf' 'x_'); . $offH }, $wA, 'À mesurer avec BETA : a'), @('rien a dire', { . $offH }, '', ''))) {
+        try { Reset-Pn; . $onH; . $c[1]; $t = Get-PnBoth; $k = ([string]$lblAlPat.Tag -split "`n")[0]; if (($null -ne $c[2] -and $t -cne $c[2]) -or ($c[3] -and $k -cne $c[3]) -or ($null -eq $c[2] -and $t.Contains('Décochez'))) { $b22 += "$($c[0]) : « $t », ligne courte « $k »" } } finally { . $onH }
+    }
+    Reset-Pn; End-PnRedo 'a.ipf' 'x_' $fu0; . $offH; . $ms; $l = "$(Get-FkLog) $($script:FkMsg -join ' ')"; . $onH; if ($l.Contains('décochez') -or -not $l.Contains("Pour l'apprendre, réécrivez l'image en « Soignée »")) { $b22 += "refus, reglage decoche : « $l »" }
+    Reset-Pn; $script:Lang = 'en'; try { End-PnRedo 'a.ipf' 'x_' $fu0; . $ms; . $offH; $t = [string]$lblWPat.Text } finally { $script:Lang = 'fr'; . $onH }; if (-not $t.StartsWith('Rewrite the image with "Careful", with the disk measured before the write, then measure it with drive BETA. The check corrected this write over a whole head or nearly so. ')) { $b22 += "anglais : « $t »" }
+    Reset-Pn
+    Chk 'N22' ($b22.Count -eq 0) "tete corrigee en entier, reglage decoche ensuite : les pages, la ligne courte et le refus disent seulement de reecrire, aussi apres une relance ; recoche : le remede d avant ; les autres rappels restent ; ecarts : $(if ($b22.Count) { $b22 -join ' | ' } else { 'aucun' })"
+
+    # Etape 12o : etiquette de la page « Qualite » a la taille minimale de la fenetre (780 px, police de l application) : la ligne
+    # montree tient toujours, et commence par la mesure a faire quand il y en a une
+    $b23 = @(); $f23 = $lblAlPat.Font; $lblAlPat.Font = New-Object System.Drawing.Font('Segoe UI', 9.75); $pnQ.Width = 800; $pnQ.Height = 266; $n23 = @{ D = 'BETA'; N = 'LONG1' }; $s23 = $script:LastTargetWrites
+    $W1 = 'Lecteur WWWWWWWW numero 1'; $W2 = 'Lecteur WWWWWWWW numero 2'
+    foreach ($c in @(@('decocher', @(), @('BETA'), 'BETA', '', "À faire : décochez un réglage (voir l'infobulle), puis réécrivez LONG1 pour BETA ; écrivez une autre image IPF du même type pour BETA|À faire : décochez un réglage (voir l'infobulle), puis réécrivez ; écrivez une autre image IPF pour BETA", 'To do: untick a setting (see the tooltip), then rewrite LONG1 for BETA; write another IPF image of the same type for BETA|To do: untick a setting (see the tooltip), then rewrite; write another IPF image for BETA'),
+                     @('tous les remedes', @('GAMMA'), @('BETA'), 'BETA', '', "À faire : mesurez avec GAMMA ; décochez un réglage (voir l'infobulle), puis réécrivez ; écrivez une autre image IPF pour BETA", 'To do: measure with GAMMA; untick a setting (see the tooltip), then rewrite; write another IPF image for BETA'),
+                     @('deux noms longs', @($W1, $W2), @($W1), $W1, '', "À faire : mesurez des disquettes ; décochez un réglage (voir l'infobulle), puis réécrivez ; écrivez une autre image IPF", 'To do: measure some disks; untick a setting (see the tooltip), then rewrite; write another IPF image'),
+                     @('avec la derniere mesure', @('GAMMA'), @(), 'BETA', 'other', "À faire : mesurez des disquettes ; décochez un réglage (voir l'infobulle), puis réécrivez ; écrivez une autre image IPF", 'To do: measure some disks; untick a setting (see the tooltip), then rewrite; write another IPF image'),
+                     @('derniere mesure a decocher', @($W1, $W2), @(), 'BETA', 'full', "À faire : mesurez des disquettes ; décochez un réglage (voir l'infobulle), puis réécrivez", 'To do: measure some disks; untick a setting (see the tooltip), then rewrite'))) { foreach ($lg in 'fr', 'en') {
+        $script:Lang = $lg; try {
+            $nt = ''; if ($c[4]) { $nt = Get-PatternCure $c[4] 'BETA' }; $n23.D = $c[3]
+            $e = @{ Text = ('Texte entier. ' * 60); Ts = @($c[1]); Ot = @($c[2]); Fu = @($n23); Rn = @(); Re = $false; But = $null }
+            $lblAlPat.Text = $e.Text; $lblAlPat.Tag = [string](Get-PatternBrief $nt $e); Set-QualityTableHeight; $t = ([string]$lblAlPat.Text -split "`n")[0]
+            $px = [System.Windows.Forms.TextRenderer]::MeasureText($t, $lblAlPat.Font).Width; $w = @(([string]$c[$(if ($lg -ceq 'en') { 6 } else { 5 })]) -split '\|')
+            if (@($w | Where-Object { $t -clike $_ }).Count -ne 1 -or $px -gt $lblAlPat.Width - 16 -or -not $tip.GetToolTip($lblAlPat).EndsWith($e.Text)) { $b23 += "$($c[0]), $lg : « $t », $px px pour $($lblAlPat.Width)" }
+        } finally { $script:Lang = 'fr' }
+    } }
+    # Derniere mesure trop courte : la disquette en main d abord, a mesurer de nouveau ; remedes « reecrire » d un melange charge
+    $n23.D = 'BETA'
+    foreach ($lg in 'fr', 'en') { $script:Lang = $lg; try {
+        $a = $(if ($lg -ceq 'en') { 'To do: measure this disk again, "Full (0-79)"' } else { 'À faire : mesurez de nouveau cette disquette, « Complet (0-79) »' }); $z = $(if ($lg -ceq 'en') { '; see the tooltip for the rest' } else { " ; la suite est dans l'infobulle" })
+        foreach ($c in @(@('trop courte, une autre attend', 'cover', @('GAMMA'), @(), $false, $(if ($lg -ceq 'en') { "$a; measure some disks with GAMMA" } else { "$a ; mesurez des disquettes avec GAMMA" })), @('trop courte, tous les remedes', 'cover', @('GAMMA'), @('BETA'), $true, "$a$z"), @('trop courte, noms longs', 'again', @($W1, $W2), @($W1), $true, "$a$z"),
+                         @('disquette en bon etat', 'bad', @('GAMMA'), @('BETA'), $true, $(if ($lg -ceq 'en') { 'To do: measure some disks; untick a setting (see the tooltip), then rewrite; write another IPF image' } else { "À faire : mesurez des disquettes ; décochez un réglage (voir l'infobulle), puis réécrivez ; écrivez une autre image IPF" })),
+                         @('autre disquette', '', @('GAMMA'), @('BETA'), $true, $(if ($lg -ceq 'en') { 'To do: measure some disks; untick a setting (see the tooltip), then rewrite; write another IPF image' } else { "À faire : mesurez des disquettes ; décochez un réglage (voir l'infobulle), puis réécrivez ; écrivez une autre image IPF" })),
+                         @('autre disquette, rien a reecrire', '', @('GAMMA'), @('BETA'), $false, $(if ($lg -ceq 'en') { '*another disk*' } else { "*écrivez l'image sur une autre disquette*" })))) {
+            $nt = $(if ($c[1]) { Get-PatternCure $c[1] 'BETA' } else { T "Écrivez l'image sur une autre disquette, si la disquette mesurée vient d'une écriture à refaire :" })
+            $e = @{ Text = ('Texte entier. ' * 60); Ts = @($c[2]); Ot = @($c[3]); Fu = @(if ($c[4]) { $n23 }); Rn = @(); Re = $false; But = $null }
+            $lblAlPat.Text = $e.Text; $lblAlPat.Tag = [string](Get-PatternBrief $nt $e); Set-QualityTableHeight; $t = ([string]$lblAlPat.Text -split "`n")[0]
+            $px = [System.Windows.Forms.TextRenderer]::MeasureText($t, $lblAlPat.Font).Width
+            if ($t -cnotlike $c[5] -or $px -gt $lblAlPat.Width - 16) { $b23 += "$($c[0]), $lg : « $t », $px px pour $($lblAlPat.Width)" }
+        }
+    } finally { $script:Lang = 'fr' } }
+    $lblAlPat.Font = $f23; $pnQ.Width = 788; $pnQ.Height = 340; Reset-Pn
+    Chk 'N23' ($b23.Count -eq 0) "ligne courte a la taille minimale, tous les remedes, deux lecteurs cibles, noms longs, derniere mesure : elle tient dans la largeur et dit d abord la mesure a faire ; texte entier en infobulle ; ecarts : $(if ($b23.Count) { $b23 -join ' | ' } else { 'aucun' })"
 } catch { $script:Lang = 'fr'; $script:WrRun = $null; $script:Restore = $null; Chk 'N1' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
 $lblWPat = $null; $lblAlPat = $null
 

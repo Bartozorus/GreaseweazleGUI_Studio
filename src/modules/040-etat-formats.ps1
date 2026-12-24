@@ -175,6 +175,17 @@ $script:GwPortRetry = $null; $script:GwPortRetryMs = 3000
 # cette ligne, GwSilentWarned : ligne deja ecrite pour ce silence. 90 s : une passe d effacement haute frequence d une
 # disquette entiere dure environ 41 s et gw ecrit une ligne par piste
 $script:GwSilentWarnSec = 90; $script:GwLastOut = $null; $script:GwLastLine = ''; $script:GwSilentWarned = $false
+# 12.15 rc4 : surveillant des effacements (Test-GwEraseHang, Test-GwHangEnd, 110) : gw peut ne plus repondre au debut d un
+# effacement haute frequence, et attendre sans fin. Apres GwHangSec secondes de silence OBSERVE sur une ligne « Erasing Track »
+# (environ 0,24 s par piste en temps normal), gw est arrete et la meme commande relancee, GwHangMax fois au plus ; relance
+# abandonnee plus de GwHangLateSec secondes apres l arret (PC en veille : la disquette a pu changer) ; gw toujours la
+# GwHangStuckSec secondes apres l arret demande : message, et pas de relance
+$script:GwHangSec = 15; $script:GwHangMax = 2; $script:GwHangLateSec = 60; $script:GwHangStuckSec = 10
+# GwHang : arret demande (@{ Track ; Sec ; Disk ; At ; Chain ; Queue ; WaitMs ; Stuck }) ; GwHangN : relances faites de la commande ;
+# GwHangOff : « Arreter » ou fermeture, gw pas encore fini : ni arret ni relance de cette commande ; GwHangMsg : avis a montrer
+# au repos (600) ; GwQuiet* : silence compte, derniere ligne vue (GwLastOut) et dernier passage du minuteur
+$script:GwHang = $null; $script:GwHangN = 0; $script:GwHangOff = $false; $script:GwHangMsg = ''
+$script:GwQuietRef = $null; $script:GwQuietAt = $null; $script:GwQuietMs = 0.0
 $script:GwLastIncomplete = $false   # dernier gw termine avec le code 0 mais incomplet (prechauffage)
 $script:GwDriveKey  = $null     # lecteur du gw en cours s il peut faire tourner le moteur (DriveActivity, mise a jour par le
                                 # minuteur a la fin de la commande, seulement si le moteur a tourne)

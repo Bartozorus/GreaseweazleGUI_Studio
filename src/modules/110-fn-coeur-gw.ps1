@@ -317,7 +317,12 @@ function Reset-GwSequence {
     # gw n a pas pu etre lance : la sequence en cours (ecriture controlee, calibration, comparaison)
     # est abandonnee, sinon le prochain gw termine avec le code 0 reprendrait ses etapes, ecritures comprises.
     $script:Chain.Clear(); $script:WriteQueue.Clear(); $script:Detect = $null; $script:GwPortRetry = $null   # 12.11 rc3 (R5)
+    # 12.15 rc4 : surveillant des effacements : compte des relances a zero ; un gw encore en cours ne sera pas relance
+    $script:GwHangN = $(if ($script:GwProc) { [int]$script:GwHangMax } else { 0 })
     Stop-WriteWarmup
+    # 12.15 rc4 : relance venue trop tard pendant une restauration : cause exacte d abord, comme le minuteur (600), sauf si le
+    # controle a deja un bilan (il l ecrira dans le rapport)
+    if ($script:GwHangMsg -and $script:Restore -and -not ($script:Rep -and $script:Rep.Round -gt 0)) { Stop-Restore (T 'gw ne répondait plus pendant un effacement') }
     if ($script:Rep) { Stop-WriteCheck }
     if ($script:PatternPlan) { Remove-PatternFiles }   # 12.15 rc3 : table par motif (143)
     if ($script:TargetWritePending) { Complete-TargetWriteMemory $false }   # 12.11 rc8 (R17) : ecriture pour un lecteur cible non gardee (172)
@@ -325,7 +330,7 @@ function Reset-GwSequence {
     # 270), que l etat de la commande gw precedente (code retour, commande incomplete) ne doit pas remplacer
     if ($script:Cal) { $script:Cal.StopBy = 'launch'; Stop-PrecompCalib -GwError }       # 12.8 (VAL01) : passe du nouvel essai : jugement garde
     if ($txtCmpResult.Text -like ((T 'Comparaison en cours') + '*')) { $txtCmpResult.Text = ((T "ÉCHEC : {0}") -f (T 'gw n''a pas pu être lancé.')) }
-    if ($script:Restore) { Stop-Restore (T 'gw n''a pas pu être lancé') }
+    if ($script:Restore) { Stop-Restore $(if ($script:GwHangMsg) { (T 'gw ne répondait plus pendant un effacement') } else { (T 'gw n''a pas pu être lancé') }) }   # 12.15 rc4 : relance venue trop tard
     # 12.8 (lot 3a) : mesure de qualite sans lecture : erreur gw, resultat affiche perime
     if ($script:QualView.State -eq 'run' -and $script:QualView.Kind -eq 'measure') { $script:AlignLoop = $false; $script:AlignNextAt = $null; Set-QualityStale 'gwerror' }
 }
@@ -338,7 +343,8 @@ function Test-GwPortRetry([int]$code) {
     # (sequence, chaine et operation gardees) : $true. Seconde fois de suite : cause et etape atteinte au journal, puis la
     # regle commune arrete la sequence : $false. Toute autre fin, et la detection des lecteurs (regle propre,
     # Complete-DriveProbe) : $false, rien n est touche
-    if ($code -eq 0 -or -not $script:GwPortLost -or $script:Detect) { return $false }
+    # 12.15 rc4 : « Arreter » ou fermeture deja demandes (GwHangOff), fin de gw vue ensuite : rien n est relance
+    if ($code -eq 0 -or -not $script:GwPortLost -or $script:Detect -or $script:GwHangOff) { return $false }
     $cmd = 'gw ' + (@($script:GwLastArgs) -join ' ')
     if ($script:GwPortRetried) {
         $step = if ($script:Cal -and $lblWCal.Visible -and [string]$lblWCal.Text) { ([string]$lblWCal.Text) + (T ' ; ') + $cmd } else { $cmd }
@@ -351,6 +357,15 @@ function Test-GwPortRetry([int]$code) {
     $el = if ($script:GwStart -is [datetime]) { [math]::Round(((Get-Date) - $script:GwStart).TotalSeconds, 1) } else { 0 }
     Append-Log ((T "<<< Terminé (code retour : {0}, {1} s, {2} ligne(s) reçues)") -f "$code", "$el", "$($script:GwLines)")   # 12.15 rc2 (D3) : gardee, comme a la fin ordinaire (600)
     Append-Log ((T "gw n'a pas pu ouvrir le port du Greaseweazle (carte déconnectée ou réinitialisée ?) : rien n'a été lu ni écrit. Nouvelle tentative de la même commande dans {0} s.") -f "$([math]::Round([double]$script:GwPortRetryMs / 1000, 0))")
+    Undo-GwCommand
+    $script:GwPortRetry = @{ Args = [string[]]@($script:GwLastArgs); Soft = [bool]$script:GwLastSoft; At = (Get-Date).AddMilliseconds([double]$script:GwPortRetryMs); Code = $code }
+    # 12.15 rc4 : port perdu par un effacement deja relance apres un blocage : memes gardes que cette relance
+    if ([int]$script:GwHangN -gt 0) { Add-GwHangGuard $script:GwPortRetry $null }
+    return $true
+}
+
+function Undo-GwCommand {
+    # Commande gw finie qui va etre relancee (Test-GwPortRetry ; 12.15 rc4 : Test-GwHangEnd) : sa fin n est pas traitee.
     # Suivi de la commande defait comme a une fin ordinaire, sans activite du lecteur (moteur arrete) ; commande decomptee
     # du plan de l etape, que Start-Progress recompte a la relance ; corrections de relecture : de meme du compte des
     # commandes de la sequence (SeqCmds : une commande isolee relancee garde l affichage d une commande isolee, Update-SeqEnd),
@@ -359,17 +374,43 @@ function Test-GwPortRetry([int]$code) {
     $script:OutStdoutReader = $null; $script:OutStderrReader = $null; $script:OutStdoutTask = $null; $script:OutStderrTask = $null
     if ($script:ProgCmd -and $script:ProgPlan -and [int]$script:ProgPlan.Got -gt 0) { $script:ProgPlan.Got = [int]$script:ProgPlan.Got - 1 }
     if ([int]$script:SeqCmds -gt 0) { $script:SeqCmds = [int]$script:SeqCmds - 1 }
-    $script:GwPortRetry = @{ Args = [string[]]@($script:GwLastArgs); Soft = [bool]$script:GwLastSoft; At = (Get-Date).AddMilliseconds([double]$script:GwPortRetryMs); Code = $code }
-    return $true
+    $script:GwHang = $null
 }
 
 function Invoke-GwPortRetry {
     # 12.11 rc3 (R5) : nouvelle tentative posee par Test-GwPortRetry, lancee par le minuteur principal (600) a son heure,
     # aucun gw en cours. Une seule : GwPortRetried pose apres Start-Gw, qui le remet a faux
+    # 12.15 rc4 : aussi relance d un effacement qui ne repondait plus (Hang, Test-GwHangEnd) : rien n est relance si l operation a
+    # ete abandonnee depuis l arret (etapes ou file changees, autre commande gw lancee), ni trop tard (GwHangLateSec), ni apres un
+    # recul de l horloge (le temps passe n est plus connu ; le minuteur, 600, n attend pas alors l heure prevue) ; Fresh :
+    # premiere tentative apres un blocage, une reprise de port reste possible ensuite
     $r = $script:GwPortRetry; $script:GwPortRetry = $null
     if (-not $r) { return }
+    $disk = ''
+    if ($r.Hang) {
+        $disk = [string](Get-WriteStopEraseText)      # avant que la file soit videe
+        $orphan = ([int]$r.Chain -ne $script:Chain.Count -or [int]$r.Queue -ne $script:WriteQueue.Count -or $r.Start -ne $script:GwStart)
+        $dt = ((Get-Date) - $r.From).TotalSeconds
+        if ($orphan -or $dt -gt [double]$script:GwHangLateSec -or $dt -lt -5) {
+            $script:GwHangN = 0
+            if ($orphan) { Append-Log (T "Relance de l'effacement annulée : l'opération a été abandonnée entre-temps.") }
+            else {
+                $script:GwHangMsg = $(if ($dt -lt 0) { (T "Relance de l'effacement annulée : l'heure de l'ordinateur a changé pendant l'attente. Vérifiez la disquette, puis relancez l'opération.") } else { (T "Relance de l'effacement annulée : trop de temps a passé depuis l'arrêt de gw (ordinateur en veille ?). Vérifiez la disquette, puis relancez l'opération.") }) + "`n`n" + (Get-GwHangDiskText)
+                Reset-GwSequence
+            }
+            # Abandon par une autre operation, qui tourne encore : son affichage n est pas touche
+            if (-not $orphan -or -not (Get-AppBusy)) { Stop-Progress ([int]$r.Code); Set-Busy $false }
+            return
+        }
+    }
     Start-Gw ([string[]]$r.Args) -Soft:([bool]$r.Soft)
-    $script:GwPortRetried = $true
+    $script:GwPortRetried = -not $r.Fresh
+    if ($r.Hang -and -not $script:GwProc) {
+        # gw pas relance (cause dite par Start-Gw, sequence videe) : etat de la disquette, et barre de boutons rendue si
+        # Start-Gw ne l a pas fait (gw.exe introuvable, partage reseau perdu par exemple)
+        if ($disk) { Append-Log $disk }
+        if ($btnStop.Enabled) { Stop-Progress ([int]$r.Code); Set-Busy $false }
+    }
 }
 
 function Start-DriveDetect {
@@ -600,7 +641,9 @@ function Test-GwSilence([datetime]$now) {
     # derniere ligne, GwLastOut, Read-GwOutput) : une ligne de journal, une seule par silence (une nouvelle ligne de gw
     # rearme) ; aucun arret, une commande peut rester longtemps sur une piste difficile. Appelee par le minuteur (600)
     # tant que gw tourne. Rend vrai quand la ligne est ecrite
+    # 12.15 rc4 : jamais pendant « gw update » (commande libre comprise) : la ligne invitait a l arreter
     if (-not $script:GwProc -or $script:GwSilentWarned -or $script:GwLastOut -isnot [datetime] -or $script:Detect) { return $false }
+    if ([string]@($script:GwLastArgs)[0] -match '^\s*(--\S+\s+)*update(\s|$)') { return $false }
     $s = ($now - $script:GwLastOut).TotalSeconds
     if ($s -lt [double]$script:GwSilentWarnSec) { return $false }
     $script:GwSilentWarned = $true
@@ -610,6 +653,100 @@ function Test-GwSilence([datetime]$now) {
     if ($ll) { Append-Log ((T "gw n'a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération.") -f $sec, $ll) }
     else { Append-Log ((T "gw n'a rien affiché depuis {0} s (aucune ligne reçue de cette commande). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération.") -f $sec) }
     return $true
+}
+
+function Get-GwHangDiskText {
+    # 12.15 rc4 : etat de la disquette pour l avis d un effacement abandonne. Effacement avant une ecriture : ligne d « Arreter »
+    # (Get-WriteStopEraseText, 170) ; passe de reecriture du controle : la disquette est ecrite, seules les pistes de la passe
+    # effacees et pas encore reecrites sont vierges, nommees comme au journal (Get-RepBlankText, 170) ; sinon (Outils,
+    # calibration) : pistes effacees. A appeler avant que la file soit videe et le controle arrete
+    $d = [string](Get-WriteStopEraseText); if ($d) { return $d }
+    $rep = $script:Rep; $el = $script:EraseLog
+    if ($rep -and [int]$rep.Round -gt 0 -and $el -and [string]$el.Owner -eq 'check' -and [int]$el.Round -eq [int]$rep.Round) {
+        $b = @($el.Erased.Keys | Where-Object { -not $el.Written.ContainsKey([string]$_) })
+        if ($b.Count -gt 0) { return ((Get-RepBlankText $rep) -f "$(Format-TrackList (Sort-TrackKeys $b))") }
+    }
+    return (T 'Les pistes déjà effacées sont vierges.')
+}
+
+function Test-GwEraseHang([datetime]$now) {
+    # 12.15 rc4 : minuteur (600), gw en cours, apres la lecture de sa sortie : effacement qui ne repond plus. Commande dont le
+    # premier argument est exactement « erase », sans --revs, derniere ligne recue « Tc.h: Erasing Track », GwHangSec secondes de
+    # silence : gw est arrete comme par « Arreter » ; la suite est decidee a sa fin (Test-GwHangEnd). Aucune autre commande n est
+    # arretee (la commande libre est un seul argument). Le silence est OBSERVE : 1 s comptee au plus par passage du minuteur, la
+    # veille du PC et une fenetre figee ne comptent pas. Rend vrai quand l arret est demande
+    if (-not $script:GwProc -or $script:GwHangOff) { return $false }
+    if ($null -eq $script:GwQuietAt -or $script:GwQuietRef -ne $script:GwLastOut) {
+        $script:GwQuietRef = $script:GwLastOut; $script:GwQuietAt = $now; $script:GwQuietMs = 0.0
+        return $false
+    }
+    $d = [math]::Max(0.0, [math]::Min(1000.0, ($now - $script:GwQuietAt).TotalMilliseconds))
+    $script:GwQuietAt = $now; $script:GwQuietMs += $d
+    $h = $script:GwHang
+    if ($h) {
+        # arret deja demande, gw toujours la : le port reste tenu, rien ne peut etre relance
+        $h.WaitMs += $d
+        if ($h.WaitMs -ge 1000.0 * [double]$script:GwHangStuckSec -and -not $h.Stuck) {
+            $h.Stuck = $true
+            Append-Log (T "gw ne répond plus et Studio n'a pas pu l'arrêter. Débranchez le câble USB du Greaseweazle, attendez quelques secondes et rebranchez-le ; l'opération sera abandonnée.")
+            $stOp.Text = (T 'gw bloqué : débranchez le câble USB du Greaseweazle'); $stOp.Image = $script:StIcons.err
+        }
+        return $false
+    }
+    $a = @($script:GwLastArgs)
+    if ($a.Count -lt 2 -or [string]$a[0] -cne 'erase' -or @($a -like '--revs*').Count -gt 0) { return $false }
+    if ($script:GwQuietMs -lt 1000.0 * [double]$script:GwHangSec) { return $false }
+    if ([string]$script:GwLastLine -notmatch '^T(\d+)\.(\d+)\b[^:]*: Erasing Track') { return $false }
+    # Etat de la disquette, etapes et file releves maintenant : une operation abandonnee avant la relance se verra
+    $script:GwHang = @{ Track = "$($Matches[1]).$($Matches[2])"; Sec = [int][math]::Floor($script:GwQuietMs / 1000.0); Disk = [string](Get-GwHangDiskText); At = $now
+                        Chain = $script:Chain.Count; Queue = $script:WriteQueue.Count; WaitMs = 0.0; Stuck = $false }
+    $script:GwSilentWarned = $true      # pas de « La commande continue » (Test-GwSilence) apres l arret demande
+    try { $script:GwProc.Kill($true) } catch { try { $script:GwProc.Kill() } catch { } }
+    return $true
+}
+
+function Add-GwHangGuard($r, $h) {
+    # 12.15 rc4 : relance posee ($r, GwPortRetry) d un effacement qui ne repondait plus : ce qu Invoke-GwPortRetry controle avant
+    # de le relancer ; $h : etat releve a l arret (Test-GwEraseHang), $null : maintenant. GwIsErase garde pendant l attente :
+    # « Arreter » dit alors que des pistes sont vierges (Get-WriteStopEraseText, 170)
+    $r.Hang = $true; $r.Start = $script:GwStart
+    $r.From = $(if ($h) { $h.At } else { Get-Date })
+    $r.Chain = $(if ($h) { [int]$h.Chain } else { $script:Chain.Count })
+    $r.Queue = $(if ($h) { [int]$h.Queue } else { $script:WriteQueue.Count })
+    $script:GwIsErase = $true
+}
+
+function Test-GwHangEnd([int]$code) {
+    # 12.15 rc4 : fin d une commande gw (600), apres Test-GwPortRetry. Vrai : effacement arrete par le surveillant et relance
+    # posee, memes arguments, dans GwPortRetryMs (Invoke-GwPortRetry) ; la fin n est pas traitee, comme pour une reprise de port.
+    # Faux : la regle de fin commune s applique ; quand l effacement est abandonne (GwHangMax relances faites, gw qu il a fallu
+    # debrancher, ou --fake-index : aucune lecture de mesure avant l effacement, la relance bloquerait de meme), GwHangMsg dit la
+    # cause, l etat de la disquette et le remede, montres au repos (600)
+    if ($script:GwHangMsg) { Append-Log $script:GwHangMsg; $script:GwHangMsg = '' }      # avis d une operation precedente pas encore montre
+    $h = $script:GwHang; $script:GwHang = $null
+    if ($script:GwHangOff) { $script:GwHangOff = $false; $script:GwHangN = 0; return $false }
+    if (-not $h -or $code -eq 0) {
+        # Effacement relance apres un blocage, puis arrete par une autre erreur (port perdu...) : etat de la disquette
+        if ([int]$script:GwHangN -gt 0 -and $code -ne 0) { $d = [string](Get-WriteStopEraseText); if ($d) { Append-Log $d } }
+        $script:GwHangN = 0
+        return $false
+    }
+    $a = [string[]]@($script:GwLastArgs)
+    if ([int]$script:GwHangN -lt [int]$script:GwHangMax -and -not $h.Stuck -and @($a -like '--fake-index*').Count -eq 0) {
+        $script:GwHangN = [int]$script:GwHangN + 1
+        $el = if ($script:GwStart -is [datetime]) { [math]::Round(((Get-Date) - $script:GwStart).TotalSeconds, 1) } else { 0 }
+        Append-Log ((T "<<< Terminé (code retour : {0}, {1} s, {2} ligne(s) reçues)") -f "$code", "$el", "$($script:GwLines)")
+        Append-Log ((T "gw ne répondait plus depuis {0} s pendant l'effacement de la piste {1} : Studio l'a arrêté et relance l'effacement (essai {2} sur {3}). Laissez la disquette en place.") -f "$($h.Sec)", "$($h.Track)", "$($script:GwHangN)", "$($script:GwHangMax)")
+        Undo-GwCommand
+        $script:GwPortRetry = @{ Args = $a; Soft = [bool]$script:GwLastSoft; At = (Get-Date).AddMilliseconds([double]$script:GwPortRetryMs); Code = $code; Fresh = $true }
+        Add-GwHangGuard $script:GwPortRetry $h
+        return $true
+    }
+    $script:GwHangN = 0; $script:GwSoft = $false
+    $script:GwHangMsg = ((T "gw ne répondait plus pendant l'effacement de la piste {0} : l'opération est interrompue.") -f "$($h.Track)") + "`n`n" + [string]$h.Disk + "`n`n" +
+        (T "Vérifiez le câble USB et l'alimentation du lecteur, puis relancez l'opération. Si le blocage revient, insérez une disquette déjà enregistrée, cliquez sur « MESURER LA DISQUETTE », puis remettez votre disquette et relancez.")
+    Append-Log (T "gw ne répondait plus pendant l'effacement : l'opération est arrêtée.")
+    return $false
 }
 
 function Read-GwOutput([bool]$flush) {

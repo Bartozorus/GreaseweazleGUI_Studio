@@ -380,7 +380,7 @@ Chk 'E11' ($e11.Count -eq 0 -and $tall.Count -ge 1 -and $tallMin.Count -eq 2 -an
 
 '--- E12 : table par motif (12.15 rc3)'
 $tP = 'Table par motif pour le lecteur cible (images IPF, essai)'
-$dP = "1. Écrivez une image IPF en « Soignée » pour le lecteur cible, disquette mesurée sur l'image à écrire avant l'écriture.`n2. Choisissez le lecteur cible en haut de la fenêtre et mesurez cette disquette dans « Qualité & alignement » : « Complet (0-79) », têtes 0+1.`n3. Cliquez sur « Apprendre » : les écritures suivantes d'une image IPF pour ce lecteur déplacent chaque transition selon ses voisines.`nUne table sert à un type d'image, standard ou long track : apprenez les deux avant de rendre le lecteur cible, qui n'est ensuite plus nécessaire. Sans table apprise, rien ne change. Un autre lecteur peut lire ces disquettes un peu moins bien. Essayé sur un seul couple de lecteurs."
+$dP = "1. Écrivez une image IPF en « Soignée » pour le lecteur cible, disquette mesurée sur l'image à écrire avant l'écriture.`n2. Choisissez le lecteur cible dans la page « Lecteurs » (« Lecteur qui écrit les disquettes ») et mesurez cette disquette dans « Qualité & alignement » : « Complet (0-79) », têtes 0+1.`n3. Cliquez sur « Apprendre » : les écritures suivantes d'une image IPF pour ce lecteur déplacent chaque transition selon ses voisines.`nUne table sert à un type d'image, standard ou long track : apprenez les deux avant de rendre le lecteur cible, qui n'est ensuite plus nécessaire. Sans table apprise, rien ne change. Un autre lecteur peut lire ces disquettes un peu moins bien. Essayé sur un seul couple de lecteurs."
 Set-PpTab @{}; $e12 = @()
 $rP = @($rows | Where-Object { $_.Src -is [string] -and $_.Src -ceq 'patternTable' }); $rT = @($rows | Where-Object { [string]$_.Act -ceq 'patTab' })
 if ($rP.Count -ne 1 -or $rT.Count -ne 1) { $e12 += "lignes : $($rP.Count), $($rT.Count)" } else {
@@ -389,6 +389,9 @@ if ($rP.Count -ne 1 -or $rT.Count -ne 1) { $e12 += "lignes : $($rP.Count), $($rT
     $ord = @($script:SetShown | ForEach-Object { [string]$_.Title }); $ic = [array]::IndexOf($ord, 'Calibration du lecteur')
     if ($ord[$ic + 1] -cne $tP -or $ord[$ic + 2] -cne 'Table apprise' -or $ic -lt 0) { $e12 += "ordre : $($ord -join ' / ')" }
     if ($rP.Kind -cne 'chk' -or [string]$rP.Desc -cne $dP -or $rT.Kind -cne 'act') { $e12 += 'genre ou description' }
+    # Etape 12o : la liste du haut est masquee depuis la 12.12 : aucune ligne de la page, aucun texte montre n y renvoie
+    if (@($rows | Where-Object { [string]$_.Desc -match 'en haut de la fen|lecteur [^.;]*en haut' }).Count -or -not [string]::Concat($rT.Desc).Contains('dans la page « Lecteurs » (« Lecteur qui écrit les disquettes »)')) { $e12 += 'renvoi a la liste du haut' }
+    foreach ($d in $rP, $rT) { $x = [string]$en11[[string]$d.Desc]; if (-not $x.Contains('on the "Drives" page ("Drive that writes the disks")') -or $x -match 'top of') { $e12 += "anglais : $x" } }
     if (-not $rP.Ctl.Checked -or $rP.IsMod -or -not [bool](Get-Setting 'patternTable') -or -not [bool]$script:SettingDefs['patternTable'].Def) { $e12 += 'pas cochee par defaut' }
     $rP.Ctl.Checked = $false; if ([bool](Get-Setting 'patternTable') -or -not $rP.IsMod) { $e12 += 'case sans effet' }
     Reset-SetRow $rP; if (-not [bool](Get-Setting 'patternTable') -or $rP.IsMod) { $e12 += 'remise au defaut' }

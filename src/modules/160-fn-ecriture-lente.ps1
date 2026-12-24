@@ -275,7 +275,8 @@ function Update-WriteProgress {
     # viennent d Update-WriteWarmupProgress ; pendant le controle, le libelle est celui de sa passe (Invoke-RepNextCmd)
     $wp = $script:WriteProg
     if (-not $wp -or $script:WriteWarm) { return }
-    if (-not ($script:GwProc -or $script:Chain.Count -gt 0 -or $script:Rep)) { Complete-WriteProgress; return }
+    # 12.15 rc4 : effacement qui va etre relance (Hang, Test-GwHangEnd, 110), derniere commande comprise : pas fini
+    if (-not ($script:GwProc -or $script:Chain.Count -gt 0 -or $script:Rep -or ($script:GwPortRetry -and $script:GwPortRetry.Hang))) { Complete-WriteProgress; return }
     # 12.11 (L11) : libelle pris par une autre etape avant la fin de gw (Arreter : Stop-WriteWarmup, Stop-WriteCheck ; gw
     # tue mais pas encore fini) : ni barre ni libelle de l ecriture, la fin le garde (Get-WriteProgEnd)
     if ($wp.Seg -ne 'check' -and [string]$lblWCal.Text -cne [string]$wp.Text) { return }

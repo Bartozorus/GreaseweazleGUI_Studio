@@ -10,6 +10,8 @@ $timer.Add_Tick({
             $code = $script:GwProc.ExitCode
             # 12.11 rc3 (R5) : port du Greaseweazle introuvable : nouvelle tentative posee, fin de la commande non traitee
             if (Test-GwPortRetry $code) { return }
+            # 12.15 rc4 : effacement qui ne repondait plus, arrete par le surveillant : relance posee, fin non traitee
+            if (Test-GwHangEnd $code) { return }
             # Lecture de prechauffage : code retour et pistes manquantes sans effet, l etape suivante a toujours lieu
             $soft = [bool]$script:GwSoft; $script:GwSoft = $false; $script:GwLastCode = $code
             # 12.8.1 (spec-1281.md § A.7) : mesure de la disquette sur l image, gw arrete sur une piste refusee a la
@@ -77,6 +79,7 @@ $timer.Add_Tick({
                     Invoke-NextChainStep
                 } else {
                     $why = ((T "gw a retourné le code {0}, voir le journal") -f "$code")
+                    if ($script:GwHangMsg) { $why = (T 'gw ne répondait plus pendant un effacement') }      # 12.15 rc4
                     if ($script:Restore -and $script:Restore.Stage -eq 'probe') { Restore-ProbeFailed }
                     elseif ($script:Restore -and -not ($script:Rep -and $script:Rep.Round -gt 0)) { Stop-Restore $why }
                     $script:Chain.Clear(); $script:WriteQueue.Clear()
@@ -90,14 +93,17 @@ $timer.Add_Tick({
                     if ($script:Cal) { Stop-PrecompCalib -GwError }       # 12.8 (VAL01) : passe du nouvel essai : jugement garde
                 }
             }
-            if ($code -ne 0 -and -not $soft -and $script:Restore -and -not $script:Restore.Waiting) { Stop-Restore ((T "gw a retourné le code {0}, voir le journal") -f "$code") }
+            if ($code -ne 0 -and -not $soft -and $script:Restore -and -not $script:Restore.Waiting) { Stop-Restore $(if ($script:GwHangMsg) { (T 'gw ne répondait plus pendant un effacement') } else { ((T "gw a retourné le code {0}, voir le journal") -f "$code") }) }
         } else {
             Read-GwOutput $false
             [void](Test-GwSilence (Get-Date))      # 12.15 rc2 (D8-k) : gw silencieux depuis GwSilentWarnSec : une ligne
+            [void](Test-GwEraseHang (Get-Date))    # 12.15 rc4 : effacement qui ne repond plus : gw arrete, relance a sa fin
         }
     }
     # 12.11 rc3 (R5) : nouvelle tentative de la commande gw sans port, a son heure (Test-GwPortRetry, 110)
     if ($script:GwPortRetry -and -not $script:GwProc -and (Get-Date) -ge $script:GwPortRetry.At) { Invoke-GwPortRetry }
+    # 12.15 rc4 : relance d un effacement (Hang) : aussi des que l horloge a recule, pour l annuler au lieu d attendre
+    if ($script:GwPortRetry -and $script:GwPortRetry.Hang -and -not $script:GwProc -and (Get-Date) -lt $script:GwPortRetry.From.AddSeconds(-5)) { Invoke-GwPortRetry }
     # Ecriture apres une calibration rapide de la Bibliotheque, terminee (gw, etapes, controle et calibration finis) :
     # champs --precomp remis au profil de la reference, le profil decale ne valait que pour la disquette ecrite
     if ($script:LevelFieldsPending -and -not $script:GwProc -and -not $script:GwPortRetry -and $script:Chain.Count -eq 0 -and -not $script:Rep -and -not $script:Cal -and -not $script:WriteWarm) {
@@ -145,6 +151,8 @@ $timer.Add_Tick({
     # 12.11 : fin de sequence : une fois l application au repos, la barre d etat annonce le resultat de l operation
     # (Set-SeqEnd), sans compteur ni barre ; jamais sur l echec de la derniere commande gw (110)
     Update-SeqEnd
+    # 12.15 rc4 : effacement abandonne par le surveillant (Test-GwHangEnd, 110) : avis montre une fois, l application au repos
+    if ($script:GwHangMsg -and (Test-OpIdle)) { $hgm = $script:GwHangMsg; $script:GwHangMsg = ''; [void](Show-AppMessage $hgm (T 'Effacement interrompu') 'OK' 'Warning') }
     # 12.11 rc3 (R3) : plus de detection des lecteurs au demarrage (seule la carte « Tester le Greaseweazle » en lance une)
     # Alignement : passe suivante en mode continu
     if ($script:AlignLoop -and $script:AlignNextAt -and -not $script:GwProc -and -not $script:GwPortRetry -and -not $script:Cal -and -not $script:Rep -and -not $script:Restore -and $script:Chain.Count -eq 0 -and (Get-Date) -ge $script:AlignNextAt) {
@@ -233,9 +241,12 @@ $form.Add_FormClosing({
         # 12.8 (lot 5, D3) : question simple, par Show-AppMessage en Oui / Non (texte ecrit au journal)
         $q = Show-AppMessage (T "Une restauration est en cours. Quitter quand même ? La disquette de destination restera incomplète.") (T 'Restauration') 'YesNo' 'Warning'
         if ($q -ne 'Yes') { $_.Cancel = $true; return }
+        # 12.15 rc4 : aucun effacement relance pendant la fermeture (la fin de la restauration peut rendre la main au minuteur)
+        $script:GwPortRetry = $null; $script:GwHang = $null; $script:GwHangN = 0; $script:GwHangOff = [bool]$script:GwProc
         if ($script:GwProc -and -not $script:GwProc.HasExited) { try { $script:GwProc.Kill() } catch { } }
         Stop-Restore (T 'fenêtre fermée pendant la restauration')   # rapport ecrit, onglet Ecriture et lecteur remis avant Save-Config
     }
+    $script:GwPortRetry = $null; $script:GwHang = $null; $script:GwHangN = 0; $script:GwHangOff = [bool]$script:GwProc      # 12.15 rc4
     if ($script:GwProc -and -not $script:GwProc.HasExited) {
         try { $script:GwProc.Kill($true) } catch { try { $script:GwProc.Kill() } catch { } }
     }

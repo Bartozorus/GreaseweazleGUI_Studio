@@ -100,6 +100,7 @@ $want = @('Get-SpecCount', 'Start-Progress', 'Update-Progress', 'Stop-Progress',
           'Get-RestoreNotComparedText', 'Get-RestoreNotCountedText', 'Test-RepIgnored', 'Get-RepUncompared',   # 12.15 rc3 : pistes non comparees a l original
           'Get-ContentMeasureMinutes', 'Get-ContentEraseEst',   # 12.11 rc3 (R8) : cas C11
           'Test-GwPortRetry', 'Invoke-GwPortRetry',             # 12.11 rc3 (R5) : serie G
+          'Undo-GwCommand',                                     # 12.15 rc4 : suivi defait, tire de Test-GwPortRetry
           'Get-WriteZoneCount',                                 # 12.11 rc7 (R16) : zones corrigees, lues par Complete-WriteCheck
           'Get-WriteHeadFixText', 'Get-RepPassWhat',            # 12.13 : tetes entieres corrigees (aucune ici), libelle de la passe
           'Complete-TargetWriteMemory', 'Update-TargetWriteMemoryGw')   # 12.11 rc8 (R17) : memoire d une ecriture pour un lecteur cible (aucune ici : sans effet)
@@ -1355,11 +1356,12 @@ $expUse = @{
     # « Ecriture interrompue », Complete-WriteProgress remet le plan a $null, 160)
     ProgFailed = '(040), Get-WriteProgEnd, Set-GwLaunchFailedStatus, Start-Progress, Stop-Progress, Update-SeqEnd'
     # 12.11 rc3 (R5, adapte a dessein) : Test-GwPortRetry decompte du plan la commande gw qui n a pas pu ouvrir le port
-    ProgCmd    = '(040), Get-ProgPlanFrac, New-ProgPlan, Set-GwLaunchFailedStatus, Start-Progress, Stop-Progress, Test-GwPortRetry, Update-Progress, Update-SeqEnd'
-    ProgPlan   = '(040), Complete-WriteProgress, Get-ProgPlanFrac, Invoke-CalibAnalysis, Invoke-ContentAnalysis, New-ProgPlan, Start-Progress, Stop-PrecompCalib, Stop-Progress, Test-GwPortRetry, Update-CalibProgress, Update-Progress, Update-SeqEnd'
+    # 12.15 rc4 (adapte a dessein) : par Undo-GwCommand, qui sert aussi a la relance d un effacement qui ne repondait plus
+    ProgCmd    = '(040), Get-ProgPlanFrac, New-ProgPlan, Set-GwLaunchFailedStatus, Start-Progress, Stop-Progress, Undo-GwCommand, Update-Progress, Update-SeqEnd'
+    ProgPlan   = '(040), Complete-WriteProgress, Get-ProgPlanFrac, Invoke-CalibAnalysis, Invoke-ContentAnalysis, New-ProgPlan, Start-Progress, Stop-PrecompCalib, Stop-Progress, Undo-GwCommand, Update-CalibProgress, Update-Progress, Update-SeqEnd'
     SeqEnd     = '(040), Clear-SeqEnd, Set-GwLaunchFailedStatus, Set-SeqEnd, Start-Progress, Update-SeqEnd'
     # 12.11 rc3 (corrections de relecture, adapte a dessein) : Test-GwPortRetry decompte aussi la commande sans port
-    SeqCmds    = '(040), Start-Progress, Test-GwPortRetry, Update-SeqEnd'
+    SeqCmds    = '(040), Start-Progress, Undo-GwCommand, Update-SeqEnd'
     ProgCost   = '(040), Get-GwCmdUnits'
 }
 $badUse = @()

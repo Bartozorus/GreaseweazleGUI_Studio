@@ -934,20 +934,23 @@ function Show-WrResultView($res) {
     $lblWrResTitle.ForeColor = switch ([string]$res.Kind) { 'ok' { $script:Theme.Ok } 'done' { $script:Theme.Ok } 'watch' { $script:Theme.WarnInk } default { $script:Theme.Danger } }
     $lblWrResText.Text = [string]$res.Text
     $tip.SetToolTip($lblWrResText, [string]$res.Text)
-    # Etape 12n : bandeau et texte bornes a la partie visible de la page, comme le conseil plus bas (812 et 712 px au plus)
-    $aw = Get-WrLineWidth 788; $pnlWrBanner.Width = $aw + 24; $lblWrResText.Width = $aw - 76
+    # Etape 12n : bandeau et texte bornes a la partie visible de la page, comme le conseil plus bas (812 et 712 px au plus) ;
+    # etape 12o : cases, carte, boutons et note de bas de page aussi ($w, 812 px au plus : places de 522)
+    $aw = Get-WrLineWidth 788; $w = $aw + 24; $x0 = $pnlWrBanner.Left; $pnlWrBanner.Width = $w; $lblWrResText.Width = $aw - 76
     $lblWrResText.Height = [math]::Max(38, [int]$lblWrResText.GetPreferredSize((New-Object System.Drawing.Size($lblWrResText.Width, 0))).Height)
     $pnlWrBanner.Height = $lblWrResText.Bottom + 4
     $pnlWrBanner.Invalidate()
     for ($i = 0; $i -lt 4; $i++) {
         $tl = $script:WrTiles[$i]; $tl.Top = $pnlWrBanner.Bottom + 10; $d = @($res.Tiles)[$i]
+        $tx = [int][math]::Floor(($w + 8) * $i / 4); $tl.Left = $x0 + $tx; $tw = [int][math]::Floor(($w + 8) * ($i + 1) / 4) - $tx - 8
+        if ($tl.Width -ne $tw) { $tl.Width = $tw; $tl.Invalidate() }
         if ($d) { $tl.Tag.Cap.Text = [string]$d.Cap; $tl.Tag.Val.Text = [string]$d.Val; $tl.Tag.Val.ForeColor = Get-WrInk ([string]$d.Ink) }
     }
     $y = $script:WrTiles[0].Bottom + 10
     $hasMap = [bool]($res.Map)
     $pnlWrMap.Tag = $res.Map
     $pnlWrMap.Visible = $hasMap
-    if ($hasMap) { $pnlWrMap.Top = $y; $pnlWrMap.Invalidate(); $y = $pnlWrMap.Bottom + 10 }
+    if ($hasMap) { $pnlWrMap.Top = $y; $pnlWrMap.Width = $w; $pnlWrMap.Invalidate(); $y = $pnlWrMap.Bottom + 10 }
     $pnlWrAdvice.Top = $y
     $lblWrAdvice.Text = [string]$res.Advice
     # 12.15 rc3 : texte entier : largeur bornee a la partie visible de la page (Get-WrLineWidth), hauteur sans plafond (la page
@@ -959,8 +962,13 @@ function Show-WrResultView($res) {
     $glyph = if ([string]$res.Primary.Act -eq 'next') { 'Save' } else { 'Refresh' }
     Set-Btn $btnWrPrimary $glyph 'primary'
     foreach ($c in @($btnWrPrimary, $btnWrDetail, $btnWrExport, $btnWrLib)) { $c.Top = $y }
+    # Page etroite : 15 px de moins au plus sur les trois autres boutons, pour que le texte du premier tienne sur une ligne
+    $k = [int][math]::Min(15, [math]::Ceiling((812 - $w) / 3)); $btnWrDetail.Width = 160 - $k; $btnWrExport.Width = 180 - $k; $btnWrLib.Width = 160 - $k
+    $btnWrPrimary.Width = [math]::Max(200, [math]::Min(260, $w - $btnWrDetail.Width - $btnWrExport.Width - $btnWrLib.Width - 30))
+    $btnWrDetail.Left = $btnWrPrimary.Right + 10; $btnWrExport.Left = $btnWrDetail.Right + 10; $btnWrLib.Left = [math]::Max($btnWrExport.Right + 10, $x0 + $w - $btnWrLib.Width)
     $btnWrDetail.Enabled = $hasMap; $btnWrExport.Enabled = $true   # rc10 : le journal s enregistre toujours
-    $lblWrFoot.Top = $btnWrPrimary.Bottom + 8
+    $lblWrFoot.Top = $btnWrPrimary.Bottom + 8; $lblWrFoot.Width = $w
+    $lblWrFoot.Height = $(if ($w -lt 812) { [math]::Max(20, [int]$lblWrFoot.GetPreferredSize((New-Object System.Drawing.Size($w, 0))).Height) } else { 20 })
     $lblWrFoot.Visible = $hasMap
 }
 

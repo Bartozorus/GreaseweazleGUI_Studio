@@ -297,7 +297,7 @@ foreach ($q in 0, 1) {
 Chk '7c11' ($b11.Count -eq 0) "pistes 1 a 79 non ecrites par gw gardees avec la memoire, relues de la configuration ; tout ecrit : aucun champ ; 23 pistes par tete : aucune promesse, 24 : promesse ; ecarts : $(if ($b11.Count) { $b11 -join ' | ' } else { 'aucun' })"
 # Tete corrigee en entier au controle (vraies Get-TargetWriteZoneCyls et Get-TargetWriteZoneDz) : aucune promesse pour elle
 $MF = "Table par motif, tête {0} non apprise : corrigée au contrôle après écriture sur toute son étendue ou presque, d'une valeur que la mesure ne sait pas retirer. Pour l'apprendre, décochez « Corriger une tête écartée de l'attendu (lecteur cible) » dans la page « Paramètres », puis réécrivez l'image."
-$b12 = @()
+$b12 = @(); Set-Setting 'targetHeadFix' $true   # etape 12o : la raison suit ce reglage
 foreach ($hs in @(@(), @(0), @(0, 1))) {
     $rep = @{ State = @{}; Round = 1; Written = $wAll.Clone(); HeadPrecompOrig = @{ 0 = '0=50:40=40'; 1 = '0=48:40=38' }; HeadPrecomp = @{ 0 = '0=60:40=50'; 1 = '0=58:40=48' }; Zones = @($hs | ForEach-Object { @{ H = $_; C0 = 0; C1 = 79; Head = $true; State = 'ok' } }) }
     $l = End-FkWrite (New-FkMem $wf2) $true $rep; $w = $OLD; if ($hs.Count -lt 2) { $w += $M17 }; foreach ($h in $hs) { $w += "`n" + ($MF -f $h) }

@@ -25,6 +25,7 @@ $Wt = Get-TestRoot $Wt
 #     G4g bouton « Arreter » inaccessible : exception absorbee, une ligne de journal, suivi intact ;
 #     G4e resultat de l onglet Qualite perime pour une ecriture ou un effacement hors controle seulement ;
 #     G4f ligne en anglais ; couleur d erreur de la vraie Get-LogColor dans les deux langues (le journal masque s ouvre) ;
+#  G6 commande du bouton « Appliquer » d une broche (Outils) ;
 #  G5 cas R9 a R13 du test de la barre d etat de la restauration (logic-barre-etat-restauration), lance tel quel dans un
 #     processus de la meme edition : conformes.
 # Fonctions et instructions reelles extraites par l arbre syntaxique, ecrites dans un fichier de travail puis chargees par
@@ -284,6 +285,18 @@ if (-not $t2) {
     $colFr = [string](Get-LogColor $lineFr); $colEn = [string](Get-LogColor $lineEn)
     Chk 'G4f' ($gotEn -ceq ('Append-Log ' + $lineEn) -and $colFr -eq 'err' -and $colEn -eq 'err') "interface anglaise : « $gotEn » ; couleur de la ligne dans le journal (vraie Get-LogColor) : $colFr en francais, $colEn en anglais (err attendu : le journal masque s ouvre)"
 }
+
+# --- G6 (etape 12o) : bouton « Appliquer » d une broche (Outils) : arguments de gw 1.23 (tools/pin.py : « pin set [--device] broche
+# niveau », niveau H ou L, pas de --drive) ; vrai gestionnaire de 530, Start-Gw bouchonnee
+$h6 = @((Get-Ast (Join-Path $mods '530-ui-onglets-techniques.ps1')).EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$btnPin.Add_Click(') } | ForEach-Object { $_.Extent.Text })
+$b6 = @(); if ($h6.Count -ne 1) { $b6 += "$($h6.Count) gestionnaire(s)" } else {
+    function Start-Gw([string[]]$gwArgs) { $script:G6 += ($gwArgs -join '|') }
+    function Get-CommonArgs { return @('--drive=A') + @(if ($txtDev.Text.Trim()) { "--device=$($txtDev.Text.Trim())" }) }
+    $btnPin = [pscustomobject]@{ C = $null }; $btnPin | Add-Member -MemberType ScriptMethod -Name Add_Click -Value { param($b) $this.C = $b }; $numPin = @{ Value = [decimal]2 }; $cmbPinLvl = @{ Text = 'H' }; $txtDev = @{ Text = '' }
+    $g6 = Join-Path $here 'gen-broche.ps1'; [System.IO.File]::WriteAllText($g6, "$($h6[0])`r`n", (New-Object System.Text.UTF8Encoding($true))); . $g6
+    foreach ($c in @(@('', 2, 'H', 'pin|set|2|H'), @(' COM7 ', 34, 'L', 'pin|set|--device=COM7|34|L'))) { $script:G6 = @(); $txtDev.Text = $c[0]; $numPin.Value = [decimal]$c[1]; $cmbPinLvl.Text = $c[2]; & $btnPin.C; if (($script:G6 -join ' ; ') -cne $c[3]) { $b6 += "« $($script:G6 -join ' ; ') » pour « $($c[3]) »" } }
+}
+Chk 'G6' ($b6.Count -eq 0) "broche : « gw pin set », port seulement quand il est saisi, jamais --drive ; ecarts : $(Get-List $b6)"
 
 # --- G5 : cas R9 a R13 du test de la barre d etat de la restauration, lance tel quel
 $exeName = 'powershell.exe'; if ($PSVersionTable.PSEdition -eq 'Core') { $exeName = 'pwsh.exe' }

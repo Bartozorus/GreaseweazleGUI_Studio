@@ -298,7 +298,7 @@ $tip.SetToolTip($lblAlPause, (T 'Pause entre deux mesures en continu (s).'))
 
 $btnAlStart = New-Object System.Windows.Forms.Button
 $btnAlStart.Text = (T 'MESURER LA DISQUETTE'); $btnAlStart.Location = '10,40'; $btnAlStart.Size = '220,40'; $btnAlStart.Font = $bold
-$tip.SetToolTip($btnAlStart, (T 'Lit les cylindres choisis avec le lecteur sélectionné en haut et évalue l''état du support et la qualité de lecture.'))
+$tip.SetToolTip($btnAlStart, (T 'Lit les cylindres choisis avec le lecteur sélectionné dans la page « Lecteurs » et évalue l''état du support et la qualité de lecture.'))
 $btnAlStart.Add_Click({
     if (-not $script:ScpStatsOk) {
         [void](Show-AppMessage (T 'Le module d''analyse SCP n''a pas pu être compilé (Add-Type).') (T 'Mesure') 'OK' 'Warning'); return
@@ -582,7 +582,8 @@ $cmbPinLvl.Location = New-Object System.Drawing.Point(($xT + 60), 132); $cmbPinL
 
 $btnPin = New-Object System.Windows.Forms.Button
 $btnPin.Text = (T 'Appliquer'); $btnPin.Location = New-Object System.Drawing.Point(($xT + 125), 126); $btnPin.Size = '100,34'
-$btnPin.Add_Click({ Start-Gw (@('pin') + (Get-CommonArgs) + @("$($numPin.Value)", $cmbPinLvl.Text)) })
+# 12.15 rc4 : gw 1.23 n accepte que « gw pin set [--device] broche niveau » (sans --drive) ; avant, « gw pin --drive=... » etait refuse
+$btnPin.Add_Click({ $a = @('pin', 'set'); if ($txtDev.Text.Trim()) { $a += "--device=$($txtDev.Text.Trim())" }; Start-Gw ($a + @("$($numPin.Value)", $cmbPinLvl.Text)) })
 
 $tabT.Controls.AddRange(@($btnInfo,$btnRpm,$btnBw,$btnReset,$btnUpdate,
     $lblTSeek, $numSeek, $btnSeek,

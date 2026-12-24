@@ -35,6 +35,7 @@ $Wt = Get-TestRoot $Wt
 #  X4  12.15 rc3 : ecran de fin (Show-WrResultView) : texte du bandeau et conseil entiers, la suite descend ; X5, bandeau et
 #      conseil dans la partie visible de la page, a quatre largeurs.
 #  X5  12.15 rc3 : conseil dans la partie visible de la page, quelle que soit sa largeur, sans plafond de hauteur.
+#  X6  12.15 rc4 : cases, carte, boutons et note de l ecran de fin dans la meme largeur.
 #  X2  rc10 : rendu du suivi (Update-WrRunView) sur de vrais controles : textes, gras, detail sous l etape en cours,
 #      hauteurs.
 #  E1  rc10 : Export-WrReport : journal et tableau des pistes, meme date et heure, ligne de journal ; sans tableau.
@@ -630,12 +631,25 @@ foreach ($lg in 'fr', 'en', 'court') {
     if (($lg -ne 'court') -ne ($pnlWrBanner.Height -gt 88) -or ($lg -eq 'court' -and $script:WrTiles[0].Top -ne 106)) { $x4Bad += "$lg : bandeau de $($pnlWrBanner.Height) px" }
 }
 # X5 (etape 12j) : conseil de six textes dans une page etroite puis large : dans la partie visible, entier en hauteur, sans plafond
-$x5 = @(); $x5H = @()
+$x5 = @(); $x5H = @(); $x6 = @(); $fB6 = New-Object System.Drawing.Font('Segoe UI', 9.75, [System.Drawing.FontStyle]::Bold)
 $ad5 = @("Avant de rendre le lecteur {0}, mesurez cette disquette avec lui dans « Qualité & alignement » (« Complet (0-79) », têtes 0+1) : elle peut faire apprendre la table par motif, qu'emploieront les écritures « Soignée » suivantes pour ce lecteur.") + @(1..5 | ForEach-Object { "Table par motif {0} → {1} ({2}) : l'écriture du {3} (« {4} ») n'est plus gardée en mémoire ({5} au plus par couple de lecteurs), sa disquette ne peut plus la faire apprendre." })
 foreach ($lg in 'fr', 'en') {
     $script:Lang = $lg; $a5 = @($ad5 | ForEach-Object { (T $_) -f $nA, $nB, 'Long track', '20/12/2026 10:00', 'essai.ipf', '4' }) -join "`n"
     foreach ($w in 780, 900, 700, 1200) {
         $tabF.Width = $w
+        # Etape 12o (X6) : cases, carte, boutons et note de bas de page a la meme largeur que le bandeau, sans chevauchement ; places
+        # et tailles de 522 des que la page a la place ; retour a la taille par defaut compris (900 apres 780, 1200 apres 700)
+        foreach ($p6 in 'RÉESSAYER, AUTRE DISQUETTE', 'ÉCRIRE UNE AUTRE DISQUETTE', 'RÉÉCRIRE LA DISQUETTE') {
+            Show-WrResultView @{ Kind = 'ok'; Title = 'Titre'; Text = 'Texte.'; Tiles = @(); Map = @{ '0.0' = 'ok' }; Advice = 'Conseil.'; Primary = @{ Text = (T $p6); Act = 'again' } }
+            $rt = $pnlWrBanner.Right; $q6 = @($script:WrTiles | ForEach-Object { "$($_.Left)-$($_.Right)" }) -join ' '; $o6 = @($btnWrPrimary, $btnWrDetail, $btnWrExport, $btnWrLib | ForEach-Object { "$($_.Left)-$($_.Right)" }) -join ' '
+            $btnWrPrimary.Font = $fB6; $nb6 = [System.Windows.Forms.TextRenderer]::MeasureText($btnWrPrimary.Text, $fB6).Width + 12
+            $bad6 = ($pnlWrMap.Right -ne $rt -or $script:WrTiles[3].Right -ne $rt -or $lblWrFoot.Right -ne $rt) -or ($w -lt 900 -and $lblWrFoot.Height -lt $lblWrFoot.GetPreferredSize((New-Object System.Drawing.Size($lblWrFoot.Width, 0))).Height)
+            for ($i = 1; $i -lt 4; $i++) { if ($script:WrTiles[$i].Left -ne $script:WrTiles[$i - 1].Right + 8) { $bad6 = $true } }
+            if ($btnWrDetail.Left -ne $btnWrPrimary.Right + 10 -or $btnWrExport.Left -ne $btnWrDetail.Right + 10 -or $btnWrLib.Left -lt $btnWrExport.Right + 10) { $bad6 = $true }
+            if ($w -ge 780 -and ($btnWrLib.Right -ne $rt -or $btnWrPrimary.Width -lt $nb6)) { $bad6 = $true }
+            if ($w -ge 900 -and ($q6 -cne '12-209 217-414 422-619 627-824' -or $o6 -cne '12-272 282-442 452-632 664-824' -or $pnlWrMap.Bounds.ToString() -cne '{X=12,Y=188,Width=812,Height=124}' -or $lblWrFoot.Width -ne 812 -or $lblWrFoot.Height -ne 20)) { $bad6 = $true }
+            if ($bad6) { $x6 += "$lg $w « $($btnWrPrimary.Text) » ($nb6 px) : cases $q6, boutons $o6, carte $($pnlWrMap.Bounds), note $($lblWrFoot.Bounds), droite $rt" }
+        }
         # Etape 12n : bandeau et son texte (raison du non-emploi de la table) dans la partie visible, texte entier ; 812 et 712 px,
         # comme avant, des que la page a la place
         $vis = $w - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth
@@ -652,6 +666,7 @@ foreach ($lg in 'fr', 'en') {
 if (@($x5H | Where-Object { [int]($_ -replace '^.* x ', '') -gt 200 }).Count -eq 0) { $x5 += 'aucun conseil au-dela de l ancien plafond' }
 if (-not [System.IO.File]::ReadAllText((Join-Path $mods '522-ui-page-ecrire.ps1')).Contains("elseif ([string]`$script:WrView -eq 'result' -and `$script:WrResult -and `$lblWrAdvice.Width -ne (Get-WrLineWidth 788)) { Show-WrResultView `$script:WrResult }")) { $x5 += 'taille changee' }
 $tabWr = $tabWr4
+Chk 'X6' ($x6.Count -eq 0) "cases, carte, boutons et note de l ecran de fin : dans la largeur du bandeau, a quatre largeurs de page, deux langues ; places de 522 des 812 px ; ecarts : $(if ($x6.Count) { ($x6 | Select-Object -First 4) -join ' ; ' } else { 'aucun' })"
 Chk 'X5' ($x5.Count -eq 0) "bandeau et conseil de l ecran de fin, six textes : largeur bornee a la partie visible, hauteur du texte ($($x5H -join ' ; ')) ; ecarts : $(if ($x5.Count) { $x5 -join ' ; ' } else { 'aucun' })"
 $script:Lang = 'fr'; $script:WrTiles = $null; $script:Theme = $th4
 Chk 'X4' ($x4Bad.Count -eq 0) "ecran de fin : texte long entier, suite descendue ; texte court : bandeau de 88 px et cases a 106 px, comme avant ($($x4H -join ', ')) ; ecarts : $(if ($x4Bad.Count) { $x4Bad -join ' ; ' } else { 'aucun' })"
