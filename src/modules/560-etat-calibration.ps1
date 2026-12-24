@@ -202,6 +202,7 @@ $script:LastTargetWrites = @{}
 $script:TargetRecalSince = @{}      # 12.15 rc2 (C5.2) : « source>cible » -> date d oubli des relectures (Set-TargetRecalSince, 172)
 $script:PatternTables = @{}         # 12.15 rc3 : tables par motif, « source>cible|famille » (143) ; bloc write.patternTables (120)
 $script:PatternTold = @{}           # 12.15 rc3 : fenetres et lignes de la table par motif deja montrees (Test-PatternFirst, 143)
+$script:PatternAsk = $false         # 12.15 rc3 : mesure en cours lancee par « Mesurer les 80 cylindres » (Confirm-PatternMeasure, 143)
 $script:PatternRescue = $null       # 12.15 rc3 : copie de secours des tables par motif, lue (Read-PatternRescue, 143) ; $null : pas encore
 $script:PatternRescueSaid = ''      # 12.15 rc3 : dernier defaut de cette copie dit au journal
 $script:PatternPlan = $null         # 12.15 rc3 : ecriture en cours faite avec la table par motif (Get-PatternPlan, 143) : ses fichiers temporaires

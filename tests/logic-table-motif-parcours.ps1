@@ -11,6 +11,8 @@ $Wt = Get-TestRoot $Wt
 #  R   refus : fenetre et remede, ou journal seul (autre disquette, « Ne pas apprendre », table deja en place).
 #  S   fin des silences : reglage decoche a la mesure, ecriture sans Pat, ecriture interrompue.
 #  T   « Table apprise » : tous les couples, famille manquante, couple sur lequel agit le bouton.
+#  W   ecran de fin (vraies Update-WrRun et Get-WrResult, page jamais affichee) : disquette a mesurer avec le lecteur cible,
+#      ecritures qui ne feront plus rien apprendre (interruption, limite de memoires).
 #  E   parcours entier : aucune table, ecriture, question, mesure complete, « Apprendre », table montree et employee.
 # Non couvert ici : commandes de l ecriture avec et sans table (logic-table-motif-ecriture), empreinte reelle
 # (logic-recalage-rc2), rendu a l ecran, materiel.
@@ -52,7 +54,7 @@ function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [strin
     return ($script:ConfirmChoice -ceq 'go')
 }
 function Start-AlignCycle { $script:PkRun += "$(@(Get-AlignCyls).Count) $($cmbAlHead.Text)"; if ($script:PkLearn) { $script:PkOut = Invoke-PatternLearn (New-FkRes) (New-PkAmk @(Get-AlignCyls) ([string]$cmbAlHead.Text)) $P1 } }
-function Get-DriveIds { return @('ALPHA', 'BETA', 'GAMMA', 'DELTA') }
+function Get-DriveIds { return , @('ALPHA', 'BETA', 'GAMMA', 'DELTA') }   # d un bloc, comme la vraie (140)
 $H80 = 'Mesurer les 80 cylindres pour apprendre la table ?'
 $STD = @(0, 10, 20, 30, 40, 50, 60, 70)
 function New-PkAmk($cy, [string]$hd = '0+1') { $a = @{}; foreach ($c in $cy) { foreach ($h in @($hd -split '\+')) { $a["$c.$h"] = @{ Bad = $false; Level = 0; Weak = 0; Ooc = 0; Cell = $CEL0; NoSignal = $false } } }; return $a }
@@ -155,7 +157,8 @@ try {
                      @('sans empreinte', $STD, { $m.Fp = $null }, 1, "$($PRE)disquette non reconnue : la dernière écriture pour ce lecteur, du ", "« Contrôler toutes les pistes » coché, disquette mesurée avant l'écriture, puis mesurez-la avec le lecteur BETA."),
                      @('sans empreinte, table en place', $STD, { $m.Fp = $null; $script:PatternTables[$TK] = New-PkTable }, 0, "$($PRE)disquette non reconnue : la dernière écriture", $NV),
                      @('Standard, table sans la derniere zone', $STD, { $script:PatternTables[$TK] = New-PkTable; $script:PatternTables[$TK].D.Remove('0.3') }, 1, "$($PRE)trop peu de pistes saines par ", $RxM),
-                     @('autre disquette', $STD, { $script:FkDisk = 'other' }, 0, "$($PRE)ce n'est pas la disquette d'une écriture gardée en mémoire", ''), @('ne pas apprendre', $full, { $script:PkRep['Apprendre la table par motif ?'] = 'alt' }, 0, "$($PRE)non confirmé.", ''),
+                     @('autre disquette', $STD, { $script:FkDisk = 'other' }, 0, "Table par motif non apprise : le contenu de la disquette mesurée n'est celui d'aucune des écritures qui attendent leur mesure par le lecteur BETA :`n- ", "disquette mesurée avant l'écriture, puis mesurez-la avec le lecteur BETA."),
+                     @('autre disquette, table en place', $full, { $script:FkDisk = 'other'; $script:PatternTables[$TK] = New-PkTable }, 0, "$($PRE)ce n'est pas la disquette d'une écriture gardée en mémoire", ''), @('ne pas apprendre', $full, { $script:PkRep['Apprendre la table par motif ?'] = 'alt' }, 0, "$($PRE)non confirmé. Pour l'apprendre, mesurez de nouveau cette disquette avec le lecteur BETA, puis cliquez sur « Apprendre ».", ''),
                      @('Standard, table en place', $STD, { $script:PatternTables[$TK] = New-PkTable }, 0, "$($PRE)trop peu de pistes saines par ", $RxM), @('non saines, table en place', $full, { $script:PatternTables[$TK] = New-PkTable; foreach ($x in 50..59) { $am["$x.0"].Level = 3 } }, 1, "$($PRE)10 piste(s)", $RxB),
                      @('aucun facteur mesure', $full, { foreach ($h in '0', '1') { $m.Pat.KL[$h] = $false } }, 1, 'Table par motif, tête 0 non apprise : facteur', "disquette mesurée sur l'image à écrire avant l'écriture."),
                      @('le meme, table en place', $full, { foreach ($h in '0', '1') { $m.Pat.KL[$h] = $false }; $script:PatternTables[$TK] = New-PkTable }, 0, 'Table par motif, tête 0 non apprise : facteur', ''),
@@ -183,6 +186,27 @@ try {
     $r = Invoke-PatternLearn (New-FkRes) $am $P1; $l = @($script:Log.ToArray()); $t = [string]@($script:FkAsk)[0].Text; $w = @(Get-PatternWaiting 'BETA').Count; $z = "tête 0, cylindres $($script:PatternZones[3][0])-$($script:PatternZones[3][1])"
     $r2 = Invoke-PatternLearn (New-FkRes) (New-PkAmk $full) $P1; $w2 = @(Get-PatternWaiting 'BETA').Count
     Chk 'R4' ($r -ceq 'stored' -and $l.Count -eq 2 -and $l[1] -ceq "Table par motif, $z : non appris, trop peu de pistes saines mesurées dans cette zone (il en faut 6).$RxM" -and $t.StartsWith("Cette mesure n'apprendra pas tout : $z ; trop peu de pistes saines mesurées.`n`n") -and $w -eq 1 -and $r2 -ceq 'stored' -and $w2 -eq 0) "zone manquante nommee ($($l[1])) ; ecriture encore en attente ($w), plus apres la mesure complete ($w2)"
+    # « Mesurer les 80 cylindres » choisi, puis disquette qui n est aucune de celles qui attendent : fenetre, a chaque fois ; piste
+    # d empreinte illisible : de meme ; « Garder ma selection » : journal seul, comme toute autre mesure
+    $b5 = @(); $WN = "Table par motif non apprise : le contenu de la disquette mesurée n'est celui d'aucune des écritures qui attendent leur mesure par le lecteur BETA :`n- {0} : « essai.ipf », écrite par le lecteur ALPHA`nInsérez une de ces disquettes et mesurez-la de nouveau. Si vous n'en avez plus aucune, réécrivez l'image en « Soignée », disquette mesurée avant l'écriture, puis mesurez-la avec le lecteur BETA."
+    foreach ($c in @(@('autre disquette', 'go', 'other', '1,2', $true), @('illisible', 'go', '', '1,2', $false), @('selection gardee', 'alt', 'other', '0,0', $false), @('reconnue', 'go', 'same', '0,0', $false))) {
+        Reset-Pk; $m = New-PkMem 'essai.ipf' 5; $script:LastTargetWrites['ALPHA>BETA'] = $m; $script:PkLearn = $true; $script:FkDisk = $c[2]; $script:PkRep[$H80] = $c[1]; if ($c[0] -ceq 'reconnue') { $script:PkRep['Apprendre la table par motif ?'] = 'alt' }
+        $n5 = @(foreach ($q in 1, 2) { $cmbAlPreset.SelectedIndex = 1; $btnAlStart.PerformClick(); @($script:FkMsg).Count }) -join ','
+        if ($n5 -cne $c[3] -or $script:PkOut -cne 'refused' -or ($c[4] -and [string]$script:FkMsg[1] -cne ($WN -f $m.Date))) { $b5 += "$($c[0]) : $n5, $($script:PkOut), « $($script:FkMsg -join ' / ') »" }
+    }
+    # Autre mesure ensuite, sans la question : plus de fenetre ; anglais
+    Reset-Pk; $script:LastTargetWrites['ALPHA>BETA'] = New-PkMem 'essai.ipf' 5; $script:PkLearn = $true; $script:FkDisk = 'other'; $script:Lang = 'en'; $btnAlStart.PerformClick(); $script:Lang = 'fr'; $e5 = [string]@($script:FkMsg)[0]; $script:FkMsg = @(); [void](Invoke-PatternLearn (New-FkRes) (New-PkAmk $full) $P1)
+    if (@($script:FkMsg).Count -or -not $e5.StartsWith('Pattern table not learned: the content of the measured disk matches none of the writes waiting for their measurement by drive BETA:') -or $e5 -match 'écrit|disquette') { $b5 += "suite ou anglais : $(@($script:FkMsg).Count), « $e5 »" }
+    # « Complet (0-79) », tetes 0+1, choisi d avance, comme le demande l ecran de fin : aucune question, meme fenetre, une fois par
+    # ecriture en attente ; journal a chaque fois ; « Standard » garde ensuite : journal seul
+    Reset-Pk 2; $m = New-PkMem 'essai.ipf' 5; $script:LastTargetWrites['ALPHA>BETA'] = $m; $script:PkLearn = $true; $script:FkDisk = 'other'; $n6 = @()
+    foreach ($q in 1, 2, 3, 4) {
+        if ($q -eq 3) { $m2 = New-PkMem 'suite.ipf' 1; $m2.Older = @($m); $script:LastTargetWrites['ALPHA>BETA'] = $m2 }
+        if ($q -eq 4) { $script:PkRep[$H80] = 'alt'; $cmbAlPreset.SelectedIndex = 1 }
+        $btnAlStart.PerformClick(); $n6 += "$(@($script:FkAsk).Count) $(@($script:FkMsg).Count) $($script:Log.Count)"
+    }
+    if (($n6 -join ',') -cne '0 1 1,0 1 2,0 2 3,1 2 4' -or [string]$script:FkMsg[0] -cne ($WN -f $m.Date) -or -not ([string]$script:FkMsg[1]).Contains("`n- $($m2.Date) : « suite.ipf », écrite par le lecteur ALPHA`n- $($m.Date) : « essai.ipf »") -or $script:PkRun[0] -cne '80 0+1') { $b5 += "Complet deja choisi : $($n6 -join ','), « $($script:FkMsg -join ' / ') »" }
+    Chk 'R5' ($b5.Count -eq 0) "mesure lancee par la question, disquette non reconnue ou illisible : le resultat est montre a chaque fois, avec les disquettes attendues et le remede ; « Complet » choisi d avance : montre une fois par ecriture en attente ($($n6 -join ',')) ; ecarts : $(if ($b5.Count) { $b5 -join ' | ' } else { 'aucun' })"
 } catch { Chk 'R1' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
 
 '--- S : fin des silences'
@@ -243,6 +267,42 @@ try {
     $script:PatternTables = @{}; if ((Get-PatternStateText) -cne 'aucune') { $bt += 'sans table' }
     Chk 'T1' ($bt.Count -eq 0) "etat identique quel que soit le lecteur choisi, famille manquante dite ; bouton : couple du lecteur qui ecrit, sinon seul couple dont il est la cible, sinon grise ; ecarts : $(if ($bt.Count) { $bt -join ' | ' } else { 'aucun' })"
 } catch { Chk 'T1' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
+
+'--- W : ecran de fin'
+try {
+    function Update-WrSteps($r) { }; function Update-WrPage { }; function Test-OpIdle { return $true }
+    $tabs = @{ SelectedTab = $null }; $tabWr = @{}
+    function Invoke-PkEnd([scriptblock]$write, [int]$level = 0, [bool]$stopped = $false, [string]$lang = 'fr') {
+        # Suivi de la page, fin de l ecriture ($write), bilan du controle, puis vraie Update-WrRun : conseil de l ecran de fin
+        $script:WrRun = @{ Sel = @{ Title = 'Essai'; DiskNo = 0; DiskTot = 0 }; Start = (Get-Date); Drive = 'ALPHA'; Target = 'BETA'; Last = $null; Done = $false }; $script:WrView = 'run'; $script:WrResult = $null; $script:OpOverride = $null; $script:WriteProg = $null; $script:Lang = $lang
+        [void](. $write)
+        $script:LibOpLast = @{ Written = $true; Stopped = $stopped; Refused = $false }; $script:WriteProgLast = @{ Ok = (-not $stopped) }
+        $script:LastCheck = $(if ($stopped) { $null } else { @{ Level = $level; Measured = 160; Healthy = 160; Short = '160/160'; Score = $null; ScoreLvl = 0; Rewrites = 0; Map = @{} } })
+        Update-WrRun; $script:Lang = 'fr'; $script:LastCheck = $null
+        return [string]$script:WrResult.Advice
+    }
+    $LA = "Avant de rendre le lecteur BETA, mesurez cette disquette avec lui dans « Qualité & alignement » (« Complet (0-79) », têtes 0+1) : elle peut faire apprendre la table par motif, qu'emploieront les écritures « Soignée » suivantes pour ce lecteur."
+    $LC = "Avant de rendre le lecteur BETA, mesurez cette disquette avec lui dans « Qualité & alignement » (« Complet (0-79) », têtes 0+1) : elle peut compléter la table par motif, à laquelle il manque : tête 0, cylindres 65-79."
+    $bw = @()
+    foreach ($c in @(@('aucune table', { End-PkWrite 'a.ipf' 'x' }, 0, $LA), @('table partielle', { $script:PatternTables[$TK] = New-PkTable; $script:PatternTables[$TK].D.Remove('0.3'); End-PkWrite 'a.ipf' 'x' }, 0, $LC),
+                     @('table complete', { $script:PatternTables[$TK] = New-PkTable; End-PkWrite 'a.ipf' 'x' }, 0, ''), @('ADF', { End-PkWrite 'a.adf' 'x' }, 0, ''), @('sans empreinte', { End-PkWrite 'a.ipf' '' }, 0, ''), @('reglage decoche', { Set-Setting 'patternTable' $false; End-PkWrite 'a.ipf' 'x' }, 0, ''),
+                     @('a verifier', { End-PkWrite 'a.ipf' 'x' }, 2, $LA), @('a verifier, table complete', { $script:PatternTables[$TK] = New-PkTable; End-PkWrite 'a.ipf' 'x' }, 2, ''), @('a refaire', { End-PkWrite 'a.ipf' 'x' }, 3, ''), @('memoire d une ecriture plus ancienne', { $script:LastTargetWrites['ALPHA>BETA'] = New-PkMem 'a.ipf' 60 }, 0, ''))) {
+        Reset-Pk; $a = Invoke-PkEnd $c[1] $c[2]
+        if (-not $a -or ($c[3] -and -not $a.EndsWith("`n" + $c[3])) -or (-not $c[3] -and $a.Contains('Avant de rendre'))) { $bw += "$($c[0]) : « $a »" }
+    }
+    Reset-Pk; $e = Invoke-PkEnd { End-PkWrite 'a.ipf' 'x' } 0 $false 'en'; if (-not $e.EndsWith('Before returning drive BETA, measure this disk with it in "Quality & alignment" ("Full (0-79)", heads 0+1): it can teach the pattern table, which the next "Careful" writes for this drive will use.')) { $bw += "anglais : « $e »" }
+    Chk 'W1' ($bw.Count -eq 0) "ecriture reussie ou a verifier pour un lecteur cible : l ecran de fin dit de la mesurer avec lui pour apprendre la table, ou la completer (partie manquante nommee) ; rien quand la mesure n apprendrait rien ; ecarts : $(if ($bw.Count) { $bw -join ' | ' } else { 'aucun' })"
+    # Ecritures en attente perdues : a l ecran de fin de l ecriture qui les a retirees
+    $b2 = @(); Reset-Pk; [void](End-PkWrite 'a.ipf' 'x1_'); [void](End-PkWrite 'b.ipf' 'x2_'); $a = Invoke-PkEnd { End-PkWrite 'coupee.ipf' 'y' $false } 0 $true
+    if ([string]$script:WrResult.Kind -cne 'stop' -or -not $a.EndsWith("`n2 disquette(s) écrite(s) avant pour le lecteur BETA ne pourront plus faire apprendre la table par motif : réécrivez-les.")) { $b2 += "interrompue : $($script:WrResult.Kind), « $a »" }
+    Reset-Pk; $a = Invoke-PkEnd { End-PkWrite 'coupee.ipf' 'y' $false } 0 $true; if ($a -cne "Pour écrire la disquette entière, relancez l'écriture.") { $b2 += "interrompue, rien en attente : « $a »" }
+    Reset-Pk; foreach ($i in 1..4) { [void](End-PkWrite "a$i.ipf" "k$($i)_"); $script:LastTargetWrites['ALPHA>BETA'].At = "2026-12-20 10:00:0$i" }
+    $a = Invoke-PkEnd { End-PkWrite 'a5.ipf' 'k5_' }; if (-not $a.Contains($LA) -or -not $a.Contains("(« a1.ipf ») n'est plus gardée en mémoire (4 au plus par couple de lecteurs)")) { $b2 += "cinquieme ecriture : « $a »" }
+    # Ecriture suivante lancee de l onglet « Ecriture » : l ecran de fin precedent ne change pas
+    $script:WrRun.PatNote = $null; $script:Log.Clear(); [void](End-PkWrite 'coupee.ipf' 'y' $false); if ($script:WrRun.PatNote -or -not (Get-FkLog).Contains('ne pourront plus faire apprendre')) { $b2 += 'onglet Ecriture' }
+    $script:WrRun = $null; $script:WrResult = $null
+    Chk 'W2' ($b2.Count -eq 0) "ecritures en attente retirees par une interruption ou par la limite de quatre : dites a l ecran de fin, pas seulement au journal ; ecarts : $(if ($b2.Count) { $b2 -join ' | ' } else { 'aucun' })"
+} catch { $script:Lang = 'fr'; $script:WrRun = $null; Chk 'W1' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
 
 '--- E : parcours entier'
 try {

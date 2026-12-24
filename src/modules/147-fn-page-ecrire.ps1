@@ -353,6 +353,8 @@ function Update-WrRun {
     if ($script:WriteProg -or -not (Test-OpIdle)) { return }
     $r.Done = $true
     $res = Get-WrResult $r
+    # 12.15 rc3 (etape 12i) : table par motif : disquette a mesurer avec le lecteur cible, disquettes qui n apprendront plus rien
+    if ($res) { try { $pa = [string](Get-PatternRunAdvice $r ([string]$res.Kind)); if ($pa) { $res.Advice = ([string]$res.Advice + "`n" + $pa).TrimStart("`n") } } catch { } }
     if (-not $res) {
         $script:WrView = 'form'
         $lo = $script:LibOpLast
@@ -638,7 +640,7 @@ function Get-WrResult($run) {
         # des reecritures sans elle en ont retire (PatN : pistes ecrites avec elle au lancement), meme toutes
         $np = [int]$chk.Pat; $nm = [int]$chk.PatN
         if ($nm -gt $np) { $r.PatT = ((T 'table par motif : {0} piste(s) sur {1}') -f "$np", "$nm") } elseif ($np -gt 0) { $r.PatT = ((T 'table par motif : {0} piste(s)') -f "$np") }
-        if ($r.PatT) { $r.Pat = $np; $by += (T ' ; ') + [string]$r.PatT }
+        if ($r.PatT) { $r.PatT += [string]$run.PatGap; $r.Pat = $np; $by += (T ' ; ') + [string]$r.PatT }   # PatGap : table partielle
         $r.Text = ((T '{0}. Contrôle : {1}.') -f "$by", "$($chk.Short)") + $pno
         $q = if ($null -ne $chk.Score) { '{0} · {1}' -f "$($chk.Score)", (Get-WrScoreWord ([int]$chk.ScoreLvl)) } else { (T 'non mesurée') }
         # rc10 : ecriture a refaire : score des pistes lisibles, sans qualificatif (« bonne » laissait croire le resultat
@@ -947,7 +949,7 @@ function Show-WrResultView($res) {
     $pnlWrAdvice.Top = $y
     $lblWrAdvice.Text = [string]$res.Advice
     $ah = $lblWrAdvice.GetPreferredSize((New-Object System.Drawing.Size($lblWrAdvice.Width, 0))).Height
-    $lblWrAdvice.Height = [math]::Max(20, [math]::Min(64, $ah)); $pnlWrAdvice.Height = $lblWrAdvice.Height + 20
+    $lblWrAdvice.Height = [math]::Max(20, [math]::Min(200, $ah)); $pnlWrAdvice.Height = $lblWrAdvice.Height + 20   # 12.15 rc3 : 64 px coupait un conseil de plus de quatre lignes
     $y = $pnlWrAdvice.Bottom + 12
     $btnWrPrimary.Text = [string]$res.Primary.Text
     $glyph = if ([string]$res.Primary.Act -eq 'next') { 'Save' } else { 'Refresh' }

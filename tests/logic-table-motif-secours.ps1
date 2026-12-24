@@ -16,6 +16,7 @@ $Wt = Get-TestRoot $Wt
 #  S9  copie qui ne peut pas s ecrire : une ligne, configuration enregistree, nouvel essai ; « Oublier… » refuse.
 #  S10 « Revenir a une calibration precedente » (vraie Restore-CalibBack) : table reprise avec sa courbe, sauf « oubliee ».
 #  S11 role du bouton (Get-PatternTabAct) ; textes anglais.
+#  S12 configuration supprimee : dit au demarrage ; copie de la configuration remise a sa place : tables de retour.
 # Non couvert ici : bouton de la page « Parametres » (logic-page-parametres, E12), rendu a l ecran, materiel.
 Import-TestWinForms
 $ErrorActionPreference = 'Stop'
@@ -174,7 +175,7 @@ $e4 = @()
 foreach ($c in @(@('tronquee', '{ "tables": { "A>0|std'), @('vide', ''), @('tables absentes', '{ "version": "1" }'), @('tables en texte', '{ "tables": "x" }'))) {
     Reset-Sk 's4'; [void](Save-Config); [System.IO.File]::WriteAllText($script:Resc, $c[1], $utf8); $o0 = [System.IO.File]::ReadAllText($script:Resc)
     Clear-Sk; $l = [bool](Load-Config); $script:LastCfgSave = $null; $s = [bool](Save-Config)
-    if (-not $s -or $script:DriveCurves.Count -ne 4 -or $script:PatternTables.Count -ne 0 -or (Get-LogN 'Copie de secours des tables par motif illisible (*) : *') -ne 1 -or [System.IO.File]::ReadAllText($script:Resc) -cne $o0) { $e4 += "$($c[0]) : $(@($script:Log) -join ' | ')" }
+    if (-not $s -or $script:DriveCurves.Count -ne 4 -or $script:PatternTables.Count -ne 0 -or (Get-PatternStateText) -cne "aucune`nCopie de secours des tables illisible : voir le journal." -or (Get-LogN 'Copie de secours des tables par motif illisible (*) : *') -ne 1 -or [System.IO.File]::ReadAllText($script:Resc) -cne $o0) { $e4 += "$($c[0]) : $(@($script:Log) -join ' | ')" }
     Set-SkBoth; [void](Save-Config)
     if ([System.IO.File]::ReadAllText($script:Resc + '.illisible') -cne $o0 -or -not (Get-SkCopy 'A>0|std') -or (Get-LogN 'Copie de secours des tables par motif illisible gardée sous le nom GreaseweazleGUI.json.motifs.illisible ; une nouvelle la remplace.') -ne 1) { $e4 += "$($c[0]) : pas mise de cote" }
 }
@@ -301,6 +302,21 @@ Chk 'S10c' ($mg.Contains("Les tables par motif apprises pour un lecteur cible (2
 Reset-Sk 's11'; $a0 = Get-PatternTabAct 'A' '0'; $a1 = Get-PatternTabAct 'A' ''; Set-SkBoth; $a2 = Get-PatternTabAct 'A' '0'; $a3 = Get-PatternTabAct '0' 'A'
 $script:Go = $true; [void](Invoke-PatternForget 'A' '0'); $script:Lang = 'en'; $script:Log.Clear(); [void](Invoke-PatternResume 'A' '0'); $q = $script:Ask[-1]; $l = @($script:Log)[-1]; [void](Invoke-PatternForget 'A' '0'); $qf = $script:Ask[-1]; $script:Lang = 'fr'
 Chk 'S11' ($a0 -ceq '' -and $a1 -ceq '' -and $a2 -ceq 'forget' -and $a3 -ceq '' -and $q.StartsWith('Restore the pattern table A → 0? / Tables in the backup copy:') -and $q.Contains(': learned on 21/12/2026 18:00.') -and $q.EndsWith('With the setting ticked, careful writes of an IPF image for drive 0 will use it again. / Restore / ') -and $l.EndsWith(' restored from the backup copy (learned on 20/12/2026 18:00).') -and $qf.Contains('A backup copy is kept: "Restore…" brings it back.')) "sans table ni copie, sans cible, autre sens : aucun role ; anglais : « $($q.Replace("`n", ' ')) »"
+
+'--- S12 : configuration supprimee ou illisible, puis sa copie remise'
+$e12 = @(); $LS = "Les tables par motif restent dans « GreaseweazleGUI.json.motifs », mais ne servent qu'avec les lecteurs et les courbes de leur apprentissage. Pour les retrouver, fermez l'application et mettez une copie de la configuration (« GreaseweazleGUI.json.….bak », même dossier) à la place de « GreaseweazleGUI.json »."
+Reset-Sk 's12a'; [void](Load-Config); if ((Get-LogN '*par motif*') -ne 0) { $e12 += 'premier demarrage : ligne' }
+foreach ($c in 'supprimee', 'illisible') {
+    # Copie de la configuration faite avant l apprentissage : ses courbes, aucune table ; les tables viennent de la copie .motifs
+    Reset-Sk "s12$c"; [void](Edit-DriveData 'A' 'ALPHA'); [void](Edit-DriveData '0' 'BETA'); [void](Save-Config); $bak = $script:ConfigFile + '.lecteurs-20261222-090000.bak'; [System.IO.File]::Copy($script:ConfigFile, $bak)
+    foreach ($f in 'std', 'long') { $script:PatternTables["ALPHA>BETA|$f"] = New-SkTable $f '2026-12-20 18:00:00' }; [void](Save-Config); $st = Get-SkStore
+    if ($c -ceq 'supprimee') { [System.IO.File]::Delete($script:ConfigFile) } else { [System.IO.File]::WriteAllText($script:ConfigFile, '{ "write": { tronque', $utf8) }
+    Clear-Sk; $l = [bool](Load-Config); $n1 = Get-LogN $LS; $s1 = Get-SkStore; [void](Save-Config)
+    [System.IO.File]::Copy($bak, $script:ConfigFile, $true); Clear-Sk; [void](Load-Config); $n2 = Get-LogN $LS; $s2 = Get-SkStore
+    if ($l -or $n1 -ne 1 -or $s1 -cne '' -or $n2 -ne 0 -or -not $st -or $s2 -cne $st) { $e12 += "$c : charge $l, ligne $n1 puis $n2, « $s1 » puis « $s2 »" }
+}
+$script:Lang = 'en'; [System.IO.File]::Delete($script:ConfigFile); Clear-Sk; $script:Lang = 'en'; [void](Load-Config); $script:Lang = 'fr'; if ((Get-LogN 'The pattern tables remain in "GreaseweazleGUI.json.motifs", but only work with the drives*') -ne 1) { $e12 += "anglais : $(@($script:Log) -join ' | ')" }
+Chk 'S12' ($e12.Count -eq 0) "configuration supprimee ou illisible, tables dans leur copie de secours : dit au demarrage, avec ce qu il faut faire ; copie de la configuration remise a sa place : les deux tables reviennent ; premier demarrage : rien ; ecarts : $(if ($e12.Count) { $e12 -join ' // ' } else { 'aucun' })"
 
 "=== bilan logic-table-motif-secours : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$(if ($script:Fail) { " ; NON CONFORMES : $($script:FailIds -join ', ')" }) ; $([int]$sw.Elapsed.TotalSeconds) s"
 if ($script:Fail) { exit 1 }

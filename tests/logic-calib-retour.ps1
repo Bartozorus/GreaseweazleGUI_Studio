@@ -673,9 +673,11 @@ Reset-Rt 'a3'
 $i3 = Find-RtItem (Get-RtItems) 'Sony MPF920' '10/11/2026 10:00'
 $fa = Get-CalibBackInfo $i3
 $st3 = Get-RtStore
-Chk 'A3a' (-not $fa.Ok -and $fa.DriveText -ceq 'Sony MPF920 (lecteur supprimé depuis)' -and $fa.Text.Contains("Le lecteur « Sony MPF920 » de cette copie n'existe plus : cette calibration ne peut pas être rétablie.") -and -not $fa.Text.Contains('Les niveaux de la calibration rapide') -and -not (Restore-CalibBack $i3 -Confirmed) -and (Get-RtStore) -ceq $st3) 'lecteur supprime depuis : ligne listee, non retablissable (meme avec -Confirmed), rien modifie'
+Chk 'A3a' (-not $fa.Ok -and $fa.DriveText -ceq 'Sony MPF920 (lecteur supprimé depuis)' -and $fa.Text.Contains("Le lecteur « Sony MPF920 » de cette copie n'existe plus : cette calibration ne peut pas être rétablie.") -and -not $fa.Text.Contains('Un lecteur du même nom') -and -not $fa.Text.Contains('Les niveaux de la calibration rapide') -and -not (Restore-CalibBack $i3 -Confirmed) -and (Get-RtStore) -ceq $st3) 'lecteur supprime depuis : ligne listee, non retablissable (meme avec -Confirmed), rien modifie'
 Set-RtReg @(New-RtRec 'Sony MPF920' 'A' 'L20261115100000-01' '2026-11-15 10:00:00')
 $fa = Get-CalibBackInfo (Find-RtItem (Get-RtItems) 'Sony MPF920' '10/11/2026 10:00')
+$cf3 = [System.IO.Path]::GetFileName([string]$script:ConfigFile)
+Chk 'A3d' ($fa.Text.Contains("`nUn lecteur du même nom a été créé depuis : l'application ne le confond pas avec celui de la copie. Pour retrouver les calibrations de cette copie et les tables par motif apprises avec elles, fermez l'application, gardez « $cf3 » sous un autre nom, puis mettez à sa place une copie de « $cf3.ref-std-20261110-1000.bak » : réglages et lecteurs redeviendront ceux de cette copie.")) "recree sous le meme nom : la fenetre dit pourquoi et comment retrouver ses calibrations"
 Chk 'A3b' (-not $fa.Ok -and $fa.DriveText -ceq 'Sony MPF920 (lecteur supprimé depuis)') 'lecteur supprime puis recree sous le meme nom (fiche « L... » d un autre identifiant) : non retablissable avec la fiche de l epoque'
 $script:DlgPick = -1
 [void](Start-CalibBack)

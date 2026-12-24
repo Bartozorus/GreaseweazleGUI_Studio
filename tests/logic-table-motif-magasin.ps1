@@ -112,15 +112,17 @@ Chk 'V1' ($v1 -and (Test-PatternStale 'ALPHA' 'BETA' 'std') -ceq '' -and (Test-P
 $e = New-FkEntry; $e.D.Remove('0.1'); $e.D['0.3'] = (@(1..27 | ForEach-Object { 'x' }) -join ','); $script:PatternTables['ALPHA>BETA|std'] = $e
 $t0 = Get-PatternTable 'ALPHA' 'BETA' 'std' 0
 Chk 'V2' ((@($t0.Has) -join ',') -ceq 'True,False,True,False' -and [double]::IsNaN($t0.D[1][13]) -and $t0.D[1].Count -eq 27 -and [double]::IsNaN($t0.D[3][0])) "zone absente et zone dont aucune classe n est deplacee : non apprises, 27 classes non deplacees"
-$M6 = "la table ne vaut plus : courbe croisée ou calcul de calibration changé depuis l'apprentissage"
+$M6 = "la table ne vaut plus : courbe croisée ou calcul de calibration changé depuis l'apprentissage ; réapprenez-la avec le lecteur cible, ou rétablissez sa courbe (« Revenir à une calibration précédente »)"
+$M7 = "la table ne vaut plus : elle a été apprise avec un autre calcul que celui de cette version ; réapprenez-la avec le lecteur cible"   # courbe intacte : la retablir ne servirait a rien
 $vb = @()
 function Add-FkCommon([string]$date) { $script:DriveCurves['ALPHA>BETA|std'] = @{ Drive = 'ALPHA'; Target = 'BETA'; Head = $null; Date = $date; Spec = '0=61:40=45'; Family = 'Standard 2 us'; Calc = $script:CalibCalc } }
-foreach ($c in 'calc', 'regle', 'courbe1', 'sans-courbe1', 'date-vide1', 'sans-zone1', 'famille', 'absente', 'commune-puis-tetes', 'tetes-puis-commune', 'commune', 'commune-plus-ancienne') {
+foreach ($c in 'calc', 'regle', 'calc-et-courbe1', 'courbe1', 'sans-courbe1', 'date-vide1', 'sans-zone1', 'famille', 'absente', 'commune-puis-tetes', 'tetes-puis-commune', 'commune', 'commune-plus-ancienne') {
     Reset-Fk; $e = New-FkEntry; $fam = 'std'; $script:PatternTables['ALPHA>BETA|std'] = $e
     $want = @($false, $false, $M6, $M6, $M6)   # tete 0 valable, tete 1 valable, raison tete 0, raison tete 1, raison des deux
     switch ($c) {
-        'calc' { $e.Calc = '12.7' }
-        'regle' { $e.Rule = '1' }
+        'calc' { $e.Calc = '12.7'; $want = @($false, $false, $M7, $M7, $M7) }
+        'regle' { $e.Rule = '1'; $want = @($false, $false, $M7, $M7, $M7) }
+        'calc-et-courbe1' { $e.Calc = '12.7'; $script:DriveCurves['ALPHA>BETA|std_h1'].Date = '20/12/2026 09:00'; $want = @($false, $false, $M7, $M7, $M7) }
         'courbe1' { $script:DriveCurves['ALPHA>BETA|std_h1'].Date = '20/12/2026 09:00'; $want = @($true, $false, '', $M6, '') }
         'sans-courbe1' { $script:DriveCurves.Remove('ALPHA>BETA|std_h1') }   # une seule courbe par tete : aucune ecriture soignee ne l emploie (Get-DriveFamilyCurves)
         'date-vide1' { $e.XDate['1'] = ''; $script:DriveCurves['ALPHA>BETA|std_h1'].Date = ''; $want = @($true, $false, '', $M6, '') }
@@ -137,7 +139,7 @@ foreach ($c in 'calc', 'regle', 'courbe1', 'sans-courbe1', 'date-vide1', 'sans-z
     if (($got -join '|') -cne ($want -join '|')) { $vb += "$c : $($got -join '|')" }
 }
 Reset-Fk; $e = New-FkEntry; $e.Calc = '12.7'; $script:PatternTables['ALPHA>BETA|std'] = $e; $script:Lang = 'en'; $m6e = Test-PatternStale 'ALPHA' 'BETA' 'std'; $script:Lang = 'fr'
-Chk 'V3' ($vb.Count -eq 0 -and $m6e -ceq 'the table is no longer valid: cross curve or calibration calculation changed since it was learned') "calcul ou regle change : plus de table ; courbe croisee refaite : la tete concernee seulement ; courbe commune et courbes par tete au magasin : table valable seulement sur celle qu une ecriture emploie ; sans zone, autre famille, sans entree : rien a dire ; anglais : « $m6e » ; ecarts : $(if ($vb.Count) { $vb -join ' ; ' } else { 'aucun' })"
+Chk 'V3' ($vb.Count -eq 0 -and $m6e -ceq 'the table is no longer valid: it was learned with a different calculation from the one of this version; learn it again with the target drive') "calcul ou regle change : plus de table, et retablir la courbe n est pas propose ; courbe croisee refaite : la tete concernee seulement ; courbe commune et courbes par tete au magasin : table valable seulement sur celle qu une ecriture emploie ; sans zone, autre famille, sans entree : rien a dire ; anglais : « $m6e » ; ecarts : $(if ($vb.Count) { $vb -join ' ; ' } else { 'aucun' })"
 
 # =====================================================================================================================
 '--- 10 : magasin, configuration, renommage, oubli'

@@ -71,7 +71,7 @@ $gen = Join-Path $here 'gen-pp-fonctions.ps1'
 $genPage = Join-Path $here 'gen-pp-page.ps1'
 [System.IO.File]::WriteAllText($genPage, (($st540[$i0..$i1]) -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding($true)))
 
-function Get-DriveIds { return @('ALPHA', 'BETA', 'GAMMA') }
+function Get-DriveIds { return , @('ALPHA', 'BETA', 'GAMMA') }   # d un bloc, comme la vraie (140)
 # Bouchons et etat : theme, controles des onglets (valeurs de Set-Defaults posees plus bas), listes deja liees
 function T([string]$s) { return $s }
 $script:Lang = 'fr'

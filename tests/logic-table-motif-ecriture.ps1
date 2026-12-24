@@ -1390,7 +1390,7 @@ $tmPre = 'Table par motif'
 function Get-TmLog([string]$start) { return @($script:FkLog | Where-Object { ([string]$_).StartsWith($start) }) }
 
 # 6V : hors des conditions, table valable : texte fige du cas, et la raison ('' : aucune ligne)
-$vCases = [ordered]@{ P08 = 'option hswap'; P09 = 'case « Sans vérification » cochée'; P10 = 'contrôle après écriture et au moins 2 passes'; P12 = 'contrôle après écriture et au moins 2 passes'; P14 = 'aucune courbe propre'; P15 = ''; P16 = ''; P17 = ''; P18 = ''
+$vCases = [ordered]@{ P08 = 'option hswap'; P09 = 'case « Sans vérification » cochée'; P10 = 'contrôle après écriture et au moins 2 passes'; P12 = 'contrôle après écriture et au moins 2 passes'; P14 = 'aucune courbe propre'; P15 = ''; P16 = 'écriture rapide (choisissez « Soignée » pour l''employer)'; P17 = ''; P18 = ''
                       P19 = ''; P20 = ''; P21 = ''; P22 = ''; P23 = ''; P25 = 'case « Sans vérification » cochée' }
 foreach ($id in $vCases.Keys) {
     $sc = @($tmCases | Where-Object { $_.Id -ceq $id })[0]

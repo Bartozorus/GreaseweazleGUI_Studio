@@ -254,7 +254,6 @@ Chk 'F2' ($r -ceq 'refused' -and $script:PatternTables.Count -eq 0 -and $script:
 '--- R : refus'
 $pre = 'Table par motif ALPHA → BETA non apprise : '; $chg = "table ou courbe changée depuis l'écriture.$RxE"; $chE = "table or curve changed since the write.$RxEe"
 $cases = [ordered]@{
-    'autre disquette' = @({ $script:FkDisk = 'other' }, "ce n'est pas la disquette d'une écriture gardée en mémoire pour ce lecteur (4 au plus par couple de lecteurs ; une écriture interrompue retire les précédentes).", 'this is not the disk of a write kept in memory for this drive (at most 4 per pair of drives; an interrupted write removes the earlier ones).')
     'sans empreinte' = @({ $m.Fp = [string[]]@() }, "disquette non reconnue : la dernière écriture pour ce lecteur, du *, n'a pas laissé de quoi reconnaître la sienne (contrôle après écriture absent ou insuffisant). Réécrivez l'image en « Soignée », « Contrôler toutes les pistes » coché, disquette mesurée avant l'écriture, puis mesurez-la avec le lecteur BETA.", 'disk not recognised: the last write for this drive, of *, left nothing to recognise its disk by (post-write check missing or insufficient). Rewrite the image with "Careful", "Check all tracks" ticked, *')
     'empreinte illisible' = @({ $script:FkDisk = '' }, "la piste 20.0, qui permet de reconnaître la disquette de l'écriture du *, n'a pas pu être lue. Si c'est cette disquette, mesurez-la de nouveau avec le lecteur BETA ; si cette piste reste illisible, réécrivez l'image en « Soignée » sur une autre disquette, mesurée avant l'écriture.", 'track 20.0, by which the disk of the write of * is recognised, could not be read. If it is that disk, *')
     'ancienne regle' = @({ $m.OldRule = $true }, $chg, $chE)
@@ -273,6 +272,15 @@ foreach ($cn in @($cases.Keys)) {
     if ($r -cne 'refused' -or $l -cnotlike ($pre + $cases[$cn][1]) -or $en -cnotlike ('Pattern table ALPHA → BETA not learned: ' + $cases[$cn][2]) -or $en -cmatch 'relecture|écriture|cellule' -or $script:PatternTables.Count -or $script:Saves) { $br += "$cn : $r « $l » « $en »" }
 }
 Chk 'R1' ($br.Count -eq 0) "$($cases.Count) refus, une ligne chacun, rien d enregistre (dont mesure faite avant l ecriture et famille lue differente de la famille ecrite) ; ecarts : $(if ($br.Count) { $br -join ' ; ' } else { 'aucun' })"
+# Autre disquette : l ecriture attend sa mesure (la disquette attendue et le remede), ou sa table est complete (la raison seule)
+$bo = @()
+foreach ($c in @(@('attend', "Table par motif non apprise : le contenu de la disquette mesurée n'est celui d'aucune des écritures qui attendent leur mesure par le lecteur BETA :`n- *« essai.ipf », écrite par le lecteur ALPHA`nInsérez une de ces disquettes *", 'Pattern table not learned: the content of the measured disk matches none of the writes waiting for their measurement by drive BETA:*'),
+                 @('table complete', "$($pre)ce n'est pas la disquette d'une écriture gardée en mémoire pour ce lecteur (4 au plus par couple de lecteurs ; une écriture interrompue retire les précédentes).", 'Pattern table ALPHA → BETA not learned: this is not the disk of a write kept in memory for this drive (at most 4 per pair of drives; an interrupted write removes the earlier ones).'))) {
+    Reset-Fk; $m = Set-FkWrite (New-FkWf); if ($c[0] -cne 'attend') { $script:PatternTables[$TK] = $eA }; $script:FkDisk = 'other'; $n0 = $script:PatternTables.Count
+    $r = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1; $l = Get-FkLog; $script:Log.Clear(); $script:Lang = 'en'; [void](Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1); $en = Get-FkLog; $script:Lang = 'fr'
+    if ($r -cne 'refused' -or $l -cnotlike $c[1] -or $en -cnotlike $c[2] -or $en -cmatch 'écriture|disquette' -or $script:PatternTables.Count -ne $n0 -or $script:Saves) { $bo += "$($c[0]) : $r « $l » « $en »" }
+}
+Chk 'R1b' ($bo.Count -eq 0) "autre disquette : celles qui attendent et le remede, ou la raison seule quand la table est complete, francais et anglais, rien d enregistre ; ecarts : $(if ($bo.Count) { $bo -join ' ; ' } else { 'aucun' })"
 Reset-Fk; $m = Set-FkWrite (New-FkWf 'mesure' 'tete'); $script:DriveCurves['ALPHA>BETA|std_h1'].Date = '20/12/2026 09:00'; $r = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1
 Chk 'R2' ($r -ceq 'stored' -and $script:PatternTables[$TK].D.Count -eq 4) "courbe refaite pour une tete qui n apprendrait pas : l autre tete est apprise"
 $bad = Join-Path $here 'mesure-abimee.scp'; [System.IO.File]::WriteAllBytes($bad, [System.Text.Encoding]::ASCII.GetBytes('XYZ' + ('0' * 900)))
@@ -347,9 +355,9 @@ $cz = @()
 foreach ($lg in 'fr', 'en') {
     Reset-Fk; $script:Lang = $lg; $script:FkGo = $false
     $m = Set-FkWrite (New-FkWf); $r = Invoke-PatternLearn (New-FkRes) (New-FkAmk) $P1; $q = @($script:FkAsk)[0]
-    $wl = 'Table par motif ALPHA → BETA non apprise : non confirmé.'; $wh = 'Apprendre la table par motif ?'; $wg = 'Apprendre'; $wa = 'Ne pas apprendre'
+    $wl = "Table par motif ALPHA → BETA non apprise : non confirmé. Pour l'apprendre, mesurez de nouveau cette disquette avec le lecteur BETA, puis cliquez sur « Apprendre »."; $wh = 'Apprendre la table par motif ?'; $wg = 'Apprendre'; $wa = 'Ne pas apprendre'
     $wt = "Confirmez seulement si la disquette mesurée est bien celle de cette écriture et n'a pas été réécrite depuis : une autre disquette du même contenu, ou une réécriture, donnerait une table fausse."
-    if ($lg -ceq 'en') { $wl = 'Pattern table ALPHA → BETA not learned: not confirmed.'; $wh = 'Learn the pattern table?'; $wg = 'Learn'; $wa = 'Do not learn'; $wt = [string]$script:I18n[$wt] }
+    if ($lg -ceq 'en') { $wl = 'Pattern table ALPHA → BETA not learned: not confirmed. To learn it, measure this disk again with drive BETA, then click "Learn".'; $wh = 'Learn the pattern table?'; $wg = 'Learn'; $wa = 'Do not learn'; $wt = [string]$script:I18n[$wt] }
     if ($r -cne 'refused' -or (Get-FkLog) -cne $wl -or $script:PatternTables.Count -ne 0 -or $script:Saves -ne 0 -or @($script:FkAsk).Count -ne 1) { $cz += "$lg refus : $r, « $(Get-FkLog) », $($script:PatternTables.Count) table(s), $(@($script:FkAsk).Count) question(s)" }
     if ($q.Heading -cne $wh -or $q.Go -cne $wg -or $q.Alt -cne $wa -or -not $wt -or -not $q.Text.EndsWith($wt) -or -not $q.Text.Contains('ALPHA → BETA') -or -not $q.Text.Contains('essai.ipf') -or -not $q.Text.Contains([string]$m.Date)) { $cz += "$lg texte : $($q.Heading) / $($q.Text) / $($q.Go) / $($q.Alt)" }
 }

@@ -262,7 +262,11 @@ function Get-WritePlan([switch]$NoPattern) {
         [void]$sg.Add(@{ T = ($x.Substring(0, 1).ToLower() + $x.Substring(1)); Crit = $true; S = ((T 'lecteur cible {0} sans effet') -f "$($tw.Tgt)"); K = 'target' })
     }
     # 12.15 rc3 : table par motif, apres la precompensation ; sans nombre de pistes (la conversion de l image n est pas faite)
-    if ($pat) { [void]$sg.Add(@{ T = ((T 'table par motif pour le lecteur {0}') -f "$($tw.Tgt)"); Crit = $true; S = (T 'table par motif'); K = 'pattern' }) }
+    # Etape 12i : table partielle : tetes ou cylindres sans table nommes (Get-PatternGapText, 143)
+    if ($pat) {
+        $pgt = [string](Get-PatternGapText ([string]$tw.Src) ([string]$tw.Tgt) ([string]$tw.Fam) $wh.Heads)
+        [void]$sg.Add(@{ T = (((T 'table par motif pour le lecteur {0}') -f "$($tw.Tgt)") + $pgt); Crit = $true; S = $(if ($pgt) { (T 'table par motif incomplète') } else { (T 'table par motif') }); K = 'pattern' })
+    }
     elseif ($ptl.Why) { [void]$sg.Add(@{ T = ((T 'table par motif non employée : {0}') -f "$($ptl.Why)"); Crit = $true; S = (T 'table par motif non employée'); K = 'patternoff' }) }
     # 12.11 rc7 (R16) : correction par zones au controle (Get-WriteZonePlan, 140, sur le meme controle $cp : celle de
     # Start-ImageWrite), apres le lecteur cible ; descriptif (retire par la coupe avant les segments critiques)

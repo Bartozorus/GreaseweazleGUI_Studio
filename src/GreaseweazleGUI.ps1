@@ -2957,7 +2957,7 @@ $script:I18n["Restauration : {0} piste(s) avec un raccord d'écriture près de l
 $script:I18n["Restauration : {0} piste(s) recopiée(s) telles quelles : plusieurs intervalles y tombent entre deux longueurs, et leur donner une longueur exacte pourrait changer une protection ({1})."] = 'Restore: {0} track(s) copied as is: several of their intervals fall between two lengths, and giving them an exact length could change a protection ({1}).'
 $script:I18n["Restauration : sur {0} piste(s) ({1}), la recherche de zones de vitesse décalée n'a pas pu être faite : si l'original en a, elles ne seront pas comparées à celles de la copie. Le flux de ces pistes n'est jamais régularisé."] = 'Restore: on {0} track(s) ({1}), the search for shifted-speed zones could not be done: if the original has any, they will not be compared with those of the copy. The flux of these tracks is never regularised.'
 # 12.15 rc3 : table par motif (143 : validite ; 172 : memoire et fin d une ecriture ; 120 : configuration ; 240 : effacement)
-$script:I18n["la table ne vaut plus : courbe croisée ou calcul de calibration changé depuis l'apprentissage"] = 'the table is no longer valid: cross curve or calibration calculation changed since it was learned'
+$script:I18n["la table ne vaut plus : courbe croisée ou calcul de calibration changé depuis l'apprentissage ; réapprenez-la avec le lecteur cible, ou rétablissez sa courbe (« Revenir à une calibration précédente »)"] = 'the table is no longer valid: cross curve or calibration calculation changed since it was learned; learn it again with the target drive, or restore its curve ("Return to a previous calibration")'
 $script:I18n['tête {0} : écriture faite avec la table par motif, son asymétrie ne dit rien de la courbe croisée'] = 'head {0}: written with the pattern table, its asymmetry says nothing about the cross curve'
 $script:I18n["Écriture pour le lecteur cible {0} faite avec la table par motif et gardée en mémoire ({1}, {2} piste(s)) : la table sert déjà, sans autre mesure. Facultatif : une mesure de cette disquette par le lecteur {0} dans l'onglet « Qualité & alignement » mettra la table à jour, pas la courbe croisée {3} → {0}."] = 'Write for target drive {0} made with the pattern table and kept in memory ({1}, {2} track(s)): the table is already in use, no further measurement is needed. Optional: measuring this disk with drive {0} in the "Quality & alignment" tab will update the table, not the cross curve {3} → {0}.'
 $script:I18n["Écriture pour le lecteur cible {0} faite avec la table par motif et gardée en mémoire ({1}, {2} piste(s)) : une mesure de cette disquette par le lecteur {0} ne mettra à jour ni la table, ni la courbe croisée {3} → {0}."] = 'Write for target drive {0} made with the pattern table and kept in memory ({1}, {2} track(s)): measuring this disk with drive {0} will update neither the table nor the cross curve {3} → {0}.'
@@ -3033,7 +3033,7 @@ $script:I18n['Oublier…'] = 'Forget…'
 $script:I18n['Oublier'] = 'Forget'
 $script:I18n['{0} → {1} : {2}, {3} zone(s), apprise le {4}'] = '{0} → {1}: {2}, {3} zone(s), learned on {4}'
 $script:I18n['{0} → {1} : {2}, {3}'] = '{0} → {1}: {2}, {3}'
-$script:I18n['ne vaut plus'] = 'no longer valid'
+$script:I18n['ne vaut plus, à réapprendre'] = 'no longer valid, to be learned again'
 $script:I18n['Oublier la table par motif {0} → {1} ?'] = 'Forget the pattern table {0} → {1}?'
 $script:I18n["Les écritures suivantes pour le lecteur {1} se feront sans table, jusqu'à ce qu'une autre soit apprise."] = 'The next writes for drive {1} will be made without a table, until another one is learned.'
 $script:I18n['Table par motif {0} → {1} oubliée ({2} famille(s)).'] = 'Pattern table {0} → {1} forgotten ({2} family(ies)).'
@@ -3160,6 +3160,19 @@ $script:I18n['comparaison du contenu en défaut sur cette image pendant cette s�
 $script:I18n['aucune table apprise pour la tête {0}, {1} → {2} ({3})'] = 'no table learned for head {0}, {1} → {2} ({3})'
 $script:I18n["Écriture pour le lecteur cible {0} faite avec la table par motif et gardée en mémoire ({1}, {2} piste(s)) : la table sert déjà, mais il lui manque : {4}. Une mesure de cette disquette par le lecteur {0} dans l'onglet « Qualité & alignement » la complétera, sans changer la courbe croisée {3} → {0} ; faites-la tant que ce lecteur est branché à ce PC."] = 'Write for target drive {0} made with the pattern table and kept in memory ({1}, {2} track(s)): the table is already in use, but it lacks: {4}. Measuring this disk with drive {0} in the "Quality & alignment" tab will complete it, without changing the cross curve {3} → {0}; do it while that drive is connected to this PC.'
 $script:I18n["Les tables par motif apprises pour un lecteur cible ({0}) sont effacées aussi, et leur copie de secours n'a pas pu être écrite (voir le journal) : répondez Non pour les garder. Une fois effacées, seules des mesures par le lecteur cible en feront apprendre d'autres."] = 'The pattern tables learned for a target drive ({0}) are erased too, and their backup copy could not be written (see the log): answer No to keep them. Once erased, only measurements by the target drive will teach others.'
+$script:I18n['(sans table : {0})'] = '(without a table: {0})'
+$script:I18n['table par motif incomplète'] = 'incomplete pattern table'
+$script:I18n['{0} → {1} : {2}, {3} zone(s) sur 8, apprise le {4}'] = '{0} → {1}: {2}, {3} zone(s) out of 8, learned on {4}'
+$script:I18n['Copie de secours des tables illisible : voir le journal.'] = 'Backup copy of the tables unreadable: see the log.'
+$script:I18n["écriture rapide (choisissez « Soignée » pour l'employer)"] = 'fast write (choose "Careful" to use it)'
+$script:I18n["Avant de rendre le lecteur {0}, mesurez cette disquette avec lui dans « Qualité & alignement » (« Complet (0-79) », têtes 0+1) : elle peut faire apprendre la table par motif, qu'emploieront les écritures « Soignée » suivantes pour ce lecteur."] = 'Before returning drive {0}, measure this disk with it in "Quality & alignment" ("Full (0-79)", heads 0+1): it can teach the pattern table, which the next "Careful" writes for this drive will use.'
+$script:I18n["Avant de rendre le lecteur {0}, mesurez cette disquette avec lui dans « Qualité & alignement » (« Complet (0-79) », têtes 0+1) : elle peut compléter la table par motif, à laquelle il manque : {1}."] = 'Before returning drive {0}, measure this disk with it in "Quality & alignment" ("Full (0-79)", heads 0+1): it can complete the pattern table, which lacks: {1}.'
+$script:I18n["Table par motif non apprise : le contenu de la disquette mesurée n'est celui d'aucune des écritures qui attendent leur mesure par le lecteur {0} :"] = 'Pattern table not learned: the content of the measured disk matches none of the writes waiting for their measurement by drive {0}:'
+$script:I18n["Insérez une de ces disquettes et mesurez-la de nouveau. Si vous n'en avez plus aucune, réécrivez l'image en « Soignée », disquette mesurée avant l'écriture, puis mesurez-la avec le lecteur {0}."] = 'Insert one of these disks and measure again. If you no longer have any of them, rewrite the image with "Careful", disk measured before writing, then measure it with drive {0}.'
+$script:I18n["Pour l'apprendre, mesurez de nouveau cette disquette avec le lecteur {0}, puis cliquez sur « Apprendre »."] = 'To learn it, measure this disk again with drive {0}, then click "Learn".'
+$script:I18n["Un lecteur du même nom a été créé depuis : l'application ne le confond pas avec celui de la copie. Pour retrouver les calibrations de cette copie et les tables par motif apprises avec elles, fermez l'application, gardez « {1} » sous un autre nom, puis mettez à sa place une copie de « {0} » : réglages et lecteurs redeviendront ceux de cette copie."] = 'A drive with the same name has been created since: the application does not mistake it for the one in the copy. To get back the calibrations of this copy and the pattern tables learned with them, close the application, keep "{1}" under another name, then put a copy of "{0}" in its place: settings and drives will return to those of this copy.'
+$script:I18n["Les tables par motif restent dans « {0} », mais ne servent qu'avec les lecteurs et les courbes de leur apprentissage. Pour les retrouver, fermez l'application et mettez une copie de la configuration (« {1}.….bak », même dossier) à la place de « {1} »."] = 'The pattern tables remain in "{0}", but only work with the drives and curves they were learned with. To get them back, close the application and put a copy of the configuration ("{1}.….bak", same folder) in place of "{1}".'
+$script:I18n["la table ne vaut plus : elle a été apprise avec un autre calcul que celui de cette version ; réapprenez-la avec le lecteur cible"] = 'the table is no longer valid: it was learned with a different calculation from the one of this version; learn it again with the target drive'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -12081,11 +12094,12 @@ function Set-Combo($ctrl, $value) {
 
 function Load-Config {
     $script:LastCfgSave = $null    # 12.15 rc2 (D8-g) : le prochain Save-Config ecrit
-    if (-not (Test-Path -LiteralPath $script:ConfigFile)) { return $false }
+    if (-not (Test-Path -LiteralPath $script:ConfigFile)) { $h = [string](Get-PatternAloneLine); if ($h) { Append-Log $h }; return $false }
     try {
         $cfg = Get-Content -LiteralPath $script:ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
     } catch {
         Append-Log ((T "Configuration illisible, valeurs par défaut conservées : {0}") -f "$($_.Exception.Message)")
+        $h = [string](Get-PatternAloneLine); if ($h) { Append-Log $h }
         return $false
     }
 
@@ -19121,7 +19135,27 @@ function Test-PatternStale([string]$src, [string]$tgt, [string]$fam, [int]$h = -
         $n++
     }
     if ($n -eq 0) { return '' }
-    return (T "la table ne vaut plus : courbe croisée ou calcul de calibration changé depuis l'apprentissage")
+    # Calcul ou regle d une autre version : retablir la courbe ne suffirait pas (Test-PatternValid)
+    if ([string]$e.Calc -cne [string]$script:CalibCalc -or [string]$e.Rule -cne [string]$script:TargetRule) { return (T "la table ne vaut plus : elle a été apprise avec un autre calcul que celui de cette version ; réapprenez-la avec le lecteur cible") }
+    return (T "la table ne vaut plus : courbe croisée ou calcul de calibration changé depuis l'apprentissage ; réapprenez-la avec le lecteur cible, ou rétablissez sa courbe (« Revenir à une calibration précédente »)")
+}
+
+function Get-PatternGaps([string]$src, [string]$tgt, [string]$fam, $heads = @(0, 1)) {
+    # Etape 12i : parties sans table valable d une ecriture des tetes $heads, dites une a une comme Get-PatternMissing : « tete 1 »,
+    # « tete 0, cylindres 65-79 »
+    foreach ($h in @($heads)) {
+        $t = Get-PatternTable $src $tgt $fam ([int]$h)
+        if (-not $t) { (T 'tête {0}') -f "$h"; continue }
+        $c = @(foreach ($z in 0..3) { if (-not $t.Has[$z]) { "$([int]$script:PatternZones[$z][0])-$([int]$script:PatternZones[$z][1])" } })
+        if ($c.Count -gt 0) { (T 'tête {0}, cylindres {1}') -f "$h", ($c -join ', ') }
+    }
+}
+
+function Get-PatternGapText([string]$src, [string]$tgt, [string]$fam, $heads = @(0, 1)) {
+    # Suite de « table par motif ... » quand la table est partielle, avec son espace : « (sans table : tete 1) » ; '' si complete
+    $g = @(Get-PatternGaps $src $tgt $fam $heads)
+    if ($g.Count -eq 0) { return '' }
+    return (' ' + ((T '(sans table : {0})') -f ($g -join (T ' ; '))))
 }
 
 function Remove-PatternTable([string]$src, [string]$tgt) {
@@ -19158,7 +19192,7 @@ function Get-PatternTabPair([string]$drv) {
     # secours : admis si ses deux lecteurs existent encore (la copie garde les tables d un lecteur supprime), et apres ceux du
     # magasin
     if (-not $drv) { return $null }
-    $ids = @(Get-DriveIds | ForEach-Object { [string]$_ })
+    $ids = @((Get-DriveIds) | ForEach-Object { [string]$_ })   # parentheses : Get-DriveIds rend son tableau d un bloc
     $all = @(foreach ($x in @(Get-PatternPairs -Rescue)) {
             $sto = [bool](Test-PatternStored $x.Src $x.Tgt)
             if (-not $sto -and ($ids -notcontains [string]$x.Src -or $ids -notcontains [string]$x.Tgt)) { continue }
@@ -19176,8 +19210,8 @@ function Get-PatternTabPair([string]$drv) {
 
 function Get-PatternStateText {
     # Etat des tables du magasin, quel que soit le lecteur choisi : deux lignes par couple, une par famille (zones des tetes qui
-    # valent encore, date de l apprentissage ; « ne vaut plus » ; « aucune » pour la famille sans table) ; « aucune » sans
-    # aucune table
+    # valent encore, « sur 8 » quand il en manque, date de l apprentissage ; « ne vaut plus » ; « aucune » pour la famille sans
+    # table) ; « aucune » sans aucune table ; derniere ligne : copie de secours illisible
     $l = @()
     foreach ($pr in @(Get-PatternPairs)) {
         $src = [string]$pr.Src; $tgt = [string]$pr.Tgt
@@ -19186,12 +19220,14 @@ function Get-PatternStateText {
             if (-not $e) { $l += ((T '{0} → {1} : {2}, {3}') -f $src, $tgt, (Get-CalibFamilyName $f), (T 'aucune')); continue }
             $n = 0
             foreach ($h in 0, 1) { $t = Get-PatternTable $src $tgt $f $h; if ($t) { $n += @($t.Has | Where-Object { $_ }).Count } }
-            if ($n -eq 0) { $l += ((T '{0} → {1} : {2}, {3}') -f $src, $tgt, (Get-CalibFamilyName $f), (T 'ne vaut plus')); continue }
+            if ($n -eq 0) { $l += ((T '{0} → {1} : {2}, {3}') -f $src, $tgt, (Get-CalibFamilyName $f), (T 'ne vaut plus, à réapprendre')); continue }
             $d = [string]$e.At; if ($d -match '^(\d{4})-(\d\d)-(\d\d)') { $d = "$($Matches[3])/$($Matches[2])/$($Matches[1])" }
-            $l += ((T '{0} → {1} : {2}, {3} zone(s), apprise le {4}') -f $src, $tgt, (Get-CalibFamilyName $f), "$n", $d)
+            $m = $(if ($n -lt 8) { (T '{0} → {1} : {2}, {3} zone(s) sur 8, apprise le {4}') } else { (T '{0} → {1} : {2}, {3} zone(s), apprise le {4}') })
+            $l += ($m -f $src, $tgt, (Get-CalibFamilyName $f), "$n", $d)
         }
     }
-    if ($l.Count -eq 0) { return (T 'aucune') }
+    if ($l.Count -eq 0) { $l += (T 'aucune') }
+    if ($script:PatternRescue -and [string]$script:PatternRescue.Why -and [string]$script:PatternRescue.Path -ceq [string](Get-PatternRescuePath)) { $l += (T 'Copie de secours des tables illisible : voir le journal.') }
     return ($l -join "`n")
 }
 
@@ -19345,6 +19381,15 @@ function Get-PatternRescuePath {
     $c = [string]$script:ConfigFile
     if (-not $c) { return '' }
     return ($c + '.motifs')
+}
+
+function Get-PatternAloneLine {
+    # Configuration absente ou illisible au demarrage (Load-Config, 120) alors que la copie de secours des tables est la : une ligne,
+    # ce qu elle attend pour resservir (la courbe croisee de l apprentissage, donc une copie de la configuration) ; '' sans elle
+    $p = [string](Get-PatternRescuePath)
+    if (-not $p -or -not (Test-Path -LiteralPath $p)) { return '' }
+    $c = [System.IO.Path]::GetFileName([string]$script:ConfigFile)
+    return ((T "Les tables par motif restent dans « {0} », mais ne servent qu'avec les lecteurs et les courbes de leur apprentissage. Pour les retrouver, fermez l'application et mettez une copie de la configuration (« {1}.….bak », même dossier) à la place de « {1} ».") -f [System.IO.Path]::GetFileName($p), $c)
 }
 
 function Test-PatternUsable($e, [string]$src, [string]$tgt, [string]$fam) {
@@ -19804,25 +19849,34 @@ function Test-PatternCover($mem, $has) {
     return $true
 }
 
+function Get-PatternWaitText($w) {
+    # Liste des ecritures en attente de mesure ($w : Get-PatternWaiting), une par ligne
+    return (@($w | ForEach-Object { (T '- {0} : « {1} », écrite par le lecteur {2}') -f "$($_.Mem.Date)", "$($_.Mem.Image)", $_.Src }) -join "`n")
+}
+
 function Confirm-PatternMeasure {
     # « MESURER LA DISQUETTE » (530), mesure simple : des ecritures gardees pour ce lecteur attendent-elles une mesure que la
     # selection ne permettrait pas d apprendre ? Elles sont alors toutes listees, car la disquette inseree peut etre n importe
     # laquelle, ou une autre. « Mesurer les 80 cylindres » : « Complet (0-79) » et les deux tetes choisis dans l onglet ;
     # « Garder ma selection » : rien ne change. Rend faux si la fenetre est fermee : aucune mesure. Aucune question sans ecriture
-    # en attente, avec une selection suffisante, reglage decoche, en mesure continue, ou quand la mesure ne partirait pas
+    # en attente, avec une selection suffisante, reglage decoche, en mesure continue, ou quand la mesure ne partirait pas.
+    # $script:PatternAsk (560) : mesure faite pour apprendre, dont Invoke-PatternLearn montre le resultat meme sans rien
+    # reconnaitre
+    $script:PatternAsk = $false
     try {
         if (-not (Test-PatternOn) -or $script:AlignLoop -or ($script:GwProc -and -not $script:GwProc.HasExited)) { return $true }
         $cy = @(Get-AlignCyls); if ($cy.Count -eq 0) { return $true }
         $tgt = [string]$cmbDrive.Text; $w = @(Get-PatternWaiting $tgt)
         $has = @{}; foreach ($c in $cy) { foreach ($h in @([string]$cmbAlHead.Text -split '\+')) { $has["$c.$h"] = $true } }
         if (@($w | Where-Object { -not (Test-PatternCover $_.Mem $has) }).Count -eq 0) { return $true }
-        $l = @($w | ForEach-Object { (T '- {0} : « {1} », écrite par le lecteur {2}') -f "$($_.Mem.Date)", "$($_.Mem.Image)", $_.Src }) -join "`n"
+        $l = Get-PatternWaitText $w
         $t = ((T "Disquettes écrites pour le lecteur {0}, dont la mesure peut lui apprendre la table par motif :") -f $tgt) + "`n" + $l + "`n`n" +
              (T "Votre sélection n'y suffit pas. Si la disquette insérée est l'une d'elles, mesurez les 80 cylindres des deux têtes : comptez environ 3 minutes. Sinon, gardez votre sélection.")
     } catch { Append-Log ((T 'Table par motif : écritures en attente non examinées ({0}).') -f ([string]$_.Exception.Message).TrimEnd('.', ' ')); return $true }
     $script:ConfirmChoice = ''
     if (Show-AppConfirm -Title (T 'Table par motif') -Heading (T 'Mesurer les 80 cylindres pour apprendre la table ?') -Text $t -GoText (T 'Mesurer les 80 cylindres') -Level 'info' -Picto 'data' -AltText (T 'Garder ma sélection')) {
         $cmbAlPreset.SelectedIndex = 2; $txtAlCyls.Text = (0..79) -join ','; $cmbAlHead.SelectedIndex = 2
+        $script:PatternAsk = $true
         return $true
     }
     return ([string]$script:ConfirmChoice -ceq 'alt')
@@ -19849,6 +19903,32 @@ function Get-PatternDropLines($p, $prev, [string]$src, [string]$tgt) {
         $l = (T "Table par motif {0} → {1} ({2}) : l'écriture du {3} (« {4} ») n'est plus gardée en mémoire ({5} au plus par couple de lecteurs), sa disquette ne peut plus la faire apprendre.") -f $src, $tgt, (Get-CalibFamilyName ([string]$m.Fam)), "$($m.Date)", "$($m.Image)", "$([int]$script:TargetWriteMemMax)"
         if ($w) { $l + ' ' + ((T "Mesurez plutôt celle du {0} (« {1} ») avec le lecteur {2}.") -f "$($w.Date)", "$($w.Image)", $tgt) } else { $l + ' ' + (Get-PatternCure 'rewrite' $tgt) }
     }
+}
+
+function Add-PatternRunNote([string]$text) {
+    # Ligne de fin d ecriture (Complete-TargetWriteMemory, 172) a montrer aussi a l ecran de fin (Get-PatternRunAdvice) quand
+    # l ecriture vient de la page « Ecrire » ; lancee de l onglet « Ecriture » : journal seul
+    if (-not $text -or -not $script:WrRun -or $script:WrRun.Done) { return }
+    $script:WrRun.PatNote = @(@($script:WrRun.PatNote) + @($text) | Where-Object { $_ })
+}
+
+function Get-PatternRunAdvice($run, [string]$kind) {
+    # Conseil de l ecran de fin (Update-WrRun, 147) : disquettes qui ne peuvent plus faire apprendre la table (PatNote) ; ecriture
+    # reussie ('ok') ou a verifier ('watch' : quelques pistes en cause n empechent pas d apprendre, PatternMaxBad) pour un lecteur
+    # cible, gardee en memoire et dont la mesure apprendrait la table ou la completerait
+    # (Test-PatternWaits) : la mesure a faire tant que ce lecteur est la. '' sans rien a dire. Memoire d avant cette ecriture
+    # (aucune posee par elle) : rien
+    $l = @(@($run.PatNote) | Where-Object { $_ })
+    $src = [string]$run.Drive; $tgt = [string]$run.Target
+    if (@('ok', 'watch') -ccontains $kind -and $src -and $tgt -and (Test-PatternOn) -and $null -ne $script:LastTargetWrites) {
+        $m = $script:LastTargetWrites["$src>$tgt"]
+        if ($m -and (ConvertTo-RecalDate ([string]$m.At)) -ge ([datetime]$run.Start).AddSeconds(-1) -and (Test-PatternWaits $m $src $tgt)) {
+            $x = $(if (Test-PatternUsable (Get-PatternEntry $src $tgt ([string]$m.Fam)) $src $tgt ([string]$m.Fam)) { (T "Avant de rendre le lecteur {0}, mesurez cette disquette avec lui dans « Qualité & alignement » (« Complet (0-79) », têtes 0+1) : elle peut compléter la table par motif, à laquelle il manque : {1}.") }
+                   else { (T "Avant de rendre le lecteur {0}, mesurez cette disquette avec lui dans « Qualité & alignement » (« Complet (0-79) », têtes 0+1) : elle peut faire apprendre la table par motif, qu'emploieront les écritures « Soignée » suivantes pour ce lecteur.") })
+            $l = @($x -f $tgt, (@(Get-PatternLacks $m $src $tgt) -join (T ' ; '))) + $l
+        }
+    }
+    return ($l -join "`n")
 }
 
 function Get-PatternNoFpLine($mem, $st, [string]$src, [string]$tgt) {
@@ -20130,7 +20210,11 @@ function Invoke-PatternLearn($res, $amk, [string]$path = '') {
     # journal, rien de calcule pour une autre image ou pendant une mesure continue ; sans ecriture en memoire :
     # Get-PatternNoMemLine ; reglage decoche : Write-PatternOff. Une erreur est dite de meme et laisse la suite de la mesure se faire. $amk : cle 'c.h' -> metriques ;
     # $path : SCP de la mesure. Rend 'off', 'none', 'refused' ou 'stored'. Table prete : confirmation (Confirm-PatternLearn)
-    # avant de l enregistrer ; refus : rien d enregistre
+    # avant de l enregistrer ; refus : rien d enregistre. Disquette qui n est aucune de celles qui attendent : les disquettes
+    # attendues et le remede, au journal ; dans une fenetre aussi quand la mesure suffisait a l une d elles (« Complet » choisi a
+    # la main, par exemple : Test-PatternCover), une fois par ecriture et par seance, et a chaque mesure lancee par « Mesurer les
+    # 80 cylindres » (PatternAsk, Confirm-PatternMeasure)
+    $ask = [bool]$script:PatternAsk; $script:PatternAsk = $false
     if (-not (Test-PatternOn)) { Write-PatternOff $res $amk $path; return 'off' }
     if (-not $res -or [string]$res.Kind -cne 'measure' -or $script:AlignLoop) { return 'none' }
     $drv = if ($res.Ctx -and $res.Ctx.Drive) { [string]$res.Ctx.Drive } else { [string]$cmbDrive.Text }
@@ -20144,10 +20228,17 @@ function Invoke-PatternLearn($res, $amk, [string]$path = '') {
                 $fk = Get-PatternFpKey $x.Mem
                 if ($amk.ContainsKey($fk)) {
                     if ([string](Test-TargetWriteSameDisk $x.Mem (Get-TargetWriteScpBytes $path) $amk)) { continue }
-                    Write-PatternRefusal (($no -f $x.Src, $tgt, ((T "la piste {0}, qui permet de reconnaître la disquette de l'écriture du {1}, n'a pas pu être lue") -f $fk, "$($x.Mem.Date)")) + ' ' + ((T "Si c'est cette disquette, mesurez-la de nouveau avec le lecteur {0} ; si cette piste reste illisible, réécrivez l'image en « Soignée » sur une autre disquette, mesurée avant l'écriture.") -f $tgt)) (Test-PatternFirst "lue|$($x.Src)>$tgt|$($x.Mem.At)")
+                    Write-PatternRefusal (($no -f $x.Src, $tgt, ((T "la piste {0}, qui permet de reconnaître la disquette de l'écriture du {1}, n'a pas pu être lue") -f $fk, "$($x.Mem.Date)")) + ' ' + ((T "Si c'est cette disquette, mesurez-la de nouveau avec le lecteur {0} ; si cette piste reste illisible, réécrivez l'image en « Soignée » sur une autre disquette, mesurée avant l'écriture.") -f $tgt)) ([bool]((Test-PatternFirst "lue|$($x.Src)>$tgt|$($x.Mem.At)") -or $ask))
                     return 'refused'
                 }
                 Write-PatternRefusal (($no -f $x.Src, $tgt, ((T "la piste {0}, qui permet de reconnaître la disquette de l'écriture du {1}, n'a pas été mesurée") -f $fk, "$($x.Mem.Date)")) + ' ' + ((T "Si c'est cette disquette, choisissez « Complet (0-79) » et les têtes 0+1 dans l'onglet « Qualité & alignement », puis mesurez-la de nouveau avec le lecteur {0}.") -f $tgt)) (Test-PatternFirst "mes|$($x.Src)>$tgt|$($x.Mem.At)")
+                return 'refused'
+            }
+            $w = @(Get-PatternWaiting $tgt)
+            if ($w.Count -gt 0) {
+                $nw = @($w | Where-Object { (Test-PatternCover $_.Mem $amk) -and (Test-PatternFirst "aut|$($_.Src)>$tgt|$($_.Mem.At)") }).Count
+                Write-PatternRefusal (((T "Table par motif non apprise : le contenu de la disquette mesurée n'est celui d'aucune des écritures qui attendent leur mesure par le lecteur {0} :") -f $tgt) + "`n" + (Get-PatternWaitText $w) + "`n" +
+                    ((T "Insérez une de ces disquettes et mesurez-la de nouveau. Si vous n'en avez plus aucune, réécrivez l'image en « Soignée », disquette mesurée avant l'écriture, puis mesurez-la avec le lecteur {0}.") -f $tgt)) ([bool]($ask -or $nw -gt 0))
                 return 'refused'
             }
         }
@@ -20165,7 +20256,7 @@ function Invoke-PatternLearn($res, $amk, [string]$path = '') {
             $r = Get-PatternLearn $mem $src $tgt $amk $path
             $why = [string]$r.Why; $cure = [string]$r.Cure
         }
-        if (-not $why -and -not (Confirm-PatternLearn $mem $src $tgt $r.Few $r.Part)) { Append-Log ($no -f $src, $tgt, (T 'non confirmé')); return 'refused' }
+        if (-not $why -and -not (Confirm-PatternLearn $mem $src $tgt $r.Few $r.Part)) { Append-Log (($no -f $src, $tgt, (T 'non confirmé')) + ' ' + ((T "Pour l'apprendre, mesurez de nouveau cette disquette avec le lecteur {0}, puis cliquez sur « Apprendre ».") -f $tgt)); return 'refused' }
         if ($why) {
             $win = ($same -and ($cure -cne 'cover' -or (Test-PatternNeeds $mem $src $tgt)))
             if ($cure -ceq 'nofp') { $win = ((Test-PatternWaits $mem $src $tgt -NoFp) -and (Test-PatternFirst "emp|$src>$tgt|$($mem.At)")) }
@@ -20391,19 +20482,34 @@ function Get-PatternCheckWhy([string]$img, $cp, [string]$eraseMode, $opts, [stri
     return ''
 }
 
+function Get-PatternFastWhy([string]$img, $tw, $heads, $opts, [string]$userTs, $cp, [string]$eraseMode) {
+    # Etape 12i : ecriture rapide d un IPF pour un lecteur cible dont une tete ecrite a une table valable, que « Soignee »
+    # emploierait d apres les conditions connues ici : la raison et le remede ; '' sinon. Conditions d une ecriture soignee : courbes
+    # propres du lecteur qui ecrit (celles d une ecriture lente, et celles que l onglet a chargees : $tw.ViewWhy,
+    # Get-TargetWriteInfo, 140), options, comparaison du contenu possible et non suspendue, avec le controle que « Soignee » pose
+    $src = [string]$tw.Src; $tgt = [string]$tw.Tgt; $fam = [string]$tw.Fam
+    if (-not $src -or -not $tgt -or $tw.ViewWhy) { return '' }
+    $own = Get-DriveFamilyCurves $src $fam $true           # tableau protege par la virgule : pas de @() autour de l appel
+    if ((Get-PatternCtxWhy $img $(if (@($own).Count -gt 0) { $tw } else { $null })) -or (Get-PatternOptWhy $opts $userTs -Preset)) { return '' }
+    if (Get-PatternCheckWhy $img @{ Post = $true; Blocker = $(if ($cp) { $cp.Blocker } else { $null }) } $eraseMode $opts $userTs -Preset) { return '' }
+    foreach ($h in @($heads)) { if (Get-PatternTable $src $tgt $fam ([int]$h)) { return (T "écriture rapide (choisissez « Soignée » pour l'employer)") } }
+    return ''
+}
+
 function Get-PatternLikely([string]$img, [bool]$slow, $tw, $cp, $heads, [string]$userTs, $opts, [string]$eraseMode, [switch]$Preset) {
     # Avant l ecriture (Get-WritePlan, 145 ; Test-PatternLikely) : @{ On ; Why }. On : Get-PatternPlan retiendrait-il la table,
     # d apres ses seules conditions connues sans conversion (off, ctx, opt, check, notab, dans le meme ordre) ? La conversion de
     # l image et le tri des pistes peuvent encore l ecarter : aucun nombre de pistes n est annonce. Why (etape 12i) : raison a
-    # dire quand le couple a une table et que cette ecriture soignee d un IPF ne l emploiera pas ; '' sinon : reglage decoche,
-    # couple sans table, autre image, restauration, ecriture rapide. Aucun effet : ni journal, ni fichier, ni barre d etat.
+    # dire quand le couple a une table et que cette ecriture d un IPF ne l emploiera pas (rapide : Get-PatternFastWhy) ; ''
+    # sinon : reglage decoche, couple sans table, autre image, restauration. Aucun effet : ni journal, ni fichier, ni barre d etat.
     # Une erreur : faux, sans raison (Get-PatternPlan la dira). Preset : carte « Soignee », choisie ou non : la case « Sans
     # verification » et le nombre de passes sont ceux que Set-WritePreset (140) poserait, pas ceux de l onglet
     $r = @{ On = $false; Why = '' }
     if (-not (Test-PatternOn)) { return $r }
     try {
-        if (-not $slow -or -not $tw -or -not $tw.Applies -or -not $tw.Tgt) { return $r }
+        if (-not $tw -or -not $tw.Applies -or -not $tw.Tgt) { return $r }
         if ($script:Restore -or [System.IO.Path]::GetExtension($img) -ine '.ipf') { return $r }
+        if (-not $slow) { $r.Why = [string](Get-PatternFastWhy $img $tw $heads $opts $userTs $cp $eraseMode); return $r }
         $w = Get-PatternCtxWhy $img $(if ($tw.Xfer) { $tw } else { $null })
         if (-not $w) { $w = Get-PatternOptWhy $opts $userTs -Preset:$Preset }
         if (-not $w) { $w = Get-PatternCheckWhy $img $cp $eraseMode $opts $userTs -Preset:$Preset }
@@ -20482,18 +20588,25 @@ function Get-PatternPlan([string]$img, [bool]$slow, $tw, [string]$tgtDrive, $xp,
     # Reglage decoche : retour immediat, aucun effet. ctx, opt, check : dits au journal seulement pour une ecriture soignee
     # d un IPF pour un lecteur cible, hors restauration. Une erreur n arrete jamais l ecriture : On faux, une ligne, ecriture habituelle. Ecriture lancee de
     # la page « Ecrire » : WrRun.NoPat dit a son suivi si la table annoncee n est pas employee (Update-WrSteps, 147), et
-    # WrRun.PatWhy (etape 12i) pourquoi, si le couple a une table ('' sinon : l ecran de fin n en dit rien). $wf :
+    # WrRun.PatWhy (etape 12i) pourquoi, si le couple a une table ('' sinon : l ecran de fin n en dit rien) ; WrRun.PatGap :
+    # parties sans table d une table partielle (Get-PatternGapText). Ecriture rapide : une ligne, et PatWhy, seulement si
+    # « Soignee » emploierait une table (Get-PatternFastWhy). $wf :
     # Get-WriteFactorPlan (140) : sans table apprise, la ligne ne propose de mesurer la disquette apres l ecriture que si le
     # facteur d une tete a ete mesure sur elle (Test-TargetRecalKLearn, 172 ; Pat.KL de la memoire) ; sinon elle dit ce qu il
     # faudra
     $r = @{ On = $false; Why = 'off'; Text = ''; More = ''; File = ''; Ref = ''; Tracks = @{}; Off = @{}; Direct = @{}; Dir = @(); W = @{ 0 = ''; 1 = '' }; Tab = @{ 0 = $null; 1 = $null }; Q = 0.0; MaxNs = 0.0; MinNs = 0.0; Hold = $null }
-    if ($script:WrRun) { $script:WrRun.NoPat = $true; $script:WrRun.PatWhy = '' }
+    if ($script:WrRun) { $script:WrRun.NoPat = $true; $script:WrRun.PatWhy = ''; $script:WrRun.PatGap = '' }
     if (-not (Test-PatternOn)) { return $r }
     $r.Why = 'ctx'
-    if (-not $slow -or -not $tgtDrive) { return $r }
+    if (-not $tgtDrive) { return $r }
     # Etape 12i : reglage coche par defaut : rien au journal pour une image que la table ne concerne jamais, ni en restauration
     if ($script:Restore -or [System.IO.Path]::GetExtension($img) -ine '.ipf') { return $r }
     $no = (T 'Table par motif non employée : {0}. Écriture habituelle.'); $old = [string]$stOp.Text; $say = ''
+    if (-not $slow) {
+        try { $say = [string](Get-PatternFastWhy $img $tw $heads $opts $userTs $cp $eraseMode) } catch { $say = '' }
+        if ($say) { $r.Text = $no -f $say; if ($script:WrRun) { $script:WrRun.PatWhy = $say } }
+        return $r
+    }
     try {
         $w = Get-PatternCtxWhy $img $xp
         if (-not $w) { $r.Why = 'opt'; $w = Get-PatternOptWhy $opts $userTs }
@@ -20535,7 +20648,7 @@ function Get-PatternPlan([string]$img, [bool]$slow, $tw, [string]$tgtDrive, $xp,
         }
     } catch { $r.On = $false; $r.Why = 'err'; $say = ((T 'erreur : {0}') -f ([string]$_.Exception.Message).TrimEnd('.', ' ')); $r.Text = $no -f $say }
     finally { $stOp.Text = $old }
-    if ($r.On) { $script:PatternPlan = $r; if ($script:WrRun) { $script:WrRun.NoPat = $false } } else { Remove-PatternFiles $r; $r.File = ''; $r.Ref = '' }
+    if ($r.On) { $script:PatternPlan = $r; if ($script:WrRun) { $script:WrRun.NoPat = $false; $script:WrRun.PatGap = [string](Get-PatternGapText $src $tgtDrive $fam $heads) } } else { Remove-PatternFiles $r; $r.File = ''; $r.Ref = '' }
     if (-not $r.On -and $script:WrRun -and (Test-PatternStored ([string]$tw.Src) $tgtDrive)) { $script:WrRun.PatWhy = $say }
     return $r
 }
@@ -21040,7 +21153,11 @@ function Get-WritePlan([switch]$NoPattern) {
         [void]$sg.Add(@{ T = ($x.Substring(0, 1).ToLower() + $x.Substring(1)); Crit = $true; S = ((T 'lecteur cible {0} sans effet') -f "$($tw.Tgt)"); K = 'target' })
     }
     # 12.15 rc3 : table par motif, apres la precompensation ; sans nombre de pistes (la conversion de l image n est pas faite)
-    if ($pat) { [void]$sg.Add(@{ T = ((T 'table par motif pour le lecteur {0}') -f "$($tw.Tgt)"); Crit = $true; S = (T 'table par motif'); K = 'pattern' }) }
+    # Etape 12i : table partielle : tetes ou cylindres sans table nommes (Get-PatternGapText, 143)
+    if ($pat) {
+        $pgt = [string](Get-PatternGapText ([string]$tw.Src) ([string]$tw.Tgt) ([string]$tw.Fam) $wh.Heads)
+        [void]$sg.Add(@{ T = (((T 'table par motif pour le lecteur {0}') -f "$($tw.Tgt)") + $pgt); Crit = $true; S = $(if ($pgt) { (T 'table par motif incomplète') } else { (T 'table par motif') }); K = 'pattern' })
+    }
     elseif ($ptl.Why) { [void]$sg.Add(@{ T = ((T 'table par motif non employée : {0}') -f "$($ptl.Why)"); Crit = $true; S = (T 'table par motif non employée'); K = 'patternoff' }) }
     # 12.11 rc7 (R16) : correction par zones au controle (Get-WriteZonePlan, 140, sur le meme controle $cp : celle de
     # Start-ImageWrite), apres le lecteur cible ; descriptif (retire par la coupe avant les segments critiques)
@@ -21695,6 +21812,8 @@ function Update-WrRun {
     if ($script:WriteProg -or -not (Test-OpIdle)) { return }
     $r.Done = $true
     $res = Get-WrResult $r
+    # 12.15 rc3 (etape 12i) : table par motif : disquette a mesurer avec le lecteur cible, disquettes qui n apprendront plus rien
+    if ($res) { try { $pa = [string](Get-PatternRunAdvice $r ([string]$res.Kind)); if ($pa) { $res.Advice = ([string]$res.Advice + "`n" + $pa).TrimStart("`n") } } catch { } }
     if (-not $res) {
         $script:WrView = 'form'
         $lo = $script:LibOpLast
@@ -21980,7 +22099,7 @@ function Get-WrResult($run) {
         # des reecritures sans elle en ont retire (PatN : pistes ecrites avec elle au lancement), meme toutes
         $np = [int]$chk.Pat; $nm = [int]$chk.PatN
         if ($nm -gt $np) { $r.PatT = ((T 'table par motif : {0} piste(s) sur {1}') -f "$np", "$nm") } elseif ($np -gt 0) { $r.PatT = ((T 'table par motif : {0} piste(s)') -f "$np") }
-        if ($r.PatT) { $r.Pat = $np; $by += (T ' ; ') + [string]$r.PatT }
+        if ($r.PatT) { $r.PatT += [string]$run.PatGap; $r.Pat = $np; $by += (T ' ; ') + [string]$r.PatT }   # PatGap : table partielle
         $r.Text = ((T '{0}. Contrôle : {1}.') -f "$by", "$($chk.Short)") + $pno
         $q = if ($null -ne $chk.Score) { '{0} · {1}' -f "$($chk.Score)", (Get-WrScoreWord ([int]$chk.ScoreLvl)) } else { (T 'non mesurée') }
         # rc10 : ecriture a refaire : score des pistes lisibles, sans qualificatif (« bonne » laissait croire le resultat
@@ -22289,7 +22408,7 @@ function Show-WrResultView($res) {
     $pnlWrAdvice.Top = $y
     $lblWrAdvice.Text = [string]$res.Advice
     $ah = $lblWrAdvice.GetPreferredSize((New-Object System.Drawing.Size($lblWrAdvice.Width, 0))).Height
-    $lblWrAdvice.Height = [math]::Max(20, [math]::Min(64, $ah)); $pnlWrAdvice.Height = $lblWrAdvice.Height + 20
+    $lblWrAdvice.Height = [math]::Max(20, [math]::Min(200, $ah)); $pnlWrAdvice.Height = $lblWrAdvice.Height + 20   # 12.15 rc3 : 64 px coupait un conseil de plus de quatre lignes
     $y = $pnlWrAdvice.Bottom + 12
     $btnWrPrimary.Text = [string]$res.Primary.Text
     $glyph = if ([string]$res.Primary.Act -eq 'next') { 'Save' } else { 'Refresh' }
@@ -27945,7 +28064,7 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
         $had = $script:LastTargetWrites.ContainsKey($pk)
         if ($had) { $script:LastTargetWrites.Remove($pk) }
         Append-Log ((T "Écriture pour le lecteur cible {0} interrompue : elle ne servira pas à recaler la courbe croisée {1} → {0}.") -f $tgt, $src)
-        if ($p.Prev) { $lost = [string](Get-PatternLostLine $p.Prev $src $tgt); if ($lost) { Append-Log $lost } }   # 12.15 rc3 (143)
+        if ($p.Prev) { $lost = [string](Get-PatternLostLine $p.Prev $src $tgt); if ($lost) { Append-Log $lost; Add-PatternRunNote $lost } }   # 12.15 rc3 (143)
         if ($had -and -not $script:Restore) { [void](Save-Config) }
         return
     }
@@ -28026,7 +28145,7 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
         $l = [string](Get-PatternNoFpLine $p $pst $src $tgt); if ($l) { Append-Log $l }
     }
     # 12.15 rc3 (etape 12i) : ecritures en attente de mesure que la limite de memoires par couple vient de retirer
-    if ($prev) { foreach ($l in @(Get-PatternDropLines $p $prev $src $tgt)) { Append-Log $l } }
+    if ($prev) { foreach ($l in @(Get-PatternDropLines $p $prev $src $tgt)) { Append-Log $l; Add-PatternRunNote $l } }
     if (-not $script:Restore) { [void](Save-Config) }
 }
 
@@ -37688,11 +37807,11 @@ function Get-CalibBackInfo($item) {
     $res.NeedCheck = ($res.Ok -and -not $res.Sure)
     if ($res.Ok) { $res.Drive = $(if ($x) { '{0}>{1}' -f [string]$rs[0].Drive, [string]$rs[1].Drive } else { [string]$rs[0].Drive }) }
     # Colonne « Lecteur », phrases du lien, lecteurs nommes par la confirmation
-    $txts = @(); $why = @(); $now = @(); $era = @()
+    $txts = @(); $why = @(); $now = @(); $era = @(); $twin = $false
     foreach ($r in $rs) {
         $e = [string]$r.Era; $d = [string]$r.Drive
         switch ([string]$r.Why) {
-            'deleted' { $txts += ((T '{0} (lecteur supprimé depuis)') -f $e); $why += ((T "Le lecteur « {0} » de cette copie n'existe plus : cette calibration ne peut pas être rétablie.") -f $e) }
+            'deleted' { $txts += ((T '{0} (lecteur supprimé depuis)') -f $e); $why += ((T "Le lecteur « {0} » de cette copie n'existe plus : cette calibration ne peut pas être rétablie.") -f $e); if (@((Get-DriveIds) | ForEach-Object { [string]$_ }) -contains $e) { $twin = $true } }
             'ambiguous' { $txts += $e; $why += ((T "Le lecteur « {0} » de cette copie ne peut pas être relié avec certitude à un lecteur d'aujourd'hui.") -f $e) }
             'conn-named' { $txts += ((T "{0} (à l'époque : {1})") -f $d, $e); $why += ((T "Cette calibration a été faite sur la connexion {0}, avant que son lecteur soit enregistré sous le nom « {1} » : ne la rétablissez que si elle a été faite avec ce lecteur.") -f $e, $d) }
             'name-after' { $txts += $d; $why += ((T "Cette calibration porte le nom « {0} », mais le lecteur qui porte aujourd'hui ce nom l'a reçu après elle : ne la rétablissez que si elle a été faite avec ce lecteur.") -f $e) }
@@ -37700,6 +37819,9 @@ function Get-CalibBackInfo($item) {
         }
         if ($d -and -not $r.Sure) { $now += $d; $era += $e }
     }
+    # 12.15 rc3 (etape 12i) : lecteur supprime puis recree sous le meme nom, ou configuration refaite : seule la copie remise a la
+    # place de la configuration rend ses calibrations, et les tables par motif apprises avec elles (Resume-PatternRescue, 143)
+    if ($twin) { $why += ((T "Un lecteur du même nom a été créé depuis : l'application ne le confond pas avec celui de la copie. Pour retrouver les calibrations de cette copie et les tables par motif apprises avec elles, fermez l'application, gardez « {1} » sous un autre nom, puis mettez à sa place une copie de « {0} » : réglages et lecteurs redeviendront ceux de cette copie.") -f [string]$item.FileName, [System.IO.Path]::GetFileName([string]$script:ConfigFile)) }
     $res.DriveText = ($txts -join ' → ')
     $res.CheckNow = ($now -join ' → '); $res.CheckEra = ($era -join ' → ')
     # Courbes remplacees, ajoutees, en attente du choix ; courbes par tete plus anciennes que la commune en place
@@ -53514,6 +53636,7 @@ $script:LastTargetWrites = @{}
 $script:TargetRecalSince = @{}      # 12.15 rc2 (C5.2) : « source>cible » -> date d oubli des relectures (Set-TargetRecalSince, 172)
 $script:PatternTables = @{}         # 12.15 rc3 : tables par motif, « source>cible|famille » (143) ; bloc write.patternTables (120)
 $script:PatternTold = @{}           # 12.15 rc3 : fenetres et lignes de la table par motif deja montrees (Test-PatternFirst, 143)
+$script:PatternAsk = $false         # 12.15 rc3 : mesure en cours lancee par « Mesurer les 80 cylindres » (Confirm-PatternMeasure, 143)
 $script:PatternRescue = $null       # 12.15 rc3 : copie de secours des tables par motif, lue (Read-PatternRescue, 143) ; $null : pas encore
 $script:PatternRescueSaid = ''      # 12.15 rc3 : dernier defaut de cette copie dit au journal
 $script:PatternPlan = $null         # 12.15 rc3 : ecriture en cours faite avec la table par motif (Get-PatternPlan, 143) : ses fichiers temporaires

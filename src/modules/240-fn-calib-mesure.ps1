@@ -447,11 +447,11 @@ function Get-CalibBackInfo($item) {
     $res.NeedCheck = ($res.Ok -and -not $res.Sure)
     if ($res.Ok) { $res.Drive = $(if ($x) { '{0}>{1}' -f [string]$rs[0].Drive, [string]$rs[1].Drive } else { [string]$rs[0].Drive }) }
     # Colonne « Lecteur », phrases du lien, lecteurs nommes par la confirmation
-    $txts = @(); $why = @(); $now = @(); $era = @()
+    $txts = @(); $why = @(); $now = @(); $era = @(); $twin = $false
     foreach ($r in $rs) {
         $e = [string]$r.Era; $d = [string]$r.Drive
         switch ([string]$r.Why) {
-            'deleted' { $txts += ((T '{0} (lecteur supprimé depuis)') -f $e); $why += ((T "Le lecteur « {0} » de cette copie n'existe plus : cette calibration ne peut pas être rétablie.") -f $e) }
+            'deleted' { $txts += ((T '{0} (lecteur supprimé depuis)') -f $e); $why += ((T "Le lecteur « {0} » de cette copie n'existe plus : cette calibration ne peut pas être rétablie.") -f $e); if (@((Get-DriveIds) | ForEach-Object { [string]$_ }) -contains $e) { $twin = $true } }
             'ambiguous' { $txts += $e; $why += ((T "Le lecteur « {0} » de cette copie ne peut pas être relié avec certitude à un lecteur d'aujourd'hui.") -f $e) }
             'conn-named' { $txts += ((T "{0} (à l'époque : {1})") -f $d, $e); $why += ((T "Cette calibration a été faite sur la connexion {0}, avant que son lecteur soit enregistré sous le nom « {1} » : ne la rétablissez que si elle a été faite avec ce lecteur.") -f $e, $d) }
             'name-after' { $txts += $d; $why += ((T "Cette calibration porte le nom « {0} », mais le lecteur qui porte aujourd'hui ce nom l'a reçu après elle : ne la rétablissez que si elle a été faite avec ce lecteur.") -f $e) }
@@ -459,6 +459,9 @@ function Get-CalibBackInfo($item) {
         }
         if ($d -and -not $r.Sure) { $now += $d; $era += $e }
     }
+    # 12.15 rc3 (etape 12i) : lecteur supprime puis recree sous le meme nom, ou configuration refaite : seule la copie remise a la
+    # place de la configuration rend ses calibrations, et les tables par motif apprises avec elles (Resume-PatternRescue, 143)
+    if ($twin) { $why += ((T "Un lecteur du même nom a été créé depuis : l'application ne le confond pas avec celui de la copie. Pour retrouver les calibrations de cette copie et les tables par motif apprises avec elles, fermez l'application, gardez « {1} » sous un autre nom, puis mettez à sa place une copie de « {0} » : réglages et lecteurs redeviendront ceux de cette copie.") -f [string]$item.FileName, [System.IO.Path]::GetFileName([string]$script:ConfigFile)) }
     $res.DriveText = ($txts -join ' → ')
     $res.CheckNow = ($now -join ' → '); $res.CheckEra = ($era -join ' → ')
     # Courbes remplacees, ajoutees, en attente du choix ; courbes par tete plus anciennes que la commune en place

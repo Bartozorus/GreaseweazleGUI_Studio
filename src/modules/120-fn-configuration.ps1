@@ -782,11 +782,12 @@ function Set-Combo($ctrl, $value) {
 
 function Load-Config {
     $script:LastCfgSave = $null    # 12.15 rc2 (D8-g) : le prochain Save-Config ecrit
-    if (-not (Test-Path -LiteralPath $script:ConfigFile)) { return $false }
+    if (-not (Test-Path -LiteralPath $script:ConfigFile)) { $h = [string](Get-PatternAloneLine); if ($h) { Append-Log $h }; return $false }
     try {
         $cfg = Get-Content -LiteralPath $script:ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
     } catch {
         Append-Log ((T "Configuration illisible, valeurs par défaut conservées : {0}") -f "$($_.Exception.Message)")
+        $h = [string](Get-PatternAloneLine); if ($h) { Append-Log $h }
         return $false
     }
 
