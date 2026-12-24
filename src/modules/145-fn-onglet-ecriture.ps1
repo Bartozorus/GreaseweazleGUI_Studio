@@ -238,7 +238,7 @@ function Get-WritePlan([switch]$NoPattern) {
     # ecriture n emploiera pas : $ptl.Why, sa raison (segment 'patternoff')
     $ptl = $(if ($NoPattern) { @{ On = $false; Why = '' } } else { Get-PatternLikely $img $slow $tw $cp $wh.Heads $userTs $wo ([string]$ep.Check) })
     $pat = [bool]$ptl.On
-    if ($pat) { $ctp.On = $false }
+    if ($pat) { $ctp.On = $false; $r.PatImg = $img }   # PatImg (etape 12n) : image dont le plan annonce la table (Update-PatternEarly, 143)
     $r.Verify = Get-WriteVerifyPlan $cp $ctp
     # Image flux ecrite telle quelle (Test-RawFluxWrite, 140) : gw ne verifie que les pistes MasterTrack (tools/write.py),
     # jamais un flux brut, quels que soient la case « Sans verification » et le champ « Essais » : la ligne le dit

@@ -208,7 +208,8 @@ $script:PatternRescueSaid = ''      # 12.15 rc3 : dernier defaut de cette copie 
 $script:PatternCopyMemo = @{}       # 12.15 rc3 : copies de la configuration deja cherchees (Find-PatternCopy, 143)
 $script:PatternEnd = $null; $script:PatternNote = ''   # 12.15 rc3 : textes montres de la table par motif (Update-PatternNotes, 143)
 $script:PatternSaid = @{}           # 12.15 rc3 : ecritures nommees par le rappel de mesure dans la seance (Set-PatternSaid, 143)
-$script:PatternEarly = $null        # 12.15 rc3 : conversion de l image lancee d avance, pendant la mesure (Start-PatternEarly, 143)
+$script:PatternEarly = $null        # 12.15 rc3 : conversion de l image lancee d avance, pendant la mesure (Start-PatternEarly, 143) ou avant elle (Update-PatternEarly)
+$script:PatternEarlyNo = ''         # 12.15 rc3 (etape 12n) : image dont la conversion d avance n a pas pu etre lancee (Update-PatternEarly, 143)
 $script:PatternNext = $false; $script:PatternProgSeen = $null   # 12.15 rc3 : une ecriture vient de finir (Update-PatternNext, 143)
 $script:PatternPlan = $null         # 12.15 rc3 : ecriture en cours faite avec la table par motif (Get-PatternPlan, 143) : ses fichiers temporaires
 # 12.12 (rc5) : bloc write.targetRecal d une version anterieure (recalages appris sous la regle precedente de la courbe

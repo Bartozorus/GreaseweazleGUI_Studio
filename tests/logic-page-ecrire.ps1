@@ -32,7 +32,8 @@ $Wt = Get-TestRoot $Wt
 #      30/11/2026) : une seule etape en cours a la fois, lignes d information en puce, relecture puis comparaison puis
 #      reecritures, resultat de la mesure (Get-WrMeasureDone), mesure non faite non cochee.
 #  X3  12.15 (etape 9) : ligne du lecteur cible aux noms longs entiere, avant et pendant l ecriture, a deux tailles de page
-#  X4  12.15 rc3 : ecran de fin (Show-WrResultView) : texte du bandeau et conseil entiers, la suite descend.
+#  X4  12.15 rc3 : ecran de fin (Show-WrResultView) : texte du bandeau et conseil entiers, la suite descend ; X5, bandeau et
+#      conseil dans la partie visible de la page, a quatre largeurs.
 #  X5  12.15 rc3 : conseil dans la partie visible de la page, quelle que soit sa largeur, sans plafond de hauteur.
 #  X2  rc10 : rendu du suivi (Update-WrRunView) sur de vrais controles : textes, gras, detail sous l etape en cours,
 #      hauteurs.
@@ -634,7 +635,16 @@ $ad5 = @("Avant de rendre le lecteur {0}, mesurez cette disquette avec lui dans 
 foreach ($lg in 'fr', 'en') {
     $script:Lang = $lg; $a5 = @($ad5 | ForEach-Object { (T $_) -f $nA, $nB, 'Long track', '20/12/2026 10:00', 'essai.ipf', '4' }) -join "`n"
     foreach ($w in 780, 900, 700, 1200) {
-        $tabF.Width = $w; Show-WrResultView @{ Kind = 'ok'; Title = 'Titre'; Text = 'Texte.'; Tiles = @(); Map = $null; Advice = $a5; Primary = @{ Text = 'Suivant'; Act = 'next' } }
+        $tabF.Width = $w
+        # Etape 12n : bandeau et son texte (raison du non-emploi de la table) dans la partie visible, texte entier ; 812 et 712 px,
+        # comme avant, des que la page a la place
+        $vis = $w - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth
+        foreach ($t5 in 'Texte.', $a5) {
+            Show-WrResultView @{ Kind = 'ok'; Title = 'Titre'; Text = $t5; Tiles = @(); Map = $null; Advice = $a5; Primary = @{ Text = 'Suivant'; Act = 'next' } }
+            $nb = $lblWrResText.GetPreferredSize((New-Object System.Drawing.Size($lblWrResText.Width, 0))).Height
+            if ($pnlWrBanner.Right -gt $vis -or $lblWrResText.Right -gt $pnlWrBanner.Width - 12 -or $lblWrResText.Height -lt $nb -or $lblWrResText.Bottom -gt $pnlWrBanner.Height -or $script:WrTiles[0].Top -ne $pnlWrBanner.Bottom + 10 -or ($w -ge 900 -and ($pnlWrBanner.Width -ne 812 -or $lblWrResText.Width -ne 712)) -or ($w -eq 900 -and $t5.Length -lt 10 -and $pnlWrBanner.Height -ne 88)) { $x5 += "$lg $w : bandeau $($pnlWrBanner.Bounds) pour $vis px, texte $($lblWrResText.Bounds), voulu $nb" }
+        }
+        Show-WrResultView @{ Kind = 'ok'; Title = 'Titre'; Text = 'Texte.'; Tiles = @(); Map = $null; Advice = $a5; Primary = @{ Text = 'Suivant'; Act = 'next' } }
         $vis = $w - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth; $na = $lblWrAdvice.GetPreferredSize((New-Object System.Drawing.Size($lblWrAdvice.Width, 0))).Height; $x5H += "$lg $w : $($lblWrAdvice.Width) x $($lblWrAdvice.Height)"
         if ($pnlWrAdvice.Right -gt $vis -or $lblWrAdvice.Right -gt $pnlWrAdvice.Width -or $lblWrAdvice.Height -lt $na -or $lblWrAdvice.Bottom -gt $pnlWrAdvice.Height -or $lblWrAdvice.Width -gt 788 -or $btnWrPrimary.Top -ne $pnlWrAdvice.Bottom + 12) { $x5 += "$lg $w : cadre $($pnlWrAdvice.Bounds) pour $vis px, libelle $($lblWrAdvice.Bounds), voulu $na" }
     }
@@ -642,7 +652,7 @@ foreach ($lg in 'fr', 'en') {
 if (@($x5H | Where-Object { [int]($_ -replace '^.* x ', '') -gt 200 }).Count -eq 0) { $x5 += 'aucun conseil au-dela de l ancien plafond' }
 if (-not [System.IO.File]::ReadAllText((Join-Path $mods '522-ui-page-ecrire.ps1')).Contains("elseif ([string]`$script:WrView -eq 'result' -and `$script:WrResult -and `$lblWrAdvice.Width -ne (Get-WrLineWidth 788)) { Show-WrResultView `$script:WrResult }")) { $x5 += 'taille changee' }
 $tabWr = $tabWr4
-Chk 'X5' ($x5.Count -eq 0) "conseil de l ecran de fin, six textes : largeur bornee a la partie visible, hauteur du texte ($($x5H -join ' ; ')) ; ecarts : $(if ($x5.Count) { $x5 -join ' ; ' } else { 'aucun' })"
+Chk 'X5' ($x5.Count -eq 0) "bandeau et conseil de l ecran de fin, six textes : largeur bornee a la partie visible, hauteur du texte ($($x5H -join ' ; ')) ; ecarts : $(if ($x5.Count) { $x5 -join ' ; ' } else { 'aucun' })"
 $script:Lang = 'fr'; $script:WrTiles = $null; $script:Theme = $th4
 Chk 'X4' ($x4Bad.Count -eq 0) "ecran de fin : texte long entier, suite descendue ; texte court : bandeau de 88 px et cases a 106 px, comme avant ($($x4H -join ', ')) ; ecarts : $(if ($x4Bad.Count) { $x4Bad -join ' ; ' } else { 'aucun' })"
 

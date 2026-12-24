@@ -934,6 +934,8 @@ function Show-WrResultView($res) {
     $lblWrResTitle.ForeColor = switch ([string]$res.Kind) { 'ok' { $script:Theme.Ok } 'done' { $script:Theme.Ok } 'watch' { $script:Theme.WarnInk } default { $script:Theme.Danger } }
     $lblWrResText.Text = [string]$res.Text
     $tip.SetToolTip($lblWrResText, [string]$res.Text)
+    # Etape 12n : bandeau et texte bornes a la partie visible de la page, comme le conseil plus bas (812 et 712 px au plus)
+    $aw = Get-WrLineWidth 788; $pnlWrBanner.Width = $aw + 24; $lblWrResText.Width = $aw - 76
     $lblWrResText.Height = [math]::Max(38, [int]$lblWrResText.GetPreferredSize((New-Object System.Drawing.Size($lblWrResText.Width, 0))).Height)
     $pnlWrBanner.Height = $lblWrResText.Bottom + 4
     $pnlWrBanner.Invalidate()
@@ -950,7 +952,6 @@ function Show-WrResultView($res) {
     $lblWrAdvice.Text = [string]$res.Advice
     # 12.15 rc3 : texte entier : largeur bornee a la partie visible de la page (Get-WrLineWidth), hauteur sans plafond (la page
     # defile) ; avant : 788 px fixes, bord droit cache a la taille minimale, et 200 px au plus
-    $aw = Get-WrLineWidth 788
     $ah = [math]::Max(20, [int]$lblWrAdvice.GetPreferredSize((New-Object System.Drawing.Size($aw, 0))).Height)
     $lblWrAdvice.Size = New-Object System.Drawing.Size($aw, $ah); $pnlWrAdvice.Size = New-Object System.Drawing.Size(($aw + 24), ($ah + 20))
     $y = $pnlWrAdvice.Bottom + 12

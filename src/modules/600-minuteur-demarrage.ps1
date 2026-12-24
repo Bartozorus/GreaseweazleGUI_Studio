@@ -120,6 +120,7 @@ $timer.Add_Tick({
     if ($script:WriteProg) { Update-WriteProgress }
     if ($script:WrRun) { Update-WrRun }              # 12.12 rc9 : ecriture de la page « Ecrire », puis son ecran de fin (147)
     if ($script:WriteProgLast) { Update-PatternNext }     # 12.15 rc3 (etape 12l) : une ecriture vient de finir (143), affichage seul
+    if ($script:WPlanMemo -or $script:PatternEarly) { try { Update-PatternEarly } catch { } }   # 12.15 rc3 (etape 12n) : image convertie d avance (143)
     if ($script:HomeCalBusy) { Update-HomeCalibCard }     # carte Calibration de l Accueil : progression, puis bilan
     # 12.7 : bareme de calibration remis a la double densite une fois l application au repos (filet de securite ; chaque
     # calibration pose le sien a son debut). Fenetre principale (ShowDialog, donc modale) exclue, comme pour Resume-CalibRedo
