@@ -293,6 +293,7 @@ if ($txtLibRoot.Text.Trim()) { $tabs.SelectedTab = $tabL }
 Update-NavRail
 Update-PageHost
 Update-CurveButton ''
+Show-PatternStart                                          # 12.15 rc3 (etape 12m) : disquettes qui attendent leur mesure (143)
 
 Append-Log "Greaseweazle Studio v$($script:VersionLabel)"
 Append-Log ((T "Répertoire  : {0}") -f "$($script:AppDir)")

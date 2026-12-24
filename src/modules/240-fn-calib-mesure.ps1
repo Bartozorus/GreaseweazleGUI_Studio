@@ -175,6 +175,7 @@ function Set-DriveCurve([string]$drive, [string]$key, $cv) {
     $sk = Get-DriveCurveKey $drive $key
     if ($null -eq $cv) { $script:DriveCurves.Remove($sk) } else { $script:DriveCurves[$sk] = $cv }
     if ($drive -eq [string]$cmbDrive.Text) { $script:PrecompCurves[$key] = $cv }
+    if ($script:PatternEnd -and $drive.Contains('>')) { try { Update-PatternEnd } catch { } }   # 12.15 rc3 (etape 12m) : rappel de mesure (143), affichage seul
 }
 
 function Sync-PrecompCurves([string]$drive = '') {
@@ -370,6 +371,7 @@ function Reset-CalibProfiles {
     $script:TargetRecalSince = @{}                                     # 12.15 rc2 (C5.2) : dates d oubli des relectures
     [void](Sync-PatternRescue)                                         # 12.15 rc3 : copie de secours a jour avant le retrait
     $script:PatternTables = @{}                                        # 12.15 rc3 : tables par motif
+    if ($script:PatternEnd -or $script:PatternNote) { $script:PatternEnd = $null; $script:PatternNote = ''; try { Update-PatternNotes } catch { } }   # etape 12m : plus aucune ecriture a mesurer
     $script:TargetRecalLegacy = $null                                 # 12.12 (rc5) : et le bloc des recalages d une version anterieure
     $script:PrecompStd = $script:PrecompStdDefault; $script:PrecompLong = $script:PrecompLongDefault
     if ($script:CurveForm -and -not $script:CurveForm.IsDisposed) { $script:CurveForm.Close() }

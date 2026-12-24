@@ -366,6 +366,7 @@ function Edit-DriveData([string]$from, [string]$to, [switch]$Check) {
         foreach ($k in @($nLg.Keys)) { Add-Member -InputObject $script:TargetRecalLegacy -MemberType NoteProperty -Name ([string]$k) -Value $nLg[$k] }
     }
     foreach ($f in $fix) { $f.O[[string]$f.F] = [string]$f.V }
+    if ($script:PatternEnd -or $script:PatternNote) { try { Rename-PatternNotes $from $to } catch { } }   # 12.15 rc3 (etape 12m) : textes montres (143), affichage seul
     $res.Ok = $true
     return $res
 }
