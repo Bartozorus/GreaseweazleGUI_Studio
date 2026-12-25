@@ -76,7 +76,8 @@ $lblWr2 = New-WrLabel (T '2 · Comment écrire ?') '14,108' $script:WrFontHead
 $lblWr2.ForeColor = $script:Theme.Accent2
 function New-WrCard([string]$mode, [string]$title, [string[]]$lines, [int]$x, [switch]$Badge, [switch]$Options) {
     # Carte d une facon d ecrire : clic sur toute la carte = choix (Set-WrMode) ; rond de choix et bord dessines a
-    # l etat choisi (Tag.On) ; Tag.Dur : libelle de la duree (Update-WrFormView)
+    # l etat choisi (Tag.On) ; Tag.Dur : libelle de la duree ; Tag.Ver : deuxieme ligne, celle de la verification de gw sur
+    # « Rapide » (Update-WrFormView)
     $p = New-Object System.Windows.Forms.Panel
     $p.Name = "pnlWrCard_$mode"; $p.Location = New-Object System.Drawing.Point($x, 132); $p.Size = '264,134'; $p.BackColor = [System.Drawing.Color]::White
     $p.Cursor = [System.Windows.Forms.Cursors]::Hand
@@ -85,12 +86,13 @@ function New-WrCard([string]$mode, [string]$title, [string[]]$lines, [int]$x, [s
     $d = New-WrLabel '' '14,36' $script:WrFontHead
     $d.ForeColor = $script:Theme.Accent2
     $p.Controls.AddRange(@($t, $d))
-    $y = 62
+    $y = 62; $lab = @()
     foreach ($ln in $lines) {
         $l = New-Object System.Windows.Forms.Label
         $l.Text = [string][char]0x2022 + '  ' + $ln; $l.Location = New-Object System.Drawing.Point(14, $y); $l.Size = '244,19'; $l.AutoEllipsis = $true
         $l.Font = $script:WrFontSmall; $l.ForeColor = [System.Drawing.Color]::FromArgb(50, 56, 68); $l.UseMnemonic = $false
         $p.Controls.Add($l); $y += 20
+        $lab += $l
     }
     if ($Badge) {
         $b = New-Object System.Windows.Forms.Label
@@ -106,7 +108,7 @@ function New-WrCard([string]$mode, [string]$title, [string[]]$lines, [int]$x, [s
         $p.Controls.Add($o)
         $script:WrOptBtn = $o
     }
-    $p.Tag = @{ Mode = $mode; On = $false; Dur = $d }
+    $p.Tag = @{ Mode = $mode; On = $false; Dur = $d; Ver = $(if ($lab.Count -gt 1) { $lab[1] } else { $null }) }
     foreach ($c in @($p.Controls) + @($p)) {
         if ($c -is [System.Windows.Forms.Button]) { continue }
         $c.Cursor = [System.Windows.Forms.Cursors]::Hand

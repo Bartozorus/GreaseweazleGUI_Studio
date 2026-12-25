@@ -89,7 +89,7 @@ $want = [ordered]@{
     # 12.11 rc8 (R17) : configuration des recalages et de la memoire des ecritures pour un lecteur cible (Save-Config, Load-Config)
     '172' = @('Export-TargetRecal', 'Export-LastTargetWrites', 'Import-TargetRecal', 'Import-LastTargetWrites', 'Get-TargetRecalNs',
               'Get-TargetRuleShift', 'Get-TargetRecalItemK', 'ConvertTo-RecalDate', 'Get-TargetRecalKey', 'Remove-TargetRecal',
-              'Export-TargetRecalSince', 'Import-TargetRecalSince', 'Get-TargetRecalSince', 'Select-TargetRecalItems', 'ConvertTo-TargetWriteMemCfg', 'ConvertFrom-TargetWriteMemCfg')   # 12.15 rc2 (C5.2, C5.4)
+              'Export-TargetRecalSince', 'Import-TargetRecalSince', 'Get-TargetRecalSince', 'Select-TargetRecalItems', 'ConvertTo-TargetWriteMemCfg', 'ConvertFrom-TargetWriteMemCfg', 'ConvertFrom-TrackSpans')   # 12.15 rc2 (C5.2, C5.4) ; etape 12q (liste des pistes ecrites)
     '143' = @('*')   # 12.15 rc3 : tables par motif et champ Pat des memoires (Save-Config, Load-Config, Edit-DriveData)
     '190' = @('ConvertTo-AlignRefLabel')   # 12.15 (etape 9) : etiquette de la reference relue par Load-Config
     '220' = @('Get-CurveDate', 'Get-DriveFamilyCurves', 'Set-PrecompFieldsOwner')   # 12.15 rc2 (C3) : proprietaire des champs (Set-Defaults, Load-Config)

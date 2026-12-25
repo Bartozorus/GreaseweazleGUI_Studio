@@ -334,8 +334,9 @@ $defsX = @{}
 $fnR = @('Invoke-TargetRecalOffer', 'Get-TargetWriteMemoryFor', 'Complete-TargetWriteMemory',
          'Get-TargetWriteHowPhrase',   # 12.11 (version finale) : geste de mesure du conseil des zones
          'Get-TargetWriteProt', 'Get-TargetReadFamily', 'ConvertTo-RecalDate',   # 12.13 (version finale) : pistes protegees d un IPF a la mesure (TE18)
+         'Get-TargetWriteTracks', 'ConvertTo-TrackSpans',   # 12.15 (etape 12q) : liste des pistes ecrites
          'Get-TargetWriteMix',        # 12.14 : pistes a la precompensation adaptee a leur longueur (TE20)
-         'Get-TargetWriteZoneCyls', 'Get-TargetWriteNoLearn', 'Get-TargetWriteKLearnWhy', 'Get-TargetWriteLearnHowText',   # 12.14 rc2 : fin de la memoire d une ecriture pour un lecteur cible (NA10)
+         'Get-TargetWriteZoneCyls', 'Get-TargetWriteNoLearn', 'Get-TargetWriteFewWhy', 'Get-TargetRecalBrandCounts', 'Get-TargetRecalNotes', 'Get-TargetWriteKLearnWhy', 'Get-TargetWriteLearnHowText',   # 12.14 rc2 : fin de la memoire d une ecriture pour un lecteur cible (NA10)
          'Get-TargetWriteZoneDz', 'Get-TargetWriteOlder', 'Test-TargetWriteFpSame', 'Update-TargetWriteFp', 'Test-TargetWriteSameDisk',   # 12.15 rc2 (C5.1, C5.4) : memoire et empreinte
          'Get-ReadOffset', 'Get-ReadOffsetText', 'Get-TargetReadGain',   # 12.15 rc2 (C5.3) : decalage corrigible de la mesure (Invoke-AlignAnalysis)
          'Get-ReadGainText',   # 12.15 rc2 (C5.8 n 59) : gain de lecture par tete (Res.GainText, en-tete de l export)
@@ -2087,7 +2088,7 @@ $z12['active, ecriture rapide : profil commun garde'] = ($x.Z -ceq '' -and $x.L.
 $x = Invoke-Z12 $true @{ HeadSrc = $z12Ms; HeadK = @{ 0 = 0.8; 1 = 0.8 }; ZoneFix = $false }
 $z12['active, case decochee : ligne de toujours'] = ($x.L.Count -eq 0 -and @($script:RLog) -ccontains $want5n -and $x.C -ceq ($want5 -join "`n"))
 $x = Invoke-Z12 $true @{ HeadSrc = $z12Ms; HeadK = @{ 0 = 0.8; 1 = 0.8 } } $zMain $zWeak 'en'
-$z12['active, anglais'] = ($x.L.Count -eq 1 -and $x.L[0].StartsWith('Check after writing: 2 zone(s) noted, not corrected (') -and $x.L[0].EndsWith('the precompensation written for drive Atelier 2 is kept there.') -and $x.L[0] -notmatch '[éèà]')
+$z12['active, anglais'] = ($x.L.Count -eq 1 -and $x.L[0].StartsWith('Post-write check: 2 zone(s) noted, not corrected (') -and $x.L[0].EndsWith('the precompensation written for drive Atelier 2 is kept there.') -and $x.L[0] -notmatch '[éèà]')
 $z12Bad = @($z12.Keys | Where-Object { -not $z12[$_] })
 Chk 'Z12' ($z12Bad.Count -eq 0) "$($z12.Count) cas : $(@($z12.Keys) -join ' ; ')  ; anglais : « $(Get-Short ([string]$x.L[0]) 90) » ; ecarts : $(if ($z12Bad.Count) { $z12Bad -join ' ; ' } else { 'aucun' })"
 

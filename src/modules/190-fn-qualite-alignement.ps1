@@ -2090,40 +2090,53 @@ function Get-AlignDiskId($tracks, [string]$path, [string]$drive, $metrics = $nul
     return $id
 }
 
-function Test-AlignSameDisk($prev, $cur, [string]$path, [switch]$DriveOnly) {
+function Test-AlignSameDisk($prev, $cur, [string]$path, [switch]$DriveOnly, $metrics = $null) {
     # 12.15 rc2 (D2) : deux lectures de la meme disquette, par le meme lecteur, sur les memes pistes (Get-AlignDiskId) ?
     # Meme lecteur et memes pistes ; puis, quand la premiere lecture a une empreinte : au moins les trois quarts de ses blocs
     # retrouves dans les tours de la meme piste de la lecture $path ([ScpStats]::Match, 030 ; regle de la sonde de la
     # restauration, 300). Sans empreinte de la premiere lecture, ou flux illisible : lecteur et pistes seulement (on ne
     # peut pas distinguer deux disquettes : comparaison comme avant la 12.15). -DriveOnly (reglage du lecteur, mesure
-    # continue) : lecteur et pistes seulement, une disquette mal relue pendant le reglage n est pas une autre disquette
+    # continue) : une disquette mal relue pendant le reglage n est pas une autre disquette. Etape 12q : autre disquette
+    # seulement si la piste de l empreinte est lue saine ($metrics, cle « c.h » -> Get-TrackMetrics), si ses en-tetes de
+    # secteurs (AmigaDOS ou IBM, Get-AlignTrackId, 196) donnent le cylindre et la tete demandes, donc pas une piste voisine
+    # sous une tete decalee, et si l empreinte n y est pas ; sinon (en-tetes absents, sans $metrics) : lecteur et pistes seulement
     if (-not $prev -or -not $cur) { return $false }
     if ([string]$prev.Drive -cne [string]$cur.Drive -or [string]$prev.Keys -cne [string]$cur.Keys) { return $false }
     $fp = [string[]]@($prev.Fp | Where-Object { $_ })
-    if ($DriveOnly -or $fp.Count -eq 0) { return $true }
+    if ($fp.Count -eq 0) { return $true }
+    $c = [int][math]::Floor([int]$prev.Tn / 2); $h = [int]$prev.Tn % 2
+    if ($DriveOnly) {
+        $m = $null; if ($metrics) { $m = $metrics["$c.$h"] }
+        if (-not $m -or $m.Bad -or $m.NoSignal -or $m.Weak -or [int]$m.Level -ne 0) { return $true }
+    }
     $hit = 0
     try {
         $fl = Read-ScpTrackFlux $path ([int]$prev.Tn)
         if (-not $fl -or $fl.Count -eq 0) { return $true }
         $hit = [int][ScpStats]::Match($fl, [double]$prev.Cell, $fp)
+        if ($DriveOnly -and $hit * 4 -lt $fp.Count * 3) {
+            $id = Get-AlignTrackId ([ScpStats]::SectorIds([int[]]$fl[0], 0)) $c $h
+            if ($null -eq $id.Offset -or [int]$id.Offset -ne 0 -or [int]$id.Head -ne $h) { return $true }
+        }
     } catch { return $true }
     return ($hit * 4 -ge $fp.Count * 3)
 }
 
-function Set-AlignSeries($cur, [string]$path, [switch]$DriveOnly) {
+function Set-AlignSeries($cur, [string]$path, [switch]$DriveOnly, $metrics = $null) {
     # 12.15 rc2 (D2) : serie de mesures comparables (tendance et meilleure moyenne de l onglet Qualite). Premiere mesure
     # depuis l ouverture ou « Reinitialiser » : la serie commence ($script:AlignDisk) ; meme disquette, memes pistes et
     # meme lecteur que la premiere mesure de la serie (Test-AlignSameDisk) : la serie continue ; sinon mesure precedente
     # et meilleure moyenne oubliees, ligne de journal, nouvelle serie. Rend $true quand la mesure n est comparee a rien
     # 12.15 (etape 12p) : serie ouverte par une mesure sans empreinte (disquette mal lue) : elle prend celle de la premiere
-    # mesure qui en a une, sinon aucune autre disquette n y serait plus reconnue
+    # mesure qui en a une, sinon aucune autre disquette n y serait plus reconnue. Etape 12q : nouvelle serie : scores du guide
+    # (AlPosScores) oublies aussi, ils venaient de l autre disquette
     if ($null -eq $script:AlignDisk) { $script:AlignDisk = $cur; return $false }
-    if (Test-AlignSameDisk $script:AlignDisk $cur $path -DriveOnly:$DriveOnly) {
+    if (Test-AlignSameDisk $script:AlignDisk $cur $path -DriveOnly:$DriveOnly -metrics $metrics) {
         if (@($script:AlignDisk.Fp | Where-Object { $_ }).Count -eq 0 -and @($cur.Fp | Where-Object { $_ }).Count -gt 0) { $script:AlignDisk = $cur }
         return $false
     }
     Append-Log (T 'Mesure : disquette, pistes ou lecteur différents de la mesure précédente ; tendance et meilleure moyenne repartent de cette mesure.')
-    $script:AlignPrev = $null; $script:AlignBest = @{}; $script:AlignDisk = $cur
+    $script:AlignPrev = $null; $script:AlignBest = @{}; $script:AlPosScores = @{}; $script:AlignDisk = $cur
     return $true
 }
 
@@ -2505,9 +2518,13 @@ function Invoke-AlignAnalysis {
             $sv = Get-ScoreVerdict $scItems
             $avg = [math]::Round($total / $count, 0)
             # 12.15 rc2 (D2) : tendance et meilleure moyenne comparees seulement a une mesure de la meme disquette, par le meme
-            # lecteur, sur les memes pistes (Set-AlignSeries) ; sinon « sans comparaison » (Res.NoCmp, carte : 195)
+            # lecteur, sur les memes pistes (Set-AlignSeries) ; sinon « sans comparaison » (Res.NoCmp, carte : 195). Etape 12q :
+            # premiere passe exploitable apres le clic (AlignFresh, 530) jugee sur l empreinte aussi : le reglage n a pas
+            # commence, une disquette changee depuis la mesure precedente est une autre disquette ; ensuite, et en mode guide,
+            # il faut en plus une piste saine aux en-tetes attendus (Test-AlignSameDisk)
             $noCmp = $false
-            try { $noCmp = [bool](Set-AlignSeries (Get-AlignDiskId $tracks $script:AlignTmp $drvM $amk $(if ($ipfM) { $ipfM.Prot } else { $null })) $script:AlignTmp -DriveOnly:([bool]($script:AlignLoop -or ($chkAlGuide -and $chkAlGuide.Checked)))) } catch { $noCmp = $false }
+            try { $noCmp = [bool](Set-AlignSeries (Get-AlignDiskId $tracks $script:AlignTmp $drvM $amk $(if ($ipfM) { $ipfM.Prot } else { $null })) $script:AlignTmp -DriveOnly:([bool](($script:AlignLoop -and -not $script:AlignFresh) -or ($chkAlGuide -and $chkAlGuide.Checked))) -metrics $amk) } catch { $noCmp = $false }
+            $script:AlignFresh = $false
             if (-not $script:AlignBest.ContainsKey('_global') -or $avg -lt $script:AlignBest['_global']) { $script:AlignBest['_global'] = $avg }
             $trend = ''
             if ($noCmp) { $trend = (T '   sans comparaison (autre disquette, autres pistes ou autre lecteur)'); $res.NoCmp = $true }

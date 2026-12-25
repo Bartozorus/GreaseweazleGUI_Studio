@@ -22,6 +22,10 @@ $Wt = Get-TestRoot $Wt
 #      de la commande relancee ; perdu deux fois : interrompue ; gw.exe disparu pendant l attente : boutons rendus
 #  G2  effacement en echec avant l ecriture (code non nul, « Command Failed » avec le code 0, port perdu deux fois, « Arreter »
 #      pendant l attente) : etat de la disquette au journal, une fois ; echec sur la premiere piste : rien n en est dit
+#  G6  (etape 12q) de meme avant une ecriture « Rapide », avec et sans controle : son seul effacement en echec, bloque, port perdu,
+#      ou « Arreter » pendant lui et pendant l attente ; suivi perime d une ecriture arretee : rien pour une autre operation
+#  D3  (etape 12q) effacement bloque sur la disquette d origine d une restauration : l avis dit les pistes a retablir et de ne pas
+#      relancer la restauration ; sur une copie : avis d avant
 #  G3  mesure : port perdu deux fois a la relecture des pistes en erreur : l analyse a lieu, cause gardee, relectures suivantes sautees
 #  G4  mesure sur l image : phase « effacement » pendant l attente d une relance ; « ecriture » pendant celle d une ecriture
 #  G5  gw en echec a la premiere relecture du controle : ecriture finie, controle interrompu ; bilan de verification de gw garde
@@ -99,6 +103,7 @@ function Set-TmCaseSettings([string]$name) {
         switch -Regex ($w) {
             '^n=(\d+)$' { Set-Setting 'eraseHfreqPasses' ([int]$Matches[1]) }
             '^rapide$' { $chkWSlow.Checked = $false }
+            '^seule$' { $chkWPostCheck.Checked = $false }
             '^sans$' { $chkWPreErase.Checked = $false }
             default { throw "reglage de cas inconnu : $w" }
         }
@@ -481,6 +486,51 @@ try {
 } catch { Chk 'E1' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
 ${function:Test-GwEraseHang} = $realHang; ${function:Test-GwHangEnd} = $realEnd
 
+try {
+    # Etape 12q : disquette d origine (« Ecraser quand meme ») : ecriture (premiere tete reecrite, seconde bloquee), relance trop
+    # tardive, horloge reculee, reecriture du controle ; cylindres preserves ; copie : avis d avant
+    foreach ($x in @('110', 'Get-GwHangOrigText'), @('300', 'Get-RestoreLostText')) { if ([System.IO.File]::ReadAllText((Get-FkMod $Wt $x[0])).Contains("function $($x[1]) ")) { . (Export-TmFunctions (Get-FkMod $Wt $x[0]) @($x[1]) "origine-$($x[0])") } }
+    $b = @(); $tNr = ' Ne relancez pas la restauration sur cette disquette : elle relirait des pistes vierges.'
+    $tOr = "Vérifiez le câble USB et l'alimentation du lecteur avant de rétablir ces pistes. Si le blocage revient, insérez une disquette déjà enregistrée, cliquez sur « MESURER LA DISQUETTE », puis remettez la disquette d'origine et recommencez."
+    $tL2 = 'Relance de l''effacement annulée : trop de temps a passé depuis l''arrêt de gw (ordinateur en veille ?).'; $tB2 = 'Relance de l''effacement annulée : l''heure de l''ordinateur a changé pendant l''attente.'
+    $hOne = [string[]]@('erase', '--drive=A', '--hfreq', '--tracks=c=0-3:h=1')
+    foreach ($c in @(@{ N = 'trois blocages'; S = $tN -f '0.1' }, @{ N = 'veille'; S = $tL2; Ms = 7200000 }, @{ N = 'horloge'; S = $tB2; Ms = -3600000 }, @{ N = 'preserves'; S = $tN -f '0.1' }, @{ N = 'controle'; S = $tN -f '2.1' }, @{ N = 'copie'; S = $tN -f '0.1' })) {
+        $rs = @{ Stage = 'write'; OnOriginal = ($c.N -cne 'copie'); Orig = 'C:\x\orig.scp' }; if ($c.N -ceq 'preserves') { $rs.Preserved = @(40, 41); $rs.KeepSpec = 'c=0-39,42-79:step=2' }
+        if ($c.N -ceq 'controle') { Start-BlCheck @('1.0', '2.1') @{ $i2 = @{ K = 1 }; ($i2 + 1) = @{ K = 1 }; ($i2 + 2) = @{ K = 1 } }; $script:Restore = $rs; $k = '2.1' }
+        else {
+            Reset-Bl @{ 0 = @{ K = 1 }; 1 = @{ K = 1 }; 2 = @{ K = 1 } }; $null = New-ProgPlan @(, $hOne); $script:Restore = $rs; $k = '0.1'; $script:WriteQueue.Enqueue([string[]]@('write'))
+            $script:EraseLog = @{ Owner = 'write'; Round = 0; Erased = @{ '0.0' = $true; '1.0' = $true }; Written = @{ '0.0' = $true; '1.0' = $true } }; Start-Gw $hOne
+        }
+        if ($c.Ms) { [void](Wait-Bl { $script:GwPortRetry }); Step-Bl $c.Ms }
+        [void](Wait-Bl { $script:BlMsg.Count } 2000); for ($i = 0; $i -lt 50; $i++) { Step-Bl }
+        $lost = $(if ($c.N -ceq 'preserves') { "Pistes de la disquette d'origine effacées et non réécrites : $k. Leur contenu est dans l'image lue orig.scp. N'écrivez pas cette image en entier : les cylindres 40-41, laissés intacts pour garder la protection, seraient perdus. Pour rétablir les pistes effacées, choisissez cette image dans l'onglet Écriture, tapez « c=0-39,42-79:step=2 » dans le champ Pistes de ses options avancées, puis cliquez sur « ÉCRIRE LA DISQUETTE »." }
+                  else { "Pistes de la disquette d'origine effacées et non réécrites : $k. Leur contenu est dans l'image lue orig.scp : écrivez cette image sur la disquette pour les rétablir." })
+        $w = $(if ($c.N -ceq 'copie') { "$($c.S)`n`n$tV`n`n$tH" } else { "$($c.S)`n`n$lost$tNr`n`n$tOr" })
+        if ($script:BlMsg.Count -ne 1 -or $script:BlMsg[0] -cne "Effacement interrompu|OK|Warning|$w" -or $btnStop.Enabled -or $script:Restore) { $b += "$($c.N) : $($script:BlMsg.Count) avis, « $($script:BlMsg[0]) »" }
+        if ($c.N -cne 'copie' -and @($script:FkLog | Where-Object { "$_".Contains("relancez l'opération") }).Count) { $b += "$($c.N) : journal" }
+    }
+    foreach ($t in $tNr, $tOr, $tL2, $tB2) { $script:Lang = 'en'; $e = T $t; $script:Lang = 'fr'; if ($e -ceq $t -or $e -match '[éèàê«»]') { $b += "anglais : $t" } }
+    Chk 'D3' ($b.Count -eq 0) "effacement bloque sur la disquette d origine : pistes a retablir, champ Pistes des cylindres preserves, jamais « relancez l operation » ; copie : avis d avant ; ecarts : $(Get-Bad $b)"
+} catch { $script:Lang = 'fr'; Chk 'D3' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
+
+try {
+    # Etape 12q : effacement en echec avec le code 0, port perdu deux fois, gw silencieux pendant l ecriture : sur la disquette
+    # d origine deja en partie effacee, le journal ne dit jamais de relancer ; sur une copie : textes d avant
+    $b = @(); $cf = 'Command Failed: Erase: WriteProtected'; $wOr = [string[]]@('write', '--drive=A', '--no-verify', '--tracks=c=0-3:h=1', '"x.adf"')
+    foreach ($c in @(@{ N = 'echec code 0'; A = $hOne; P = @{ 0 = @{ Cut = 2; Last = $cf } }; L = 'ERREUR : l''effacement a échoué' }, @{ N = 'port perdu'; A = $hOne; P = @{ 0 = @{ Port = $true }; 1 = @{ Port = $true } }; L = 'ERREUR : Greaseweazle déconnecté' },
+                     @{ N = 'incomplete'; A = $wOr; P = @{ 0 = @{ Cut = 2 } }; L = 'ERREUR : opération incomplète' }, @{ N = 'silence'; A = $wOr; P = @{ 0 = @{ K = 2 } }; L = 'gw n''a rien affiché depuis' })) {
+        foreach ($oo in $true, $false) {
+            Reset-Bl $c.P; $null = New-ProgPlan @(, $c.A); $script:Restore = @{ Stage = 'write'; OnOriginal = $oo; Orig = 'C:\x\orig.scp' }
+            $script:EraseLog = @{ Owner = 'write'; Round = 0; Erased = @{ '0.0' = $true; '3.1' = $true }; Written = @{ '0.0' = $true } }; Start-Gw $c.A
+            for ($i = 0; $i -lt 700; $i++) { Step-Bl }      # 140 s : au-dela des 90 s de silence signalees
+            $l = @($script:FkLog | Where-Object { "$_".Contains($c.L) }); $rl = @($l | Where-Object { "$_" -match 'relancer|relancez' }).Count
+            if ($l.Count -lt 1 -or $rl -ne $(if ($oo) { 0 } else { $l.Count })) { $b += "$($c.N), original $oo : $($l.Count) ligne(s), $rl avec « relancer » : $($l -join ' / ')" }
+            $script:Restore = $null; $script:GwProc = $null; $script:GwPortRetry = $null; $script:EraseLog = $null
+        }
+    }
+    Chk 'D4' ($b.Count -eq 0) "disquette d origine en partie effacee : effacement en echec, port perdu, ecriture incomplete, gw silencieux : jamais « relancer » ; copie : textes d avant ; ecarts : $(Get-Bad $b)"
+} catch { $script:Restore = $null; Chk 'D4' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
+
 '--- G : fins dites telles qu elles sont (etape 12p)'
 $wOne = [string[]]@('write', '--drive=A', '--no-verify', '--tracks=c=0-3:h=0-1', '"x.adf"'); $portL = 'ERREUR : Greaseweazle déconnecté'
 $tE5 = 'Écriture arrêtée pendant l''effacement (passe 5 sur 8) : rien n''a été écrit ; les pistes déjà effacées sont vierges.'
@@ -524,13 +574,45 @@ try {
     Chk 'G2' ($b.Count -eq 0) "effacement en echec avant l ecriture : etat de la disquette au journal, une fois, des qu une piste est effacee a coup sur ; ecarts : $(Get-Bad $b)"
 } catch { Chk 'G2' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
 try {
+    # Etape 12q : ecriture « Rapide » : un seul effacement (commande 0), puis l ecriture (commande 1), etape de la chaine
+    $b = @(); $tE1 = 'Écriture arrêtée pendant l''effacement : rien n''a été écrit ; les pistes déjà effacées sont vierges.'; $cf = 'Command Failed: Erase: WriteProtected'
+    foreach ($rg in 'rapide', 'rapide;seule') {
+        foreach ($c in @(@{ N = 'code 1'; P = @{ 0 = @{ Code = 1; Cut = 6; Last = '** FATAL ERROR: x' } }; I = 1; W = 1 }, @{ N = 'Command Failed, code 0'; P = @{ 0 = @{ Cut = 6; Last = $cf } }; I = 1; W = 1 },
+                         @{ N = 'premiere piste'; P = @{ 0 = @{ Cut = 1; Last = $cf } }; I = 1; W = 0 }, @{ N = 'arret'; P = @{ 0 = @{ K = 6 } }; Stop = 'gw'; I = 1; W = 1 },
+                         @{ N = 'arret pendant l attente'; P = @{ 0 = @{ K = 6 } }; Stop = 'relance'; I = 1; W = 1 }, @{ N = 'port perdu apres un blocage'; P = @{ 0 = @{ K = 6 }; 1 = @{ Port = $true }; 2 = @{ Port = $true } }; I = 3; W = 1 },
+                         @{ N = 'trois blocages'; P = @{ 0 = @{ K = 6 }; 1 = @{ K = 6 }; 2 = @{ K = 6 } }; I = 3; W = 0; Avis = 1 }, @{ N = 'arret pendant l ecriture'; P = @{ 1 = @{ K = 6 } }; Stop = 'write'; I = 2; W = 0 })) {
+            Start-BlWrite 'o' $rg $c.P; $n0 = "$($script:BlCmds[0])"; $el0 = $script:EraseLog
+            if (-not $n0.StartsWith('erase') -or $script:WriteQueue.Count -or [bool]$script:Rep -ne ($rg -ceq 'rapide')) { $b += "$rg, $($c.N) : depart « $n0 », file $($script:WriteQueue.Count), controle $([bool]$script:Rep)" }
+            if ($c.Stop) {
+                [void](Wait-Bl { $(if ($c.Stop -ceq 'relance') { $script:GwPortRetry } elseif ($c.Stop -ceq 'write') { $script:EraseLog.Written.Count -gt 2 } else { $script:EraseLog.Erased.Count -gt 5 }) } 600)
+                Invoke-BlStop
+            }
+            for ($i = 0; $i -lt 300; $i++) { Step-Bl }
+            $n = Get-LogCount 'Écriture arrêtée pendant l''effacement'; $av = @($script:BlMsg | Where-Object { "$_".Contains("`n`n$tE1`n`n") }).Count
+            if ($n -ne $c.W -or ($c.W -and -not $script:FkLog.Contains($tE1)) -or $av -ne [int]$c.Avis -or $script:BlMsg.Count -ne [int]$c.Avis -or $script:BlCmds.Count -ne $c.I -or $script:Chain.Count -or $script:Rep -or $btnStop.Enabled) { $b += "$rg, $($c.N) : $n ligne(s), $av avis, $($script:BlCmds.Count) commandes" }
+        }
+        # Suivi reste d une ecriture arretee : effacement en echec, puis arrete, d une operation a etapes (calibration, Outils)
+        foreach ($m in 'echec', 'arret') {
+            Start-BlErase $eOne $(if ($m -ceq 'echec') { @{ 0 = @{ Code = 1; Cut = 5 } } } else { @{ 0 = @{ K = 5 } } }); $script:EraseLog = $el0; $el0.Written = @{}; $script:Cal = @{ Mode = 'full' }; $script:Chain.Enqueue({ $script:BlWhy.Add('etape suivante') })
+            for ($i = 0; $i -lt 20; $i++) { Step-Bl }; if ($m -ceq 'arret') { Invoke-BlStop }; for ($i = 0; $i -lt 50; $i++) { Step-Bl }
+            if ($el0.Erased.Count -lt 5 -or (Get-LogCount 'Écriture arrêtée') -or $script:BlWhy.Contains('etape suivante')) { $b += "$rg, suivi perime, $m : $(Get-LogCount 'Écriture arrêtée') ligne(s), $($el0.Erased.Count) pistes" }
+        }
+    }
+    Chk 'G6' ($b.Count -eq 0) "ecriture rapide, avec et sans controle : effacement en echec, bloque ou arrete : etat de la disquette dit une fois, comme en « Soignee » ; rien sur la premiere piste, pendant l ecriture, ni pour l effacement d une autre operation ; ecarts : $(Get-Bad $b)"
+} catch { $script:Cal = $null; Chk 'G6' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
+try {
     $b = @(); $rA = [string[]]@('read', '--drive=A', '--tracks=c=3:h=0', '"a.scp"'); $rB = [string[]]@('read', '--drive=A', '--tracks=c=5:h=1', '"b.scp"')
     foreach ($m in 'deux', 'une', 'sans relecture') {
         Reset-Bl $(if ($m -ceq 'une') { @{ 0 = @{ Port = $true } } } else { @{ 0 = @{ Port = $true }; 1 = @{ Port = $true } } })
         $script:QualView = @{ State = 'run'; Kind = 'measure' }; $script:AlignReread = @{ Keys = @('3.0', '5.1'); Cmds = @($rA, $rB); Files = @(); Step = 0; Fault = ''; Stopped = $false }
         $script:Chain.Enqueue({ Invoke-AlignRereadStep }); $script:Chain.Enqueue({ Invoke-AlignRereadStep }); $script:Chain.Enqueue({ $script:BlWhy.Add("analyse : $($script:AlignReread.Fault)") })
         if ($m -ceq 'sans relecture') { $script:AlignReread = $null; $script:Chain.Clear(); $script:Chain.Enqueue({ $script:BlWhy.Add('etape suivante') }); Start-Gw $rA -Soft } else { Invoke-NextChainStep }
+        # Etape 12q : nom de l operation avant la perte du port, apres la relance de la commande et a la fin
+        $op = $(if ($m -ceq 'sans relecture') { 'Préchauffage' } else { 'Nouvelle lecture des pistes en erreur' }); $t1 = [string]$stOp.Text
+        [void](Wait-Bl { $script:GwPortRetry } 600); [void](Wait-Bl { $script:GwProc } 600); $t2 = [string]$stOp.Text; $so = [bool]$script:GwLastSoft
+        if ($script:BlCmds.Count -ne 2 -or -not $so -or $t1 -cne "$op en cours..." -or $t2 -cne "$op en cours..." -or $script:ProgOp -cne $op) { $b += "$m : libelle « $t1 », apres la relance « $t2 »" }
         [void](Wait-Bl { -not $script:GwProc -and -not $script:GwPortRetry } 6000)
+        if ($m -cne 'sans relecture' -and -not ([string]$stOp.Text).StartsWith($op)) { $b += "$m : libelle a la fin « $($stOp.Text) »" }
         $w = $(if ($m -ceq 'deux') { 'analyse : gw a retourné le code 1' } elseif ($m -ceq 'une') { 'analyse : ' } else { '' }); $y = "$($script:BlWhy -join ' , ')"
         if ($y -cne $w -or $script:BlCmds.Count -ne $(if ($m -ceq 'une') { 3 } else { 2 }) -or (Get-LogCount 'Séquence interrompue') -ne [int]($m -ceq 'sans relecture') -or (Get-LogCount $portL) -ne [int]($m -cne 'une') -or $btnStop.Enabled) { $b += "$m : « $y », $($script:BlCmds.Count) commandes" }
     }

@@ -149,7 +149,7 @@ $tx = @{ fr = @('Effacement renforcé des pistes difficiles (10.0, 40.1) : {0} e
          en = @('Reinforced erase of the difficult tracks (10.0, 40.1): {0} plain erase(s) of these tracks only, before the erase of all tracks.', 'Reinforced erase of the difficult tracks (10.0, 40.1): {0} high-frequency erase(s) of these tracks only, after the erase of all tracks.',
                  'Reinforced erase of the difficult tracks…', 'reinforced erase of the difficult tracks (10.0, 40.1): 8 plain then 8 high-frequency in all',
                  'Reinforced erase of the tracks to rewrite (weak tracks) before their rewrite (double-density disk), 8 plain erases then 8 high-frequency: c=1:h=0.',
-                 'Check after writing: track(s) erased and not rewritten after gw stopped: 1.0. They are blank on the disk: write the image again.', 'Check after writing: reinforced erase before rewrite 1/3 of 1 track(s) (weak tracks)...', '', '') }
+                 'Post-write check: track(s) erased and not rewritten after gw stopped: 1.0. They are blank on the disk: write the image again.', 'Post-write check: reinforced erase before rewrite 1/3 of 1 track(s) (weak tracks)...', '', '') }
 $rel.Add('== fin du releve commun')
 if ($hasSet) {
 try {

@@ -348,7 +348,9 @@ function Test-GwPortRetry([int]$code) {
     $cmd = 'gw ' + (@($script:GwLastArgs) -join ' ')
     if ($script:GwPortRetried) {
         $step = if ($script:Cal -and $lblWCal.Visible -and [string]$lblWCal.Text) { ([string]$lblWCal.Text) + (T ' ; ') + $cmd } else { $cmd }
-        Append-Log ((T "ERREUR : Greaseweazle déconnecté : gw n'a pas pu ouvrir son port, ni à la commande ni à la nouvelle tentative. Vérifiez le câble USB, le concentrateur USB et l'alimentation des lecteurs, puis relancez l'opération. Étape atteinte : {0}") -f "$step")
+        # Etape 12q : disquette d origine en partie effacee : sans « relancez » (Get-RestoreLostText, 300, dit quoi faire)
+        $ol = [bool]($script:Restore -and $script:Restore.OnOriginal -and (Get-RestoreLostText))
+        Append-Log ($(if ($ol) { (T "ERREUR : Greaseweazle déconnecté : gw n'a pas pu ouvrir son port, ni à la commande ni à la nouvelle tentative. Vérifiez le câble USB, le concentrateur USB et l'alimentation des lecteurs. Étape atteinte : {0}") } else { (T "ERREUR : Greaseweazle déconnecté : gw n'a pas pu ouvrir son port, ni à la commande ni à la nouvelle tentative. Vérifiez le câble USB, le concentrateur USB et l'alimentation des lecteurs, puis relancez l'opération. Étape atteinte : {0}") }) -f "$step")
         # Corrections de relecture : lecture de prechauffage (GwSoft) comprise : la regle commune arrete la sequence, au lieu
         # de passer a l etape suivante, qui se heurterait au meme port. 12.15 rc4 (etape 12p) : sauf la relecture des pistes en
         # erreur d une mesure (AlignReread, 190) : sa premiere lecture est complete, la suite donne le verdict de celle-ci, avec
@@ -401,7 +403,11 @@ function Invoke-GwPortRetry {
             $script:GwHangN = 0
             if ($orphan) { Append-Log (T "Relance de l'effacement annulée : l'opération a été abandonnée entre-temps.") }
             else {
-                $script:GwHangMsg = $(if ($dt -lt 0) { (T "Relance de l'effacement annulée : l'heure de l'ordinateur a changé pendant l'attente. Vérifiez la disquette, puis relancez l'opération.") } else { (T "Relance de l'effacement annulée : trop de temps a passé depuis l'arrêt de gw (ordinateur en veille ?). Vérifiez la disquette, puis relancez l'opération.") }) + "`n`n" + (Get-GwHangDiskText)
+                # Etape 12q : disquette d origine d une restauration en partie effacee : ni « relancez l operation », ni l etat
+                # general, mais les pistes a retablir et ce qu il faut faire (Get-RestoreLostText, 300)
+                $lost = [string](Get-GwHangOrigText)
+                if ($lost) { $script:GwHangMsg = $(if ($dt -lt 0) { (T "Relance de l'effacement annulée : l'heure de l'ordinateur a changé pendant l'attente.") } else { (T "Relance de l'effacement annulée : trop de temps a passé depuis l'arrêt de gw (ordinateur en veille ?).") }) + "`n`n" + $lost }
+                else { $script:GwHangMsg = $(if ($dt -lt 0) { (T "Relance de l'effacement annulée : l'heure de l'ordinateur a changé pendant l'attente. Vérifiez la disquette, puis relancez l'opération.") } else { (T "Relance de l'effacement annulée : trop de temps a passé depuis l'arrêt de gw (ordinateur en veille ?). Vérifiez la disquette, puis relancez l'opération.") }) + "`n`n" + (Get-GwHangDiskText) }
                 Reset-GwSequence
             }
             # Abandon par une autre operation, qui tourne encore : son affichage n est pas touche
@@ -544,7 +550,9 @@ function Start-Gw([string[]]$gwArgs, [switch]$Soft) {
     $warmRead = [bool]([bool]$Soft -or ($script:Cal -and $script:Cal.Stage -eq 'warmup' -and $first -eq 'read'))
     # 12.11 : arguments transmis a la progression (poids de la commande dans le plan de l etape, New-ProgPlan), sauf pour
     # une lecture de prechauffage et pour la detection des lecteurs, qui n entrent dans aucun plan
-    Start-Progress $(if ($warmRead) { (T 'Préchauffage') } elseif ($verbs.ContainsKey($first)) { $verbs[$first] } else { "gw $first" }) $(if ($warmRead -or $script:Detect) { $null } else { $gwArgs })
+    # Etape 12q : relecture des pistes en erreur d une mesure (AlignReread, 190), -Soft elle aussi, relancee apres un port perdu
+    # comprise (Invoke-GwPortRetry) : son nom, et non « Prechauffage »
+    Start-Progress $(if ($Soft -and $script:AlignReread) { (T 'Nouvelle lecture des pistes en erreur') } elseif ($warmRead) { (T 'Préchauffage') } elseif ($verbs.ContainsKey($first)) { $verbs[$first] } else { "gw $first" }) $(if ($warmRead -or $script:Detect) { $null } else { $gwArgs })
     # 12.8.1 (spec-1281.md § A.7) : arret « Failed to verify Track C.H » de la commande, pose par Read-GwOutput (ecriture)
     $script:GwVerifyFail = $null
     if ($script:GwIsWrite) { $script:WriteRetries = @{}; $script:WriteTracks = @{} }
@@ -659,7 +667,11 @@ function Test-GwSilence([datetime]$now) {
     $sec = "$([int][math]::Floor($s))"
     $ll = [string]$script:GwLastLine
     if ($ll.Length -gt 120) { $ll = $ll.Substring(0, 117) + '...' }
-    if ($ll) { Append-Log ((T "gw n'a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération.") -f $sec, $ll) }
+    # Etape 12q : disquette d origine d une restauration en partie effacee : sans « relancez » (Get-RestoreLostText, 300)
+    $ol = [bool]($script:Restore -and $script:Restore.OnOriginal -and (Get-RestoreLostText))
+    if ($ll -and $ol) { Append-Log ((T "gw n'a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). La commande continue ; si rien ne bouge, cliquez sur « Arrêter ».") -f $sec, $ll) }
+    elseif ($ol) { Append-Log ((T "gw n'a rien affiché depuis {0} s (aucune ligne reçue de cette commande). La commande continue ; si rien ne bouge, cliquez sur « Arrêter ».") -f $sec) }
+    elseif ($ll) { Append-Log ((T "gw n'a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération.") -f $sec, $ll) }
     else { Append-Log ((T "gw n'a rien affiché depuis {0} s (aucune ligne reçue de cette commande). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération.") -f $sec) }
     return $true
 }
@@ -676,6 +688,16 @@ function Get-GwHangDiskText {
         if ($b.Count -gt 0) { return ((Get-RepBlankText $rep) -f "$(Format-TrackList (Sort-TrackKeys $b))") }
     }
     return (T 'Les pistes déjà effacées sont vierges.')
+}
+
+function Get-GwHangOrigText {
+    # Etape 12q : fin de l avis d un effacement abandonne sur la disquette d origine d une restauration (« Ecraser quand meme ») :
+    # pistes effacees et non reecrites, comment les retablir (Get-RestoreLostText, 300), puis le remede du blocage, sans
+    # « relancez l operation » : la restauration relirait des pistes vierges. '' pour toute autre operation. A appeler avant
+    # l arret de la restauration
+    if (-not $script:Restore -or -not $script:Restore.OnOriginal) { return '' }
+    $t = [string](Get-RestoreLostText); if (-not $t) { return '' }
+    return ($t + "`n`n" + (T "Vérifiez le câble USB et l'alimentation du lecteur avant de rétablir ces pistes. Si le blocage revient, insérez une disquette déjà enregistrée, cliquez sur « MESURER LA DISQUETTE », puis remettez la disquette d'origine et recommencez."))
 }
 
 function Test-GwEraseHang([datetime]$now) {
@@ -754,8 +776,10 @@ function Test-GwHangEnd([int]$code) {
         return $true
     }
     $script:GwHangN = 0; $script:GwSoft = $false
-    $script:GwHangMsg = ((T "gw ne répondait plus pendant l'effacement de la piste {0} : l'opération est interrompue.") -f "$($h.Track)") + "`n`n" + [string]$h.Disk + "`n`n" +
-        (T "Vérifiez le câble USB et l'alimentation du lecteur, puis relancez l'opération. Si le blocage revient, insérez une disquette déjà enregistrée, cliquez sur « MESURER LA DISQUETTE », puis remettez votre disquette et relancez.")
+    $lost = [string](Get-GwHangOrigText)      # etape 12q
+    if ($lost) { $script:GwHangMsg = ((T "gw ne répondait plus pendant l'effacement de la piste {0} : l'opération est interrompue.") -f "$($h.Track)") + "`n`n" + $lost }
+    else { $script:GwHangMsg = ((T "gw ne répondait plus pendant l'effacement de la piste {0} : l'opération est interrompue.") -f "$($h.Track)") + "`n`n" + [string]$h.Disk + "`n`n" +
+        (T "Vérifiez le câble USB et l'alimentation du lecteur, puis relancez l'opération. Si le blocage revient, insérez une disquette déjà enregistrée, cliquez sur « MESURER LA DISQUETTE », puis remettez votre disquette et relancez.") }
     Append-Log (T "gw ne répondait plus pendant l'effacement : l'opération est arrêtée.")
     return $false
 }

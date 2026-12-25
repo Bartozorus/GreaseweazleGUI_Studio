@@ -307,6 +307,7 @@ $btnAlStart.Add_Click({
     if (-not (Confirm-PatternMeasure)) { return }         # 12.15 rc3 : ecritures en attente de la table par motif (143)
     $script:AlLastMove = 0
     $script:QualView.Pass = 0                             # 12.8 (lot 3a) : nouvelle serie, passes de la mesure continue depuis 1
+    $script:AlignFresh = $true                            # etape 12q : disquette pas encore reconnue depuis ce clic (Invoke-AlignAnalysis, 190)
     Start-AlignCycle
 })
 
@@ -326,7 +327,7 @@ $btnAlRef.Add_Click({
 
 $btnAlReset = New-Object System.Windows.Forms.Button
 $btnAlReset.Text = (T 'Réinitialiser'); $btnAlReset.Location = '438,40'; $btnAlReset.Size = '120,40'
-$tip.SetToolTip($btnAlReset, (T 'Efface le meilleur score, la tendance, la référence et le guide.'))
+$tip.SetToolTip($btnAlReset, (T "Efface le meilleur score, la tendance, la référence et le guide.`nÀ faire aussi si vous changez de disquette en mesure continue ou en mode guide et que la carte n'affiche pas « sans comparaison »."))
 $btnAlReset.Add_Click({
     $script:AlignBest = @{}; $script:AlignPrev = $null; $script:AlignRef = $null; $script:AlignLast = $null; $script:AlignLastInfo = $null
     $script:AlignDisk = $null     # 12.15 rc2 (D2) : la mesure suivante commence une serie (Set-AlignSeries, 190)

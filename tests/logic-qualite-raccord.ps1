@@ -332,7 +332,7 @@ $cr = if ($crr.Count -eq 1) { $crr[0].Extent.Text } else { '' }
 $iCum = $cr.IndexOf('if ([int]$m.JoinDrop -gt 0) { $jn += [int]$m.JoinDrop; $jt += $key;')
 $iLine = $cr.IndexOf('if ($jn -gt 0) { Append-Log ((T "Restauration : {0}") -f (Get-ScpIdxJoinText $jn $jt $jm $jf)) }')
 $iSum = $cr.IndexOf('Append-Log ((T "Restauration : flux de l''original, {0}.") -f "$txt")')
-$iRef = $cr.IndexOf('if ($sane -eq 0 -or $crit * 2 -gt $n) {')
+$iRef = $cr.IndexOf('if ($sane -eq 0 -or $crit * 2 -gt $n')
 Chk 'W5' ($iCum -gt $cr.IndexOf('$m = Get-TrackMetrics $t[$tn]; $n++') -and $iCum -lt $iRef -and $iLine -gt $iSum -and $iSum -gt $iRef -and $iRef -gt 0) "restauration (300) : cumul des trous ecartes dans la boucle des pistes (position $iCum), ligne « Restauration : » apres le bilan ($iLine > $iSum) et apres le test de refus ($iRef)"
 # 12.15 (lot 2b) : remise de la piste qui garde un autre trou juste apres ses metriques, avant le niveau et le cumul ;
 # Undo-ScpIdxJoinDrop appelee de 300 seulement (ni la mesure, 190, ni le controle de la copie, 170)

@@ -145,6 +145,7 @@ $script:ConfirmRemember = $false   # 12.12 rc12 : case « Retenir ce choix » de
 $script:Chain = New-Object System.Collections.Generic.Queue[scriptblock]
 $script:AlignLoop   = $false
 $script:AlignNextAt = $null
+$script:AlignFresh  = $false    # etape 12q : mesure lancee par le bouton, aucune passe encore comparee a la serie (190, 530)
 $script:QualPauseBar = $false    # 12.8 (lot 5, D20) : barre de boutons dans l etat « pause d une mesure continue » (Set-Busy)
 $script:PagesBusy = $false       # 12.12 rc12 : commande gw en cours pour la zone des pages (Set-Busy, Update-PagesEnabled)
 $script:AlignBest   = @{}

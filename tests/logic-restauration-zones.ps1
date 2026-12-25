@@ -586,6 +586,20 @@ foreach ($c in @(@('simple face', 'fr', 'nosig', '', $w9f), @('anglais', 'en', '
 }
 Chk 'U9' ($g9.Count -eq 0) "refus d une disquette simple face (82 cylindres) : la cause dite est la bonne, en francais et en anglais ; deux tetes critiques ou autre tete sans piste saine : texte d avant ; ecarts : $(if ($g9.Count) { $g9 -join ' // ' } else { 'aucun' })"
 
+# U10 (etape 12q) : une face entiere illisible, exactement la moitie des pistes (lecture de 80 cylindres, ou de 82 dont les
+# deux derniers se lisent) : refus, meme texte ; une piste de moins, la moitie repartie sur les deux tetes, ou une lecture de
+# quelques cylindres seulement : lecture gardee
+$g10 = @(); $w10f = 'fail 1 lecture sans données exploitables : {0} piste(s) critique(s) sur {1}, toutes sur la tête {2} (fin du disque mise à part). Disquette simple face, que la restauration ne prend pas en charge, ou tête {2} encrassée ?'
+$w10e = 'fail 1 read without usable data: {0} critical track(s) out of {1}, all on head {2} (end of the disk aside). Single-sided disk, which the restoration does not support, or dirty head {2}?'
+foreach ($c in @(@('80 cylindres', 'fr', 80, 1, 80, 'nosig', $w10f), @('anglais', 'en', 80, 1, 80, 'nosig', $w10e), @('tete 0, critiques', 'fr', 80, 0, 80, 'crit', $w10f), @('82 cylindres', 'fr', 82, 1, 82, 'nosig', $w10f),
+                 @('79 sur 160', 'fr', 80, 1, 79, 'nosig', ''), @('deux tetes, 80 sur 160', 'fr', 80, -1, 40, 'nosig', ''), @('40 cylindres', 'fr', 40, 1, 40, 'nosig', $w10f), @('5 cylindres', 'fr', 5, 1, 5, 'nosig', ''))) {
+    $o10 = @{}; foreach ($i in 0..([int]$c[4] - 1)) { if ([int]$c[3] -ge 0) { $o10["$i.$($c[3])"] = $c[5] } else { $o10["$i.0"] = $c[5]; $o10["$i.1"] = $c[5] } }
+    $script:Lang = $c[1]; Set-FkDisk ([int]$c[2]) $o10; $null = Invoke-RzRead $fDummy; $script:Lang = 'fr'
+    $x10 = @($script:RsCalls | Where-Object { $_.StartsWith('fail 1 ') }) -join ' | '; $w10 = $(if ($c[6]) { $c[6] -f $c[4], (2 * [int]$c[2]), $c[3] } else { '' })
+    if ($x10 -cne $w10) { $g10 += "$($c[0]) : « $x10 »" }
+}
+Chk 'U10' ($g10.Count -eq 0) "une face entiere illisible, moitie exacte des pistes : refus et cause, en francais et en anglais ; 79 pistes sur 160, la moitie sur les deux tetes, ou une lecture de quelques cylindres : lecture gardee ; ecarts : $(if ($g10.Count) { $g10 -join ' // ' } else { 'aucun' })"
+
 '--- E : pistes faibles en fin de tete (B6, vraie Get-RestoreEdgeGroup)'
 function New-EdgeRead([int]$cyls, $lvOver = @{}, $extra = @{}) {
     $lv = @{}; for ($c = 0; $c -lt $cyls; $c++) { foreach ($h in 0, 1) { $lv["$c.$h"] = 0 } }
@@ -704,7 +718,7 @@ Chk 'S1' ($bad.Count -eq 0) "cles nouvelles traduites, placeholders presents : $
 $ew = [string]$srcFn['Enter-RestoreWait']
 Chk 'S2' ($ew.Contains('$nCr = [int]$r.Read.Crit; if ($r.Read.UnfKeys) { $nCr -= $r.Read.UnfKeys.Count }') -and $ew.Contains('if ($nCr -gt 0) { $msg = ((T "{0} piste(s) critique(s) dans la lecture') -and -not $ew.Contains('-f "$($r.Read.Crit)")')) 'consigne de l attente (Enter-RestoreWait, non executee : controles WinForms) : pistes critiques citees sans les non formatees'
 $crr = [string]$srcFn['Complete-RestoreRead']
-Chk 'S3' ($crr.Contains('if ($sane -eq 0 -or $crit * 2 -gt $n) {') -and $crr.Contains('if ($lv -ge 2) { $crit++; $critKeys[$key] = $true }')) 'garde de refus et comptage des critiques ecrits comme en 12.15 rc1'
+Chk 'S3' ($crr.Contains('if ($sane -eq 0 -or $crit * 2 -gt $n -or ($oneHead -and $crit * 2 -eq $n -and $n -ge $std)) {') -and $crr.Contains('if ($lv -ge 2) { $crit++; $critKeys[$key] = $true }')) 'garde de refus et comptage des critiques ecrits comme en 12.15 rc1 ; etape 12q : en plus, une face entiere illisible (U10)'
 
 $sw2 = $null
 "=== bilan logic-restauration-zones : $($script:NChk - $script:Fail) conformes sur $($script:NChk)"

@@ -187,13 +187,13 @@ $nLog = @($script:RLog | Where-Object { $_ -ceq $kNc }).Count
 $script:Lang = 'en'; $en = T $kNc; $script:Lang = 'fr'
 Chk 'QS3' (-not $s1 -and -not $s2 -and $keep2 -and $s3 -and $reset3 -and -not $s4 -and $s5 -and $nLog -eq 2 -and $script:RLog.Count -eq 2 -and $en -ceq 'Measurement: disk, tracks or drive differ from the previous measurement; trend and best average restart from this measurement.') "premiere mesure : serie ouverte ($s1) ; meme disquette relue : serie gardee ($s2, mesure precedente et meilleure moyenne gardees $keep2) ; autre disquette : nouvelle serie ($s3, oubli $reset3) ; relue : gardee ($s4) ; retour a A : nouvelle serie ($s5) ; $nLog ligne(s) de journal ; anglais"
 
-# QS5 (12.15, etape 12p) : reglage du lecteur et mesure continue (-DriveOnly) : lecteur et pistes seulement
+# QS5 (12.15, etape 12p) : reglage du lecteur et mesure continue (-DriveOnly) : lecteur et pistes seulement ; condition : QS7
 $script:AlignDisk = $idA; $script:AlignPrev = 80; $script:AlignBest = @{ '_global' = 75 }; $script:RLog.Clear()
 $d1 = Set-AlignSeries $idB $pB -DriveOnly; $k1 = ($script:AlignPrev -eq 80 -and [object]::ReferenceEquals($script:AlignDisk, $idA) -and $script:RLog.Count -eq 0)
 $d2 = Set-AlignSeries $idAb $pA2 -DriveOnly; $script:AlignDisk = $idA; $d3 = Set-AlignSeries $idA5 $pA5 -DriveOnly
 $script:AlignDisk = $idA; $d4 = Set-AlignSeries $idB $pB
 $call5 = [string]$f190['Invoke-AlignAnalysis'].Extent.Text
-Chk 'QS5' (-not $d1 -and $k1 -and $d2 -and $d3 -and $d4 -and $call5.Contains('$script:AlignTmp -DriveOnly:([bool]($script:AlignLoop -or ($chkAlGuide -and $chkAlGuide.Checked))))')) "reglage du lecteur, mesure continue : contenu non retrouve, serie gardee ($d1), sans ligne de journal ; autre lecteur ($d2) ou autres pistes ($d3) : nouvelle serie ; hors de ces modes : nouvelle serie ($d4)"
+Chk 'QS5' (-not $d1 -and $k1 -and $d2 -and $d3 -and $d4 -and $call5.Contains('$script:AlignTmp -DriveOnly:([bool](($script:AlignLoop -and -not $script:AlignFresh) -or ($chkAlGuide -and $chkAlGuide.Checked))) -metrics $amk)')) "reglage du lecteur, mesure continue : contenu non retrouve, serie gardee ($d1), sans ligne de journal ; autre lecteur ($d2) ou autres pistes ($d3) : nouvelle serie ; hors de ces modes : nouvelle serie ($d4)"
 # QS6 (12.15, etape 12p) : premiere mesure sans empreinte : la serie prend celle de la premiere mesure qui en a une
 $script:AlignDisk = $null; $script:AlignPrev = $null; $script:AlignBest = @{}; $script:RLog.Clear()
 $n1 = Set-AlignSeries $idN $pA; $script:AlignPrev = 80
@@ -203,12 +203,67 @@ $n4 = Set-AlignSeries $idN $pA2; $k4 = [object]::ReferenceEquals($script:AlignDi
 $n5 = Set-AlignSeries $idB $pB
 Chk 'QS6' (-not $n1 -and -not $n2 -and $k2 -and -not $n3 -and $k3 -and -not $n4 -and $k4 -and $n5 -and $script:RLog.Count -eq 1) "premiere mesure sans empreinte ($n1), relue sans ($n2), puis avec : serie gardee ($n3) et reconnue par elle ($k3) ; empreinte gardee ensuite ($k4) ; autre disquette : nouvelle serie ($n5)"
 
+# QS7 (etape 12q) : vraie condition de -DriveOnly dans Invoke-AlignAnalysis : premiere passe exploitable d une mesure continue
+# (AlignFresh, pose au clic, 530, oublie une fois la serie jugee : une passe sans aucune piste ne le consomme pas) jugee aussi
+# sur l empreinte (disquette changee depuis la mesure precedente : nouvelle serie) ; passes suivantes et mode guide sans
+# piste jugee (sans -metrics) : lecteur et pistes seulement ; mesure simple : empreinte
+$b7 = @(); $ca7 = @($f190['Invoke-AlignAnalysis'].FindAll({ param($x) $x -is $tCmd -and $x.GetCommandName() -eq 'Set-AlignSeries' }, $true))
+$pa7 = @($(if ($ca7.Count -eq 1) { $ca7[0].CommandElements | Where-Object { $_ -is [System.Management.Automation.Language.CommandParameterAst] -and $_.ParameterName -eq 'DriveOnly' } }))
+if ($pa7.Count -ne 1) { $b7 += 'condition introuvable' }
+else {
+    $gen7 = Join-Path $here 'gen-qualite-serie-guide.ps1'; [System.IO.File]::WriteAllText($gen7, 'function Get-QsDriveOnly { return ' + $pa7[0].Argument.Extent.Text + ' }', (New-Object System.Text.UTF8Encoding($true))); . $gen7
+    foreach ($c in @(@{ N = 'mesure simple'; L = $false; P = 0; F = $true; G = $false; W = $true }, @{ N = 'continue, premiere passe'; L = $true; P = 1; F = $true; G = $false; W = $true }, @{ N = 'continue, deuxieme passe, premiere jugee'; L = $true; P = 2; F = $true; G = $false; W = $true },
+                     @{ N = 'continue, deuxieme passe'; L = $true; P = 2; F = $false; G = $false; W = $false }, @{ N = 'guide'; L = $false; P = 0; F = $true; G = $true; W = $false }, @{ N = 'guide et continue, premiere passe'; L = $true; P = 1; F = $true; G = $true; W = $false })) {
+        $script:AlignLoop = $c.L; $script:QualView = @{ Pass = $c.P }; $script:AlignFresh = $c.F; $chkAlGuide = New-Object PSObject -Property @{ Checked = $c.G }
+        foreach ($d in 'autre', 'meme') {
+            $script:AlignDisk = $idA; $script:AlignPrev = 80; $script:AlignBest = @{ '_global' = 75 }; $script:RLog.Clear(); $w7 = ($c.W -and $d -ceq 'autre')
+            $r7 = if ($d -ceq 'autre') { Set-AlignSeries $idB $pB -DriveOnly:(Get-QsDriveOnly) } else { Set-AlignSeries (Get-AlignDiskId $tAj $pAj 'ALPHA' (Get-QsMetrics $tAj)) $pAj -DriveOnly:(Get-QsDriveOnly) }
+            if ([bool]$r7 -ne $w7 -or ($null -eq $script:AlignPrev) -ne $w7 -or $script:RLog.Count -ne [int]$w7) { $b7 += "$($c.N), $d disquette : $r7" }
+        }
+        if ($c.N -ceq 'continue, premiere passe') {        # la serie rouverte tient aux passes suivantes
+            $script:AlignDisk = $idA; $null = Set-AlignSeries $idB $pB -DriveOnly:(Get-QsDriveOnly); $script:QualView.Pass = 2; $script:AlignFresh = $false; if ((Set-AlignSeries $idB $pB -DriveOnly:(Get-QsDriveOnly)) -or -not [object]::ReferenceEquals($script:AlignDisk, $idB)) { $b7 += 'suite de la nouvelle serie' }
+        }
+    }
+    $script:AlignLoop = $false; $chkAlGuide = $null
+}
+Chk 'QS7' ($b7.Count -eq 0) "disquette changee avant une mesure continue : reconnue a la premiere passe, comme par une mesure simple ; meme disquette mal relue : serie gardee ; passes suivantes et mode guide : lecteur et pistes seulement ; ecarts : $(if ($b7.Count) { $b7 -join ' // ' } else { 'aucun' })"
+
+# QS8 (etape 12q) : disquette changee pendant une mesure continue ou en mode guide (-DriveOnly avec les metriques) : pistes
+# AmigaDOS fabriquees (generateur de logic-alignement-assistant, donnees tirees de la « disquette ») ; nouvelle serie quand la
+# piste de l empreinte est saine et porte les en-tetes demandes ; gigue, tete decalee d un cylindre, piste mauvaise : gardee
+try {
+    $sb8 = New-Object System.Text.StringBuilder; $n8 = 0; $o8 = '$pay[$i] = ($i * 7 + $s * 13 + $track * 3) % 256'
+    foreach ($fd in (Get-QsAst (Join-Path $Wt 'tests/logic-alignement-assistant.ps1')).FindAll({ param($x) $x -is $tFn -and @('Add-AaRaw', 'Add-AaBits', 'Add-AaBytes', 'Add-AaLongOE', 'New-AaAmigaCells', 'ConvertTo-AaFlux') -contains $x.Name }, $false)) {
+        $n8++; $x8 = $fd.Extent.Text; if ($fd.Name -ceq 'New-AaAmigaCells') { if (-not $x8.Contains($o8)) { throw 'donnees du generateur introuvables' }; $x8 = $x8.Replace($o8, '$script:AaX = ($script:AaX * 48271) % 2147483647; $pay[$i] = [int]($script:AaX % 256)') }
+        [void]$sb8.AppendLine($x8)
+    }
+    foreach ($fd in (Get-QsAst (Join-Path $mods '196-fn-alignement-assistant.ps1')).FindAll({ param($x) $x -is $tFn -and $x.Name -eq 'Get-AlignTrackId' }, $false)) { $n8++; [void]$sb8.AppendLine($fd.Extent.Text) }
+    foreach ($st in $a040.EndBlock.Statements) { if ($st.Extent.Text -match '^\$script:Align(IdMin|IdShare)\s*= ') { $n8++; [void]$sb8.AppendLine($st.Extent.Text) } }
+    if ($n8 -ne 9) { throw "$n8 definitions sur 9" }
+    $gen8 = Join-Path $here 'gen-qualite-serie-entetes.ps1'; [System.IO.File]::WriteAllText($gen8, $sb8.ToString(), (New-Object System.Text.UTF8Encoding($true))); . $gen8
+    function New-Qs8([string]$name, [long]$disk, [int]$off, [int]$jit) {
+        $t = @{}; foreach ($tn in 0..3) { $trk = $tn + 2 * $off; [long]$script:AaX = $disk * 1000 + 7 * $trk + 1; $f = [int[]](ConvertTo-AaFlux (New-AaAmigaCells $trk 11 512) 2000 $jit 25); $t[$tn] = @($f, $f, $f) }
+        $p = Join-Path $here $name; Write-QsScp $p $t 3; return $p
+    }
+    $b8 = @(); $p8 = New-Qs8 'qs8-a.scp' 11 0 0; $t8 = Read-ScpFile $p8 -IdxJoin; $id8 = Get-AlignDiskId $t8 $p8 'ALPHA' (Get-QsMetrics $t8); $k8 = "$([int][math]::Floor($id8.Tn / 2)).$($id8.Tn % 2)"
+    foreach ($c in @(@{ N = 'meme disquette, gigue'; D = 11; O = 0; J = 150; W = $false }, @{ N = 'autre disquette'; D = 23; O = 0; J = 0; W = $true }, @{ N = 'autre disquette, gigue'; D = 23; O = 0; J = 150; W = $true }, @{ N = 'meme disquette, tete decalee d un cylindre'; D = 11; O = 1; J = 0; W = $false },
+                     @{ N = 'autre disquette, piste mauvaise'; D = 23; O = 0; J = 0; W = $false; Bad = $true }, @{ N = 'autre disquette, sans metriques'; D = 23; O = 0; J = 0; W = $false; No = $true })) {
+        $p = New-Qs8 'qs8-x.scp' $c.D $c.O $c.J; $t = Read-ScpFile $p -IdxJoin; $m = Get-QsMetrics $t; $idc = Get-AlignDiskId $t $p 'ALPHA' $m
+        if ([int]$m[$k8].Level -ne 0) { $b8 += "$($c.N) : piste de niveau $($m[$k8].Level)" }
+        if ($c.Bad) { $m[$k8].Level = 1 }
+        $script:AlignDisk = $id8; $script:AlignPrev = 80; $script:AlignBest = @{ '_global' = 75 }; $script:AlPosScores = @{ 1 = 70 }; $script:RLog.Clear()
+        $r8 = if ($c.No) { Set-AlignSeries $idc $p -DriveOnly } else { Set-AlignSeries $idc $p -DriveOnly -metrics $m }
+        if ([bool]$r8 -ne $c.W -or ($null -eq $script:AlignPrev) -ne $c.W -or $script:AlPosScores.Count -ne [int](-not $c.W) -or $script:RLog.Count -ne [int]$c.W) { $b8 += "$($c.N) : $r8" }
+    }
+    Chk 'QS8' ($b8.Count -eq 0) "disquette changee pendant une mesure continue ou en mode guide : reconnue sur une piste saine aux en-tetes attendus, scores du guide oublies ; relue avec gigue, tete decalee, piste mauvaise ou sans jugement : serie gardee ; ecarts : $(if ($b8.Count) { $b8 -join ' // ' } else { 'aucun' })"
+} catch { Chk 'QS8' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
+
 '--- QS4 : branchement (statique)'
 $iaa = [string]$f190['Invoke-AlignAnalysis'].Extent.Text
 $i1 = $iaa.IndexOf('Set-AlignSeries (Get-AlignDiskId $tracks $script:AlignTmp $drvM $amk'); $i2 = $iaa.IndexOf("if (-not `$script:AlignBest.ContainsKey('_global')")
 $s530 = [System.IO.File]::ReadAllText((Join-Path $mods '530-ui-onglets-techniques.ps1'), [System.Text.Encoding]::UTF8)
 $s040 = [System.IO.File]::ReadAllText((Join-Path $mods '040-etat-formats.ps1'), [System.Text.Encoding]::UTF8)
-Chk 'QS4' ($i1 -gt 0 -and $i2 -gt $i1 -and $iaa.Contains('if ($noCmp) { $trend = (T ''   sans comparaison (autre disquette, autres pistes ou autre lecteur)''); $res.NoCmp = $true }') -and $s530 -match '(?m)^\s*\$script:AlignDisk = \$null' -and $s040 -match '(?m)^\$script:AlignDisk\s+= \$null') "Invoke-AlignAnalysis : serie jugee avant la meilleure moyenne, « sans comparaison » ; « Reinitialiser » (530) et etat initial (040) : serie vide"
+Chk 'QS4' ($i1 -gt 0 -and $i2 -gt $i1 -and $iaa.Contains('if ($noCmp) { $trend = (T ''   sans comparaison (autre disquette, autres pistes ou autre lecteur)''); $res.NoCmp = $true }') -and $s530 -match '(?m)^\s*\$script:AlignDisk = \$null' -and $s040 -match '(?m)^\$script:AlignDisk\s+= \$null' -and $iaa -match '-metrics \$amk\) \} catch \{ \$noCmp = \$false \}\r?\n\s*\$script:AlignFresh = \$false' -and $s530 -match '(?m)^\s*\$script:AlignFresh = \$true' -and $s040 -match '(?m)^\$script:AlignFresh\s+= \$false') "Invoke-AlignAnalysis : serie jugee avant la meilleure moyenne, « sans comparaison » ; « Reinitialiser » (530) et etat initial (040) : serie vide"
 
 $nk = if ($script:Fail) { " ; non conformes : $($script:FailIds -join ', ')" } else { '' }
 "=== bilan logic-qualite-serie : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

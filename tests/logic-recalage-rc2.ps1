@@ -43,6 +43,13 @@ $Wt = Get-TestRoot $Wt
 #      l etape 2) ses deux blocs extraits par l arbre syntaxique et executes avec des echelles bouchonnees : avec un
 #      lecteur cible, union ; sans lecteur cible ou sans courbe croisee, echelle propre seule ; echelle croisee en echec,
 #      echelle propre gardee ; piste deja ecartee pour une autre raison et cylindre hors des blocs inchanges.
+#  C58 (etape 12q) offre du recalage pour la marque de la disquette relue (Invoke-TargetRecalOffer reelle, fenetre
+#      bouchonnee) : decision, fenetre et journal = valeur que l ecriture suivante emploiera (Get-TargetRecalPlan), sur le
+#      scenario B, B, A puis A et sur 40 magasins tires ; propose aussi quand seule la valeur de toutes les marques change ;
+#      sans marque : comme avant.
+#  C59 (etape 12q) liste des pistes ecrites (Wrote) : forme, configuration, taille ; image au-dela du cylindre 79 et image a
+#      pistes vides mesurees de 0 a 79 : recalage propose, pistes non ecrites hors du jugement ; mesure incomplete : refus ;
+#      memoire sans liste et cas nominal : comme avant ; pistes protegees et adaptees d une disquette reconnue.
 #  C57 marque : Select-TargetRecalItems, application (Get-TargetRecalPlan : deux relectures de la marque ou plus, sinon
 #      toutes ; phrase du journal), marque gardee par la relecture, configuration.
 # Non couvert ici : une ecriture et une mesure reelles, la fenetre « Lecteurs » affichee (geste « Oublier les relectures
@@ -609,6 +616,199 @@ $script:C56X = $false; $p3 = Invoke-C56 'BETA'; $script:C56X = $true
 $script:C56Throw = $true; $p4 = Invoke-C56 'BETA'; $script:C56Throw = $false
 $script:FkTgt = 'BETA'
 Chk 'C56b' ($tries.Count -eq 2 -and $p1 -ceq '5.0=longueur,6.0=protegee,7.1=longueur' -and $p2 -ceq '5.0=longueur,6.0=protegee' -and $p3 -ceq $p2 -and $p4 -ceq $p2) "lecteur cible : $p1 (union, 9.0 hors des blocs) ; sans lecteur cible : $p2 ; sans courbe croisee : $p3 ; echelle croisee en echec : $p4"
+
+# =====================================================================================================================
+'--- C58 : recalage propose, montre et journalise pour la marque de la disquette relue (12.15, etape 12q)'
+# Magasin d avant ($list : @(estimation, marque)), memoire de l ecriture relue (marque, recalage deja ecrit $o), relecture
+# d ecart $o - $est : l estimation de cette relecture vaut $est
+function Set-FkStore($list) {
+    $i = 0
+    $its = @(foreach ($x in $list) { $i++; New-FkItem "V$i" ([double]$x[0]) ('2026-11-{0:00} 10:00:00' -f $i) ([string]$x[1]) })
+    foreach ($h in 0, 1) { $script:TargetRecal["ALPHA>BETA|std_h$h"] = @{ Ns = (Get-TargetRecalNs $its); N = $its.Count; Items = $its; XDate = $XD; XKey = "std_h$h"; Calc = $script:CalibCalc; At = '2026-11-20 10:00:00' } }
+}
+function Invoke-FkOffer([string]$brand, [double]$est, [int]$o, [bool]$ans, [string]$id = 'WN') {
+    $m = New-FkMem -id $id -o0 $o -o1 $o; $m.Brand = $brand
+    $script:LastTargetWrites = @{ 'ALPHA>BETA' = $m }; $script:Log.Clear(); $script:ConfirmN = 0; $script:ConfirmArgs = $null; $script:ConfirmAns = $ans
+    return [string](Invoke-TargetRecalOffer @{ Kind = 'measure'; Health = 0; At = $AT; Ctx = @{ Drive = 'BETA' } } (New-FkRead @{ 0 = ($o - $est); 1 = ($o - $est) } $GB))
+}
+# Recalage que l ecriture suivante emploie (calcul de l ecriture lui-meme)
+function Get-FkWriteNs([string]$brand, [int]$h = 0) { return [double](Get-TargetRecalPlan @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'std' } @{ Apply = $true; Src = @{ 0 = 'mesure'; 1 = 'mesure' }; Brand = $brand } $xc $true).O[$h] }
+Reset-Fk
+Set-FkStore @(@(12.0, 'SONY'), @(12.0, 'SONY'))
+$r1 = Invoke-FkOffer 'KAO' 4.0 10 $true 'WK1'
+$n1 = Get-FkWriteNs 'KAO'
+$r2 = Invoke-FkOffer 'KAO' 4.0 8 $true 'WK2'
+$w2 = if ($script:ConfirmArgs) { [string]$script:ConfirmArgs.Text } else { '' }; $l2 = [string]@($script:Log)[-1]
+$n2 = Get-FkWriteNs 'KAO'; $nS = Get-FkWriteNs 'SONY'; $nG = Get-FkWriteNs 'TDK'
+Chk 'C58a' ($r1 -ceq 'stored' -and (Near $n1 8.4) -and $r2 -ceq 'stored' -and (Near $n2 3.4) -and (Near $nS 10.3) -and (Near $nG 7.4) -and (Near ([double]$script:TargetRecal['ALPHA>BETA|std_h0'].Ns) 7.4)) "deux relectures SONY puis deux KAO : seconde KAO $r2 (pas de 1 ns toutes marques, de 5 ns pour KAO) ; ecriture suivante KAO $n2 ns, SONY $nS ns, autre marque $nG ns ; magasin toutes marques"
+$c58b = ($w2.Contains('recalage +3,4 ns, au lieu de +8,4 ns sur 3 relecture(s)') -and $w2.Contains('Valeurs des disquettes KAO ; pour une marque dont moins de deux écritures ont été relues : +7,4 ns, au lieu de +8,4 ns (la valeur que montre la fenêtre « Lecteurs »).') -and
+         $w2 -match ': −5[^ ]ns par rapport à cette écriture')
+Chk 'C58b' $c58b "fenetre : valeur que l ecriture KAO emploiera, effet sur la courbe, valeur des marques peu relues"
+Chk 'C58c' ($l2 -ceq "Courbe croisée ALPHA → BETA recalée sur la relecture de l'écriture du 22/11/2026 10:00 : tête 0 +3,4 ns ; tête 1 +3,4 ns ; ajouté aux prochaines écritures pour le lecteur BETA (courbe croisée inchangée). Tête 0, 1 : valeurs des disquettes KAO ; pour une marque dont moins de deux écritures ont été relues : tête 0 +7,4 ns ; tête 1 +7,4 ns.") "journal : « $l2 »"
+# Valeur de la marque inchangee, valeur de toutes les marques changee d au moins 2 ns (la plus ancienne relecture sort du magasin)
+Reset-Fk
+Set-FkStore @(@(20.0, 'SONY'), @(4.0, 'KAO'), @(4.0, 'KAO'), @(4.0, 'KAO'), @(4.0, 'KAO'))
+$gA = Get-FkWriteNs 'TDK'
+$r3 = Invoke-FkOffer 'KAO' 4.0 4 $false; $w3 = if ($script:ConfirmArgs) { [string]$script:ConfirmArgs.Text } else { '' }
+Chk 'C58d' ($r3 -ceq 'declined' -and (Near $gA 6.8) -and $w3.Contains('recalage +3,8 ns, au lieu de +3,7 ns sur 4 relecture(s)') -and $w3.Contains('ont été relues : +3,8 ns, au lieu de +6,8 ns')) "recalage KAO presque inchange, celui des autres marques change de 3 ns : propose ($r3), les deux valeurs montrees"
+# Ni la marque ni toutes les marques : rien propose, valeurs de la marque au journal
+Reset-Fk
+Set-FkStore @(@(7.0, 'SONY'), @(4.0, 'KAO'), @(4.0, 'KAO'))
+$r4 = Invoke-FkOffer 'KAO' 4.0 3 $true; $l4 = [string]@($script:Log)[-1]
+Chk 'C58e' ($r4 -ceq 'small' -and $script:ConfirmN -eq 0 -and @($script:TargetRecal['ALPHA>BETA|std_h0'].Items).Count -eq 3 -and $l4.Contains('recalage en vigueur +3,4 ns, +3,6 ns avec cette relecture') -and $l4.EndsWith("rien n'est enregistré. Tête 0, 1 : valeurs des disquettes KAO.")) "variation sous 2 ns dans les deux cas : « $l4 »"
+# Sans marque, ou premiere relecture d une marque deja proche du recalage en vigueur : comme avant (toutes les marques,
+# textes sans marque)
+$c58f = $true
+foreach ($x5 in @(@('', 4.0, '+7,4'), @('TDK', 7.0, '+8,1'))) {
+    Reset-Fk; Set-FkStore @(@(12.0, 'SONY'), @(12.0, 'SONY'), @(4.0, 'KAO'))
+    $r5 = Invoke-FkOffer $x5[0] $x5[1] 8 $true; $l5 = [string]@($script:Log)[-1]
+    $c58f = ($c58f -and $r5 -ceq 'small' -and $l5.Contains("recalage en vigueur +8,4 ns, $($x5[2]) ns avec cette relecture") -and $l5.EndsWith("rien n'est enregistré."))
+}
+Chk 'C58f' $c58f "disquette sans marque, ou marque neuve proche du recalage en vigueur : recalage de toutes les marques, texte d avant ; dernier : « $l5 »"
+# Marque neuve, magasin plein d une autre : premiere relecture proposee et gardee malgre un petit pas, la seconde donne a la
+# marque son propre recalage ; la meme disquette mesuree encore n est pas reproposee
+Reset-Fk
+Set-FkStore @(@(12.0, 'SONY'), @(12.0, 'SONY'), @(12.0, 'SONY'), @(12.0, 'SONY'), @(12.0, 'SONY'))
+$tFst = 'Disquettes KAO : première relecture gardée ; elle compte avec celles des autres disquettes, et cette marque aura sa propre valeur dès que deux relectures seront gardées.'
+$q1 = Invoke-FkOffer 'KAO' 4.0 ([int][math]::Round((Get-FkWriteNs 'KAO'))) $true 'WI1'
+$t1 = [string]$script:ConfirmArgs.Text; $j1i = [string]@($script:Log)[-1]; $v1 = Get-FkWriteNs 'KAO'
+$q1b = Invoke-FkOffer 'KAO' 4.0 ([int][math]::Round($v1)) $true 'WI1'
+$q2 = Invoke-FkOffer 'KAO' 4.0 ([int][math]::Round($v1)) $true 'WI2'
+$t2 = [string]$script:ConfirmArgs.Text; $v2 = Get-FkWriteNs 'KAO'
+Chk 'C58i' ($q1 -ceq 'stored' -and @([regex]::Matches($t1, [regex]::Escape($tFst))).Count -eq 1 -and $j1i.EndsWith(' ' + $tFst) -and $q1b -ceq 'small' -and $q2 -ceq 'stored' -and -not $t2.Contains('première relecture gardée') -and (Near $v2 3.4)) "cinq relectures SONY, disquettes KAO : premiere $q1 (ecriture suivante $v1 ns), remesuree $q1b, seconde $q2 (ecriture suivante $v2 ns)"
+# Marque qui perd son tri : une de ses deux relectures sort du magasin ; dit dans la fenetre et au journal
+Reset-Fk
+Set-FkStore @(@(12.0, 'SONY'), @(12.0, 'SONY'), @(2.0, 'KAO'), @(2.0, 'KAO'), @(2.0, 'KAO'))
+$s0 = Get-FkWriteNs 'SONY'; $q3 = Invoke-FkOffer 'KAO' 2.0 2 $true 'WJ'; $s1 = Get-FkWriteNs 'SONY'
+$t3 = [string]$script:ConfirmArgs.Text; $j3 = [string]@($script:Log)[-1]; $sg3 = '+0.0;-0.0;0.0'
+$tLost = "disquettes SONY : $(Format-UiNum $s1 $sg3) ns au lieu de $(Format-UiNum $s0 $sg3) ns, car il en reste moins de deux relectures gardées."
+$script:Lang = 'en'; $e58j = @(Get-TargetRecalNotes @(@{ Head = 0; Phys = 1; First = 'KAO'; Lost = @(@{ Name = 'SONY'; Old = 10.3; New = 3.8 }) }) -Phys); $script:Lang = 'fr'
+Chk 'C58j' ($q3 -ceq 'stored' -and [math]::Abs($s0 - $s1) -ge 2 -and $t3.Contains("Tête 0, $tLost") -and $t3.Contains("Tête 1, $tLost") -and $j3.Contains(" Tête 0, $tLost Tête 1, $tLost") -and $e58j.Count -eq 2 -and $e58j[0] -ceq 'Head 1, SONY disks: +3.8 ns instead of +10.3 ns, because fewer than two of their read-backs are still kept.' -and $e58j[1].StartsWith('KAO disks: first read-back kept;')) "SONY perd son tri : $s0 -> $s1 ns, dit ; journal « $j3 »"
+# Propriete : valeur annoncee (avant, apres) = valeur du calcul de l ecriture (avant, apres), marques et dates d oubli tirees
+[long]$xs = 77; $bad58 = @(); $nBr = 0
+for ($k = 0; $k -lt 40; $k++) {
+    Reset-Fk; $l = @()
+    $xs = ($xs * 48271) % 2147483647; $nI = 1 + [int]($xs % 5)
+    for ($i = 0; $i -lt $nI; $i++) { $xs = ($xs * 48271) % 2147483647; $l += , @(([double]([int]($xs % 300) - 150) / 10), @('KAO', 'SONY', '')[[int](($xs -shr 9) % 3)]) }
+    Set-FkStore $l
+    $xs = ($xs * 48271) % 2147483647
+    if ($xs % 3 -eq 0) { [void](Set-TargetRecalSince 'ALPHA' 'BETA' ([datetime]::ParseExact(('2026-11-{0:00}' -f (1 + [int](($xs -shr 5) % 6))), 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture))) }
+    $bn = @('KAO', 'SONY')[$k % 2]
+    $m = New-FkMem -id 'WP'; $m.Brand = $bn
+    $bf = Get-FkWriteNs $bn
+    $up = Get-TargetRecalUpdate 'ALPHA' 'BETA' $m (Get-TargetRecalReadback $m (New-FkRead @{ 0 = -5.0; 1 = 3.0 } $GB) 0 $AT 'BETA' 'BETA') ([datetime]::ParseExact('2026-12-01', 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture))
+    $st0 = Get-TargetRecalStep $up[0]
+    foreach ($u in $up) { $script:TargetRecal[[string]$u.Key] = $u.New }
+    if ($up[0].Br) { $nBr++ }
+    if ([int]$st0.Old -ne [int][math]::Round($bf) -or [int]$st0.New -ne [int][math]::Round((Get-FkWriteNs $bn))) { $bad58 += $k }
+}
+Chk 'C58g' ($bad58.Count -eq 0 -and $nBr -ge 8) "40 magasins tires ($nBr tries par marque) : valeurs annoncees = valeurs de l ecriture, avant et apres ; ecarts : $($bad58.Count)"
+$script:Lang = 'en'
+$e58 = @((T 'Tête {0} : valeurs des disquettes {1}.'), (T 'Tête {0} : valeurs des disquettes {1} ; pour une marque dont moins de deux écritures ont été relues : {2}.'), (T 'Valeurs des disquettes {0} ; pour une marque dont moins de deux écritures ont été relues : {1} ns, au lieu de {2} ns (la valeur que montre la fenêtre « Lecteurs »).'))
+$script:Lang = 'fr'
+Chk 'C58h' ($e58[0] -ceq 'Head {0}: values for {1} disks.' -and $e58[1] -ceq 'Head {0}: values for {1} disks; for a brand with fewer than two writes read back: {2}.' -and $e58[2] -ceq 'Values for {0} disks; for a brand with fewer than two writes read back: {1} ns, instead of {2} ns (the value shown in the "Drives" window).') 'textes anglais'
+
+# =====================================================================================================================
+'--- C59 : relecture jugee sur la liste des pistes ecrites (12.15, etape 12q)'
+function New-FkKeys([int]$n, [string[]]$not = @()) { $k = @{}; foreach ($h in 0, 1) { for ($c = 0; $c -lt $n; $c++) { if ($not -notcontains "$c.$h") { $k["$c.$h"] = $true } } }; return $k }
+function New-FkWrote([string]$wrote, [int]$n) { $m = New-FkMem -id 'WL'; $m.Tracks = $n; if ($wrote) { $m.Wrote = $wrote }; return $m }
+function Invoke-FkRead($m, $rd, [int]$health = 0, [string]$path = '') {
+    $script:LastTargetWrites = @{ 'ALPHA>BETA' = $m }; $script:Log.Clear(); $script:ConfirmN = 0; $script:ConfirmAns = $false
+    return [string](Invoke-TargetRecalOffer @{ Kind = 'measure'; Health = $health; At = $AT; Ctx = @{ Drive = 'BETA' } } $rd $path)
+}
+Reset-Fk
+$c59a = $false; $d59 = ''
+try {
+    $sp = ConvertTo-TrackSpans @((New-FkKeys 82 @('40.1', '5.0')).Keys); $bk = ConvertFrom-TrackSpans $sp
+    $no = @(foreach ($q in '', '0-79', '2:0-79', '0:9-2', '0:0-999', '0:0-79;', '0:0-79;x', '0:,1') { (ConvertFrom-TrackSpans $q).Count })
+    $d59 = $sp; $c59a = ($sp -ceq '0:0-4,6-81;1:0-39,41-81' -and $bk.Count -eq 162 -and -not $bk.ContainsKey('40.1') -and $bk.ContainsKey('81.1') -and (ConvertTo-TrackSpans @()) -ceq '' -and (ConvertTo-TrackSpans @('3.1')) -ceq '1:3' -and @($no | Where-Object { $_ -ne 0 }).Count -eq 0)
+} catch { $d59 = "$($_.Exception.Message)" }
+Chk 'C59a' $c59a "liste des pistes en texte court, aller-retour : $d59 ; textes illisibles : aucune liste"
+# Fin d une ecriture : liste gardee, configuration (aller-retour), taille ; sans piste annoncee par gw : pas de champ
+$script:TargetWritePending = New-FkMem -id 'WE1'; $script:TargetWritePending.Src = 'ALPHA'; $script:TargetWritePending.Tgt = 'BETA'
+$stE = @{}; foreach ($k in @((New-FkKeys 82).Keys)) { $stE[$k] = @{ Bad = $false; Weak = $false; Level = 0; Ooc = 0.0; R3 = 1.5; R4 = 2.0; Cell = 2000; Asym = 0.0; Score = 60; J = 40 } }
+$repE = @{ State = $stE; Written = (New-FkKeys 82 @('40.1')); HeadPrecomp = @{ 0 = '0=40'; 1 = '0=38' }; Zones = @() }
+Complete-TargetWriteMemory $true $repE
+$mE = $script:LastTargetWrites['ALPHA>BETA']
+$j1 = Export-LastTargetWrites | ConvertTo-Json -Depth 12; $z1 = (Export-LastTargetWrites | ConvertTo-Json -Depth 12 -Compress).Length
+$iE = Import-LastTargetWrites ($j1 | ConvertFrom-Json); $wE = [string]$script:LastTargetWrites['ALPHA>BETA'].Wrote
+[void](Import-LastTargetWrites (($j1 -replace '"tracks":\s*163', '"tracks": 160') | ConvertFrom-Json)); $wBad = [string]$script:LastTargetWrites['ALPHA>BETA'].Wrote
+$mE.Remove('Wrote'); $script:LastTargetWrites = @{ 'ALPHA>BETA' = $mE }; $z0 = (Export-LastTargetWrites | ConvertTo-Json -Depth 12 -Compress).Length
+$hasW = (Export-LastTargetWrites | ConvertTo-Json -Depth 12).Contains('wrote')
+$script:TargetWritePending = New-FkMem -id 'WE2'; $script:TargetWritePending.Src = 'ALPHA'; $script:TargetWritePending.Tgt = 'BETA'; $repE.Written = @{}
+Complete-TargetWriteMemory $true $repE
+$c59b = ($wE -ceq '0:0-81;1:0-39,41-81' -and [int]$iE.Bad -eq 0 -and $wBad -ceq '' -and -not $hasW -and -not $script:LastTargetWrites['ALPHA>BETA'].ContainsKey('Wrote') -and ($z1 - $z0) -gt 0 -and ($z1 - $z0) -lt 60)
+Chk 'C59b' $c59b "memoire : « $wE », $($z1 - $z0) caracteres de plus dans la configuration ($z0 -> $z1) ; liste en desaccord avec le nombre de pistes, ou pistes inconnues de gw : pas de liste"
+# Image au-dela du cylindre 79 : 164 pistes ecrites, mesure des cylindres 0 a 79
+Reset-Fk
+$rd80 = New-FkRead @{ 0 = 6.0; 1 = 4.0 } $GB
+$m164 = New-FkWrote '0:0-81;1:0-81' 164
+$a1 = Invoke-FkRead $m164 $rd80; $cn1 = $script:ConfirmN
+$evL = Get-TargetRecalReadback $m164 $rd80 0 $AT 'BETA' 'BETA'
+$a2 = Invoke-FkRead $m164 (New-FkRead @{ 0 = 6.0; 1 = 4.0 } $GB 82)
+$a3 = Invoke-FkRead (New-FkWrote '' 164) $rd80; $l3 = [string]@($script:Log)[-1]
+Chk 'C59c' ($a1 -ceq 'declined' -and $cn1 -eq 1 -and (Near ([double]$evL.Heads['0'].Est) -6.0) -and [int]$evL.Heads['0'].N -eq 80 -and $a2 -ceq 'declined' -and $a3 -ceq 'refused' -and
+              $l3.EndsWith("non proposé : 160 piste(s) relue(s), l'écriture en a écrit 164 : mesurez les mêmes cylindres et les mêmes têtes.")) "164 pistes ecrites, 0 a 79 mesures : fenetre proposee ($a1), estimation $($evL.Heads['0'].Est) ns ; 0 a 81 mesures : proposee ; memoire sans liste : refus d avant"
+# Image a pistes vides : relues illisibles, sans signal ou avec un ancien contenu ; etat de la mesure critique
+$rdV = New-FkRead @{ 0 = 6.0; 1 = 4.0 } $GB
+$rdV['0.0'] = @{ Bad = $true; Weak = $false; Level = 2; Ooc = 0.0; R3 = 0.0; R4 = 0.0; Cell = 0.0 }
+$rdV['40.1'] = @{ Bad = $false; NoSignal = $true; Weak = $false; Level = 0; Ooc = 0.0; R3 = 1.9; R4 = 2.6; Cell = 900 }
+for ($c = 61; $c -lt 80; $c++) { $rdV["$c.0"].R3 = 1.6; $rdV["$c.0"].R4 = 2.1 }
+$mV = New-FkWrote '0:1-60;1:0-39,41-79' 139
+$b1 = Invoke-FkRead $mV $rdV 2; $lb = (@($script:Log) -join ' | ')
+$evV = Get-TargetRecalReadback $mV $rdV 2 $AT 'BETA' 'BETA'
+Chk 'C59d' ($b1 -ceq 'declined' -and [int]$evV.Heads['0'].N -eq 60 -and $evV.Ok -and $evV.Heads['0'].Ok -and $evV.Heads['1'].Ok -and [int]$evV.Heads['1'].N -eq 79 -and [math]::Abs([double]$evV.Heads['0'].Est + 6.0) -le 0.5 -and (Near ([double]$evV.Heads['1'].Est) -4.0)) "pistes non ecrites (illisible, sans signal, ancien contenu) hors du jugement malgre l etat critique de la mesure : $b1, $($evV.Heads['0'].N) et $($evV.Heads['1'].N) pistes retenues$(if ($lb) { ' ; ' + $lb })"
+# Une piste ECRITE en defaut refuse toujours, elle seule nommee
+$rdV['10.1'] = @{ Bad = $true; Weak = $false; Level = 2; Ooc = 0.0; R3 = 0.0; R4 = 0.0; Cell = 0.0 }
+$b2 = Invoke-FkRead $mV $rdV 2; $lb2 = [string]@($script:Log)[-1]
+$rdN = New-FkRead @{ 0 = 6.0; 1 = 4.0 } $GB; $rdN['12.0'] = @{ Bad = $false; NoSignal = $true; Weak = $false; Level = 0; Ooc = 0.0; R3 = 1.9; R4 = 2.6; Cell = 900 }
+$b3 = Invoke-FkRead $m164 $rdN; $lb3 = [string]@($script:Log)[-1]
+Chk 'C59e' ($b2 -ceq 'refused' -and $lb2.Contains('en erreur ou instable(s) : 10.1)') -and -not $lb2.Contains('40.1') -and $b3 -ceq 'refused' -and $lb3.Contains('piste(s) relue(s) sans signal : 12.0)')) "piste ecrite illisible : « $lb2 » ; piste ecrite sans signal : refus"
+# Mesure incomplete : refus qui dit quoi mesurer ; image ordinaire : texte d avant ; autant de pistes, mais d autres : refus
+$rd40 = New-FkRead @{ 0 = 6.0; 1 = 4.0 } $GB 78
+$d1 = Invoke-FkRead $m164 $rd40; $ld1 = [string]@($script:Log)[-1]
+$d2 = Invoke-FkRead (New-FkWrote '0:0-79;1:0-79' 160) $rd40; $ld2 = [string]@($script:Log)[-1]
+$rdO = @{}; for ($c = 20; $c -lt 60; $c++) { foreach ($h in 0, 1) { $rdO["$c.$h"] = $rd80["$c.$h"] } }
+$d3 = Invoke-FkRead (New-FkWrote '0:0-39;1:0-39' 80) $rdO
+$script:Lang = 'en'; $te = (T "la mesure ne contient pas {0} piste(s) écrite(s) ({1}) : mesurez « Complet (0-79) », têtes 0+1"); $script:Lang = 'fr'
+Chk 'C59f' ($d1 -ceq 'refused' -and $ld1.EndsWith('non proposé : la mesure ne contient pas 4 piste(s) écrite(s) (78.0, 78.1, 79.0, 79.1) : mesurez « Complet (0-79) », têtes 0+1.') -and $d2 -ceq 'refused' -and
+              $ld2.EndsWith("non proposé : 156 piste(s) relue(s), l'écriture en a écrit 160 : mesurez les mêmes cylindres et les mêmes têtes.") -and $d3 -ceq 'refused' -and $te -ceq 'the measurement lacks {0} written track(s) ({1}): measure "Full (0-79)", heads 0+1') "mesure incomplete : « $ld1 » ; image ordinaire : texte d avant ; 80 pistes mesurees qui ne sont pas les 80 ecrites : $d3"
+# Cas nominal : memes pistes, avec ou sans liste : meme jugement, meme fenetre, meme journal
+$nom = @(foreach ($wr in '', '0:0-79;1:0-79') { $rg = Invoke-FkRead (New-FkWrote $wr 160) $rd80; "$rg # $($script:ConfirmArgs.Text) # $(@($script:Log) -join ' | ') # $(Get-TargetRecalReadback (New-FkWrote $wr 160) $rd80 1 $AT 'BETA' 'BETA' | ForEach-Object { "$($_.Ok) $($_.Fam) $(@($_.Why | ForEach-Object { $_.Text }) -join ' ') $($_.Heads['0'].Est) $($_.Heads['1'].N)" })" })
+Chk 'C59g' ($nom[0].StartsWith('declined') -and $nom[0] -ceq $nom[1]) 'mesure et ecriture sur les memes pistes : resultat, fenetre et journal identiques avec et sans la liste'
+# Mesure continue : etendue a mesurer selon l image
+$lt = @(foreach ($m in (New-FkWrote '' 160), (New-FkWrote '0:0-79;1:0-79' 160), $m164, $mV) { $script:AlignLoop = $true; $script:QualView = @{ Pass = 1 }; [void](Invoke-FkRead $m $rd80); [string]@($script:Log)[-1] }); $script:AlignLoop = $false
+Chk 'C59h' ($lt[0] -ceq $lt[1] -and $lt[0].EndsWith("(mêmes cylindres et mêmes têtes que l'écriture).") -and $lt[2] -ceq $lt[3] -and $lt[2].EndsWith('Faites une mesure simple de la disquette écrite le 22/11/2026 10:00 (« Complet (0-79) », têtes 0+1).')) "mesure continue : « $($lt[2]) » ; image ordinaire : texte d avant"
+# Pistes protegees et adaptees : disquette reconnue (SCP synthetique de 4 pistes), etendue differente de l ecriture
+$mP = New-FkWrote '0:0-81;1:0-81' 164; $mP.Fp = $fpA; $mP.FpTn = 0; $mP.FpCell = 2000.0; $mP.Prot = [string[]]@('0.1', '81.0'); $mP.Mix = [string[]]@('1.0')
+$script:LastTargetWrites = @{ 'ALPHA>BETA' = $mP }
+$k1 = Get-TargetWriteProt 'BETA' $mA $pA; $x1 = Get-TargetWriteMix 'BETA' $mA $pA
+$mP.Wrote = '0:0-81;1:1-81'; $mP.Tracks = 163; $k2 = Get-TargetWriteProt 'BETA' $mA $pA
+$mP.Remove('Wrote'); $k3 = Get-TargetWriteProt 'BETA' $mA $pA; $x3 = Get-TargetWriteMix 'BETA' $mA $pA
+$mP.Wrote = '0:0-81;1:0-81'; $mP.Tracks = 164; $mP.Fp = $null; $k4 = Get-TargetWriteProt 'BETA' $mA $pA
+Chk 'C59i' ($k1 -and (@($k1.Prot.Keys) -join ',') -ceq '0.1' -and (@($x1.Keys) -join ',') -ceq '1.0' -and $null -eq $k2 -and $null -eq $k3 -and $x3.Count -eq 0 -and $null -eq $k4) 'disquette reconnue : pistes protegees et adaptees ecartees quelle que soit l etendue ; protegee non ecrite, memoire sans liste ou disquette non reconnue : comme avant'
+
+# Cylindres 80 et 81 mesures aussi, l un illisible, puis l autre manquant : ils ne sont pas exiges
+$rd82 = New-FkRead @{ 0 = 6.0; 1 = 4.0 } $GB 82
+$rd82['81.1'] = @{ Bad = $true; Weak = $false; Level = 2; Ooc = 0.0; R3 = 0.0; R4 = 0.0; Cell = 0.0 }
+$g1 = Invoke-FkRead $m164 $rd82 2; $rd82.Remove('80.1'); $g2 = Invoke-FkRead $m164 $rd82 2
+$rd82['10.0'] = $rd82['81.1']; $g3 = Invoke-FkRead $m164 $rd82 2; $lg3 = [string]@($script:Log)[-1]
+Chk 'C59j' ($g1 -ceq 'declined' -and $g2 -ceq 'declined' -and $g3 -ceq 'refused' -and $lg3.Contains(': 10.0)') -and -not $lg3.Contains('81.1')) "0 a 81 mesures, 81.1 illisible : $g1 ; sans 80.1 : $g2 ; 10.0 illisible : « $lg3 »"
+# Fin d une ecriture aux pistes trop peu nombreuses : pas de promesse que la relecture refuserait ; seuil exact
+function Invoke-FkEnd([string]$wrote, [string[]]$prot = @(), [string]$ks0 = 'mesure') {
+    $script:LastTargetWrites = @{}; $script:Log.Clear(); $p = New-FkMem -id 'WF1'; $p.Src = 'ALPHA'; $p.Tgt = 'BETA'; $p.Prot = $prot; $p.H['0'].KSrc = $ks0; $script:TargetWritePending = $p
+    $wk = ConvertFrom-TrackSpans $wrote; $st = @{}; foreach ($k in @($wk.Keys)) { $st[$k] = $stE['1.0'] }
+    Complete-TargetWriteMemory $true @{ State = $st; Written = $wk; HeadPrecomp = @{ 0 = '0=40'; 1 = '0=38' }; Zones = @() }
+    return (@($script:Log) -join ' | ')
+}
+$mn = [int]$script:TargetRecalMinTracks; $tFew = 'La tête {0} ne servira pas à ce recalage : trop peu de pistes y ont été écrites (il en faut ' + $mn + ' sur les cylindres 0 à 79, sans compter les pistes protégées ou adaptées à leur longueur).'
+$f1 = Invoke-FkEnd "0:0-79;1:0-$($mn - 1)"; $f2 = Invoke-FkEnd "0:0-79;1:0-$($mn - 2)"; $f3 = Invoke-FkEnd "0:0-79;1:0-$($mn - 1)" @('5.1')
+$f4 = Invoke-FkEnd "0:$(82 - $mn)-81;1:0-30"; $f5 = Invoke-FkEnd "0:0-79;1:0-30" @() 'lecteur'
+$f6 = Invoke-FkRead $script:LastTargetWrites['ALPHA>BETA'] $rd80; $l6 = [string]@($script:Log)[-1]
+$c59k = ($f1.Contains('pourra recaler') -and -not $f1.Contains('ne servira pas') -and $f2.Contains('pourra recaler') -and $f2.Contains(($tFew -f '1')) -and $f3.Contains(($tFew -f '1')) -and
+         $f4.Contains('elle ne pourra pas recaler la courbe croisée ALPHA → BETA.') -and $f4.Contains(($tFew -f '0, 1')) -and -not $f4.Contains('pourra recaler') -and
+         $f5.Contains("La tête 0 ne servira pas à ce recalage : son facteur n'a pas été mesuré") -and $f5.Contains(($tFew -f '1')) -and -not $f5.Contains('pourra recaler') -and $f6 -ceq 'refused' -and $l6.Contains('tête 1 : 31 piste(s) écrite(s) sur les cylindres 0 à 79'))
+Chk 'C59k' $c59k "$mn pistes par tete : promesse ; une de moins ou une protegee : tete nommee ; aucune tete : « $f4 » ; relecture : « $l6 »"
 
 "=== bilan logic-recalage-rc2 : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$(if ($script:Fail) { " ; NON CONFORMES : $($script:FailIds -join ', ')" }) ; $([int]$sw.Elapsed.TotalSeconds) s"
 if ($script:Fail -gt 0) { exit 1 }

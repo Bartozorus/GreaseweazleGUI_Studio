@@ -290,7 +290,7 @@ foreach ($q in 0, 1) {
     # Champ Pistes : 23 pistes par tete, rien a apprendre et rien de promis ; 24 : promis
     foreach ($nt in 23, 24) {
         $wn = @{}; foreach ($c in 1..$nt) { foreach ($h in 0, 1) { $wn["$c.$h"] = $true } }
-        $m = New-FkMem $wf2 $px; $m.Written = $wn; $l = End-FkWrite $m; $pr = ($l.Contains('mettra la table à jour') -or $l.Contains($M17))
+        $m = New-FkMem $wf2 $px; $m.Written = $wn; $l = End-FkWrite $m; $pr = ($l.Contains('mettra la table à jour') -or $l.Contains($M17) -or ($l.Contains('elle ne pourra pas recaler la courbe croisée ALPHA → BETA.') -and $l.Contains('Une mesure de cette disquette par le lecteur BETA apprendra la table par motif si elle porte')))      # etape 12q : trop peu de pistes pour recaler, assez pour la table
         if ($pr -ne ($nt -eq 24) -or $l.Contains('non apprise')) { $b11 += "table $q, $nt pistes : « $l »" }
     }
 }

@@ -96,6 +96,7 @@ $want = @('Get-SpecCount', 'Start-Progress', 'Update-Progress', 'Stop-Progress',
           'New-WriteCheck', 'Test-SourceMayHaveWeak', 'Start-RepPending', 'Invoke-RepNextCmd', 'Merge-RepRetries', 'Stop-WriteCheck',
           'Get-WriteStopEraseText',                             # 12.15 rc2 (D8-c) : appelee par le bouton « Arreter » (serie G)
           'Test-WriteErased',                                   # 12.15 rc4 (etape 12p) : appelee par la reprise de port (serie G)
+          'Get-RestoreLostText', 'Get-GwHangOrigText',          # 12.15 (etape 12q) : pistes perdues d un original (Fail-Restore, 110)
           'Get-RestoreFluxDetail', 'Get-RestoreWeakOrigin',     # 12.15 rc2 (etape 4) : appelees par Finish-Restore
           'Get-RestoreRegularInfo', 'Get-RegularPrecText',      # 12.15 rc3 : flux regularise, dit a l ecran de fin
           'Get-RestoreNotComparedText', 'Get-RestoreNotCountedText', 'Test-RepIgnored', 'Get-RepUncompared',   # 12.15 rc3 : pistes non comparees a l original

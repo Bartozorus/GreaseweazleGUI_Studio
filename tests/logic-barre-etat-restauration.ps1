@@ -60,7 +60,7 @@ if ($hit.Count -ne 1) { throw "Add_Click de btnRsCancel : $($hit.Count)" }
 $cancelBody = $hit[0].Arguments[0].ScriptBlock.Extent.Text.Trim().TrimStart('{').TrimEnd('}')
 
 $want = @('Test-CalibImage', 'Format-CylRanges', 'Start-CrossCalib', 'Enter-RestoreWait', 'Close-Restore', 'Fail-Restore', 'Stop-Restore', 'Resume-Restore', 'Get-RestoreKeepCyls', 'Start-Progress', 'Enter-RestoreSwapBack', 'Get-TSpecHeads', 'Get-TSpecSelection')
-$wantNew = @('Get-CalibEnvBlock', 'Set-GwLaunchFailedStatus', 'Set-SeqEnd', 'Clear-SeqEnd', 'Update-SeqEnd')
+$wantNew = @('Get-RestoreLostText', 'Get-CalibEnvBlock', 'Set-GwLaunchFailedStatus', 'Set-SeqEnd', 'Clear-SeqEnd', 'Update-SeqEnd')
 $snd = '[System.Media.SystemSounds]::Exclamation.Play()'
 $ew = [string]$all['Enter-RestoreWait']
 $nSnd = ([regex]::Matches($ew, [regex]::Escape($snd))).Count
@@ -317,6 +317,31 @@ foreach ($x in '', ':h1.off=2', ':step=2') { $inc = [int[]]@(0..79 | Where-Objec
     if ((@($s1.Cyls.Keys | Sort-Object) -join ',') -cne (@($inc | Sort-Object) -join ',') -or (@($s2.Cyls.Keys | Sort-Object) -join ',') -cne (@($inc | Sort-Object) -join ',')) { $t21b += "$x : cylindres differents" } }
 $srw = [string]$allAst['Start-RestoreWrite'].Extent.Text
 Chk 'R21b' (($t21b -join ' ') -ceq '11 11 11' -and $rg21 -ceq '0-39,42-79 0-39' -and $srw.Contains('$txtWTracks.Text = "c=$(Format-CylList $inc)$($r.Extras)"') -and $srw.Contains('$r.KeepSpec = "c=$(Format-CylRanges ([int[]]$inc))$($r.Extras)"')) "cylindres preserves : champ Pistes de l ecriture conseille, au journal et a l ecran de fin, francais et anglais ; sans eux, texte de R21 : $($t21b -join ' / ')"
+# R21c (etape 12q) : vraies instructions de Start-RestoreWrite qui calculent le champ ecrit et le champ conseille, avec des
+# cylindres preserves ET des elements du lecteur (Extras) ; le conseil de Fail-Restore, au journal et a l ecran, porte ce champ ;
+# memes cylindres, tetes et elements ; le conseil dit aussi de ne pas relancer la restauration
+$g21 = @($allAst['Start-RestoreWrite'].FindAll({ param($x) $x -is [System.Management.Automation.Language.IfStatementAst] -and $x.Clauses[0].Item1.Extent.Text -ceq '$inc.Count -gt 0' }, $true))
+$b21 = @(); if ($g21.Count -ne 1) { $b21 += "instructions introuvables ($($g21.Count))" }
+else {
+    $gen3 = Join-Path $here 'gen-1210-rc11-pistes.ps1'
+    [System.IO.File]::WriteAllText($gen3, "function Set-RsKeepSpec(`$r, [int[]]`$keep) {`r`n" + '$inc = @(0..([int]$r.Read.MaxCyl) | Where-Object { $keep -notcontains $_ })' + "`r`n" + $g21[0].Extent.Text + "`r`n}", (New-Object System.Text.UTF8Encoding($true)))
+    . $gen3
+    $nr21 = ' Ne relancez pas la restauration sur cette disquette : elle relirait des pistes vierges.'
+    foreach ($x in '', ':step=2', ':h1.off=-8', ':h0.off=+1:h1.off=-8:step=2:hswap') { foreach ($kp in @(, [int[]]@(40, 41)) + @(, [int[]]@(0, 1, 39, 79))) {
+        New-Rs 'flux'; $txtWTracks = New-Object System.Windows.Forms.TextBox
+        $script:Restore.Stage = 'write'; $script:Restore.OnOriginal = $true; $script:Restore.Extras = $x; $script:Restore.Read = @{ MaxCyl = 79 }
+        Set-RsKeepSpec $script:Restore $kp
+        $w21 = [string]$txtWTracks.Text; $k21 = [string]$script:Restore.KeepSpec; $s1 = Get-TSpecSelection $w21; $s2 = Get-TSpecSelection $k21
+        $c1 = @($s1.Cyls.Keys | Sort-Object) -join ','; $c2 = @($s2.Cyls.Keys | Sort-Object) -join ','; $c0 = @(0..79 | Where-Object { $kp -notcontains $_ }) -join ','
+        $e1 = ($w21 -replace '^c=[\d,\-]+', ''); $e2 = ($k21 -replace '^c=[\d,\-]+', '')
+        if ($c1 -cne $c0 -or $c2 -cne $c0 -or $e1 -cne $x -or $e2 -cne $x -or $k21 -notmatch '^c=\d+-\d+' -or (@($s1.Heads | Sort-Object) -join ',') -cne (@($s2.Heads | Sort-Object) -join ',')) { $b21 += "« $x », $($kp -join ',') : ecrit « $w21 », conseille « $k21 »" }
+        $script:Calls.Clear(); $script:EraseLog = @{ Owner = 'write'; Round = 0; Erased = @{ '12.1' = $true }; Written = @{} }; Fail-Restore 6 'essai'
+        $x21 = "tapez « $k21 » dans le champ Pistes de ses options avancées, puis cliquez sur « ÉCRIRE LA DISQUETTE ».$nr21"
+        if (@($script:Calls | Where-Object { ([string]$_).StartsWith('Append-Log ') -and ([string]$_).EndsWith($x21) }).Count -ne 1 -or @($script:Calls | Where-Object { ([string]$_).StartsWith('Show-RestoreResult ') -and ([string]$_).Contains($x21) }).Count -ne 1) { $b21 += "« $x », $($kp -join ',') : conseil" }
+    } }
+    $script:EraseLog = $null; $script:Restore = $null
+}
+Chk 'R21c' ($b21.Count -eq 0) "cylindres preserves et elements du lecteur ensemble (8 cas) : champ ecrit et champ conseille calcules par les vraies instructions, memes cylindres et memes elements ; conseil au journal et a l ecran de fin, sans relancer la restauration ; ecarts : $(if ($b21.Count) { $b21 -join ' // ' } else { 'aucun' })"
 $fr = $allAst['Fail-Restore']
 $callsFr = @($fr.Body.FindAll({ param($x) $x -is [System.Management.Automation.Language.CommandAst] -and $x.GetCommandName() -eq 'Close-Restore' }, $true)).Count
 $sr = $allAst['Stop-Restore']

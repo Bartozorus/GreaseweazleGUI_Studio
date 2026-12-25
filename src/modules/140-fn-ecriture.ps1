@@ -712,7 +712,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
         $script:Chain.Clear()
         # File WriteQueue : effacement haute frequence (12.8.2), puis en ecriture lente une ecriture par tete
         for ($i = 0; $i -lt $script:WriteQueue.Count; $i++) { $script:Chain.Enqueue({ Invoke-WriteQueueNext }) }
-        if (-not $slow) { $script:WriteArgs = $a; $script:Chain.Enqueue({ Start-Gw $script:WriteArgs }) }
+        if (-not $slow) { $script:WriteArgs = $a; $wStep = { Start-Gw $script:WriteArgs }; $script:Chain.Enqueue($wStep); if ($script:EraseLog) { $script:EraseLog.Step = $wStep } }   # Step (etape 12q) : ecriture encore attendue (Get-WriteStopEraseText, 170)
         $script:Chain.Enqueue({ Start-WriteCheck })
         if ($slow) { Start-WriteWarmup $warmTs ([bool]$NoWarmup) } else { Invoke-NextChainStep }
     } elseif ($slow) {
@@ -726,7 +726,8 @@ function Start-ImageWrite([switch]$NoWarmup) {
         $rest = if ($script:Restore) { @() } else { @($script:Chain.ToArray()) }
         $script:Chain.Clear()
         for ($i = 0; $i -lt $script:WriteQueue.Count; $i++) { $script:Chain.Enqueue({ Invoke-WriteQueueNext }) }
-        $script:WriteArgs = $a; $script:Chain.Enqueue({ Start-Gw $script:WriteArgs })
+        $script:WriteArgs = $a; $wStep = { Start-Gw $script:WriteArgs }; $script:Chain.Enqueue($wStep)
+        if ($script:EraseLog) { $script:EraseLog.Step = $wStep }                 # etape 12q : ecriture encore attendue (Get-WriteStopEraseText, 170)
         if ($script:Restore) { $script:Chain.Enqueue({ Invoke-RestoreNext }) }
         foreach ($s in $rest) { $script:Chain.Enqueue($s) }
         Invoke-NextChainStep

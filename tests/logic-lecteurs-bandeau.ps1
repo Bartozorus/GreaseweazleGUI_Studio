@@ -105,7 +105,7 @@ $want = [ordered]@{
     # Load-Config), recalage de la courbe choisie dans la fenetre « Lecteurs » (Set-DrivesDialogDetail)
     '172' = @('Export-TargetRecal', 'Export-LastTargetWrites', 'Import-TargetRecal', 'Import-LastTargetWrites', 'Get-TargetRecalNs', 'Get-TargetRecalSummaryText', 'Get-TargetRecalEntry', 'Get-TargetRecalKey',
               'Get-TargetRecalReads', 'ConvertTo-RecalDate', 'Remove-TargetRecal', 'Get-TargetRuleShift', 'Get-TargetRecalItemK',
-              'Export-TargetRecalSince', 'Import-TargetRecalSince', 'Get-TargetRecalSince', 'Select-TargetRecalItems', 'ConvertTo-TargetWriteMemCfg', 'ConvertFrom-TargetWriteMemCfg')   # 12.15 rc2 (C5.2, C5.4)
+              'Export-TargetRecalSince', 'Import-TargetRecalSince', 'Get-TargetRecalSince', 'Select-TargetRecalItems', 'ConvertTo-TargetWriteMemCfg', 'ConvertFrom-TargetWriteMemCfg', 'ConvertFrom-TrackSpans')   # 12.15 rc2 (C5.2, C5.4) ; etape 12q (liste des pistes ecrites)
     '143' = @('Export-PatternTables', 'Import-PatternTables', 'ConvertTo-PatternCfg', 'ConvertFrom-PatternCfg', 'ConvertTo-PatternMemCfg', 'ConvertFrom-PatternMemCfg',   # 12.15 rc3 (Save-Config, Load-Config)
               'Get-PatternRescuePath', 'Read-PatternRescue', 'Sync-PatternRescue', 'Save-PatternRescue', 'Resume-PatternRescue', 'Get-PatternRescueList', 'Get-PatternRescueText', 'Get-PatternCfgText', 'Move-PatternRescue', 'Write-PatternRescueLog',
               'ConvertTo-PatternMapCfg', 'ConvertFrom-PatternZoneCfg', 'Get-PatternRescueWhy')   # copie de secours des tables

@@ -739,14 +739,16 @@ function Complete-RestoreRead {
                 }
             }
             if ($n -eq 0) { Fail-Restore 1 (T 'aucune piste dans le flux lu.'); return }
-            if ($sane -eq 0 -or $crit * 2 -gt $n) {
+            # 12.15 (etapes 12p, 12q) : critiques d une seule tete, fin de disque mise a part, l autre ayant des pistes saines :
+            # disquette simple face, ou une tete sale : refusee aussi quand elles font exactement la moitie des pistes (lecture
+            # de 80 cylindres), une face entiere etant illisible ; pas pour une lecture de quelques cylindres (moins de $std pistes)
+            $std = [int]$script:RestoreStdCyls; if ($std -le 0) { $std = 1000 }
+            $hc = @(@($critKeys.Keys) | Where-Object { [int](([string]$_ -split '\.')[0]) -lt $std } | ForEach-Object { [int](([string]$_ -split '\.')[1]) } | Select-Object -Unique)
+            $oneHead = ($hc.Count -eq 1 -and @(@($lvAll.Keys) | Where-Object { [int]$lvAll[$_] -eq 0 -and [int](([string]$_ -split '\.')[1]) -ne $hc[0] -and [int](([string]$_ -split '\.')[0]) -lt $std }).Count -gt 0)
+            if ($sane -eq 0 -or $crit * 2 -gt $n -or ($oneHead -and $crit * 2 -eq $n -and $n -ge $std)) {
                 # 12.8 (L6-TEXTES) : un seul lecteur depuis le lot 2 : « lecteurs inverses » devient l original laisse dans un
                 # autre lecteur que celui du bandeau (le lecteur lu porte alors une autre disquette)
-                # 12.15 (etape 12p) : critiques d une seule tete, fin de disque mise a part, l autre ayant des pistes saines :
-                # disquette simple face, ou une tete sale ; le refus reste
-                $std = [int]$script:RestoreStdCyls; if ($std -le 0) { $std = 1000 }
-                $hc = @(@($critKeys.Keys) | Where-Object { [int](([string]$_ -split '\.')[0]) -lt $std } | ForEach-Object { [int](([string]$_ -split '\.')[1]) } | Select-Object -Unique)
-                if ($hc.Count -eq 1 -and @(@($lvAll.Keys) | Where-Object { [int]$lvAll[$_] -eq 0 -and [int](([string]$_ -split '\.')[1]) -ne $hc[0] -and [int](([string]$_ -split '\.')[0]) -lt $std }).Count -gt 0) {
+                if ($oneHead) {
                     Fail-Restore 1 ((T "lecture sans données exploitables : {0} piste(s) critique(s) sur {1}, toutes sur la tête {2} (fin du disque mise à part). Disquette simple face, que la restauration ne prend pas en charge, ou tête {2} encrassée ?") -f "$crit", "$n", "$($hc[0])"); return
                 }
                 Fail-Restore 1 ((T "lecture sans données exploitables : {0} piste(s) critique(s) sur {1}. Disquette vierge, original dans un autre lecteur que le lecteur {2}, ou têtes sales ?") -f "$crit", "$n", "$($r.Drive)"); return
@@ -1834,18 +1836,29 @@ function Get-RestoreFluxDetail($r, $cmp, $wo, [bool]$caseA, $unc, $chk = $null) 
     return (((T "Le flux a été recopié. Toutes les pistes jugées de la copie sont saines et leur contenu est celui de l'original sur les {0} piste(s) comparées à l'original.") -f "$nA") + $ncT + ' ' + (T "Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine."))
 }
 
-function Fail-Restore([int]$step, [string]$why) {
-    $r = $script:Restore
-    if (-not $r) { return }
+function Get-RestoreLostText {
     # Revue 12.8.2 : echec pendant l ecriture sur une disquette identique a l original (« Ecraser quand meme ») : pistes
     # effacees en haute frequence par cette ecriture (EraseLog de Start-ImageWrite, remis a $null par Start-RestoreWrite)
     # et jamais ecrites ensuite : citees au journal et dans le resultat, avec l image lue qui les contient. Relecture de la
-    # rc3 : de meme pour une passe de reecriture du controle (Owner 'check', Invoke-WriteCheckAnalysis, 170)
-    $lost = @()
-    if ($r.OnOriginal -and [string]$r.Stage -eq 'write' -and $script:EraseLog -and @('write', 'check') -contains [string]$script:EraseLog.Owner) {
-        $el = $script:EraseLog
-        $lost = Sort-TrackKeys @(@($el.Erased.Keys) | Where-Object { -not $el.Written.ContainsKey([string]$_) })
-    }
+    # rc3 : de meme pour une passe de reecriture du controle (Owner 'check', Invoke-WriteCheckAnalysis, 170). Etape 12q : texte
+    # partage par Fail-Restore et par l avis d un effacement abandonne (Get-GwHangOrigText, 110) ; il dit aussi de ne pas
+    # relancer la restauration, qui relirait des pistes vierges. '' hors de ce cas. A appeler avant l arret de la restauration
+    $r = $script:Restore; $el = $script:EraseLog
+    if (-not $r -or -not $r.OnOriginal -or [string]$r.Stage -ne 'write' -or -not $el -or @('write', 'check') -notcontains [string]$el.Owner) { return '' }
+    $lost = Sort-TrackKeys @(@($el.Erased.Keys) | Where-Object { -not $el.Written.ContainsKey([string]$_) })
+    if (@($lost).Count -eq 0) { return '' }
+    # 12.15 (etape 12p) : cylindres preserves (Start-RestoreWrite) : l image entiere les ecraserait ; meme champ Pistes
+    # que cette ecriture
+    $img = [System.IO.Path]::GetFileName([string]$r.Orig); $prs = @(@($r.Preserved) | Where-Object { $null -ne $_ })
+    if ($prs.Count -gt 0) { $t = (T "Pistes de la disquette d'origine effacées et non réécrites : {0}. Leur contenu est dans l'image lue {1}. N'écrivez pas cette image en entier : les cylindres {2}, laissés intacts pour garder la protection, seraient perdus. Pour rétablir les pistes effacées, choisissez cette image dans l'onglet Écriture, tapez « {3} » dans le champ Pistes de ses options avancées, puis cliquez sur « ÉCRIRE LA DISQUETTE ».") -f "$(Format-TrackList $lost)", $img, "$(Format-CylRanges ([int[]]$prs))", "$($r.KeepSpec)" }
+    else { $t = (T "Pistes de la disquette d'origine effacées et non réécrites : {0}. Leur contenu est dans l'image lue {1} : écrivez cette image sur la disquette pour les rétablir.") -f "$(Format-TrackList $lost)", $img }
+    return ($t + (T " Ne relancez pas la restauration sur cette disquette : elle relirait des pistes vierges."))
+}
+
+function Fail-Restore([int]$step, [string]$why) {
+    $r = $script:Restore
+    if (-not $r) { return }
+    $lostTxt = [string](Get-RestoreLostText)          # avant le changement d etape
     # 12.13 : etape ou la restauration s arrete, pour la note du resultat : avant son ecriture (lecture de l original,
     # attente du changement de disquette et son « Annuler », lecture de controle de la disquette inseree), la disquette
     # de destination n a rien recu, quel que soit le rang de l etape affichee. Revue de la rc1 : sauf apres une calibration
@@ -1859,15 +1872,7 @@ function Fail-Restore([int]$step, [string]$why) {
     if ($step -ge 0) { Set-RsStep $step 'fail' $why }
     $verdict = (T 'RESTAURATION ÉCHOUÉE') + (T ' : ') + $why
     Append-Log $verdict
-    $lostTxt = ''
-    if (@($lost).Count -gt 0) {
-        # 12.15 (etape 12p) : cylindres preserves (Start-RestoreWrite) : l image entiere les ecraserait ; meme champ Pistes
-        # que cette ecriture
-        $img = [System.IO.Path]::GetFileName([string]$r.Orig); $prs = @(@($r.Preserved) | Where-Object { $null -ne $_ })
-        if ($prs.Count -gt 0) { $lostTxt = (T "Pistes de la disquette d'origine effacées et non réécrites : {0}. Leur contenu est dans l'image lue {1}. N'écrivez pas cette image en entier : les cylindres {2}, laissés intacts pour garder la protection, seraient perdus. Pour rétablir les pistes effacées, choisissez cette image dans l'onglet Écriture, tapez « {3} » dans le champ Pistes de ses options avancées, puis cliquez sur « ÉCRIRE LA DISQUETTE ».") -f "$(Format-TrackList $lost)", $img, "$(Format-CylRanges ([int[]]$prs))", "$($r.KeepSpec)" }
-        else { $lostTxt = (T "Pistes de la disquette d'origine effacées et non réécrites : {0}. Leur contenu est dans l'image lue {1} : écrivez cette image sur la disquette pour les rétablir.") -f "$(Format-TrackList $lost)", $img }
-        Append-Log $lostTxt
-    }
+    if ($lostTxt) { Append-Log $lostTxt }
     Write-RestoreReport $false $verdict
     $note = if ($noWrite) { (T 'Rien n''a été écrit : la disquette de destination n''a pas été touchée.') } else { (T 'Le détail est dans le journal et dans le rapport.') }
     if ($lostTxt) { $note = $lostTxt + "`n`n" + $note }

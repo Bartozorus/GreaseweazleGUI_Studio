@@ -908,6 +908,12 @@ function Update-WrFormView {
             $mn = Get-WrModeMinutes $m
             $cd.Tag.Dur.Text = if ($null -eq $mn) { (T 'Durée selon vos choix') } elseif (Test-WrModeMeasure $m ([string]$txtWFile.Text) ([string]$cmbWFmt.Text)) { (T 'Environ {0} min (mesure comprise)') -f "$mn" } else { (T 'Environ {0} min') -f "$mn" }
         }
+        # Etape 12q : image flux ecrite telle quelle (Test-RawFluxWrite, 140, comme « Ce qui va se passer ») : gw ne la verifie pas
+        if ($m -ceq 'fast' -and $cd.Tag.Ver) {
+            $raw = [bool](Test-RawFluxWrite ([string]$txtWFile.Text) ([string]$cmbWFmt.Text))
+            $cd.Tag.Ver.Text = '•  ' + $(if ($raw) { (T 'Aucune piste vérifiée par gw (image flux)') } else { (T 'Chaque piste vérifiée par gw') })
+            $tip.SetToolTip($cd, $(if ($raw) { (T "Les deux têtes ensemble. La plus courte ; gw ne vérifie pas une image flux et la qualité de lecture n'est pas mesurée.") } else { (T "Les deux têtes ensemble, vérification de gw. La plus courte ; la qualité de lecture n'est pas mesurée.") }))
+        }
         $sel = ($m -ceq [string]$script:WrMode)
         if ([bool]$cd.Tag.On -ne $sel) { $cd.Tag.On = $sel; $cd.BackColor = $(if ($sel) { [System.Drawing.Color]::FromArgb(234, 241, 251) } else { [System.Drawing.Color]::White }); $cd.Invalidate() }
     }

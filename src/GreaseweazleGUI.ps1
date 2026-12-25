@@ -3072,9 +3072,9 @@ $script:I18n["Effacement renforcé des pistes difficiles ({0}) : {1} effacement(
 $script:I18n["Effacement renforcé des pistes difficiles ({0}) : {1} effacement(s) haute fréquence de ces seules pistes, après l'effacement de toutes les pistes."] = 'Reinforced erase of the difficult tracks ({0}): {1} high-frequency erase(s) of these tracks only, after the erase of all tracks.'
 $script:I18n['effacement renforcé des pistes difficiles ({0}) : {1} simples puis {2} haute fréquence en tout'] = 'reinforced erase of the difficult tracks ({0}): {1} plain then {2} high-frequency in all'
 $script:I18n['Effacement renforcé des pistes difficiles…'] = 'Reinforced erase of the difficult tracks…'
-$script:I18n["Contrôle après écriture : effacement renforcé avant la réécriture {0}/{1} de {2} piste(s) ({3})..."] = 'Check after writing: reinforced erase before rewrite {0}/{1} of {2} track(s) ({3})...'
+$script:I18n["Contrôle après écriture : effacement renforcé avant la réécriture {0}/{1} de {2} piste(s) ({3})..."] = 'Post-write check: reinforced erase before rewrite {0}/{1} of {2} track(s) ({3})...'
 $script:I18n["Effacement renforcé des pistes à réécrire ({1}) avant leur réécriture (disquette double densité), {2} effacements simples puis {3} haute fréquence : {0}."] = 'Reinforced erase of the tracks to rewrite ({1}) before their rewrite (double-density disk), {2} plain erases then {3} high-frequency: {0}.'
-$script:I18n["Contrôle après écriture : piste(s) effacée(s) et non réécrite(s) après l'arrêt de gw : {0}. Elles sont vierges sur la disquette : réécrivez l'image."] = 'Check after writing: track(s) erased and not rewritten after gw stopped: {0}. They are blank on the disk: write the image again.'
+$script:I18n["Contrôle après écriture : piste(s) effacée(s) et non réécrite(s) après l'arrêt de gw : {0}. Elles sont vierges sur la disquette : réécrivez l'image."] = 'Post-write check: track(s) erased and not rewritten after gw stopped: {0}. They are blank on the disk: write the image again.'
 $script:I18n['Effacement renforcé des pistes difficiles'] = 'Reinforced erase of difficult tracks'
 $script:I18n["Écriture soignée d'une disquette double densité, avec effacement avant l'écriture : les pistes dont la marge de lecture est la plus mince reçoivent en tout 8 effacements simples puis 8 effacements haute fréquence. Avant l'écriture : pistes très longues ou protégées contre la copie d'une image IPF, les autres gardant les passes réglées ci-dessus. Au contrôle : pistes à réécrire, quand une passe en compte 16 au plus. Chaque effacement ajouté dure quelques secondes ; au contrôle, ils ajoutent le plus souvent moins d'une minute par passe, deux minutes environ quand elle réécrit 16 pistes, non comptées dans la durée annoncée. Cette recette a été mesurée meilleure que celle à 8 passes sur des pistes ordinaires d'une disquette, avec un couple de lecteurs ; son emploi sur les pistes difficiles est une extrapolation, non mesurée sur ces pistes. Le lecteur qui écrit ne voit presque pas ce que ces passes enlèvent : Studio ne détecte pas un besoin d'effacement. Sans effet sur l'écriture rapide et la restauration."] = 'Careful write of a double-density disk, with an erase before writing: the tracks with the thinnest read margin get 8 plain erases then 8 high-frequency erases in all. Before writing: very long or copy-protected tracks of an IPF image, the others keeping the passes set above. During the check: tracks to rewrite, when a pass has 16 at most. Each added erase takes a few seconds; during the check, they usually add less than a minute per pass, about two minutes when it rewrites 16 tracks, not counted in the announced duration. This recipe was measured better than the 8-pass one on ordinary tracks of one disk, with one pair of drives; its use on difficult tracks is an extrapolation, not measured on those tracks. The writing drive sees almost nothing of what these passes remove: Studio does not detect a need for erasing. No effect on fast write and restore.'
 # 12.15 rc3 (etape 12h) : erreur de gw pendant une passe, seules des pistes differentes restent (Complete-WriteCheck, 170)
@@ -3253,7 +3253,7 @@ $script:I18n["Configuration « {0} » de nouveau accessible : gardée sous le no
 $script:I18n["Studio n'enregistre rien tant qu'elle n'a pas pu être gardée sous le nom « {0} » : si ce nom est déjà pris, déplacez ce qui le porte."] = 'Studio saves nothing until it could be kept as "{0}": if that name is already taken, move whatever has it.'
 $script:I18n["La configuration « {0} » n'avait pas pu être lue au démarrage : elle est laissée telle quelle et sera relue au prochain lancement. Les réglages changés pendant cette séance ne sont pas enregistrés."] = 'Configuration "{0}" could not be read at startup: it is left as it is and will be read again at the next start. Settings changed during this session are not saved.'
 $script:I18n["La courbe obtenue est appliquée, mais elle n'a pas pu être enregistrée dans la configuration (raison plus haut) : Studio réessaiera au prochain enregistrement. Ne fermez pas l'application avant."] = 'The curve obtained is applied, but it could not be saved to the configuration (reason above): Studio will try again at the next save. Do not close the application before then.'
-$script:I18n["Contrôle après écriture : piste(s) effacée(s) et non réécrite(s) après l'arrêt de gw : {0}. Elles sont vierges sur la disquette."] = 'Check after writing: track(s) erased and not rewritten after gw stopped: {0}. They are blank on the disk.'
+$script:I18n["Contrôle après écriture : piste(s) effacée(s) et non réécrite(s) après l'arrêt de gw : {0}. Elles sont vierges sur la disquette."] = 'Post-write check: track(s) erased and not rewritten after gw stopped: {0}. They are blank on the disk.'
 $script:I18n["Contrôle après écriture : piste(s) effacée(s) en haute fréquence et non réécrite(s) après l'arrêt de gw : {0}. Elles sont vierges sur la disquette."] = 'Post-write check: track(s) erased with a high-frequency signal and not rewritten after gw stopped: {0}. They are blank on the disk.'
 $script:I18n['Journal non exporté dans {0} : {1}'] = 'Log not exported to {0}: {1}'
 $script:I18n["La configuration n'a pas pu être enregistrée dans « {0} » (voir le journal). Quitter quand même ? Les réglages et les calibrations changés depuis le dernier enregistrement seront perdus. Répondez Non pour rester dans l'application le temps que ce fichier soit de nouveau accessible."] = 'The configuration could not be saved to "{0}" (see the log). Quit anyway? Settings and calibrations changed since the last save will be lost. Answer No to stay in the application until this file can be reached again.'
@@ -3282,6 +3282,32 @@ $script:I18n[", décalée près de l'index"] = ', shifted near the index'
 $script:I18n[", contenu différent de l'original"] = ', differs from the original'
 $script:I18n["Contrôle interrompu : le contenu de {0} piste(s) diffère encore de l'original : {1}."] = 'Check interrupted: the content of {0} track(s) still differs from the original: {1}.'
 $script:I18n[" Relancez la restauration."] = ' Start the restoration again.'
+# 12.15 (etape 12q) : relecture par le lecteur cible, valeurs de la marque et pistes ecrites (172)
+$script:I18n["la mesure ne contient pas {0} piste(s) écrite(s) ({1}) : mesurez « Complet (0-79) », têtes 0+1"] = 'the measurement lacks {0} written track(s) ({1}): measure "Full (0-79)", heads 0+1'
+$script:I18n["Recalage de la courbe croisée {0} → {1} : non proposé pendant une mesure continue. Faites une mesure simple de la disquette écrite le {2} (« Complet (0-79) », têtes 0+1)."] = 'Cross curve adjustment {0} → {1}: not offered during a continuous measurement. Make a single measurement of the disk written on {2} ("Full (0-79)", heads 0+1).'
+$script:I18n['Valeurs des disquettes {0} ; pour une marque dont moins de deux écritures ont été relues : {1} ns, au lieu de {2} ns (la valeur que montre la fenêtre « Lecteurs »).'] = 'Values for {0} disks; for a brand with fewer than two writes read back: {1} ns, instead of {2} ns (the value shown in the "Drives" window).'
+$script:I18n['Tête {0} : valeurs des disquettes {1}.'] = 'Head {0}: values for {1} disks.'
+$script:I18n['Tête {0} : valeurs des disquettes {1} ; pour une marque dont moins de deux écritures ont été relues : {2}.'] = 'Head {0}: values for {1} disks; for a brand with fewer than two writes read back: {2}.'
+# 12.15 (etape 12q) : effacement abandonne sur la disquette d origine d une restauration (110, 300), carte « Rapide » d une image flux (147)
+$script:I18n[" Ne relancez pas la restauration sur cette disquette : elle relirait des pistes vierges."] = ' Do not start the restoration again on this disk: it would read blank tracks.'
+$script:I18n["Relance de l'effacement annulée : l'heure de l'ordinateur a changé pendant l'attente."] = 'Erase restart cancelled: the computer clock changed during the wait.'
+$script:I18n["Relance de l'effacement annulée : trop de temps a passé depuis l'arrêt de gw (ordinateur en veille ?)."] = 'Erase restart cancelled: too much time has passed since gw was stopped (computer asleep?).'
+$script:I18n["Vérifiez le câble USB et l'alimentation du lecteur avant de rétablir ces pistes. Si le blocage revient, insérez une disquette déjà enregistrée, cliquez sur « MESURER LA DISQUETTE », puis remettez la disquette d'origine et recommencez."] = 'Check the USB cable and the drive power supply before restoring these tracks. If the freeze comes back, insert a disk that already holds data, click "MEASURE THE DISK", then put the original disk back and try again.'
+$script:I18n['Aucune piste vérifiée par gw (image flux)'] = 'No track verified by gw (flux image)'
+$script:I18n["Les deux têtes ensemble. La plus courte ; gw ne vérifie pas une image flux et la qualité de lecture n'est pas mesurée."] = 'Both heads together. The shortest; gw does not verify a flux image and the read quality is not measured.'
+# 12.15 (etape 12q, cloture) : ecriture aux pistes trop peu nombreuses, marques touchees par une relecture (172), « Réinitialiser » (530), disquette d origine en partie effacee (110, 600)
+$script:I18n['tête {0} : {1} piste(s) écrite(s) sur les cylindres 0 à 79, hors pistes protégées ou adaptées à leur longueur, il en faut {2}'] = 'head {0}: {1} track(s) written on cylinders 0 to 79, not counting protected tracks or tracks adapted to their length, {2} are needed'
+$script:I18n["La tête {0} ne servira pas à ce recalage : trop peu de pistes y ont été écrites (il en faut {1} sur les cylindres 0 à 79, sans compter les pistes protégées ou adaptées à leur longueur)."] = 'Head {0} will not be used for this adjustment: too few tracks were written on it ({1} are needed on cylinders 0 to 79, not counting protected tracks or tracks adapted to their length).'
+$script:I18n["Écriture pour le lecteur cible {0} terminée ({1}, {2} piste(s)) : elle ne pourra pas recaler la courbe croisée {3} → {0}."] = 'Write for target drive {0} finished ({1}, {2} track(s)): it cannot be used to adjust the cross curve {3} → {0}.'
+$script:I18n['Une mesure de cette disquette par le lecteur {0} apprendra la table par motif si elle porte sur les cylindres 0 à 79 des deux têtes (« Complet (0-79) », têtes 0+1).'] = 'A measurement of this disk by drive {0} will learn the pattern table if it covers cylinders 0 to 79 of both heads ("Full (0-79)", heads 0+1).'
+$script:I18n['Tête {0}, disquettes {1} : {2} ns au lieu de {3} ns, car il en reste moins de deux relectures gardées.'] = 'Head {0}, {1} disks: {2} ns instead of {3} ns, because fewer than two of their read-backs are still kept.'
+$script:I18n['Disquettes {0} : première relecture gardée ; elle compte avec celles des autres disquettes, et cette marque aura sa propre valeur dès que deux relectures seront gardées.'] = '{0} disks: first read-back kept; it counts together with those of the other disks, and this brand will have its own value as soon as two read-backs are kept.'
+$script:I18n["Efface le meilleur score, la tendance, la référence et le guide.`nÀ faire aussi si vous changez de disquette en mesure continue ou en mode guide et que la carte n'affiche pas « sans comparaison »."] = "Clears the best score, the trend, the reference and the guide.`nAlso do it if you change disks during a continuous measurement or in guide mode and the card does not show `"no comparison`"."
+$script:I18n["ERREUR : Greaseweazle déconnecté : gw n'a pas pu ouvrir son port, ni à la commande ni à la nouvelle tentative. Vérifiez le câble USB, le concentrateur USB et l'alimentation des lecteurs. Étape atteinte : {0}"] = 'ERROR: Greaseweazle disconnected: gw could not open its port, neither for the command nor for the retry. Check the USB cable, the USB hub and the drive power supply. Step reached: {0}'
+$script:I18n["gw n'a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). La commande continue ; si rien ne bouge, cliquez sur « Arrêter »."] = 'gw has shown no output for {0} s (last line received: "{1}"). The command goes on; if nothing moves, click "Stop".'
+$script:I18n["gw n'a rien affiché depuis {0} s (aucune ligne reçue de cette commande). La commande continue ; si rien ne bouge, cliquez sur « Arrêter »."] = 'gw has shown no output for {0} s (no line received from this command). The command goes on; if nothing moves, click "Stop".'
+$script:I18n["ERREUR : l'effacement a échoué (« Command Failed » de gw, code 0) : la suite de l'opération n'est pas lancée. Vérifier le lecteur, le câble USB et l'alimentation."] = 'ERROR: the erase failed (gw "Command Failed", code 0): the rest of the operation is not started. Check the drive, the USB cable and the power supply.'
+$script:I18n["ERREUR : opération incomplète, gw s'est arrêté après {0} piste(s) sur {1} annoncées avec le code 0. Vérifier le lecteur, le câble USB et l'alimentation."] = 'ERROR: incomplete operation, gw stopped after {0} track(s) of {1} announced with exit code 0. Check the drive, the USB cable and the power supply.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -3926,7 +3952,7 @@ $script:I18n['Écart tous intervalles ns'] = 'All-interval deviation ns'
 $script:I18n['Écart 1/1000 ns'] = '1/1000 deviation ns'
 $script:I18n["« Tous ns » et « 1/1000 ns » : écart de tous les intervalles de 2, 3 et 4 cellules à leur longueur exacte (moyenne quadratique, puis valeur dépassée par 1 intervalle sur 1 000), alors que le jitter ne regarde que les intervalles de 2 cellules ; sans effet sur l'état ni sur le score ; vide pour une piste illisible, sans signal, non mesurée, marquée « protégée (IPF) » ou, au contrôle d'une restauration, à zones de vitesse décalée. Une piste protégée que l'application n'a pas reconnue, par exemple à la mesure d'un original, garde ses valeurs, souvent élevées sans que ce soit un défaut."] = '"All ns" and "1/1000 ns": deviation of all 2-, 3- and 4-cell intervals from their exact length (root mean square, then the value exceeded by 1 interval in 1,000), whereas jitter only looks at the 2-cell intervals; no effect on the state or the score; empty for a track that is unreadable, without signal, not measured, marked "protected (IPF)" or, in the check of a restore, with shifted-speed zones. A protected track that the application has not recognised, for example when measuring an original, keeps its values, often high without this being a defect.'
 # 12.15 rc3 (P5) : zones constatees et laissees telles quelles (Add-WriteZoneKeptNote, 170)
-$script:I18n["Contrôle après écriture : {0} zone(s) constatée(s), non corrigée(s) ({2}) : la relecture par le lecteur {1} y demanderait moins de précompensation, mais le facteur mesuré de la disquette ne dépasse pas 1 pour la tête concernée ; la précompensation écrite pour le lecteur {3} y est gardée."] = "Check after writing: {0} zone(s) noted, not corrected ({2}): the read-back by drive {1} would call for less precompensation there, but the measured disk factor does not exceed 1 for the head concerned; the precompensation written for drive {3} is kept there."
+$script:I18n["Contrôle après écriture : {0} zone(s) constatée(s), non corrigée(s) ({2}) : la relecture par le lecteur {1} y demanderait moins de précompensation, mais le facteur mesuré de la disquette ne dépasse pas 1 pour la tête concernée ; la précompensation écrite pour le lecteur {3} y est gardée."] = "Post-write check: {0} zone(s) noted, not corrected ({2}): the read-back by drive {1} would call for less precompensation there, but the measured disk factor does not exceed 1 for the head concerned; the precompensation written for drive {3} is kept there."
 # 12.15 rc3 : copie de flux, pistes a la limite de la source (147, 170, 300)
 $script:I18n["Contrôle : {0} piste(s) avec un jitter déjà au-delà de {1} ns dans la source, relue(s) avec moins de {2} ns de jitter en plus et sans autre défaut : {3}. C'est la limite de la source, pas un défaut de la disquette : non réécrite(s)."] = "Check: {0} track(s) whose jitter is already beyond {1} ns in the source, read back with less than {2} ns of additional jitter and no other defect: {3}. This is the limit of the source, not a defect of the disk: not rewritten."
 $script:I18n["Contrôle : {0} piste(s) avec un jitter déjà au-delà de {1} ns dans la source, encore faible(s) après réécriture : {2}. C'est probablement la limite de la source : elles ne sont plus réécrites."] = "Check: {0} track(s) whose jitter is already beyond {1} ns in the source, still weak after rewriting: {2}. This is probably the limit of the source: they are not rewritten again."
@@ -6552,6 +6578,7 @@ $script:ConfirmRemember = $false   # 12.12 rc12 : case « Retenir ce choix » de
 $script:Chain = New-Object System.Collections.Generic.Queue[scriptblock]
 $script:AlignLoop   = $false
 $script:AlignNextAt = $null
+$script:AlignFresh  = $false    # etape 12q : mesure lancee par le bouton, aucune passe encore comparee a la serie (190, 530)
 $script:QualPauseBar = $false    # 12.8 (lot 5, D20) : barre de boutons dans l etat « pause d une mesure continue » (Set-Busy)
 $script:PagesBusy = $false       # 12.12 rc12 : commande gw en cours pour la zone des pages (Set-Busy, Update-PagesEnabled)
 $script:AlignBest   = @{}
@@ -8633,7 +8660,9 @@ function Test-GwPortRetry([int]$code) {
     $cmd = 'gw ' + (@($script:GwLastArgs) -join ' ')
     if ($script:GwPortRetried) {
         $step = if ($script:Cal -and $lblWCal.Visible -and [string]$lblWCal.Text) { ([string]$lblWCal.Text) + (T ' ; ') + $cmd } else { $cmd }
-        Append-Log ((T "ERREUR : Greaseweazle déconnecté : gw n'a pas pu ouvrir son port, ni à la commande ni à la nouvelle tentative. Vérifiez le câble USB, le concentrateur USB et l'alimentation des lecteurs, puis relancez l'opération. Étape atteinte : {0}") -f "$step")
+        # Etape 12q : disquette d origine en partie effacee : sans « relancez » (Get-RestoreLostText, 300, dit quoi faire)
+        $ol = [bool]($script:Restore -and $script:Restore.OnOriginal -and (Get-RestoreLostText))
+        Append-Log ($(if ($ol) { (T "ERREUR : Greaseweazle déconnecté : gw n'a pas pu ouvrir son port, ni à la commande ni à la nouvelle tentative. Vérifiez le câble USB, le concentrateur USB et l'alimentation des lecteurs. Étape atteinte : {0}") } else { (T "ERREUR : Greaseweazle déconnecté : gw n'a pas pu ouvrir son port, ni à la commande ni à la nouvelle tentative. Vérifiez le câble USB, le concentrateur USB et l'alimentation des lecteurs, puis relancez l'opération. Étape atteinte : {0}") }) -f "$step")
         # Corrections de relecture : lecture de prechauffage (GwSoft) comprise : la regle commune arrete la sequence, au lieu
         # de passer a l etape suivante, qui se heurterait au meme port. 12.15 rc4 (etape 12p) : sauf la relecture des pistes en
         # erreur d une mesure (AlignReread, 190) : sa premiere lecture est complete, la suite donne le verdict de celle-ci, avec
@@ -8686,7 +8715,11 @@ function Invoke-GwPortRetry {
             $script:GwHangN = 0
             if ($orphan) { Append-Log (T "Relance de l'effacement annulée : l'opération a été abandonnée entre-temps.") }
             else {
-                $script:GwHangMsg = $(if ($dt -lt 0) { (T "Relance de l'effacement annulée : l'heure de l'ordinateur a changé pendant l'attente. Vérifiez la disquette, puis relancez l'opération.") } else { (T "Relance de l'effacement annulée : trop de temps a passé depuis l'arrêt de gw (ordinateur en veille ?). Vérifiez la disquette, puis relancez l'opération.") }) + "`n`n" + (Get-GwHangDiskText)
+                # Etape 12q : disquette d origine d une restauration en partie effacee : ni « relancez l operation », ni l etat
+                # general, mais les pistes a retablir et ce qu il faut faire (Get-RestoreLostText, 300)
+                $lost = [string](Get-GwHangOrigText)
+                if ($lost) { $script:GwHangMsg = $(if ($dt -lt 0) { (T "Relance de l'effacement annulée : l'heure de l'ordinateur a changé pendant l'attente.") } else { (T "Relance de l'effacement annulée : trop de temps a passé depuis l'arrêt de gw (ordinateur en veille ?).") }) + "`n`n" + $lost }
+                else { $script:GwHangMsg = $(if ($dt -lt 0) { (T "Relance de l'effacement annulée : l'heure de l'ordinateur a changé pendant l'attente. Vérifiez la disquette, puis relancez l'opération.") } else { (T "Relance de l'effacement annulée : trop de temps a passé depuis l'arrêt de gw (ordinateur en veille ?). Vérifiez la disquette, puis relancez l'opération.") }) + "`n`n" + (Get-GwHangDiskText) }
                 Reset-GwSequence
             }
             # Abandon par une autre operation, qui tourne encore : son affichage n est pas touche
@@ -8829,7 +8862,9 @@ function Start-Gw([string[]]$gwArgs, [switch]$Soft) {
     $warmRead = [bool]([bool]$Soft -or ($script:Cal -and $script:Cal.Stage -eq 'warmup' -and $first -eq 'read'))
     # 12.11 : arguments transmis a la progression (poids de la commande dans le plan de l etape, New-ProgPlan), sauf pour
     # une lecture de prechauffage et pour la detection des lecteurs, qui n entrent dans aucun plan
-    Start-Progress $(if ($warmRead) { (T 'Préchauffage') } elseif ($verbs.ContainsKey($first)) { $verbs[$first] } else { "gw $first" }) $(if ($warmRead -or $script:Detect) { $null } else { $gwArgs })
+    # Etape 12q : relecture des pistes en erreur d une mesure (AlignReread, 190), -Soft elle aussi, relancee apres un port perdu
+    # comprise (Invoke-GwPortRetry) : son nom, et non « Prechauffage »
+    Start-Progress $(if ($Soft -and $script:AlignReread) { (T 'Nouvelle lecture des pistes en erreur') } elseif ($warmRead) { (T 'Préchauffage') } elseif ($verbs.ContainsKey($first)) { $verbs[$first] } else { "gw $first" }) $(if ($warmRead -or $script:Detect) { $null } else { $gwArgs })
     # 12.8.1 (spec-1281.md § A.7) : arret « Failed to verify Track C.H » de la commande, pose par Read-GwOutput (ecriture)
     $script:GwVerifyFail = $null
     if ($script:GwIsWrite) { $script:WriteRetries = @{}; $script:WriteTracks = @{} }
@@ -8944,7 +8979,11 @@ function Test-GwSilence([datetime]$now) {
     $sec = "$([int][math]::Floor($s))"
     $ll = [string]$script:GwLastLine
     if ($ll.Length -gt 120) { $ll = $ll.Substring(0, 117) + '...' }
-    if ($ll) { Append-Log ((T "gw n'a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération.") -f $sec, $ll) }
+    # Etape 12q : disquette d origine d une restauration en partie effacee : sans « relancez » (Get-RestoreLostText, 300)
+    $ol = [bool]($script:Restore -and $script:Restore.OnOriginal -and (Get-RestoreLostText))
+    if ($ll -and $ol) { Append-Log ((T "gw n'a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). La commande continue ; si rien ne bouge, cliquez sur « Arrêter ».") -f $sec, $ll) }
+    elseif ($ol) { Append-Log ((T "gw n'a rien affiché depuis {0} s (aucune ligne reçue de cette commande). La commande continue ; si rien ne bouge, cliquez sur « Arrêter ».") -f $sec) }
+    elseif ($ll) { Append-Log ((T "gw n'a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération.") -f $sec, $ll) }
     else { Append-Log ((T "gw n'a rien affiché depuis {0} s (aucune ligne reçue de cette commande). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération.") -f $sec) }
     return $true
 }
@@ -8961,6 +9000,16 @@ function Get-GwHangDiskText {
         if ($b.Count -gt 0) { return ((Get-RepBlankText $rep) -f "$(Format-TrackList (Sort-TrackKeys $b))") }
     }
     return (T 'Les pistes déjà effacées sont vierges.')
+}
+
+function Get-GwHangOrigText {
+    # Etape 12q : fin de l avis d un effacement abandonne sur la disquette d origine d une restauration (« Ecraser quand meme ») :
+    # pistes effacees et non reecrites, comment les retablir (Get-RestoreLostText, 300), puis le remede du blocage, sans
+    # « relancez l operation » : la restauration relirait des pistes vierges. '' pour toute autre operation. A appeler avant
+    # l arret de la restauration
+    if (-not $script:Restore -or -not $script:Restore.OnOriginal) { return '' }
+    $t = [string](Get-RestoreLostText); if (-not $t) { return '' }
+    return ($t + "`n`n" + (T "Vérifiez le câble USB et l'alimentation du lecteur avant de rétablir ces pistes. Si le blocage revient, insérez une disquette déjà enregistrée, cliquez sur « MESURER LA DISQUETTE », puis remettez la disquette d'origine et recommencez."))
 }
 
 function Test-GwEraseHang([datetime]$now) {
@@ -9039,8 +9088,10 @@ function Test-GwHangEnd([int]$code) {
         return $true
     }
     $script:GwHangN = 0; $script:GwSoft = $false
-    $script:GwHangMsg = ((T "gw ne répondait plus pendant l'effacement de la piste {0} : l'opération est interrompue.") -f "$($h.Track)") + "`n`n" + [string]$h.Disk + "`n`n" +
-        (T "Vérifiez le câble USB et l'alimentation du lecteur, puis relancez l'opération. Si le blocage revient, insérez une disquette déjà enregistrée, cliquez sur « MESURER LA DISQUETTE », puis remettez votre disquette et relancez.")
+    $lost = [string](Get-GwHangOrigText)      # etape 12q
+    if ($lost) { $script:GwHangMsg = ((T "gw ne répondait plus pendant l'effacement de la piste {0} : l'opération est interrompue.") -f "$($h.Track)") + "`n`n" + $lost }
+    else { $script:GwHangMsg = ((T "gw ne répondait plus pendant l'effacement de la piste {0} : l'opération est interrompue.") -f "$($h.Track)") + "`n`n" + [string]$h.Disk + "`n`n" +
+        (T "Vérifiez le câble USB et l'alimentation du lecteur, puis relancez l'opération. Si le blocage revient, insérez une disquette déjà enregistrée, cliquez sur « MESURER LA DISQUETTE », puis remettez votre disquette et relancez.") }
     Append-Log (T "gw ne répondait plus pendant l'effacement : l'opération est arrêtée.")
     return $false
 }
@@ -17272,7 +17323,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
         $script:Chain.Clear()
         # File WriteQueue : effacement haute frequence (12.8.2), puis en ecriture lente une ecriture par tete
         for ($i = 0; $i -lt $script:WriteQueue.Count; $i++) { $script:Chain.Enqueue({ Invoke-WriteQueueNext }) }
-        if (-not $slow) { $script:WriteArgs = $a; $script:Chain.Enqueue({ Start-Gw $script:WriteArgs }) }
+        if (-not $slow) { $script:WriteArgs = $a; $wStep = { Start-Gw $script:WriteArgs }; $script:Chain.Enqueue($wStep); if ($script:EraseLog) { $script:EraseLog.Step = $wStep } }   # Step (etape 12q) : ecriture encore attendue (Get-WriteStopEraseText, 170)
         $script:Chain.Enqueue({ Start-WriteCheck })
         if ($slow) { Start-WriteWarmup $warmTs ([bool]$NoWarmup) } else { Invoke-NextChainStep }
     } elseif ($slow) {
@@ -17286,7 +17337,8 @@ function Start-ImageWrite([switch]$NoWarmup) {
         $rest = if ($script:Restore) { @() } else { @($script:Chain.ToArray()) }
         $script:Chain.Clear()
         for ($i = 0; $i -lt $script:WriteQueue.Count; $i++) { $script:Chain.Enqueue({ Invoke-WriteQueueNext }) }
-        $script:WriteArgs = $a; $script:Chain.Enqueue({ Start-Gw $script:WriteArgs })
+        $script:WriteArgs = $a; $wStep = { Start-Gw $script:WriteArgs }; $script:Chain.Enqueue($wStep)
+        if ($script:EraseLog) { $script:EraseLog.Step = $wStep }                 # etape 12q : ecriture encore attendue (Get-WriteStopEraseText, 170)
         if ($script:Restore) { $script:Chain.Enqueue({ Invoke-RestoreNext }) }
         foreach ($s in $rest) { $script:Chain.Enqueue($s) }
         Invoke-NextChainStep
@@ -23422,6 +23474,12 @@ function Update-WrFormView {
             $mn = Get-WrModeMinutes $m
             $cd.Tag.Dur.Text = if ($null -eq $mn) { (T 'Durée selon vos choix') } elseif (Test-WrModeMeasure $m ([string]$txtWFile.Text) ([string]$cmbWFmt.Text)) { (T 'Environ {0} min (mesure comprise)') -f "$mn" } else { (T 'Environ {0} min') -f "$mn" }
         }
+        # Etape 12q : image flux ecrite telle quelle (Test-RawFluxWrite, 140, comme « Ce qui va se passer ») : gw ne la verifie pas
+        if ($m -ceq 'fast' -and $cd.Tag.Ver) {
+            $raw = [bool](Test-RawFluxWrite ([string]$txtWFile.Text) ([string]$cmbWFmt.Text))
+            $cd.Tag.Ver.Text = '•  ' + $(if ($raw) { (T 'Aucune piste vérifiée par gw (image flux)') } else { (T 'Chaque piste vérifiée par gw') })
+            $tip.SetToolTip($cd, $(if ($raw) { (T "Les deux têtes ensemble. La plus courte ; gw ne vérifie pas une image flux et la qualité de lecture n'est pas mesurée.") } else { (T "Les deux têtes ensemble, vérification de gw. La plus courte ; la qualité de lecture n'est pas mesurée.") }))
+        }
         $sel = ($m -ceq [string]$script:WrMode)
         if ([bool]$cd.Tag.On -ne $sel) { $cd.Tag.On = $sel; $cd.BackColor = $(if ($sel) { [System.Drawing.Color]::FromArgb(234, 241, 251) } else { [System.Drawing.Color]::White }); $cd.Invalidate() }
     }
@@ -28587,11 +28645,13 @@ function Get-WriteStopEraseText {
     # 12.15 rc2 (D8-c) : arret (bouton « Arreter », 540) pendant l effacement, simple ou haute frequence, qui precede une ecriture
     # (EraseLog 'write' de Start-ImageWrite, 140) : commande gw erase en cours ou derniere lancee, commandes d ecriture
     # encore dans la file, aucune piste ecrite. Rend la ligne du journal (passe k sur N d un effacement en N passes,
-    # ErasePass), '' sinon. A appeler avant que la file soit videe
+    # ErasePass), '' sinon. A appeler avant que la file soit videe. Etape 12q : ecriture rapide : ses effacements seuls sont dans
+    # la file, son ecriture est une etape de la chaine (EraseLog.Step, 140) ; la chercher la, et non compter les etapes : un
+    # suivi reste d une ecriture arretee ne vaut pas pour l effacement d une autre operation
     $el = $script:EraseLog
     if (-not $el -or [string]$el.Owner -ne 'write' -or -not $script:GwIsErase) { return '' }
     if ($el.Written -and $el.Written.Count -gt 0) { return '' }
-    if (-not $script:WriteQueue -or $script:WriteQueue.Count -eq 0) { return '' }
+    if ((-not $script:WriteQueue -or $script:WriteQueue.Count -eq 0) -and -not ($el.Step -and $script:Chain -and $script:Chain.Contains($el.Step))) { return '' }
     $ep = $script:ErasePass
     # 12.15 rc3 : passe renforcee des pistes difficiles (Hard.In, 160), hors du compte : texte sans numero de passe
     if ($ep -and [int]$ep.N -gt 1 -and [int]$ep.Per -gt 0 -and [int]$ep.Done -gt 0 -and -not ($ep.Hard -and $ep.Hard.In)) {
@@ -28824,6 +28884,16 @@ function Select-TargetRecalItems($items, [string]$since = '', [string]$brand = '
     return @{ Items = $live; Old = $old; Brand = $used }
 }
 
+function Get-TargetRecalApplied($e, [string]$since, [string]$brand) {
+    # Recalage qu une ecriture sur une disquette de la marque $brand recoit de l entree $e du magasin : relectures qui comptent
+    # (Select-TargetRecalItems : C5.2, apres la date d oubli $since ; C5.7, de cette marque quand au moins deux le sont) et
+    # leur valeur Ns. Sans relecture oubliee ni tri par marque : valeur du magasin. Seul calcul, pour l ecriture
+    # (Get-TargetRecalPlan) et pour l offre apres une relecture (Get-TargetRecalUpdate). Rend @{ Items ; Old ; Brand ; Ns }
+    $r = Select-TargetRecalItems $e.Items $since $brand
+    $r.Ns = $(if ([int]$r.Old -eq 0 -and -not $r.Brand) { [double]$e.Ns } else { [double](Get-TargetRecalNs $r.Items) })
+    return $r
+}
+
 function Set-TargetRecalSince([string]$src, [string]$tgt, $now) {
     # 12.15 rc2 (C5.2) : geste « Oublier les relectures passees » (Undo-TargetRecalGesture, 112) : relectures du couple
     # source>cible d avant $now non comptees, toutes familles ; gardees dans le magasin (historique). Recalage de chaque
@@ -28922,17 +28992,35 @@ function Get-TargetWriteKLearnWhy($mem, [string]$lk) {
     return ''
 }
 
+function Get-TargetWriteFewWhy($mem, [string]$lk) {
+    # 12.15 (etape 12q) : raison pour laquelle l ecriture $mem a trop peu de pistes sur la tete logique $lk pour recaler la
+    # courbe croisee, d apres la liste des pistes ecrites (Wrote) : pistes des cylindres 0 a 79, hors pistes protegees (Prot)
+    # et adaptees a leur longueur (Mix), que l estimation ne compte pas (Get-TargetRecalReadback) ; la relecture serait
+    # toujours refusee. '' : assez de pistes, ou memoire sans liste
+    if (-not $mem -or -not [string]$mem.Wrote) { return '' }
+    $x = @{}; foreach ($k in @(@($mem.Prot) + @($mem.Mix))) { if ($k) { $x[[string]$k] = $true } }
+    $n = 0
+    foreach ($k in @((ConvertFrom-TrackSpans ([string]$mem.Wrote)).Keys)) {
+        $c, $h = $k -split '\.'
+        if ($h -ceq $lk -and [int]$c -le 79 -and -not $x.ContainsKey($k)) { $n++ }
+    }
+    if ($n -ge [int]$script:TargetRecalMinTracks) { return '' }
+    return ((T 'tête {0} : {1} piste(s) écrite(s) sur les cylindres 0 à 79, hors pistes protégées ou adaptées à leur longueur, il en faut {2}') -f $lk, "$n", "$([int]$script:TargetRecalMinTracks)")
+}
+
 function Get-TargetWriteNoLearn($mem) {
     # Tetes logiques ecrites d une memoire (New-TargetWriteMemory) qui ne peuvent pas recaler la courbe croisee
-    # (Get-TargetWriteKLearnWhy), triees : Heads = @(@{ Lk ; Phys (tete physique qui l a ecrite) ; Why }) ; All : aucune
+    # (Get-TargetWriteKLearnWhy ; etape 12q : ou trop peu de pistes ecrites, Get-TargetWriteFewWhy, Few vrai), triees :
+    # Heads = @(@{ Lk ; Phys (tete physique qui l a ecrite) ; Why ; Few }) ; All : aucune
     # tete ecrite ne le peut (fin de l ecriture : ligne sans promesse ; relecture : refus avec ces raisons, quelle que soit
     # la couverture de la mesure)
     $out = @(); $n = 0
     if ($mem -and $mem.H) {
         foreach ($lk in @($mem.H.Keys | ForEach-Object { [string]$_ } | Sort-Object)) {
             $n++
-            $w = Get-TargetWriteKLearnWhy $mem $lk
-            if ($w) { $out += ,@{ Lk = $lk; Phys = [int]$mem.H[$lk].Phys; Why = $w } }
+            $w = Get-TargetWriteKLearnWhy $mem $lk; $few = $false
+            if (-not $w) { $w = Get-TargetWriteFewWhy $mem $lk; $few = [bool]$w }
+            if ($w) { $out += ,@{ Lk = $lk; Phys = [int]$mem.H[$lk].Phys; Why = $w; Few = $few } }
         }
     }
     return @{ Heads = $out; All = ($n -gt 0 -and $out.Count -eq $n) }
@@ -29042,13 +29130,13 @@ function Get-TargetRecalPlan($tw, $wf, $xc, [bool]$slow) {
         # 12.15 rc2 : relectures qui comptent (C5.2 : d apres le geste « Oublier les relectures passees » ; C5.7 : de la
         # marque de cette ecriture, $wf.Brand, quand au moins deux le sont). Aucune : comme sans entree. Sans date d oubli
         # ni tri par marque : valeur du magasin, comme avant (meme calcul, Get-TargetRecalNs)
-        $sel = Select-TargetRecalItems $e.Items (Get-TargetRecalSince "$src>$tgt") $(if ($wf) { [string]$wf.Brand } else { '' })
+        $sel = Get-TargetRecalApplied $e (Get-TargetRecalSince "$src>$tgt") $(if ($wf) { [string]$wf.Brand } else { '' })
         if (@($sel.Items).Count -eq 0) { continue }
         $any = $true
         if ($man) { continue }
         if (-not (Test-TargetRecalValid $e $r.XDate[$h])) { $why.Add(((T 'tête {0} : courbe croisée recalibrée ou calcul changé depuis le recalage') -f "$h")); continue }
         if (-not (Test-TargetRecalKMeasured $wf $h $slow)) { $why.Add(((T 'tête {0} : facteur de la disquette non mesuré (k = 1 par défaut)') -f "$h")); continue }
-        $r.O[$h] = $(if ([int]$sel.Old -eq 0 -and -not $sel.Brand) { [double]$e.Ns } else { [double](Get-TargetRecalNs $sel.Items) }); $r.Used = $true; $ap[$h] = $true
+        $r.O[$h] = [double]$sel.Ns; $r.Used = $true; $ap[$h] = $true
         if ($sel.Brand) { $r.Brand = [string]$sel.Brand }
         $rd = Get-TargetRecalReads $e $sel.Items
         if ([int]$rd.N -gt $r.Reads) { $r.Reads = [int]$rd.N }
@@ -29252,6 +29340,54 @@ function Test-TargetWriteSameDisk($mem, [byte[]]$data, $tracks) {
     return 'other'
 }
 
+function ConvertTo-TrackSpans($keys) {
+    # 12.15 (etape 12q) : pistes (cles « c.h ») en un texte court, etendues de cylindres par tete : « 0:0-79;1:0-39,41-79 »
+    # (champ Wrote de la memoire d une ecriture) ; '' sans piste
+    $p = @(foreach ($h in 0, 1) {
+        $cs = [int[]]@(foreach ($k in @($keys)) { if ([string]$k -match "^(\d+)\.$h$") { [int]$Matches[1] } })
+        if ($cs.Count -gt 0) { "$($h):" + (Format-CylRanges $cs) }
+    })
+    return ($p -join ';')
+}
+
+function ConvertFrom-TrackSpans([string]$s) {
+    # Inverse de ConvertTo-TrackSpans : table 'c.h' -> $true ; vide pour un texte vide ou illisible (cylindre au-dela de 255
+    # compris)
+    $r = @{}
+    if ($s -notmatch '^[01]:\d{1,3}(-\d{1,3})?(,\d{1,3}(-\d{1,3})?)*(;[01]:\d{1,3}(-\d{1,3})?(,\d{1,3}(-\d{1,3})?)*)?$') { return $r }
+    foreach ($p in ($s -split ';')) {
+        $h, $l = $p -split ':'
+        foreach ($x in ($l -split ',')) {
+            $ab = @($x -split '-'); $a = [int]$ab[0]; $b = [int]$ab[$ab.Count - 1]
+            if ($b -lt $a -or $b -gt 255) { return @{} }
+            for ($c = $a; $c -le $b; $c++) { $r["$c.$h"] = $true }
+        }
+    }
+    return $r
+}
+
+function Get-TargetReadCover($mem, $keys) {
+    # 12.15 (etape 12q) : la mesure (cles « c.h » $keys) couvre-t-elle l ecriture $mem, d apres la liste des pistes ecrites
+    # (Wrote) ? Le lecteur cible n est jamais mene au-dela du cylindre 79 et une piste vide n est pas ecrite : seules les
+    # pistes ecrites des cylindres 0 a 79 sont exigees. Rend @{ Same (memes pistes, exactement, aucune au-dela de 79) ; Plain (image ordinaire :
+    # memes cylindres, d un seul tenant, sur chaque tete ecrite, 79 au plus : une mesure peut porter sur les memes pistes) ;
+    # Miss (pistes exigees absentes de la mesure, triees) ; Use (pistes exigees et mesurees, cle -> $true) }. $null : memoire
+    # sans liste (version anterieure), ou rien d ecrit jusqu au cylindre 79 : regle d avant, au nombre de pistes
+    if (-not $mem -or -not [string]$mem.Wrote) { return $null }
+    $w = ConvertFrom-TrackSpans ([string]$mem.Wrote)
+    $has = @{}; foreach ($k in @($keys)) { $has[[string]$k] = $true }
+    $use = @{}; $miss = @(); $n = 0
+    foreach ($k in @($w.Keys)) {
+        if ([int](@($k -split '\.')[0]) -gt 79) { continue }
+        $n++; if ($has.ContainsKey($k)) { $use[$k] = $true } else { $miss += $k }
+    }
+    if ($n -eq 0) { return $null }
+    $all = @(foreach ($k in @($w.Keys)) { if (-not $has.ContainsKey($k)) { $k } }).Count
+    $sp = @(([string]$mem.Wrote) -split ';' | ForEach-Object { ($_ -split ':')[1] })
+    return @{ Same = ($all -eq 0 -and $has.Count -eq $w.Count -and $n -eq $w.Count); Plain = ($n -eq $w.Count -and $sp[0] -notmatch ',' -and $sp[0] -ceq $sp[$sp.Count - 1])
+              Miss = (Sort-TrackKeys $miss); Use = $use }
+}
+
 function Get-TargetWriteZoneCyls($rep, [int]$lh) {
     # Cylindres d une tete logique que la relecture par le lecteur cible ne doit pas compter (Get-TargetRecalReadback) :
     # ceux des zones de la correction R16 (Rep.Zones, 170) dont les pistes ne portent pas la courbe d origine, tries ; aucun
@@ -29292,6 +29428,9 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
         return
     }
     $n = 0
+    # 12.15 (etape 12q) : liste des pistes ecrites (« Writing Track »), pour juger la relecture sur elles (Get-TargetReadCover) ;
+    # inconnue : aucune, regle au nombre de pistes
+    $wrote = ConvertTo-TrackSpans @($(if ($rep) { $rep.Written.Keys } else { $p.Written.Keys })); if ($wrote) { $p.Wrote = $wrote }
     # 12.15 rc3 : pistes que gw n a pas ecrites, que la mesure ne doit pas apprendre (Get-PatternUnwritten, 143)
     if ($p.Pat) { $nw = [string[]]@(Get-PatternUnwritten $p $(if ($rep) { $rep.Written } else { $p.Written })); if ($nw.Count -gt 0) { $p.Pat.No = $nw } }
     if ($rep) {
@@ -29347,7 +29486,11 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
     # si une mesure peut la faire (Get-PatternMemState, 143) ; sans table, reglage coche : la ligne habituelle, suivie de la
     # promesse du premier apprentissage ; une ligne par tete qui n apprendra pas la table
     $pst = $null; if ($p.Pat) { $pst = Get-PatternMemState $p }
+    # Etape 12q : tetes ou l ecriture a trop peu de pistes (Few) : jamais promises, une phrase a la suite de la ligne
     $nlw = Get-TargetWriteNoLearn $p
+    $few = @(@($nlw.Heads) | Where-Object { $_ -and $_.Few }); $kno = @(@($nlw.Heads) | Where-Object { $_ -and -not $_.Few })
+    $fewT = ''; if ($few.Count -gt 0) { $fewT = ' ' + ((T "La tête {0} ne servira pas à ce recalage : trop peu de pistes y ont été écrites (il en faut {1} sur les cylindres 0 à 79, sans compter les pistes protégées ou adaptées à leur longueur).") -f ((@($few) | ForEach-Object { "$($_.Phys)" }) -join ', '), "$([int]$script:TargetRecalMinTracks)") }
+    $knoT = ''; if ($kno.Count -gt 0) { $knoT = ' ' + ((T "La tête {0} ne servira pas à ce recalage : son facteur n'a pas été mesuré sur la disquette elle-même.") -f ((@($kno) | ForEach-Object { "$($_.Phys)" }) -join ', ')) }
     if ($pst -and [double]$p.Pat.Q -gt 0) {
         $lk = @(Get-PatternLacks $p $src $tgt) -join (T ' ; ')
         $pl = if ($pst.Learn -and $lk) { (T "Écriture pour le lecteur cible {0} faite avec la table par motif et gardée en mémoire ({1}, {2} piste(s)) : la table sert déjà, mais il lui manque : {4}. Une mesure de cette disquette par le lecteur {0} dans l'onglet « Qualité & alignement » la complétera, sans changer la courbe croisée {3} → {0} ; faites-la tant que ce lecteur est branché à ce PC.") }
@@ -29356,6 +29499,10 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
         $pl = $pl -f $tgt, "$($p.Date)", "$n", $src, $lk
         if ($pst.Learn) { $pl += ' ' + (T 'Pour cela, elle doit porter sur les cylindres 0 à 79 des deux têtes (« Complet (0-79) », têtes 0+1).') }
         Append-Log $pl
+    } elseif ($nlw.All -and $few.Count -gt 0) {
+        $line = ((T "Écriture pour le lecteur cible {0} terminée ({1}, {2} piste(s)) : elle ne pourra pas recaler la courbe croisée {3} → {0}.") -f $tgt, "$($p.Date)", "$n", $src) + $knoT + $fewT
+        if ($pst -and $pst.Learn) { $line += ' ' + ((T 'Une mesure de cette disquette par le lecteur {0} apprendra la table par motif si elle porte sur les cylindres 0 à 79 des deux têtes (« Complet (0-79) », têtes 0+1).') -f $tgt) }
+        Append-Log $line
     } elseif ($nlw.All) {
         $line = (T "Écriture pour le lecteur cible {0} terminée ({1}, {2} piste(s)) : elle ne pourra pas recaler la courbe croisée {3} → {0}, car son facteur n'a pas été mesuré sur la disquette elle-même.") -f $tgt, "$($p.Date)", "$n", $src
         $ht = Get-TargetWriteLearnHowText $how
@@ -29364,8 +29511,7 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
     } else {
         $m17 = ''; if ($pst -and $pst.Learn) { $m17 = ' ' + (T 'Cette mesure apprendra aussi la table par motif si elle porte sur les cylindres 0 à 79 des deux têtes (« Complet (0-79) », têtes 0+1).') }
         $line = (T "Écriture pour le lecteur cible {0} gardée en mémoire ({1}, {2} piste(s)) : une mesure de cette disquette par le lecteur {0} dans l'onglet « Qualité & alignement » pourra recaler la courbe croisée {3} → {0}.") -f $tgt, "$($p.Date)", "$n", $src
-        if (@($nlw.Heads).Count -gt 0) { $line += ' ' + ((T "La tête {0} ne servira pas à ce recalage : son facteur n'a pas été mesuré sur la disquette elle-même.") -f ((@($nlw.Heads) | ForEach-Object { "$($_.Phys)" }) -join ', ')) }
-        Append-Log ($line + $m17)
+        Append-Log ($line + $knoT + $fewT + $m17)
     }
     if ($pst) {
         foreach ($l in @(Get-PatternMemLines $pst)) { Append-Log $l }
@@ -29483,12 +29629,27 @@ function Get-TargetReadGain([string]$drive, [string]$fam, [int]$h) {
     return @{ G = 2 * $s; Measured = $true }
 }
 
+function Get-TargetWriteTracks($wm, $tracks) {
+    # Pistes de la mesure $tracks (cle « c.h » -> metriques) qui portent l ecriture gardee en memoire $wm
+    # (Get-TargetWriteMemoryFor), pour ses pistes protegees et adaptees (Get-TargetWriteProt, Get-TargetWriteMix) ; $null :
+    # mesure non rapprochee. 12.15 (etape 12q) : disquette reconnue et liste des pistes ecrites connue (Wrote) : les pistes
+    # ecrites mesurees, quelle que soit l etendue de la mesure ; sinon, comme avant, toute la mesure, si elle compte autant
+    # de pistes que l ecriture. Meme famille exigee dans les deux cas
+    $mem = $wm.Mem; $t = $tracks
+    if ([string]$wm.Disk -ceq 'same' -and [string]$mem.Wrote) {
+        $w = ConvertFrom-TrackSpans ([string]$mem.Wrote); $t = @{}
+        foreach ($k in @($tracks.Keys)) { if ($w.ContainsKey([string]$k)) { $t[[string]$k] = $tracks[$k] } }
+    } elseif (@($tracks.Keys).Count -ne [int]$mem.Tracks) { return $null }
+    if ([string](Get-TargetReadFamily $t).Fam -ne [string]$mem.Fam) { return $null }
+    return $t
+}
+
 function Get-TargetWriteProt([string]$drive, $tracks, [string]$path = '') {
     # 12.13 (version finale) : pistes protegees contre la copie de l image IPF de la derniere ecriture gardee en memoire
     # pour le lecteur cible $drive (Get-TargetWriteMemoryFor ; Prot, New-TargetWriteMemory), que la mesure de qualite par
     # ce lecteur ne juge pas (Invoke-AlignAnalysis, 190) : seulement quand la mesure $tracks (cle 'cylindre.tete' ->
-    # metriques, Get-TrackMetrics) compte autant de pistes que l ecriture, de la meme famille (meme disquette probable,
-    # comme pour le recalage, Get-TargetRecalReadback). Rend @{ Prot = @{ 'c.h' = $true } ; Image ; Date } ; $null sinon
+    # metriques, Get-TrackMetrics) est rapprochee de cette ecriture (Get-TargetWriteTracks : disquette reconnue, ou autant
+    # de pistes que l ecriture ; meme famille). Rend @{ Prot = @{ 'c.h' = $true } ; Image ; Date } ; $null sinon
     # (aucune memoire pour ce lecteur, ecriture sans piste protegee, mesure d une autre etendue ou d une autre famille)
     # 12.15 rc2 (D8-l) : $path, SCP de la mesure : memoire de la disquette reconnue, aucune si l empreinte de la plus
     # recente n est pas retrouvee (Get-TargetWriteMemoryFor)
@@ -29497,10 +29658,11 @@ function Get-TargetWriteProt([string]$drive, $tracks, [string]$path = '') {
     if (-not $wm -or -not $wm.Mem -or [string]$wm.Disk -ceq 'other') { return $null }
     $mem = $wm.Mem
     $pk = @(@($mem.Prot) | Where-Object { $_ } | ForEach-Object { [string]$_ })
-    if ($pk.Count -eq 0 -or @($tracks.Keys).Count -ne [int]$mem.Tracks) { return $null }
-    if ([string](Get-TargetReadFamily $tracks).Fam -ne [string]$mem.Fam) { return $null }
+    if ($pk.Count -eq 0) { return $null }
+    $wt = Get-TargetWriteTracks $wm $tracks
+    if ($null -eq $wt) { return $null }
     $ks = @{}
-    foreach ($k in $pk) { if ($tracks.ContainsKey($k)) { $ks[$k] = $true } }
+    foreach ($k in $pk) { if ($wt.ContainsKey($k)) { $ks[$k] = $true } }
     if ($ks.Count -eq 0) { return $null }
     return @{ Prot = $ks; Image = [string]$mem.Image; Date = [string]$mem.Date }
 }
@@ -29508,8 +29670,8 @@ function Get-TargetWriteProt([string]$drive, $tracks, [string]$path = '') {
 function Get-TargetWriteMix([string]$drive, $tracks, [string]$path = '') {
     # 12.14 : pistes dont la precompensation a ete adaptee a leur longueur (Mix, New-TargetWriteMemory) dans la derniere
     # ecriture gardee en memoire pour le lecteur cible $drive, presentes dans la mesure $tracks (cle 'cylindre.tete' ->
-    # metriques) : @{ 'c.h' = $true }, aux conditions de Get-TargetWriteProt (autant de pistes que l ecriture, meme
-    # famille) ; table vide sinon. Pour l avis d une mesure jugee pour le lecteur cible (Get-TargetMeasureWarn, 190)
+    # metriques) : @{ 'c.h' = $true }, aux conditions de Get-TargetWriteProt (Get-TargetWriteTracks) ; table vide sinon.
+    # Pour l avis d une mesure jugee pour le lecteur cible (Get-TargetMeasureWarn, 190)
     # 12.15 rc2 (D8-l) : $path comme Get-TargetWriteProt
     $ks = @{}
     if (-not $tracks) { return $ks }
@@ -29517,9 +29679,10 @@ function Get-TargetWriteMix([string]$drive, $tracks, [string]$path = '') {
     if (-not $wm -or -not $wm.Mem -or [string]$wm.Disk -ceq 'other') { return $ks }
     $mem = $wm.Mem
     $mk = @(@($mem.Mix) | Where-Object { $_ } | ForEach-Object { [string]$_ })
-    if ($mk.Count -eq 0 -or @($tracks.Keys).Count -ne [int]$mem.Tracks) { return $ks }
-    if ([string](Get-TargetReadFamily $tracks).Fam -ne [string]$mem.Fam) { return $ks }
-    foreach ($k in $mk) { if ($tracks.ContainsKey($k)) { $ks[$k] = $true } }
+    if ($mk.Count -eq 0) { return $ks }
+    $wt = Get-TargetWriteTracks $wm $tracks
+    if ($null -eq $wt) { return $ks }
+    foreach ($k in $mk) { if ($wt.ContainsKey($k)) { $ks[$k] = $true } }
     return $ks
 }
 
@@ -29722,10 +29885,19 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
     # (Test-TargetRecalValid) et la fenetre annoncerait un effet qu il n aurait pas. $src vide : pas de ce controle
     # 12.14 (version finale) : la mesure ne compte pas le trou du raccord d ecriture d un duplicateur pres de l index
     # (Read-ScpFile -IdxJoin, 190 ; ScpIdxJoin*, 040) : un tel trou ne rend plus la relecture « pas SUPPORT SAIN »
+    # 12.15 (etape 12q) : memoire avec la liste des pistes ecrites (Get-TargetReadCover) et mesure sur d autres pistes : la
+    # mesure doit contenir les pistes ecrites des cylindres 0 a 79, et seules celles-la sont jugees (etat du support, famille,
+    # estimation) ; $health, qui vient de toute la mesure, ne compte pas. Memes pistes, ou memoire sans liste : comme avant
     $r = @{ Ok = $false; Why = New-Object System.Collections.Generic.List[object]; Fam = ''; Cell = 0.0; Heads = @{} }
     if (-not $mem) { $r.Why.Add(@{ Code = 'nomem'; Text = ((T 'aucune écriture pour le lecteur cible {0} en mémoire') -f $drive) }); return $r }
     if ($tgt -cne $drive) { $r.Why.Add(@{ Code = 'notarget'; Text = ((T "lecteur {0} : ce n'est pas le lecteur cible de l'écriture ({1})") -f $drive, $tgt) }) }
     $keys = @($tracks.Keys | ForEach-Object { [string]$_ })
+    $cv = Get-TargetReadCover $mem $keys
+    $part = [bool]($cv -and -not $cv.Same -and -not ($cv.Plain -and $cv.Miss.Count -gt 0))
+    if ($part) {
+        $jt = @{}; foreach ($k in $keys) { if ($cv.Use.ContainsKey($k)) { $jt[$k] = $tracks[$k] } }
+        $tracks = $jt; $keys = @($jt.Keys | ForEach-Object { [string]$_ }); $health = 0
+    }
     # 12.13 (version finale) : pistes protegees contre la copie de l image IPF ecrite (Prot, New-TargetWriteMemory) : ni
     # dans le refus de la relecture ni dans l estimation (leurs intervalles voulus ne disent rien de l ecriture)
     $pt = @{}; foreach ($pk in @($mem.Prot)) { if ($pk) { $pt[[string]$pk] = $true } }
@@ -29733,7 +29905,7 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
     # l estimation seulement (elles ne portent pas la courbe croisee de la famille de l image) ; leur etat compte
     # toujours pour « SUPPORT SAIN »
     $mxk = @{}; foreach ($pk in @($mem.Mix)) { if ($pk) { $mxk[[string]$pk] = $true } }
-    $bad = @($keys | Where-Object { $m = $tracks[$_]; -not $pt.ContainsKey([string]$_) -and (-not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak) })
+    $bad = @($keys | Where-Object { $m = $tracks[$_]; -not $pt.ContainsKey([string]$_) -and (-not $m -or $m.Bad -or [int]$m.Level -ne 0 -or $m.Weak -or ($part -and $m.NoSignal)) })
     if ($health -ne 0 -or $bad.Count -gt 0) {
         # 12.14 : pistes relues sans signal (cle NoSignal, Get-TrackMetrics, 190) nommees a part : ni illisibles ni en
         # erreur au sens de l etat ; le refus ne change pas (sur une disquette ecrite pour ce lecteur, c est un defaut)
@@ -29748,10 +29920,12 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
             $r.Why.Add(@{ Code = 'health'; Text = ((T "la relecture n'est pas « SUPPORT SAIN » (piste(s) illisible(s), marginale(s), en erreur ou instable(s) : {0})") -f $bl) })
         }
     }
-    if ($keys.Count -ne [int]$mem.Tracks) { $r.Why.Add(@{ Code = 'tracks'; Text = ((T "{0} piste(s) relue(s), l'écriture en a écrit {1} : mesurez les mêmes cylindres et les mêmes têtes") -f "$($keys.Count)", "$([int]$mem.Tracks)") }) }
+    if ($part) {
+        if ($cv.Miss.Count -gt 0) { $r.Why.Add(@{ Code = 'tracks'; Text = ((T "la mesure ne contient pas {0} piste(s) écrite(s) ({1}) : mesurez « Complet (0-79) », têtes 0+1") -f "$($cv.Miss.Count)", (Format-TrackList $cv.Miss)) }) }
+    } elseif ($keys.Count -ne [int]$mem.Tracks -or ($cv -and $cv.Miss.Count -gt 0)) { $r.Why.Add(@{ Code = 'tracks'; Text = ((T "{0} piste(s) relue(s), l'écriture en a écrit {1} : mesurez les mêmes cylindres et les mêmes têtes") -f "$($keys.Count)", "$([int]$mem.Tracks)") }) }
     $rh = @($keys | ForEach-Object { [int](@($_ -split '\.')[1]) } | Sort-Object -Unique)
     $wh = @(@($mem.Heads) | ForEach-Object { [int]$_ } | Sort-Object -Unique)
-    if (($rh -join '+') -ne ($wh -join '+')) { $r.Why.Add(@{ Code = 'heads'; Text = ((T 'têtes relues {0}, têtes écrites {1}') -f $(if ($rh.Count) { $rh -join '+' } else { '-' }), ($wh -join '+')) }) }
+    if (-not $part -and ($rh -join '+') -ne ($wh -join '+')) { $r.Why.Add(@{ Code = 'heads'; Text = ((T 'têtes relues {0}, têtes écrites {1}') -f $(if ($rh.Count) { $rh -join '+' } else { '-' }), ($wh -join '+')) }) }
     $rf = Get-TargetReadFamily $tracks
     $r.Fam = [string]$rf.Fam; $r.Cell = [double]$rf.Cell
     if ($r.Fam -ne [string]$mem.Fam) { $r.Why.Add(@{ Code = 'family'; Text = ((T "famille de la relecture : {0} (cellule médiane {1} ns), celle de l'écriture : {2}") -f $(if ($r.Fam) { Get-CalibFamilyName $r.Fam } else { '-' }), (Format-UiNum $r.Cell '0'), (Get-CalibFamilyName ([string]$mem.Fam))) }) }
@@ -29817,12 +29991,26 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
     return $r
 }
 
+function Get-TargetRecalBrandCounts($items, [string]$since = '') {
+    # Relectures qui comptent (Select-TargetRecalItems) par marque de disquette, casse et espaces du bord ignores ; sans marque : omises
+    $r = @{}
+    foreach ($x in @((Select-TargetRecalItems $items $since).Items)) { $b = ([string]$x.Brand).Trim(); if ($b) { $r[$b] = 1 + [int]$r[$b] } }
+    return $r
+}
+
 function Get-TargetRecalUpdate([string]$src, [string]$tgt, $mem, $ev, $now) {
     # Entrees du magasin apres une relecture admise (Get-TargetRecalReadback), sans rien changer : par tete logique retenue,
     # entree de sa tete physique (cle Get-TargetRecalKey). Entree d une autre courbe croisee (XDate) ou d un autre calcul :
     # remise a zero. Ecriture deja relue (meme identifiant) : son estimation devient la moyenne de ses relectures (NR) ;
     # sinon elle s ajoute, et seules les TargetRecalMaxItems ecritures les plus recentes restent. Ns : Get-TargetRecalNs.
     # Rend une liste de @{ Key ; Head (logique) ; Phys ; Old (entree d avant ou $null) ; Reset ; New }
+    # 12.15 (etape 12q) : Br, seulement quand l ecriture sur cette marque trie les relectures par marque
+    # (Get-TargetRecalApplied, avant ou apres cette relecture) : @{ Name (marque) ; Old ; New (recalage que recoit une
+    # ecriture sur cette marque, avant et apres) ; Reads (relectures d avant) } ; New.Ns reste celui de toutes les marques.
+    # First, marque sans aucune relecture gardee avant celle-ci, dont l estimation s ecarte du recalage en vigueur d au moins
+    # TargetRecalMinStepNs : relecture proposee (Test-TargetRecalWorth), sans quoi la marque n aurait jamais ses deux
+    # relectures quand le magasin est plein d une autre. Lost, marques que la sortie de la plus ancienne relecture laisse avec
+    # moins de deux : @(@{ Name ; Old ; New }) (Get-TargetRecalNotes)
     # 12.15 rc2 : marque de l ecriture relue gardee (Brand, C5.7) ; relectures d avant la date d oubli du couple non
     # comptees (C5.2) : une ecriture deja relue avant cette date prend l estimation de cette relecture seule
     $out = New-Object System.Collections.Generic.List[object]
@@ -29857,7 +30045,17 @@ function Get-TargetRecalUpdate([string]$src, [string]$tgt, $mem, $ev, $now) {
         while ($items.Count -gt $max) { $items.RemoveAt(0) }
         $arr = $items.ToArray()
         $new = @{ Ns = (Get-TargetRecalNs $arr $since); N = $arr.Count; Items = $arr; XDate = $xd; XKey = [string]$hm.XKey; Calc = [string]$script:CalibCalc; At = $stamp }
-        $out.Add(@{ Key = $key; Head = [int]$lk; Phys = [int]$o.Phys; Old = $old; Reset = $reset; New = $new })
+        $row = @{ Key = $key; Head = [int]$lk; Phys = [int]$o.Phys; Old = $old; Reset = $reset; New = $new }
+        $an = Get-TargetRecalApplied $new $since ([string]$mem.Brand)
+        $ao = @{ Brand = ''; Ns = 0.0; Items = @() }; if ($old -and -not $reset) { $ao = Get-TargetRecalApplied $old $since ([string]$mem.Brand) }
+        if ($an.Brand -or $ao.Brand) { $row.Br = @{ Name = $(if ($an.Brand) { [string]$an.Brand } else { [string]$ao.Brand }); Old = [double]$ao.Ns; New = [double]$an.Ns; Reads = [int](Get-TargetRecalReads $old $ao.Items).N } }
+        if ($old -and -not $reset) {
+            $cb = Get-TargetRecalBrandCounts $old.Items $since; $ca = Get-TargetRecalBrandCounts $arr $since; $bn = ([string]$mem.Brand).Trim()
+            if ($bn -and [int]$cb[$bn] -eq 0 -and [int]$ca[$bn] -eq 1 -and @($ao.Items).Count -gt 0 -and [math]::Abs([double]$o.Est - [double]$ao.Ns) -ge [double]$script:TargetRecalMinStepNs) { $row.First = $bn }
+            $lost = @(foreach ($b in @($cb.Keys | Sort-Object)) { if ([int]$cb[$b] -ge 2 -and [int]$ca[$b] -lt 2) { @{ Name = [string]$b; Old = [double](Get-TargetRecalApplied $old $since $b).Ns; New = [double]$new.Ns } } })
+            if ($lost.Count -gt 0) { $row.Lost = $lost }
+        }
+        $out.Add($row)
     }
     return ,$out.ToArray()
 }
@@ -29867,14 +30065,18 @@ function Get-TargetRecalHeadText($mem, $o, $u, [string]$tgt) {
     # d avant, effet sur la courbe ecrite pour le lecteur cible par rapport a l ecriture relue (ns entiers, et en % de cette
     # courbe sur ses cylindres non nuls ; relecture de la rc8 : decalage de chaque cylindre limite a TargetRecalWShare de sa
     # valeur, comme Get-TargetTransferSpec, pour ne jamais annoncer plus que ce qui sera ecrit)
+    # 12.15 (etape 12q) : relectures triees par marque ($u.Br, Get-TargetRecalUpdate) : valeurs de la marque de la disquette
+    # relue, celles que son ecriture emploiera, puis celles des marques peu relues (Ns du magasin)
     $sg = '+0.0;-0.0;0.0'
     $lk = [int]$u.Head
     $med = [double]$o.Med
+    $nv = if ($u.Br) { [double]$u.Br.New } else { [double]$u.New.Ns }
     $sens = if ($med -gt 0) { (T 'trop de précompensation pour le lecteur cible') } elseif ($med -lt 0) { (T 'pas assez de précompensation pour le lecteur cible') } else { (T 'centrée pour le lecteur cible') }
     $oldTxt = if ($u.Reset) { (T 'aucun, le précédent est remis à zéro (courbe croisée recalibrée ou calcul changé)') }
+              elseif ($u.Br) { (T '{0} ns sur {1} relecture(s)') -f (Format-UiNum ([double]$u.Br.Old) $sg), "$([int]$u.Br.Reads)" }
               elseif ($u.Old) { (T '{0} ns sur {1} relecture(s)') -f (Format-UiNum ([double]$u.Old.Ns) $sg), "$((Get-TargetRecalReads $u.Old).N)" }
               else { (T 'aucun') }
-    $dl = [int][math]::Round([double]$u.New.Ns) - [int]$o.O
+    $dl = [int][math]::Round($nv) - [int]$o.O
     $hm = $mem.H["$lk"]
     $pc = @()
     if ($hm) { foreach ($m in [regex]::Matches([string]$hm.W, '(\d+)\s*=\s*(\d+)')) { $w = [int]$m.Groups[2].Value; if ($w -gt 0) { $lw = [int][math]::Floor([double]$script:TargetRecalWShare * $w); $pc += 100.0 * [math]::Max(-$lw, [math]::Min($lw, $dl)) / $w } } }
@@ -29886,22 +30088,25 @@ function Get-TargetRecalHeadText($mem, $o, $u, [string]$tgt) {
     $eff = if ($dl -eq 0) { (T 'courbe écrite pour le lecteur {0} inchangée par rapport à cette écriture') -f $tgt }
            elseif ($pc.Count -gt 0) { (T 'courbe écrite pour le lecteur {0} : {1} ns par rapport à cette écriture ({2} % à {3} % selon le cylindre)').Replace(' %', $nb + '%').Replace(' ns', $nb + 'ns') -f $tgt, $dlt, (Format-UiNum ([double]($pc | Measure-Object -Minimum).Minimum) '+0;-0;0').Replace('-', $mn), (Format-UiNum ([double]($pc | Measure-Object -Maximum).Maximum) '+0;-0;0').Replace('-', $mn) }
            else { (T 'courbe écrite pour le lecteur {0} : {1} ns par rapport à cette écriture').Replace(' ns', $nb + 'ns') -f $tgt, $dlt }
-    $line = ((T 'Tête {0} : {1} pistes retenues, écart médian {2} ns ({3}) ; recalage {4} ns, au lieu de {5} ; {6}.') -f "$lk", "$($o.N)", (Format-UiNum $med $sg), $sens, (Format-UiNum ([double]$u.New.Ns) $sg), $oldTxt, $eff)
+    $line = ((T 'Tête {0} : {1} pistes retenues, écart médian {2} ns ({3}) ; recalage {4} ns, au lieu de {5} ; {6}.') -f "$lk", "$($o.N)", (Format-UiNum $med $sg), $sens, (Format-UiNum $nv $sg), $oldTxt, $eff)
     # 12.14 : recalage calcule au plafond (Get-TargetRecalStep) : dit a la suite de la ligne de la tete, avec le conseil
     if ((Get-TargetRecalStep $u).Cap) { $line += ' ' + ((T "Recalage au plafond de ± {0} ns : l'écart entre la courbe croisée et le besoin du lecteur {1} dépasse ce qu'un recalage corrige ; refaites la calibration croisée ({2}).") -f (Format-UiNum ([double]$script:TargetRecalCapNs) '0'), $tgt, (Get-CalibFamilyName ([string]$mem.Fam))) }
+    if ($u.Br) { $line += ' ' + ((T 'Valeurs des disquettes {0} ; pour une marque dont moins de deux écritures ont été relues : {1} ns, au lieu de {2} ns (la valeur que montre la fenêtre « Lecteurs »).') -f [string]$u.Br.Name, (Format-UiNum ([double]$u.New.Ns) $sg), (Format-UiNum ([double]$u.Old.Ns) $sg)) }
     return $line
 }
 
-function Get-TargetRecalStep($u) {
+function Get-TargetRecalStep($u, [switch]$All) {
     # 12.14 : pas du recalage d une tete apres une relecture admise ($u : element de Get-TargetRecalUpdate). @{ Old :
     # recalage en vigueur arrondi au ns, celui qui s ajoute a la courbe ecrite (0 sans entree, ou entree remise a zero :
     # autre courbe croisee, autre calcul) ; New : recalage arrondi au ns apres cette relecture ; Step : |New - Old| ;
     # Cap : le recalage calcule atteint le plafond +/- TargetRecalCapNs (Get-TargetRecalNs l y borne) }
-    $old = 0; $new = 0; $cap = $false
-    if ($u -and $u.Old -and -not $u.Reset) { $old = [int][math]::Round([double]$u.Old.Ns) }
+    # 12.15 (etape 12q) : relectures triees par marque ($u.Br) : valeurs de la marque relue ; -All : celles de toutes les marques
+    $old = 0; $new = 0; $cap = $false; $br = $null; if ($u -and -not $All) { $br = $u.Br }
+    if ($u -and $u.Old -and -not $u.Reset) { $old = [int][math]::Round($(if ($br) { [double]$br.Old } else { [double]$u.Old.Ns })) }
     if ($u -and $u.New) {
-        $new = [int][math]::Round([double]$u.New.Ns)
-        $cap = ([double]$script:TargetRecalCapNs -gt 0 -and [math]::Abs([double]$u.New.Ns) -ge [double]$script:TargetRecalCapNs)
+        $nv = if ($br) { [double]$br.New } else { [double]$u.New.Ns }
+        $new = [int][math]::Round($nv)
+        $cap = ([double]$script:TargetRecalCapNs -gt 0 -and [math]::Abs($nv) -ge [double]$script:TargetRecalCapNs)
     }
     return @{ Old = $old; New = $new; Step = [int][math]::Abs($new - $old); Cap = [bool]$cap }
 }
@@ -29910,9 +30115,36 @@ function Test-TargetRecalWorth($updates) {
     # 12.14 : une relecture admise vaut-elle d etre proposee ($updates : Get-TargetRecalUpdate) ? Vrai quand le recalage
     # arrondi au ns d une tete retenue au moins change d au moins TargetRecalMinStepNs (Get-TargetRecalStep) ; faux quand
     # toutes les tetes changent de moins (fenetre non proposee, rien d enregistre : Invoke-TargetRecalOffer), ou sans tete
+    # 12.15 (etape 12q) : recalage de la marque relue ou de toutes les marques (-All) : le second sert encore aux autres marques ;
+    # ou premiere relecture d une marque qui demande un autre recalage (First, Get-TargetRecalUpdate)
     $min = [int]$script:TargetRecalMinStepNs
-    foreach ($u in $updates) { if ($u -and [int](Get-TargetRecalStep $u).Step -ge $min) { return $true } }
+    foreach ($u in $updates) { if ($u -and ($u.First -or [int](Get-TargetRecalStep $u).Step -ge $min -or [int](Get-TargetRecalStep $u -All).Step -ge $min)) { return $true } }
     return $false
+}
+
+function Get-TargetRecalBrandText($updates, [switch]$Stored) {
+    # 12.15 (etape 12q) : suite d une ligne de journal quand les relectures sont triees par marque (Br, Get-TargetRecalUpdate) :
+    # tetes physiques dont la ligne donne les valeurs de cette marque ; -Stored (recalage enregistre) : avec le recalage que
+    # recoit une marque peu relue ; '' sans tri
+    $l = @(foreach ($u in $updates) { if ($u -and $u.Br) { $u } })
+    if ($l.Count -eq 0) { return '' }
+    $hs = (@($l | ForEach-Object { "$([int]$_.Phys)" }) -join ', '); $bn = [string]$l[0].Br.Name
+    if (-not $Stored) { return ' ' + ((T 'Tête {0} : valeurs des disquettes {1}.') -f $hs, $bn) }
+    $v = @($l | ForEach-Object { (T 'tête {0} {1} ns') -f "$([int]$_.Phys)", (Format-UiNum ([double]$_.New.Ns) '+0.0;-0.0;0.0') }) -join (T ' ; ')
+    return ' ' + ((T 'Tête {0} : valeurs des disquettes {1} ; pour une marque dont moins de deux écritures ont été relues : {2}.') -f $hs, $bn, $v)
+}
+
+function Get-TargetRecalNotes($updates, [switch]$Phys) {
+    # 12.15 (etape 12q) : phrases de la fenetre et du journal (-Phys : tetes physiques) sur les marques touchees par cette
+    # relecture (Get-TargetRecalUpdate) : Lost, marque qui n a plus son propre recalage, avec l ancien et le nouveau ; First,
+    # premiere relecture gardee d une marque
+    $fst = ''
+    foreach ($u in $updates) {
+        if (-not $u) { continue }
+        foreach ($l in @($u.Lost | Where-Object { $_ })) { (T 'Tête {0}, disquettes {1} : {2} ns au lieu de {3} ns, car il en reste moins de deux relectures gardées.') -f $(if ($Phys) { "$([int]$u.Phys)" } else { "$([int]$u.Head)" }), [string]$l.Name, (Format-UiNum ([double]$l.New) '+0.0;-0.0;0.0'), (Format-UiNum ([double]$l.Old) '+0.0;-0.0;0.0') }
+        if ($u.First) { $fst = [string]$u.First }
+    }
+    if ($fst) { (T 'Disquettes {0} : première relecture gardée ; elle compte avec celles des autres disquettes, et cette marque aura sa propre valeur dès que deux relectures seront gardées.') -f $fst }
 }
 
 function Get-TargetRecalCapText([string]$src, [string]$tgt, [string]$fam, $updates) {
@@ -29932,11 +30164,11 @@ function Get-TargetRecalSmallText([string]$src, [string]$tgt, $mem, $ev, $update
         if (-not $u) { continue }
         $o = $ev.Heads["$($u.Head)"]
         $md = if ($o -and $null -ne $o.Med) { [double]$o.Med } else { 0.0 }
-        if ($u.Old -and -not $u.Reset) { (T 'tête {0} : écart relu {1} ns, recalage en vigueur {2} ns, {3} ns avec cette relecture') -f "$($u.Phys)", (Format-UiNum $md $sg), (Format-UiNum ([double]$u.Old.Ns) $sg), (Format-UiNum ([double]$u.New.Ns) $sg) }
+        if ($u.Old -and -not $u.Reset) { (T 'tête {0} : écart relu {1} ns, recalage en vigueur {2} ns, {3} ns avec cette relecture') -f "$($u.Phys)", (Format-UiNum $md $sg), (Format-UiNum $(if ($u.Br) { [double]$u.Br.Old } else { [double]$u.Old.Ns }) $sg), (Format-UiNum $(if ($u.Br) { [double]$u.Br.New } else { [double]$u.New.Ns }) $sg) }
         else { (T 'tête {0} : écart relu {1} ns, aucun recalage en vigueur, {2} ns avec cette relecture') -f "$($u.Phys)", (Format-UiNum $md $sg), (Format-UiNum ([double]$u.New.Ns) $sg) }
     })
     $line = (T "Recalage de la courbe croisée {0} → {1} sur cette relecture non proposé : variation inférieure à {2} ns une fois le recalage arrondi au ns ({3}) ; rien n'est enregistré.") -f $src, $tgt, "$([int]$script:TargetRecalMinStepNs)", ($it -join (T ' ; '))
-    return ($line + (Get-TargetRecalCapText $src $tgt ([string]$mem.Fam) $updates))
+    return ($line + (Get-TargetRecalCapText $src $tgt ([string]$mem.Fam) $updates) + (Get-TargetRecalBrandText $updates))
 }
 
 function Invoke-TargetRecalOffer($res, $tracks, [string]$path = '') {
@@ -29973,7 +30205,10 @@ function Invoke-TargetRecalOffer($res, $tracks, [string]$path = '') {
     $nlTxt = if ($nlw.All) { (T "Recalage de la courbe croisée {0} → {1} sur cette relecture non proposé : l'écriture du {2} ne peut pas recaler la courbe croisée ({3}).") -f $src, $tgt, "$($mem.Date)", ((@($nlw.Heads) | ForEach-Object { [string]$_.Why }) -join (T ' ; ')) } else { '' }
     if ($script:AlignLoop) {
         if ([int]$script:QualView.Pass -le 1) {
+            # 12.15 (etape 12q) : image qui ne se mesure pas sur les memes pistes (cylindres au-dela de 79, pistes vides)
+            $cv = Get-TargetReadCover $mem @()
             if ($nlTxt) { Append-Log $nlTxt }
+            elseif ($cv -and -not $cv.Plain) { Append-Log ((T "Recalage de la courbe croisée {0} → {1} : non proposé pendant une mesure continue. Faites une mesure simple de la disquette écrite le {2} (« Complet (0-79) », têtes 0+1).") -f $src, $tgt, "$($mem.Date)") }
             else { Append-Log ((T "Recalage de la courbe croisée {0} → {1} : non proposé pendant une mesure continue. Faites une mesure simple de toute la disquette écrite le {2} (mêmes cylindres et mêmes têtes que l'écriture).") -f $src, $tgt, "$($mem.Date)") }
         }
         return 'loop'
@@ -29995,6 +30230,7 @@ function Invoke-TargetRecalOffer($res, $tracks, [string]$path = '') {
     $lines = @(foreach ($u in $up) { Get-TargetRecalHeadText $mem $ev.Heads["$($u.Head)"] $u $tgt })
     # 12.15 rc2 (C5.1) : pistes des zones corrigees comptees, leur correction retiree (Get-TargetRecalReadback)
     foreach ($u in $up) { $oz = $ev.Heads["$($u.Head)"]; if ($oz -and [int]$oz.NZ -gt 0) { $lines += ((T 'Tête {0} : {1} piste(s) des zones corrigées comptée(s), leur correction retirée.') -f "$($u.Head)", "$([int]$oz.NZ)") } }
+    $lines += @(Get-TargetRecalNotes $up)      # etape 12q : autres marques touchees, premiere relecture d une marque
     $lines += @($hw)
     # rc8 (rendu) : g des deux tetes separes par T(' ; ') comme les listes de Format-WritePlan (145) : « ; » en anglais
     $gt = @(foreach ($lk in @($ev.Heads.Keys | Sort-Object)) { $o = $ev.Heads[$lk]; if ($o.GMeasured) { (T "tête {0} : g = {1}, deux fois la pente mesurée sur l'image") -f "$lk", (Format-UiNum ([double]$o.G) '0.00') } else { (T 'tête {0} : g = {1} par défaut, pente non mesurée') -f "$lk", (Format-UiNum ([double]$o.G) '0.00') } })
@@ -30003,8 +30239,8 @@ function Invoke-TargetRecalOffer($res, $tracks, [string]$path = '') {
     if (-not $go) { Append-Log ((T 'Recalage de la courbe croisée {0} → {1} non enregistré : non confirmé.') -f $src, $tgt); return 'declined' }
     if ($null -eq $script:TargetRecal) { $script:TargetRecal = @{} }
     $sg = '+0.0;-0.0;0.0'
-    $it = @(foreach ($u in $up) { $script:TargetRecal[[string]$u.Key] = $u.New; (T 'tête {0} {1} ns') -f "$($u.Phys)", (Format-UiNum ([double]$u.New.Ns) $sg) })
-    Append-Log (((T "Courbe croisée {0} → {1} recalée sur la relecture de l'écriture du {2} : {3} ; ajouté aux prochaines écritures pour le lecteur {1} (courbe croisée inchangée).") -f $src, $tgt, "$($mem.Date)", ($it -join (T ' ; '))) + (Get-TargetRecalCapText $src $tgt ([string]$mem.Fam) $up))
+    $it = @(foreach ($u in $up) { $script:TargetRecal[[string]$u.Key] = $u.New; (T 'tête {0} {1} ns') -f "$($u.Phys)", (Format-UiNum $(if ($u.Br) { [double]$u.Br.New } else { [double]$u.New.Ns }) $sg) })
+    Append-Log (((T "Courbe croisée {0} → {1} recalée sur la relecture de l'écriture du {2} : {3} ; ajouté aux prochaines écritures pour le lecteur {1} (courbe croisée inchangée).") -f $src, $tgt, "$($mem.Date)", ($it -join (T ' ; '))) + (Get-TargetRecalCapText $src $tgt ([string]$mem.Fam) $up) + (Get-TargetRecalBrandText $up -Stored) + ((@(Get-TargetRecalNotes $up -Phys) | ForEach-Object { ' ' + $_ }) -join ''))
     [void](Save-Config)
     return 'stored'
 }
@@ -30228,6 +30464,7 @@ function ConvertTo-TargetWriteMemCfg($m) {
     $fp = @($m.Fp | Where-Object { $_ } | ForEach-Object { [string]$_ })
     if ($fp.Count -gt 0 -and [int]$m.FpTn -ge 0) { $d['fp'] = $fp; $d['fpTn'] = [int]$m.FpTn; $d['fpCell'] = [math]::Round([double]$m.FpCell, 1) }
     if ($m.Pat) { $d['pat'] = ConvertTo-PatternMemCfg $m.Pat }   # 12.15 rc3 : table par motif (143)
+    if ([string]$m.Wrote) { $d['wrote'] = [string]$m.Wrote }     # 12.15 (etape 12q) : pistes ecrites (ConvertTo-TrackSpans)
     return $d
 }
 
@@ -30294,6 +30531,8 @@ function ConvertFrom-TargetWriteMemCfg($v, [bool]$legacy = $false) {
               Rule = [string]$v.rule; OldRule = [bool]($legacy -or [string]$v.rule -cne [string]$script:TargetRule)
               Brand = [string]$v.brand; Fp = $(if ($okFp) { $fp } else { $null }); FpTn = $(if ($okFp) { $ftn } else { -1 }); FpCell = $(if ($okFp) { $fc } else { 0.0 }) }
     if ($pt) { $r.Pat = $pt }
+    # 12.15 (etape 12q) : wrote, liste des pistes ecrites ; absente, illisible ou en desaccord avec tracks : regle au nombre de pistes
+    $wl = (ConvertFrom-TrackSpans ([string]$v.wrote)).Count; if ($wl -gt 0 -and $wl -eq [int]$v.tracks) { $r.Wrote = [string]$v.wrote }
     return $r
 }
 # ============================== FONCTIONS : COMPARAISON ========================
@@ -33293,40 +33532,53 @@ function Get-AlignDiskId($tracks, [string]$path, [string]$drive, $metrics = $nul
     return $id
 }
 
-function Test-AlignSameDisk($prev, $cur, [string]$path, [switch]$DriveOnly) {
+function Test-AlignSameDisk($prev, $cur, [string]$path, [switch]$DriveOnly, $metrics = $null) {
     # 12.15 rc2 (D2) : deux lectures de la meme disquette, par le meme lecteur, sur les memes pistes (Get-AlignDiskId) ?
     # Meme lecteur et memes pistes ; puis, quand la premiere lecture a une empreinte : au moins les trois quarts de ses blocs
     # retrouves dans les tours de la meme piste de la lecture $path ([ScpStats]::Match, 030 ; regle de la sonde de la
     # restauration, 300). Sans empreinte de la premiere lecture, ou flux illisible : lecteur et pistes seulement (on ne
     # peut pas distinguer deux disquettes : comparaison comme avant la 12.15). -DriveOnly (reglage du lecteur, mesure
-    # continue) : lecteur et pistes seulement, une disquette mal relue pendant le reglage n est pas une autre disquette
+    # continue) : une disquette mal relue pendant le reglage n est pas une autre disquette. Etape 12q : autre disquette
+    # seulement si la piste de l empreinte est lue saine ($metrics, cle « c.h » -> Get-TrackMetrics), si ses en-tetes de
+    # secteurs (AmigaDOS ou IBM, Get-AlignTrackId, 196) donnent le cylindre et la tete demandes, donc pas une piste voisine
+    # sous une tete decalee, et si l empreinte n y est pas ; sinon (en-tetes absents, sans $metrics) : lecteur et pistes seulement
     if (-not $prev -or -not $cur) { return $false }
     if ([string]$prev.Drive -cne [string]$cur.Drive -or [string]$prev.Keys -cne [string]$cur.Keys) { return $false }
     $fp = [string[]]@($prev.Fp | Where-Object { $_ })
-    if ($DriveOnly -or $fp.Count -eq 0) { return $true }
+    if ($fp.Count -eq 0) { return $true }
+    $c = [int][math]::Floor([int]$prev.Tn / 2); $h = [int]$prev.Tn % 2
+    if ($DriveOnly) {
+        $m = $null; if ($metrics) { $m = $metrics["$c.$h"] }
+        if (-not $m -or $m.Bad -or $m.NoSignal -or $m.Weak -or [int]$m.Level -ne 0) { return $true }
+    }
     $hit = 0
     try {
         $fl = Read-ScpTrackFlux $path ([int]$prev.Tn)
         if (-not $fl -or $fl.Count -eq 0) { return $true }
         $hit = [int][ScpStats]::Match($fl, [double]$prev.Cell, $fp)
+        if ($DriveOnly -and $hit * 4 -lt $fp.Count * 3) {
+            $id = Get-AlignTrackId ([ScpStats]::SectorIds([int[]]$fl[0], 0)) $c $h
+            if ($null -eq $id.Offset -or [int]$id.Offset -ne 0 -or [int]$id.Head -ne $h) { return $true }
+        }
     } catch { return $true }
     return ($hit * 4 -ge $fp.Count * 3)
 }
 
-function Set-AlignSeries($cur, [string]$path, [switch]$DriveOnly) {
+function Set-AlignSeries($cur, [string]$path, [switch]$DriveOnly, $metrics = $null) {
     # 12.15 rc2 (D2) : serie de mesures comparables (tendance et meilleure moyenne de l onglet Qualite). Premiere mesure
     # depuis l ouverture ou « Reinitialiser » : la serie commence ($script:AlignDisk) ; meme disquette, memes pistes et
     # meme lecteur que la premiere mesure de la serie (Test-AlignSameDisk) : la serie continue ; sinon mesure precedente
     # et meilleure moyenne oubliees, ligne de journal, nouvelle serie. Rend $true quand la mesure n est comparee a rien
     # 12.15 (etape 12p) : serie ouverte par une mesure sans empreinte (disquette mal lue) : elle prend celle de la premiere
-    # mesure qui en a une, sinon aucune autre disquette n y serait plus reconnue
+    # mesure qui en a une, sinon aucune autre disquette n y serait plus reconnue. Etape 12q : nouvelle serie : scores du guide
+    # (AlPosScores) oublies aussi, ils venaient de l autre disquette
     if ($null -eq $script:AlignDisk) { $script:AlignDisk = $cur; return $false }
-    if (Test-AlignSameDisk $script:AlignDisk $cur $path -DriveOnly:$DriveOnly) {
+    if (Test-AlignSameDisk $script:AlignDisk $cur $path -DriveOnly:$DriveOnly -metrics $metrics) {
         if (@($script:AlignDisk.Fp | Where-Object { $_ }).Count -eq 0 -and @($cur.Fp | Where-Object { $_ }).Count -gt 0) { $script:AlignDisk = $cur }
         return $false
     }
     Append-Log (T 'Mesure : disquette, pistes ou lecteur différents de la mesure précédente ; tendance et meilleure moyenne repartent de cette mesure.')
-    $script:AlignPrev = $null; $script:AlignBest = @{}; $script:AlignDisk = $cur
+    $script:AlignPrev = $null; $script:AlignBest = @{}; $script:AlPosScores = @{}; $script:AlignDisk = $cur
     return $true
 }
 
@@ -33708,9 +33960,13 @@ function Invoke-AlignAnalysis {
             $sv = Get-ScoreVerdict $scItems
             $avg = [math]::Round($total / $count, 0)
             # 12.15 rc2 (D2) : tendance et meilleure moyenne comparees seulement a une mesure de la meme disquette, par le meme
-            # lecteur, sur les memes pistes (Set-AlignSeries) ; sinon « sans comparaison » (Res.NoCmp, carte : 195)
+            # lecteur, sur les memes pistes (Set-AlignSeries) ; sinon « sans comparaison » (Res.NoCmp, carte : 195). Etape 12q :
+            # premiere passe exploitable apres le clic (AlignFresh, 530) jugee sur l empreinte aussi : le reglage n a pas
+            # commence, une disquette changee depuis la mesure precedente est une autre disquette ; ensuite, et en mode guide,
+            # il faut en plus une piste saine aux en-tetes attendus (Test-AlignSameDisk)
             $noCmp = $false
-            try { $noCmp = [bool](Set-AlignSeries (Get-AlignDiskId $tracks $script:AlignTmp $drvM $amk $(if ($ipfM) { $ipfM.Prot } else { $null })) $script:AlignTmp -DriveOnly:([bool]($script:AlignLoop -or ($chkAlGuide -and $chkAlGuide.Checked)))) } catch { $noCmp = $false }
+            try { $noCmp = [bool](Set-AlignSeries (Get-AlignDiskId $tracks $script:AlignTmp $drvM $amk $(if ($ipfM) { $ipfM.Prot } else { $null })) $script:AlignTmp -DriveOnly:([bool](($script:AlignLoop -and -not $script:AlignFresh) -or ($chkAlGuide -and $chkAlGuide.Checked))) -metrics $amk) } catch { $noCmp = $false }
+            $script:AlignFresh = $false
             if (-not $script:AlignBest.ContainsKey('_global') -or $avg -lt $script:AlignBest['_global']) { $script:AlignBest['_global'] = $avg }
             $trend = ''
             if ($noCmp) { $trend = (T '   sans comparaison (autre disquette, autres pistes ou autre lecteur)'); $res.NoCmp = $true }
@@ -50795,14 +51051,16 @@ function Complete-RestoreRead {
                 }
             }
             if ($n -eq 0) { Fail-Restore 1 (T 'aucune piste dans le flux lu.'); return }
-            if ($sane -eq 0 -or $crit * 2 -gt $n) {
+            # 12.15 (etapes 12p, 12q) : critiques d une seule tete, fin de disque mise a part, l autre ayant des pistes saines :
+            # disquette simple face, ou une tete sale : refusee aussi quand elles font exactement la moitie des pistes (lecture
+            # de 80 cylindres), une face entiere etant illisible ; pas pour une lecture de quelques cylindres (moins de $std pistes)
+            $std = [int]$script:RestoreStdCyls; if ($std -le 0) { $std = 1000 }
+            $hc = @(@($critKeys.Keys) | Where-Object { [int](([string]$_ -split '\.')[0]) -lt $std } | ForEach-Object { [int](([string]$_ -split '\.')[1]) } | Select-Object -Unique)
+            $oneHead = ($hc.Count -eq 1 -and @(@($lvAll.Keys) | Where-Object { [int]$lvAll[$_] -eq 0 -and [int](([string]$_ -split '\.')[1]) -ne $hc[0] -and [int](([string]$_ -split '\.')[0]) -lt $std }).Count -gt 0)
+            if ($sane -eq 0 -or $crit * 2 -gt $n -or ($oneHead -and $crit * 2 -eq $n -and $n -ge $std)) {
                 # 12.8 (L6-TEXTES) : un seul lecteur depuis le lot 2 : « lecteurs inverses » devient l original laisse dans un
                 # autre lecteur que celui du bandeau (le lecteur lu porte alors une autre disquette)
-                # 12.15 (etape 12p) : critiques d une seule tete, fin de disque mise a part, l autre ayant des pistes saines :
-                # disquette simple face, ou une tete sale ; le refus reste
-                $std = [int]$script:RestoreStdCyls; if ($std -le 0) { $std = 1000 }
-                $hc = @(@($critKeys.Keys) | Where-Object { [int](([string]$_ -split '\.')[0]) -lt $std } | ForEach-Object { [int](([string]$_ -split '\.')[1]) } | Select-Object -Unique)
-                if ($hc.Count -eq 1 -and @(@($lvAll.Keys) | Where-Object { [int]$lvAll[$_] -eq 0 -and [int](([string]$_ -split '\.')[1]) -ne $hc[0] -and [int](([string]$_ -split '\.')[0]) -lt $std }).Count -gt 0) {
+                if ($oneHead) {
                     Fail-Restore 1 ((T "lecture sans données exploitables : {0} piste(s) critique(s) sur {1}, toutes sur la tête {2} (fin du disque mise à part). Disquette simple face, que la restauration ne prend pas en charge, ou tête {2} encrassée ?") -f "$crit", "$n", "$($hc[0])"); return
                 }
                 Fail-Restore 1 ((T "lecture sans données exploitables : {0} piste(s) critique(s) sur {1}. Disquette vierge, original dans un autre lecteur que le lecteur {2}, ou têtes sales ?") -f "$crit", "$n", "$($r.Drive)"); return
@@ -51890,18 +52148,29 @@ function Get-RestoreFluxDetail($r, $cmp, $wo, [bool]$caseA, $unc, $chk = $null) 
     return (((T "Le flux a été recopié. Toutes les pistes jugées de la copie sont saines et leur contenu est celui de l'original sur les {0} piste(s) comparées à l'original.") -f "$nA") + $ncT + ' ' + (T "Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine."))
 }
 
-function Fail-Restore([int]$step, [string]$why) {
-    $r = $script:Restore
-    if (-not $r) { return }
+function Get-RestoreLostText {
     # Revue 12.8.2 : echec pendant l ecriture sur une disquette identique a l original (« Ecraser quand meme ») : pistes
     # effacees en haute frequence par cette ecriture (EraseLog de Start-ImageWrite, remis a $null par Start-RestoreWrite)
     # et jamais ecrites ensuite : citees au journal et dans le resultat, avec l image lue qui les contient. Relecture de la
-    # rc3 : de meme pour une passe de reecriture du controle (Owner 'check', Invoke-WriteCheckAnalysis, 170)
-    $lost = @()
-    if ($r.OnOriginal -and [string]$r.Stage -eq 'write' -and $script:EraseLog -and @('write', 'check') -contains [string]$script:EraseLog.Owner) {
-        $el = $script:EraseLog
-        $lost = Sort-TrackKeys @(@($el.Erased.Keys) | Where-Object { -not $el.Written.ContainsKey([string]$_) })
-    }
+    # rc3 : de meme pour une passe de reecriture du controle (Owner 'check', Invoke-WriteCheckAnalysis, 170). Etape 12q : texte
+    # partage par Fail-Restore et par l avis d un effacement abandonne (Get-GwHangOrigText, 110) ; il dit aussi de ne pas
+    # relancer la restauration, qui relirait des pistes vierges. '' hors de ce cas. A appeler avant l arret de la restauration
+    $r = $script:Restore; $el = $script:EraseLog
+    if (-not $r -or -not $r.OnOriginal -or [string]$r.Stage -ne 'write' -or -not $el -or @('write', 'check') -notcontains [string]$el.Owner) { return '' }
+    $lost = Sort-TrackKeys @(@($el.Erased.Keys) | Where-Object { -not $el.Written.ContainsKey([string]$_) })
+    if (@($lost).Count -eq 0) { return '' }
+    # 12.15 (etape 12p) : cylindres preserves (Start-RestoreWrite) : l image entiere les ecraserait ; meme champ Pistes
+    # que cette ecriture
+    $img = [System.IO.Path]::GetFileName([string]$r.Orig); $prs = @(@($r.Preserved) | Where-Object { $null -ne $_ })
+    if ($prs.Count -gt 0) { $t = (T "Pistes de la disquette d'origine effacées et non réécrites : {0}. Leur contenu est dans l'image lue {1}. N'écrivez pas cette image en entier : les cylindres {2}, laissés intacts pour garder la protection, seraient perdus. Pour rétablir les pistes effacées, choisissez cette image dans l'onglet Écriture, tapez « {3} » dans le champ Pistes de ses options avancées, puis cliquez sur « ÉCRIRE LA DISQUETTE ».") -f "$(Format-TrackList $lost)", $img, "$(Format-CylRanges ([int[]]$prs))", "$($r.KeepSpec)" }
+    else { $t = (T "Pistes de la disquette d'origine effacées et non réécrites : {0}. Leur contenu est dans l'image lue {1} : écrivez cette image sur la disquette pour les rétablir.") -f "$(Format-TrackList $lost)", $img }
+    return ($t + (T " Ne relancez pas la restauration sur cette disquette : elle relirait des pistes vierges."))
+}
+
+function Fail-Restore([int]$step, [string]$why) {
+    $r = $script:Restore
+    if (-not $r) { return }
+    $lostTxt = [string](Get-RestoreLostText)          # avant le changement d etape
     # 12.13 : etape ou la restauration s arrete, pour la note du resultat : avant son ecriture (lecture de l original,
     # attente du changement de disquette et son « Annuler », lecture de controle de la disquette inseree), la disquette
     # de destination n a rien recu, quel que soit le rang de l etape affichee. Revue de la rc1 : sauf apres une calibration
@@ -51915,15 +52184,7 @@ function Fail-Restore([int]$step, [string]$why) {
     if ($step -ge 0) { Set-RsStep $step 'fail' $why }
     $verdict = (T 'RESTAURATION ÉCHOUÉE') + (T ' : ') + $why
     Append-Log $verdict
-    $lostTxt = ''
-    if (@($lost).Count -gt 0) {
-        # 12.15 (etape 12p) : cylindres preserves (Start-RestoreWrite) : l image entiere les ecraserait ; meme champ Pistes
-        # que cette ecriture
-        $img = [System.IO.Path]::GetFileName([string]$r.Orig); $prs = @(@($r.Preserved) | Where-Object { $null -ne $_ })
-        if ($prs.Count -gt 0) { $lostTxt = (T "Pistes de la disquette d'origine effacées et non réécrites : {0}. Leur contenu est dans l'image lue {1}. N'écrivez pas cette image en entier : les cylindres {2}, laissés intacts pour garder la protection, seraient perdus. Pour rétablir les pistes effacées, choisissez cette image dans l'onglet Écriture, tapez « {3} » dans le champ Pistes de ses options avancées, puis cliquez sur « ÉCRIRE LA DISQUETTE ».") -f "$(Format-TrackList $lost)", $img, "$(Format-CylRanges ([int[]]$prs))", "$($r.KeepSpec)" }
-        else { $lostTxt = (T "Pistes de la disquette d'origine effacées et non réécrites : {0}. Leur contenu est dans l'image lue {1} : écrivez cette image sur la disquette pour les rétablir.") -f "$(Format-TrackList $lost)", $img }
-        Append-Log $lostTxt
-    }
+    if ($lostTxt) { Append-Log $lostTxt }
     Write-RestoreReport $false $verdict
     $note = if ($noWrite) { (T 'Rien n''a été écrit : la disquette de destination n''a pas été touchée.') } else { (T 'Le détail est dans le journal et dans le rapport.') }
     if ($lostTxt) { $note = $lostTxt + "`n`n" + $note }
@@ -53020,7 +53281,8 @@ $lblWr2 = New-WrLabel (T '2 · Comment écrire ?') '14,108' $script:WrFontHead
 $lblWr2.ForeColor = $script:Theme.Accent2
 function New-WrCard([string]$mode, [string]$title, [string[]]$lines, [int]$x, [switch]$Badge, [switch]$Options) {
     # Carte d une facon d ecrire : clic sur toute la carte = choix (Set-WrMode) ; rond de choix et bord dessines a
-    # l etat choisi (Tag.On) ; Tag.Dur : libelle de la duree (Update-WrFormView)
+    # l etat choisi (Tag.On) ; Tag.Dur : libelle de la duree ; Tag.Ver : deuxieme ligne, celle de la verification de gw sur
+    # « Rapide » (Update-WrFormView)
     $p = New-Object System.Windows.Forms.Panel
     $p.Name = "pnlWrCard_$mode"; $p.Location = New-Object System.Drawing.Point($x, 132); $p.Size = '264,134'; $p.BackColor = [System.Drawing.Color]::White
     $p.Cursor = [System.Windows.Forms.Cursors]::Hand
@@ -53029,12 +53291,13 @@ function New-WrCard([string]$mode, [string]$title, [string[]]$lines, [int]$x, [s
     $d = New-WrLabel '' '14,36' $script:WrFontHead
     $d.ForeColor = $script:Theme.Accent2
     $p.Controls.AddRange(@($t, $d))
-    $y = 62
+    $y = 62; $lab = @()
     foreach ($ln in $lines) {
         $l = New-Object System.Windows.Forms.Label
         $l.Text = [string][char]0x2022 + '  ' + $ln; $l.Location = New-Object System.Drawing.Point(14, $y); $l.Size = '244,19'; $l.AutoEllipsis = $true
         $l.Font = $script:WrFontSmall; $l.ForeColor = [System.Drawing.Color]::FromArgb(50, 56, 68); $l.UseMnemonic = $false
         $p.Controls.Add($l); $y += 20
+        $lab += $l
     }
     if ($Badge) {
         $b = New-Object System.Windows.Forms.Label
@@ -53050,7 +53313,7 @@ function New-WrCard([string]$mode, [string]$title, [string[]]$lines, [int]$x, [s
         $p.Controls.Add($o)
         $script:WrOptBtn = $o
     }
-    $p.Tag = @{ Mode = $mode; On = $false; Dur = $d }
+    $p.Tag = @{ Mode = $mode; On = $false; Dur = $d; Ver = $(if ($lab.Count -gt 1) { $lab[1] } else { $null }) }
     foreach ($c in @($p.Controls) + @($p)) {
         if ($c -is [System.Windows.Forms.Button]) { continue }
         $c.Cursor = [System.Windows.Forms.Cursors]::Hand
@@ -53505,6 +53768,7 @@ $btnAlStart.Add_Click({
     if (-not (Confirm-PatternMeasure)) { return }         # 12.15 rc3 : ecritures en attente de la table par motif (143)
     $script:AlLastMove = 0
     $script:QualView.Pass = 0                             # 12.8 (lot 3a) : nouvelle serie, passes de la mesure continue depuis 1
+    $script:AlignFresh = $true                            # etape 12q : disquette pas encore reconnue depuis ce clic (Invoke-AlignAnalysis, 190)
     Start-AlignCycle
 })
 
@@ -53524,7 +53788,7 @@ $btnAlRef.Add_Click({
 
 $btnAlReset = New-Object System.Windows.Forms.Button
 $btnAlReset.Text = (T 'Réinitialiser'); $btnAlReset.Location = '438,40'; $btnAlReset.Size = '120,40'
-$tip.SetToolTip($btnAlReset, (T 'Efface le meilleur score, la tendance, la référence et le guide.'))
+$tip.SetToolTip($btnAlReset, (T "Efface le meilleur score, la tendance, la référence et le guide.`nÀ faire aussi si vous changez de disquette en mesure continue ou en mode guide et que la carte n'affiche pas « sans comparaison »."))
 $btnAlReset.Add_Click({
     $script:AlignBest = @{}; $script:AlignPrev = $null; $script:AlignRef = $null; $script:AlignLast = $null; $script:AlignLastInfo = $null
     $script:AlignDisk = $null     # 12.15 rc2 (D2) : la mesure suivante commence une serie (Set-AlignSeries, 190)
@@ -55251,8 +55515,11 @@ $timer.Add_Tick({
             # commande gw write, retiree sur une erreur (Update-TargetWriteMemoryGw, 172)
             if ($wasWrite) { Update-TargetWriteMemoryGw ([int]$code) ([bool]$incomplete) }
             if ($incomplete -and -not $soft) {
-                if ($eraseFailed) { Append-Log (T "ERREUR : l'effacement a échoué (« Command Failed » de gw, code 0) : la suite de l'opération n'est pas lancée. Vérifier le lecteur, le câble USB et l'alimentation, puis relancer.") }
-                else { Append-Log ((T "ERREUR : opération incomplète, gw s'est arrêté après {0} piste(s) sur {1} annoncées avec le code 0. Vérifier le lecteur, le câble USB et l'alimentation, puis relancer.") -f "$($script:ProgSeen.Count)", "$(Get-EndRuleTotal)") }
+                # Etape 12q : disquette d origine en partie effacee : sans « relancer » (Get-RestoreLostText, 300, dit quoi faire)
+                $ol = [bool]($script:Restore -and $script:Restore.OnOriginal -and (Get-RestoreLostText))
+                if ($ol -and $eraseFailed) { Append-Log (T "ERREUR : l'effacement a échoué (« Command Failed » de gw, code 0) : la suite de l'opération n'est pas lancée. Vérifier le lecteur, le câble USB et l'alimentation.") }
+                elseif ($eraseFailed) { Append-Log (T "ERREUR : l'effacement a échoué (« Command Failed » de gw, code 0) : la suite de l'opération n'est pas lancée. Vérifier le lecteur, le câble USB et l'alimentation, puis relancer.") }
+                else { Append-Log ($(if ($ol) { (T "ERREUR : opération incomplète, gw s'est arrêté après {0} piste(s) sur {1} annoncées avec le code 0. Vérifier le lecteur, le câble USB et l'alimentation.") } else { (T "ERREUR : opération incomplète, gw s'est arrêté après {0} piste(s) sur {1} annoncées avec le code 0. Vérifier le lecteur, le câble USB et l'alimentation, puis relancer.") }) -f "$($script:ProgSeen.Count)", "$(Get-EndRuleTotal)") }
                 $script:Chain.Clear(); $script:WriteQueue.Clear()
                 Stop-WriteWarmup        # defensif : une lecture de prechauffage est « soft »
                 $why = (T 'opération gw incomplète : disquette protégée en écriture, absente, ou lecteur en défaut ? Voir le journal')

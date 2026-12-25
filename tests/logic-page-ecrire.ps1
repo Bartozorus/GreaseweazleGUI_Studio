@@ -39,6 +39,7 @@ $Wt = Get-TestRoot $Wt
 #      conseil dans la partie visible de la page, a quatre largeurs.
 #  X5  12.15 rc3 : conseil dans la partie visible de la page, quelle que soit sa largeur, sans plafond de hauteur.
 #  X6  12.15 rc4 : cases, carte, boutons et note de l ecran de fin dans la meme largeur.
+#  X7  etape 12q : carte « Rapide » d une image flux ecrite telle quelle : aucune piste verifiee par gw ; suivi de meme.
 #  X2  rc10 : rendu du suivi (Update-WrRunView) sur de vrais controles : textes, gras, detail sous l etape en cours,
 #      hauteurs.
 #  E1  rc10 : Export-WrReport : journal et tableau des pistes, meme date et heure, ligne de journal ; sans tableau.
@@ -708,6 +709,41 @@ if (-not ($w0 -lt 786 -and $w1 -eq 786)) { $x3Bad += "page elargie : largeur $w0
 $script:PePlan = @{ Refuse = ''; Segs = @(@{ T = 'effacement'; K = 'erase' }) }; Update-WrFormView
 if ($pnlWr3.Height -ne 72 -or $script:WrPlanLabels[1].Top -ne 48 -or $script:WrPlanLabels[1].Height -ne 18) { $x3Bad += "plan court : cadre de $($pnlWr3.Height) px (72 attendus)" }
 Chk 'X3' ($x3Bad.Count -eq 0) "ligne du lecteur cible aux noms longs, avant et pendant l ecriture : $($x3Info -join ' ; ') ; ecarts : $(if ($x3Bad.Count) { $x3Bad -join ' ; ' } else { 'aucun' })"
+# X7 (etape 12q) : carte « Rapide » (vraies instructions de 522, vraie Update-WrFormView) : image flux ecrite telle quelle : gw ne
+# verifie aucune piste, la deuxieme ligne et l infobulle le disent ; toute autre image, ou flux avec un format : comme avant ;
+# ligne entiere dans la carte. Suivi de l ecriture : la verification sans objet garde son texte jusqu a la fin
+$x7Bad = @(); $x7Info = @(); $sb7 = New-Object System.Text.StringBuilder
+foreach ($n in 'Test-RawFluxWrite', 'Test-FluxImage') { [void]$sb7.AppendLine($all[$n].Extent.Text) }
+foreach ($fd in $a522.FindAll({ param($x) $x -is $tFn }, $false)) { if (@('New-WrLabel', 'New-WrCard') -contains $fd.Name) { [void]$sb7.AppendLine($fd.Extent.Text) } }
+$n7 = 0; foreach ($p7 in '$script:WrFontHead = ', '$script:WrFontCard = ', '$script:WrFontSmall = ', '$script:WrBorder = ', '$cardWrFast = ', '$cardWrSlow = ', '$tip.SetToolTip($cardWrFast,') {
+    foreach ($st in $a522.EndBlock.Statements) { if ($st.Extent.Text.StartsWith($p7)) { [void]$sb7.AppendLine($st.Extent.Text); $n7++ } } }
+if ($n7 -ne 7) { $x7Bad += "instructions de 522 : $n7 sur 7" }
+$gen7 = Join-Path $here 'gen-carte-rapide.ps1'; [System.IO.File]::WriteAllText($gen7, $sb7.ToString(), (New-Object System.Text.UTF8Encoding($true)))
+$script:Theme.Accent2 = [System.Drawing.Color]::Navy
+$tR7 = @{ fr = @('Chaque piste vérifiée par gw', 'Aucune piste vérifiée par gw (image flux)', "Les deux têtes ensemble, vérification de gw. La plus courte ; la qualité de lecture n'est pas mesurée.", "Les deux têtes ensemble. La plus courte ; gw ne vérifie pas une image flux et la qualité de lecture n'est pas mesurée.", 'Écriture tête par tête')
+          en = @('Each track verified by gw', 'No track verified by gw (flux image)', 'Both heads together, gw verification. The shortest; the read quality is not measured.', 'Both heads together. The shortest; gw does not verify a flux image and the read quality is not measured.', 'Head by head write') }
+$f7 = $txtWFile.Text; $m7 = $cmbWFmt.Text
+foreach ($lg in 'fr', 'en') {
+    $script:Lang = $lg; . $gen7; $script:WrCards = @($cardWrFast, $cardWrSlow)
+    $sl7 = @($cardWrSlow.Controls | Where-Object { $_.Top -eq 82 })[0].Text
+    foreach ($c in @(@('x.adf', 'amiga.amigados', 0), @('x.scp', '(auto)', 1), @('x.ipf', '', 0), @('x.SCP', '', 1), @('x.scp', 'amiga.amigados', 0), @('x.raw', '(auto)', 1), @('x.a2r', '', 1), @('', '', 0))) {
+        $txtWFile.Text = $c[0]; $cmbWFmt.Text = $c[1]; Update-WrFormView
+        $l = @($cardWrFast.Controls | Where-Object { $_.Top -eq 82 })[0]; $k = [int]$c[2]
+        if ($l.Text -cne ('•  ' + $tR7[$lg][$k]) -or $tip.GetToolTip($cardWrFast) -cne $tR7[$lg][2 + $k]) { $x7Bad += "$lg $($c[0]) $($c[1]) : « $($l.Text) », « $($tip.GetToolTip($cardWrFast)) »" }
+        if ($l.PreferredWidth -gt $l.Width) { $x7Bad += "$lg : ligne coupee, $($l.PreferredWidth) px pour $($l.Width)" }
+        if (@($cardWrSlow.Controls | Where-Object { $_.Top -eq 82 })[0].Text -cne $sl7) { $x7Bad += "$lg : carte « Soignee » changee" }
+        if ($k) { $x7Info += "$lg $($l.PreferredWidth) px pour $($l.Width)" }
+    }
+}
+$script:Lang = 'fr'; $txtWFile.Text = $f7; $cmbWFmt.Text = $m7; $script:WrCards = @()
+$script:WrPlanLabels = $null; $r7 = @{ Steps = @(New-WrSteps @{ Refuse = ''; Segs = @(@{ T = 'écriture des deux têtes ensemble'; K = 'heads' }, @{ T = 'contrôle complet non demandé'; K = 'check'; Skip = $true }, @{ T = 'sans vérification gw (image flux écrite telle quelle)'; K = 'verify'; Skip = $true; Tie = 'heads' }) } 'fast'); Reach = -1; VerT = '' }
+foreach ($e in 'avant', 'ecriture', 'fin') {
+    if ($e -ceq 'ecriture') { $script:WriteProg = @{ Seg = 'write' }; $script:GwProc = $fakeGw; $script:GwLastArgs = @('write', '--drive=A') } elseif ($e -ceq 'fin') { $r7.Reach = 9 }
+    Update-WrSteps $r7; $v7 = Get-WrStepView (@($r7.Steps | Where-Object { [string]$_.K -ceq 'verify' })[0])
+    if ($v7.Text -cne '–  Sans vérification gw (image flux écrite telle quelle).' -or $v7.Bold) { $x7Bad += "suivi, $e : « $($v7.Text) »" }
+}
+$script:WriteProg = $null; $script:GwProc = $null; $script:GwLastArgs = @()
+Chk 'X7' ($x7Bad.Count -eq 0) "carte « Rapide » d une image flux : aucune piste verifiee par gw, francais et anglais ($(@($x7Info | Select-Object -Unique) -join ' ; ')) ; autres images : comme avant ; suivi de l ecriture : verification sans objet ; ecarts : $(if ($x7Bad.Count) { $x7Bad -join ' // ' } else { 'aucun' })"
 $tabWr = $tabW3; $script:WrView = $view0; $script:WrPlanLabels = $null; $script:WrPlanShown = 0; $script:WrRun = $null
 
 # X4 (12.15 rc3) : ecran de fin, vraie Show-WrResultView sur les controles de 522 (jamais affiches) : texte du bandeau entier
