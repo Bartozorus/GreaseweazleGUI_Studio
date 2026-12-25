@@ -624,7 +624,8 @@ function Sync-PatternRescue($tables = $null) {
 
 function Save-PatternRescue($tables = $null) {
     # Copie de secours mise a jour (Sync-PatternRescue) et ecrite si son contenu change ; jamais creee sans table. Fichier
-    # illisible : garde d abord sous <copie>.illisible. Rend faux si elle devait etre ecrite et ne l a pas ete (une ligne de
+    # illisible : garde d abord sous un nom date (Copy-ConfigBad, 120) ; cette copie en echec : fichier laisse tel quel, tables
+    # gardees en memoire et dans la configuration, nouvel essai au prochain enregistrement. Rend faux si elle devait etre ecrite et ne l a pas ete (une ligne de
     # journal ; l enregistrement de la configuration reste reussi)
     $r = Sync-PatternRescue $tables
     if (-not $r -or $r.Items.Count -eq 0) { return $true }
@@ -636,8 +637,8 @@ function Save-PatternRescue($tables = $null) {
         $o = [ordered]@{ _comment = (T 'Copie de secours des tables par motif de Greaseweazle Studio - régénérée automatiquement. À garder : une table perdue ne se réapprend que par une mesure du lecteur cible.')
                          _saved = (Get-DriveNow); version = [string]$script:Version; tables = $t }
         if ($r.Why) {
-            [System.IO.File]::Copy($r.Path, ($r.Path + '.illisible'), $true)
-            Append-Log ((T 'Copie de secours des tables par motif illisible gardée sous le nom {0} ; une nouvelle la remplace.') -f [System.IO.Path]::GetFileName($r.Path + '.illisible'))
+            $bad = [string](Copy-ConfigBad ([string]$r.Path))   # etape 12s : nom date, aucune copie n en remplace une autre
+            Append-Log ((T 'Copie de secours des tables par motif illisible gardée sous le nom {0} ; une nouvelle la remplace.') -f $bad)
         }
         $o | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $r.Path -Encoding UTF8 -ErrorAction Stop
         $r.Text = $txt; $r.Why = ''

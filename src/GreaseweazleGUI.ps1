@@ -3248,9 +3248,7 @@ $script:I18n["Relance de l'effacement annulée : l'heure de l'ordinateur a chang
 $script:I18n['mesurez de nouveau cette disquette, « Complet (0-79) »'] = 'measure this disk again, "Full (0-79)"'
 $script:I18n["la suite est dans l'infobulle"] = 'see the tooltip for the rest'
 # 12.15 (etape 12p) : enregistrements et lectures de fichiers en echec (120 : Load-Config, Test-ConfigFree ; 540 ; 600)
-$script:I18n["Configuration « {0} » présente mais impossible à lire ({1}) : valeurs par défaut pour l'instant. Studio n'y enregistre rien tant qu'elle reste inaccessible, pour ne pas effacer vos réglages et vos calibrations. Fermez l'application, puis relancez-la quand ce fichier est de nouveau accessible. Une opération lancée avant cette relance peut le remplacer par les réglages de la séance : il est alors d'abord gardé sous le nom « {2} »."] = 'Configuration "{0}" is present but cannot be read ({1}): defaults for now. Studio saves nothing to it while it stays out of reach, so as not to erase your settings and calibrations. Close the application, then start it again once this file can be reached. An operation started before that may replace it with the settings of this session: it is then first kept as "{2}".'
 $script:I18n["Configuration « {0} » de nouveau accessible : gardée sous le nom « {1} » avant d'être remplacée par les réglages de cette séance. Pour retrouver vos réglages et vos calibrations d'avant, fermez l'application et mettez une copie de « {1} » à la place de « {0} »."] = 'Configuration "{0}" can be reached again: kept as "{1}" before being replaced by the settings of this session. To get your earlier settings and calibrations back, close the application and put a copy of "{1}" in place of "{0}".'
-$script:I18n["Studio n'enregistre rien tant qu'elle n'a pas pu être gardée sous le nom « {0} » : si ce nom est déjà pris, déplacez ce qui le porte."] = 'Studio saves nothing until it could be kept as "{0}": if that name is already taken, move whatever has it.'
 $script:I18n["La configuration « {0} » n'avait pas pu être lue au démarrage : elle est laissée telle quelle et sera relue au prochain lancement. Les réglages changés pendant cette séance ne sont pas enregistrés."] = 'Configuration "{0}" could not be read at startup: it is left as it is and will be read again at the next start. Settings changed during this session are not saved.'
 $script:I18n["La courbe obtenue est appliquée, mais elle n'a pas pu être enregistrée dans la configuration (raison plus haut) : Studio réessaiera au prochain enregistrement. Ne fermez pas l'application avant."] = 'The curve obtained is applied, but it could not be saved to the configuration (reason above): Studio will try again at the next save. Do not close the application before then.'
 $script:I18n["Contrôle après écriture : piste(s) effacée(s) et non réécrite(s) après l'arrêt de gw : {0}. Elles sont vierges sur la disquette."] = 'Post-write check: track(s) erased and not rewritten after gw stopped: {0}. They are blank on the disk.'
@@ -3316,6 +3314,9 @@ $script:I18n['NON ÉCRITE'] = 'NOT WRITTEN'
 $script:I18n[" ; {0} piste(s) non écrite(s) par cette écriture, non jugée(s) : {1}"] = '; {0} track(s) not written by this write, not judged: {1}'
 $script:I18n["Mesure : disquette reconnue, écrite le {1} (image « {2} ») : {0} piste(s) que cette écriture n'a pas écrite(s) (vide(s) dans l'image, ou hors des pistes choisies), non jugée(s) : ni état du support, ni pire piste, ni score moyen : {3}. Leur contenu, s'il y en a un, date d'avant cette écriture."] = 'Measurement: disk recognised, written on {1} (image "{2}"): {0} track(s) that this write did not write (empty in the image, or outside the chosen tracks), not judged: no disk condition, no worst track, no average score: {3}. Their content, if any, dates from before this write.'
 $script:I18n[', {0} piste(s) non écrite(s)'] = ', {0} track(s) not written'
+$script:I18n[', {0} non écrite(s), {1} sans signal'] = ', {0} not written, {1} without signal'
+$script:I18n['{0}/{1} propres'] = '{0}/{1} clean'
+$script:I18n[', {0} non écrite(s), {1} sans signal (à confirmer)'] = ', {0} not written, {1} without signal (to confirm)'
 # 12.15 etape 12r : fins d effacement dites telles qu elles sont (170, 110, 140, 147), gw sans aucune ligne (110), copies de la
 # configuration et des lecteurs (120, 112), fermeture (600), garde d une tete muette (300)
 $script:I18n["Écriture arrêtée pendant l'effacement : rien n'a été écrit ; la piste {0} a peut-être été effacée."] = 'Write stopped during erasing: nothing was written; track {0} may have been erased.'
@@ -3334,7 +3335,8 @@ $script:I18n['Configuration illisible impossible à garder ({0}) : elle est remp
 $script:I18n['Copie de secours des lecteurs écrite après un échec : {0}'] = 'Rescue copy of the drives written after a failure: {0}'
 $script:I18n['Elle sera essayée de nouveau à chaque enregistrement de la configuration.'] = 'It will be tried again each time the configuration is saved.'
 $script:I18n['La restauration en cours a déjà été arrêtée.'] = 'The restoration in progress has already been stopped.'
-$script:I18n["lecture sans données exploitables sur la tête {0} : {1} piste(s) critique(s) sur les {2} lues par cette tête, {3} sur {4} par l'autre. Tête {0} encrassée, ou lecteur en défaut ? Nettoyez les têtes, puis relancez la restauration."] = 'read without usable data on head {0}: {1} critical track(s) out of the {2} read by this head, {3} out of {4} by the other one. Dirty head {0}, or faulty drive? Clean the heads, then start the restoration again.'
+$script:I18n["lecture sans données exploitables sur la tête {0} : {1} piste(s) critique(s) sur les {2} lues par cette tête, {3} sur {4} par l'autre. Tête {0} encrassée, ou lecteur en défaut ? Nettoyez les têtes, puis relancez la restauration. Cette face est peut-être vide ou non formatée sur l'original : dans ce cas, copiez la disquette par la page « Lecture / Dump » (rubrique « Disquettes », carte « Sauvegarder »), puis par l'onglet « Écriture »."] = 'read without usable data on head {0}: {1} critical track(s) out of the {2} read by this head, {3} out of {4} by the other one. Dirty head {0}, or faulty drive? Clean the heads, then start the restoration again. This side may be empty or unformatted on the original: in that case, copy the disk with the "Read / Dump" page ("Disks" section, "Back up" card), then the "Write" tab.'
+$script:I18n['Tête {0} : sans effet, courbe croisée recalibrée ou calcul changé depuis.'] = 'Head {0}: no effect, cross curve recalibrated or calculation changed since.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -20145,7 +20147,8 @@ function Sync-PatternRescue($tables = $null) {
 
 function Save-PatternRescue($tables = $null) {
     # Copie de secours mise a jour (Sync-PatternRescue) et ecrite si son contenu change ; jamais creee sans table. Fichier
-    # illisible : garde d abord sous <copie>.illisible. Rend faux si elle devait etre ecrite et ne l a pas ete (une ligne de
+    # illisible : garde d abord sous un nom date (Copy-ConfigBad, 120) ; cette copie en echec : fichier laisse tel quel, tables
+    # gardees en memoire et dans la configuration, nouvel essai au prochain enregistrement. Rend faux si elle devait etre ecrite et ne l a pas ete (une ligne de
     # journal ; l enregistrement de la configuration reste reussi)
     $r = Sync-PatternRescue $tables
     if (-not $r -or $r.Items.Count -eq 0) { return $true }
@@ -20157,8 +20160,8 @@ function Save-PatternRescue($tables = $null) {
         $o = [ordered]@{ _comment = (T 'Copie de secours des tables par motif de Greaseweazle Studio - régénérée automatiquement. À garder : une table perdue ne se réapprend que par une mesure du lecteur cible.')
                          _saved = (Get-DriveNow); version = [string]$script:Version; tables = $t }
         if ($r.Why) {
-            [System.IO.File]::Copy($r.Path, ($r.Path + '.illisible'), $true)
-            Append-Log ((T 'Copie de secours des tables par motif illisible gardée sous le nom {0} ; une nouvelle la remplace.') -f [System.IO.Path]::GetFileName($r.Path + '.illisible'))
+            $bad = [string](Copy-ConfigBad ([string]$r.Path))   # etape 12s : nom date, aucune copie n en remplace une autre
+            Append-Log ((T 'Copie de secours des tables par motif illisible gardée sous le nom {0} ; une nouvelle la remplace.') -f $bad)
         }
         $o | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $r.Path -Encoding UTF8 -ErrorAction Stop
         $r.Text = $txt; $r.Why = ''
@@ -22764,6 +22767,20 @@ function Restore-WrTabKeep([switch]$Leave) {
     Restore-WriteTabState $own
 }
 
+function Enter-WrTabSwap { $script:WrTabSwap = 'hold' }   # etape 12s : reglages rendus ou reposes par un changement de page : calculs du profil differes (Update-PrecompForImage, 220)
+
+function Exit-WrTabSwap {
+    # Etape 12s : reglages en place : un seul calcul du profil, sans ligne au journal, et aucun quand rien de ce dont il depend n a
+    # change depuis le dernier (Get-WProfileKey, 220). La case --precomp rendue decochee le reste (Set-PrecompFields la recoche)
+    $script:WrTabSwap = 'quiet'
+    try {
+        if ([string]$script:WProfileKey) { try { if ([string]$script:WProfileKey -ceq [string](Get-WProfileKey)) { return } } catch { } }
+        $pc = [bool]$chkWPrecomp.Checked
+        Update-PrecompForImage $txtWFile.Text
+        if ([bool]$chkWPrecomp.Checked -ne $pc) { $chkWPrecomp.Checked = $pc }
+    } finally { $script:WrTabSwap = '' }
+}
+
 function Sync-WrTabKeep([switch]$Closing, [switch]$Refresh, [switch]$Cancel) {
     # Etape 12r : changement de page (540) et fermeture (600, -Closing) : page « Ecrire » quittee avec « Rapide » ou « Soignee » :
     # l onglet Ecriture retrouve ses reglages (Restore-WrTabKeep) ; retour sur la page, vue des choix : le prereglage est pose de
@@ -22773,7 +22790,7 @@ function Sync-WrTabKeep([switch]$Closing, [switch]$Refresh, [switch]$Cancel) {
     # (WrTabUndo), l avis reste vrai
     if ($Cancel) {
         $u = $script:WrTabUndo; $script:WrTabUndo = $null
-        if ($u) { Restore-WriteTabState $u.Cur; $script:WrTabKeep = $u.Keep; $script:WrTabBack = $false }
+        if ($u) { Enter-WrTabSwap; try { Restore-WriteTabState $u.Cur } finally { Exit-WrTabSwap }; $script:WrTabKeep = $u.Keep; $script:WrTabBack = $false }
         return
     }
     if ($Closing) { $script:WrTabUndo = $null }
@@ -22784,15 +22801,16 @@ function Sync-WrTabKeep([switch]$Closing, [switch]$Refresh, [switch]$Cancel) {
         $s = $script:WrSel
         if (-not $s -or [string]$script:WrView -ne 'form' -or [string]$script:WrMode -eq 'custom' -or $script:WrTabKeep) { return }
         $other = ([string]$txtWFile.Text -cne [string]$s.Path -or [string]$script:PresetSource -cne [string]$s.Source)
-        Set-WrMode ([string]$script:WrMode) -NoRefresh
+        Enter-WrTabSwap
+        try { Set-WrMode ([string]$script:WrMode) -NoRefresh } finally { Exit-WrTabSwap }
         $script:WrTabKeep.OwnImg = $other
-        Update-PrecompForImage $s.Path
         if ($Refresh) { Update-WrPage }
         return
     }
     if (-not $script:WrTabKeep -or ($script:WrTabKeep.Hold -and -not $Closing)) { return }
     if ($script:WrTabKeep.Hold) { $script:WrTabUndo = @{ Keep = $script:WrTabKeep; Cur = (Save-WriteTabState) } }
-    Restore-WrTabKeep -Leave
+    Enter-WrTabSwap
+    try { Restore-WrTabKeep -Leave } finally { Exit-WrTabSwap }
     $script:WrTabBack = $true
 }
 
@@ -24413,15 +24431,19 @@ function Update-DrvPageLayout {
     $s = $script:DrvPage
     if (-not $s) { return }
     $f = $form.Font
-    $W = [math]::Max(820, [int]$s.Page.ClientSize.Width - 2)
+    # Etape 12s : 797 et non 820 : la page de la fenetre minimale (964 x 620) a 783 px sans la barre verticale, le bord droit du
+    # contenu ($W - 14) y tombe juste (barre horizontale et textes coupes avant). La liste des lecteurs (300 px au moins) et les
+    # deux listes du haut ($dn) cedent la place : etat de la calibration croisee et fiche gardent leur largeur de 820
+    $W = [math]::Max(797, [int]$s.Page.ClientSize.Width - 2)
+    $dn = [math]::Max(0, 820 - $W)
     $sx = $s.Page.AutoScrollPosition.X; $sy = $s.Page.AutoScrollPosition.Y
     $s.Who.SetBounds((14 + $sx), (10 + $sy), ($W - 28), 92)
     $s.WhoTitle.SetBounds(14, 8, 300, 20)
-    $s.WriterLbl.SetBounds(14, 36, 214, 22); $s.Writer.SetBounds(230, 32, 250, 24)
-    $s.ReaderLbl.SetBounds(14, 64, 214, 22); $s.Reader.SetBounds(230, 60, 250, 24)
-    $xw = [math]::Max(120, $W - 28 - 500 - 14)
-    $s.CrossTitle.SetBounds(500, 10, $xw, 20)
-    $s.CrossSub.SetBounds(500, 32, $xw, 56)
+    $s.WriterLbl.SetBounds(14, 36, 214, 22); $s.Writer.SetBounds(230, 32, (250 - $dn), 24)
+    $s.ReaderLbl.SetBounds(14, 64, 214, 22); $s.Reader.SetBounds(230, 60, (250 - $dn), 24)
+    $xw = [math]::Max(120, $W - 28 - (500 - $dn) - 14)
+    $s.CrossTitle.SetBounds((500 - $dn), 10, $xw, 20)
+    $s.CrossSub.SetBounds((500 - $dn), 32, $xw, 56)
     $y0 = 114 + $sy
     # 12.15 rc2 (D8-o) : 300 px fixes avant, textes coupes ; largeur voulue par les textes de la liste, dans la place que
     # laisse la fiche a sa largeur minimale (Get-DrvPageSheetMinWidth), 300 px au moins
@@ -30488,7 +30510,7 @@ function Get-TargetRecalSummaryText([string]$src, [string]$tgt, [string]$fam) {
     # insecables, et signe moins U+2212 (le trait d union, coupure possible apres lui, renvoyait « 2,3 ns » a la ligne)
     $sg = '+0.0;-0.0;0.0'
     $nb = [string][char]0x00A0
-    $parts = @(); $reads = 0; $last = ''; $stale = $false
+    $parts = @(); $reads = 0; $last = ''; $stale = @()
     # 12.15 rc2 (C5.2) : relectures d avant la date d oubli du couple non comptees ; entree sans relecture depuis : comme
     # sans entree, et une ligne qui le dit quand aucune tete n en a
     $since = Get-TargetRecalSince "$src>$tgt"; $hidden = $false; $nOld = 0; $es = @{}
@@ -30499,7 +30521,7 @@ function Get-TargetRecalSummaryText([string]$src, [string]$tgt, [string]$fam) {
         $nOld += [int]$sel.Old
         if (@($sel.Items).Count -eq 0) { $hidden = $true; continue }
         $pv = ((T 'tête {0} {1} ns') -f "$h", (Format-UiNum ([double]$e.Ns) $sg).Replace('-', [string][char]0x2212)).Replace(' ', $nb)
-        $parts += $pv; $es[$h] = $e
+        $parts += $pv
         $rd = Get-TargetRecalReads $e $sel.Items
         if ([int]$rd.N -gt $reads) { $reads = [int]$rd.N }
         if ([string]$rd.Last -and (-not $last -or (ConvertTo-RecalDate ([string]$rd.Last)) -gt (ConvertTo-RecalDate $last))) { $last = [string]$rd.Last }
@@ -30508,7 +30530,7 @@ function Get-TargetRecalSummaryText([string]$src, [string]$tgt, [string]$fam) {
         $ok = $false
         $cks = if ([string]$e.XKey) { @([string]$e.XKey) } else { @("$($fam)_h$h", $fam) }
         foreach ($ck in $cks) { $cv = Get-DriveCurve "$src>$tgt" $ck; if ($cv -and [string]$cv.Date -ceq [string]$e.XDate) { $ok = $true; break } }
-        if (-not $ok -or [string]$e.Calc -cne [string]$script:CalibCalc) { $stale = $true }
+        if (-not $ok -or [string]$e.Calc -cne [string]$script:CalibCalc) { $stale += $h } else { $es[$h] = $e }
     }
     $sdt = if ($since) { (ConvertTo-RecalDate $since).ToString('dd/MM/yyyy', [System.Globalization.CultureInfo]::InvariantCulture) } else { '' }
     if ($parts.Count -eq 0) {
@@ -30518,9 +30540,13 @@ function Get-TargetRecalSummaryText([string]$src, [string]$tgt, [string]$fam) {
     $lt = if ($last) { (ConvertTo-RecalDate $last).ToString('dd/MM/yyyy', [System.Globalization.CultureInfo]::InvariantCulture) } else { '?' }
     $t = (T 'Recalage de la courbe croisée {0} → {1} ({2}) : {3} ; {4} relecture(s), dernière le {5}.') -f $src, $tgt, (Get-CalibFamilyName $fam), ($parts -join ', '), "$reads", $lt
     if ($nOld -gt 0) { $t += ' ' + ((T "Relectures d'avant le {0} non comptées.") -f $sdt) }
-    $bt = Get-TargetRecalBrandsText $es $since   # 12.15 (etape 12r) : valeur de chaque marque qui a la sienne
+    # 12.15 (etape 12r) : valeur de chaque marque qui a la sienne ; etape 12s : seulement pour les tetes dont le recalage a encore
+    # un effet ($es) : sur les autres, l ecriture n emploie aucune valeur de marque (Get-TargetRecalPlan). Une seule des deux tetes
+    # sans effet : elle est nommee
+    $bt = Get-TargetRecalBrandsText $es $since
     if ($bt) { $t += ' ' + $bt }
-    if ($stale) { $t += ' ' + (T 'Sans effet : courbe croisée recalibrée ou calcul changé depuis.') }
+    if ($stale.Count -and $stale.Count -eq $parts.Count) { $t += ' ' + (T 'Sans effet : courbe croisée recalibrée ou calcul changé depuis.') }
+    elseif ($stale.Count) { $t += ' ' + ((T 'Tête {0} : sans effet, courbe croisée recalibrée ou calcul changé depuis.') -f "$($stale[0])") }
     return $t
 }
 
@@ -34978,7 +35004,7 @@ function Get-QualityCardModel($v) {
     $edge = [System.Drawing.Color]::FromArgb(205, 212, 224)
     $m = @{ Back = $wh; Bar = $edge; Icon = 'none'; Badge = ''; GreyIcon = $false; Score = [string][char]0x2013; ScoreInk = $th.Muted
             Caption = (T 'pire piste · plus bas = mieux'); CaptionInk = $th.Muted; Level = ''; LevelInk = $th.Muted; Line2 = ''; Line2Short = ''; Line2More = @()
-            Line2Ink = $th.Muted; Line3 = ''; Line3Short = ''; Line3More = @(); Line3Ink = $th.Muted; StateIcon = ''; State = ''; StateInk = $th.Muted; Sub = ''; SubShort = ''; SubInk = $th.Muted; Chip = ''; ChipBack = $th.Muted
+            Line2Ink = $th.Muted; Line3 = ''; Line3Short = ''; Line3More = @(); Line3Ink = $th.Muted; StateIcon = ''; State = ''; StateInk = $th.Muted; Sub = ''; SubShort = ''; SubMore = @(); SubInk = $th.Muted; Chip = ''; ChipBack = $th.Muted
             Tip = ''; Access = '' }
     $r = $v.Res
     $at = if ($r -and $r.At -is [datetime]) { $r.At.ToString('HH:mm') } else { '' }
@@ -35034,6 +35060,7 @@ function Get-QualityCardModel($v) {
             if ($r.TargetWarn) { $part += (T ', disquette déconseillée pour le lecteur cible') }   # 12.12 rc12 : mesure jugee pour le lecteur cible (190)
             # 12.13 (version finale) : pistes protegees d un IPF non jugees (Res.ProtKeys, 190) : la carte le dit aussi
             if ($r.ProtKeys -and @($r.ProtKeys).Count -gt 0) { $part += ((T ', {0} piste(s) protégée(s) (IPF) non jugée(s)') -f "$(@($r.ProtKeys).Count)") }
+            $p0 = $part
             # 12.15 (etape 12r) : pistes non ecrites par l ecriture de la disquette reconnue, non jugees (Res.NoWrKeys, 190)
             if ($r.NoWrKeys -and @($r.NoWrKeys).Count -gt 0) { $part += ((T ', {0} piste(s) non écrite(s)') -f "$(@($r.NoWrKeys).Count)") }
             # 12.14 rc2 : pistes sans signal non jugees (Res.NoSigKeys, 190) ; aucune piste jugee et toutes sans signal
@@ -35044,6 +35071,14 @@ function Get-QualityCardModel($v) {
             elseif ($r.NoSigMany -or $r.NoSigTooMany) { $part += ((T ', {0} piste(s) sans signal : lecture à confirmer') -f "$(@($r.NoSigKeys).Count)") }
             elseif ($r.NoSigKeys -and @($r.NoSigKeys).Count -gt 0) { $part += ((T ', {0} piste(s) sans signal non jugée(s)') -f "$(@($r.NoSigKeys).Count)") }
             $m.SubShort = $part + ' · ' + $at
+            # Etape 12s : pistes non ecrites et pistes sans signal : formes plus courtes quand la ligne ne tient pas
+            # (Render-QualityCard) : mentions raccourcies, puis sans l heure ni « à confirmer » (258 px a la fenetre minimale) ;
+            # texte entier dans l infobulle (Res.HealthText)
+            $nNw = @($r.NoWrKeys | Where-Object { $_ }).Count; $nNs = @($r.NoSigKeys | Where-Object { $_ }).Count
+            if ($nNw -gt 0 -and $nNs -gt 0 -and -not $r.NoFormat) {
+                $m.SubMore = @($p0 + $(if ($r.NoSigMany -or $r.NoSigTooMany) { (T ', {0} non écrite(s), {1} sans signal (à confirmer)') -f "$nNw", "$nNs" } else { (T ', {0} non écrite(s), {1} sans signal') -f "$nNw", "$nNs" }) + ' · ' + $at)
+                $m.SubMore += $(if ($p0 -ceq $cln -and [int]$r.NTracks -gt 0) { (T '{0}/{1} propres') -f "$($r.NTracks)", "$($r.NTracks)" } else { $p0 }) + ((T ', {0} non écrite(s), {1} sans signal') -f "$nNw", "$nNs")
+            }
             $m.Sub = if ($r.Ctx) { $part + ' · ' + ((T 'lecteur {0}, têtes {1}, {2} tours · {3}') -f "$($r.Ctx.Drive)", "$($r.Ctx.Heads)", "$($r.Ctx.Revs)", $at) } else { $m.SubShort }
         }
         if ($count -le 0) {
@@ -35353,7 +35388,7 @@ function Render-QualityCard {
             $tx = $lay.StX
             if ($m.StateIcon) { $g.DrawImage((Get-QualityIcon $m.StateIcon 20 -Grey:([bool]$m.GreyIcon)), $lay.StX, 8, 20, 20); $tx = $lay.StX + 26 }
             [System.Windows.Forms.TextRenderer]::DrawText($g, $m.State, $fState, (New-Object System.Drawing.Rectangle($tx, 6, [math]::Max(10, $w - 10 - $tx), 24)), $m.StateInk, $m.Back, $tf)
-            $sub = Get-QualFitText $m.Sub $m.SubShort $fSmall $lay.StW
+            $sub = Get-QualFitText $m.Sub $m.SubShort $fSmall $lay.StW $m.SubMore
             [System.Windows.Forms.TextRenderer]::DrawText($g, $sub, $fSmall, (New-Object System.Drawing.Rectangle($lay.StX, 32, $lay.StW, 20)), $m.SubInk, $m.Back, $tf)
         }
     } finally { $g.Dispose() }
@@ -37761,8 +37796,21 @@ function Sync-WTargetHead([switch]$IfOwn) {
     $script:WProfileLabel = $txt
 }
 
+function Get-WProfileKey {
+    # Etape 12s : tout ce dont dependent le libelle du profil et les champs --precomp (image avec sa taille et sa date, format,
+    # profil, ecriture lente, case, lecteurs, marque, courbes) et leur valeur affichee. Relevee a la fin d Update-PrecompForImage
+    # (WProfileKey) : identique ensuite, un nouveau calcul rendrait la meme chose (Exit-WrTabSwap, 147)
+    $p = [string]$txtWFile.Text; $f = ''
+    if ($p) { $fi = New-Object System.IO.FileInfo($p); if ($fi.Exists) { $f = "$($fi.Length) $($fi.LastWriteTimeUtc.Ticks)" } }
+    $cv = @(foreach ($t in @($script:PrecompCurves, $script:DriveCurves)) { if ($t) { foreach ($k in @($t.Keys | Sort-Object)) { if ($t[$k]) { "$k=$($t[$k].Spec) $($t[$k].Date) $($t[$k].Calc)" } } } })
+    return (@($p, $f, [string]$script:WProfilePath, [string]$cmbWFmt.Text, $cmbWProfile.SelectedIndex, [bool]$chkWSlow.Checked, [bool]$chkWPrecomp.Checked, [string]$cmbDrive.Text, [string](Get-TargetDrive), [string]$script:LevelBrand,
+              [string]$script:PrecompStd, [string]$script:PrecompLong, [string]$script:PrecompThresholdNs, [string]$txtWPrecomp.Text, [string]$txtWPrecomp1.Text, [string]$lblWProfileInfo.Text) + $cv) -join "`n"
+}
+
 function Update-PrecompForImage([string]$path) {
     if ($null -ne $script:UiMarks) { Add-UiMark (T "profil de l'image") }
+    if ([string]$script:WrTabSwap -ceq 'hold') { return }   # etape 12s : changement de page (Enter-WrTabSwap, 147) : un seul calcul, a la fin
+    $script:WProfileKey = ''
     # 12.10 (relecture de la RC) : bouton « Courbe » (Update-CurveButton) recalcule en sortie (finally), apres le profil et la
     # case --precomp recochee par Set-PrecompFields (gestionnaire de la case inactif d ici la) ; avant : en entree, d apres la
     # case encore decochee (courbe propre du lecteur montree a la place de la courbe croisee ecrite)
@@ -37798,7 +37846,7 @@ function Update-PrecompForImage([string]$path) {
     if ($nmNote) {
         $x = Set-PrecompFields $script:PrecompStd 'std'
         $lblWProfileInfo.Text = (T "Auto : image en codage {0} ({1}) -> sans précompensation (--precomp n'est pas transmis)") -f "$($ie.Name)", "$($ie.Src)"
-        Append-Log ((T "Profil precomp : {0}") -f "$($lblWProfileInfo.Text)")
+        if (-not $script:WrTabSwap) { Append-Log ((T "Profil precomp : {0}") -f "$($lblWProfileInfo.Text)") }   # etape 12s : rien au journal pour un changement de page (147)
         return
     }
     $ext = [System.IO.Path]::GetExtension($path).ToLower()
@@ -37834,7 +37882,7 @@ function Update-PrecompForImage([string]$path) {
             # haute densite en Auto) annonce en tete du libelle comme pour la haute densite calibrable (Sync-WTargetHead)
             $lblWProfileInfo.Text = ((T "Auto : image haute densité ({0}) -> profil d'origine {1} ({2}) : calibration non disponible pour cette image") -f "$hd", (Get-CalibFamilyName $hf), "$def") + $fxNote
         }
-        Append-Log ((T "Profil precomp : {0}") -f "$($lblWProfileInfo.Text)")
+        if (-not $script:WrTabSwap) { Append-Log ((T "Profil precomp : {0}") -f "$($lblWProfileInfo.Text)") }
         $script:WProfileHd = $true
         return
     }
@@ -37845,7 +37893,7 @@ function Update-PrecompForImage([string]$path) {
             '.scp' { if ($script:ScpStatsOk) { $info = Get-ScpCellInfo $path } }
             '.hfe' { $info = Get-HfeCellInfo $path }
         }
-    } catch { Append-Log ((T "Détection du profil impossible ({0}) : {1}") -f "$ext", "$($_.Exception.Message)"); $info = $null }
+    } catch { if (-not $script:WrTabSwap) { Append-Log ((T "Détection du profil impossible ({0}) : {1}") -f "$ext", "$($_.Exception.Message)") }; $info = $null }
     if ($null -eq $info) {
         # formats secteur (ADF, IMG, ST...) : cellule standard par definition ; 12.8 (S3-FLUX) : flux non analyse (KryoFlux,
         # A2R, CTR, SCP sans module d analyse) : dit « image flux », et non « image secteur »
@@ -37869,10 +37917,10 @@ function Update-PrecompForImage([string]$path) {
         $sp = if ($long) { $script:PrecompLong } else { $script:PrecompStd }
     }
     Set-WProfileText ($head + $(if ($long) { ((T "LONG TRACK ({0})") -f "$sp") } else { ((T "standard 2 us ({0})") -f "$sp") }) + $x) (Get-WriteFactorNote $path)
-    Append-Log ((T "Profil precomp : {0}") -f "$($lblWProfileInfo.Text)")
+    if (-not $script:WrTabSwap) { Append-Log ((T "Profil precomp : {0}") -f "$($lblWProfileInfo.Text)") }
     # 12.10 (relecture de la RC) : case de la mesure accordee a l effet du lecteur cible sur cette image (Update-WLevelUi, 140)
     } finally { $script:WProfileBuilding = $false; Sync-WTargetHead; Update-WLevelUi; Update-CurveButton $path }
-    } finally { if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T "profil de l'image et ligne « Ce qui va se passer »") $swPfi.ElapsedMilliseconds } }
+    } finally { try { $script:WProfileKey = Get-WProfileKey } catch { $script:WProfileKey = '' }; if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T "profil de l'image et ligne « Ce qui va se passer »") $swPfi.ElapsedMilliseconds } }
 }
 # ============================== FONCTIONS : CALIBRATION : COURBES ==============
 
@@ -51320,13 +51368,14 @@ function Complete-RestoreRead {
             }
             # Etape 12r : une tete presque muette, l autre bonne : au moins les trois quarts des pistes lues par l une critiques, moins
             # d un quart par l autre, 40 pistes lues au moins par chacune (fin du disque mise a part) : tete ou lecteur en defaut
-            # plutot que la disquette. Seuils de prudence, choisis sans mesure
+            # plutot que la disquette. Seuils de prudence, choisis sans mesure. Etape 12s : une face vraiment vide menerait au meme
+            # refus a chaque essai : le message le dit et nomme l autre parcours (onglets 530 et 520)
             $hn = @(0, 0); $hk = @(0, 0)
             foreach ($k in @($lvAll.Keys)) { $kc = [int](([string]$k -split '\.')[0]); $kh = [int](([string]$k -split '\.')[1]); if ($kc -lt $std -and $kh -le 1) { $hn[$kh]++; if ($critKeys.ContainsKey($k)) { $hk[$kh]++ } } }
             foreach ($h in 0, 1) {
                 $o = 1 - $h
                 if ($hn[0] -ge 40 -and $hn[1] -ge 40 -and $hk[$h] * 4 -ge $hn[$h] * 3 -and $hk[$o] * 4 -lt $hn[$o]) {
-                    Fail-Restore 1 ((T "lecture sans données exploitables sur la tête {0} : {1} piste(s) critique(s) sur les {2} lues par cette tête, {3} sur {4} par l'autre. Tête {0} encrassée, ou lecteur en défaut ? Nettoyez les têtes, puis relancez la restauration.") -f "$h", "$($hk[$h])", "$($hn[$h])", "$($hk[$o])", "$($hn[$o])"); return
+                    Fail-Restore 1 ((T "lecture sans données exploitables sur la tête {0} : {1} piste(s) critique(s) sur les {2} lues par cette tête, {3} sur {4} par l'autre. Tête {0} encrassée, ou lecteur en défaut ? Nettoyez les têtes, puis relancez la restauration. Cette face est peut-être vide ou non formatée sur l'original : dans ce cas, copiez la disquette par la page « Lecture / Dump » (rubrique « Disquettes », carte « Sauvegarder »), puis par l'onglet « Écriture ».") -f "$h", "$($hk[$h])", "$($hn[$h])", "$($hk[$o])", "$($hn[$o])"); return
                 }
             }
             # Pistes deja critiques (cylindres non formates, protection) ou a zone instable (bits faibles) sur l original :
@@ -53477,6 +53526,8 @@ $script:WrNote = ''; $script:WrSync = $false; $script:LibOpLast = $null; $script
 $script:WrTabKeep = $null      # etape 12p : reglages de l onglet Ecriture d avant le prereglage pose par la page (Set-WrMode, 147)
 $script:WrTabBack = $false     # etape 12r : reglages rendus en quittant la page : prereglage a poser de nouveau au retour (Sync-WrTabKeep, 147)
 $script:WrTabUndo = $null      # etape 12r : reglages d une operation finie sans ecrire, a remettre si la fermeture est annulee (Sync-WrTabKeep)
+$script:WrTabSwap = ''         # etape 12s : changement de page en cours : 'hold', calcul du profil differe ; 'quiet', calcul sans ligne au journal (Enter- et Exit-WrTabSwap, 147)
+$script:WProfileKey = ''       # etape 12s : etat du dernier calcul du profil de l image (Get-WProfileKey, 220)
 
 $tabWr = New-TabPage (T 'Écrire'); $tabWr.AutoScroll = $true
 $script:WrBorder = [System.Drawing.Color]::FromArgb(205, 212, 224)

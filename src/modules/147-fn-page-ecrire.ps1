@@ -96,6 +96,20 @@ function Restore-WrTabKeep([switch]$Leave) {
     Restore-WriteTabState $own
 }
 
+function Enter-WrTabSwap { $script:WrTabSwap = 'hold' }   # etape 12s : reglages rendus ou reposes par un changement de page : calculs du profil differes (Update-PrecompForImage, 220)
+
+function Exit-WrTabSwap {
+    # Etape 12s : reglages en place : un seul calcul du profil, sans ligne au journal, et aucun quand rien de ce dont il depend n a
+    # change depuis le dernier (Get-WProfileKey, 220). La case --precomp rendue decochee le reste (Set-PrecompFields la recoche)
+    $script:WrTabSwap = 'quiet'
+    try {
+        if ([string]$script:WProfileKey) { try { if ([string]$script:WProfileKey -ceq [string](Get-WProfileKey)) { return } } catch { } }
+        $pc = [bool]$chkWPrecomp.Checked
+        Update-PrecompForImage $txtWFile.Text
+        if ([bool]$chkWPrecomp.Checked -ne $pc) { $chkWPrecomp.Checked = $pc }
+    } finally { $script:WrTabSwap = '' }
+}
+
 function Sync-WrTabKeep([switch]$Closing, [switch]$Refresh, [switch]$Cancel) {
     # Etape 12r : changement de page (540) et fermeture (600, -Closing) : page « Ecrire » quittee avec « Rapide » ou « Soignee » :
     # l onglet Ecriture retrouve ses reglages (Restore-WrTabKeep) ; retour sur la page, vue des choix : le prereglage est pose de
@@ -105,7 +119,7 @@ function Sync-WrTabKeep([switch]$Closing, [switch]$Refresh, [switch]$Cancel) {
     # (WrTabUndo), l avis reste vrai
     if ($Cancel) {
         $u = $script:WrTabUndo; $script:WrTabUndo = $null
-        if ($u) { Restore-WriteTabState $u.Cur; $script:WrTabKeep = $u.Keep; $script:WrTabBack = $false }
+        if ($u) { Enter-WrTabSwap; try { Restore-WriteTabState $u.Cur } finally { Exit-WrTabSwap }; $script:WrTabKeep = $u.Keep; $script:WrTabBack = $false }
         return
     }
     if ($Closing) { $script:WrTabUndo = $null }
@@ -116,15 +130,16 @@ function Sync-WrTabKeep([switch]$Closing, [switch]$Refresh, [switch]$Cancel) {
         $s = $script:WrSel
         if (-not $s -or [string]$script:WrView -ne 'form' -or [string]$script:WrMode -eq 'custom' -or $script:WrTabKeep) { return }
         $other = ([string]$txtWFile.Text -cne [string]$s.Path -or [string]$script:PresetSource -cne [string]$s.Source)
-        Set-WrMode ([string]$script:WrMode) -NoRefresh
+        Enter-WrTabSwap
+        try { Set-WrMode ([string]$script:WrMode) -NoRefresh } finally { Exit-WrTabSwap }
         $script:WrTabKeep.OwnImg = $other
-        Update-PrecompForImage $s.Path
         if ($Refresh) { Update-WrPage }
         return
     }
     if (-not $script:WrTabKeep -or ($script:WrTabKeep.Hold -and -not $Closing)) { return }
     if ($script:WrTabKeep.Hold) { $script:WrTabUndo = @{ Keep = $script:WrTabKeep; Cur = (Save-WriteTabState) } }
-    Restore-WrTabKeep -Leave
+    Enter-WrTabSwap
+    try { Restore-WrTabKeep -Leave } finally { Exit-WrTabSwap }
     $script:WrTabBack = $true
 }
 

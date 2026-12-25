@@ -182,8 +182,18 @@ foreach ($c in @(@('tronquee', '{ "tables": { "A>0|std'), @('vide', ''), @('tabl
     Clear-Sk; $l = [bool](Load-Config); $script:LastCfgSave = $null; $s = [bool](Save-Config)
     if (-not $s -or $script:DriveCurves.Count -ne 4 -or $script:PatternTables.Count -ne 0 -or (Get-PatternStateText) -cne "aucune`nCopie de secours des tables illisible : voir le journal." -or (Get-LogN 'Copie de secours des tables par motif illisible (*) : *') -ne 1 -or [System.IO.File]::ReadAllText($script:Resc) -cne $o0) { $e4 += "$($c[0]) : $(@($script:Log) -join ' | ')" }
     Set-SkBoth; [void](Save-Config)
-    if ([System.IO.File]::ReadAllText($script:Resc + '.illisible') -cne $o0 -or -not (Get-SkCopy 'A>0|std') -or (Get-LogN 'Copie de secours des tables par motif illisible gardée sous le nom GreaseweazleGUI.json.motifs.illisible ; une nouvelle la remplace.') -ne 1) { $e4 += "$($c[0]) : pas mise de cote" }
+    $f4 = "$($script:Resc).illisible-20261223-090500"   # etape 12s : nom date (Copy-ConfigBad, heure figee), avant : « .illisible » ecrase a chaque fois
+    if (-not (Test-Path -LiteralPath $f4) -or [System.IO.File]::ReadAllText($f4) -cne $o0 -or (Test-Path -LiteralPath ($script:Resc + '.illisible')) -or -not (Get-SkCopy 'A>0|std') -or (Get-LogN 'Copie de secours des tables par motif illisible gardée sous le nom GreaseweazleGUI.json.motifs.illisible-20261223-090500 ; une nouvelle la remplace.') -ne 1) { $e4 += "$($c[0]) : pas mise de cote" }
+    # Une seconde copie illisible, a la meme seconde : la premiere reste
+    [System.IO.File]::WriteAllText($script:Resc, 'seconde', $utf8); Clear-Sk; [void](Load-Config); Set-SkBoth; [void](Save-Config)
+    if ([System.IO.File]::ReadAllText($f4) -cne $o0 -or -not (Test-Path -LiteralPath "$f4-2") -or [System.IO.File]::ReadAllText("$f4-2") -cne 'seconde') { $e4 += "$($c[0]) : copie precedente ecrasee" }
 }
+# Mise de cote impossible (simulee) : dite au journal, copie illisible intacte, configuration enregistree avec ses tables ; ensuite possible : mise de cote
+Reset-Sk 's4b'; [void](Save-Config); [System.IO.File]::WriteAllText($script:Resc, 'illisible', $utf8); Clear-Sk; [void](Load-Config); Set-SkBoth
+$cb4 = ${function:Copy-ConfigBad}; function Copy-ConfigBad([string]$path) { throw 'mise de cote impossible' }
+$ea4 = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; $s1 = [bool](Save-Config); $s2 = [bool](Save-Config); $ErrorActionPreference = $ea4
+if (-not $s1 -or -not $s2 -or [System.IO.File]::ReadAllText($script:Resc) -cne 'illisible' -or $script:PatternTables.Count -ne 2 -or -not (Read-Sk $script:ConfigFile).write.patternTables -or (Get-LogN 'Copie de secours des tables par motif non écrite (*) : mise de cote impossible') -lt 1 -or (Get-LogN '*gardée sous le nom*')) { $e4 += "mise de cote impossible : $s1 $s2, $(@($script:Log) -join ' | ')" }
+${function:Copy-ConfigBad} = $cb4; [void](Save-Config); if (-not (Test-Path -LiteralPath "$($script:Resc).illisible-20261223-090500") -or -not (Get-SkCopy 'A>0|std')) { $e4 += 'mise de cote de nouveau possible' }
 Chk 'S4' ($e4.Count -eq 0) "copie tronquee, vide, sans tables, tables en texte : une ligne, rien de repris, courbes chargees, fichier intact ; avec une table a garder : illisible mise de cote, nouvelle copie ecrite ; ecarts : $(if ($e4.Count) { $e4 -join ' // ' } else { 'aucun' })"
 
 '--- S5 : lecteur renomme'

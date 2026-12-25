@@ -8,6 +8,8 @@ $script:WrNote = ''; $script:WrSync = $false; $script:LibOpLast = $null; $script
 $script:WrTabKeep = $null      # etape 12p : reglages de l onglet Ecriture d avant le prereglage pose par la page (Set-WrMode, 147)
 $script:WrTabBack = $false     # etape 12r : reglages rendus en quittant la page : prereglage a poser de nouveau au retour (Sync-WrTabKeep, 147)
 $script:WrTabUndo = $null      # etape 12r : reglages d une operation finie sans ecrire, a remettre si la fermeture est annulee (Sync-WrTabKeep)
+$script:WrTabSwap = ''         # etape 12s : changement de page en cours : 'hold', calcul du profil differe ; 'quiet', calcul sans ligne au journal (Enter- et Exit-WrTabSwap, 147)
+$script:WProfileKey = ''       # etape 12s : etat du dernier calcul du profil de l image (Get-WProfileKey, 220)
 
 $tabWr = New-TabPage (T 'Écrire'); $tabWr.AutoScroll = $true
 $script:WrBorder = [System.Drawing.Color]::FromArgb(205, 212, 224)

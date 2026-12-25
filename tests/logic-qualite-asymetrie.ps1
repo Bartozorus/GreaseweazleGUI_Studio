@@ -3916,6 +3916,20 @@ foreach ($c in @(@{ W = '0:0-7;1:0-6'; N = 5 }, @{ W = '0:0-6;1:0-6'; N = 0 })) 
 $rQ = Invoke-PtMeasure (New-NwMem '0:0-4;1:0-3' 9 @('0.1')) 'A>0' 0 (New-NwTracks 9 1)
 if ($rQ.Health -ne 0 -or [int]$rQ.NTracks -ne 8 -or (@($rQ.ProtKeys) -join ',') -cne '0.1' -or (@($rQ.NoWrKeys) -join ',') -cne '4.1' -or (@($script:NwSkip.Keys | Sort-Object) -join ',') -cne '0.1,4.1') { $nwB += "protegee et non ecrite : $([string]$rQ.HealthText)" }
 foreach ($p in 1, 2) { $rP2 = Invoke-PtMeasure (New-NwMem '0:0-4;1:0-3' 9) 'A>0' $p (New-NwTracks 9 1); $nL = @($script:RLog | Where-Object { $_ -like '*disquette reconnue, écrite le*' }).Count; if ($nL -ne [int]($p -eq 1) -or -not ([string]$rP2.HealthText).EndsWith(($nwKSuf -f '1', '4.1'))) { $nwB += "passe $p : $nL ligne(s)" } }
+# d2) etape 12s : pistes non ecrites et sans signal : formes plus courtes de la ligne de la carte, dont la derniere tient dans la
+# place de la fenetre minimale (964 x 620 : 258 px en francais, 260 en anglais) avec 150 pistes jugees ; une seule des deux
+# mentions : aucune forme de plus
+$rQ = Invoke-PtMeasure (New-NwMem '0:0-4;1:0-3' 9) 'A>0' 0 (New-NwTracks 9 1); $fQ = New-Object System.Drawing.Font('Segoe UI', [single]8.25); $oneQ = [System.Windows.Forms.TextFormatFlags]::NoPrefix -bor [System.Windows.Forms.TextFormatFlags]::SingleLine
+foreach ($lg in 'fr', 'en') { foreach ($c in @(@(9, 1, $false, ', 9 non écrite(s), 1 sans signal · ', ', 9 not written, 1 without signal · '), @(12, 14, $false, ', 12 non écrite(s), 14 sans signal · ', ', 12 not written, 14 without signal · '), @(12, 41, $true, ', 12 non écrite(s), 41 sans signal (à confirmer) · ', ', 12 not written, 41 without signal (to confirm) · '), @(9, 0, $false, '', ''), @(0, 3, $false, '', ''))) {
+    $script:Lang = $lg; $rQ.NoWrKeys = @(1..10 | Select-Object -First 0); if ($c[0]) { $rQ.NoWrKeys = @(1..$c[0] | ForEach-Object { "$_.1" }) }; $rQ.NoSigKeys = @(); if ($c[1]) { $rQ.NoSigKeys = @(1..$c[1] | ForEach-Object { "$_.0" }) }; $rQ.NoSigTooMany = $c[2]; $rQ.NTracks = 150
+    $mQ = Get-NsCard $rQ; $wx = [string]$c[$(if ($lg -ceq 'fr') { 3 } else { 4 })]; $more = @($mQ.SubMore); $script:Lang = 'fr'
+    if (-not $wx) { if ($more.Count) { $nwB += "carte $lg $($c[0])/$($c[1]) : forme de plus « $($more -join '|') »" }; continue }
+    $gQ = [string](Get-QualFitText $mQ.Sub $mQ.SubShort $fQ 258 $more)
+    $wq = [System.Windows.Forms.TextRenderer]::MeasureText($gQ, $fQ, (New-Object System.Drawing.Size(32000, 100)), $oneQ).Width
+    $wl = $(if ($lg -ceq 'fr') { "150/150 propres, $($c[0]) non écrite(s), $($c[1]) sans signal" } else { "150/150 clean, $($c[0]) not written, $($c[1]) without signal" })
+    if ($more.Count -ne 2 -or -not ([string]$more[0]).Contains($wx) -or $gQ -cne $wl -or (Get-QualFitText $mQ.Sub $mQ.SubShort $fQ 32000 $more) -cne [string]$mQ.Sub -or $wq -gt 258) { $nwB += "carte $lg $($c[0])/$($c[1]) : « $gQ », $wq px" }
+} }
+$fQ.Dispose()
 # e) anglais, couleur de la ligne du journal (orange, comme celles des pistes sans signal et des pistes protegees)
 $script:Lang = 'en'; $nwE = @((T 'NON ÉCRITE'), (T $nwKSuf), (T $nwKLine), (T ', {0} piste(s) non écrite(s)')); $script:Lang = 'fr'
 if ($nwE[0] -cne 'NOT WRITTEN' -or $nwE[1] -cne '; {0} track(s) not written by this write, not judged: {1}' -or -not $nwE[2].StartsWith('Measurement: disk recognised, written on {1} (image "{2}"): {0} track(s)') -or $nwE[3] -cne ', {0} track(s) not written') { $nwB += 'anglais' }

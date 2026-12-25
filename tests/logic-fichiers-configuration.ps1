@@ -237,7 +237,7 @@ $e = @(); $bothS = 'A>0|long=2026-12-21 18:00:00 A>0|std=2026-12-20 18:00:00'
 foreach ($c in 'tronquee', 'vide') {
     Reset-Fc 'f5'; Set-SkBoth; [void](Save-Fc); $t = $(if ($c -ceq 'vide') { '' } else { '{ "tables": { tronque' }); [System.IO.File]::WriteAllText($script:Resc, $t, $utf8); Clear-Sk; $script:CfgHold = $null; [void](Invoke-Fc { Load-Config }); $why = [string]$script:PatternRescue.Why
     $script:Go = $true; $n = Invoke-Fc { Invoke-PatternForget 'A' '0' }; $q = $null; try { $q = Get-SkCopy 'A>0|std' } catch { $q = $null }
-    if (-not $why -or $n -ne 2 -or (Get-SkStore) -or -not $q -or -not [string]$q.forgotten -or [string]$q.table.at -cne '2026-12-20 18:00:00' -or (Get-FcText ($script:Resc + '.illisible')) -cne $t) { $e += "$c : $n oubliee(s), gardee $([bool]$q)" }
+    if (-not $why -or $n -ne 2 -or (Get-SkStore) -or -not $q -or -not [string]$q.forgotten -or [string]$q.table.at -cne '2026-12-20 18:00:00' -or @(Get-ChildItem -LiteralPath (Split-Path -Parent $script:Resc) -Filter '*.motifs.illisible-*' | Where-Object { (Get-FcText $_.FullName) -ceq $t }).Count -ne 1) { $e += "$c : $n oubliee(s), gardee $([bool]$q)" }
     $n = Invoke-Fc { Resume-PatternRescue 'A' '0' -Forgotten }; if ($n -ne 2 -or (Get-SkStore) -cne $bothS) { $e += "$c : « Reprendre… » $n" }
 }
 Reset-Fc 'f5b'; Set-SkBoth; Set-DriveCurve '1>0' 'std_h0' (New-SkCurve 'std' 0 $XD); $script:PatternTables['1>0|std'] = New-SkTable 'std' '2026-12-19 18:00:00'; [void](Save-Fc); $script:PatternTables.Remove('1>0|std'); [void](Save-Fc); $t0 = Get-FcText $script:Resc; Clear-Sk; $script:CfgHold = $null

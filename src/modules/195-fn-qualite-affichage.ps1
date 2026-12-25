@@ -368,7 +368,7 @@ function Get-QualityCardModel($v) {
     $edge = [System.Drawing.Color]::FromArgb(205, 212, 224)
     $m = @{ Back = $wh; Bar = $edge; Icon = 'none'; Badge = ''; GreyIcon = $false; Score = [string][char]0x2013; ScoreInk = $th.Muted
             Caption = (T 'pire piste · plus bas = mieux'); CaptionInk = $th.Muted; Level = ''; LevelInk = $th.Muted; Line2 = ''; Line2Short = ''; Line2More = @()
-            Line2Ink = $th.Muted; Line3 = ''; Line3Short = ''; Line3More = @(); Line3Ink = $th.Muted; StateIcon = ''; State = ''; StateInk = $th.Muted; Sub = ''; SubShort = ''; SubInk = $th.Muted; Chip = ''; ChipBack = $th.Muted
+            Line2Ink = $th.Muted; Line3 = ''; Line3Short = ''; Line3More = @(); Line3Ink = $th.Muted; StateIcon = ''; State = ''; StateInk = $th.Muted; Sub = ''; SubShort = ''; SubMore = @(); SubInk = $th.Muted; Chip = ''; ChipBack = $th.Muted
             Tip = ''; Access = '' }
     $r = $v.Res
     $at = if ($r -and $r.At -is [datetime]) { $r.At.ToString('HH:mm') } else { '' }
@@ -424,6 +424,7 @@ function Get-QualityCardModel($v) {
             if ($r.TargetWarn) { $part += (T ', disquette déconseillée pour le lecteur cible') }   # 12.12 rc12 : mesure jugee pour le lecteur cible (190)
             # 12.13 (version finale) : pistes protegees d un IPF non jugees (Res.ProtKeys, 190) : la carte le dit aussi
             if ($r.ProtKeys -and @($r.ProtKeys).Count -gt 0) { $part += ((T ', {0} piste(s) protégée(s) (IPF) non jugée(s)') -f "$(@($r.ProtKeys).Count)") }
+            $p0 = $part
             # 12.15 (etape 12r) : pistes non ecrites par l ecriture de la disquette reconnue, non jugees (Res.NoWrKeys, 190)
             if ($r.NoWrKeys -and @($r.NoWrKeys).Count -gt 0) { $part += ((T ', {0} piste(s) non écrite(s)') -f "$(@($r.NoWrKeys).Count)") }
             # 12.14 rc2 : pistes sans signal non jugees (Res.NoSigKeys, 190) ; aucune piste jugee et toutes sans signal
@@ -434,6 +435,14 @@ function Get-QualityCardModel($v) {
             elseif ($r.NoSigMany -or $r.NoSigTooMany) { $part += ((T ', {0} piste(s) sans signal : lecture à confirmer') -f "$(@($r.NoSigKeys).Count)") }
             elseif ($r.NoSigKeys -and @($r.NoSigKeys).Count -gt 0) { $part += ((T ', {0} piste(s) sans signal non jugée(s)') -f "$(@($r.NoSigKeys).Count)") }
             $m.SubShort = $part + ' · ' + $at
+            # Etape 12s : pistes non ecrites et pistes sans signal : formes plus courtes quand la ligne ne tient pas
+            # (Render-QualityCard) : mentions raccourcies, puis sans l heure ni « à confirmer » (258 px a la fenetre minimale) ;
+            # texte entier dans l infobulle (Res.HealthText)
+            $nNw = @($r.NoWrKeys | Where-Object { $_ }).Count; $nNs = @($r.NoSigKeys | Where-Object { $_ }).Count
+            if ($nNw -gt 0 -and $nNs -gt 0 -and -not $r.NoFormat) {
+                $m.SubMore = @($p0 + $(if ($r.NoSigMany -or $r.NoSigTooMany) { (T ', {0} non écrite(s), {1} sans signal (à confirmer)') -f "$nNw", "$nNs" } else { (T ', {0} non écrite(s), {1} sans signal') -f "$nNw", "$nNs" }) + ' · ' + $at)
+                $m.SubMore += $(if ($p0 -ceq $cln -and [int]$r.NTracks -gt 0) { (T '{0}/{1} propres') -f "$($r.NTracks)", "$($r.NTracks)" } else { $p0 }) + ((T ', {0} non écrite(s), {1} sans signal') -f "$nNw", "$nNs")
+            }
             $m.Sub = if ($r.Ctx) { $part + ' · ' + ((T 'lecteur {0}, têtes {1}, {2} tours · {3}') -f "$($r.Ctx.Drive)", "$($r.Ctx.Heads)", "$($r.Ctx.Revs)", $at) } else { $m.SubShort }
         }
         if ($count -le 0) {
@@ -743,7 +752,7 @@ function Render-QualityCard {
             $tx = $lay.StX
             if ($m.StateIcon) { $g.DrawImage((Get-QualityIcon $m.StateIcon 20 -Grey:([bool]$m.GreyIcon)), $lay.StX, 8, 20, 20); $tx = $lay.StX + 26 }
             [System.Windows.Forms.TextRenderer]::DrawText($g, $m.State, $fState, (New-Object System.Drawing.Rectangle($tx, 6, [math]::Max(10, $w - 10 - $tx), 24)), $m.StateInk, $m.Back, $tf)
-            $sub = Get-QualFitText $m.Sub $m.SubShort $fSmall $lay.StW
+            $sub = Get-QualFitText $m.Sub $m.SubShort $fSmall $lay.StW $m.SubMore
             [System.Windows.Forms.TextRenderer]::DrawText($g, $sub, $fSmall, (New-Object System.Drawing.Rectangle($lay.StX, 32, $lay.StW, 20)), $m.SubInk, $m.Back, $tf)
         }
     } finally { $g.Dispose() }

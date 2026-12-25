@@ -1323,7 +1323,17 @@ foreach ($sz in @(@(836, 495), @(1772, 700))) {
     if ($sP.Info.Height -le 0 -or $sP.Help.Height -le 0 -or $sP.Help.Top -lt $sP.Info.Bottom -or $sP.Calib.Top -lt $sP.Help.Bottom) { $g5 += "$w fiche" }
     if ($sP.GwTools.Right -gt $sP.Gw.Width -or $sP.GwTest.Right -gt $sP.Gw.Width -or $sP.Gw.Height -lt $sP.GwTools.Bottom + 4) { $g5 += "$w carte Greaseweazle" }
 }
-Chk 'G5' ($g5.Count -eq 0) "disposition (vraie Update-DrvPageLayout) a 836 x 495 et 1 772 x 700 : $(if ($g5.Count) { $g5 -join ' ; ' } else { 'colonnes separees, rien hors de la page, boutons sans chevauchement' })"
+# Etape 12s : page de la fenetre minimale (964 x 620 : 783 px a cote de la barre verticale) : rien hors de la page, listes du haut
+# et liste des lecteurs un peu moins larges, etat de la calibration croisee et fiche aussi larges qu avant ; a 822 px : comme avant
+$g5w = @{}
+foreach ($x5 in 783, 822) {
+    $tabDrG.Size = New-Object System.Drawing.Size($x5, 495); $tabDrG.AutoScroll = $false; Update-DrvPageLayout; $w = "$x5 px"; $g5w[$x5] = @($sP.CrossSub.Width, $sP.Curves.Width, $sP.Lv.Width, $sP.Writer.Width)
+    foreach ($c in @($sP.Who, $sP.ListTitle, $sP.Lv, $sP.Add, $sP.State, $sP.Gw, $sP.Title, $sP.Sub, $sP.Curves, $sP.Info, $sP.Help, $sP.View, $sP.Recal, $sP.A, $sP.B, $sP.C, $sP.Calib, $sP.Cross, $sP.Back)) { if ($c.Right -gt $x5) { $g5 += "$w $($c.Name) hors de la page ($($c.Right))" } }
+    if ($sP.CrossSub.Right -gt $sP.Who.Width -or $sP.Writer.Right -gt $sP.CrossTitle.Left -or $sP.Lv.Right -ge $sP.Curves.Left -or $sP.Lv.Width -lt 300 -or $sP.Curves.Width -lt (Get-DrvPageSheetMinWidth $sP)) { $g5 += "$w places" }
+}
+if ($g5w[783][0] -ne $g5w[822][0] -or $g5w[822][3] -ne 250 -or $g5w[822][0] -ne 278) { $g5 += "largeurs $($g5w[783] -join '/') puis $($g5w[822] -join '/')" }
+$tabDrG.AutoScroll = $true
+Chk 'G5' ($g5.Count -eq 0) "disposition (vraie Update-DrvPageLayout) a 836 x 495, 1 772 x 700, 783 et 822 px : $(if ($g5.Count) { $g5 -join ' ; ' } else { 'colonnes separees, rien hors de la page, boutons sans chevauchement' })"
 # G11 (12.15 rc2, D8-n) : fiche de la page « Lecteurs » sans « (regle dans la page « Lecteurs ») », puisqu elle est cette
 # page (vraies Get-DriveDetailTexts -OnPage et Set-DrivesDialogDetail par Update-DrivesDialog, ligne du lecteur choisie :
 # Show-DrvPage garde la ligne choisie avant) ; la fenetre « Lecteurs » garde la parenthese ; anglais

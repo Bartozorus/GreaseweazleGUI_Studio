@@ -20,6 +20,7 @@ $Wt = Get-TestRoot $Wt
 #      applicable, interrompu ou non fait ; gw en cause pendant une reecriture ; textes francais et anglais. R4 : Get-WrCtl.
 #  K1  etape 12p : « Sur mesure » rend a l onglet Ecriture ses reglages d avant le prereglage pose par la page (vrais controles).
 #  K2  etape 12r : reglages de l onglet Ecriture rendus aussi en quittant la page et a la fermeture ; retour : prereglage pose de nouveau.
+#  K3  etape 12s : ces changements de page n ecrivent rien au journal et ne recalculent le profil de l image que s il change.
 #  U1  Update-WrRun : attente, retour aux choix quand rien n est ecrit, ecran de fin.
 #  W1  Start-LibWrite (130) depuis la page : image donnee, prereglage ou reglages de l onglet, onglet Ecriture non affiche.
 #  Q1  Set-WritePreset -Quiet (140) : memes reglages, aucune ligne de journal ; Exit-OpOverride : issue notee.
@@ -538,6 +539,39 @@ $k2Bad = @($k2.Keys | Where-Object { -not $k2[$_] })
 Chk 'K2' ($k2Bad.Count -eq 0) "$(@($k2.Keys) -join ' ; ') ; ecarts : $(if ($k2Bad.Count) { $k2Bad -join ', ' } else { 'aucun' })"
 $k1Bad = @($k1.Keys | Where-Object { -not $k1[$_] })
 Chk 'K1' ($k1Bad.Count -eq 0) "$(@($k1.Keys) -join ' ; ') ; ecarts : $(if ($k1Bad.Count) { $k1Bad -join ', ' } else { 'aucun' })"
+# K3 (etape 12s) : vraie Update-PrecompForImage, declenchee par le profil et l ecriture lente comme dans l onglet (520) : un changement
+# de page n ecrit rien au journal et calcule une fois au plus, jamais quand rien n a change ; une carte choisie garde ses lignes
+$gen5 = Join-Path $here 'gen-page-ecrire-profil.ps1'
+[System.IO.File]::WriteAllText($gen5, ((@('Update-PrecompForImage', 'Get-WProfileKey', 'Enter-WrTabSwap', 'Exit-WrTabSwap') | Where-Object { $all.ContainsKey($_) } | ForEach-Object { [string]$all[$_].Extent.Text }) -join "`r`n`r`n"), (New-Object System.Text.UTF8Encoding($true)))
+. $gen5
+$sav3 = @{}; foreach ($n in 'Set-PrecompFields', 'Get-ImageEncoding', 'Test-RawFluxWrite', 'Get-HighDensityReason', 'Get-HfeCellInfo', 'Get-WriteFactorNote', 'Get-TargetProfileText', 'Set-WProfileText', 'Get-WProfileSpec', 'Test-FluxImage', 'Sync-WTargetHead', 'Update-WLevelUi', 'Update-CurveButton', 'Get-TargetDrive') { $sav3[$n] = Get-Item "function:$n" -ErrorAction SilentlyContinue }
+function Set-PrecompFields([string]$spec, [string]$fam) { $script:PeN++; $chkWPrecomp.Checked = $true; $v = $(if ($chkWSlow.Checked) { '0:20' } else { '0:10' }); $txtWPrecomp.Text = $v; $txtWPrecomp1.Text = $v; return '' }
+function Get-ImageEncoding { return $null }; function Test-RawFluxWrite { return $false }; function Get-HighDensityReason { return '' }; function Get-WriteFactorNote { return '' }; function Get-TargetProfileText { return '' }; function Get-WProfileSpec { return 'p' }
+function Get-HfeCellInfo { return @{ CellNs = 2000.0; Bits = 100000; DosTracks = -1; Tracks = 0; Source = 'HFE' } }; function Test-FluxImage { return $false }; function Set-WProfileText([string]$t, $n) { $lblWProfileInfo.Text = $t }
+function Sync-WTargetHead { }; function Update-WLevelUi { }; function Update-CurveButton { }; function Get-TargetDrive { return '' }
+$lbl3 = $(if ($lblWProfileInfo) { $lblWProfileInfo } else { $null }); $lblWProfileInfo = New-Object System.Windows.Forms.Label; $script:PrecompThresholdNs = 1950; $script:WrTabSwap = ''; $script:WProfileKey = ''
+$h3 = { Update-PrecompForImage $txtWFile.Text }; $cmbWProfile.Add_SelectedIndexChanged($h3); $chkWSlow.Add_CheckedChanged($h3)
+$f3 = Join-Path $here 'profil.hfe'; [System.IO.File]::WriteAllText($f3, 'x'); $s3 = @{ Path = $f3; Source = $f3; IsImage = $true }; $k3 = [ordered]@{}; $script:PeIdle = $true; $script:WrView = 'form'
+foreach ($c in @(@{ N = 'ecriture rapide'; S = $false; P = 0; B = $true }, @{ N = 'ecriture lente, memes reglages'; S = $true; P = 0; B = $true }, @{ N = 'profil manuel'; S = $true; P = 3; B = $true }, @{ N = '--precomp decochee'; S = $true; P = 0; B = $false })) {
+    $script:WrTabKeep = $null; $script:WrTabBack = $false; $script:OpOverride = $null; $script:WrSel = $s3; $tabs.SelectedTab = $tabW; $txtWFile.Text = $f3; $script:PresetSource = $f3; $cmbWFmt.SelectedIndex = 0
+    $cmbWProfile.SelectedIndex = 0; $chkWSlow.Checked = $c.S; Update-PrecompForImage $f3; $cmbWProfile.SelectedIndex = $c.P; if ($c.P -eq 3) { $txtWPrecomp.Text = '0:7'; $txtWPrecomp1.Text = '0:9' }; $chkWPrecomp.Checked = $c.B; $own3 = "$(Get-Pe2)|$($lblWProfileInfo.Text)"
+    $tabs.SelectedTab = $tabWr; $script:PeLog.Clear(); Set-WrMode 'slow' -NoRefresh; Update-PrecompForImage $f3; $pre3 = "$(Get-Pe2)|$($lblWProfileInfo.Text)"; $lc = $script:PeLog.Count; $script:PeLog.Clear(); $bad = @()
+    foreach ($i in 1, 2) {
+        $script:PeN = 0; Set-PeTab $tabW; if ("$(Get-Pe2)|$($lblWProfileInfo.Text)" -cne $own3) { $bad += "quittee : $(Get-Pe2)" }; if ($script:PeN -gt 1) { $bad += "$($script:PeN) calculs en quittant" }
+        $script:PeN = 0; Set-PeTab $tabWr; if ("$(Get-Pe2)|$($lblWProfileInfo.Text)" -cne $pre3) { $bad += "retour : $(Get-Pe2)" }; if ($script:PeN -gt 1) { $bad += "$($script:PeN) calculs au retour" }
+    }
+    Sync-WrTabKeep -Closing; Sync-WrTabKeep -Refresh; if ("$(Get-Pe2)|$($lblWProfileInfo.Text)" -cne $pre3) { $bad += 'fermeture annulee' }; Set-PeTab $tabW
+    if ($lc -lt 1) { $bad += 'carte choisie sans ligne' }; if ($script:PeLog.Count) { $bad += "$($script:PeLog.Count) ligne(s) au journal" }
+    $k3[$c.N] = ($bad.Count -eq 0); if ($bad.Count) { "    $($c.N) : $($bad -join ' ; ')" }
+}
+# Rien de change depuis le dernier calcul : aucun calcul ; image modifiee sur le disque : calcul refait
+$cmbWProfile.SelectedIndex = 0; $chkWSlow.Checked = $true; Update-PrecompForImage $f3; $script:PeN = 0
+if ($all.ContainsKey('Exit-WrTabSwap')) { Enter-WrTabSwap; $chkWSlow.Checked = $false; $chkWSlow.Checked = $true; Exit-WrTabSwap; $n0 = $script:PeN; [System.IO.File]::WriteAllText($f3, 'autre'); Enter-WrTabSwap; Exit-WrTabSwap; $k3['rien de change : aucun calcul ; fichier image change : un calcul'] = ($n0 -eq 0 -and $script:PeN -eq 1 -and $script:WrTabSwap -ceq '') }
+$cmbWProfile.Remove_SelectedIndexChanged($h3); $chkWSlow.Remove_CheckedChanged($h3); if ($lbl3) { $lblWProfileInfo = $lbl3 }
+foreach ($n in @($sav3.Keys)) { if ($sav3[$n]) { Set-Item "function:$n" $sav3[$n].ScriptBlock } else { Remove-Item "function:$n" -ErrorAction SilentlyContinue } }
+function Update-PrecompForImage([string]$p) { $script:PeCalls.Add("profil:$p") }
+$script:PeIdle = $idle0; $script:WrTabBack = $false; $k3Bad = @($k3.Keys | Where-Object { -not $k3[$_] })
+Chk 'K3' ($k3Bad.Count -eq 0) "page « Ecrire » quittee et rouverte deux fois, fermeture annulee : aucune ligne « Profil precomp », un calcul au plus, reglages, champs et libelle exacts ($(@($k3.Keys) -join ' ; ')) ; ecarts : $(if ($k3Bad.Count) { $k3Bad -join ', ' } else { 'aucun' })"
 $cmbDrive = $drv0; $script:WrSel = $null; $script:WrTabKeep = $null; $script:OpOverride = $null
 function Restore-WriteTabState($s) { $script:PeCalls.Add('onglet retabli') }
 function Save-Config { return $true }

@@ -487,7 +487,7 @@ $xc2 = @($script:DriveCurves['A>0|std_h0'], $script:DriveCurves['A>0|std_h1'])
 $tw2 = @{ Src = 'A'; Tgt = '0'; Fam = 'std'; Own = $own; Curves = $xc2; Xfer = $true }
 $px = Get-TargetTransferPlan $tw2 $wf $td $true
 $sx = Get-TargetRecalSummaryText 'A' '0' 'std'
-Chk 'X1' ((Near ([double]$px.Recal.O[0]) 0) -and (Near ([double]$px.Recal.O[1]) 2.6) -and ([string]$px.Line).Contains('tête 0 : courbe croisée recalibrée') -and $sx.Contains('Sans effet')) 'nouvelle calibration croisee de la tete 0 : recalage de cette tete sans effet (ecriture, fenetre « Lecteurs »)'
+Chk 'X1' ((Near ([double]$px.Recal.O[0]) 0) -and (Near ([double]$px.Recal.O[1]) 2.6) -and ([string]$px.Line).Contains('tête 0 : courbe croisée recalibrée') -and $sx.EndsWith(' Tête 0 : sans effet, courbe croisée recalibrée ou calcul changé depuis.') -and -not $sx.Contains('Sans effet')) 'nouvelle calibration croisee de la tete 0 : recalage de cette tete sans effet (ecriture, fenetre « Lecteurs »)'
 $memx = New-FkMem; $memx.H['0'].XDate = '23/11/2026 09:00'
 $ev = Get-TargetRecalReadback $memx (New-FkRead @{ 0 = 2.0; 1 = 2.0 } $G) 0 $AT '0' '0'
 $up = Get-TargetRecalUpdate 'A' '0' $memx $ev $AT

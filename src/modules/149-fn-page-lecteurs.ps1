@@ -237,15 +237,19 @@ function Update-DrvPageLayout {
     $s = $script:DrvPage
     if (-not $s) { return }
     $f = $form.Font
-    $W = [math]::Max(820, [int]$s.Page.ClientSize.Width - 2)
+    # Etape 12s : 797 et non 820 : la page de la fenetre minimale (964 x 620) a 783 px sans la barre verticale, le bord droit du
+    # contenu ($W - 14) y tombe juste (barre horizontale et textes coupes avant). La liste des lecteurs (300 px au moins) et les
+    # deux listes du haut ($dn) cedent la place : etat de la calibration croisee et fiche gardent leur largeur de 820
+    $W = [math]::Max(797, [int]$s.Page.ClientSize.Width - 2)
+    $dn = [math]::Max(0, 820 - $W)
     $sx = $s.Page.AutoScrollPosition.X; $sy = $s.Page.AutoScrollPosition.Y
     $s.Who.SetBounds((14 + $sx), (10 + $sy), ($W - 28), 92)
     $s.WhoTitle.SetBounds(14, 8, 300, 20)
-    $s.WriterLbl.SetBounds(14, 36, 214, 22); $s.Writer.SetBounds(230, 32, 250, 24)
-    $s.ReaderLbl.SetBounds(14, 64, 214, 22); $s.Reader.SetBounds(230, 60, 250, 24)
-    $xw = [math]::Max(120, $W - 28 - 500 - 14)
-    $s.CrossTitle.SetBounds(500, 10, $xw, 20)
-    $s.CrossSub.SetBounds(500, 32, $xw, 56)
+    $s.WriterLbl.SetBounds(14, 36, 214, 22); $s.Writer.SetBounds(230, 32, (250 - $dn), 24)
+    $s.ReaderLbl.SetBounds(14, 64, 214, 22); $s.Reader.SetBounds(230, 60, (250 - $dn), 24)
+    $xw = [math]::Max(120, $W - 28 - (500 - $dn) - 14)
+    $s.CrossTitle.SetBounds((500 - $dn), 10, $xw, 20)
+    $s.CrossSub.SetBounds((500 - $dn), 32, $xw, 56)
     $y0 = 114 + $sy
     # 12.15 rc2 (D8-o) : 300 px fixes avant, textes coupes ; largeur voulue par les textes de la liste, dans la place que
     # laisse la fiche a sa largeur minimale (Get-DrvPageSheetMinWidth), 300 px au moins

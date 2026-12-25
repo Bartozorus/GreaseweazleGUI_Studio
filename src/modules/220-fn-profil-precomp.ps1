@@ -369,8 +369,21 @@ function Sync-WTargetHead([switch]$IfOwn) {
     $script:WProfileLabel = $txt
 }
 
+function Get-WProfileKey {
+    # Etape 12s : tout ce dont dependent le libelle du profil et les champs --precomp (image avec sa taille et sa date, format,
+    # profil, ecriture lente, case, lecteurs, marque, courbes) et leur valeur affichee. Relevee a la fin d Update-PrecompForImage
+    # (WProfileKey) : identique ensuite, un nouveau calcul rendrait la meme chose (Exit-WrTabSwap, 147)
+    $p = [string]$txtWFile.Text; $f = ''
+    if ($p) { $fi = New-Object System.IO.FileInfo($p); if ($fi.Exists) { $f = "$($fi.Length) $($fi.LastWriteTimeUtc.Ticks)" } }
+    $cv = @(foreach ($t in @($script:PrecompCurves, $script:DriveCurves)) { if ($t) { foreach ($k in @($t.Keys | Sort-Object)) { if ($t[$k]) { "$k=$($t[$k].Spec) $($t[$k].Date) $($t[$k].Calc)" } } } })
+    return (@($p, $f, [string]$script:WProfilePath, [string]$cmbWFmt.Text, $cmbWProfile.SelectedIndex, [bool]$chkWSlow.Checked, [bool]$chkWPrecomp.Checked, [string]$cmbDrive.Text, [string](Get-TargetDrive), [string]$script:LevelBrand,
+              [string]$script:PrecompStd, [string]$script:PrecompLong, [string]$script:PrecompThresholdNs, [string]$txtWPrecomp.Text, [string]$txtWPrecomp1.Text, [string]$lblWProfileInfo.Text) + $cv) -join "`n"
+}
+
 function Update-PrecompForImage([string]$path) {
     if ($null -ne $script:UiMarks) { Add-UiMark (T "profil de l'image") }
+    if ([string]$script:WrTabSwap -ceq 'hold') { return }   # etape 12s : changement de page (Enter-WrTabSwap, 147) : un seul calcul, a la fin
+    $script:WProfileKey = ''
     # 12.10 (relecture de la RC) : bouton « Courbe » (Update-CurveButton) recalcule en sortie (finally), apres le profil et la
     # case --precomp recochee par Set-PrecompFields (gestionnaire de la case inactif d ici la) ; avant : en entree, d apres la
     # case encore decochee (courbe propre du lecteur montree a la place de la courbe croisee ecrite)
@@ -406,7 +419,7 @@ function Update-PrecompForImage([string]$path) {
     if ($nmNote) {
         $x = Set-PrecompFields $script:PrecompStd 'std'
         $lblWProfileInfo.Text = (T "Auto : image en codage {0} ({1}) -> sans précompensation (--precomp n'est pas transmis)") -f "$($ie.Name)", "$($ie.Src)"
-        Append-Log ((T "Profil precomp : {0}") -f "$($lblWProfileInfo.Text)")
+        if (-not $script:WrTabSwap) { Append-Log ((T "Profil precomp : {0}") -f "$($lblWProfileInfo.Text)") }   # etape 12s : rien au journal pour un changement de page (147)
         return
     }
     $ext = [System.IO.Path]::GetExtension($path).ToLower()
@@ -442,7 +455,7 @@ function Update-PrecompForImage([string]$path) {
             # haute densite en Auto) annonce en tete du libelle comme pour la haute densite calibrable (Sync-WTargetHead)
             $lblWProfileInfo.Text = ((T "Auto : image haute densité ({0}) -> profil d'origine {1} ({2}) : calibration non disponible pour cette image") -f "$hd", (Get-CalibFamilyName $hf), "$def") + $fxNote
         }
-        Append-Log ((T "Profil precomp : {0}") -f "$($lblWProfileInfo.Text)")
+        if (-not $script:WrTabSwap) { Append-Log ((T "Profil precomp : {0}") -f "$($lblWProfileInfo.Text)") }
         $script:WProfileHd = $true
         return
     }
@@ -453,7 +466,7 @@ function Update-PrecompForImage([string]$path) {
             '.scp' { if ($script:ScpStatsOk) { $info = Get-ScpCellInfo $path } }
             '.hfe' { $info = Get-HfeCellInfo $path }
         }
-    } catch { Append-Log ((T "Détection du profil impossible ({0}) : {1}") -f "$ext", "$($_.Exception.Message)"); $info = $null }
+    } catch { if (-not $script:WrTabSwap) { Append-Log ((T "Détection du profil impossible ({0}) : {1}") -f "$ext", "$($_.Exception.Message)") }; $info = $null }
     if ($null -eq $info) {
         # formats secteur (ADF, IMG, ST...) : cellule standard par definition ; 12.8 (S3-FLUX) : flux non analyse (KryoFlux,
         # A2R, CTR, SCP sans module d analyse) : dit « image flux », et non « image secteur »
@@ -477,8 +490,8 @@ function Update-PrecompForImage([string]$path) {
         $sp = if ($long) { $script:PrecompLong } else { $script:PrecompStd }
     }
     Set-WProfileText ($head + $(if ($long) { ((T "LONG TRACK ({0})") -f "$sp") } else { ((T "standard 2 us ({0})") -f "$sp") }) + $x) (Get-WriteFactorNote $path)
-    Append-Log ((T "Profil precomp : {0}") -f "$($lblWProfileInfo.Text)")
+    if (-not $script:WrTabSwap) { Append-Log ((T "Profil precomp : {0}") -f "$($lblWProfileInfo.Text)") }
     # 12.10 (relecture de la RC) : case de la mesure accordee a l effet du lecteur cible sur cette image (Update-WLevelUi, 140)
     } finally { $script:WProfileBuilding = $false; Sync-WTargetHead; Update-WLevelUi; Update-CurveButton $path }
-    } finally { if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T "profil de l'image et ligne « Ce qui va se passer »") $swPfi.ElapsedMilliseconds } }
+    } finally { try { $script:WProfileKey = Get-WProfileKey } catch { $script:WProfileKey = '' }; if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T "profil de l'image et ligne « Ce qui va se passer »") $swPfi.ElapsedMilliseconds } }
 }

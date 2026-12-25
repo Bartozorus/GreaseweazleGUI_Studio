@@ -855,7 +855,13 @@ if (-not $s3e.Contains("For a brand with at least two writes read back, the writ
 $script:TargetRecal.Remove('ALPHA>BETA|std_h1'); $s4 = Get-FkSum
 if (-not $s4.EndsWith((Get-FkBrTxt 'KAO' @(0)) + ' ; ' + (Get-FkBrTxt 'SONY' @(0)) + '.')) { $b60 += "une tete : $s4" }
 $script:TargetRecal['ALPHA>BETA|std_h0'].XDate = '01/01/2026 10:00'; $s5 = Get-FkSum
-if (-not $s5.EndsWith('Sans effet : courbe croisée recalibrée ou calcul changé depuis.') -or -not $s5.Contains($pBr)) { $b60 += "sans effet : $s5" }
+# Etape 12s : sans effet sur toutes ses tetes : l ecriture n emploie aucune valeur de marque, la phrase des marques n est pas dite
+if (-not $s5.EndsWith('dernière le 20/11/2026. Sans effet : courbe croisée recalibrée ou calcul changé depuis.') -or $s5.Contains('marque') -or (Get-FkWriteNs 'KAO') -ne 0 -or (Get-FkWriteNs 'SONY') -ne 0) { $b60 += "sans effet : $s5" }
+# Une tete sur deux sans effet : la phrase des marques ne donne que la valeur de l autre, et la tete sans effet est nommee
+Reset-Fk; Set-FkStore @(@(12.0, 'SONY'), @(12.0, 'SONY')); $script:TargetRecal['ALPHA>BETA|std_h0'].XDate = '01/01/2026 10:00'; $s7 = Get-FkSum
+if (-not $s7.EndsWith($pBr + (Get-FkBrTxt 'SONY' @(1)) + '. Tête 0 : sans effet, courbe croisée recalibrée ou calcul changé depuis.') -or (Get-FkWriteNs 'SONY' 0) -ne 0 -or (Get-FkWriteNs 'SONY' 1) -eq 0) { $b60 += "une tete sans effet : $s7" }
+$script:Lang = 'en'; $s7e = Get-FkSum; $script:Lang = 'fr'
+if (-not $s7e.EndsWith('Head 0: no effect, cross curve recalibrated or calculation changed since.')) { $b60 += "une tete sans effet, anglais : $s7e" }
 Reset-Fk; Set-FkStore @(@(12.0, 'SONY'), @(12.0, 'SONY'), @(4.0, 'KAO'), @(4.0, 'KAO'))
 [void](Set-TargetRecalSince 'ALPHA' 'BETA' ([datetime]::ParseExact('2026-11-03', 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)))
 $s6 = Get-FkSum

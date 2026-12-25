@@ -1620,7 +1620,7 @@ function Get-TargetRecalSummaryText([string]$src, [string]$tgt, [string]$fam) {
     # insecables, et signe moins U+2212 (le trait d union, coupure possible apres lui, renvoyait « 2,3 ns » a la ligne)
     $sg = '+0.0;-0.0;0.0'
     $nb = [string][char]0x00A0
-    $parts = @(); $reads = 0; $last = ''; $stale = $false
+    $parts = @(); $reads = 0; $last = ''; $stale = @()
     # 12.15 rc2 (C5.2) : relectures d avant la date d oubli du couple non comptees ; entree sans relecture depuis : comme
     # sans entree, et une ligne qui le dit quand aucune tete n en a
     $since = Get-TargetRecalSince "$src>$tgt"; $hidden = $false; $nOld = 0; $es = @{}
@@ -1631,7 +1631,7 @@ function Get-TargetRecalSummaryText([string]$src, [string]$tgt, [string]$fam) {
         $nOld += [int]$sel.Old
         if (@($sel.Items).Count -eq 0) { $hidden = $true; continue }
         $pv = ((T 'tête {0} {1} ns') -f "$h", (Format-UiNum ([double]$e.Ns) $sg).Replace('-', [string][char]0x2212)).Replace(' ', $nb)
-        $parts += $pv; $es[$h] = $e
+        $parts += $pv
         $rd = Get-TargetRecalReads $e $sel.Items
         if ([int]$rd.N -gt $reads) { $reads = [int]$rd.N }
         if ([string]$rd.Last -and (-not $last -or (ConvertTo-RecalDate ([string]$rd.Last)) -gt (ConvertTo-RecalDate $last))) { $last = [string]$rd.Last }
@@ -1640,7 +1640,7 @@ function Get-TargetRecalSummaryText([string]$src, [string]$tgt, [string]$fam) {
         $ok = $false
         $cks = if ([string]$e.XKey) { @([string]$e.XKey) } else { @("$($fam)_h$h", $fam) }
         foreach ($ck in $cks) { $cv = Get-DriveCurve "$src>$tgt" $ck; if ($cv -and [string]$cv.Date -ceq [string]$e.XDate) { $ok = $true; break } }
-        if (-not $ok -or [string]$e.Calc -cne [string]$script:CalibCalc) { $stale = $true }
+        if (-not $ok -or [string]$e.Calc -cne [string]$script:CalibCalc) { $stale += $h } else { $es[$h] = $e }
     }
     $sdt = if ($since) { (ConvertTo-RecalDate $since).ToString('dd/MM/yyyy', [System.Globalization.CultureInfo]::InvariantCulture) } else { '' }
     if ($parts.Count -eq 0) {
@@ -1650,9 +1650,13 @@ function Get-TargetRecalSummaryText([string]$src, [string]$tgt, [string]$fam) {
     $lt = if ($last) { (ConvertTo-RecalDate $last).ToString('dd/MM/yyyy', [System.Globalization.CultureInfo]::InvariantCulture) } else { '?' }
     $t = (T 'Recalage de la courbe croisée {0} → {1} ({2}) : {3} ; {4} relecture(s), dernière le {5}.') -f $src, $tgt, (Get-CalibFamilyName $fam), ($parts -join ', '), "$reads", $lt
     if ($nOld -gt 0) { $t += ' ' + ((T "Relectures d'avant le {0} non comptées.") -f $sdt) }
-    $bt = Get-TargetRecalBrandsText $es $since   # 12.15 (etape 12r) : valeur de chaque marque qui a la sienne
+    # 12.15 (etape 12r) : valeur de chaque marque qui a la sienne ; etape 12s : seulement pour les tetes dont le recalage a encore
+    # un effet ($es) : sur les autres, l ecriture n emploie aucune valeur de marque (Get-TargetRecalPlan). Une seule des deux tetes
+    # sans effet : elle est nommee
+    $bt = Get-TargetRecalBrandsText $es $since
     if ($bt) { $t += ' ' + $bt }
-    if ($stale) { $t += ' ' + (T 'Sans effet : courbe croisée recalibrée ou calcul changé depuis.') }
+    if ($stale.Count -and $stale.Count -eq $parts.Count) { $t += ' ' + (T 'Sans effet : courbe croisée recalibrée ou calcul changé depuis.') }
+    elseif ($stale.Count) { $t += ' ' + ((T 'Tête {0} : sans effet, courbe croisée recalibrée ou calcul changé depuis.') -f "$($stale[0])") }
     return $t
 }
 
