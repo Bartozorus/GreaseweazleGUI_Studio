@@ -16,6 +16,9 @@ $Wt = Get-TestRoot $Wt
 #  D1b (12.15 rc2, etape 7, rendu hors ecran) : duree de la carte (instruction reelle de Update-WrFormView) entiere dans
 #      la carte de 264 px (police reelle de 522), de 1 a 999 min, francais et anglais.
 #  D2  12.15 : soignee avec 8 passes d effacement (7 effacements de plus) ; rapide inchangee.
+#  R3  12.15 rc4 (etape 12p) : fins sans bilan du controle : mode, verification de gw (faite, partielle, non faite), controle non
+#      applicable, interrompu ou non fait ; gw en cause pendant une reecriture ; textes francais et anglais. R4 : Get-WrCtl.
+#  K1  etape 12p : « Sur mesure » rend a l onglet Ecriture ses reglages d avant le prereglage pose par la page (vrais controles).
 #  U1  Update-WrRun : attente, retour aux choix quand rien n est ecrit, ecran de fin.
 #  W1  Start-LibWrite (130) depuis la page : image donnee, prereglage ou reglages de l onglet, onglet Ecriture non affiche.
 #  Q1  Set-WritePreset -Quiet (140) : memes reglages, aucune ligne de journal ; Exit-OpOverride : issue notee.
@@ -78,6 +81,7 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-
 }
 $p147 = @((Get-PeAst (Join-Path $mods '147-fn-page-ecrire.ps1')).FindAll({ param($x) $x -is $tFn }, $false) | ForEach-Object { $_.Name })
 $load = @($p147 + @('Set-Busy', 'Test-AlignAssistShown', 'Get-AppBusy', 'Get-CheckTrackMap', 'Test-RepIgnored', 'Get-RepUncompared', 'Exit-CheckTab', 'Enter-CheckTab', 'Start-LibWrite', 'Set-WritePreset', 'Get-ErasePassSplit', 'Get-FaceSafeWrite', 'Exit-OpOverride', 'Complete-WriteProgress', 'Get-TSpecExtras', 'Get-GwCmdUnits', 'Sort-TrackKeys', 'Format-TrackList', 'Get-TrackKeyOrder', 'Format-CylList', 'Get-RepPassWhat'))
+if ($all.ContainsKey('Test-WriteErased')) { $load += 'Test-WriteErased' }      # etape 12p (170)
 $miss = @($load | Where-Object { -not $all.ContainsKey($_) })
 if ($miss.Count) { throw "fonctions introuvables : $($miss -join ', ')" }
 $sb = New-Object System.Text.StringBuilder
@@ -199,6 +203,54 @@ $r1['a refaire : pire piste lisible'] = ($rqr.Kind -ceq 'redo' -and $rqr.Tiles[1
 $script:LastCheck = $prev
 $r1Bad = @($r1.Keys | Where-Object { -not $r1[$_] })
 Chk 'R1' ($r1Bad.Count -eq 0) "ecran de fin : $(@($r1.Keys) -join ' ; ') ; ecarts : $(if ($r1Bad.Count) { $r1Bad -join ', ' } else { 'aucun' })"
+# Etape 12p : fins sans bilan du controle. $c : Mode, Ctl, WriteProgLast, verdict, texte, cases, conseil, bouton
+function New-PeEnd([string]$mode, $ctl, $wp) { $x = New-PeRun $sel4; $x.Mode = $mode; $x.Ctl = $ctl; $script:WriteProgLast = $wp; return $x }
+$sel4 = @{ Path = 'x.adf'; Source = 'x.adf'; Title = 'Jeu'; DiskNo = 0; DiskTot = 0 }
+$script:LastCheck = $prev; $script:LibOpLast = @{ Written = $true; Stopped = $false; Refused = $false }
+$by4 = '« Jeu », écrit par le lecteur L-A. '; $aSl = "La qualité de lecture n'a pas été mesurée : choisissez « Soignée » pour un contrôle de toutes les pistes."
+$aNa = "La qualité de lecture n'a pas été mesurée : le contrôle de toutes les pistes ne s'applique pas à cette écriture (image GCR .g64)."
+$no = @{ Ask = 'no'; Why = ''; NoVer = $false }; $nv = @{ Ask = 'no'; Why = ''; NoVer = $true }; $na = @{ Ask = 'na'; Why = 'image GCR .g64'; NoVer = $false }; $ng = @{ Ask = 'no'; Why = 'image GCR .g64'; NoVer = $false }; $ye = @{ Ask = 'yes'; Why = ''; NoVer = $true }
+function New-PeWp([bool]$ok, [bool]$chk = $false, [string]$ver = '', [bool]$wrote = $ok, [string]$seg = 'write') { return @{ Text = ''; Ok = $ok; Check = $chk; Ver = $ver; Wrote = $wrote; Seg = $seg } }
+$r3c = @(
+    @{ N = 'rapide verifiee'; M = 'fast'; C = $no; W = (New-PeWp $true $false 'all'); K = 'done'; T = 'Écriture rapide : chaque piste vérifiée par gw.'; V = 'non demandé|réussie'; A = $aSl; P = 'ÉCRIRE UNE AUTRE DISQUETTE' }
+    @{ N = 'rapide, flux ou piste sans verification possible'; M = 'fast'; C = $no; W = (New-PeWp $true $false 'none'); K = 'done'; T = 'Écriture rapide : aucune piste vérifiée par gw.'; V = 'non demandé|non faite'; A = $aSl; P = 'ÉCRIRE UNE AUTRE DISQUETTE' }
+    @{ N = 'rapide, bilan absent : plan'; M = 'fast'; C = $nv; W = (New-PeWp $true); K = 'done'; T = 'Écriture rapide : aucune piste vérifiée par gw.'; V = 'non demandé|non faite'; A = $aSl; P = 'ÉCRIRE UNE AUTRE DISQUETTE' }
+    @{ N = 'verification partielle'; M = 'fast'; C = $no; W = (New-PeWp $true $false 'some'); K = 'done'; T = 'Écriture rapide : seule une partie des pistes a été vérifiée par gw.'; V = 'non demandé|partielle'; A = $aSl; P = 'ÉCRIRE UNE AUTRE DISQUETTE' }
+    @{ N = 'sur mesure sans verification'; M = 'custom'; C = $nv; W = (New-PeWp $true $false 'none'); K = 'done'; T = 'Écriture sur mesure : aucune piste vérifiée par gw.'; V = 'non demandé|non faite'; A = $aSl; P = 'ÉCRIRE UNE AUTRE DISQUETTE' }
+    @{ N = 'soignee, controle non applicable'; M = 'slow'; C = $na; W = (New-PeWp $true $false 'all'); K = 'done'; T = 'Écriture soignée : chaque piste vérifiée par gw.'; V = 'non applicable|réussie'; A = $aNa; P = 'ÉCRIRE UNE AUTRE DISQUETTE' }
+    @{ N = 'rapide, image que « Soignee » ne controlerait pas'; M = 'fast'; C = $ng; W = (New-PeWp $true $false 'all'); K = 'done'; T = 'Écriture rapide : chaque piste vérifiée par gw.'; V = 'non demandé|réussie'; A = $aNa; P = 'ÉCRIRE UNE AUTRE DISQUETTE' }
+    @{ N = 'ecriture en echec, controle prevu'; M = 'slow'; C = $ye; W = (New-PeWp $false $true '' $false); K = 'fail'; T = "L'écriture n'est pas allée à son terme : voir le journal."; V = 'non fait|non faite'; A = "Que faire ? Relancez l'écriture, ou prenez une autre disquette."; P = 'RÉESSAYER, AUTRE DISQUETTE' }
+    @{ N = 'ecriture en echec, rapide'; M = 'fast'; C = $no; W = (New-PeWp $false); K = 'fail'; T = "L'écriture n'est pas allée à son terme : voir le journal."; V = 'non demandé|en échec'; A = "Que faire ? Relancez l'écriture, ou prenez une autre disquette."; P = 'RÉESSAYER, AUTRE DISQUETTE' }
+    @{ N = 'premiere relecture en echec'; M = 'slow'; C = $ye; W = (New-PeWp $false $true 'none' $true 'check'); K = 'watch'; T = 'Écriture terminée, mais contrôle interrompu : voir le journal.'; V = 'interrompu|non faite'; A = "Que faire ? Relancez l'écriture pour que toutes les pistes soient contrôlées : la disquette n'est pas mise en cause, mais sa lecture n'a pas été jugée."; P = 'RÉÉCRIRE LA DISQUETTE' }
+    @{ N = 'aucune piste a relire'; M = 'custom'; C = $ye; W = (New-PeWp $false $true 'all' $true); K = 'watch'; T = 'Écriture terminée, mais contrôle non fait : voir le journal.'; V = 'non fait|réussie'; A = "La qualité de lecture n'a pas été mesurée : le journal dit pourquoi le contrôle n'a pas eu lieu."; P = 'ÉCRIRE UNE AUTRE DISQUETTE' }
+)
+$r3b = @()
+foreach ($c in $r3c) {
+    $x = Get-WrResult (New-PeEnd $c.M $c.C $c.W)
+    $v = "$($x.Tiles[0].Val)|$($x.Tiles[1].Val)"
+    if ($x.Kind -cne $c.K -or $x.Text -cne ($by4 + $c.T) -or $v -cne $c.V -or $x.Advice -cne $c.A -or $x.Primary.Text -cne $c.P -or $x.Primary.Act -cne 'again' -or $x.Map) { $r3b += "$($c.N) : $($x.Kind) « $($x.Text) » $v « $($x.Advice) » $($x.Primary.Text)" }
+    $script:Lang = 'en'; $y = Get-WrResult (New-PeEnd $c.M $c.C $c.W); $script:Lang = 'fr'
+    foreach ($t in @($y.Text, $y.Advice, $y.Primary.Text, $y.Title) + @($y.Tiles | ForEach-Object { $_.Val; $_.Cap })) { if ([string]$t -cmatch '[éèàêÉ]|\{\d\}|piste|disquette|contrôle' -and [string]$t -cnotmatch '\(image GCR') { $r3b += "$($c.N), anglais : « $t »" } }
+}
+# Arretee par l utilisateur pendant la premiere relecture : comme avant
+$script:LibOpLast = @{ Written = $true; Stopped = $true; Refused = $false }; $x = Get-WrResult (New-PeEnd 'slow' $ye (New-PeWp $false $true 'none' $true 'check')); if ($x.Kind -cne 'stop') { $r3b += "arretee : $($x.Kind)" }
+$script:LibOpLast = @{ Written = $true; Stopped = $false; Refused = $false }
+# gw en cause pendant une reecriture du controle ; piste refusee a sa verification : conseil habituel
+$script:LastCheck = New-PeCheck 3 157 $true; $x = Get-WrResult (New-PeRun); $script:LastCheck.GwVerFail = $true; $y = Get-WrResult (New-PeRun); $script:LastCheck = $prev
+if ($x.Kind -cne 'redo' -or $x.Advice -cne "Que faire ? Relancez l'écriture : gw s'est arrêté pendant le contrôle, la disquette n'est pas forcément en cause. Le journal dit ce qui s'est passé. Le détail de chaque piste est dans « Qualité & alignement »." -or $x.Primary.Text -cne 'RÉÉCRIRE LA DISQUETTE') { $r3b += "gw en cause : « $($x.Advice) » $($x.Primary.Text)" }
+if ($y.Advice -notlike "Que faire ? Prenez une autre disquette : c'est le plus sûr.*" -or $y.Primary.Text -cne 'RÉESSAYER, AUTRE DISQUETTE') { $r3b += "piste refusee : « $($y.Advice) »" }
+Chk 'R3' ($r3b.Count -eq 0) "fins sans bilan du controle ($($r3c.Count) cas, francais et anglais), gw en cause pendant une reecriture : textes, cases, conseil et bouton vrais ; ecarts : $(if ($r3b.Count) { $r3b -join ' // ' } else { 'aucun' })"
+$r4b = @()
+if (-not $all.ContainsKey('Get-WrCtl')) { $r4b += 'Get-WrCtl absente' }
+else {
+    $txtWFile = New-Object System.Windows.Forms.TextBox; $txtWFile.Text = 'x.g64'; $cmbWFmt = New-Object System.Windows.Forms.ComboBox
+    function Get-WriteCheckBlocker([string]$p, [string]$f) { if ($p -like '*.g64') { return 'image GCR .g64' }; return $null }
+    foreach ($c in @(@{ S = @(@{ K = 'check'; Skip = $true; Crit = $true }, @{ K = 'verify'; Skip = $false; Tie = 'heads' }); W = 'na|image GCR .g64|False' }, @{ S = @(@{ K = 'check'; Skip = $true; Crit = $false }, @{ K = 'verify'; Skip = $true; Tie = 'heads' }); W = 'no|image GCR .g64|True' }, @{ S = @(@{ K = 'check'; Crit = $false }, @{ K = 'verify'; Skip = $false; Tie = 'check' }); W = 'yes|image GCR .g64|True' })) {
+        $x = Get-WrCtl @{ Segs = $c.S }; if ("$($x.Ask)|$($x.Why)|$($x.NoVer)" -cne $c.W) { $r4b += "$($x.Ask)|$($x.Why)|$($x.NoVer) au lieu de $($c.W)" }
+    }
+    $txtWFile.Text = 'x.adf'; $x = Get-WrCtl $null; if ($x.Ask -or $x.Why -or $x.NoVer) { $r4b += 'sans plan' }
+}
+Chk 'R4' ($r4b.Count -eq 0) "ce que le plan dit du controle et de la verification de gw au lancement ; ecarts : $(if ($r4b.Count) { $r4b -join ' // ' } else { 'aucun' })"
 $f1 = [ordered]@{ '48 s' = ((Format-WrDuration ([TimeSpan]::FromSeconds(48))) -ceq '48 s'); '5 min 08 s' = ((Format-WrDuration ([TimeSpan]::FromSeconds(308))) -ceq '5 min 08 s'); '1 h 02 min' = ((Format-WrDuration ([TimeSpan]::FromSeconds(3725))) -ceq '1 h 02 min') }
 $wordOk = ((@(0, 1, 2, 3) | ForEach-Object { Get-WrScoreWord $_ }) -join ',') -ceq 'excellente,bonne,moyenne,mauvaise'
 Chk 'R2' (@($f1.Keys | Where-Object { -not $f1[$_] }).Count -eq 0 -and $wordOk) "durees ($(@($f1.Keys) -join ', ')) et qualite de lecture accordee a « qualite » ($wordOk)"
@@ -332,6 +384,13 @@ Update-WrRun
 $u1['ecrite : ecran de fin'] = ($script:WrRun.Done -and $script:WrView -ceq 'result' -and $script:WrResult.Kind -ceq 'ok')
 $doneOnce = $script:PeCalls.Count; Update-WrRun
 $u1['une seule fois'] = ($script:PeCalls.Count -eq $doneOnce)
+# Etape 12p : ecriture arretee pendant l effacement : la page le dit ; suivi d une ecriture precedente, ou rien d efface : non
+foreach ($c in @(@{ N = 'effacee'; E = @{ Owner = 'write'; Erased = @{ '0.0' = 1; '0.1' = 1 }; Written = @{} }; O = $false; W = $true }, @{ N = 'premiere piste seule'; E = @{ Owner = 'write'; Erased = @{ '0.0' = 1 }; Written = @{} }; O = $false; W = $false }, @{ N = 'suivi d une ecriture precedente'; E = @{ Owner = 'write'; Erased = @{ '0.0' = 1; '0.1' = 1 }; Written = @{} }; O = $true; W = $false })) {
+    $script:ErasePass = $null; $script:EraseLog = $null; $script:WrRun = New-PeRun; $script:EraseLog = $c.E; if ($c.O) { $script:WrRun.Erase = $c.E }
+    $script:WrView = 'run'; $script:LibOpLast = @{ Written = $false; Stopped = $false; Refused = $false }; Update-WrRun
+    $u1["rien d ecrit, $($c.N)"] = ($script:WrView -ceq 'form' -and $script:WrNote -ceq ("Rien n'a été écrit : voir le journal." + $(if ($c.W) { ' Les pistes déjà effacées sont vierges.' } else { '' })))
+}
+$script:EraseLog = $null
 $u1Bad = @($u1.Keys | Where-Object { -not $u1[$_] })
 Chk 'U1' ($u1Bad.Count -eq 0) "suivi au minuteur : $(@($u1.Keys) -join ' ; ') ; ecarts : $(if ($u1Bad.Count) { $u1Bad -join ', ' } else { 'aucun' })"
 
@@ -388,7 +447,54 @@ foreach ($m in 'slow', 'fast') {
     $q1[$m] = ($a -ceq $b -and $na -ge 1 -and $nb -eq 0)
     if (-not $q1[$m]) { "    $m : $a / $b ; journal $na / $nb" }
 }
+# K1 (etape 12p) : vraies Set-WrMode, Start-LibWrite, Save-WriteTabState et Restore-WriteTabState
+$gen3 = Join-Path $here 'gen-page-ecrire-onglet.ps1'
+[System.IO.File]::WriteAllText($gen3, ((@('Save-WriteTabState', 'Restore-WriteTabState', 'Set-Combo', 'Set-Num') | ForEach-Object { [string]$all[$_].Extent.Text }) -join "`r`n`r`n"), (New-Object System.Text.UTF8Encoding($true)))
+. $gen3
+function Set-PrecompFieldsOwner([switch]$Unknown) { }
+$txtWPrecomp = New-Object System.Windows.Forms.TextBox; $txtWPrecomp1 = New-Object System.Windows.Forms.TextBox; $numWRetries.Maximum = 100
+$cmbWCalMode = New-Object System.Windows.Forms.ComboBox; $cmbWCalMode.Items.AddRange([object[]]@('x', 'y')); $cmbWCalMode.SelectedIndex = 0
+$drv0 = $cmbDrive; $cmbDrive = New-Object System.Windows.Forms.ComboBox; $cmbDrive.Items.AddRange([object[]]@('ALPHA', 'BETA')); $cmbDrive.SelectedIndex = 0
+function Set-PeOwn {
+    # Onglet regle a la main : pistes limitees, sans verification, 3 essais, profil manuel, controle avec 1 passe
+    $txtWFile.Text = 'jeu.img'; $script:PresetSource = 'jeu.img'; $cmbWFmt.SelectedIndex = 2; $cmbWProfile.SelectedIndex = 3; $txtWPrecomp.Text = '0:7'; $txtWPrecomp1.Text = '0:9'
+    $chkWPreErase.Checked = $false; $chkWEraseEmpty.Checked = $false; $chkWNoVerify.Checked = $true; $numWRetries.Value = 3; $chkWPrecomp.Checked = $false
+    $txtWTracks.Text = 'c=0-9'; $chkWSlow.Checked = $false; $chkWPostCheck.Checked = $true; $numWRepair.Value = 1; $cmbDrive.SelectedIndex = 0; $script:WrTabKeep = $null
+}
+$k1 = [ordered]@{}; $sJ = @{ Path = 'jeu.img'; Source = 'jeu.img'; IsImage = $true }
+Set-PeOwn; $own0 = Get-PeState; $script:WrSel = $sJ
+Set-WrMode 'slow' -NoRefresh; $k1['la carte applique son prereglage, comme avant'] = ($txtWTracks.Text -ceq '' -and $chkWSlow.Checked -and [int]$numWRetries.Value -eq 10)
+Set-WrMode 'custom' -NoRefresh; $k1['ouvrir la page puis « Sur mesure » : reglages d avant'] = ((Get-PeState) -ceq $own0 -and $txtWPrecomp.Text -ceq '0:7')
+Set-WrMode 'slow' -NoRefresh; Set-WrMode 'fast' -NoRefresh; Set-WrMode 'slow' -NoRefresh; Set-WrMode 'custom' -NoRefresh; $k1['plusieurs cartes : reglages d avant la premiere'] = ((Get-PeState) -ceq $own0)
+Set-WrMode 'custom' -NoRefresh; $k1['« Sur mesure » deux fois : rien ne change'] = ((Get-PeState) -ceq $own0)
+Set-WrMode 'slow' -NoRefresh; $txtWTracks.Text = 'c=5'; $numWRetries.Value = 7; Set-WrMode 'fast' -NoRefresh; Set-WrMode 'custom' -NoRefresh
+$k1['reglage change dans l onglet apres le prereglage : garde'] = ($txtWTracks.Text -ceq 'c=5' -and [int]$numWRetries.Value -eq 7 -and $chkWNoVerify.Checked -and [int]$numWRepair.Value -eq 1)
+Set-PeOwn; Set-WrMode 'slow' -NoRefresh; $cmbDrive.SelectedIndex = 1; $cmbWCalMode.SelectedIndex = 1; Set-WrMode 'custom' -NoRefresh
+$k1['lecteur et calibration du moment gardes'] = ($cmbDrive.Text -ceq 'BETA' -and $cmbWCalMode.SelectedIndex -eq 1 -and $txtWTracks.Text -ceq 'c=0-9')
+Set-PeOwn; $script:WrSel = @{ Path = 'autre.adf'; Source = 'autre.adf'; IsImage = $true }; Set-WrMode 'slow' -NoRefresh; Set-WrMode 'custom' -NoRefresh
+$k1['autre image : image de la page, format qui lui va, autres reglages d avant'] = ($txtWFile.Text -ceq 'autre.adf' -and $cmbWFmt.Text -ceq 'amiga.amigados' -and $txtWTracks.Text -ceq 'c=0-9' -and $chkWNoVerify.Checked)
 function Show-LibEndNotice($o) { $script:PeCalls.Add('avis de fin') }
+function Save-Config { return $true }
+# Ecriture lancee de la page : l onglet garde ses reglages (12.12), les anciens sont oublies une fois l image ecrite (Written,
+# Exit-OpOverride) ; rien d ecrit (refus, annulation) : rendus par « Sur mesure »
+$idle0 = $script:PeIdle; $script:PeIdle = $false
+Set-PeOwn; $script:WrSel = $sJ; Set-WrMode 'slow' -NoRefresh; $script:OpOverride = $null; $tabs.SelectedTab = $tabWr; Start-LibWrite 'slow' $sJ; $aft = Get-PeState; $script:OpOverride.Written = $true; Exit-OpOverride; Set-WrMode 'custom' -NoRefresh
+$k1['apres une ecriture : prereglage et image gardes'] = ((Get-PeState) -ceq $aft -and $txtWTracks.Text -ceq '' -and $chkWSlow.Checked)
+$script:PeIdle = $true; Set-PeOwn; Set-WrMode 'slow' -NoRefresh; Start-LibWrite 'slow' $sJ; $nw = ($null -eq $script:OpOverride -and $txtWTracks.Text -ceq ''); Set-WrMode 'custom' -NoRefresh
+$k1['ecriture annulee ou refusee, rien d ecrit : reglages d avant rendus'] = ($nw -and (Get-PeState) -ceq $own0)
+Set-PeOwn; Set-WrMode 'slow' -NoRefresh; Start-LibWrite 'fast' @{ Path = 'autre.adf'; Source = 'autre.adf'; IsImage = $true }; Set-WrMode 'custom' -NoRefresh
+$k1['autre image lancee de la Bibliotheque, rien d ecrit : reglages d avant rendus'] = ($txtWTracks.Text -ceq 'c=0-9' -and $chkWNoVerify.Checked -and [int]$numWRetries.Value -eq 3 -and $chkWPostCheck.Checked)
+# Bouton de l onglet Ecriture (vrais gestionnaires, 520, dans l ordre du module) : operation lancee : ce que l onglet montre vaut ; rien de lance : garde
+$bw = @((Get-PeAst (Join-Path $mods '520-ui-ecriture.ps1')).EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$btnWrite.Add_Click(') }); if ($bw.Count -ne 2) { throw 'gestionnaires du bouton « ÉCRIRE LA DISQUETTE » introuvables' }
+$gen4 = Join-Path $here 'gen-page-ecrire-bouton.ps1'
+[System.IO.File]::WriteAllText($gen4, ('function Invoke-PeWriteBtn { ' + (@($bw | ForEach-Object { '& ' + @($_.FindAll({ param($x) $x -is [System.Management.Automation.Language.ScriptBlockExpressionAst] }, $true))[0].Extent.Text }) -join ' ; ') + ' }'), (New-Object System.Text.UTF8Encoding($true)))
+. $gen4
+Set-PeOwn; Set-WrMode 'slow' -NoRefresh; Invoke-PeWriteBtn; $kb = [bool]$script:WrTabKeep; $script:PeIdle = $false; Invoke-PeWriteBtn; $sb = Get-PeState; Set-WrMode 'custom' -NoRefresh
+$k1['bouton de l onglet : operation lancee, reglages montres gardes ; rien de lance, anciens gardes'] = ($kb -and (Get-PeState) -ceq $sb -and $txtWTracks.Text -ceq '')
+$script:PeIdle = $idle0
+$k1Bad = @($k1.Keys | Where-Object { -not $k1[$_] })
+Chk 'K1' ($k1Bad.Count -eq 0) "$(@($k1.Keys) -join ' ; ') ; ecarts : $(if ($k1Bad.Count) { $k1Bad -join ', ' } else { 'aucun' })"
+$cmbDrive = $drv0; $script:WrSel = $null; $script:WrTabKeep = $null; $script:OpOverride = $null
 function Restore-WriteTabState($s) { $script:PeCalls.Add('onglet retabli') }
 function Save-Config { return $true }
 $script:LibOpLast = $null
@@ -680,12 +786,12 @@ $e1 = [ordered]@{}
 $script:WrResult = @{ Map = @{ '0.0' = 'ok' } }; $script:PeCalls.Clear(); $script:PeLog.Clear()
 $pE = Join-Path $here 'gw-log-20261130-101500.txt'
 $rE = Export-WrReport $pE
-$e1['journal et tableau, meme date et heure'] = ($rE.Log -ceq $pE -and $rE.Table -ceq (Join-Path $here 'gw-qualite-20261130-101500.csv') -and ($script:PeCalls -join ' | ') -ceq 'tableau:gw-qualite-20261130-101500.csv | journal:gw-log-20261130-101500.txt:1')
-$e1['ligne de journal avant le journal exporte'] = ($script:PeLog.Count -eq 1 -and $script:PeLog[0] -ceq "Rapport : journal enregistré dans $pE ; tableau des pistes dans $(Join-Path $here 'gw-qualite-20261130-101500.csv').")
+$e1['journal et tableau, meme date et heure'] = ($rE.Log -ceq $pE -and $rE.Table -ceq (Join-Path $here 'gw-qualite-20261130-101500.csv') -and ($script:PeCalls -join ' | ') -ceq 'tableau:gw-qualite-20261130-101500.csv | journal:gw-log-20261130-101500.txt:0')
+$e1['ligne de journal apres le journal exporte, et une seule'] = ($script:PeLog.Count -eq 1 -and $script:PeLog[0] -ceq "Rapport : journal enregistré dans $pE ; tableau des pistes dans $(Join-Path $here 'gw-qualite-20261130-101500.csv').")
 $script:WrResult = @{ Map = $null }; $script:PeCalls.Clear(); $script:PeLog.Clear()
 $pF = Join-Path $here 'rapport.txt'
 $rF = Export-WrReport $pF
-$e1['ecriture sans controle : journal seul, dit'] = ($rF.Log -ceq $pF -and $rF.Table -ceq '' -and ($script:PeCalls -join ' | ') -ceq 'journal:rapport.txt:1' -and $script:PeLog[0] -clike 'Rapport : journal enregistré dans *(aucun tableau de pistes pour cette écriture).')
+$e1['ecriture sans controle : journal seul, dit'] = ($rF.Log -ceq $pF -and $rF.Table -ceq '' -and ($script:PeCalls -join ' | ') -ceq 'journal:rapport.txt:0' -and $script:PeLog[0] -clike 'Rapport : journal enregistré dans *(aucun tableau de pistes pour cette écriture).')
 $script:WrResult = @{ Map = @{ '0.0' = 'ok' } }; $script:PeCalls.Clear()
 $rG2 = Export-WrReport $pF
 $e1['autre nom : tableau « -pistes »'] = ($rG2.Table -ceq (Join-Path $here 'rapport-pistes.csv'))

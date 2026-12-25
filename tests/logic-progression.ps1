@@ -95,6 +95,7 @@ $want = @('Get-SpecCount', 'Start-Progress', 'Update-Progress', 'Stop-Progress',
           'Update-WriteWarmupProgress', 'Start-WriteWarmup', 'Invoke-WriteWarmup', 'Stop-WriteWarmup', 'Invoke-WriteQueueNext', 'Invoke-NextChainStep', 'Get-GwDriveKey', 'Reset-GwSequence',
           'New-WriteCheck', 'Test-SourceMayHaveWeak', 'Start-RepPending', 'Invoke-RepNextCmd', 'Merge-RepRetries', 'Stop-WriteCheck',
           'Get-WriteStopEraseText',                             # 12.15 rc2 (D8-c) : appelee par le bouton « Arreter » (serie G)
+          'Test-WriteErased',                                   # 12.15 rc4 (etape 12p) : appelee par la reprise de port (serie G)
           'Get-RestoreFluxDetail', 'Get-RestoreWeakOrigin',     # 12.15 rc2 (etape 4) : appelees par Finish-Restore
           'Get-RestoreRegularInfo', 'Get-RegularPrecText',      # 12.15 rc3 : flux regularise, dit a l ecran de fin
           'Get-RestoreNotComparedText', 'Get-RestoreNotCountedText', 'Test-RepIgnored', 'Get-RepUncompared',   # 12.15 rc3 : pistes non comparees a l original
@@ -1239,9 +1240,10 @@ foreach ($mn in @($src.Ast.Keys)) {
 }
 $rdWl = (@($rdW.Keys | Sort-Object) -join ', ')
 # 12.12 rc9 : page « Ecrire » (147) : Update-WrRun attend la fin de la barre, Update-WrRunView en montre la sienne (affichage).
-# rc10 : Get-WrPhase y lit l etape en cours, pour le suivi par etapes (affichage seulement)
+# rc10 : Get-WrPhase y lit l etape en cours, pour le suivi par etapes (affichage seulement). 12.15 rc4 (etape 12p) : Read-GwOutput y
+# garde le bilan de verification de gw, pour l ecran de fin (affichage seulement)
 Chk 'W18' ($cmWl -ceq 'Complete-WriteProgress, Get-GwCmdUnits, Get-ProgPlanFrac, Get-SpecCount, Get-WarmupLeft, Get-WriteProgEnd, Get-WriteProgPct, Get-WriteProgText, Get-WriteProgUnits, New-Object, New-ProgPlan, T' -and $wrWl -ceq 'lblWCal.Text, lblWCal.Visible, pbWCal.Value, pbWCal.Visible, wp.Done, wp.F, wp.Max, wp.Pass, wp.Seg, wp.Text, wp.Warm' -and $stW.Count -eq 0 -and
-          $rdWl -ceq '(040), (600), Complete-WriteProgress, Get-WriteProgPct, Get-WrPhase, New-WriteCheck, Start-WriteProgress, Step-WriteProgress, Update-WriteProgress, Update-WriteWarmupProgress, Update-WrRun, Update-WrRunView') "affichage seulement : les $($fnW.Count) fonctions du lot n appellent que $cmWl ; elles n ecrivent que $wrWl ; barre d etat jamais lue ni ecrite (elle garde sa hauteur, lot SB) ; etat de l ecriture lu par $rdWl : aucune decision d ecriture ni de controle"
+          $rdWl -ceq '(040), (600), Complete-WriteProgress, Get-WriteProgPct, Get-WrPhase, New-WriteCheck, Read-GwOutput, Start-WriteProgress, Step-WriteProgress, Update-WriteProgress, Update-WriteWarmupProgress, Update-WrRun, Update-WrRunView') "affichage seulement : les $($fnW.Count) fonctions du lot n appellent que $cmWl ; elles n ecrivent que $wrWl ; barre d etat jamais lue ni ecrite (elle garde sa hauteur, lot SB) ; etat de l ecriture lu par $rdWl : aucune decision d ecriture ni de controle"
 # W19 a W23 (lot L12b) : passage du minuteur entre la sortie de gw et le traitement de sa fin. Le minuteur (600) traite la
 # fin d une commande en tete de son passage, quand il voit gw sorti ; gw peut sortir juste apres, et Update-SeqEnd, plus
 # bas dans le meme passage, voyait l application au repos (Get-AppBusy ne compte que gw non sorti) : plan et commande

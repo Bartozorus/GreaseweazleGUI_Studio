@@ -592,6 +592,16 @@ $script:WriteSplice = @{ '74.0' = 'Terminate at index'; '76.1' = 'Write all' }
 $rep18b = @{ SpliceWin = @{ '74.0' = 1; '76.1' = 1 }; Written = @{ '74.0' = $true; '76.1' = $true } }
 $nf18b = @(Test-FluxWriteGwSplice $rep18b)
 Chk 'F18b' ((@($nf18b) -join ',') -ceq '74.0' -and (@($script:FluxWrite.NoFollow) -join ',') -ceq '74.0' -and (@($rep18b.SpliceWin.Keys) -join ',') -ceq '76.1') "deux commandes : non suivie(s) « $(@($nf18b) -join ',') » (74.0, ecrite par la premiere commande) ; fenetre gardee pour $(@($rep18b.SpliceWin.Keys) -join ',')"
+# F18c (12.15, etape 12p) : hors restauration, le controle ne cherche pas ce decalage : le journal ne le promet pas
+$t18c = @(); $rs18 = $script:Restore; $script:Restore = $null
+foreach ($l in 'fr', 'en') {
+    $script:Lang = $l; $script:FeLog.Clear(); $script:FluxWrite = @{ Src = 'o.scp'; Path = 'c.scp'; Splice = $true; Points = @('74.0'); NoFollow = @() }; $script:WriteSplice = @{ '74.0' = 'Terminate at index' }
+    $null = Test-FluxWriteGwSplice @{ SpliceWin = @{ '74.0' = 1 }; Written = @{ '74.0' = $true } }; $t18c += @($script:FeLog)
+}
+$script:Lang = 'fr'; $script:FeLog.Clear(); $script:Restore = $rs18
+$null = Test-FluxWriteGwSplice @{ SpliceWin = @{ '74.0' = 1 }; Written = @{ '74.0' = $true } }; $t18r = @($script:FeLog)
+$x18 = "gw n'a pas suivi le point de fin d'écriture sur 1 piste(s) (74.0) : la fin de l'écriture est restée à l'index. Ces pistes peuvent être décalées"
+Chk 'F18c' (($t18c -join '|') -ceq "$x18 près de l'index : le contrôle ne cherche pas ce décalage.|gw did not follow the write end point on 1 track(s) (74.0): the write end stayed at the index. These tracks may be shifted near the index: the check does not look for this shift." -and ($t18r -join '|') -ceq "$x18 : le contrôle les compare à l'original.") "point non suivi : hors restauration « $($t18c -join ' / ') » ; restauration « $($t18r -join ' / ') »"
 Chk 'F18' ($ok18 -and $nf2.Count -eq 0) "points ecrits 74.0 a 77.0 : gw « Write all » sur 74.0, « Terminate at index » sur 75.0, aucune ligne sur 76.1 (77.0 non ecrite) : non suivis $(@($nf) -join ', ') ; fenetre retiree, pistes a verifier $(@($script:Restore.SpliceWarn) -join ', ') (78.0 remise a l index par la garde, 79.0 critique jamais citee), une ligne ; sans bloc : rien"
 
 # =====================================================================================================================
@@ -823,6 +833,44 @@ $script:ScpWeakCache = $null; $cmbWFmt.Text = ''; $txtWFile.Text = $f27; Invoke-
 $i27 = Join-Path $img 'orig27.ipf'; [System.IO.File]::WriteAllBytes($i27, (New-Object byte[] 64)); $txtWFile.Text = $i27; Invoke-FeScpReset; Invoke-FeScpScan
 Chk 'F27b' ($h27 -and $null -eq $script:ImageSrcJit) "capture, puis image IPF : liste des pistes au jitter eleve remplie ($h27), puis vide ($($null -eq $script:ImageSrcJit))"
 $txtWFile.Text = $f13a
+
+# =====================================================================================================================
+'--- F28, F29 : fenetres des points d une image ecrite telle quelle ; fenetre « Image protegee » et champ Pistes (12.15, etape 12p)'
+$e28 = @(); $script:Restore = $null; $script:Settings['restoreRegular'] = $false
+Set-Item -Path function:Get-FluxSplicePlan -Value { param([string]$path, [byte[]]$data = $null) return $script:FePlan }
+$tr28 = @{}; foreach ($k in @($p5.Tracks.Keys)) { $q = $p5.Tracks[$k].PSObject.Copy(); $q.PointNs = 30000000; $q | Add-Member -NotePropertyName ZoneLen -NotePropertyValue 640; $tr28[$k] = $q }
+$script:FePlan = @{ Tracks = $tr28; Points = @($p5.Points); Data = @('0.0', '1.0', '1.1'); Risk = @() }
+$c28 = Invoke-Fe13 $f13 '' @('write') ''; $w28 = $c28.FW.Win; $mg = [double]$script:ContentSpliceWrspMarginNs
+if (-not $w28 -or (@($w28.Keys | Sort-Object) -join ',') -cne '0.0,1.0' -or [double]$w28['0.0'].Ns0 -ne (30000000 - 600 * 2000 - $mg) -or [double]$w28['0.0'].Ns1 -ne (30000000 + 40 * 2000 + $mg)) { $e28 += 'fenetres des points ecrits' }
+$iw = $siw.IndexOf('if (-not $script:Restore -and $script:FluxWrite -and $script:FluxWrite.Win) { $script:Rep.SpliceWin = $script:FluxWrite.Win }')
+if ($iw -lt $siw.IndexOf('$script:Rep.WriteImage = $wImg') -or $iw -lt 0) { $e28 += 'Rep.SpliceWin (Start-ImageWrite)' }
+$script:Restore = @{ Mode = 'flux'; OnOriginal = $false; Orig = $f13; Read = @{} }; $c28r = Invoke-Fe13 $f13 '' @('write') ''; $script:Restore = $null
+if (-not $c28r.FW -or $null -ne $c28r.FW.Win) { $e28 += 'restauration : Set-RestoreRepRules pose les siennes' }
+Set-Item -Path function:Get-FluxSplicePlan -Value $realPlan
+Chk 'F28' ($e28.Count -eq 0) "image ecrite telle quelle avec des points : fenetre de chaque point ecrit, donnee au controle ; restauration : aucune ici ; ecarts : $(Get-List $e28)"
+# F29 : la fenetre ne se tait que si le champ ecarte a coup sur toutes les pistes ; dans le doute, elle s ouvre
+$e29 = @(); $script:FeAsk = 0; $script:FeAns = $true
+function Show-AppConfirm { $script:FeAsk++; return $script:FeAns }
+$txtWTracks = New-Object System.Windows.Forms.TextBox; $form = @{ Cursor = $null }; $cmbWFmt.Text = ''; $txtWFile.Text = $f27; $fi29 = Get-Item -LiteralPath $f27
+function Invoke-Fe29([string]$ts, $weak) {
+    $script:ScpWeakCache = @{ Key = "$($fi29.FullName)|$($fi29.Length)|$($fi29.LastWriteTimeUtc.Ticks)"; Weak = $weak; Crit = @{}; NoJudge = @{}; Over = @{}; Jit = @{}; Failed = $false }
+    $txtWTracks.Text = $ts; $script:FeAsk = 0; $script:FeLog.Clear(); $script:ImageUnstable = $null; Invoke-FeScpScan
+    return [int]$script:FeAsk
+}
+$wk29 = @{ '40.0' = $true; '41.1' = $true }
+foreach ($ts in 'c=0-39,42-79', 'c=0-39', ' c=0-39 : h=0-1 ', 'c=0-78/2:h=1', 'c=0-41:h=0;40.1', 'c=5') {
+    $p = $ts -split ';'; $w = $wk29; if ($p.Count -gt 1) { $w = @{ $p[1] = $true } }
+    if ((Invoke-Fe29 $p[0] $w) -ne 0) { $e29 += "ouverte : $ts" }
+    if (@($script:FeLog | Where-Object { $_.Contains("Le champ Pistes (« $($p[0].Trim()) ») les écarte toutes : elles ne sont pas écrites.") }).Count -ne 1 -or $script:FeLog.Count -ne 1 -or -not $script:ImageUnstable) { $e29 += "journal : $ts : $(Get-List $script:FeLog)" }
+}
+foreach ($ts in '', 'h=0', 'c=0-79', 'c=0-40', 'c=41', 'c=', 'c=abc', 'c=0-39,x', 'c=39-0', 'c=0-39:h=2', 'c=0-39:h=', 'c=0-39:h=0:h=1', 'c=0-39:c=40', 'c=0-39:step=2', 'c=0-39:hswap', 'c=0-39:h1.off=-8', 'c=0-39;x') {
+    $p = ($ts -split ';')[0]; if ($ts.Contains(';')) { $p += ':x' }
+    if ((Invoke-Fe29 $p $wk29) -ne 1 -or @($script:FeLog | Where-Object { $_.EndsWith('Ces pistes ne sont pas réécrites par le contrôle.') }).Count -ne 1) { $e29 += "non ouverte : « $p »" }
+}
+$script:FeAns = $false; $null = Invoke-Fe29 'c=0-40' $wk29; if ($script:ImageUnstable -or -not $script:FeLog.Contains('Écriture annulée : image protégée non écrite.')) { $e29 += 'refus : ecriture non annulee' }
+$script:Lang = 'en'; $null = Invoke-Fe29 'c=0-39' $wk29; $en29 = [string]$script:FeLog[0]; $script:Lang = 'fr'
+if ($en29 -cne 'Flux image: 2 track(s) change from one revolution to the next (40.0, 41.1): weak bits of a probable copy protection. The Tracks field ("c=0-39") leaves them all out: they are not written.') { $e29 += "anglais : $en29" }
+Chk 'F29' ($e29.Count -eq 0) "fenetre « Image protegee contre la copie » : tue seulement quand le champ Pistes ecarte toutes les pistes en cause (une ligne au journal) ; sans c=, illisible, une piste retenue, step, hswap, decalage de tete, element inconnu : elle s ouvre ; ecarts : $(Get-List $e29)"
 
 $nk = if ($script:Fail) { ' ; non conformes : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-fichier-ecrit : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

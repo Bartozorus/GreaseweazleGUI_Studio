@@ -633,7 +633,7 @@ Chk 'D7' ($v7a.Text -ceq $w7 -and $v7a.Level -eq 3 -and $v7a.Short -ceq 'contenu
 # verification de gw arretee avant toute comparaison : dit
 $stopFn = $all['Stop-WriteCheck'].Extent.Text
 $gen8 = Join-Path $here 'gen-arret.ps1'
-[System.IO.File]::WriteAllText($gen8, $stopFn, (New-Object System.Text.UTF8Encoding($true)))
+[System.IO.File]::WriteAllText($gen8, ((@($stopFn) + @('Get-RepBlankText', 'Set-RestoreRepRules' | ForEach-Object { $all[$_].Extent.Text })) -join "`r`n`r`n"), (New-Object System.Text.UTF8Encoding($true)))
 function Exit-CheckTab { }
 function Set-WCalVerdict($t, $i) { }
 function Complete-TargetWriteMemory($ok, $rep = $null) { }
@@ -658,6 +658,20 @@ $l8c = @($script:RLog)
 $want8a = @('Contrôle après écriture interrompu.', "Contrôle interrompu : le contenu de 2 piste(s) diffère encore de l'image : $(& $tl @('0.1', '2.0')). Réécrivez l'image.")
 $want8b = @('Contrôle après écriture interrompu.', "La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image.")
 Chk 'D8' (($l8a -join ' | ') -ceq ($want8a -join ' | ') -and ($l8b -join ' | ') -ceq ($want8b -join ' | ') -and ($l8c -join ' | ') -ceq 'Contrôle après écriture interrompu.' -and $null -eq $script:Rep) "arret du controle : pistes encore differentes dites ($($l8a[-1])) ; ecriture sans la verification de gw arretee avant toute comparaison : $($l8b[-1]) ; avec la verification de gw et rien de different : la ligne d arret seule"
+# D8b (12.15, etape 12p) : copie d une restauration : comparee a l original ; sur l original lui-meme, relancer n est pas conseille.
+# Etat reel d « Arreter » (540) : Stop-Restore est passe, $script:Restore est deja nul ; la vraie Set-RestoreRepRules (300) a note
+# la restauration dans le controle (Rep.Rst). Pistes effacees et non reecrites de la passe : jamais « reecrivez l image »
+$e8b = @()
+function Stop-Restore([string]$why) { }
+foreach ($c in @(@('fr', $false, "Contrôle interrompu : le contenu de 2 piste(s) diffère encore de l'original : {0}. Relancez la restauration."), @('en', $false, 'Check interrupted: the content of 2 track(s) still differs from the original: {0}. Start the restoration again.'), @('fr', $true, "Contrôle interrompu : le contenu de 2 piste(s) diffère encore de l'original : {0}."))) {
+    $script:RLog.Clear(); $script:Lang = $c[0]; $script:Rep = New-CcRep2 $false; $script:Rep.Content.Orig = 'original.scp'; $script:Restore = @{ OnOriginal = $c[1]; Mode = 'sector' }; Set-RestoreRepRules; $script:Restore = $null
+    $script:Rep.Round = 1; $script:Rep.Weak = @('0.1', '2.0'); $script:EraseLog = @{ Owner = 'check'; Round = 1; Erased = @{ '0.1' = $true; '2.0' = $true }; Written = @{ '0.1' = $true } }; $script:Rep.HardPass = ($c[0] -ceq 'en')
+    $bl = $(if ($c[0] -ceq 'en') { 'Check after writing: track(s) erased and not rewritten after gw stopped: 2.0. They are blank on the disk. Start the restoration again.' } else { "Contrôle après écriture : piste(s) effacée(s) en haute fréquence et non réécrite(s) après l'arrêt de gw : 2.0. Elles sont vierges sur la disquette." + $(if (-not $c[1]) { ' Relancez la restauration.' }) })
+    $script:Rep.State['0.1'].Content = 'diff'; $script:Rep.State['2.0'].Content = 'diff'
+    Stop-WriteCheck; $script:Lang = 'fr'; $script:EraseLog = $null
+    if (@($script:RLog | Where-Object { $_ -ceq $bl }).Count -ne 1 -or @($script:RLog | Where-Object { $_ -ceq ($c[2] -f (& $tl @('0.1', '2.0'))) }).Count -ne 1 -or @($script:RLog | Where-Object { $_.Contains('image') }).Count -ne 0) { $e8b += "$($c[0]) $($c[1]) : $(@($script:RLog) -join ' | ')" }
+}
+Chk 'D8b' ($e8b.Count -eq 0) "arret du controle d une copie : contenu different de l original, « Relancez la restauration » sauf sur la disquette d origine ; piste effacee et non reecrite citee sans « reecrivez l image » ; ecarts : $(if ($e8b.Count) { $e8b -join ' // ' } else { 'aucun' })"
 if (Test-Path -LiteralPath $gen8) { Remove-Item -LiteralPath $gen8 -Force }
 
 '--- W2. cablage de l etape 2'

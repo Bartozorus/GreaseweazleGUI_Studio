@@ -107,7 +107,7 @@ $sOther = @($cErase | Where-Object { $cPass -contains $_ -or $rPass -contains $_
 $siw = [string]$fnAst['Start-ImageWrite'].Extent.Text
 $s1 = [ordered]@{
     'appelants de Get-WriteErasePasses' = (($cPass -join ',') -ceq 'Get-WritePlan,Get-WrModeMinutes,Set-WritePreset,Start-ImageWrite')   # 12.15 rc2 (D8-i) : Set-WritePreset (ligne de resume)
-    'lecteurs de ErasePass' = (($rPass -join ',') -ceq 'Get-WriteStopEraseText,Invoke-WriteQueueNext,Start-ImageWrite,Update-WrSteps')   # 12.15 rc2 (D8-c) : Get-WriteStopEraseText
+    'lecteurs de ErasePass' = (($rPass -join ',') -ceq 'Get-WriteStopEraseText,Invoke-WriteQueueNext,Start-ImageWrite,Test-WriteErased,Update-WrSteps')   # 12.15 rc2 (D8-c) : Get-WriteStopEraseText ; rc4 (etape 12p) : Test-WriteErased
     'autres effacements sans passes' = ($cErase.Count -ge 3 -and $sOther.Count -eq 0)
     'jamais --revs dans un effacement' = (-not $siw.Contains('--revs') -and -not ([string]$fnAst['New-HfreqEraseCmds'].Extent.Text).Contains('--revs'))
     'une seule mise en file par passe' = ($siw.Contains('for ($p = $nPlain + 1; $p -le $np; $p++) { foreach ($ec in $eraseCmds) { $script:WriteQueue.Enqueue([string[]]$ec) } }') -and $siw.Contains('for ($p = 1; $p -le $nPlain; $p++) { foreach ($ec in $plainCmds) { $script:WriteQueue.Enqueue([string[]]$ec) } }'))

@@ -543,11 +543,17 @@ $btnSaveLog.Add_Click({
     $d = New-Object System.Windows.Forms.SaveFileDialog
     $d.Filter = (T 'Texte|*.txt'); $d.InitialDirectory = $script:AppDir
     $d.FileName = "gw-log-$(Get-Date -Format 'yyyyMMdd-HHmmss').txt"
-    if ($d.ShowDialog() -eq 'OK') { Export-LogFile $d.FileName }   # 12.11 : en-tete (version, date, lecteur, lecteur cible) puis journal (110)
+    if ($d.ShowDialog() -eq 'OK') {
+        try { Export-LogFile $d.FileName }   # 12.11 : en-tete (version, date, lecteur, lecteur cible) puis journal (110)
+        catch { Append-Log ((T 'Journal non exporté dans {0} : {1}') -f "$($d.FileName)", "$($_.Exception.Message)") }
+    }
 })
 
 $btnCfgSave = New-BarButton (T 'Enregistrer') 115
-$btnCfgSave.Add_Click({ if (Save-Config) { Append-Log ((T "Paramètres enregistrés : {0}") -f "$($script:ConfigFile)") } })
+$btnCfgSave.Add_Click({
+    if (Save-Config) { Append-Log ((T "Paramètres enregistrés : {0}") -f "$($script:ConfigFile)") }
+    elseif ($script:CfgHold -and $script:CfgHold.Line -and -not $script:CfgHold.Kept) { Append-Log ([string]$script:CfgHold.Line) }   # 12.15 : configuration inaccessible : raison redite a chaque clic
+})
 
 $btnCfgReset = New-BarButton (T 'Réinitialiser') 120
 $btnCfgReset.Add_Click({

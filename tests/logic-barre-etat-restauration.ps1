@@ -59,7 +59,7 @@ $hit = @($ui.FindAll({ param($x) $x -is [System.Management.Automation.Language.I
 if ($hit.Count -ne 1) { throw "Add_Click de btnRsCancel : $($hit.Count)" }
 $cancelBody = $hit[0].Arguments[0].ScriptBlock.Extent.Text.Trim().TrimStart('{').TrimEnd('}')
 
-$want = @('Test-CalibImage', 'Start-CrossCalib', 'Enter-RestoreWait', 'Close-Restore', 'Fail-Restore', 'Stop-Restore', 'Resume-Restore', 'Get-RestoreKeepCyls', 'Start-Progress', 'Enter-RestoreSwapBack')
+$want = @('Test-CalibImage', 'Format-CylRanges', 'Start-CrossCalib', 'Enter-RestoreWait', 'Close-Restore', 'Fail-Restore', 'Stop-Restore', 'Resume-Restore', 'Get-RestoreKeepCyls', 'Start-Progress', 'Enter-RestoreSwapBack', 'Get-TSpecHeads', 'Get-TSpecSelection')
 $wantNew = @('Get-CalibEnvBlock', 'Set-GwLaunchFailedStatus', 'Set-SeqEnd', 'Clear-SeqEnd', 'Update-SeqEnd')
 $snd = '[System.Media.SystemSounds]::Exclamation.Play()'
 $ew = [string]$all['Enter-RestoreWait']
@@ -299,6 +299,24 @@ $t21 = @(foreach ($c in @('write', $true, $false), @('check', $true, $false), @(
 })
 $script:EraseLog = $null; $script:Restore = $null
 Chk 'R21' (($t21 -join ' ') -ceq '112 112 000 000 000') "pistes perdues citees au journal et a l ecran de fin (journal, ecran, total) : ecriture, passe de reecriture du controle, autre disquette, tout reecrit, autre commande : $($t21 -join ' / ')"
+# R21b (12.15, etape 12p) : cylindres preserves (Preserved, KeepSpec : Start-RestoreWrite) : le conseil donne le champ Pistes
+# de cette ecriture et dit de ne pas ecrire l image entiere ; sans eux, texte de R21
+$t21b = @(foreach ($c in @('fr', @(40, 41)), @('en', @(40, 41)), @('fr', @())) {
+    $script:Lang = $c[0]; New-Rs 'flux'; $script:Restore.Stage = 'write'; $script:Restore.OnOriginal = $true; $script:Restore.Preserved = $c[1]; $script:Restore.KeepSpec = 'c=0-39,42-79'; $script:Calls.Clear()
+    $script:EraseLog = @{ Owner = 'write'; Round = 1; Erased = @{ '12.0' = $true; '12.1' = $true }; Written = @{ '12.0' = $true } }
+    Fail-Restore 6 'essai'
+    $x = $(if ($c[0] -ceq 'en') { 'Tracks of the original disk erased and not rewritten: 12.1. Their content is in the read image orig.adf. Do not write this whole image: cylinders 40-41, left untouched to keep the protection, would be lost. To restore the erased tracks, choose this image in the Write tab, type "c=0-39,42-79" in the Tracks field of its advanced options, then click "WRITE THE DISK".' }
+           elseif ($c[1].Count) { "Pistes de la disquette d'origine effacées et non réécrites : 12.1. Leur contenu est dans l'image lue orig.adf. N'écrivez pas cette image en entier : les cylindres 40-41, laissés intacts pour garder la protection, seraient perdus. Pour rétablir les pistes effacées, choisissez cette image dans l'onglet Écriture, tapez « c=0-39,42-79 » dans le champ Pistes de ses options avancées, puis cliquez sur « ÉCRIRE LA DISQUETTE »." }
+           else { "Pistes de la disquette d'origine effacées et non réécrites : 12.1. Leur contenu est dans l'image lue orig.adf : écrivez cette image sur la disquette pour les rétablir." })
+    "$(@(Get-CallsPre "Append-Log $x").Count)$(@($script:Calls | Where-Object { ([string]$_).StartsWith('Show-RestoreResult ') -and ([string]$_).Contains($x) }).Count)"
+})
+$script:Lang = 'fr'; $script:EraseLog = $null; $script:Restore = $null
+$rg21 = @(0..79 | Where-Object { 40, 41 -notcontains $_ }); $rg21 = "$(Format-CylRanges ([int[]]$rg21)) $(Format-CylRanges ([int[]]@(0..39)))"
+# Memes cylindres dans le champ ecrit et dans le champ conseille, elements du lecteur compris (Extras)
+foreach ($x in '', ':h1.off=2', ':step=2') { $inc = [int[]]@(0..79 | Where-Object { 0, 1, 40, 79 -notcontains $_ }); $s1 = Get-TSpecSelection "c=$(Format-CylList $inc)$x"; $s2 = Get-TSpecSelection "c=$(Format-CylRanges $inc)$x"
+    if ((@($s1.Cyls.Keys | Sort-Object) -join ',') -cne (@($inc | Sort-Object) -join ',') -or (@($s2.Cyls.Keys | Sort-Object) -join ',') -cne (@($inc | Sort-Object) -join ',')) { $t21b += "$x : cylindres differents" } }
+$srw = [string]$allAst['Start-RestoreWrite'].Extent.Text
+Chk 'R21b' (($t21b -join ' ') -ceq '11 11 11' -and $rg21 -ceq '0-39,42-79 0-39' -and $srw.Contains('$txtWTracks.Text = "c=$(Format-CylList $inc)$($r.Extras)"') -and $srw.Contains('$r.KeepSpec = "c=$(Format-CylRanges ([int[]]$inc))$($r.Extras)"')) "cylindres preserves : champ Pistes de l ecriture conseille, au journal et a l ecran de fin, francais et anglais ; sans eux, texte de R21 : $($t21b -join ' / ')"
 $fr = $allAst['Fail-Restore']
 $callsFr = @($fr.Body.FindAll({ param($x) $x -is [System.Management.Automation.Language.CommandAst] -and $x.GetCommandName() -eq 'Close-Restore' }, $true)).Count
 $sr = $allAst['Stop-Restore']

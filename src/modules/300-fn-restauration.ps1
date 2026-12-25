@@ -8,15 +8,17 @@ function Get-RestoreFolderLoaded([string]$v) {
     # 12.15 rc2 (D4) : dossier des restaurations relu dans la configuration (Load-Config, 120). Jusqu a la 12.15 rc1, le
     # dossier par defaut resolu etait reecrit dans le champ apres la confirmation, puis enregistre en chemin complet dans
     # la configuration, partagee entre postes a cote de gw.exe (nom du compte Windows, dossier OneDrive). Une telle valeur
-    # (egale au dossier par defaut de ce poste, ou de la forme « <lettre>:\Users\<nom>\...\Greaseweazle Studio\Restaurations »
-    # ou « ...\Restorations », casse et barre finale indifferentes) est videe : champ vide = dossier par defaut de ce poste,
+    # (egale au dossier par defaut de ce poste, ou de la forme du dossier par defaut d un autre compte :
+    # « <lettre>:\Users\<nom>\Documents\Greaseweazle Studio\Restaurations », Documents pouvant etre sous « OneDrive… », ou
+    # « ...\Restorations », casse et barre finale indifferentes) est videe : champ vide = dossier par defaut de ce poste,
     # resolu a chaque restauration ; $script:RsDirMigrated posee pour la ligne de journal de la restauration suivante. Un
-    # autre dossier, sous-dossier du dossier par defaut compris, est rendu tel quel
+    # autre dossier, sous-dossier du dossier par defaut compris, est rendu tel quel (12.15 : dossier du meme nom choisi hors
+    # de Documents, sur le Bureau par exemple, aussi). Le contenu des dossiers n est jamais touche
     $t = ([string]$v).Trim()
     if (-not $t) { return '' }
     $n = $t.TrimEnd('\', '/')
     $def = ''; try { $def = ([string](Get-RestoreDefaultDir)).TrimEnd('\', '/') } catch { $def = '' }
-    if (($def -and [string]::Equals($n, $def, [System.StringComparison]::OrdinalIgnoreCase)) -or $n -match '(?i)^[a-z]:\\Users\\[^\\]+\\(?:.*\\)?Greaseweazle Studio\\(?:Restaurations|Restorations)$') {
+    if (($def -and [string]::Equals($n, $def, [System.StringComparison]::OrdinalIgnoreCase)) -or $n -match '(?i)^[a-z]:\\Users\\[^\\]+\\(?:OneDrive[^\\]*\\)?Documents\\Greaseweazle Studio\\(?:Restaurations|Restorations)$') {
         $script:RsDirMigrated = $true
         return ''
     }
@@ -740,6 +742,13 @@ function Complete-RestoreRead {
             if ($sane -eq 0 -or $crit * 2 -gt $n) {
                 # 12.8 (L6-TEXTES) : un seul lecteur depuis le lot 2 : « lecteurs inverses » devient l original laisse dans un
                 # autre lecteur que celui du bandeau (le lecteur lu porte alors une autre disquette)
+                # 12.15 (etape 12p) : critiques d une seule tete, fin de disque mise a part, l autre ayant des pistes saines :
+                # disquette simple face, ou une tete sale ; le refus reste
+                $std = [int]$script:RestoreStdCyls; if ($std -le 0) { $std = 1000 }
+                $hc = @(@($critKeys.Keys) | Where-Object { [int](([string]$_ -split '\.')[0]) -lt $std } | ForEach-Object { [int](([string]$_ -split '\.')[1]) } | Select-Object -Unique)
+                if ($hc.Count -eq 1 -and @(@($lvAll.Keys) | Where-Object { [int]$lvAll[$_] -eq 0 -and [int](([string]$_ -split '\.')[1]) -ne $hc[0] -and [int](([string]$_ -split '\.')[0]) -lt $std }).Count -gt 0) {
+                    Fail-Restore 1 ((T "lecture sans données exploitables : {0} piste(s) critique(s) sur {1}, toutes sur la tête {2} (fin du disque mise à part). Disquette simple face, que la restauration ne prend pas en charge, ou tête {2} encrassée ?") -f "$crit", "$n", "$($hc[0])"); return
+                }
                 Fail-Restore 1 ((T "lecture sans données exploitables : {0} piste(s) critique(s) sur {1}. Disquette vierge, original dans un autre lecteur que le lecteur {2}, ou têtes sales ?") -f "$crit", "$n", "$($r.Drive)"); return
             }
             # Pistes deja critiques (cylindres non formates, protection) ou a zone instable (bits faibles) sur l original :
@@ -1121,7 +1130,9 @@ function Set-RestoreRepRules {
     # zones instables relues sur la copie (courtes zones, pistes non mesurables de l original) non jugees. 12.8
     # (decision 3) : aussi apres la mesure de la destination (Complete-LevelCalib lance alors l ecriture)
     $r = $script:Restore
-    if (-not $r -or $r.Mode -ne 'flux' -or -not $script:Rep -or -not $r.Read) { return }
+    if (-not $r -or -not $script:Rep) { return }
+    $script:Rep.Rst = @{ OnOriginal = [bool]$r.OnOriginal }   # 12.15 (etape 12p), toute copie : textes d un controle arrete (170), Restore deja nul
+    if ($r.Mode -ne 'flux' -or -not $r.Read) { return }
     # 12.8.2 (decision du 27/10/2026) : aussi les pistes deja hors norme par leurs erreurs (OverKeys, Rep.SrcOver)
     $ov = if ($r.Read.OverKeys) { $r.Read.OverKeys } else { @{} }
     $ign = @{}
@@ -1187,7 +1198,7 @@ function Start-RestoreWrite {
                 }
                 if ($inc.Count -gt 0) {
                     $txtWTracks.Text = "c=$(Format-CylList $inc)$($r.Extras)"
-                    $r.Preserved = $keep
+                    $r.Preserved = $keep; $r.KeepSpec = "c=$(Format-CylRanges ([int[]]$inc))$($r.Extras)"   # KeepSpec : memes cylindres, en plages, redits par Fail-Restore
                     Append-Log ((T "Restauration : écriture sur une disquette identique à l'original : cylindres {0} non réécrits (pistes non reproductibles, protection préservée).") -f "$(Format-CylList $keep)")
                 }
             }
@@ -1332,8 +1343,9 @@ function Update-RestoreProgress {
     # Appele par le timer : etape en cours pendant l ecriture deleguee, ligne d avancement, chien de garde
     $r = $script:Restore
     if (-not $r) { return }
-    # 12.15 rc4 : effacement qui va etre relance (Hang, Test-GwHangEnd, 110) : la restauration n est pas sans suite
-    $busy = (($script:GwProc -and -not $script:GwProc.HasExited) -or $script:Chain.Count -gt 0 -or $script:Rep -or $script:Cal -or $script:WriteWarm -or $r.Waiting -or $r.InCall -or ($script:GwPortRetry -and $script:GwPortRetry.Hang))
+    # 12.15 rc4 : commande qui va etre relancee (GwPortRetry, 110 : effacement qui ne repondait plus ; etape 12p : port perdu
+    # aussi) : la restauration n est pas sans suite
+    $busy = (($script:GwProc -and -not $script:GwProc.HasExited) -or $script:Chain.Count -gt 0 -or $script:Rep -or $script:Cal -or $script:WriteWarm -or $r.Waiting -or $r.InCall -or $script:GwPortRetry)
     if ($busy) { $r.Idle = Get-Date }
     elseif (((Get-Date) - $r.Idle).TotalSeconds -gt 5) { Stop-Restore (T 'séquence arrêtée sans suite, voir le journal'); return }
     if ($r.Stage -eq 'write') {
@@ -1849,7 +1861,11 @@ function Fail-Restore([int]$step, [string]$why) {
     Append-Log $verdict
     $lostTxt = ''
     if (@($lost).Count -gt 0) {
-        $lostTxt = (T "Pistes de la disquette d'origine effacées et non réécrites : {0}. Leur contenu est dans l'image lue {1} : écrivez cette image sur la disquette pour les rétablir.") -f "$(Format-TrackList $lost)", "$([System.IO.Path]::GetFileName([string]$r.Orig))"
+        # 12.15 (etape 12p) : cylindres preserves (Start-RestoreWrite) : l image entiere les ecraserait ; meme champ Pistes
+        # que cette ecriture
+        $img = [System.IO.Path]::GetFileName([string]$r.Orig); $prs = @(@($r.Preserved) | Where-Object { $null -ne $_ })
+        if ($prs.Count -gt 0) { $lostTxt = (T "Pistes de la disquette d'origine effacées et non réécrites : {0}. Leur contenu est dans l'image lue {1}. N'écrivez pas cette image en entier : les cylindres {2}, laissés intacts pour garder la protection, seraient perdus. Pour rétablir les pistes effacées, choisissez cette image dans l'onglet Écriture, tapez « {3} » dans le champ Pistes de ses options avancées, puis cliquez sur « ÉCRIRE LA DISQUETTE ».") -f "$(Format-TrackList $lost)", $img, "$(Format-CylRanges ([int[]]$prs))", "$($r.KeepSpec)" }
+        else { $lostTxt = (T "Pistes de la disquette d'origine effacées et non réécrites : {0}. Leur contenu est dans l'image lue {1} : écrivez cette image sur la disquette pour les rétablir.") -f "$(Format-TrackList $lost)", $img }
         Append-Log $lostTxt
     }
     Write-RestoreReport $false $verdict

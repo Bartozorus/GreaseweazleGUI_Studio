@@ -170,6 +170,22 @@ function Get-TSpecSelection([string]$tspec) {
     return $r
 }
 
+function Test-TSpecExcludesAll([string]$tspec, $keys) {
+    # 12.15 (etape 12p) : le champ Pistes ecarte-t-il a coup sur TOUTES les pistes $keys (« cyl.tete ») ? Decide de ne pas
+    # ouvrir la fenetre « Image protegee contre la copie » (Start-ImageWrite, 140) : dans le doute, $false. Il faut un seul
+    # c= lisible, aux plages croissantes ; h= absent ou dit simplement (0, 1, 0-1, 0,1) ; aucun autre element : step=, h0.off=,
+    # h1.off= et hswap changent la piste physique ecrite
+    $p = @("$tspec".Trim() -split ':' | ForEach-Object { $_.Trim() })
+    $c = @($p | Where-Object { $_ -match '^c\s*=' }); $h = @($p | Where-Object { $_ -match '^h\s*=' })
+    if ($c.Count -ne 1 -or $h.Count -gt 1 -or ($c.Count + $h.Count) -ne $p.Count -or @($keys).Count -eq 0) { return $false }
+    if ($h.Count -eq 1 -and $h[0] -notmatch '^h\s*=\s*(0|1|0-1|0,1)$') { return $false }
+    foreach ($r in (($c[0] -replace '^c\s*=', '') -split ',')) { if ($r -match '^\s*(\d+)\s*-\s*(\d+)' -and [int]$Matches[2] -lt [int]$Matches[1]) { return $false } }
+    $sel = Get-TSpecSelection $tspec
+    if (-not $sel.Ok -or $null -eq $sel.Cyls -or $sel.Cyls.Count -eq 0) { return $false }
+    foreach ($k in @($keys)) { if (Test-TSpecKey $sel ([string]$k)) { return $false } }
+    return $true
+}
+
 function Test-TSpecKey($sel, [string]$k) {
     # Piste 'cyl.tete' retenue par une selection de Get-TSpecSelection
     $p = $k -split '\.'

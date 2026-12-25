@@ -196,7 +196,7 @@ function Get-DriveIds { return @() }
 $script:PrecompStd = $script:PrecompStdDefault; $script:PrecompLong = $script:PrecompLongDefault
 Reset-CalibProfiles; $mg = $script:MsgText; $lg = $script:Log.ToArray() -join "`n"; $np = $script:PatternTables.Count
 Reset-Fk; Reset-CalibProfiles; $mg2 = $script:MsgText; $lg2 = $script:Log.ToArray() -join "`n"
-Chk '10f' ($np -eq 0 -and $mg.Contains("Les tables par motif apprises pour un lecteur cible (2) sont effacées aussi. Leur copie de secours est gardée : une table revient avec sa courbe croisée si « Revenir à une calibration précédente » la rétablit.") -and $lg.Contains('Tables par motif effacées avec les calibrations (2).') -and $mg2.Length -gt 50 -and -not $mg2.Contains('motif') -and -not $lg2.Contains('motif')) "« Effacer les calibrations » : la fenetre cite les deux tables, magasin vide, une ligne de journal ; sans table : rien de plus"
+Chk '10f' ($np -eq 0 -and $mg.Contains("Les tables par motif apprises pour un lecteur cible (2) sont effacées aussi. Leur copie de secours est gardée : une table revient avec sa courbe croisée si « Revenir à une calibration précédente » la rétablit, et si la copie la garde encore (deux versions au plus).") -and $lg.Contains('Tables par motif effacées avec les calibrations (2).') -and $mg2.Length -gt 50 -and -not $mg2.Contains('motif') -and -not $lg2.Contains('motif')) "« Effacer les calibrations » : la fenetre cite les deux tables, magasin vide, une ligne de journal ; sans table : rien de plus"
 
 # =====================================================================================================================
 '--- 7c : memoire de l ecriture'
@@ -333,9 +333,9 @@ Chk 'D3' (-not $mo.ContainsKey('Pat') -and (Get-TargetWriteKLearnWhy $mo '0') -c
 
 # Etape 12i : phrase de la fenetre de choix de la calibration croisee : tables qui valent encore, couple et famille nommes
 Reset-Fk; $z = @((Get-PatternCrossNote 'ALPHA' @('BETA', 'GAMMA')) -ceq ''); $script:PatternTables['ALPHA>BETA|std'] = New-FkEntry
-$x1 = Get-PatternCrossNote 'ALPHA' @('GAMMA', 'BETA'); $z += ($x1.StartsWith("Table par motif apprise sur la courbe actuelle : ALPHA → BETA ($(Get-CalibFamilyName 'std')). ") -and $x1.EndsWith('« Revenir à une calibration précédente » rétablit la courbe et sa table.'))
+$x1 = Get-PatternCrossNote 'ALPHA' @('GAMMA', 'BETA'); $z += ($x1.StartsWith("Table par motif apprise sur la courbe actuelle : ALPHA → BETA ($(Get-CalibFamilyName 'std')). ") -and $x1.EndsWith('« Revenir à une calibration précédente » rétablit la courbe, et sa table si la copie de secours la garde encore (deux versions au plus).'))
 $z += ((Get-PatternCrossNote 'ALPHA' @('GAMMA')) -ceq '' -and (Get-PatternCrossNote 'BETA' @('ALPHA')) -ceq '')
-$script:Lang = 'en'; $x2 = Get-PatternCrossNote 'ALPHA' @('BETA'); $script:Lang = 'fr'; $z += ($x2.StartsWith('Pattern table learned on the current curve: ALPHA → BETA (') -and $x2.EndsWith('"Return to a previous calibration" restores the curve and its table.'))
+$script:Lang = 'en'; $x2 = Get-PatternCrossNote 'ALPHA' @('BETA'); $script:Lang = 'fr'; $z += ($x2.StartsWith('Pattern table learned on the current curve: ALPHA → BETA (') -and $x2.EndsWith('"Return to a previous calibration" restores the curve, and its table if the backup copy still keeps it (two versions at most).'))
 $script:PatternTables['ALPHA>BETA|std'].Calc = '1.0'; $z += ((Get-PatternCrossNote 'ALPHA' @('BETA')) -ceq '')
 Chk '7i' ($z -notcontains $false) "calibration croisee : « $x1 » ; anglais ; ni table, ni cible concernee, table deja perimee : rien ($($z -join ', '))"
 # Etape 12i : raisons des pistes ecrites directement, une par code de Get-PatternFlux

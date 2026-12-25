@@ -64,17 +64,53 @@ function Open-WritePage {
     Update-WrPage
 }
 
+function Merge-WrTabKeep($keep, $cur) {
+    # Etape 12p : reglages propres de l onglet Ecriture (Save-WriteTabState, 300), a rendre a « Sur mesure » : $keep, garde du
+    # prereglage pose par la page (@{ Own : reglages d avant ; Set : juste apres }), $cur, etat actuel. Un reglage encore a la
+    # valeur du prereglage reprend celle d avant ; un reglage change depuis dans l onglet garde ce choix. Image, lecteur et
+    # liste de calibration : toujours ceux du moment ; format : celui d avant seulement pour la meme image ; champs --precomp :
+    # avec leur profil (ils suivent l image et le lecteur, sauf en « Manuel »)
+    if (-not $keep) { return $cur }
+    $own = $keep.Own.Clone(); $set = $keep.Set
+    $pf = ([string]$cur.Profile -cne [string]$set.Profile)
+    foreach ($k in 'Slow', 'Pre', 'Empty', 'NoVer', 'Retries', 'Precomp', 'Post', 'Repair', 'Tracks', 'Profile', 'Fmt') {
+        if ([string]$cur[$k] -cne [string]$set[$k]) { $own[$k] = $cur[$k]; if ($k -ceq 'Fmt') { $own.File = $cur.File; $own.Source = $cur.Source } }
+    }
+    if ($pf) { $own.P0 = $cur.P0; $own.P1 = $cur.P1 }
+    return $own
+}
+
+function Restore-WrTabKeep {
+    # Etape 12p : « Sur mesure » choisi apres une carte « Rapide » ou « Soignee » : l onglet Ecriture retrouve ses reglages d avant
+    # le prereglage (Merge-WrTabKeep), sur l image, le lecteur et le mode de calibration du moment
+    $k = $script:WrTabKeep; $script:WrTabKeep = $null
+    if (-not $k) { return }
+    $cur = Save-WriteTabState
+    $own = Merge-WrTabKeep $k $cur
+    if ([string]$own.File -cne [string]$cur.File -or [string]$own.Source -cne [string]$cur.Source) { $own.Fmt = $cur.Fmt }
+    $own.File = $cur.File; $own.Source = $cur.Source; $own.Drive = $cur.Drive; $own.CalMode = $cur.CalMode
+    Restore-WriteTabState $own
+}
+
 function Set-WrMode([string]$mode, [switch]$NoRefresh) {
     # Carte choisie : « Rapide » ('fast') et « Soignee » ('slow') : prereglage de la Bibliotheque sur l image de la page
     # (Set-WritePreset -Quiet : memes reglages qu au lancement, qui le rejoue avec son journal) ; « Sur mesure » ('custom') :
-    # reglages de l onglet Ecriture gardes tels quels, image de la page posee dans l onglet s il en a une autre
+    # reglages de l onglet Ecriture gardes tels quels, image de la page posee dans l onglet s il en a une autre.
+    # Etape 12p : ouvrir la page pose le prereglage aussitot ; les reglages que l onglet avait avant sont gardes (WrTabKeep) et
+    # rendus a « Sur mesure » ; oublies apres une ecriture de la page ou de la Bibliotheque (Exit-OpOverride, 140 : l onglet garde
+    # alors les siens) et quand une operation part du bouton de l onglet (520)
     if (@('fast', 'slow', 'custom') -notcontains $mode) { return }
     $script:WrMode = $mode
     $s = $script:WrSel
     if ($s) {
         if ($mode -eq 'custom') {
+            Restore-WrTabKeep
             if ([string]$txtWFile.Text -cne [string]$s.Path) { $txtWFile.Text = $s.Path; $script:PresetSource = $s.Source }
-        } else { Set-WritePreset $mode $s.Path $s.Source -Quiet }
+        } else {
+            $own = Merge-WrTabKeep $script:WrTabKeep (Save-WriteTabState)
+            Set-WritePreset $mode $s.Path $s.Source -Quiet
+            $script:WrTabKeep = @{ Own = $own; Set = (Save-WriteTabState) }
+        }
     }
     if (-not $NoRefresh) { Update-WrPage }
 }
@@ -328,11 +364,28 @@ function Start-WrWrite {
     $alt = $null
     if ($p -and @(@($p.Segs) | Where-Object { $_ -and [string]$_.K -ceq 'pattern' }).Count -gt 0) { try { $alt = @(New-WrSteps (Get-WritePlan -NoPattern) ([string]$script:WrMode)) } catch { $alt = $null } }
     $script:WrRun = @{ Start = (Get-Date); Mode = [string]$script:WrMode; Sel = $s; Last = $script:LastCheck; Done = $false; Drive = [string]$cmbDrive.Text; Target = [string](Get-TargetDrive); Text0 = [string]$lblWCal.Text
-                       Steps = @(New-WrSteps $p ([string]$script:WrMode)); Reach = -1; VerT = ''; StepsAlt = $alt }
+                       Steps = @(New-WrSteps $p ([string]$script:WrMode)); Reach = -1; VerT = ''; StepsAlt = $alt
+                       Ctl = (Get-WrCtl $p); Erase = $script:EraseLog }
     $script:WrView = 'run'
     Update-WrPage
     Start-UnattendedWrite
     Start-LibWrite ([string]$script:WrMode) $s
+}
+
+function Get-WrCtl($p) {
+    # Etape 12p : ce que l ecran de fin (Get-WrResult) doit savoir du plan au lancement : Ask, controle de toutes les pistes prevu
+    # ('yes'), non demande ('no') ou non applicable ('na') ; Why, raison qui l empeche (Get-WriteCheckBlocker, 170, '' sans raison ;
+    # lue meme quand il n est pas demande : « Soignee » ne le ferait pas non plus) ; NoVer, gw ne verifie aucune piste
+    $c = @{ Ask = ''; Why = ''; NoVer = $false }
+    if ($p) {
+        foreach ($s in @($p.Segs)) {
+            if (-not $s) { continue }
+            if ([string]$s.K -ceq 'check') { $c.Ask = $(if (-not $s.Skip) { 'yes' } elseif ($s.Crit) { 'na' } else { 'no' }) }
+            if ([string]$s.K -ceq 'verify') { $c.NoVer = [bool]($s.Skip -or [string]$s.Tie -ceq 'check') }
+        }
+    }
+    try { $c.Why = [string](Get-WriteCheckBlocker ([string]$txtWFile.Text) ([string]$cmbWFmt.Text)) } catch { $c.Why = '' }
+    return $c
 }
 
 function Set-WrNote([string]$text) {
@@ -359,6 +412,8 @@ function Update-WrRun {
         $script:WrView = 'form'
         $lo = $script:LibOpLast
         $script:WrNote = if ($lo -and $lo.Refused) { (T 'Écriture refusée : voir « Ce qui va se passer » et le journal.') } else { (T "Rien n'a été écrit : voir le journal.") }
+        # Etape 12p : arret pendant l effacement de cette ecriture : l ancien contenu n est plus entier
+        if ($script:EraseLog -and -not [object]::ReferenceEquals($script:EraseLog, $r.Erase) -and (Test-WriteErased)) { $script:WrNote += ' ' + (T 'Les pistes déjà effacées sont vierges.') }
         Update-WrPage
         return
     }
@@ -542,7 +597,8 @@ function Export-WrReport([string]$path = '') {
     # l onglet Qualite (PerformClick) : sans effet, Windows ignore ce clic tant que l onglet n est pas affiche. Ici : une
     # boite d enregistrement (dossier de l application, « gw-log-AAAAMMJJ-HHMMSS.txt »), puis le tableau des pistes du
     # controle de cette ecriture (ecran de fin avec carte : Export-AlignTable, 190) a cote, meme date et heure
-    # (« gw-qualite-… .csv »), une ligne de journal, et le journal (Export-LogFile, 110), qui contient donc ces lignes.
+    # (« gw-qualite-… .csv »), le journal (Export-LogFile, 110), puis une ligne de journal, ecrite seulement quand le fichier
+    # l est (12.15 : elle le precedait, et restait apres un echec) : le fichier exporte ne la contient donc pas.
     # $path (tests) : sans boite. Rend @{ Log ; Table } : chemins ecrits, '' sinon
     $r = @{ Log = ''; Table = '' }
     if (-not $path) {
@@ -560,10 +616,10 @@ function Export-WrReport([string]$path = '') {
         # 12.15 rc3 : pistes finalement ecrites avec la table par motif, ou raison de son absence (PatT, PatWhy : Get-WrResult)
         if ($script:WrResult -and $script:WrResult.PatT) { Append-Log ((T 'Rapport : ') + [string]$script:WrResult.PatT) }
         elseif ($script:WrResult -and $script:WrResult.PatWhy) { Append-Log ((T 'Rapport : ') + ((T 'table par motif non employée : {0}') -f [string]$script:WrResult.PatWhy)) }
-        if ($r.Table) { Append-Log ((T 'Rapport : journal enregistré dans {0} ; tableau des pistes dans {1}.') -f "$path", "$($r.Table)") }
-        else { Append-Log ((T 'Rapport : journal enregistré dans {0} (aucun tableau de pistes pour cette écriture).') -f "$path") }
         Export-LogFile $path
         $r.Log = $path
+        if ($r.Table) { Append-Log ((T 'Rapport : journal enregistré dans {0} ; tableau des pistes dans {1}.') -f "$path", "$($r.Table)") }
+        else { Append-Log ((T 'Rapport : journal enregistré dans {0} (aucun tableau de pistes pour cette écriture).') -f "$path") }
     } catch { Append-Log ((T 'Rapport : enregistrement impossible : {0}') -f "$($_.Exception.Message)") }
     return $r
 }
@@ -602,7 +658,8 @@ function Get-WrResult($run) {
     # (@{ Text ; Act : 'next', 'again' }) ; Next (fiche du disque suivant) }. $null quand rien n a ete ecrit (refus, calibration
     # annulee, image introuvable) : la page revient aux choix. Controle de toutes les pistes : son verdict
     # ($script:LastCheck pose pendant l ecriture : niveau 0 reussie, 2 a verifier, 3 a refaire, erreur de gw a refaire) ;
-    # sans controle : verdict de gw seul (fin de la barre de l onglet, $script:WriteProgLast : terminee ou interrompue)
+    # sans controle : verdict de gw seul (fin de la barre de l onglet, $script:WriteProgLast : terminee ou interrompue) ; etape
+    # 12p : controle prevu, ecriture finie mais aucun bilan (gw en erreur pendant la relecture) : a verifier, controle interrompu
     $lo = $script:LibOpLast
     if (-not $lo -or $lo.Refused -or (-not $lo.Written -and -not $lo.Stopped)) { return $null }
     $s = $run.Sel
@@ -681,6 +738,12 @@ function Get-WrResult($run) {
             if ($pto) { $r.Advice = (T "Que faire ? Réécrivez l'image sur cette même disquette : rien ne la met en cause, mais le contenu d'une partie de ses pistes n'a pas pu être vérifié. Le détail de chaque piste est dans « Qualité & alignement ».") }
             if ($r.Kind -eq 'redo' -and $ok -gt 0 -and $ok -lt $n -and -not $chk.GwError -and -not $pto) { $r.Advice += "`n" + ((T 'Les {0} autres pistes sont saines : la disquette peut servir à un essai, pas à une copie de conservation.') -f "$ok") }
             $r.Primary = @{ Text = (T 'RÉESSAYER, AUTRE DISQUETTE'); Act = 'again' }
+            # Etape 12p : gw arrete pendant le controle (blocage, erreur, port perdu) : la disquette n est pas accusee ; une piste
+            # refusee a la verification de gw (GwVerFail) garde le conseil habituel, la disquette peut en etre la cause
+            if ($chk.GwError -and -not $chk.GwVerFail) {
+                $r.Advice = (T "Que faire ? Relancez l'écriture : gw s'est arrêté pendant le contrôle, la disquette n'est pas forcément en cause. Le journal dit ce qui s'est passé. Le détail de chaque piste est dans « Qualité & alignement ».")
+                $r.Primary = @{ Text = (T 'RÉÉCRIRE LA DISQUETTE'); Act = 'again' }
+            }
             if ($chk.LimOnly) { $r.Primary = @{ Text = (T 'ÉCRIRE UNE AUTRE DISQUETTE'); Act = 'again' } }
             if ($pto) { $r.Primary = @{ Text = (T 'RÉÉCRIRE LA DISQUETTE'); Act = 'again' } }
         }
@@ -689,16 +752,38 @@ function Get-WrResult($run) {
         return $r
     }
     $wp = $script:WriteProgLast
+    # Etape 12p : verification dite par gw lui-meme (bilan « All / No / N tracks verified », WriteProgLast.Ver, 110) ; sans bilan
+    # releve : d apres le plan. Une image de flux, une piste protegee ou « Sans verification » : gw ne verifie rien
+    $cl = $run.Ctl; $ask = $(if ($cl) { [string]$cl.Ask } else { '' }); $why = $(if ($cl) { [string]$cl.Why } else { '' })
+    $nov = [bool]($cl -and $cl.NoVer)
+    $ver = $(if ($wp -and [string]$wp.Ver) { [string]$wp.Ver } elseif ($nov) { 'none' } else { 'all' })
+    $vt = switch ($ver) { 'all' { @{ Val = (T 'réussie'); Ink = 'ok' } } 'some' { @{ Val = (T 'partielle'); Ink = 'warn' } } default { @{ Val = (T 'non faite'); Ink = 'muted' } } }
+    if ($wp -and $wp.Check -and $wp.Wrote -and -not $lo.Stopped) {
+        # Ecriture finie, controle prevu et sans bilan : relecture interrompue (Seg 'check'), ou controle pas commence
+        $cut = ([string]$wp.Seg -ceq 'check')
+        $r.Kind = 'watch'; $r.Title = (T 'Écriture à vérifier')
+        $r.Text = $(if ($cut) { (T '{0}. Écriture terminée, mais contrôle interrompu : voir le journal.') -f "$by" } else { (T '{0}. Écriture terminée, mais contrôle non fait : voir le journal.') -f "$by" }) + $pno
+        $r.Tiles = @(@{ Cap = (T 'Contrôle'); Val = $(if ($cut) { (T 'interrompu') } else { (T 'non fait') }); Ink = 'warn' }, @{ Cap = (T 'Vérification gw'); Val = $vt.Val; Ink = $vt.Ink },
+                     @{ Cap = (T 'Pistes réécrites'); Val = '0'; Ink = 'text' }, @{ Cap = (T 'Durée'); Val = $dur; Ink = 'text' })
+        $r.Advice = $(if ($cut) { (T "Que faire ? Relancez l'écriture pour que toutes les pistes soient contrôlées : la disquette n'est pas mise en cause, mais sa lecture n'a pas été jugée.") } else { (T "La qualité de lecture n'a pas été mesurée : le journal dit pourquoi le contrôle n'a pas eu lieu.") })
+        $r.Primary = @{ Text = $(if ($cut) { (T 'RÉÉCRIRE LA DISQUETTE') } else { (T 'ÉCRIRE UNE AUTRE DISQUETTE') }); Act = 'again' }
+        return $r
+    }
     $good = [bool]($wp -and $wp.Ok -and -not $lo.Stopped)
+    $mw = switch ([string]$run.Mode) { 'slow' { (T 'Écriture soignée') } 'custom' { (T 'Écriture sur mesure') } default { (T 'Écriture rapide') } }
+    $gt = switch ($ver) { 'all' { (T '{0}. {1} : chaque piste vérifiée par gw.') } 'some' { (T '{0}. {1} : seule une partie des pistes a été vérifiée par gw.') } default { (T '{0}. {1} : aucune piste vérifiée par gw.') } }
+    $ct = if (-not $good -and ($ask -ceq 'yes' -or ($wp -and $wp.Check))) { (T 'non fait') } elseif ($ask -ceq 'na') { (T 'non applicable') } else { (T 'non demandé') }
     $r.Kind = if ($good) { 'done' } else { 'fail' }
     $r.Title = if ($good) { (T 'Écriture terminée') } else { (T 'Écriture interrompue') }
-    $r.Text = if ($good) { (T '{0}. Écriture rapide : chaque piste vérifiée par gw.') -f "$by" } else { (T "{0}. L'écriture n'est pas allée à son terme : voir le journal.") -f "$by" }
+    $r.Text = if ($good) { $gt -f "$by", "$mw" } else { (T "{0}. L'écriture n'est pas allée à son terme : voir le journal.") -f "$by" }
     $r.Text += $pno
-    $r.Tiles = @(@{ Cap = (T 'Contrôle'); Val = (T 'non demandé'); Ink = 'muted' },
-                 @{ Cap = (T 'Vérification gw'); Val = $(if ($good) { (T 'réussie') } else { (T 'en échec') }); Ink = $(if ($good) { 'ok' } else { 'err' }) },
+    if (-not $good -and -not $nov) { $vt = @{ Val = (T 'en échec'); Ink = 'err' } }
+    $r.Tiles = @(@{ Cap = (T 'Contrôle'); Val = $ct; Ink = 'muted' },
+                 @{ Cap = (T 'Vérification gw'); Val = $vt.Val; Ink = $vt.Ink },
                  @{ Cap = (T 'Pistes réécrites'); Val = '0'; Ink = 'text' },
                  @{ Cap = (T 'Durée'); Val = $dur; Ink = 'text' })
-    $r.Advice = if ($good) { (T "La qualité de lecture n'a pas été mesurée : choisissez « Soignée » pour un contrôle de toutes les pistes.") } else { (T "Que faire ? Relancez l'écriture, ou prenez une autre disquette.") }
+    # Etape 12p : « Soignee » conseillee seulement quand elle controlerait les pistes de cette image
+    $r.Advice = if ($good -and $why) { (T "La qualité de lecture n'a pas été mesurée : le contrôle de toutes les pistes ne s'applique pas à cette écriture ({0}).") -f "$why" } elseif ($good) { (T "La qualité de lecture n'a pas été mesurée : choisissez « Soignée » pour un contrôle de toutes les pistes.") } else { (T "Que faire ? Relancez l'écriture, ou prenez une autre disquette.") }
     $r.Primary = @{ Text = $(if ($good) { (T 'ÉCRIRE UNE AUTRE DISQUETTE') } else { (T 'RÉESSAYER, AUTRE DISQUETTE') }); Act = 'again' }
     if ($good) { $nx = Get-WrNextDisk $run; if ($nx) { $r.Next = $nx; $r.Primary = @{ Text = ((T 'ÉCRIRE LE DISQUE {0}') -f "$([int]$s.DiskNo + 1)"); Act = 'next' } } }
     return $r

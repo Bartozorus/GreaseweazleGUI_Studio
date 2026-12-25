@@ -27,7 +27,13 @@ function Start-LibWrite([string]$mode, $sel = $null) {
     # 12.8 (D4) : operation suivie par la surcharge ; 12.12 rc8 : le prereglage reste dans l onglet Ecriture a la fin
     # de l operation (Exit-OpOverride, 140), il n est plus retabli
     Enter-OpOverride 'library'
-    if ($mode -ne 'custom') { Set-WritePreset $mode $sel.Path $sel.Source }
+    # Etape 12p : reglages d avant le prereglage de la page « Ecrire » (WrTabKeep, 147) : gardes tant que rien n est ecrit
+    # (refus, annulation), oublies a la fin d une operation qui a ecrit (Exit-OpOverride, 140 : l onglet garde les siens)
+    if ($mode -ne 'custom') {
+        $keep = $script:WrTabKeep; if ($keep) { $keep = @{ Own = (Merge-WrTabKeep $keep (Save-WriteTabState)) } }
+        Set-WritePreset $mode $sel.Path $sel.Source
+        if ($keep) { $keep.Set = Save-WriteTabState; $script:WrTabKeep = $keep }
+    }
     elseif ([string]$txtWFile.Text -cne [string]$sel.Path) { $txtWFile.Text = $sel.Path; $script:PresetSource = $sel.Source }
     Save-LibKeepImg                                 # image de l operation, pour savoir si elle a ete ecrite (avis de fin)
     Update-PrecompForImage $sel.Path

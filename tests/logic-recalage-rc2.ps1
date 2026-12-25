@@ -322,7 +322,7 @@ $script:TargetRecalSince = @{}
 $ri = Import-TargetRecalSince ($jr | ConvertFrom-Json)
 $rb2 = Import-TargetRecalSince ('{"ALPHA>BETA":"2026-12-20 09:30:00","pas une cle":"2026-12-20 09:30:00","ALPHA>GAMMA":"illisible"}' | ConvertFrom-Json)
 $script:Lang = 'en'; $le = (T "Recalage de la courbe croisée {0} → {1} : relectures d'avant le {2} non comptées."); $ce = (T "Après une réparation ou un réglage du lecteur {0}, oubliez les relectures passées : le recalage repartira des prochaines relectures, et l'historique reste gardé."); $ae = (T 'Oublier les relectures passées'); $script:Lang = 'fr'
-Chk 'C52f' ([int]$ri.N -eq 1 -and [int]$rb2.N -eq 1 -and [int]$rb2.Bad -eq 2 -and [string]$script:TargetRecalSince['ALPHA>BETA'] -ceq '2026-12-20 09:30:00' -and $le -ceq 'Cross-curve recalibration {0} → {1}: read-backs before {2} not counted.' -and $ae -ceq 'Forget past read-backs' -and $ce.StartsWith('After a repair or an adjustment of drive {0}')) "configuration : aller-retour, 2 entrees illisibles ignorees ; textes anglais"
+Chk 'C52f' ([int]$ri.N -eq 1 -and [int]$rb2.N -eq 1 -and [int]$rb2.Bad -eq 2 -and [string]$script:TargetRecalSince['ALPHA>BETA'] -ceq '2026-12-20 09:30:00' -and $le -ceq 'Cross-curve adjustment {0} → {1}: read-backs before {2} not counted.' -and $ae -ceq 'Forget past read-backs' -and $ce.StartsWith('After a repair or a mechanical alignment of drive {0}, forget past read-backs: the adjustment will start again')) "configuration : aller-retour, 2 entrees illisibles ignorees ; textes anglais"
 
 # =====================================================================================================================
 '--- C57 : recalage par marque de disquettes'
@@ -338,7 +338,7 @@ $p0 = Get-TargetRecalPlan @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'std' } @{ Apply
 $c57b = ((Near ([double]$pk.O[0]) (Get-TargetRecalNs @($itb[0], $itb[2]))) -and [string]$pk.BrandText -ceq 'Recalage calculé sur 2 relecture(s) de disquettes KAO.' -and [int]$pk.Reads -eq 2 -and
          (Near ([double]$ps.O[0]) (Get-TargetRecalNs $itb)) -and [string]$ps.BrandText -ceq '' -and (Near ([double]$p0.O[0]) ([double]$script:TargetRecal['ALPHA>BETA|std_h0'].Ns)) -and [string]$p0.BrandText -ceq '')
 $script:Lang = 'en'; $bt = (T 'Recalage calculé sur {0} relecture(s) de disquettes {1}.'); $script:Lang = 'fr'
-Chk 'C57b' ($c57b -and $bt -ceq 'Recalibration computed on {0} read-back(s) of {1} disks.') "KAO : $($pk.O[0]) ns (« $($pk.BrandText) ») ; SONY : $($ps.O[0]) ns, toutes ; sans marque : $($p0.O[0]) ns, valeur du magasin"
+Chk 'C57b' ($c57b -and $bt -ceq 'Adjustment computed on {0} read-back(s) of {1} disks.') "KAO : $($pk.O[0]) ns (« $($pk.BrandText) ») ; SONY : $($ps.O[0]) ns, toutes ; sans marque : $($p0.O[0]) ns, valeur du magasin"
 $mb = New-FkMem -id 'W4' -at '2026-12-11 09:00:00'; $mb.Brand = 'KAO'
 $evb = Get-TargetRecalReadback $mb (New-FkRead @{ 0 = 1.0; 1 = 1.0 } $GB) 0 $now 'BETA' 'BETA'
 $ub = Get-TargetRecalUpdate 'ALPHA' 'BETA' $mb $evb $now
@@ -400,7 +400,7 @@ $txZ = Get-ReadOffsetText $ofZ; $txZ0 = Get-ReadOffsetText $ofZ0; $txH = Get-Rea
 $script:Lang = 'en'; $txZe = Get-ReadOffsetText $ofZ; $script:Lang = 'fr'
 $expZ = "Décalage corrigible : tête 0 $((11.0).ToString($sg, $cc)) ns, tête 1 $((1.0).ToString($sg, $cc)) ns (signe + : précompensation trop forte). Disquette reconnue (écriture du 22/11/2026 10:00), pistes comptées comme pour le recalage : 15 piste(s) des zones corrigées, leur correction retirée ; 5 piste(s) d'une correction de tête entière ou d'une zone non gardée écartée(s)."
 $expH = "Décalage corrigible : tête 0 non mesuré, tête 1 $((1.0).ToString($sg, $cc)) ns (signe + : précompensation trop forte). Disquette reconnue (écriture du 22/11/2026 10:00), pistes comptées comme pour le recalage : 80 piste(s) d'une correction de tête entière ou d'une zone non gardée écartée(s)."
-$expZe = 'Correctable offset: head 0 +11.0 ns, head 1 +1.0 ns (+ sign: precompensation too strong). Disk recognised (write of 22/11/2026 10:00), tracks counted as for the recalibration: 15 track(s) from corrected zones, their correction removed; 5 track(s) from a whole-head correction or from a zone not kept, left out.'
+$expZe = 'Correctable offset: head 0 +11.0 ns, head 1 +1.0 ns (+ sign: precompensation too strong). Disk recognised (write of 22/11/2026 10:00), tracks counted as for the adjustment: 15 track(s) from corrected zones, their correction removed; 5 track(s) from a whole-head correction or from a zone not kept, left out.'
 Chk 'C53d' ($c53d -and $txZ -ceq $expZ -and $txH -ceq $expH -and $txZe -ceq $expZe -and -not $txZ0.Contains('Disquette reconnue')) "avec la memoire : tete 0 $($ofZ.H[0].Med) ns sur $($ofZ.H[0].N) pistes ($($ofZ.H[0].NZ) de zone, $($ofZ.H[0].NX) ecartees), ecart median du recalage $($evZ.Heads['0'].Med) sur $($evZ.Heads['0'].N) ; sans memoire : $($ofZ0.H[0].Med) sur $($ofZ0.H[0].N) (zones brutes) ; tete entiere : $($ofH.H[0].N) piste ; « $txZ »"
 
 # =====================================================================================================================
@@ -498,7 +498,7 @@ $memB.Older = @($memA); $script:Log.Clear()
 $ls = [string]@($script:Log)[0]
 $script:Lang = 'en'; $lE = (T 'Mesure par le lecteur {0} : disquette différente de la dernière écriture gardée en mémoire ({1}) ; ni pistes protégées ni recalage repris de cette écriture.'); $script:Lang = 'fr'
 Chk 'C54d' ($oo -ceq 'other' -and $script:ConfirmN -eq 0 -and $lo -ceq 'Mesure par le lecteur BETA : disquette différente de la dernière écriture gardée en mémoire (écriture du 22/11/2026 10:00, image « disque-b.adf ») ; ni pistes protégées ni recalage repris de cette écriture.' -and $null -eq $po -and
-          $ls -ceq "Relecture rapprochée de l'écriture du 22/11/2026 10:00 pour le lecteur BETA (disquette reconnue)." -and $lE -ceq 'Measurement by drive {0}: disk differs from the last write kept in memory ({1}); neither protected tracks nor recalibration taken from that write.') "autre disquette : rien propose, « $lo » ; pistes protegees non reprises ; reconnue : « $ls »"
+          $ls -ceq "Relecture rapprochée de l'écriture du 22/11/2026 10:00 pour le lecteur BETA (disquette reconnue)." -and $lE -ceq 'Measurement by drive {0}: disk differs from the last write kept in memory ({1}); neither protected tracks nor adjustment taken from that write.') "autre disquette : rien propose, « $lo » ; pistes protegees non reprises ; reconnue : « $ls »"
 # C54h (etape 4, reste 1 de l etape 2) : lectures du SCP de la mesure pendant une analyse. Resultats sans lecture gardee
 # d abord (references), puis les memes appels apres Start-TargetWriteScpCache
 function Get-FkWm($w) { if (-not $w) { return '-' }; return "$([string]$w.Mem.Id)/$([string]$w.Disk)/$([bool]$w.Latest)" }

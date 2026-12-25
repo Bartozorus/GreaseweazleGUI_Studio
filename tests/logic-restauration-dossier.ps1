@@ -62,6 +62,9 @@ $cases = [ordered]@{
     'dossier choisi'                = @('D:\Disquettes', 'D:\Disquettes', $false)
     'sous-dossier du defaut'        = @("$cU\testeur\Documents\Greaseweazle Studio\Restaurations\Sous", "$cU\testeur\Documents\Greaseweazle Studio\Restaurations\Sous", $false)
     'meme nom hors d un profil'     = @('D:\Greaseweazle Studio\Restaurations', 'D:\Greaseweazle Studio\Restaurations', $false)
+    'OneDrive simple'               = @("$cU\testeur\OneDrive\Documents\Greaseweazle Studio\Restaurations", '', $true)
+    'meme nom sur le Bureau'        = @("$cU\testeur\Desktop\Greaseweazle Studio\Restaurations", "$cU\testeur\Desktop\Greaseweazle Studio\Restaurations", $false)   # 12.15 : choisi, jamais le dossier par defaut
+    'sous un dossier de Documents'  = @("$cU\testeur\Documents\Copies\Greaseweazle Studio\Restaurations", "$cU\testeur\Documents\Copies\Greaseweazle Studio\Restaurations", $false)
     'vide'                          = @('', '', $false)
     'espaces'                       = @('   ', '', $false)
 }

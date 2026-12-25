@@ -350,15 +350,21 @@ function Test-GwPortRetry([int]$code) {
         $step = if ($script:Cal -and $lblWCal.Visible -and [string]$lblWCal.Text) { ([string]$lblWCal.Text) + (T ' ; ') + $cmd } else { $cmd }
         Append-Log ((T "ERREUR : Greaseweazle déconnecté : gw n'a pas pu ouvrir son port, ni à la commande ni à la nouvelle tentative. Vérifiez le câble USB, le concentrateur USB et l'alimentation des lecteurs, puis relancez l'opération. Étape atteinte : {0}") -f "$step")
         # Corrections de relecture : lecture de prechauffage (GwSoft) comprise : la regle commune arrete la sequence, au lieu
-        # de passer a l etape suivante, qui se heurterait au meme port
-        $script:GwSoft = $false
+        # de passer a l etape suivante, qui se heurterait au meme port. 12.15 rc4 (etape 12p) : sauf la relecture des pistes en
+        # erreur d une mesure (AlignReread, 190) : sa premiere lecture est complete, la suite donne le verdict de celle-ci, avec
+        # la cause (Invoke-AlignRereadStep : aucune autre commande gw n est lancee apres un echec)
+        if (-not $script:AlignReread) { $script:GwSoft = $false }
         return $false
     }
     $el = if ($script:GwStart -is [datetime]) { [math]::Round(((Get-Date) - $script:GwStart).TotalSeconds, 1) } else { 0 }
     Append-Log ((T "<<< Terminé (code retour : {0}, {1} s, {2} ligne(s) reçues)") -f "$code", "$el", "$($script:GwLines)")   # 12.15 rc2 (D3) : gardee, comme a la fin ordinaire (600)
     Append-Log ((T "gw n'a pas pu ouvrir le port du Greaseweazle (carte déconnectée ou réinitialisée ?) : rien n'a été lu ni écrit. Nouvelle tentative de la même commande dans {0} s.") -f "$([math]::Round([double]$script:GwPortRetryMs / 1000, 0))")
+    $er = [bool]$script:GwIsErase
     Undo-GwCommand
     $script:GwPortRetry = @{ Args = [string[]]@($script:GwLastArgs); Soft = [bool]$script:GwLastSoft; At = (Get-Date).AddMilliseconds([double]$script:GwPortRetryMs); Code = $code }
+    # 12.15 rc4 (etape 12p) : effacement en attente de sa nouvelle tentative : « Arreter » dit que des pistes sont vierges
+    # (Get-WriteStopEraseText, 170) s il y en a deja, et la mesure garde la phase « effacement » (Update-CalibProgress, 270)
+    if ($er -and ($script:Cal -or (Test-WriteErased))) { $script:GwIsErase = $true }
     # 12.15 rc4 : port perdu par un effacement deja relance apres un blocage : memes gardes que cette relance
     if ([int]$script:GwHangN -gt 0) { Add-GwHangGuard $script:GwPortRetry $null }
     return $true
@@ -387,8 +393,8 @@ function Invoke-GwPortRetry {
     $r = $script:GwPortRetry; $script:GwPortRetry = $null
     if (-not $r) { return }
     $disk = ''
+    if ($r.Hang -or (Test-WriteErased)) { $disk = [string](Get-WriteStopEraseText) }      # avant que la file soit videe
     if ($r.Hang) {
-        $disk = [string](Get-WriteStopEraseText)      # avant que la file soit videe
         $orphan = ([int]$r.Chain -ne $script:Chain.Count -or [int]$r.Queue -ne $script:WriteQueue.Count -or $r.Start -ne $script:GwStart)
         $dt = ((Get-Date) - $r.From).TotalSeconds
         if ($orphan -or $dt -gt [double]$script:GwHangLateSec -or $dt -lt -5) {
@@ -405,11 +411,14 @@ function Invoke-GwPortRetry {
     }
     Start-Gw ([string[]]$r.Args) -Soft:([bool]$r.Soft)
     $script:GwPortRetried = -not $r.Fresh
-    if ($r.Hang -and -not $script:GwProc) {
+    if (-not $script:GwProc) {
         # gw pas relance (cause dite par Start-Gw, sequence videe) : etat de la disquette, et barre de boutons rendue si
-        # Start-Gw ne l a pas fait (gw.exe introuvable, partage reseau perdu par exemple)
+        # Start-Gw ne l a pas fait (gw.exe introuvable, partage reseau perdu par exemple). Etape 12p : reprise de port comprise
         if ($disk) { Append-Log $disk }
         if ($btnStop.Enabled) { Stop-Progress ([int]$r.Code); Set-Busy $false }
+        # Relecture des pistes en erreur d une mesure (AlignReread, 190) : verdict de la premiere lecture, avec la cause, comme
+        # Invoke-AlignRereadStep ; sans cela, son etat restait pose et une lecture de prechauffage passait pour elle
+        if ($script:AlignReread) { $script:AlignReread.Fault = (T 'gw n''a pas pu être lancé'); Invoke-AlignAnalysis }
     }
 }
 
@@ -726,8 +735,10 @@ function Test-GwHangEnd([int]$code) {
     $h = $script:GwHang; $script:GwHang = $null
     if ($script:GwHangOff) { $script:GwHangOff = $false; $script:GwHangN = 0; return $false }
     if (-not $h -or $code -eq 0) {
-        # Effacement relance apres un blocage, puis arrete par une autre erreur (port perdu...) : etat de la disquette
-        if ([int]$script:GwHangN -gt 0 -and $code -ne 0) { $d = [string](Get-WriteStopEraseText); if ($d) { Append-Log $d } }
+        # Effacement relance apres un blocage, puis arrete par une autre erreur (port perdu...) : etat de la disquette. Etape
+        # 12p : de meme pour tout effacement en echec avant une ecriture (code non nul, ou « Command Failed » avec le code 0),
+        # des qu une piste au moins est effacee a coup sur (Test-WriteErased, 170) : sinon (disquette protegee) rien n est dit
+        if (($code -ne 0 -and [int]$script:GwHangN -gt 0) -or (($code -ne 0 -or $script:GwCmdFailed) -and (Test-WriteErased))) { $d = [string](Get-WriteStopEraseText); if ($d) { Append-Log $d } }
         $script:GwHangN = 0
         return $false
     }
@@ -797,7 +808,16 @@ function Read-GwOutput([bool]$flush) {
                 $script:WriteTracks["$($Matches[1]).$($Matches[2])"] = $true
                 if ($script:EraseLog) { $script:EraseLog.Written["$($Matches[1]).$($Matches[2])"] = $true }   # 12.8.2 (Start-ImageWrite, 170)
             }
-            if ($l -match '^(All tracks verified|No tracks verified|\d+ tracks verified)') { $script:GwWriteSummary = $true }
+            if ($l -match '^(All tracks verified|No tracks verified|\d+ tracks verified)') {
+                $script:GwWriteSummary = $true
+                # Etape 12p : bilan de gw garde pour l ecran de fin (Get-WrResult, 147) : 'all', 'none' ou 'some', toutes les
+                # commandes d ecriture de l image ensemble, reecritures du controle exclues
+                $wp = $script:WriteProg
+                if ($wp -and [string]$wp.Seg -cne 'check' -and -not $script:Cal) {
+                    $v = $(if ($l.StartsWith('All')) { 'all' } elseif ($l.StartsWith('No')) { 'none' } else { 'some' })
+                    $wp.Ver = $(if (-not $wp.Ver -or [string]$wp.Ver -ceq $v) { $v } else { 'some' })
+                }
+            }
         }
         # 12.8.1 (A.7) : gw 1.23 arrete la commande sur une piste refusee a la verification apres les nouveaux essais
         # (« ** FATAL ERROR: » puis « Failed to verify Track C.H », sur stderr) : premiere occurrence gardee, lue par la
@@ -887,6 +907,7 @@ function Export-LogFile([string]$path) {
     # non tronque, ou aucune ligne gardee retiree : fichier comme avant
     # 12.15 rc2 (D3) : commandes gw et erreurs de gw gardees aussi (Test-LogKeepRaw) ; lignes gardees puis oubliees (au-dela
     # de LogKeptMax, $script:LogKeptLost) et retirees de l affichage : comptees dans une seconde ligne
+    # 12.15 : echec d ecriture leve (-ErrorAction Stop) : l appelant le dit, il n annonce la reussite qu apres le retour
     $gone = @(); $lost = 0
     if ($null -ne $script:LogKept -and $script:LogCut -and [long]$script:LogCut.N -gt 0) {
         $gone = @($script:LogKept | Where-Object { [long]$_.P -lt [long]$script:LogCut.N } | ForEach-Object { [string]$_.L })
@@ -899,7 +920,7 @@ function Export-LogFile([string]$path) {
         if ($gone.Count -gt 0) { $mid += ($gone -join "`n") + "`n" }
         $mid += (T '[Fin des lignes retirées. Suite : journal affiché.]') + "`n"
     }
-    (((Get-LogExportHeader) -join "`n") + "`n" + $mid + $txtLog.Text) | Set-Content -LiteralPath $path -Encoding UTF8
+    (((Get-LogExportHeader) -join "`n") + "`n" + $mid + $txtLog.Text) | Set-Content -LiteralPath $path -Encoding UTF8 -ErrorAction Stop
 }
 
 # --- Progression par piste : ligne de gw, commande, plan d une etape, fin de sequence (12.11) ---

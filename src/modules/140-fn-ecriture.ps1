@@ -364,12 +364,15 @@ function Start-ImageWrite([switch]$NoWarmup) {
         }
         if ($uk.Count -gt 0) {
             $lst = Format-TrackList (Sort-TrackKeys @($uk.Keys))
-            Append-Log ((T "Image flux : {0} piste(s) changent d'un tour à l'autre ({1}) : bits faibles d'une protection contre la copie probable. gw n'en écrit que le premier tour : la protection risque de ne pas fonctionner sur la disquette écrite. Ces pistes ne sont pas réécrites par le contrôle.") -f "$($uk.Count)", "$lst")
+            # 12.15 (etape 12p) : champ Pistes qui les ecarte toutes : aucune n est ecrite, la question n a pas d objet
+            $ukOut = Test-TSpecExcludesAll ([string]$txtWTracks.Text) @($uk.Keys)
+            if ($ukOut) { Append-Log ((T "Image flux : {0} piste(s) changent d'un tour à l'autre ({1}) : bits faibles d'une protection contre la copie probable. Le champ Pistes (« {2} ») les écarte toutes : elles ne sont pas écrites.") -f "$($uk.Count)", "$lst", "$($txtWTracks.Text.Trim())") }
+            else { Append-Log ((T "Image flux : {0} piste(s) changent d'un tour à l'autre ({1}) : bits faibles d'une protection contre la copie probable. gw n'en écrit que le premier tour : la protection risque de ne pas fonctionner sur la disquette écrite. Ces pistes ne sont pas réécrites par le contrôle.") -f "$($uk.Count)", "$lst") }
             # 12.8 (D3) : confirmation par frmConfirm, case qui nomme le lecteur
             $cq = @{ Title = (T 'Protection contre la copie'); Heading = (T 'Image protégée contre la copie'); Level = 'warn'; Picto = 'forbid'
                      Text = ((T "L'image {0} contient {1} piste(s) dont le contenu change d'un tour à l'autre ({2}) : bits faibles d'une protection contre la copie probable.`n`ngw n'écrit que le premier tour de chaque piste : ces bits seront figés et la protection risque de ne pas fonctionner sur la disquette écrite. N'écrivez jamais cette image sur une disquette d'origine.") -f "$([System.IO.Path]::GetFileName($txtWFile.Text))", "$($uk.Count)", "$lst")
                      Check = ((T "La disquette du lecteur {0} n'est pas une disquette d'origine") -f "$($cmbDrive.Text)"); GoText = (T 'Écrire quand même'); GoGlyph = 'Save' }
-            if (-not (Show-AppConfirm @cq)) { Append-Log (T 'Écriture annulée : image protégée non écrite.'); return }
+            if (-not $ukOut -and -not (Show-AppConfirm @cq)) { Append-Log (T 'Écriture annulée : image protégée non écrite.'); return }
         }
         if ($ck.Count -gt 0) {
             Append-Log ((T "Image flux : {0} piste(s) déjà critique(s) ou illisible(s) dans l'image ({1}) : piste non formatée, protection ou défaut de l'original. gw en écrit le premier tour tel quel : ces pistes ne sont ni réécrites ni comptées par le contrôle.") -f "$($ck.Count)", "$(Format-TrackList (Sort-TrackKeys @($ck.Keys)))")
@@ -642,6 +645,9 @@ function Start-ImageWrite([switch]$NoWarmup) {
         if ($pp.On) { $script:Rep.Pat = New-PatternRep $pp }   # 12.15 rc3 : pistes du flux prepare, a verifier par le controle
         $script:Rep.HardErase = [bool](Test-HardErase ([bool]$slow) ([string]$em))   # 12.15 rc3, regle B : effacement renforce avant une reecriture (170)
         $script:Rep.WriteImage = $wImg                     # 12.15 rc2 (A1) : fichier des reecritures du controle (170)
+        # 12.15 (etape 12p) : image ecrite telle quelle avec des points de fin d ecriture : leurs fenetres, ecartees du constat du
+        # contenu (Add-ContentCheck, 170) ; restauration : Set-RestoreRepRules (300)
+        if (-not $script:Restore -and $script:FluxWrite -and $script:FluxWrite.Win) { $script:Rep.SpliceWin = $script:FluxWrite.Win }
         $script:Rep.ByContent = [bool]$vp.ByCheck          # 12.12 rc9 : ecriture sans la verification de gw (170)
         # 12.10 : ecriture pour un lecteur cible : le controle relit avec le lecteur qui a ecrit (pas de relecture par la
         # cible) ; reecritures gardees (les pistes faibles pour la source le sont tres probablement pour la cible) ; verdict
@@ -861,6 +867,8 @@ function Exit-OpOverride([switch]$Keep) {
     $script:OpOverride = $null
     # 12.12 rc9 : issue d une operation de la Bibliotheque, pour l ecran de fin de la page « Ecrire » (Get-WrResult, 147)
     if ($o.Kind -eq 'library') { $script:LibOpLast = @{ Written = [bool]$o.Written; Stopped = [bool]$o.Stopped; Refused = [bool]$o.Refused } }
+    # Etape 12p : image ecrite : l onglet garde les reglages de cette ecriture, ceux d avant la page « Ecrire » sont oublies (147)
+    if ($o.Kind -eq 'library' -and $o.Written) { $script:WrTabKeep = $null }
     if ($Keep) { return }
     if ($o.Kind -eq 'library') { Show-LibEndNotice $o } else { Restore-WriteTabState $o.Saved }
     [void](Save-Config)
@@ -1285,7 +1293,9 @@ function Invoke-FluxWritePrep([string]$img, [string]$fmt, $opts, [string]$userTs
             return $img
         }
         $pts = Sort-TrackKeys @($b.Points); $zer = Sort-TrackKeys @($b.Zeroed)
-        $script:FluxWrite = @{ Src = $img; Path = [string]$b.Path; Splice = ($pts.Count -gt 0); Points = @($pts); Zeroed = @($zer); Regular = ($reg -and @($b.Reg).Count -gt 0); Reg = @($b.Reg); NoFollow = @(); Raw = @(); Prec = $false }
+        $wn = $null
+        if (-not $rs -and $pts.Count -gt 0) { $wn = Get-ContentSpliceWin $plan; foreach ($k in @($wn.Keys)) { if ($pts -notcontains $k) { $wn.Remove($k) } } }
+        $script:FluxWrite = @{ Src = $img; Path = [string]$b.Path; Splice = ($pts.Count -gt 0); Points = @($pts); Zeroed = @($zer); Regular = ($reg -and @($b.Reg).Count -gt 0); Reg = @($b.Reg); NoFollow = @(); Raw = @(); Prec = $false; Win = $wn }
         if ($reg) {
             $raw = Sort-TrackKeys @(@($b.Kept) + @($b.Guard.Keys) | Select-Object -Unique)
             $script:FluxWrite.Raw = @($raw); $script:FluxWrite.Prec = ($prec.Count -gt 0)

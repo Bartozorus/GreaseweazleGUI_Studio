@@ -351,6 +351,14 @@ $calS = $calF.Clone(); $calS.Slow = $true
 Set-Scn $adf 'amiga.amigados' 0 $true $true 0 $true $true '0'
 $sl4c = Invoke-EndText $calS; $lg4c = @($script:Log)
 Chk 'T4b' (-not $sl4c -and $lg4c.Count -eq 1 -and $lg4c[0] -like 'Profils par tête enregistrés dans la configuration et appliqués par le mode Auto en écriture lente à toute image Standard 2 us écrite par le lecteur A sans lecteur cible ; lecteur cible 0 choisi pour le lecteur A : *') "idem en ecriture lente (profils par tete)"
+# T4c (12.15, etape 12p) : enregistrement en echec : jamais « enregistre dans la configuration », avec ou sans lecteur cible, croisee comprise
+$t4c = @(); $x4 = "La courbe obtenue est appliquée, mais elle n'a pas pu être enregistrée dans la configuration (raison plus haut) : Studio réessaiera au prochain enregistrement. Ne fermez pas l'application avant."
+foreach ($c in @(@($calF, ''), @($calF, '0'), @($calS, '0'), @(@{ Family = 'std'; Drive = 'A'; Slow = $true; Cross = @{ Src = 'A'; Tgt = '0' }; Swaps = 2; DiskAt = 'T' }, '0'))) {
+    Set-Scn $adf 'amiga.amigados' 0 $true $false 0 $true $true $c[1]; $svBad = $true; $null = Invoke-EndText $c[0]; $svBad = $false
+    if ((@($script:Log) -join '|') -cne $x4) { $t4c += "« $(@($script:Log) -join '|') »" }
+}
+$cp = [string]$all['Complete-PrecompCalib']; $iS = $cp.IndexOf('$svBad = ((Save-Config) -eq $false)'); $iA = $cp.IndexOf('enregistrée dans la configuration (clé')
+Chk 'T4c' ($t4c.Count -eq 0 -and $iS -gt 0 -and $iA -gt $iS -and $x4 -cne (& { $script:Lang = 'en'; T $x4; $script:Lang = 'fr' })) "fin de calibration, enregistrement en echec : dit, aucune annonce contraire ; enregistrement fait avant l annonce ; ecarts : $(if ($t4c.Count) { $t4c -join ' ; ' } else { 'aucun' })"
 Set-Scn $adf 'amiga.amigados' 0 $true $false 0 $true $true '0'
 $h5 = Get-RevHead @{ Mode = 'std'; Drive = 'A'; Cross = $null; Family = 'std' } $false $false
 Set-Scn $adf 'amiga.amigados' 0 $true $false 0 $true $true ''

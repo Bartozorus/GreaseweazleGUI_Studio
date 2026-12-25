@@ -406,6 +406,9 @@ $btnWrite.Text = (T 'ÉCRIRE LA DISQUETTE'); $btnWrite.Location = '10,295'; $btn
 # 12.9 (S1, synthese C) : ecriture refusee faute d image (Start-ImageWrite : « Fichier image introuvable. ») : sequence non
 # suivie, la case « Ecriture sans surveillance » reste cochee, sans ligne de journal, comme un refus pendant une commande gw
 $btnWrite.Add_Click({ if ($txtWFile.Text -and (Test-Path -LiteralPath $txtWFile.Text)) { Start-UnattendedWrite }; Start-WriteTabWrite })
+# Etape 12p : apres le gestionnaire ci-dessus (WinForms les appelle dans l ordre) : operation lancee : les reglages montres par
+# l onglet valent, ceux d avant la page « Ecrire » (147) sont oublies
+$btnWrite.Add_Click({ if (-not (Test-OpIdle)) { $script:WrTabKeep = $null } })
 
 # 12.11 (L9) : lien des options avancees, sous le bouton : inverse la case « Mode expert » du bandeau (Switch-WAdvView,
 # 145), qui affiche aussi les onglets techniques ; texte (Update-WAdvLink) : options modifiees comptees, vue simple

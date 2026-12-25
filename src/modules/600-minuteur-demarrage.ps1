@@ -251,7 +251,19 @@ $form.Add_FormClosing({
         try { $script:GwProc.Kill($true) } catch { try { $script:GwProc.Kill() } catch { } }
     }
     Close-PatternFiles   # 12.15 rc3 : table par motif : fichiers temporaires de l ecriture arretee (143)
-    [void](Save-Config)
+    # 12.15 : le journal disparait avec la fenetre : un enregistrement rate est dit ici, et la fermeture peut attendre.
+    # Configuration non lue au demarrage et rien d enregistre depuis : elle reste telle quelle (Test-ConfigUntouched, 120), et
+    # les reglages changes pendant la seance sont dits perdus ; remplacee seulement maintenant : la copie gardee est nommee
+    $svUser = ([string]$_.CloseReason -ceq 'UserClosing')
+    if (Test-ConfigUntouched) {
+        if ($svUser) { [void](Show-AppMessage ((T "La configuration « {0} » n'avait pas pu être lue au démarrage : elle est laissée telle quelle et sera relue au prochain lancement. Les réglages changés pendant cette séance ne sont pas enregistrés.") -f [System.IO.Path]::GetFileName([string]$script:ConfigFile)) 'Greaseweazle Studio' 'OK' 'Information') }
+    } else {
+        $hold = $script:CfgHold; $svOk = [bool](Save-Config)
+        if (-not $svOk -and $svUser) {
+            $q = Show-AppMessage ((T "La configuration n'a pas pu être enregistrée dans « {0} » (voir le journal). Quitter quand même ? Les réglages et les calibrations changés depuis le dernier enregistrement seront perdus. Répondez Non pour rester dans l'application le temps que ce fichier soit de nouveau accessible.") -f [System.IO.Path]::GetFileName([string]$script:ConfigFile)) 'Greaseweazle Studio' 'YesNo' 'Warning'
+            if ($q -ne 'Yes') { $_.Cancel = $true; return }
+        } elseif ($svOk -and $svUser -and $hold -and $hold.Kept) { [void](Show-AppMessage ([string]$hold.Line) 'Greaseweazle Studio' 'OK' 'Information') }
+    }
     Stop-LibSearch
     if ($script:LibRunspace) { try { $script:LibRunspace.Close(); $script:LibRunspace.Dispose() } catch { } }
     $timer.Stop()
@@ -312,6 +324,7 @@ Append-Log ((T "Répertoire  : {0}") -f "$($script:AppDir)")
 if (Test-Path -LiteralPath $script:GwExe) { Append-Log (T 'gw.exe      : trouvé') }
 else { Append-Log (T 'gw.exe      : ABSENT - placez ce script dans le répertoire de gw.exe') }
 if ($loaded) { Append-Log (T 'Config      : chargée depuis GreaseweazleGUI.json') }
+elseif (Test-Path -LiteralPath $script:ConfigFile) { Append-Log (T 'Config      : présente mais non lue, valeurs par défaut') }   # 12.15 : raison dite par Load-Config
 else         { Append-Log (T 'Config      : aucune, valeurs par défaut') }
 Append-Log ((T "Extraction  : {0}") -f "$($script:TempDir)")
 # 12.12 rc9 : entrees d archive extraites lors des seances precedentes supprimees du dossier temporaire (Clear-ZipTemp, 130)

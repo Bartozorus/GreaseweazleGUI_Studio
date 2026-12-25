@@ -356,7 +356,7 @@ function Reset-CalibProfiles {
     if ($script:PatternTables) { $nPt = @(@($script:PatternTables.Keys) | Where-Object { $script:PatternTables[$_] }).Count }
     # Copie ecrite avant la question : sans elle, le message ne la promet pas
     if ($nPt -gt 0 -and -not (Save-PatternRescue)) { $msg += "`n" + ((T "Les tables par motif apprises pour un lecteur cible ({0}) sont effacées aussi, et leur copie de secours n'a pas pu être écrite (voir le journal) : répondez Non pour les garder. Une fois effacées, seules des mesures par le lecteur cible en feront apprendre d'autres.") -f "$nPt") }
-    elseif ($nPt -gt 0) { $msg += "`n" + ((T "Les tables par motif apprises pour un lecteur cible ({0}) sont effacées aussi. Leur copie de secours est gardée : une table revient avec sa courbe croisée si « Revenir à une calibration précédente » la rétablit.") -f "$nPt") }
+    elseif ($nPt -gt 0) { $msg += "`n" + ((T "Les tables par motif apprises pour un lecteur cible ({0}) sont effacées aussi. Leur copie de secours est gardée : une table revient avec sa courbe croisée si « Revenir à une calibration précédente » la rétablit, et si la copie la garde encore (deux versions au plus).") -f "$nPt") }
     # 12.7 : boite par Show-AppMessage (code modifie), comme les autres messages de la 12.7
     $r = Show-AppMessage $msg (T 'Effacer les calibrations') 'YesNo' 'Warning'
     if ($r -ne 'Yes') { return }
@@ -630,7 +630,7 @@ function Restore-CalibBack($item, [switch]$Confirmed) {
     $rp = @($repl | ForEach-Object { Get-DriveCurveLabel $_ })
     $cv0 = $item.Curves[$names[0]]
     Append-Log ((T "Calibration précédente rétablie : {0} (calibration du {1}, calcul {2}), lue dans {3}. Courbes remplacées : {4}.") -f ($info.Labels -join (T ' ; ')), [string]$item.Date, (Get-CurveCalcText $cv0), [string]$item.File, $(if ($rp.Count -gt 0) { $rp -join (T ' ; ') } else { (T 'aucune') }))
-    $nPt = 0; if ($x -and [string]$item.Family -cne 'hd') { $nPt = [int](Resume-PatternRescue $src $tgt ([string]$item.Family)) }
+    $nPt = 0; if ($x -and [string]$item.Family -cne 'hd') { $nPt = [int](Resume-PatternRescue $src $tgt ([string]$item.Family) -Fuller) }
     [void](Save-Config)
     if ($nPt -gt 0) { try { Update-WritePlanUi } catch { } }
     return $true

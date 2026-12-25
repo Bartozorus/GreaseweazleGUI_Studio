@@ -84,7 +84,7 @@ $want = [ordered]@{
     '112' = @('*')
     '120' = @('ConvertTo-SettingValue', 'Get-Setting', 'Set-SettingStore', 'Set-SettingCtlValue', 'Set-Setting', 'Register-SettingCtl', 'Update-SettingDependents', 'Get-SettingText', 'Import-Settings', 'Export-Settings',
               'Update-LegacyCleanDefault', 'Update-LegacyLevelMode', 'Update-LegacyEraseMode', 'Update-LegacyZoneFix', 'Test-ContentLevelSettings', 'Backup-ConfigBeforeRef', 'Export-CurveView', 'Export-DriveCurves', 'Import-DriveCurves',
-              'Export-TargetDrives', 'Import-TargetDrives', 'Save-Config', 'Get-Cfg', 'Set-Num', 'Set-Combo', 'Load-Config', 'Reset-Settings')   # Reset-Settings : C2v (12.15 rc2, etape 7)
+              'Export-TargetDrives', 'Import-TargetDrives', 'Get-FileStamp', 'Test-ConfigSaved', 'Get-ConfigHoldLine', 'Test-ConfigFree', 'Save-Config', 'Get-Cfg', 'Set-Num', 'Set-Combo', 'Load-Config', 'Reset-Settings')   # Reset-Settings : C2v (12.15 rc2, etape 7)
     '140' = @('Get-DriveIds', 'Get-TargetDrive', 'Set-TargetDrive', 'Get-TargetDriveItems', 'Get-TargetCurves', 'Get-TargetWriteInfo')
     # 12.11 rc8 (R17) : configuration des recalages et de la memoire des ecritures pour un lecteur cible (Save-Config, Load-Config)
     '172' = @('Export-TargetRecal', 'Export-LastTargetWrites', 'Import-TargetRecal', 'Import-LastTargetWrites', 'Get-TargetRecalNs',

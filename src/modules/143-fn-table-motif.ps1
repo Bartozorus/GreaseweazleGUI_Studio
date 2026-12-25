@@ -272,6 +272,12 @@ function Invoke-PatternForget([string]$src, [string]$tgt) {
     $aw = [string](Get-PatternAwayBtn); $script:ConfirmChoice = ''
     $go = [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading ((T 'Oublier la table par motif {0} → {1} ?') -f $src, $tgt) -Text (((T "Les écritures suivantes pour le lecteur {1} se feront sans table, jusqu'à ce qu'une autre soit apprise.") -f $src, $tgt) + "`n`n" + (T 'Une copie de secours est gardée : « Reprendre… » la rétablit.')) -GoText (T 'Oublier') -Level 'warn' -AltText $aw)
     if (-not $go) { if ($aw -and [string]$script:ConfirmChoice -ceq 'alt') { return [int](Invoke-PatternForgetAway) }; return 0 }
+    # 12.15 : copie ecrite avec la table avant tout retrait : illisible, elle est d abord mise de cote et refaite ; sans cela, la
+    # relecture d une copie illisible oubliait la table et sa marque, et l oubli passait pour reussi
+    if (-not (Save-PatternRescue)) {
+        [void](Show-AppMessage (T "La copie de secours des tables par motif n'a pas pu être écrite (voir le journal) : rien n'est oublié.") (T 'Table par motif') 'OK' 'Warning')
+        return 0
+    }
     $rs = Sync-PatternRescue; $was = @{}; $mk = @{}
     foreach ($f in 'std', 'long') { $e = Get-PatternEntry $src $tgt $f; if ($e) { $was[(Get-PatternKey $src $tgt $f)] = $e } }
     $n = [int](Remove-PatternTable $src $tgt)
@@ -539,10 +545,14 @@ function Get-PatternAloneLine {
     return ((T "Les tables par motif restent dans « {0} », mais ne servent qu'avec les lecteurs et les courbes de leur apprentissage, et aucune copie de la configuration ne contient ces courbes. Une calibration croisée, une écriture « Soignée » d'une image IPF, puis sa mesure par le lecteur cible en feront apprendre d'autres.") -f $n)
 }
 
+function Get-PatternHeadCount($e, [string]$src, [string]$tgt, [string]$fam) {
+    # Nombre de tetes auxquelles l entree sert aujourd hui (Test-PatternValid, une zone apprise)
+    return @(foreach ($h in 0, 1) { if ((Test-PatternValid $e $src $tgt $fam $h) -and $null -ne (New-PatternTab $e $h)) { $h } }).Count
+}
+
 function Test-PatternUsable($e, [string]$src, [string]$tgt, [string]$fam) {
-    # Entree qui sert aujourd hui a une tete au moins (Test-PatternValid, une zone apprise)
-    foreach ($h in 0, 1) { if ((Test-PatternValid $e $src $tgt $fam $h) -and $null -ne (New-PatternTab $e $h)) { return $true } }
-    return $false
+    # Entree qui sert aujourd hui a une tete au moins
+    return ((Get-PatternHeadCount $e $src $tgt $fam) -gt 0)
 }
 
 function Get-PatternCfgText($o) {
@@ -674,10 +684,12 @@ function Get-PatternRescueWhy($raw, [string]$src, [string]$tgt, [string]$fam) {
     return ((T "la courbe croisée {0} → {1} n'est plus celle de l'apprentissage, et aucune copie de la configuration ne la contient ; une nouvelle écriture « Soignée », mesurée par le lecteur cible, en fera apprendre une autre") -f $src, $tgt)
 }
 
-function Get-PatternRescueList([string]$src = '', [string]$tgt = '', [string]$fam = '', [switch]$Stale) {
+function Get-PatternRescueList([string]$src = '', [string]$tgt = '', [string]$fam = '', [switch]$Stale, [switch]$Fuller) {
     # Tables de la copie dont la cle manque au magasin (-Stale : ou n y vaut plus), une a une, cles triees ; $src, $tgt, $fam :
     # ce couple et cette famille seulement. @{ Key ; Src ; Tgt ; Fam ; Off ; Ver (versions qui valent aujourd hui, la courante
     # puis la precedente : @{ E (entree du magasin) ; Prev ; Off (sa marque « oubliee ») }) ; Why (raison, sans version valable) }
+    # 12.15 (etape 12p) : -Fuller : aussi une cle dont la table du magasin vaut, avec les seules versions qui servent a plus de
+    # tetes qu elle (table du magasin melee de deux courbes) ; la version qui sert au plus de tetes d abord
     $p = Get-PatternRescuePath
     if (-not $p) { return }
     $r = $script:PatternRescue
@@ -687,12 +699,16 @@ function Get-PatternRescueList([string]$src = '', [string]$tgt = '', [string]$fa
         $s = [string]$Matches[1]; $t = [string]$Matches[2]; $f = [string]$Matches[3]
         if (($src -and $s -ne $src) -or ($tgt -and $t -ne $tgt) -or ($fam -and $f -ne $fam)) { continue }
         $e = Get-PatternEntry $s $t $f
-        if ($e -and (-not $Stale -or (Test-PatternUsable $e $s $t $f))) { continue }
+        $nh = 0; if ($e) { $nh = Get-PatternHeadCount $e $s $t $f }
+        if ($e -and -not $Fuller -and (-not $Stale -or $nh -gt 0)) { continue }
         $i = $r.Items[$k]; $v = @()
         foreach ($n in 'Table', 'Prev') {
             $q = $null; try { $q = ConvertFrom-PatternCfg $i[$n] } catch { $q = $null }
-            if ($q -and (Test-PatternUsable $q $s $t $f)) { $v += , @{ E = $q; Prev = ($n -ceq 'Prev'); Off = [string]$(if ($n -ceq 'Prev') { $i.POff } else { $i.Off }) } }
+            $qh = 0; if ($q) { $qh = Get-PatternHeadCount $q $s $t $f }
+            if ($qh -gt 0 -and (-not $Fuller -or $qh -gt $nh)) { $v += , @{ E = $q; Prev = ($n -ceq 'Prev'); Off = [string]$(if ($n -ceq 'Prev') { $i.POff } else { $i.Off }); Heads = $qh } }
         }
+        if ($Fuller -and $nh -gt 0 -and $v.Count -eq 0) { continue }
+        if ($Fuller -and $v.Count -eq 2 -and [int]$v[1].Heads -gt [int]$v[0].Heads) { $v = @($v[1], $v[0]) }
         @{ Key = [string]$k; Src = $s; Tgt = $t; Fam = $f; Ver = $v; Why = $(if ($v.Count) { '' } else { Get-PatternRescueWhy $i.Table $s $t $f }) }
     }
 }
@@ -703,14 +719,15 @@ function Format-PatternAt([string]$at) {
     return $at
 }
 
-function Resume-PatternRescue([string]$src = '', [string]$tgt = '', [string]$fam = '', [switch]$Forgotten, [switch]$Previous) {
+function Resume-PatternRescue([string]$src = '', [string]$tgt = '', [string]$fam = '', [switch]$Forgotten, [switch]$Previous, [switch]$Fuller) {
     # Regle unique de reprise, cle par cle : toute table de la copie qui manque au magasin, ou n y vaut plus, revient au magasin
     # par une version qui n est pas « oubliee » et qui vaut aujourd hui (Test-PatternUsable), une ligne de journal chacune : la
     # courante, sinon la precedente. Appels : Load-Config (toutes), Restore-CalibBack (240 ; couple et famille retablis).
-    # -Forgotten (« Reprendre… ») : les oubliees aussi, celles qui manquent seulement ; -Previous : la precedente d abord. La
-    # configuration n est pas enregistree ici. Rend le nombre de tables reprises
+    # -Forgotten (« Reprendre… ») : les oubliees aussi, celles qui manquent seulement ; -Previous : la precedente d abord ;
+    # -Fuller (Restore-CalibBack seule, jamais au demarrage) : aussi une version non oubliee qui sert a plus de tetes que la
+    # table du magasin. La configuration n est pas enregistree ici. Rend le nombre de tables reprises
     $n = 0
-    foreach ($x in @(Get-PatternRescueList $src $tgt $fam -Stale:(-not $Forgotten))) {
+    foreach ($x in @(Get-PatternRescueList $src $tgt $fam -Stale:(-not $Forgotten) -Fuller:$Fuller)) {
         $v = @($x.Ver | Where-Object { $Forgotten -or -not $_.Off })
         if ($v.Count -eq 0) { continue }
         $e = $v[$(if ($Previous) { $v.Count - 1 } else { 0 })].E
@@ -2200,7 +2217,7 @@ function Get-PatternCrossNote([string]$src, $targets) {
         if ($e -and ((Test-PatternValid $e $src ([string]$t) $f 0) -or (Test-PatternValid $e $src ([string]$t) $f 1))) { $l += ('{0} → {1} ({2})' -f $src, [string]$t, (Get-CalibFamilyName $f)) }
     } }
     if ($l.Count -eq 0) { return '' }
-    return ((T "Table par motif apprise sur la courbe actuelle : {0}. Une nouvelle courbe de cette famille pour ce lecteur cible la périme, et seul ce lecteur cible pourra en faire apprendre une autre ; « Revenir à une calibration précédente » rétablit la courbe et sa table.") -f ($l -join ', '))
+    return ((T "Table par motif apprise sur la courbe actuelle : {0}. Une nouvelle courbe de cette famille pour ce lecteur cible la périme, et seul ce lecteur cible pourra en faire apprendre une autre ; « Revenir à une calibration précédente » rétablit la courbe, et sa table si la copie de secours la garde encore (deux versions au plus).") -f ($l -join ', '))
 }
 
 function Get-PatternDirectText($direct) {

@@ -432,6 +432,16 @@ $repZ.ZoneRef = @{ '0.0' = @{ Zones = @() }; '0.1' = @{ Zones = @() } }
 Add-ContentSpliceCheck $repZ $keysZ
 $cz = $repZ.Content; $dZ = @(Set-ContentVerdicts $repZ $keysZ)
 Chk 'C14' (-not $cz.Why -and -not $cz.Done.ContainsKey('0.0') -and [int]$cz.Slip['0.0'] -eq 0 -and [string]$repZ.State['0.0'].Content -cne 'diff' -and -not $cz.Done.ContainsKey('0.1') -and [int]$cz.Slip['0.1'] -gt 0 -and ($dZ -join ',') -ceq '0.1' -and [string]$repZ.State['0.1'].Content -ceq 'diff') "vraie Add-ContentSpliceCheck, pistes a zones de l original (Rep.ZoneRef) : 0.0 copie fidele, (a) non faite, (b) $($cz.Slip['0.0']) : non differente ; 0.1 abimee pres de l index : (b) $($cz.Slip['0.1']), differente (« $($dZ -join ',') »)"
+# C14b (12.15, etape 12p) : piste a zones sans repere commun avec l original autour de l index (0.0, zones reproduites) : non
+# comparee, donc citee et pas comptee saine ; 0.1, comparee autour de l index, reste comptee
+Write-CcScp $fC3 @{ 0 = (Get-CcFlux (New-CcRevs (New-CcData 24000) 3)); 1 = (Get-CcFlux (New-CcRevsZ $k6 $zFarC)) } 3
+$repY = New-CcRep $fC3 $keysZ; $repY.SpliceRef = $fO3; Start-ContentRef $repY
+$repY.ZoneRef = $repZ.ZoneRef; $repY.ZoneRes = @{ '0.0' = @{ Ok = $true }; '0.1' = @{ Ok = $true } }
+Add-ContentSpliceCheck $repY $keysZ; $null = Set-ContentVerdicts $repY $keysZ; $cy = $repY.Content
+foreach ($k in $keysZ) { $repY.State[$k].Level = 0; $repY.State[$k].Weak = $false }
+$ncY = [string](Get-RestoreNotComparedText @{ Read = @{} } @{ Cmp = @{ Why = ''; Done = $cy.Done; Slip = $cy.Slip; Excl = $cy.Excl; Skip = $cy.Skip; Near = @() } })
+Chk 'C14b' (-not $cy.Why -and (@($cy.Skip.Keys) -join ',') -ceq '0.0' -and -not $cy.Slip.ContainsKey('0.0') -and [int]$cy.Slip['0.1'] -eq 0 -and (@(Get-RepUncompared $repY $keysZ) -join ',') -ceq '0.0' -and
+    $ncY.Contains("1 piste(s) protégée(s), instable(s) ou sans repère commun n'ont pas pu être comparée(s) à l'original (0.0) : un décalage n'y serait pas vu.")) "piste a zones non comparable autour de l index : Skip « $(@($cy.Skip.Keys) -join ',') », non comptee saine « $(@(Get-RepUncompared $repY $keysZ) -join ',') », ecran de fin « $($ncY.Trim()) »"
 foreach ($p in @($fO3, $fC3)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
 $script:Restore = $null
 
@@ -502,6 +512,20 @@ $jrW = @{}; foreach ($tn in @($tO.Keys)) { $pp = @($tO[$tn])[0].PSObject.Propert
 function Find-WriteZones($rep) { return @() }
 function Add-WriteZoneNote($rep, [int[]]$skipHeads = @()) { return 0 }
 function Update-TargetWriteFp($rep, $reads) { }
+# L13b (12.15, etape 12p) : image ecrite telle quelle avec un point de fin d ecriture (Rep.SpliceWin) : fenetre du point
+# ecartee du constat, comme pour une copie. 0.0 abimee dans la fenetre, 0.1 loin d elle, 1.0 hors du point (sans fenetre),
+# 1.1 decalee de 40 intervalles (bords tolerants)
+$fKO = Join-Path $here 'cc-image-point.scp'; $fKC = Join-Path $here 'cc-disque-point.scp'; $kB = @('0.0', '0.1', '1.0', '1.1')
+Write-CcScp $fKO @{ 0 = (Get-CcFlux $o2); 1 = (Get-CcFlux $o2); 2 = (Get-CcFlux $o2); 3 = (Get-CcFlux $o2) } 3
+Write-CcScp $fKC @{ 0 = (Get-CcFlux (New-CcRevs (Set-CcDamage $k2 3000) 3)); 1 = (Get-CcFlux (New-CcRevs (Set-CcDamage $k2 5000) 3)); 2 = (Get-CcFlux (New-CcRevs (Set-CcDamage $k2 3000) 3)); 3 = (Get-CcFlux (New-CcRevs (Get-CcRot $k2 40) 3)) } 3
+function Invoke-CcPoint($win, $gap = @{}) {
+    $rp = New-CcRep $fKC $kB; $rp.SpliceWin = $win
+    $rp.Content = @{ Path = $fKO; Proc = $null; Why = ''; Ref = (Read-ScpTrackRevs $fKO); Done = @{}; Skip = @{}; Sure = @{}; Guard = @{}; Unsure = @{}; By = $false; Gap = $gap }
+    Add-ContentCheck $rp $kB; return @(@($kB | ForEach-Object { [string]$rp.Content.Done[$_] }) + [string]$rp.Content.Why)
+}
+$pt0 = Invoke-CcPoint $null; $pt1 = Invoke-CcPoint @{ '0.0' = $wC; '0.1' = $wC; '1.1' = $wC }
+Chk 'L13b' ($pt0[4] -ceq '' -and $pt1[4] -ceq '' -and [int]$pt0[0] -gt 0 -and [int]$pt0[1] -gt 0 -and [int]$pt0[2] -gt 0 -and [int]$pt0[3] -gt 0 -and $pt1[0] -ceq '0' -and [int]$pt1[1] -gt 0 -and $pt1[2] -ceq $pt0[2] -and $pt1[3] -ceq '0') "constat du contenu, blocs differents sans fenetre $($pt0[0..3] -join '/'), avec $($pt1[0..3] -join '/') : pres du point, plus de difference ; loin de lui ou sur une piste sans point : difference gardee"
+foreach ($p in @($fKO, $fKC)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
 function Stop-WriteCheck([switch]$GwError, [switch]$Erasing) { $script:WcaEnd = -1 }
 function Complete-WriteCheck([switch]$GwError) { $script:WcaEnd++ }
 function Get-RepPassWhat($rep) { return '' }

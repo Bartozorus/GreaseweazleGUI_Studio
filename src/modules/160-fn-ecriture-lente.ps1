@@ -275,8 +275,9 @@ function Update-WriteProgress {
     # viennent d Update-WriteWarmupProgress ; pendant le controle, le libelle est celui de sa passe (Invoke-RepNextCmd)
     $wp = $script:WriteProg
     if (-not $wp -or $script:WriteWarm) { return }
-    # 12.15 rc4 : effacement qui va etre relance (Hang, Test-GwHangEnd, 110), derniere commande comprise : pas fini
-    if (-not ($script:GwProc -or $script:Chain.Count -gt 0 -or $script:Rep -or ($script:GwPortRetry -and $script:GwPortRetry.Hang))) { Complete-WriteProgress; return }
+    # 12.15 rc4 : commande qui va etre relancee (GwPortRetry, 110 : effacement qui ne repondait plus ; etape 12p : port perdu
+    # aussi), derniere commande comprise : pas fini
+    if (-not ($script:GwProc -or $script:Chain.Count -gt 0 -or $script:Rep -or $script:GwPortRetry)) { Complete-WriteProgress; return }
     # 12.11 (L11) : libelle pris par une autre etape avant la fin de gw (Arreter : Stop-WriteWarmup, Stop-WriteCheck ; gw
     # tue mais pas encore fini) : ni barre ni libelle de l ecriture, la fin le garde (Get-WriteProgEnd)
     if ($wp.Seg -ne 'check' -and [string]$lblWCal.Text -cne [string]$wp.Text) { return }
@@ -294,12 +295,17 @@ function Get-WriteProgEnd($wp) {
     # l ecriture entier, Get-ProgPlanFrac) et la derniere sans echec (ProgFailed : code non nul, gw non lance ;
     # GwLastIncomplete : code 0 mais operation incomplete, 600) ; sinon interrompue (erreur, arret, gw introuvable)
     # 12.12 rc9 : issue notee (WriteProgEndOk : ecriture terminee), lue par Complete-WriteProgress pour la page « Ecrire »
-    $script:WriteProgEndOk = $false
-    if (-not $wp -or [string]$lblWCal.Text -cne [string]$wp.Text) { return $null }
-    if ($wp.Seg -ne 'check') {
+    # Etape 12p : WriteProgWrote : commandes d ecriture de l image toutes finies sans echec, quoi qu il arrive ensuite (controle
+    # commence, ou libelle pris par une autre etape)
+    $script:WriteProgEndOk = $false; $script:WriteProgWrote = $false
+    if (-not $wp) { return $null }
+    if ($wp.Seg -eq 'check') { $script:WriteProgWrote = $true }
+    else {
         $pf = Get-ProgPlanFrac
-        if ($null -eq $pf -or [double]$pf -lt 1.0 - 1e-9 -or $script:ProgFailed -or $script:GwLastIncomplete) { return (T 'Écriture interrompue : voir le journal.') }
+        $script:WriteProgWrote = ($null -ne $pf -and [double]$pf -ge 1.0 - 1e-9 -and -not $script:ProgFailed -and -not $script:GwLastIncomplete)
     }
+    if ([string]$lblWCal.Text -cne [string]$wp.Text) { return $null }
+    if (-not $script:WriteProgWrote) { return (T 'Écriture interrompue : voir le journal.') }
     $script:WriteProgEndOk = $true
     return (T 'Écriture terminée.')
 }
@@ -310,7 +316,8 @@ function Complete-WriteProgress {
     if (-not $wp) { return }
     $t = Get-WriteProgEnd $wp
     # 12.12 rc9 : issue gardee pour l ecran de fin de la page « Ecrire » (Get-WrResult, 147 : ecriture sans controle)
-    $script:WriteProgLast = @{ Text = [string]$t; Ok = [bool]$script:WriteProgEndOk; Check = [bool]$wp.Check }
+    # Etape 12p : Wrote, ecriture finie (Get-WriteProgEnd) ; Seg, phase en cours a la fin ; Ver, bilan de verification de gw (110)
+    $script:WriteProgLast = @{ Text = [string]$t; Ok = [bool]$script:WriteProgEndOk; Check = [bool]$wp.Check; Wrote = [bool]$script:WriteProgWrote; Seg = [string]$wp.Seg; Ver = [string]$wp.Ver }
     if ($t) { $lblWCal.Text = $t; $lblWCal.Visible = $true }
     $pbWCal.Visible = $false
     if (-not $script:Cal) { $script:ProgPlan = $null }

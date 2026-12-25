@@ -5,6 +5,7 @@
 # vue courante (listes $script:WrFormCtl, WrChoiceCtl, WrRunCtl, WrResCtl).
 $script:WrSel = $null; $script:WrMode = 'slow'; $script:WrRun = $null; $script:WrView = 'form'; $script:WrResult = $null
 $script:WrNote = ''; $script:WrSync = $false; $script:LibOpLast = $null; $script:WriteProgLast = $null
+$script:WrTabKeep = $null      # etape 12p : reglages de l onglet Ecriture d avant le prereglage pose par la page (Set-WrMode, 147)
 
 $tabWr = New-TabPage (T 'Écrire'); $tabWr.AutoScroll = $true
 $script:WrBorder = [System.Drawing.Color]::FromArgb(205, 212, 224)

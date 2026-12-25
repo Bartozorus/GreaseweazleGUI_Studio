@@ -295,10 +295,29 @@ foreach ($c in 'reprise', 'oubliee') {
     if (-not $ok -or (Get-SkStore) -cne $w -or (Get-LogN $BS) -ne [int][bool]$w -or $inCfg -ne [bool]$w) { $e10 += "$c : retour $ok, $($it.Count) ligne(s), « $(Get-SkStore) », $(@($script:Log) -join ' | ')" }
 }
 Chk 'S10' ($e10.Count -eq 0) "courbe croisee retablie : sa table, et elle seule, reprise et enregistree avec elle ; table « oubliee » : pas reprise ; ecarts : $(if ($e10.Count) { $e10 -join ' // ' } else { 'aucun' })"
+# S10d (12.15, etape 12p) : table du magasin melee de deux courbes (une seule tete vaut apres le retour), la complete dans la
+# copie : le retour la reprend ; deux tetes deja servies, ou complete oubliee : rien ; jamais au demarrage
+$e10d = @()
+foreach ($c in @(@('melee', 'A>0|std=2026-12-20 18:00:00', 1), @('egale', 'A>0|std=2026-12-22 18:00:00', 0), @('oubliee', 'A>0|std=2026-12-22 18:00:00', 0))) {
+    Reset-Sk "s10d$($c[0])"; $script:PatternTables['A>0|std'] = New-SkTable 'std' '2026-12-20 18:00:00'; [void](Save-Config)
+    $script:TNow = $script:TNow.AddMinutes(1); [void](Backup-ConfigBeforeRef @('A>0|std_h0', 'A>0|std_h1') 'replace')
+    $mix = New-SkTable 'std' '2026-12-22 18:00:00' 1; if ($c[0] -cne 'egale') { $mix.XDate['1'] = '20/12/2026 10:00' }
+    foreach ($h in 0, 1) { Set-DriveCurve 'A>0' "std_h$h" (New-SkCurve 'std' $h '20/12/2026 10:00') }
+    $script:PatternTables['A>0|std'] = $mix; [void](Save-Config)
+    if ($c[0] -ceq 'oubliee') { $o = Read-Sk $script:Resc; $q = $o.tables.PSObject.Properties['A>0|std'].Value; if ($q.PSObject.Properties['previousForgotten']) { $q.previousForgotten = '22/12/2026' } else { $q | Add-Member -NotePropertyName previousForgotten -NotePropertyValue '22/12/2026' }; [System.IO.File]::WriteAllText($script:Resc, ($o | ConvertTo-Json -Depth 12), $utf8); $script:PatternRescue = $null }
+    $rd = @(); foreach ($f in @(Get-CalibBackFiles)) { $b = Read-CalibBackup $f; if ($b.Ok) { $rd += , $b } }
+    $it = @(@(Get-CalibBackItems $rd) | Where-Object { [string]$_.EraDrive -eq 'A>0' -and [string]$_.Family -ceq 'std' })
+    $script:Log.Clear(); $script:TNow = $script:TNow.AddMinutes(1); $ok = ($it.Count -ge 1 -and (Restore-CalibBack $it[0] -Confirmed))
+    if (-not $ok -or (Get-SkStore) -cne $c[1] -or (Get-LogN $BS) -ne $c[2]) { $e10d += "$($c[0]) : retour $ok, « $(Get-SkStore) », $(@($script:Log) -join ' | ')" }
+}
+Reset-Sk 's10dd'; $script:PatternTables['A>0|std'] = New-SkTable 'std' '2026-12-20 18:00:00'; [void](Save-Config)
+$mix = New-SkTable 'std' '2026-12-22 18:00:00' 1; $mix.XDate['1'] = '20/12/2026 10:00'; $script:PatternTables['A>0|std'] = $mix; [void](Save-Config)
+Clear-Sk; [void](Load-Config); if ((Get-SkStore) -cne 'A>0|std=2026-12-22 18:00:00') { $e10d += "demarrage : « $(Get-SkStore) »" }
+Chk 'S10d' ($e10d.Count -eq 0) "retour a une calibration precedente : table melee de deux courbes remplacee par la complete de la copie ; table qui sert deja aux deux tetes, version oubliee, demarrage : rien ne change ; ecarts : $(if ($e10d.Count) { $e10d -join ' // ' } else { 'aucun' })"
 Reset-Sk 's10e'; Set-SkBoth; [void](Save-Config)
 $script:MsgText = @(); $script:DriveCurves['A|std'] = $script:DriveCurves['A>0|std_h0']; $script:Answer = 'Yes'; Reset-CalibProfiles; $script:Answer = 'OK'; [void](Save-Config); $mg = $script:MsgText -join ''; $st = Get-SkStore; $nc = $script:DriveCurves.Count; $c = Get-SkCopy 'A>0|std'
 Clear-Sk; [void](Load-Config); $st2 = Get-SkStore
-Chk 'S10b' ($st -ceq '' -and $nc -eq 0 -and $st2 -ceq '' -and $c -and [string]$c.forgotten -ceq '' -and [string]$c.table.at -ceq '2026-12-20 18:00:00' -and $mg.Contains("Les tables par motif apprises pour un lecteur cible (2) sont effacées aussi. Leur copie de secours est gardée : une table revient avec sa courbe croisée si « Revenir à une calibration précédente » la rétablit.")) '« Effacer les calibrations » : fenetre exacte, magasin vide, rien de repris au chargement suivant (plus de courbe) ; la copie garde les tables, sans marque'
+Chk 'S10b' ($st -ceq '' -and $nc -eq 0 -and $st2 -ceq '' -and $c -and [string]$c.forgotten -ceq '' -and [string]$c.table.at -ceq '2026-12-20 18:00:00' -and $mg.Contains("Les tables par motif apprises pour un lecteur cible (2) sont effacées aussi. Leur copie de secours est gardée : une table revient avec sa courbe croisée si « Revenir à une calibration précédente » la rétablit, et si la copie la garde encore (deux versions au plus).")) '« Effacer les calibrations » : fenetre exacte, magasin vide, rien de repris au chargement suivant (plus de courbe) ; la copie garde les tables, sans marque'
 
 Reset-Sk 's10f'; [void](New-Item -ItemType Directory -Path $script:Resc); Set-SkBoth; $script:DriveCurves['A|std'] = $script:DriveCurves['A>0|std_h0']; $script:Answer = 'No'; Reset-CalibProfiles; $script:Answer = 'OK'; $mg = $script:MsgText -join ''
 Chk 'S10c' ($mg.Contains("Les tables par motif apprises pour un lecteur cible (2) sont effacées aussi, et leur copie de secours n'a pas pu être écrite (voir le journal) : répondez Non pour les garder. Une fois effacées, seules des mesures par le lecteur cible en feront apprendre d'autres.") -and -not $mg.Contains('Leur copie de secours est gardée') -and $script:PatternTables.Count -eq 2 -and (Get-LogN 'Copie de secours des tables par motif non écrite (*) : *') -eq 1) '« Effacer les calibrations » sans copie possible : la fenetre le dit au lieu de promettre la copie ; « Non » garde tout'

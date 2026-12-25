@@ -592,6 +592,17 @@ Reset-State
 $st = @{}; foreach ($i in 0..9) { $r = New-Track 1.511 2.025; if ($i -ge 6) { $r = New-Track 1.480 2.010 }; $st["$([math]::Floor($i / 2)).$($i % 2)"] = Get-TrackMetrics $r }
 $null = Show-WriteCheckTable (New-CheckRep $st)
 Chk 'J5' ([string]$script:LastRes.AsymText -ceq '' -and @(Get-AsymLines).Count -eq 0 -and $script:LastRes.Count -eq 10) "controle sans signe commun (6 positives sur 10) : aucune ligne, phrase vide"
+# J4b (12.15, etape 12p) : copie d une restauration : la piste differente l est de l original, pas d une image
+$j4b = @()
+foreach ($c in @(@('fr', $true, ", contenu différent de l'original", ", décalée près de l'index"), @('en', $true, ', differs from the original', ', shifted near the index'), @('fr', $false, ", illisible : contenu différent de l'image", ", illisible : contenu différent de l'image"))) {
+    Reset-State; $script:Lang = $c[0]; $st4b = @{}; foreach ($k in '2.0', '3.0', '4.0') { $st4b[$k] = Get-TrackMetrics (New-Track 1.511 2.025) }
+    foreach ($k in '2.0', '3.0') { $st4b[$k].Content = 'diff'; $st4b[$k].Level = 2 }
+    $rp4b = New-CheckRep $st4b; $rp4b.Content = @{ Orig = $(if ($c[1]) { 'original.scp' } else { '' }); SlipOnly = @{ '3.0' = 0 } }
+    $null = Show-WriteCheckTable $rp4b; $script:Lang = 'fr'
+    $tx4b = @(@($lvAl.Items) | ForEach-Object { [string]$_.SubItems[1].Text })
+    if ($tx4b.Count -ne 3 -or -not $tx4b[0].EndsWith($c[2]) -or -not $tx4b[1].EndsWith($c[3]) -or $tx4b[2].Contains(',')) { $j4b += "$($c[0]) $($c[1]) : $($tx4b -join ' | ')" }
+}
+Chk 'J4b' ($j4b.Count -eq 0) "tableau du controle : copie d une restauration, contenu different de l original ou piste decalee pres de l index ; ecriture d une image : texte d avant ; ecarts : $(if ($j4b.Count) { $j4b -join ' // ' } else { 'aucun' })"
 # Couleur des lignes dans le journal : texte courant, ni erreur ni reserve (aucun mot des motifs de Get-LogColor)
 $script:LogColors = @{ cmd = 'cmd'; dim = 'dim'; std = 'std'; ok = 'ok'; warn = 'warn'; err = 'err' }
 $cols = @()
@@ -2347,11 +2358,12 @@ $wantH = ($kAsymW -f 'Atelier 2') + ($kErrW -f 'Atelier 2', '1', (Format-TrackLi
 $avgM3 = [math]::Round((@($script:AlignLast.Values | ForEach-Object { [double]$_.Score }) | Measure-Object -Sum).Sum / 10, 0)
 $m3a = ($script:M3Calls -eq 1 -and $lvAl.Columns.Count -eq 14 -and @(@($lvAl.Items) | Where-Object { $_.SubItems.Count -ne 14 }).Count -eq 0 -and @(@($lvAl.Items) | Where-Object { $null -eq $_.Tag.M.AsymExp }).Count -eq 0 -and
         $script:AlignLast['0.0'].Score -eq 109 -and $script:AlignLast['0.1'].Score -eq 89 -and $resM3.Avg -eq $avgM3)   # 12.12 finale : score moyen dans Res.Avg
+$m3o = ([string]$resM3.OffsetText -ceq '' -and [string]$resM3.GainText -cne '' -and @($logM3 | Where-Object { $_ -like 'Mesure : Décalage corrigible*' }).Count -eq 0)   # 12.15 (etape 12p)
 $m3b = ([string]$resM3.AsymFor.Target -ceq 'Atelier 2' -and [string]$resM3.AsymFor.Src -ceq '0' -and [string]$resM3.AsymJudge -ceq 'off' -and [string]$resM3.AsymLine -ceq $wU -and [bool]$resM3.TargetWarn -and
         ([string]$resM3.HealthText).EndsWith($wantH) -and ([string]$resM3.HealthText).StartsWith('SUPPORT SAIN') -and $resM3.Health -eq 0 -and ([string]$resM3.AsymText).StartsWith(($kOff -f 'Atelier 2', '+0,060', '+0,039', '0')))
 $m3c = ($iPlan -ge 0 -and $iHealth -eq $iPlan + 1 -and $logM3[$iHealth].EndsWith($wantH))
 # Case decochee, mode reglage du lecteur, plan impossible (une ligne de journal), sans lecteur cible : mesure de toujours
-$m3d = @()
+$m3d = @(); $m3p = @()
 foreach ($v in 'decochee', 'guide', 'impossible', 'sanscible') {
     Reset-State; $script:M3Calls = 0
     $chkAlTarget.Checked = ($v -cne 'decochee'); $chkAlGuide.Checked = ($v -ceq 'guide')
@@ -2363,10 +2375,12 @@ foreach ($v in 'decochee', 'guide', 'impossible', 'sanscible') {
     $ok = ((@(Get-CellsX) -join ' ') -ceq ($wantCellsM -join ' ') -and $r.Avg -eq 135 -and [string]$r.AsymText -ceq $expL -and -not $r.ContainsKey('AsymFor') -and -not $r.TargetWarn -and $lvAl.Columns.Count -eq 12 -and
            $imp -eq $(if ($v -ceq 'impossible') { 1 } else { 0 }) -and $script:M3Calls -eq $(if (@('decochee', 'guide') -contains $v) { 0 } else { 1 }))
     if (-not $ok) { $m3d += $v }
+    if (-not ([string]$r.OffsetText).StartsWith('Décalage corrigible : tête 0 +')) { $m3p += "$v : « $($r.OffsetText) »" }
     $script:M3Plan = @{ On = $true; Why = ''; Tgt = 'Atelier 2'; Src = '0'; Excess = @{ 0 = @(60); 1 = @(60) }; Gain = @{ 0 = 2.0; 1 = 2.0 }; Text = 'x' }
 }
 $chkAlTarget = $null; $chkAlGuide = $null
 Chk 'M3' ($m3a -and $m3b -and $m3c -and $m3d.Count -eq 0) "vraie mesure jugee pour le lecteur cible : plan demande une fois, 12 colonnes, attendue sur chaque piste, scores 109 et 89 (125 et 145 sans), moyenne $($resM3.Avg) ($m3a) ; phrase, ligne de la carte, avis a la suite de l etat du support, qui reste SAIN ($m3b) ; ligne du plan juste avant l etat du support au journal ($m3c) ; case decochee, mode reglage, plan impossible (une ligne), sans lecteur cible : mesure de toujours (en defaut : $(if ($m3d.Count) { $m3d -join ', ' } else { 'aucun' }))"
+Chk 'M3o' ($m3o -and $m3p.Count -eq 0) "mesure jugee pour le lecteur cible : pas de phrase « Decalage corrigible » (« $($resM3.OffsetText) »), ni au journal ; en-tete de l export garde (« $($resM3.GainText) ») ; autres mesures : phrase gardee ; ecarts : $(if ($m3p.Count) { $m3p -join ' | ' } else { 'aucun' })"
 # M4 : carte d une mesure jugee pour le lecteur cible (vraie Get-QualityCardModel) : ligne de l asymetrie attendue, etat du
 # support suivi de l avis, encre d avertissement, pastille ; mesure de toujours sans eux. Titre d etat d un controle : a
 # verifier ou a refaire sans piste faible ; « Aucune piste analysable » seulement sans piste lisible

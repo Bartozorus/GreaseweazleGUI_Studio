@@ -187,6 +187,22 @@ $nLog = @($script:RLog | Where-Object { $_ -ceq $kNc }).Count
 $script:Lang = 'en'; $en = T $kNc; $script:Lang = 'fr'
 Chk 'QS3' (-not $s1 -and -not $s2 -and $keep2 -and $s3 -and $reset3 -and -not $s4 -and $s5 -and $nLog -eq 2 -and $script:RLog.Count -eq 2 -and $en -ceq 'Measurement: disk, tracks or drive differ from the previous measurement; trend and best average restart from this measurement.') "premiere mesure : serie ouverte ($s1) ; meme disquette relue : serie gardee ($s2, mesure precedente et meilleure moyenne gardees $keep2) ; autre disquette : nouvelle serie ($s3, oubli $reset3) ; relue : gardee ($s4) ; retour a A : nouvelle serie ($s5) ; $nLog ligne(s) de journal ; anglais"
 
+# QS5 (12.15, etape 12p) : reglage du lecteur et mesure continue (-DriveOnly) : lecteur et pistes seulement
+$script:AlignDisk = $idA; $script:AlignPrev = 80; $script:AlignBest = @{ '_global' = 75 }; $script:RLog.Clear()
+$d1 = Set-AlignSeries $idB $pB -DriveOnly; $k1 = ($script:AlignPrev -eq 80 -and [object]::ReferenceEquals($script:AlignDisk, $idA) -and $script:RLog.Count -eq 0)
+$d2 = Set-AlignSeries $idAb $pA2 -DriveOnly; $script:AlignDisk = $idA; $d3 = Set-AlignSeries $idA5 $pA5 -DriveOnly
+$script:AlignDisk = $idA; $d4 = Set-AlignSeries $idB $pB
+$call5 = [string]$f190['Invoke-AlignAnalysis'].Extent.Text
+Chk 'QS5' (-not $d1 -and $k1 -and $d2 -and $d3 -and $d4 -and $call5.Contains('$script:AlignTmp -DriveOnly:([bool]($script:AlignLoop -or ($chkAlGuide -and $chkAlGuide.Checked))))')) "reglage du lecteur, mesure continue : contenu non retrouve, serie gardee ($d1), sans ligne de journal ; autre lecteur ($d2) ou autres pistes ($d3) : nouvelle serie ; hors de ces modes : nouvelle serie ($d4)"
+# QS6 (12.15, etape 12p) : premiere mesure sans empreinte : la serie prend celle de la premiere mesure qui en a une
+$script:AlignDisk = $null; $script:AlignPrev = $null; $script:AlignBest = @{}; $script:RLog.Clear()
+$n1 = Set-AlignSeries $idN $pA; $script:AlignPrev = 80
+$n2 = Set-AlignSeries $idN $pA; $k2 = [object]::ReferenceEquals($script:AlignDisk, $idN)
+$n3 = Set-AlignSeries $idA $pA; $k3 = ($script:AlignPrev -eq 80 -and [object]::ReferenceEquals($script:AlignDisk, $idA))
+$n4 = Set-AlignSeries $idN $pA2; $k4 = [object]::ReferenceEquals($script:AlignDisk, $idA)
+$n5 = Set-AlignSeries $idB $pB
+Chk 'QS6' (-not $n1 -and -not $n2 -and $k2 -and -not $n3 -and $k3 -and -not $n4 -and $k4 -and $n5 -and $script:RLog.Count -eq 1) "premiere mesure sans empreinte ($n1), relue sans ($n2), puis avec : serie gardee ($n3) et reconnue par elle ($k3) ; empreinte gardee ensuite ($k4) ; autre disquette : nouvelle serie ($n5)"
+
 '--- QS4 : branchement (statique)'
 $iaa = [string]$f190['Invoke-AlignAnalysis'].Extent.Text
 $i1 = $iaa.IndexOf('Set-AlignSeries (Get-AlignDiskId $tracks $script:AlignTmp $drvM $amk'); $i2 = $iaa.IndexOf("if (-not `$script:AlignBest.ContainsKey('_global')")

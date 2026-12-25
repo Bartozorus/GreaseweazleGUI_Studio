@@ -571,6 +571,21 @@ Chk 'U7' ($u7s -ceq 'step 1 ok|164 tracks: 160 healthy, 0 to watch, 0 critical, 
 Set-FkDisk 80 @{ '79.1' = 'nosig' }; $u8 = Invoke-RzRead $fDummy; $u8s = Get-FkStep
 Chk 'U8' ($u8.Read.UnfKeys.Count -eq 0 -and $u8.Read.CritKeys.ContainsKey('79.1') -and $u8s -ceq 'step 1 warn|160 pistes : 159 saines, 0 à surveiller, 1 critiques') "sans signal au cylindre 79 (dernier de la geometrie standard) : critique, pas non formatee, « $u8s »"
 
+# U9 (12.15, etape 12p) : refus dont les critiques, fin de disque mise a part, sont d une seule tete, l autre ayant des pistes
+# saines : disquette simple face ou tete sale ; critiques des deux tetes, ou autre tete sans piste saine : texte d avant
+$g9 = @()
+$w9f = 'fail 1 lecture sans données exploitables : 84 piste(s) critique(s) sur 164, toutes sur la tête 1 (fin du disque mise à part). Disquette simple face, que la restauration ne prend pas en charge, ou tête 1 encrassée ?'
+$w9e = 'fail 1 read without usable data: 84 critical track(s) out of 164, all on head 1 (end of the disk aside). Single-sided disk, which the restoration does not support, or dirty head 1?'
+$w9o = "fail 1 lecture sans données exploitables : {0} piste(s) critique(s) sur 164. Disquette vierge, original dans un autre lecteur que le lecteur ALPHA, ou têtes sales ?"
+foreach ($c in @(@('simple face', 'fr', 'nosig', '', $w9f), @('anglais', 'en', 'nosig', '', $w9e), @('critique sans etre sans signal', 'fr', 'crit', '', $w9f), @('une critique sur l autre tete', 'fr', 'nosig', 'crit', ($w9o -f 85)), @('autre tete a surveiller', 'fr', 'nosig', 'watch', ($w9o -f 84)))) {
+    $o9 = $o80.Clone(); foreach ($i in 0..79) { $o9["$i.1"] = $c[2] }
+    if ($c[3] -ceq 'crit') { $o9['7.0'] = 'crit' } elseif ($c[3] -ceq 'watch') { foreach ($i in 0..79) { $o9["$i.0"] = 'watch' } }
+    $script:Lang = $c[1]; Set-FkDisk 82 $o9; $null = Invoke-RzRead $fDummy; $script:Lang = 'fr'
+    $x9 = @($script:RsCalls | Where-Object { $_.StartsWith('fail 1 ') })
+    if ($x9.Count -ne 1 -or $x9[0] -cne $c[4]) { $g9 += "$($c[0]) : « $($x9 -join ' | ') »" }
+}
+Chk 'U9' ($g9.Count -eq 0) "refus d une disquette simple face (82 cylindres) : la cause dite est la bonne, en francais et en anglais ; deux tetes critiques ou autre tete sans piste saine : texte d avant ; ecarts : $(if ($g9.Count) { $g9 -join ' // ' } else { 'aucun' })"
+
 '--- E : pistes faibles en fin de tete (B6, vraie Get-RestoreEdgeGroup)'
 function New-EdgeRead([int]$cyls, $lvOver = @{}, $extra = @{}) {
     $lv = @{}; for ($c = 0; $c -lt $cyls; $c++) { foreach ($h in 0, 1) { $lv["$c.$h"] = 0 } }
