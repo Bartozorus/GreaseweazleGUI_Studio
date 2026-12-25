@@ -753,6 +753,17 @@ function Complete-RestoreRead {
                 }
                 Fail-Restore 1 ((T "lecture sans données exploitables : {0} piste(s) critique(s) sur {1}. Disquette vierge, original dans un autre lecteur que le lecteur {2}, ou têtes sales ?") -f "$crit", "$n", "$($r.Drive)"); return
             }
+            # Etape 12r : une tete presque muette, l autre bonne : au moins les trois quarts des pistes lues par l une critiques, moins
+            # d un quart par l autre, 40 pistes lues au moins par chacune (fin du disque mise a part) : tete ou lecteur en defaut
+            # plutot que la disquette. Seuils de prudence, choisis sans mesure
+            $hn = @(0, 0); $hk = @(0, 0)
+            foreach ($k in @($lvAll.Keys)) { $kc = [int](([string]$k -split '\.')[0]); $kh = [int](([string]$k -split '\.')[1]); if ($kc -lt $std -and $kh -le 1) { $hn[$kh]++; if ($critKeys.ContainsKey($k)) { $hk[$kh]++ } } }
+            foreach ($h in 0, 1) {
+                $o = 1 - $h
+                if ($hn[0] -ge 40 -and $hn[1] -ge 40 -and $hk[$h] * 4 -ge $hn[$h] * 3 -and $hk[$o] * 4 -lt $hn[$o]) {
+                    Fail-Restore 1 ((T "lecture sans données exploitables sur la tête {0} : {1} piste(s) critique(s) sur les {2} lues par cette tête, {3} sur {4} par l'autre. Tête {0} encrassée, ou lecteur en défaut ? Nettoyez les têtes, puis relancez la restauration.") -f "$h", "$($hk[$h])", "$($hn[$h])", "$($hk[$o])", "$($hn[$o])"); return
+                }
+            }
             # Pistes deja critiques (cylindres non formates, protection) ou a zone instable (bits faibles) sur l original :
             # ni reecrites ni comptees au controle de la copie, jamais reecrites sur une disquette identique a l original
             # 12.15 rc2 : Crit reste le compte de la garde (non formatees comprises) ; ZoneKeys, ZoneDrive (lecteur qui a lu

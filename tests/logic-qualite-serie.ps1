@@ -224,9 +224,41 @@ else {
             $script:AlignDisk = $idA; $null = Set-AlignSeries $idB $pB -DriveOnly:(Get-QsDriveOnly); $script:QualView.Pass = 2; $script:AlignFresh = $false; if ((Set-AlignSeries $idB $pB -DriveOnly:(Get-QsDriveOnly)) -or -not [object]::ReferenceEquals($script:AlignDisk, $idB)) { $b7 += 'suite de la nouvelle serie' }
         }
     }
-    $script:AlignLoop = $false; $chkAlGuide = $null
+    # Etape 12r (N7b) : la MEME disquette devenue illisible (flux sans structure, aucune piste saine, donc aucune empreinte) :
+    # serie gardee dans tous les modes. Cas voisins : disquette saine
+    # mais sans empreinte (cellule de 2 400 ns) : autre disquette hors du guide (N7) ; haute densite (jamais saine pour cette
+    # mesure : intervalles hors classe), piste de l empreinte seule mal lue, lecture illisible sans metriques : serie gardee
+    $rN = [int[]]::new(20000); [long]$xN = 4321; for ($i = 0; $i -lt $rN.Length; $i++) { $xN = ($xN * 48271) % 2147483647; $rN[$i] = 2500 + [int]($xN % 7000) }
+    $tU = @{}; $tH = @{}; $tD = @{}; for ($tn = 0; $tn -lt 6; $tn++) { $tU[$tn] = @($rN, $rN, $rN); $rH = New-QsRev (31000 + 7 * $tn + 1) 2400; $tH[$tn] = @($rH, $rH, $rH); $rD = New-QsRev (31000 + 7 * $tn + 1) 1000; $tD[$tn] = @($rD, $rD, $rD) }
+    $pU = Join-Path $here 'disque-a-illisible.scp'; Write-QsScp $pU $tU 3; $tkU = Read-ScpFile $pU -IdxJoin; $mU = Get-QsMetrics $tkU; $idU = Get-AlignDiskId $tkU $pU 'ALPHA' $mU
+    $pH = Join-Path $here 'disque-2400.scp'; Write-QsScp $pH $tH 3; $tkH = Read-ScpFile $pH -IdxJoin; $mH = Get-QsMetrics $tkH; $idH = Get-AlignDiskId $tkH $pH 'ALPHA' $mH
+    $pD = Join-Path $here 'disque-hd.scp'; Write-QsScp $pD $tD 3; $tkD = Read-ScpFile $pD -IdxJoin; $mD = Get-QsMetrics $tkD; $idD = Get-AlignDiskId $tkD $pD 'ALPHA' $mD
+    if (@($idU.Fp | Where-Object { $_ }).Count -or @($idD.Fp | Where-Object { $_ }).Count -or [string]$idD.Keys -cne [string]$idA.Keys -or [int]$mD['0.0'].Level -eq 0 -or @($idH.Fp | Where-Object { $_ }).Count -or [string]$idU.Keys -cne [string]$idA.Keys -or [string]$idH.Keys -cne [string]$idA.Keys -or [int]$mH['0.0'].Level -ne 0 -or $mH['0.0'].NoSignal -or
+        @($mU.Keys | Where-Object { -not $mU[$_].Bad -and -not $mU[$_].NoSignal -and [int]$mU[$_].Level -eq 0 }).Count) { $b7 += "lectures sans empreinte mal fabriquees : sans empreinte, niveau $($mH['0.0'].Level), hors classe $($mH['0.0'].Ooc), trous $($mH['0.0'].Dr), cellule $($mH['0.0'].Cell), jitter $($mH['0.0'].J), sans signal $($mH['0.0'].NoSignal) ; illisible : niveau $($mU['0.0'].Level), $($idU.Keys), $($idH.Keys)" }
+    $mP = @{}; foreach ($k in $mH.Keys) { $mP[$k] = $mH[$k].Clone() }; $mP['0.0'].Level = 2
+    foreach ($c in @(@{ N = 'simple'; L = $false; F = $true; G = $false; W = $true }, @{ N = 'continue, premiere passe'; L = $true; F = $true; G = $false; W = $true }, @{ N = 'continue, deuxieme passe'; L = $true; F = $false; G = $false; W = $false }, @{ N = 'guide'; L = $false; F = $true; G = $true; W = $false })) {
+        $script:AlignLoop = $c.L; $script:QualView = @{ Pass = 1 }; $script:AlignFresh = $c.F; $chkAlGuide = New-Object PSObject -Property @{ Checked = $c.G }
+        foreach ($d in @(@{ N = 'illisible'; I = $idU; P = $pU; M = $mU; W = $false }, @{ N = 'saine sans empreinte'; I = $idH; P = $pH; M = $mH; W = $c.W }, @{ N = 'haute densite'; I = $idD; P = $pD; M = $mD; W = $false }, @{ N = 'piste de l empreinte mal lue'; I = $idH; P = $pH; M = $mP; W = $false }, @{ N = 'illisible, sans metriques'; I = $idU; P = $pU; M = $null; W = $false })) {
+            $script:AlignDisk = $idA; $script:AlignPrev = 80; $script:AlignBest = @{ '_global' = 75 }; $script:RLog.Clear()
+            $r7 = Set-AlignSeries $d.I $d.P -DriveOnly:(Get-QsDriveOnly) -metrics $d.M
+            if ([bool]$r7 -ne $d.W -or ($null -eq $script:AlignPrev) -ne $d.W -or $script:RLog.Count -ne [int]$d.W -or [object]::ReferenceEquals($script:AlignDisk, $idA) -eq $d.W) { $b7 += "N7b $($c.N), $($d.N) : $r7" }
+        }
+    }
+    # Meme disquette dont seule la piste de l empreinte est devenue mauvaise (niveau 2, sans signal, instable, illisible), les autres
+    # saines : la lecture a une empreinte, prise sur une autre piste ; serie gardee dans tous les modes. Fichier de B : l empreinte
+    # de la serie n y est pas, comme sur une piste devenue mauvaise
+    foreach ($q in 'Level', 'NoSignal', 'Weak', 'Bad') {
+        $mQ = @{}; foreach ($k in $mA.Keys) { $mQ[$k] = $mA[$k].Clone() }; $mQ['0.0'][$q] = $(if ($q -ceq 'Level') { 2 } else { $true })
+        $idQ = Get-AlignDiskId $tB $pB 'ALPHA' $mQ; if ([int]$idQ.Tn -le 0 -or -not @($idQ.Fp | Where-Object { $_ }).Count) { $b7 += "N7c $q : empreinte de la piste $($idQ.Tn)" }
+        foreach ($g in $false, $true) { $script:AlignDisk = $idA; $script:AlignPrev = 80; $script:RLog.Clear(); if ((Set-AlignSeries $idQ $pB -DriveOnly:$g -metrics $mQ) -or $script:AlignPrev -ne 80 -or $script:RLog.Count) { $b7 += "N7c $q, reglage $g : autre disquette" } }
+    }
+    # Autre disquette, sa piste de l empreinte saine : reconnue, metriques donnees
+    $script:AlignDisk = $idA; if (-not (Set-AlignSeries $idB $pB -metrics $mB)) { $b7 += 'N7c, autre disquette saine' }
+    # Apres la lecture illisible, une autre disquette lisible est toujours reconnue (l empreinte de la serie est restee)
+    $script:AlignLoop = $false; $script:AlignFresh = $true; $chkAlGuide = $null; $script:AlignDisk = $idA
+    if ((Set-AlignSeries $idU $pU -metrics $mU) -or -not (Set-AlignSeries $idB $pB -metrics $mB)) { $b7 += 'N7b, autre disquette ensuite' }
 }
-Chk 'QS7' ($b7.Count -eq 0) "disquette changee avant une mesure continue : reconnue a la premiere passe, comme par une mesure simple ; meme disquette mal relue : serie gardee ; passes suivantes et mode guide : lecteur et pistes seulement ; ecarts : $(if ($b7.Count) { $b7 -join ' // ' } else { 'aucun' })"
+Chk 'QS7' ($b7.Count -eq 0) "disquette changee avant une mesure continue : reconnue a la premiere passe, comme par une mesure simple ; meme disquette mal relue, ou devenue illisible : serie gardee ; passes suivantes et mode guide : lecteur et pistes seulement ; ecarts : $(if ($b7.Count) { $b7 -join ' // ' } else { 'aucun' })"
 
 # QS8 (etape 12q) : disquette changee pendant une mesure continue ou en mode guide (-DriveOnly avec les metriques) : pistes
 # AmigaDOS fabriquees (generateur de logic-alignement-assistant, donnees tirees de la « disquette ») ; nouvelle serie quand la

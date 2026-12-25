@@ -11,10 +11,12 @@ $Wt = Get-TestRoot $Wt
 #  F2  saut d enregistrement : fichier change ou disparu : reecrit ; date seule changee : rien d ecrit ; seance type comptee.
 #  F1b, F1c, F1d et F2b passent aussi avant la correction sous PowerShell 7 : gardes, a lire sous Windows PowerShell 5.1 (integration
 #      continue) ; F1a prouve la correction de l enregistrement.
-#  F3  Load-Config : fichier vide ou sans objet garde sous .illisible ; fichier tenu ouvert : nouvelles lectures, une ligne,
+#  F3  Load-Config : fichier vide ou sans objet garde sous .illisible-<date> ; fichier tenu ouvert : nouvelles lectures, une ligne,
 #      aucun enregistrement avant sa copie ; fermeture sans enregistrement demande : fichier intact, reglages non enregistres dits ;
 #      dossier absent puis revenu : jamais perdu sans un mot ; copie impossible ; fichier
 #      absent ; ligne « Config » du demarrage ; anglais.
+#      Etape 12r : copie sous un nom date, jamais ecrasee ; copie impossible d un fichier illisible : l enregistrement a lieu
+#  F6  (etape 12r) copie « .lecteurs » ratee : essayee de nouveau a chaque enregistrement, une ligne a l echec, une a la reussite
 #  F4  export du journal et rapport de la page « Ecrire » : reussite dite apres l ecriture seulement, echec dit.
 #  F5  « Oublier… » avec une copie de secours tronquee, tenue ouverte, puis de nouveau lisible.
 # Non couvert ici : vrai partage reseau, executable signe, boites de dialogue reelles.
@@ -70,6 +72,10 @@ function Close-FcApp([string]$reason, [string]$answer) {
     return @{ Cancel = [bool]$ev.Cancel; Stopped = $script:FcStopped; Msg = @($script:MsgText) }
 }
 function Reset-Fc([string]$tag) { Close-Fc; Reset-Sk $tag; $script:CfgHold = $null; $script:FcSleep = 0; $script:FcFree = 0; $script:FcDir = Split-Path -Parent $script:ConfigFile; Set-Setting 'cleanPasses' 2 }
+function Get-FcIll {
+    # Etape 12r : copie datee « .illisible-<date>-<heure> », seule de son dossier ; aucune ou plusieurs : un nom qui n existe pas
+    $f = @([System.IO.Directory]::GetFiles($script:FcDir, 'GreaseweazleGUI.json.illisible*')); if ($f.Count -eq 1 -and [System.IO.Path]::GetFileName($f[0]) -cmatch '^GreaseweazleGUI\.json\.illisible-\d{8}-\d{6}(-\d+)?$') { return $f[0] }; return "$($script:ConfigFile).$($f.Count)-copies"
+}
 function Get-FcPasses { return [int](Read-Sk $script:ConfigFile).tools.passes }
 function Get-FcText([string]$p) { if (-not [System.IO.File]::Exists($p)) { return '(absent)' }; return [System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8) }
 function Step-Fc { $script:TNow = $script:TNow.AddMinutes(1) }
@@ -125,59 +131,89 @@ Chk 'F2b' ($nw -eq 4) "seance type : 40 appels, 3 changements : $nw ecritures (4
 '--- F3 : lecture de la configuration'
 $e = @(); $bads = [ordered]@{ 'vide' = ''; 'blancs' = "  `r`n "; 'liste vide' = '[]'; 'null' = 'null'; 'texte' = '"abc"'; 'nombre' = '12' }
 foreach ($k in $bads.Keys) {
-    Reset-Fc 'f3a'; $ill = $script:ConfigFile + '.illisible'; [System.IO.File]::WriteAllText($script:ConfigFile, [string]$bads[$k], $utf8); $script:Log.Clear()
-    $l = [bool](Invoke-Fc { Load-Config }); $n1 = Get-LogN 'Configuration illisible, valeurs par défaut conservées : *'; $n2 = Get-LogN 'Configuration illisible gardée sous le nom GreaseweazleGUI.json.illisible ; *'
+    Reset-Fc 'f3a'; [System.IO.File]::WriteAllText($script:ConfigFile, [string]$bads[$k], $utf8); $script:Log.Clear()
+    $l = [bool](Invoke-Fc { Load-Config }); $ill = Get-FcIll; $n1 = Get-LogN 'Configuration illisible, valeurs par défaut conservées : *'; $n2 = Get-LogN "Configuration illisible gardée sous le nom $([System.IO.Path]::GetFileName($ill)) ; *"
     if ($l -or $n1 -ne 1 -or $n2 -ne 1 -or -not (Test-Path -LiteralPath $ill) -or (Get-FcText $ill) -cne [string]$bads[$k]) { $e += "$k : lue $l, lignes $n1 et $n2" }
     if (-not (Save-Fc) -or -not (Read-Sk $script:ConfigFile).write) { $e += "$k : enregistrement suivant" }
 }
 Chk 'F3a' ($e.Count -eq 0) "fichier sans objet ($(@($bads.Keys) -join ', ')) : illisible, copie gardee, deux lignes, puis enregistrement normal ; ecarts : $(if ($e.Count) { $e -join ' ; ' } else { 'aucun' })"
-$e = @(); Reset-Fc 'f3b'; Set-Setting 'cleanPasses' 4; [void](Save-Fc); $good = Get-FcText $script:ConfigFile; $ill = $script:ConfigFile + '.illisible'
+$e = @(); Reset-Fc 'f3b'; Set-Setting 'cleanPasses' 4; [void](Save-Fc); $good = Get-FcText $script:ConfigFile
 Clear-Sk; Set-Setting 'cleanPasses' 2; $l = [bool](Invoke-Fc { Load-Config }); if (-not $l -or $script:FcSleep -ne 0 -or [int](Get-Setting 'cleanPasses') -ne 4 -or $script:Log.Count) { $e += "lecture ordinaire : $l, $($script:FcSleep) attente(s), $($script:Log.Count) ligne(s)" }
 Clear-Sk; Set-Setting 'cleanPasses' 2; Open-Fc $script:ConfigFile; $script:FcSleep = 0; $script:FcFree = 2; $l = [bool](Invoke-Fc { Load-Config }); Close-Fc
 if (-not $l -or [int](Get-Setting 'cleanPasses') -ne 4 -or $script:Log.Count -or $script:FcSleep -ne 2) { $e += "verrou bref : $l, passes $(Get-Setting 'cleanPasses'), $($script:Log.Count) ligne(s)" }
 Chk 'F3b' ($e.Count -eq 0) "lecture reussie du premier coup : aucune attente ; verrou leve pendant les nouvelles lectures : configuration chargee, aucune ligne ; ecarts : $(if ($e.Count) { $e -join ' ; ' } else { 'aucun' })"
 $e = @(); Clear-Sk; Set-Setting 'cleanPasses' 2; Open-Fc $script:ConfigFile; $script:FcSleep = 0; $script:FcFree = 0; $l = [bool](Invoke-Fc { Load-Config }); $lg = @($script:Log)
-if ($l -or $lg.Count -ne 1 -or $lg[0] -cnotlike "Configuration « GreaseweazleGUI.json » présente mais impossible à lire (*) : valeurs par défaut pour l'instant. Studio n'y enregistre rien tant qu'elle reste inaccessible, *" -or $script:FcSleep -ne 3) { $e += "chargement : $l, $($script:FcSleep) attente(s), « $($lg -join '|') »" }
+if ($l -or $lg.Count -ne 1 -or $lg[0] -cnotlike "Configuration « GreaseweazleGUI.json » présente mais impossible à lire (*) : valeurs par défaut pour l'instant. Studio n'y enregistre rien tant qu'elle reste inaccessible, * sous un nom qui commence par « GreaseweazleGUI.json.illisible- »." -or $script:FcSleep -ne 3) { $e += "chargement : $l, $($script:FcSleep) attente(s), « $($lg -join '|') »" }
 $s = @(foreach ($i in 1..3) { Set-Setting 'cleanPasses' (2 + $i % 2); Save-Fc }); if ($s -contains $true -or $script:Log.Count -ne 1) { $e += "enregistrements pendant le verrou : $($s -join ','), $($script:Log.Count) ligne(s)" }
 [void](Invoke-Fc { Invoke-FcSaveBtn }); if ($script:Log.Count -ne 2 -or $script:Log[1] -cne $lg[0]) { $e += 'bouton « Enregistrer » : raison pas redite' }
-Close-Fc; if ((Get-FcText $script:ConfigFile) -cne $good -or (Test-Path -LiteralPath $ill)) { $e += 'fichier touche pendant le verrou' }
-$script:Log.Clear(); $r = Save-Fc
-if (-not $r -or -not (Test-Path -LiteralPath $ill) -or (Get-FcText $ill) -cne $good -or (Get-FcPasses) -ne 3 -or $script:Log.Count -ne 1 -or $script:Log[0] -cnotlike 'Configuration « GreaseweazleGUI.json » de nouveau accessible : gardée sous le nom « GreaseweazleGUI.json.illisible » *') { $e += "verrou leve : $r, « $(@($script:Log) -join '|') »" }
+Close-Fc; if ((Get-FcText $script:ConfigFile) -cne $good -or (Get-FcIll) -cnotlike '*.0-copies') { $e += 'fichier touche pendant le verrou' }
+$script:Log.Clear(); $r = Save-Fc; $ill = Get-FcIll
+if (-not $r -or -not (Test-Path -LiteralPath $ill) -or (Get-FcText $ill) -cne $good -or (Get-FcPasses) -ne 3 -or $script:Log.Count -ne 1 -or $script:Log[0] -cnotlike "Configuration « GreaseweazleGUI.json » de nouveau accessible : gardée sous le nom « $([System.IO.Path]::GetFileName($ill)) » *") { $e += "verrou leve : $r, « $(@($script:Log) -join '|') »" }
 Set-Setting 'cleanPasses' 4; $script:Log.Clear(); if (-not (Save-Fc) -or $script:Log.Count -or (Get-FcText $ill) -cne $good) { $e += 'enregistrement suivant : copie refaite ou ligne' }
 Chk 'F3c' ($e.Count -eq 0) "fichier tenu ouvert au demarrage : une seule ligne, aucun enregistrement, fichier intact ; libere : garde sous .illisible, puis enregistrements normaux ; ecarts : $(if ($e.Count) { $e -join ' ; ' } else { 'aucun' })"
 $e = @()
 $um = "La configuration « GreaseweazleGUI.json » n'avait pas pu être lue au démarrage : elle est laissée telle quelle et sera relue au prochain lancement. Les réglages changés pendant cette séance ne sont pas enregistrés."
 foreach ($c in 'rien fait', 'enregistrement refuse') {
     Reset-Fc 'f3d'; Set-Setting 'cleanPasses' 4; [void](Save-Fc); $good = Get-FcText $script:ConfigFile; Clear-Sk; Set-Setting 'cleanPasses' 2; Open-Fc $script:ConfigFile; [void](Invoke-Fc { Load-Config })
-    if ($c -cne 'rien fait') { [void](Save-Fc) }; Close-Fc; Step-Fc; $k = Close-FcApp 'UserClosing' 'OK'; $now = Get-FcText $script:ConfigFile; $ill = Test-Path -LiteralPath ($script:ConfigFile + '.illisible')
+    if ($c -cne 'rien fait') { [void](Save-Fc) }; Close-Fc; Step-Fc; $k = Close-FcApp 'UserClosing' 'OK'; $now = Get-FcText $script:ConfigFile; $ip = Get-FcIll; $ill = Test-Path -LiteralPath $ip
     if ($c -ceq 'rien fait') { if ($k.Cancel -or ($k.Msg -join '|') -cne $um -or $now -cne $good -or $ill) { $e += "$c : fichier remplace a la fermeture, ou « $($k.Msg -join '|') »" } }
-    elseif ($k.Cancel -or $k.Msg.Count -ne 1 -or $k.Msg[0] -cnotlike '*gardée sous le nom « GreaseweazleGUI.json.illisible »*' -or -not $ill -or (Get-FcText ($script:ConfigFile + '.illisible')) -cne $good) { $e += "$c : $($k.Msg.Count) message(s)" }
+    elseif ($k.Cancel -or $k.Msg.Count -ne 1 -or $k.Msg[0] -cnotlike "*gardée sous le nom « $([System.IO.Path]::GetFileName($ip)) »*" -or -not $ill -or (Get-FcText $ip) -cne $good) { $e += "$c : $($k.Msg.Count) message(s)" }
 }
 # Dossier absent au chargement et au premier enregistrement, puis revenu : la fermeture enregistre, l ancien fichier garde de cote
 Reset-Fc 'f3d2'; Set-Setting 'cleanPasses' 4; [void](Save-Fc); $good = Get-FcText $script:ConfigFile; $away = $script:FcDir + '-parti'; if (Test-Path -LiteralPath $away) { Remove-Item -LiteralPath $away -Recurse -Force }
 [System.IO.Directory]::Move($script:FcDir, $away); Clear-Sk; $script:CfgHold = $null; Set-Setting 'cleanPasses' 2; [void](Invoke-Fc { Load-Config }); Set-Setting 'cleanPasses' 3; $s = Save-Fc; [System.IO.Directory]::Move($away, $script:FcDir)
-$k = Close-FcApp 'UserClosing' 'OK'; $ill = $script:ConfigFile + '.illisible'
-if ($s -or $k.Cancel -or $k.Msg.Count -ne 1 -or $k.Msg[0] -cnotlike '*gardée sous le nom « GreaseweazleGUI.json.illisible »*' -or (Get-FcPasses) -ne 3 -or (Get-FcText $ill) -cne $good) { $e += "dossier revenu : $s, $($k.Msg.Count) message(s), passes $(Get-FcPasses)" }
+$k = Close-FcApp 'UserClosing' 'OK'; $ill = Get-FcIll
+if ($s -or $k.Cancel -or $k.Msg.Count -ne 1 -or $k.Msg[0] -cnotlike "*gardée sous le nom « $([System.IO.Path]::GetFileName($ill)) »*" -or (Get-FcPasses) -ne 3 -or (Get-FcText $ill) -cne $good) { $e += "dossier revenu : $s, $($k.Msg.Count) message(s), passes $(Get-FcPasses)" }
 # Verrou au demarrage, leve, reglage change, aucun enregistrement : dit a la fermeture par l utilisateur ; arret de Windows : rien
 foreach ($why in 'UserClosing', 'WindowsShutDown') {
     Reset-Fc 'f3d3'; Set-Setting 'cleanPasses' 4; [void](Save-Fc); $good = Get-FcText $script:ConfigFile; Clear-Sk; Set-Setting 'cleanPasses' 2; Open-Fc $script:ConfigFile; [void](Invoke-Fc { Load-Config }); Close-Fc; Set-Setting 'cleanPasses' 3
     $k = Close-FcApp $why 'OK'; if ($k.Cancel -or ($k.Msg -join '|') -cne $(if ($why -ceq 'UserClosing') { $um } else { '' }) -or (Get-FcText $script:ConfigFile) -cne $good) { $e += "reglage change, $why : « $($k.Msg -join '|') »" }
 }
 Chk 'F3d' ($e.Count -eq 0) "configuration non lue, puis fermeture : aucun enregistrement demande : fichier intact, reglages dits non enregistres, un nouveau demarrage le relit ; dossier revenu apres un enregistrement rate : enregistre, ancien fichier garde ; sinon : garde de cote, et la fenetre nomme la copie ; ecarts : $(if ($e.Count) { $e -join ' ; ' } else { 'aucun' })"
-$e = @(); Reset-Fc 'f3e'; $ill = $script:ConfigFile + '.illisible'; [void](New-Item -ItemType Directory -Path $ill); [System.IO.File]::WriteAllText($script:ConfigFile, '{ tronque', $utf8); $script:Log.Clear(); $l = [bool](Invoke-Fc { Load-Config }); $n0 = $script:Log.Count
-$s1 = Save-Fc; $s2 = Save-Fc; if ($l -or $s1 -or $s2 -or (Get-FcText $script:ConfigFile) -cne '{ tronque' -or $script:Log.Count -ne $n0 -or $script:Log[$n0 - 1] -cnotlike "Configuration illisible non gardée : * Studio n'enregistre rien tant qu'elle n'a pas pu être gardée sous le nom « GreaseweazleGUI.json.illisible » : si ce nom est déjà pris, déplacez ce qui le porte.") { $e += "copie impossible : $s1, $s2, « $(@($script:Log) -join '|') »" }
-[System.IO.Directory]::Delete($ill); if (-not (Save-Fc) -or (Get-FcText $ill) -cne '{ tronque' -or -not (Read-Sk $script:ConfigFile).write) { $e += 'copie possible : pas gardee ou pas enregistree' }
-Reset-Fc 'f3e2'; [void](New-Item -ItemType Directory -Path ($script:ConfigFile + '.illisible')); [System.IO.File]::WriteAllText($script:ConfigFile, '', $utf8); [void](Invoke-Fc { Load-Config }); if (-not (Save-Fc)) { $e += 'fichier vide, copie impossible : bloque' }
-Reset-Fc 'f3e3'; $script:Log.Clear(); $l = [bool](Invoke-Fc { Load-Config }); $s = Save-Fc; if ($l -or -not $s -or $script:Log.Count -or $script:FcSleep -or (Test-Path -LiteralPath ($script:ConfigFile + '.illisible'))) { $e += "premier lancement : $l, $s, $($script:Log.Count) ligne(s)" }
-Reset-Fc 'f3e4'; [void](Invoke-Fc { Load-Config }); [System.IO.File]::WriteAllText($script:ConfigFile, $good, $utf8); $s = Save-Fc; $x = $script:ConfigFile + '.illisible'; if (-not $s -or -not (Test-Path -LiteralPath $x) -or (Get-FcText $x) -cne $good) { $e += 'fichier absent puis revenu : ecrase' }
-Chk 'F3e' ($e.Count -eq 0) "illisible et copie impossible : rien d enregistre avant la copie ; fichier vide : pas de blocage ; premier lancement : aucun avis, enregistre ; fichier absent au demarrage puis revenu : garde de cote ; ecarts : $(if ($e.Count) { $e -join ' ; ' } else { 'aucun' })"
+# Etape 12r : ancienne copie « .illisible » (dossier, ou fichier en lecture seule) sur le nom d avant : ne gene plus rien, reste intacte
+$e = @(); foreach ($c in 'dossier', 'lecture seule') {
+    Reset-Fc 'f3e'; $old = $script:ConfigFile + '.illisible'; if ($c -ceq 'dossier') { [void](New-Item -ItemType Directory -Path $old) } else { [System.IO.File]::WriteAllText($old, 'ancienne', $utf8); [System.IO.File]::SetAttributes($old, 'ReadOnly') }
+    [System.IO.File]::WriteAllText($script:ConfigFile, '{ tronque', $utf8); $script:Log.Clear(); $l = [bool](Invoke-Fc { Load-Config }); $s = Save-Fc
+    $nw = @([System.IO.Directory]::GetFiles($script:FcDir, 'GreaseweazleGUI.json.illisible-*')); if ($l -or -not $s -or $nw.Count -ne 1 -or (Get-FcText $nw[0]) -cne '{ tronque' -or -not (Read-Sk $script:ConfigFile).write) { $e += "$c : lue $l, enregistre $s, $($nw.Count) copie(s)" }
+    if ($c -cne 'dossier') { if ((Get-FcText $old) -cne 'ancienne') { $e += 'ancienne copie changee' }; [System.IO.File]::SetAttributes($old, 'Normal') }
+}
+# Copie impossible : nom de configuration si long que le nom date depasse la limite du disque
+Reset-Fc 'f3e1'; $cf0 = $script:ConfigFile; $script:ConfigFile = Join-Path $script:FcDir ('c' * 235 + '.json'); [System.IO.File]::WriteAllText($script:ConfigFile, '{ tronque', $utf8); $script:Log.Clear(); $l = [bool](Invoke-Fc { Load-Config }); $n0 = $script:Log.Count
+if ($l -or $script:Log[$n0 - 1] -cnotlike 'Configuration illisible non gardée : * Le prochain enregistrement essaiera encore de la garder, puis la remplacera dans tous les cas : pour ne pas la perdre, copiez ce fichier vous-même avant.') { $e += "copie impossible, demarrage : $l, « $(@($script:Log) -join '|') »" }
+$s1 = Save-Fc; Set-Setting 'cleanPasses' 4; $s2 = Save-Fc
+if (-not $s1 -or -not $s2 -or -not (Read-Sk $script:ConfigFile).write -or $script:Log.Count -ne $n0 + 1 -or $script:Log[$n0] -cnotlike 'Configuration illisible impossible à garder (*) : elle est remplacée par les réglages de cette séance.' -or @([System.IO.Directory]::GetFiles($script:FcDir)).Count -ne 1) { $e += "copie impossible : $s1, $s2, « $(@($script:Log) -join '|') »" }
+# Copie impossible, puis enregistrement en echec : rien n est dit remplace ; dit une fois le fichier vraiment remplace
+$lz = 'Configuration illisible impossible à garder (*'; [System.IO.File]::WriteAllText($script:ConfigFile, '{ tronque', $utf8); [void](Invoke-Fc { Load-Config }); [System.IO.File]::SetAttributes($script:ConfigFile, 'ReadOnly'); $script:Log.Clear(); Set-Setting 'cleanPasses' 3; $s1 = Save-Fc; $n1 = Get-LogN $lz; $n2 = Get-LogN 'ERREUR sauvegarde configuration : *'
+[System.IO.File]::SetAttributes($script:ConfigFile, 'Normal'); if ($s1 -or $n1 -ne 0 -or $n2 -ne 1 -or (Get-FcText $script:ConfigFile) -cne '{ tronque') { $e += "copie et enregistrement impossibles : $s1, $n1, $n2" }
+$s2 = Save-Fc; if (-not $s2 -or (Get-LogN $lz) -ne 1 -or -not (Read-Sk $script:ConfigFile).write) { $e += "puis enregistrement possible : $s2, « $(@($script:Log) -join '|') »" }
+$script:ConfigFile = $cf0
+Reset-Fc 'f3e2'; $script:ConfigFile = Join-Path $script:FcDir ('c' * 235 + '.json'); [System.IO.File]::WriteAllText($script:ConfigFile, '', $utf8); [void](Invoke-Fc { Load-Config }); if (-not (Save-Fc)) { $e += 'fichier vide, copie impossible : bloque' }; $script:ConfigFile = $cf0
+# Meme seconde, contenus differents : deux copies ; meme fichier relu deux fois : une seule
+Reset-Fc 'f3e5'; foreach ($t in '{ un', '{ deux', '{ deux') { if ((Get-FcText $script:ConfigFile) -cne $t) { [System.IO.File]::WriteAllText($script:ConfigFile, $t, $utf8) }; [void](Invoke-Fc { Load-Config }) }
+$tx = @([System.IO.Directory]::GetFiles($script:FcDir, '*.illisible-*') | ForEach-Object { Get-FcText $_ } | Sort-Object); if (($tx -join '|') -cne '{ deux|{ un') { $e += "copies : $($tx -join '|')" }
+Reset-Fc 'f3e3'; $script:Log.Clear(); $l = [bool](Invoke-Fc { Load-Config }); $s = Save-Fc; if ($l -or -not $s -or $script:Log.Count -or $script:FcSleep -or (Get-FcIll) -cnotlike '*.0-copies') { $e += "premier lancement : $l, $s, $($script:Log.Count) ligne(s)" }
+Reset-Fc 'f3e4'; [void](Invoke-Fc { Load-Config }); [System.IO.File]::WriteAllText($script:ConfigFile, $good, $utf8); $s = Save-Fc; $x = Get-FcIll; if (-not $s -or -not (Test-Path -LiteralPath $x) -or (Get-FcText $x) -cne $good) { $e += 'fichier absent puis revenu : ecrase' }
+Chk 'F3e' ($e.Count -eq 0) "copie sous un nom date, jamais par-dessus une autre ; ancienne copie en lecture seule ou nom pris : aucun effet ; copie impossible : dit deux fois, enregistrement fait ; fichier vide : pas de blocage ; premier lancement : aucun avis, enregistre ; fichier absent au demarrage puis revenu : garde de cote ; ecarts : $(if ($e.Count) { $e -join ' ; ' } else { 'aucun' })"
 $e = @(); Reset-Fc 'f3f'; $script:Log.Clear(); Write-FcStart $false; [System.IO.File]::WriteAllText($script:ConfigFile, '', $utf8); Write-FcStart $false; Write-FcStart $true
 $x = @('Config      : aucune, valeurs par défaut', 'Config      : présente mais non lue, valeurs par défaut', 'Config      : chargée depuis GreaseweazleGUI.json') -join '|'
 if ((@($script:Log) -join '|') -cne $x) { $e += "« $(@($script:Log) -join '|') »" }
-$script:Lang = 'en'; $en = @((T $qx.Replace('« GreaseweazleGUI.json »', '« {0} »')), (T "Studio n'enregistre rien tant qu'elle n'a pas pu être gardée sous le nom « {0} » : si ce nom est déjà pris, déplacez ce qui le porte."), (T $um.Replace('« GreaseweazleGUI.json »', '« {0} »')), (T 'Journal non exporté dans {0} : {1}'), (T 'Config      : présente mais non lue, valeurs par défaut'))
+$script:Lang = 'en'; $en = @((T $qx.Replace('« GreaseweazleGUI.json »', '« {0} »')), (T 'Le prochain enregistrement essaiera encore de la garder, puis la remplacera dans tous les cas : pour ne pas la perdre, copiez ce fichier vous-même avant.'), (T $um.Replace('« GreaseweazleGUI.json »', '« {0} »')), (T 'Journal non exporté dans {0} : {1}'), (T 'Config      : présente mais non lue, valeurs par défaut'))
 Open-Fc $script:ConfigFile; $script:Log.Clear(); [void](Invoke-Fc { Load-Config }); Close-Fc; [void](Save-Fc); $en += @($script:Log); $script:Lang = 'fr'
 if ($en.Count -ne 7) { $e += "anglais : $($en.Count) textes" }; foreach ($t in $en) { if ($t -match 'présente|séance|gardée|enregistre|exporté|réglages') { $e += "anglais : « $t »" } }
 Chk 'F3f' ($e.Count -eq 0) "ligne « Config » du demarrage : absente, presente mais non lue, chargee ; textes anglais ; ecarts : $(if ($e.Count) { $e -join ' ; ' } else { 'aucun' })"
+
+'--- F6 : copie de secours des lecteurs ratee (etape 12r)'
+function Set-FcDrives($list) { $script:DriveReg = New-DriveRegTable @(foreach ($r in $list) { @{ Name = $r[0]; Conn = $r[1]; Id = "$($r[1])1"; Created = '2026-12-01 10:00:00'; From = ''; At = '' } }) }
+$e = @(); Reset-Fc 'f6'; Set-FcDrives @(, @('ALPHA', 'A')); [void](Save-Fc); $lp = Get-DriveRescuePath; $x1 = Get-FcText $lp
+$ln = 'Copie de secours des lecteurs non écrite (*) : * Elle sera essayée de nouveau à chaque enregistrement de la configuration.'; $lo = 'Copie de secours des lecteurs écrite après un échec : *'
+if (-not $x1.Contains('ALPHA')) { $e += 'copie de depart' }
+[System.IO.File]::SetAttributes($lp, 'ReadOnly'); Set-FcDrives @(@('ALPHA', 'A'), @('BETA', '0')); $script:Log.Clear()
+$s = @(foreach ($i in 1..4) { if ($i -eq 3) { Set-Setting 'cleanPasses' 4 }; Step-Fc; Save-Fc }); if ($s -contains $false -or (Get-LogN $ln) -ne 1 -or $script:Log.Count -ne 1 -or (Get-FcText $lp) -cne $x1) { $e += "pendant l echec : $($s -join ','), « $(@($script:Log) -join '|') »" }
+$t0 = Get-FcText $script:ConfigFile; [System.IO.File]::SetAttributes($lp, 'Normal'); $script:Log.Clear(); Step-Fc; [void](Save-Fc)
+if (-not (Get-FcText $lp).Contains('BETA') -or $script:Log.Count -ne 1 -or (Get-LogN $lo) -ne 1 -or (Get-FcText $script:ConfigFile) -cne $t0) { $e += "obstacle leve, rien d autre de change : « $(@($script:Log) -join '|') »" }
+$x2 = Get-FcText $lp; Step-Fc; [void](Save-Fc); if ($script:Log.Count -ne 1 -or (Get-FcText $lp) -cne $x2) { $e += 'enregistrement suivant : copie refaite ou ligne' }
+$script:Lang = 'en'; foreach ($t in (T 'Copie de secours des lecteurs écrite après un échec : {0}'), (T 'Elle sera essayée de nouveau à chaque enregistrement de la configuration.')) { if ($t -match 'Copie de|essay') { $e += "anglais : $t" } }; $script:Lang = 'fr'
+Chk 'F6' ($e.Count -eq 0) "essayee de nouveau a chaque enregistrement, une ligne a l echec, une a la reussite, configuration non reecrite pour elle ; ecarts : $(if ($e.Count) { $e -join ' ; ' } else { 'aucun' })"
 
 '--- F4 : exports du journal'
 $e = @(); Reset-Fc 'f4'; $txtLog = New-Object System.Windows.Forms.TextBox; $txtLog.Text = 'ligne du journal'; $lvAl = New-Object System.Windows.Forms.ListView; $script:LogKept = $null; $script:LogCut = $null; $script:WrResult = $null

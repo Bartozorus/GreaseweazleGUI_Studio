@@ -19,6 +19,7 @@ $Wt = Get-TestRoot $Wt
 #  R3  12.15 rc4 (etape 12p) : fins sans bilan du controle : mode, verification de gw (faite, partielle, non faite), controle non
 #      applicable, interrompu ou non fait ; gw en cause pendant une reecriture ; textes francais et anglais. R4 : Get-WrCtl.
 #  K1  etape 12p : « Sur mesure » rend a l onglet Ecriture ses reglages d avant le prereglage pose par la page (vrais controles).
+#  K2  etape 12r : reglages de l onglet Ecriture rendus aussi en quittant la page et a la fermeture ; retour : prereglage pose de nouveau.
 #  U1  Update-WrRun : attente, retour aux choix quand rien n est ecrit, ecran de fin.
 #  W1  Start-LibWrite (130) depuis la page : image donnee, prereglage ou reglages de l onglet, onglet Ecriture non affiche.
 #  Q1  Set-WritePreset -Quiet (140) : memes reglages, aucune ligne de journal ; Exit-OpOverride : issue notee.
@@ -83,6 +84,7 @@ foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '*.ps1' -File | Where-
 $p147 = @((Get-PeAst (Join-Path $mods '147-fn-page-ecrire.ps1')).FindAll({ param($x) $x -is $tFn }, $false) | ForEach-Object { $_.Name })
 $load = @($p147 + @('Set-Busy', 'Test-AlignAssistShown', 'Get-AppBusy', 'Get-CheckTrackMap', 'Test-RepIgnored', 'Get-RepUncompared', 'Exit-CheckTab', 'Enter-CheckTab', 'Start-LibWrite', 'Set-WritePreset', 'Get-ErasePassSplit', 'Get-FaceSafeWrite', 'Exit-OpOverride', 'Complete-WriteProgress', 'Get-TSpecExtras', 'Get-GwCmdUnits', 'Sort-TrackKeys', 'Format-TrackList', 'Get-TrackKeyOrder', 'Format-CylList', 'Get-RepPassWhat'))
 if ($all.ContainsKey('Test-WriteErased')) { $load += 'Test-WriteErased' }      # etape 12p (170)
+if ($all.ContainsKey('Get-WriteErasedOne')) { $load += 'Get-WriteErasedOne' }      # etape 12r (170)
 $miss = @($load | Where-Object { -not $all.ContainsKey($_) })
 if ($miss.Count) { throw "fonctions introuvables : $($miss -join ', ')" }
 $sb = New-Object System.Text.StringBuilder
@@ -235,6 +237,12 @@ foreach ($c in $r3c) {
 }
 # Arretee par l utilisateur pendant la premiere relecture : comme avant
 $script:LibOpLast = @{ Written = $true; Stopped = $true; Refused = $false }; $x = Get-WrResult (New-PeEnd 'slow' $ye (New-PeWp $false $true 'none' $true 'check')); if ($x.Kind -cne 'stop') { $r3b += "arretee : $($x.Kind)" }
+# Etape 12r : arretee pendant l effacement qui precede l ecriture : la phrase du journal (Get-WriteStopEraseText), rien d ecrit
+$rsOff = $x
+foreach ($t in "Écriture arrêtée pendant l'effacement : rien n'a été écrit ; les pistes déjà effacées sont vierges.", "Écriture arrêtée pendant l'effacement : rien n'a été écrit ; la piste 0.0 a peut-être été effacée.") { foreach ($m in 'slow', 'fast') {
+    $script:LibOpLast = @{ Written = $true; Stopped = $true; Refused = $false; EraseStop = $t }; $x = Get-WrResult (New-PeEnd $m $ye (New-PeWp $false $true 'none' $true 'check'))
+    if ($x.Kind -cne 'stop' -or $x.Text -cne "$(([string]$x.Text).Substring(0, ([string]$x.Text).Length - $t.Length))$t" -or $x.Tiles[1].Val -cne 'non faite' -or $x.Title -cne $rsOff.Title -or $x.Advice -cne $rsOff.Advice -or $x.Primary.Text -cne $rsOff.Primary.Text -or $x.Text -ceq $rsOff.Text) { $r3b += "arretee pendant l effacement, $m : « $($x.Text) » « $($x.Tiles[1].Val) »" }
+} }
 $script:LibOpLast = @{ Written = $true; Stopped = $false; Refused = $false }
 # gw en cause pendant une reecriture du controle ; piste refusee a sa verification : conseil habituel
 $script:LastCheck = New-PeCheck 3 157 $true; $x = Get-WrResult (New-PeRun); $script:LastCheck.GwVerFail = $true; $y = Get-WrResult (New-PeRun); $script:LastCheck = $prev
@@ -386,10 +394,10 @@ $u1['ecrite : ecran de fin'] = ($script:WrRun.Done -and $script:WrView -ceq 'res
 $doneOnce = $script:PeCalls.Count; Update-WrRun
 $u1['une seule fois'] = ($script:PeCalls.Count -eq $doneOnce)
 # Etape 12p : ecriture arretee pendant l effacement : la page le dit ; suivi d une ecriture precedente, ou rien d efface : non
-foreach ($c in @(@{ N = 'effacee'; E = @{ Owner = 'write'; Erased = @{ '0.0' = 1; '0.1' = 1 }; Written = @{} }; O = $false; W = $true }, @{ N = 'premiere piste seule'; E = @{ Owner = 'write'; Erased = @{ '0.0' = 1 }; Written = @{} }; O = $false; W = $false }, @{ N = 'suivi d une ecriture precedente'; E = @{ Owner = 'write'; Erased = @{ '0.0' = 1; '0.1' = 1 }; Written = @{} }; O = $true; W = $false })) {
+foreach ($c in @(@{ N = 'effacee'; E = @{ Owner = 'write'; Erased = @{ '0.0' = 1; '0.1' = 1 }; Written = @{} }; O = $false; W = $true }, @{ N = 'premiere piste seule'; E = @{ Owner = 'write'; Erased = @{ '0.0' = 1 }; Written = @{} }; O = $false; W = $false; One = $true }, @{ N = 'suivi d une ecriture precedente'; E = @{ Owner = 'write'; Erased = @{ '0.0' = 1; '0.1' = 1 }; Written = @{} }; O = $true; W = $false })) {
     $script:ErasePass = $null; $script:EraseLog = $null; $script:WrRun = New-PeRun; $script:EraseLog = $c.E; if ($c.O) { $script:WrRun.Erase = $c.E }
     $script:WrView = 'run'; $script:LibOpLast = @{ Written = $false; Stopped = $false; Refused = $false }; Update-WrRun
-    $u1["rien d ecrit, $($c.N)"] = ($script:WrView -ceq 'form' -and $script:WrNote -ceq ("Rien n'a été écrit : voir le journal." + $(if ($c.W) { ' Les pistes déjà effacées sont vierges.' } else { '' })))
+    $u1["rien d ecrit, $($c.N)"] = ($script:WrView -ceq 'form' -and $script:WrNote -ceq ("Rien n'a été écrit : voir le journal." + $(if ($c.W) { ' Les pistes déjà effacées sont vierges.' } elseif ($c.One) { ' La piste 0.0 a peut-être été effacée.' } else { '' })))
 }
 $script:EraseLog = $null
 $u1Bad = @($u1.Keys | Where-Object { -not $u1[$_] })
@@ -493,6 +501,41 @@ $gen4 = Join-Path $here 'gen-page-ecrire-bouton.ps1'
 Set-PeOwn; Set-WrMode 'slow' -NoRefresh; Invoke-PeWriteBtn; $kb = [bool]$script:WrTabKeep; $script:PeIdle = $false; Invoke-PeWriteBtn; $sb = Get-PeState; Set-WrMode 'custom' -NoRefresh
 $k1['bouton de l onglet : operation lancee, reglages montres gardes ; rien de lance, anciens gardes'] = ($kb -and (Get-PeState) -ceq $sb -and $txtWTracks.Text -ceq '')
 $script:PeIdle = $idle0
+# K2 (etape 12r) : page quittee : reglages rendus ; page rouverte : prereglage pose de nouveau (vraie Sync-WrTabKeep, vrai gestionnaire, 540)
+$gq = @((Get-PeAst (Join-Path $mods '540-ui-accueil-restauration-barre.ps1')).EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$tabs.Add_SelectedIndexChanged(') -and $_.Extent.Text.Contains('Sync-WrTabKeep') })
+$k2 = [ordered]@{ 'gestionnaire cable une fois' = ($gq.Count -eq 1) }; if (-not $all.ContainsKey('Sync-WrTabKeep')) { function Sync-WrTabKeep([switch]$Closing, [switch]$Refresh) { } }
+$script:OpOverride = $null; $script:PeIdle = $true; $script:WrView = 'form'; $tabs.SelectedTab = $tabWr
+$hq = { if ($tabs.SelectedTab) { Sync-WrTabKeep } }; $k2['gestionnaire du module : meme texte'] = ($gq.Count -eq 1 -and ([string]$gq[0].Extent.Text).Contains([string]$hq.Ast.Extent.Text)); function Set-PeTab($p) { $tabs.SelectedTab = $p; & $hq }   # sans fenetre creee, le controle ne signale rien
+function Get-Pe2 { return "$(Get-PeState)|$($txtWPrecomp.Text)|$($txtWPrecomp1.Text)" }
+foreach ($m in 'slow', 'fast') {
+    Set-PeOwn; $own2 = Get-Pe2; $script:WrSel = $sJ; $script:WrTabBack = $false; Set-WrMode $m -NoRefresh; $pre = Get-Pe2
+    Set-PeTab $tabW; $k2["$m : page quittee, reglages rendus"] = ($pre -cne $own2 -and (Get-Pe2) -ceq $own2 -and -not $script:WrTabKeep)
+    $script:PeCalls.Clear(); Set-PeTab $tabWr; $k2["$m : page rouverte, prereglage pose, profil de l image"] = ((Get-Pe2) -ceq $pre -and [string]$script:WrMode -ceq $m -and $script:PeCalls -ccontains 'profil:jeu.img')
+    Set-PeTab $tabW; Set-PeTab $tabWr; Set-PeTab $tabW; $k2["$m : trois allers et retours"] = ((Get-Pe2) -ceq $own2)
+}
+# Reglage change dans l onglet entre-temps : garde ; image choisie dans l onglet : rendue a la sortie suivante, celle de la page dans la page
+$txtWTracks.Text = 'c=3'; $txtWFile.Text = 'autre.img'; $script:PresetSource = 'autre.img'; $own3 = Get-Pe2; Set-PeTab $tabWr; $pi = ($txtWFile.Text -ceq 'jeu.img' -and $txtWTracks.Text -ceq ''); Set-WrMode 'slow' -NoRefresh; Set-PeTab $tabW
+$k2['image et pistes choisies dans l onglet : gardees'] = ($pi -and (Get-Pe2) -ceq $own3)
+# « Sur mesure » : rien a la sortie ni au retour
+Set-PeOwn; $script:WrTabBack = $false; Set-PeTab $tabWr; Set-WrMode 'slow' -NoRefresh; Set-WrMode 'custom' -NoRefresh; $cu = Get-Pe2; Set-PeTab $tabW; $c1 = Get-Pe2; Set-PeTab $tabWr; $k2['« Sur mesure » : rien ne change'] = ($c1 -ceq $cu -and (Get-Pe2) -ceq $cu)
+# Operation en cours, en file ou de la Bibliotheque : rien n est rendu ; au repos, au changement de page suivant ; retour pendant une operation : pose a sa fin
+Set-PeOwn; $own4 = Get-Pe2; Set-PeTab $tabWr; Set-WrMode 'slow' -NoRefresh; $pre = Get-Pe2; $script:PeIdle = $false; Set-PeTab $tabW; $a1 = Get-Pe2; Sync-WrTabKeep -Closing; $a2 = Get-Pe2
+$script:PeIdle = $true; $script:OpOverride = @{ Kind = 'library' }; Sync-WrTabKeep; Sync-WrTabKeep -Closing; $a3 = Get-Pe2; $script:OpOverride = $null
+$k2['operation en cours ou surcharge : rien n est rendu'] = ($a1 -ceq $pre -and $a2 -ceq $pre -and $a3 -ceq $pre)
+Sync-WrTabKeep; $b1 = Get-Pe2; $script:PeIdle = $false; Set-PeTab $tabWr; $b2 = Get-Pe2; Sync-WrTabKeep -Refresh; $b3 = Get-Pe2; $script:PeIdle = $true; Sync-WrTabKeep -Refresh; $b4 = Get-Pe2
+$k2['retour pendant une operation : prereglage pose a sa fin'] = ($b1 -ceq $own4 -and $b2 -ceq $own4 -and $b3 -ceq $own4 -and $b4 -ceq $pre -and -not $script:WrTabBack)
+# Fermeture : reglages rendus ; « Non » : la page affichee retrouve son prereglage
+Sync-WrTabKeep -Closing; $f1 = Get-Pe2; Sync-WrTabKeep -Refresh; $k2['fermeture : reglages rendus ; annulee : prereglage repose'] = ($f1 -ceq $own4 -and (Get-Pe2) -ceq $pre)
+# Ecriture de la page : ce qu elle emploie ne change pas, meme page quittee pendant l operation ; rien d ecrit : reglages gardes, comme l avis le dit
+Set-PeTab $tabWr; $script:PeIdle = $false; Start-LibWrite 'slow' $sJ; $w1s = Get-Pe2; Set-PeTab $tabW; $w2s = Get-Pe2; Exit-OpOverride; $script:PeIdle = $true; Set-PeTab $tabWr; Set-PeTab $tabW; $w3s = Get-Pe2; Sync-WrTabKeep -Closing; $w4s = Get-Pe2; Sync-WrTabKeep -Cancel; $w5s = Get-Pe2; $h5 = [bool]($script:WrTabKeep -and $script:WrTabKeep.Hold); Set-PeTab $tabWr; Set-PeTab $tabW; $w6s = Get-Pe2; Sync-WrTabKeep -Cancel; $w7s = Get-Pe2; Set-WrMode 'custom' -NoRefresh
+$k2['ecriture lancee de la page : reglages de l operation gardes, « Sur mesure » les rend'] = ($w1s -ceq $pre -and $w2s -ceq $pre -and $w3s -ceq $pre -and (Get-Pe2) -ceq $own4)
+$k2['operation finie sans ecrire, fermeture : reglages rendus ; annulee : ceux de l operation remis, comme l avis le dit'] = ($w4s -ceq $own4 -and $w5s -ceq $pre -and $h5 -and $w6s -ceq $pre -and $w7s -ceq $pre)
+Set-PeOwn; Set-PeTab $tabWr; Set-WrMode 'slow' -NoRefresh; $script:PeIdle = $false; Start-LibWrite 'slow' $sJ; $script:OpOverride.Written = $true; Exit-OpOverride; $script:PeIdle = $true; Set-PeTab $tabW; $k2['image ecrite : l onglet garde les siens, comme avant'] = ((Get-Pe2) -ceq $pre -and -not $script:WrTabKeep)
+# Ecran de fin affiche, ou aucune image choisie : le retour ne pose rien
+Set-PeOwn; Set-PeTab $tabWr; Set-WrMode 'slow' -NoRefresh; Set-PeTab $tabW; $script:WrView = 'result'; Set-PeTab $tabWr; $r1s = Get-Pe2; $script:WrView = 'form'; $script:WrTabBack = $true; $script:WrSel = $null; Sync-WrTabKeep; $k2['autre vue, ou image oubliee : rien'] = ($r1s -ceq $own4 -and (Get-Pe2) -ceq $own4)
+$script:PeIdle = $idle0; $script:WrTabBack = $false
+$k2Bad = @($k2.Keys | Where-Object { -not $k2[$_] })
+Chk 'K2' ($k2Bad.Count -eq 0) "$(@($k2.Keys) -join ' ; ') ; ecarts : $(if ($k2Bad.Count) { $k2Bad -join ', ' } else { 'aucun' })"
 $k1Bad = @($k1.Keys | Where-Object { -not $k1[$_] })
 Chk 'K1' ($k1Bad.Count -eq 0) "$(@($k1.Keys) -join ' ; ') ; ecarts : $(if ($k1Bad.Count) { $k1Bad -join ', ' } else { 'aucun' })"
 $cmbDrive = $drv0; $script:WrSel = $null; $script:WrTabKeep = $null; $script:OpOverride = $null

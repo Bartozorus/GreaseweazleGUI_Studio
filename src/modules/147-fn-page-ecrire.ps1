@@ -80,16 +80,52 @@ function Merge-WrTabKeep($keep, $cur) {
     return $own
 }
 
-function Restore-WrTabKeep {
+function Restore-WrTabKeep([switch]$Leave) {
     # Etape 12p : « Sur mesure » choisi apres une carte « Rapide » ou « Soignee » : l onglet Ecriture retrouve ses reglages d avant
-    # le prereglage (Merge-WrTabKeep), sur l image, le lecteur et le mode de calibration du moment
+    # le prereglage (Merge-WrTabKeep), sur l image, le lecteur et le mode de calibration du moment. Etape 12r : -Leave, page
+    # quittee (Sync-WrTabKeep) : l image que l onglet avait choisie hors de la page (OwnImg) revient avec eux
     $k = $script:WrTabKeep; $script:WrTabKeep = $null
     if (-not $k) { return }
     $cur = Save-WriteTabState
     $own = Merge-WrTabKeep $k $cur
-    if ([string]$own.File -cne [string]$cur.File -or [string]$own.Source -cne [string]$cur.Source) { $own.Fmt = $cur.Fmt }
-    $own.File = $cur.File; $own.Source = $cur.Source; $own.Drive = $cur.Drive; $own.CalMode = $cur.CalMode
+    if (-not ($Leave -and $k.OwnImg)) {
+        if ([string]$own.File -cne [string]$cur.File -or [string]$own.Source -cne [string]$cur.Source) { $own.Fmt = $cur.Fmt }
+        $own.File = $cur.File; $own.Source = $cur.Source
+    }
+    $own.Drive = $cur.Drive; $own.CalMode = $cur.CalMode
     Restore-WriteTabState $own
+}
+
+function Sync-WrTabKeep([switch]$Closing, [switch]$Refresh, [switch]$Cancel) {
+    # Etape 12r : changement de page (540) et fermeture (600, -Closing) : page « Ecrire » quittee avec « Rapide » ou « Soignee » :
+    # l onglet Ecriture retrouve ses reglages (Restore-WrTabKeep) ; retour sur la page, vue des choix : le prereglage est pose de
+    # nouveau (WrTabBack). Rien tant qu une operation tourne ou attend (le retour est repris au repos par le minuteur, 600,
+    # -Refresh). Operation finie sans ecrire, dont l avis dit les reglages gardes (Hold, Exit-OpOverride, 140) : rien en quittant
+    # la page ; a la fermeture, ils sont rendus comme les autres. Fermeture annulee (-Cancel) : reglages de l operation remis
+    # (WrTabUndo), l avis reste vrai
+    if ($Cancel) {
+        $u = $script:WrTabUndo; $script:WrTabUndo = $null
+        if ($u) { Restore-WriteTabState $u.Cur; $script:WrTabKeep = $u.Keep; $script:WrTabBack = $false }
+        return
+    }
+    if ($Closing) { $script:WrTabUndo = $null }
+    if ($script:OpOverride -or -not (Test-OpIdle)) { return }
+    if (-not $Closing -and $tabs.SelectedTab -eq $tabWr) {
+        if (-not $script:WrTabBack) { return }
+        $script:WrTabBack = $false
+        $s = $script:WrSel
+        if (-not $s -or [string]$script:WrView -ne 'form' -or [string]$script:WrMode -eq 'custom' -or $script:WrTabKeep) { return }
+        $other = ([string]$txtWFile.Text -cne [string]$s.Path -or [string]$script:PresetSource -cne [string]$s.Source)
+        Set-WrMode ([string]$script:WrMode) -NoRefresh
+        $script:WrTabKeep.OwnImg = $other
+        Update-PrecompForImage $s.Path
+        if ($Refresh) { Update-WrPage }
+        return
+    }
+    if (-not $script:WrTabKeep -or ($script:WrTabKeep.Hold -and -not $Closing)) { return }
+    if ($script:WrTabKeep.Hold) { $script:WrTabUndo = @{ Keep = $script:WrTabKeep; Cur = (Save-WriteTabState) } }
+    Restore-WrTabKeep -Leave
+    $script:WrTabBack = $true
 }
 
 function Set-WrMode([string]$mode, [switch]$NoRefresh) {
@@ -109,7 +145,7 @@ function Set-WrMode([string]$mode, [switch]$NoRefresh) {
         } else {
             $own = Merge-WrTabKeep $script:WrTabKeep (Save-WriteTabState)
             Set-WritePreset $mode $s.Path $s.Source -Quiet
-            $script:WrTabKeep = @{ Own = $own; Set = (Save-WriteTabState) }
+            $script:WrTabKeep = @{ Own = $own; Set = (Save-WriteTabState); OwnImg = [bool]($script:WrTabKeep -and $script:WrTabKeep.OwnImg) }
         }
     }
     if (-not $NoRefresh) { Update-WrPage }
@@ -414,6 +450,7 @@ function Update-WrRun {
         $script:WrNote = if ($lo -and $lo.Refused) { (T 'Écriture refusée : voir « Ce qui va se passer » et le journal.') } else { (T "Rien n'a été écrit : voir le journal.") }
         # Etape 12p : arret pendant l effacement de cette ecriture : l ancien contenu n est plus entier
         if ($script:EraseLog -and -not [object]::ReferenceEquals($script:EraseLog, $r.Erase) -and (Test-WriteErased)) { $script:WrNote += ' ' + (T 'Les pistes déjà effacées sont vierges.') }
+        elseif ($script:EraseLog -and -not [object]::ReferenceEquals($script:EraseLog, $r.Erase) -and (Get-WriteErasedOne)) { $script:WrNote += ' ' + ((T 'La piste {0} a peut-être été effacée.') -f (Get-WriteErasedOne)) }   # etape 12r
         Update-WrPage
         return
     }
@@ -678,7 +715,9 @@ function Get-WrResult($run) {
     if ($lo.Stopped -and -not $chk) {
         $r.Kind = 'stop'; $r.Title = (T 'Écriture arrêtée')
         $r.Text = (T "{0} : l'écriture a été arrêtée, la disquette n'est peut-être pas entièrement écrite.") -f "$by"
-        $r.Tiles = @(@{ Cap = (T 'Contrôle'); Val = (T 'non fait'); Ink = 'muted' }, @{ Cap = (T 'Vérification'); Val = (T 'incomplète'); Ink = 'muted' }, @{ Cap = (T 'Pistes réécrites'); Val = '0'; Ink = 'text' }, @{ Cap = (T 'Durée'); Val = $dur; Ink = 'text' })
+        # Etape 12r : arret pendant l effacement (EraseStop, 540) : rien n est ecrit, sans « ecrit par »
+        if ($lo.EraseStop) { $r.Text = "$what. $($lo.EraseStop)" }
+        $r.Tiles = @(@{ Cap = (T 'Contrôle'); Val = (T 'non fait'); Ink = 'muted' }, @{ Cap = (T 'Vérification'); Val = $(if ($lo.EraseStop) { (T 'non faite') } else { (T 'incomplète') }); Ink = 'muted' }, @{ Cap = (T 'Pistes réécrites'); Val = '0'; Ink = 'text' }, @{ Cap = (T 'Durée'); Val = $dur; Ink = 'text' })
         $r.Advice = (T 'Pour écrire la disquette entière, relancez l''écriture.')
         $r.Primary = @{ Text = (T 'RÉÉCRIRE LA DISQUETTE'); Act = 'again' }
         return $r

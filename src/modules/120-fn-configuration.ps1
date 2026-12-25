@@ -315,7 +315,7 @@ function Set-Defaults {
 
     $txtWFile.Text = ''
     $cmbWFmt.SelectedIndex = 0
-    $script:WrTabKeep = $null                  # etape 12p : reglages d avant le prereglage de la page « Ecrire » (147) oublies
+    $script:WrTabKeep = $null; $script:WrTabBack = $false   # etape 12p : reglages d avant le prereglage de la page « Ecrire » (147) oublies
     $chkWPreErase.Checked = $true
     $chkWEraseEmpty.Checked = $true
     $chkWNoVerify.Checked = $false
@@ -646,23 +646,44 @@ function Test-ConfigSaved([string]$path, [string]$json) {
 function Get-ConfigHoldLine([string]$why) {
     # 12.15 : ligne de journal d une configuration presente que Studio ne peut pas lire. Une commande gw enregistre d elle-meme
     # la configuration (Start-Gw) : la ligne le dit, le fichier serait alors garde de cote puis remplace
-    return ((T "Configuration « {0} » présente mais impossible à lire ({1}) : valeurs par défaut pour l'instant. Studio n'y enregistre rien tant qu'elle reste inaccessible, pour ne pas effacer vos réglages et vos calibrations. Fermez l'application, puis relancez-la quand ce fichier est de nouveau accessible. Une opération lancée avant cette relance peut le remplacer par les réglages de la séance : il est alors d'abord gardé sous le nom « {2} ».") -f [System.IO.Path]::GetFileName([string]$script:ConfigFile), $why.Trim().TrimEnd('.'), ([System.IO.Path]::GetFileName([string]$script:ConfigFile) + '.illisible'))
+    return ((T "Configuration « {0} » présente mais impossible à lire ({1}) : valeurs par défaut pour l'instant. Studio n'y enregistre rien tant qu'elle reste inaccessible, pour ne pas effacer vos réglages et vos calibrations. Fermez l'application, puis relancez-la quand ce fichier est de nouveau accessible. Une opération lancée avant cette relance peut le remplacer par les réglages de la séance : il est alors d'abord gardé sous un nom qui commence par « {2} ».") -f [System.IO.Path]::GetFileName([string]$script:ConfigFile), $why.Trim().TrimEnd('.'), ([System.IO.Path]::GetFileName([string]$script:ConfigFile) + '.illisible-'))
+}
+
+function Copy-ConfigBad([string]$path) {
+    # Etape 12r : configuration gardee de cote sous <fichier>.illisible-<AAAAMMJJ-HHmmss>, suffixe -2, -3... si le nom est pris (forme
+    # de Backup-ConfigForDrives, 112) : une copie n en ecrase jamais une autre. Le meme fichier deja garde (meme taille, meme
+    # date, que la copie conserve) n est pas copie de nouveau. Rend le nom de la copie ; echec : exception
+    $leaf = [System.IO.Path]::GetFileName($path); $src = New-Object System.IO.FileInfo($path)
+    foreach ($f in @(Get-ChildItem -LiteralPath (Split-Path -Parent $path) -Filter ($leaf + '.illisible-*') -File -ErrorAction SilentlyContinue)) {
+        if ($f.Length -eq $src.Length -and $f.LastWriteTimeUtc -eq $src.LastWriteTimeUtc) { return $f.Name }
+    }
+    $base = $path + '.illisible-' + (Get-Date).ToString('yyyyMMdd-HHmmss', [System.Globalization.CultureInfo]::InvariantCulture)
+    $bad = $base; $i = 1
+    while (Test-Path -LiteralPath $bad) { $i++; $bad = $base + '-' + $i }
+    [System.IO.File]::Copy($path, $bad, $false)
+    return [System.IO.Path]::GetFileName($bad)
 }
 
 function Test-ConfigFree {
     # 12.15 : Save-Config peut-elle ecrire ? Fichier de configuration non lu au demarrage ($script:CfgHold, Load-Config) et
-    # present maintenant : il est d abord garde sous <fichier>.illisible ; copie impossible : faux, rien n est ecrit. Une seule
+    # present maintenant : il est d abord garde sous un nom date (Copy-ConfigBad) ; copie impossible : faux, rien n est ecrit ;
+    # etape 12r : sauf un fichier lu et illisible (Bad), remplace quand meme : ses reglages ne servent plus a Studio ; ligne prete
+    # dans Lost, ecrite par Save-Config une fois le fichier vraiment remplace. Une seule
     # ligne de journal par etat, jamais une par tentative. Fichier absent (premier lancement) : vrai. Tried : enregistrement
     # demande, meme si le fichier est absent (son ecriture peut echouer, puis le dossier revenir : Test-ConfigUntouched)
     $h = $script:CfgHold
     if (-not $h -or $h.Kept -or [string]$h.Path -cne [string]$script:ConfigFile) { return $true }
-    $h.Tried = $true; $bad = [string]$h.Path + '.illisible'
+    $h.Tried = $true
     if (-not (Test-Path -LiteralPath $h.Path)) { return $true }
-    try { [System.IO.File]::Copy([string]$h.Path, $bad, $true); $h.Kept = $true } catch {
+    try { $nb = [string](Copy-ConfigBad ([string]$h.Path)); $h.Kept = $true; $h.Lost = '' } catch {
+        if ($h.Bad) {
+            $h.Lost = (T 'Configuration illisible impossible à garder ({0}) : elle est remplacée par les réglages de cette séance.') -f ([string]$_.Exception.GetBaseException().Message).Trim().TrimEnd('.')
+            return $true
+        }
         if (-not $h.Line) { $h.Line = Get-ConfigHoldLine ([string]$_.Exception.GetBaseException().Message); Append-Log $h.Line }
         return $false
     }
-    $n = [System.IO.Path]::GetFileName([string]$h.Path); $nb = [System.IO.Path]::GetFileName($bad)
+    $n = [System.IO.Path]::GetFileName([string]$h.Path)
     if ($h.Bad) { $h.Line = (T 'Configuration illisible gardée sous le nom {0} ; le prochain enregistrement en écrira une nouvelle.') -f $nb }
     else { $h.Line = ((T "Configuration « {0} » de nouveau accessible : gardée sous le nom « {1} » avant d'être remplacée par les réglages de cette séance. Pour retrouver vos réglages et vos calibrations d'avant, fermez l'application et mettez une copie de « {1} » à la place de « {0} ».") -f $n, $nb) }
     Append-Log $h.Line
@@ -800,13 +821,17 @@ function Save-Config {
     $cfg.Remove('_saved')
     $cmpJson = $cfg | ConvertTo-Json -Depth 8
     $cfPath = [string]$script:ConfigFile
-    if (Test-ConfigSaved $cfPath $cmpJson) { return $true }
+    if (Test-ConfigSaved $cfPath $cmpJson) {
+        if ($drCfg -and $script:DriveRescueFail) { [void](Save-DriveRescue $drCfg) }   # etape 12r : copie des lecteurs ratee : essayee de nouveau
+        return $true
+    }
     if (-not (Test-ConfigFree)) { return $false }
     $cfg.Insert(1, '_saved', (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
     try {
         $cfTxt = $cfg | ConvertTo-Json -Depth 8
         $cfTxt | Set-Content -LiteralPath $script:ConfigFile -Encoding UTF8 -ErrorAction Stop
         $script:LastCfgSave = @{ Path = $cfPath; Json = $cmpJson; Text = ($cfTxt + [System.Environment]::NewLine); Stamp = (Get-FileStamp $cfPath) }
+        if ($script:CfgHold -and $script:CfgHold.Lost) { $script:CfgHold.Line = [string]$script:CfgHold.Lost; Append-Log $script:CfgHold.Line }   # etape 12r
         $script:CfgHold = $null
         if ($drCfg) { [void](Save-DriveRescue $drCfg) }   # 12.11 : copie de secours du registre, si son contenu a change
         if (-not (Save-PatternRescue $ptCfg)) { $script:LastCfgSave = $null }   # 12.15 rc3 : copie de secours des tables par motif (143) ; echec : l appel suivant reessaie
@@ -865,14 +890,15 @@ function Load-Config {
     }
     if ($why) {
         Append-Log ((T "Configuration illisible, valeurs par défaut conservées : {0}") -f $why)
-        # 12.15 rc3 (etape 12j) : fichier garde tel quel : le premier enregistrement le remplacera (une seule copie, comme .motifs)
+        # 12.15 rc3 (etape 12j) : fichier garde tel quel : le premier enregistrement le remplacera ; etape 12r : nom date (Copy-ConfigBad)
         try {
-            $bad = [string]$script:ConfigFile + '.illisible'; [System.IO.File]::Copy([string]$script:ConfigFile, $bad, $true)
-            Append-Log ((T 'Configuration illisible gardée sous le nom {0} ; le prochain enregistrement en écrira une nouvelle.') -f [System.IO.Path]::GetFileName($bad))
+            $bad = [string](Copy-ConfigBad ([string]$script:ConfigFile))
+            Append-Log ((T 'Configuration illisible gardée sous le nom {0} ; le prochain enregistrement en écrira une nouvelle.') -f $bad)
         } catch {
-            # 12.15 : copie impossible : rien n est enregistre avant qu elle reussisse ; un fichier vide n a rien a perdre
+            # Etape 12r : copie impossible : essayee de nouveau au prochain enregistrement, qui a lieu dans tous les cas
+            # (Test-ConfigFree) ; un fichier vide n a rien a perdre
             $hold.Line = (T 'Configuration illisible non gardée : {0}') -f ([string]$_.Exception.Message).Trim()
-            if ($raw.Trim()) { $hold.Bad = $true; $script:CfgHold = $hold; $hold.Line += ' ' + ((T "Studio n'enregistre rien tant qu'elle n'a pas pu être gardée sous le nom « {0} » : si ce nom est déjà pris, déplacez ce qui le porte.") -f [System.IO.Path]::GetFileName($bad)) }
+            if ($raw.Trim()) { $hold.Bad = $true; $script:CfgHold = $hold; $hold.Line += ' ' + (T "Le prochain enregistrement essaiera encore de la garder, puis la remplacera dans tous les cas : pour ne pas la perdre, copiez ce fichier vous-même avant.") }
             Append-Log $hold.Line
         }
         $h = [string](Get-PatternAloneLine); if ($h) { Append-Log $h }

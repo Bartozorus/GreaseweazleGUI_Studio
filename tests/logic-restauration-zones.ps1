@@ -32,6 +32,7 @@ $Wt = Get-TestRoot $Wt
 #      identique avec et sans la conversion.
 #  V   vraie Finish-Restore (300) : verdict « avec reserve : protection reproduite, non verifiee », icone h1 ; sans zone :
 #      verdict d avant ; vraie Write-RestoreReport : ligne « Zones », ligne « Fin de tete ».
+#  U11 (etape 12r) : une tete presque muette, l autre bonne : refus ; aux bornes : lecture gardee
 #  U   B3c / D8-b, vraie Complete-RestoreRead, lecture et mesures bouchonnees (Read-ScpFile, Get-TrackMetrics) : 160 pistes
 #      saines et 4 sans signal aux cylindres 80 et 81 (non formatees, etape « ok », toujours dans CritKeys et ignorees au
 #      controle) ; plus une critique au cylindre 40 ; sans signal au cylindre 10 (critique) ; cylindre 80 avec signal
@@ -592,13 +593,28 @@ Chk 'U9' ($g9.Count -eq 0) "refus d une disquette simple face (82 cylindres) : l
 $g10 = @(); $w10f = 'fail 1 lecture sans données exploitables : {0} piste(s) critique(s) sur {1}, toutes sur la tête {2} (fin du disque mise à part). Disquette simple face, que la restauration ne prend pas en charge, ou tête {2} encrassée ?'
 $w10e = 'fail 1 read without usable data: {0} critical track(s) out of {1}, all on head {2} (end of the disk aside). Single-sided disk, which the restoration does not support, or dirty head {2}?'
 foreach ($c in @(@('80 cylindres', 'fr', 80, 1, 80, 'nosig', $w10f), @('anglais', 'en', 80, 1, 80, 'nosig', $w10e), @('tete 0, critiques', 'fr', 80, 0, 80, 'crit', $w10f), @('82 cylindres', 'fr', 82, 1, 82, 'nosig', $w10f),
-                 @('79 sur 160', 'fr', 80, 1, 79, 'nosig', ''), @('deux tetes, 80 sur 160', 'fr', 80, -1, 40, 'nosig', ''), @('40 cylindres', 'fr', 40, 1, 40, 'nosig', $w10f), @('5 cylindres', 'fr', 5, 1, 5, 'nosig', ''))) {
+                 @('deux tetes, 80 sur 160', 'fr', 80, -1, 40, 'nosig', ''), @('40 cylindres', 'fr', 40, 1, 40, 'nosig', $w10f), @('5 cylindres', 'fr', 5, 1, 5, 'nosig', ''))) {
     $o10 = @{}; foreach ($i in 0..([int]$c[4] - 1)) { if ([int]$c[3] -ge 0) { $o10["$i.$($c[3])"] = $c[5] } else { $o10["$i.0"] = $c[5]; $o10["$i.1"] = $c[5] } }
     $script:Lang = $c[1]; Set-FkDisk ([int]$c[2]) $o10; $null = Invoke-RzRead $fDummy; $script:Lang = 'fr'
     $x10 = @($script:RsCalls | Where-Object { $_.StartsWith('fail 1 ') }) -join ' | '; $w10 = $(if ($c[6]) { $c[6] -f $c[4], (2 * [int]$c[2]), $c[3] } else { '' })
     if ($x10 -cne $w10) { $g10 += "$($c[0]) : « $x10 »" }
 }
-Chk 'U10' ($g10.Count -eq 0) "une face entiere illisible, moitie exacte des pistes : refus et cause, en francais et en anglais ; 79 pistes sur 160, la moitie sur les deux tetes, ou une lecture de quelques cylindres : lecture gardee ; ecarts : $(if ($g10.Count) { $g10 -join ' // ' } else { 'aucun' })"
+Chk 'U10' ($g10.Count -eq 0) "une face entiere illisible, moitie exacte des pistes : refus et cause, en francais et en anglais ; la moitie sur les deux tetes, ou une lecture de quelques cylindres : lecture gardee ; ecarts : $(if ($g10.Count) { $g10 -join ' // ' } else { 'aucun' })"
+
+# U11 (etape 12r) : une tete presque muette (trois quarts au moins de ses pistes critiques), l autre bonne (moins d un quart),
+# 40 pistes lues au moins par chacune : refus qui nomme la tete ; aux bornes : lecture gardee. K : critiques de la tete H, O : de l autre
+$g11 = @(); $w11f = "fail 1 lecture sans données exploitables sur la tête {0} : {1} piste(s) critique(s) sur les {2} lues par cette tête, {3} sur {4} par l'autre. Tête {0} encrassée, ou lecteur en défaut ? Nettoyez les têtes, puis relancez la restauration."
+$w11e = 'fail 1 read without usable data on head {0}: {1} critical track(s) out of the {2} read by this head, {3} out of {4} by the other one. Dirty head {0}, or faulty drive? Clean the heads, then start the restoration again.'
+foreach ($c in @(@{ N = '79 sur 160'; H = 1; K = 79; O = 0; R = $true }, @{ N = '60 sur 80'; H = 1; K = 60; O = 0; R = $true }, @{ N = '59 sur 80'; H = 1; K = 59; O = 0 }, @{ N = 'anglais'; H = 1; K = 60; O = 0; R = $true; L = 'en' }, @{ N = 'tete 0'; H = 0; K = 60; O = 3; R = $true; W = 'crit' },
+                 @{ N = 'autre tete 19'; H = 1; K = 60; O = 19; R = $true }, @{ N = 'autre tete 20'; H = 1; K = 60; O = 20 }, @{ N = '40 lues'; C = 40; H = 1; K = 30; O = 0; R = $true }, @{ N = '39 lues'; C = 39; H = 1; K = 30; O = 0 },
+                 @{ N = 'cylindres 80 et 81 non formates : hors du compte'; C = 82; H = 1; K = 60; O = 15; Z = $true; R = $true }, @{ N = 'de meme, 59'; C = 82; H = 1; K = 59; O = 0; Z = $true }, @{ N = 'a surveiller : pas critiques'; H = 1; K = 60; O = 0; W = 'watch' })) {
+    $cy = $(if ($c.C) { [int]$c.C } else { 80 }); $kd = $(if ($c.W) { $c.W } else { 'nosig' }); $n1 = [Math]::Min($cy, 80); $o11 = $(if ($c.Z) { $o80.Clone() } else { @{} })
+    for ($i = 0; $i -lt $c.K; $i++) { $o11["$i.$($c.H)"] = $kd }; for ($i = 0; $i -lt $c.O; $i++) { $o11["$i.$(1 - $c.H)"] = $kd }
+    if ($c.L) { $script:Lang = $c.L }; Set-FkDisk $cy $o11; $null = Invoke-RzRead $fDummy; $script:Lang = 'fr'
+    $x11 = @($script:RsCalls | Where-Object { $_.StartsWith('fail 1 ') }) -join ' | '; $w11 = $(if ($c.R) { $(if ($c.L) { $w11e } else { $w11f }) -f $c.H, $c.K, $n1, $c.O, $n1 } else { '' })
+    if ($x11 -cne $w11) { $g11 += "$($c.N) : « $x11 »" }
+}
+Chk 'U11' ($g11.Count -eq 0) "une tete presque muette, l autre bonne : refus qui nomme la tete, en francais et en anglais ; aux bornes (59 sur 80 ; 20 sur l autre ; 39 pistes lues) : lecture gardee ; ecarts : $(if ($g11.Count) { $g11 -join ' // ' } else { 'aucun' })"
 
 '--- E : pistes faibles en fin de tete (B6, vraie Get-RestoreEdgeGroup)'
 function New-EdgeRead([int]$cyls, $lvOver = @{}, $extra = @{}) {

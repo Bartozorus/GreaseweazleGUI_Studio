@@ -335,6 +335,7 @@ $fnR = @('Invoke-TargetRecalOffer', 'Get-TargetWriteMemoryFor', 'Complete-Target
          'Get-TargetWriteHowPhrase',   # 12.11 (version finale) : geste de mesure du conseil des zones
          'Get-TargetWriteProt', 'Get-TargetReadFamily', 'ConvertTo-RecalDate',   # 12.13 (version finale) : pistes protegees d un IPF a la mesure (TE18)
          'Get-TargetWriteTracks', 'ConvertTo-TrackSpans',   # 12.15 (etape 12q) : liste des pistes ecrites
+         'Get-TargetWriteUnwritten', 'ConvertFrom-TrackSpans',   # 12.15 (etape 12r) : pistes non ecrites de la disquette reconnue (NS29)
          'Get-TargetWriteMix',        # 12.14 : pistes a la precompensation adaptee a leur longueur (TE20)
          'Get-TargetWriteZoneCyls', 'Get-TargetWriteNoLearn', 'Get-TargetWriteFewWhy', 'Get-TargetRecalBrandCounts', 'Get-TargetRecalNotes', 'Get-TargetWriteKLearnWhy', 'Get-TargetWriteLearnHowText',   # 12.14 rc2 : fin de la memoire d une ecriture pour un lecteur cible (NA10)
          'Get-TargetWriteZoneDz', 'Get-TargetWriteOlder', 'Test-TargetWriteFpSame', 'Update-TargetWriteFp', 'Test-TargetWriteSameDisk',   # 12.15 rc2 (C5.1, C5.4) : memoire et empreinte
@@ -347,6 +348,7 @@ $fnW = @('Set-AlNumColumnWidths')
 foreach ($pm in @(@('170-fn-controle-ecriture.ps1', $fnX), @('230-fn-calib-courbe.ps1', @('Get-SpecValue', 'Build-CurveProfile')), @('172-fn-recalage-cible.ps1', $fnR), @('195-fn-qualite-affichage.ps1', $fnW),
                       @('140-fn-ecriture.ps1', @('Get-WriteHeadFixPlan')),   # 12.13 : decision de la correction d une tete entiere (TE11)
                       @('143-fn-table-motif.ps1', @('Invoke-PatternLearn', 'Write-PatternOff', 'Test-PatternOn')),   # 12.15 rc3 : table par motif, reglage decoche ici : sans effet
+                      @('276-fn-contenu-mesure.ps1', @('Format-CylRanges')),   # 12.15 (etape 12r) : ConvertTo-TrackSpans (NS29)
                       @('240-fn-calib-mesure.ps1', @('Split-CrossDrive')))) {   # 12.13 (version finale) : cle « source>cible » de la memoire (TE18)
     foreach ($fd in @((Get-Ast (Join-Path $mods $pm[0])).FindAll({ param($x) $x -is $tFn }, $false))) { if (@($pm[1]) -contains $fd.Name) { $defsX[$fd.Name] = $fd.Extent.Text } }
 }
@@ -3854,6 +3856,72 @@ $ok28 = (-not $nsE28 -and $nsR28 -and $nsR28.Health -eq 0 -and -not $nsR28.NoSig
 Chk 'NS28' $ok28 "aucune piste jugee, neuf protegees et une sans signal : Health $(if ($nsR28) { $nsR28.Health }) (0), « $(if ($nsR28) { Get-Short ([string]$nsR28.HealthText) 120 }) » ; carte « $(if ($nsC28) { $nsC28.SubShort }) » ; couleurs $($nsCol28 -join ' ') (ok warn ok warn)$(if ($nsE28) { ' ; erreur : ' + $nsE28 })"
 Chk 'NS27' ($ok27a -and $ok27b -and $ok27c) "aucune piste formatee : 4 pistes lues, ligne d origine ($ok27a)$(if ($x27a.E) { ' ; erreur : ' + $x27a.E }) ; 5 pistes lues, variante ($ok27b)$(if ($x27b.E) { ' ; erreur : ' + $x27b.E }) ; seuil absent et 1 piste lue, variante ($ok27c)$(if ($x27c -and $x27c.E) { ' ; erreur : ' + $x27c.E })"
 $script:LastTargetWrites = $null; $script:AlignLoop = $false; $chkAlTarget.Checked = $false; $script:Lang = 'fr'
+
+# NS29 (12.15, etape 12r) : disquette reconnue par son empreinte (remplacee ici par 'same' ; vrai rapprochement :
+# logic-recalage-rc2, C54c) et memoire avec la liste des pistes ecrites : une piste non ecrite est « NON ÉCRITE », hors de
+# l etat du support, de la garde, de la pire piste, du score et de la relecture ; memoire sans liste, autre disquette ou
+# disquette non reconnue, piste ecrite : resultat, tableau et journal d avant. Meme $trk juge avec et sans la memoire
+"--- NS29 : pistes non ecrites par l ecriture de la disquette reconnue (12.15, etape 12r)"
+$nwSame = ${function:Test-TargetWriteSameDisk}; $script:NwDisk = 'same'
+function Test-TargetWriteSameDisk($mem, [byte[]]$data, $tracks) { return $script:NwDisk }
+$nwReal = ${function:Start-AlignReread}; $script:NwSkip = $null
+function Start-AlignReread($tracks, $prot) { $script:NwSkip = $prot; return $false }
+function New-NwMem([string]$wrote, [int]$n, $prot = @()) { $m = New-PtMem $n $prot; $m.Image = 'essai.ipf'; $m.Fp = [string[]]@(1..8 | ForEach-Object { "w$_" }); $m.FpTn = 0; $m.FpCell = 1888.0; if ($wrote) { $m.Wrote = $wrote }; return $m }
+function Get-NwAll($r) { return (@([string]$r.HealthText, [string]$r.Health, [string]$r.Score, [string]$r.Avg, [string]$r.Worst, [string]$r.NTracks, [string]$r.AsymText, [string]$r.NoSigMany, (@($r.CritKeys) -join ','), (@($r.WatchKeys) -join ','), (@($r.NoSigKeys) -join ','),
+    (@(@($lvAl.Items) | ForEach-Object { $q = $_; @($q.SubItems | ForEach-Object { $_.Text }) -join '|' }) -join '/'), (@($script:RLog) -join '/'), (Get-NsCard $r).SubShort) -join ' # ') }
+function New-NwTracks([int]$ok, [int]$ns) { $t = Get-TrackSet $ok 1.511 2.025; for ($i = $ok; $i -lt $ok + $ns; $i++) { $t[$i] = New-NsTrack }; return $t }
+$nwKSuf = ' ; {0} piste(s) non écrite(s) par cette écriture, non jugée(s) : {1}'
+$nwKLine = "Mesure : disquette reconnue, écrite le {1} (image « {2} ») : {0} piste(s) que cette écriture n'a pas écrite(s) (vide(s) dans l'image, ou hors des pistes choisies), non jugée(s) : ni état du support, ni pire piste, ni score moyen : {3}. Leur contenu, s'il y en a un, date d'avant cette écriture."
+$nwB = @()
+# a) Bornes de la garde (NoSignalMaxTracks 4, part 0,25). Pistes gw 0 a $ok-1 saines, puis $ns sans signal, les $nw dernieres non ecrites
+foreach ($c in @(@{ Ok = 15; Ns = 5; Nw = 1; Many = $false }, @{ Ok = 15; Ns = 5; Nw = 5; Many = $false }, @{ Ok = 16; Ns = 6; Nw = 1; Many = $true }, @{ Ok = 12; Ns = 4; Nw = 4; Many = $false }, @{ Ok = 12; Ns = 5; Nw = 1; Many = $false }, @{ Ok = 11; Ns = 5; Nw = 1; Many = $true })) {
+    $n = $c.Ok + $c.Ns; $w = $n - $c.Nw; $q = "$($c.Ok) saines, $($c.Ns) sans signal dont $($c.Nw) non ecrites"
+    $lb = @(0..($n - 1) | ForEach-Object { "$([math]::Floor($_ / 2)).$($_ % 2)" }); $lNs = @($lb[$c.Ok..($n - 1)] | Select-Object -First ($c.Ns - $c.Nw)); $lNw = @($lb[$w..($n - 1)])
+    $wk = @{}; foreach ($k in @($lb | Select-Object -First $w)) { $wk[$k] = $true }
+    $r = Invoke-PtMeasure (New-NwMem (ConvertTo-TrackSpans @($wk.Keys)) $w) 'A>0' 0 (New-NwTracks $c.Ok $c.Ns)
+    $exp = ($(if ($c.Many) { $nsKMany } else { $nsKSain }) -f "$($c.Ok)", "$($c.Ok)"); if ($lNs.Count) { $exp += ($nsKSuf -f "$($lNs.Count)", ($lNs -join ', ')) }; $exp += ($nwKSuf -f "$($c.Nw)", ($lNw -join ', '))
+    $st = @(@($lvAl.Items) | Where-Object { [string]$_.SubItems[1].Text -ceq 'NON ÉCRITE' } | ForEach-Object { [string]$_.Text })
+    if ([string]$r.HealthText -cne $exp -or [int]$r.Health -ne [int]$c.Many -or [int]$r.NTracks -ne $c.Ok -or $r.Avg -ne 129 -or ($st -join ',') -cne ($lNw -join ',') -or (@($r.NoWrKeys) -join ',') -cne ($lNw -join ',') -or
+        (Get-NsExact ($nwKLine -f "$($c.Nw)", '07/12/2026 10:00', 'essai.ipf', ($lNw -join ', '))) -ne 1 -or -not ([string](Get-NsCard $r).SubShort).Contains(", $($c.Nw) piste(s) non écrite(s)") -or
+        (@($script:NwSkip.Keys | Sort-Object) -join ',') -cne (@($lNw | Sort-Object) -join ',')) { $nwB += "$q : $([string]$r.HealthText)" }
+    # b) sans la liste, autre disquette, disquette non reconnue, toutes les pistes ecrites : exactement comme sans memoire
+    $all = @{}; foreach ($k in $lb) { $all[$k] = $true }
+    $r0 = Invoke-PtMeasure $null '' 0 (New-NwTracks $c.Ok $c.Ns); $a0 = Get-NwAll $r0; $k0 = $null -eq $script:NwSkip
+    if ($n -eq 20 -and $r0.Health -ne 1) { $nwB += "$q : temoin sans garde" }
+    foreach ($v in @(@{ N = 'memoire sans liste'; D = 'same'; W = '' }, @{ N = 'autre disquette'; D = 'other'; W = 'x' }, @{ N = 'non reconnue'; D = ''; W = 'x' }, @{ N = 'toutes ecrites'; D = 'same'; W = 'all' })) {
+        $script:NwDisk = $v.D; $wt = switch ($v.W) { 'x' { ConvertTo-TrackSpans @($wk.Keys) } 'all' { ConvertTo-TrackSpans @($all.Keys) } default { '' } }
+        $rv = Invoke-PtMeasure (New-NwMem $wt $(if ($v.W -ceq 'x') { $w } else { $n })) 'A>0' 0 (New-NwTracks $c.Ok $c.Ns); $script:NwDisk = 'same'
+        if (-not $k0 -or $null -ne $script:NwSkip -or $rv.ContainsKey('NoWrKeys') -or (Get-NwAll $rv) -cne $a0) { $nwB += "$q, $($v.N) : $([string]$rv.HealthText)" }
+    }
+}
+# c) piste non ecrite illisible (3.1), a zone et asymetrie mauvaises (2.0) : ni critique ni a surveiller ni pire ; les memes ECRITES : jugees
+$tM = Get-TrackSet 10 1.511 2.025; $tM[7] = $trB[1]; $tM[4] = @((New-Rev 150.0 1.60 2.10 40 1 1888.0), (New-Rev 150.0 1.60 2.10 40 1 1888.0), (New-Rev 150.0 1.60 2.10 40 1 1888.0))
+$rM = Invoke-PtMeasure (New-NwMem '0:0-1,3-4;1:0-2,4' 8) 'A>0' 0 $tM; $rwM = @(@(Get-NsRow '3.1') + @(Get-NsRow '2.0'))
+if ($rM.Health -ne 0 -or $rM.Bad -ne 0 -or $rM.Avg -ne 129 -or @('3.1', '2.0') -contains [string]$rM.Worst -or [string]$rM.HealthText -cne (($nsKSain -f '8', '8') + ($nwKSuf -f '2', '2.0, 3.1')) -or
+    @($rwM | Where-Object { [string]$_.SubItems[1].Text -ceq 'NON ÉCRITE' -and [string]$_.Tag.State -ceq 'hq' -and [string]$_.SubItems[6].Text -ceq '-' -and $_.SubItems[1].BackColor -eq $script:AlColors[1] }).Count -ne 2 -or [int]$script:AlignLast['2.0'].Score -ne 9999) { $nwB += "defauts hors de l ecriture : $([string]$rM.HealthText)" }
+$rW = Invoke-PtMeasure (New-NwMem '0:0-4;1:0-3' 9) 'A>0' 0 $tM
+if ($rW.Health -ne 2 -or @($rW.CritKeys) -notcontains '3.1' -or @($rW.CritKeys) -notcontains '2.0' -or (@($rW.NoWrKeys) -join ',') -cne '4.1') { $nwB += "defauts ecrits : $([string]$rW.HealthText)" }
+# c2) reecriture d une partie d une disquette deja ecrite : les pistes d avant restent jugees. Cylindres 1 seul (rien d ecarte), et
+# presque toute la disquette avec la memoire de l ecriture entiere (Older) : seule une piste qu aucune des deux n a ecrite est ecartee
+$tR = New-NwTracks 19 1; $tR[7] = $trB[1]; $r0 = Invoke-PtMeasure $null '' 0 $tR; $a0 = Get-NwAll $r0
+$rR = Invoke-PtMeasure (New-NwMem '0:1;1:1' 2) 'A>0' 0 $tR; if ($r0.Health -ne 2 -or (Get-NwAll $rR) -cne $a0 -or $rR.ContainsKey('NoWrKeys')) { $nwB += "reecriture partielle : $([string]$rR.HealthText)" }
+foreach ($c in @(@{ N = 'ecriture entiere en memoire'; O = '0:0-9;1:0-9'; W = '' }, @{ N = 'derniere piste jamais ecrite'; O = '0:0-9;1:0-8'; W = '9.1' }, @{ N = 'memoire d avant sans liste'; O = ''; W = '' })) {
+    $mR = New-NwMem '0:0-2,4-9;1:0-2,4-8' 17; $mO = New-NwMem $c.O 20; $mO.At = '2026-12-06 10:00:00'; $mR.Older = @($mO); $rR = Invoke-PtMeasure $mR 'A>0' 0 $tR
+    if ($rR.Health -ne 2 -or @($rR.CritKeys) -notcontains '3.1' -or (@($rR.NoWrKeys) -join ',') -cne $c.W) { $nwB += "reecriture partielle, $($c.N) : $([string]$rR.HealthText)" }
+}
+# Memoire de la meme disquette pour un autre lecteur cible : pas prise en compte ; borne du quart : 5 pistes sur 20, puis 6
+$mR = New-NwMem '0:0-2,4-9;1:0-2,4-8' 17; $rR = Invoke-PtMeasure $mR 'A>0' 0 $tR; if ($rR.Health -ne 0 -or (@($rR.NoWrKeys) -join ',') -cne '3.0,3.1,9.1') { $nwB += "pistes vides de l image : $([string]$rR.HealthText)" }
+foreach ($c in @(@{ W = '0:0-7;1:0-6'; N = 5 }, @{ W = '0:0-6;1:0-6'; N = 0 })) { $rR = Invoke-PtMeasure (New-NwMem $c.W 15) 'A>0' 0 (New-NwTracks 20 0); if (@($rR.NoWrKeys | Where-Object { $_ }).Count -ne $c.N) { $nwB += "borne du quart, $($c.N) : $([string]$rR.HealthText)" } }
+# d) piste protegee et piste non ecrite ensemble ; mesure continue : ligne a la premiere passe seule, suffixe a chaque passe
+$rQ = Invoke-PtMeasure (New-NwMem '0:0-4;1:0-3' 9 @('0.1')) 'A>0' 0 (New-NwTracks 9 1)
+if ($rQ.Health -ne 0 -or [int]$rQ.NTracks -ne 8 -or (@($rQ.ProtKeys) -join ',') -cne '0.1' -or (@($rQ.NoWrKeys) -join ',') -cne '4.1' -or (@($script:NwSkip.Keys | Sort-Object) -join ',') -cne '0.1,4.1') { $nwB += "protegee et non ecrite : $([string]$rQ.HealthText)" }
+foreach ($p in 1, 2) { $rP2 = Invoke-PtMeasure (New-NwMem '0:0-4;1:0-3' 9) 'A>0' $p (New-NwTracks 9 1); $nL = @($script:RLog | Where-Object { $_ -like '*disquette reconnue, écrite le*' }).Count; if ($nL -ne [int]($p -eq 1) -or -not ([string]$rP2.HealthText).EndsWith(($nwKSuf -f '1', '4.1'))) { $nwB += "passe $p : $nL ligne(s)" } }
+# e) anglais, couleur de la ligne du journal (orange, comme celles des pistes sans signal et des pistes protegees)
+$script:Lang = 'en'; $nwE = @((T 'NON ÉCRITE'), (T $nwKSuf), (T $nwKLine), (T ', {0} piste(s) non écrite(s)')); $script:Lang = 'fr'
+if ($nwE[0] -cne 'NOT WRITTEN' -or $nwE[1] -cne '; {0} track(s) not written by this write, not judged: {1}' -or -not $nwE[2].StartsWith('Measurement: disk recognised, written on {1} (image "{2}"): {0} track(s)') -or $nwE[3] -cne ', {0} track(s) not written') { $nwB += 'anglais' }
+$nwC = @(foreach ($s in $nwKLine, $nwE[2]) { [string](Get-LogColor ($s -f '1', '07/12/2026 10:00', 'essai.ipf', '4.1')) }); if (($nwC -join ' ') -cne 'warn warn') { $nwB += "couleur $($nwC -join ' ')" }
+$script:LastTargetWrites = $null; $script:AlignLoop = $false; ${function:Test-TargetWriteSameDisk} = $nwSame; ${function:Start-AlignReread} = $nwReal
+Chk 'NS29' ($nwB.Count -eq 0) "pistes non ecrites de la disquette reconnue : bornes de la garde a 4 et 5 pistes sans signal, defauts hors de l ecriture, reecriture partielle, protegee, mesure continue ; sans liste, autre disquette, non reconnue, toutes ecrites : identique ; ecarts : $(if ($nwB.Count) { $nwB -join ' // ' } else { 'aucun' })"
 
 # RJ1 a RJ3 (12.14, version finale) : trous du raccord d ecriture d un duplicateur ecartes a la lecture. Quatre pistes
 # factices ; Post pose a la main sur le premier tour de 0.0 (3 trous ecartes, 25,0 us, 162,4 us de l index) et de 1.1

@@ -1823,7 +1823,9 @@ function Get-AllDevCells($m, [bool]$blank, [string]$fmt = '{0:0}') {
 }
 
 # Ligne du tableau de l onglet Qualite pour une piste ; $mark complete l etat (ex. « (reecrite x2) »)
-function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$deltaLvl, [switch]$Prot, [switch]$NoSig) {
+function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$deltaLvl, [switch]$Prot, [switch]$NoSig, [switch]$NoWr) {
+    # 12.15 (etape 12r) : -NoWr (avec -NoSig), piste que l ecriture de la disquette reconnue n a pas ecrite
+    # (Get-TargetWriteUnwritten, 172) : « NON ÉCRITE », illisible comprise, presentee et exportee comme une piste sans signal
     # 12.14 rc2 : -NoSig, piste sans signal d une mesure (Get-TrackMetrics, cle NoSignal ; Invoke-AlignAnalysis) : etat
     # « SANS SIGNAL » sur le fond des pistes non jugees, icone « ? » ; cases « Score » et « Asym. » « - », sans couleur
     # ni icone de niveau ; erreurs, trous, stabilite, jitter et cellule gardent leurs valeurs ; Tag.NoSig pour l export
@@ -1837,18 +1839,18 @@ function New-AlignRow([string]$lab, $m, [string]$mark, [string]$delta, [int]$del
     $it = New-Object System.Windows.Forms.ListViewItem($lab)
     $it.UseItemStyleForSubItems = $false
     if ($m.Bad) {
-        $state = if ($Prot) { (T 'NON JUGÉE') } elseif ($m.Missing) { (T 'ABSENTE') } else { (T 'ILLISIBLE') }
+        $state = if ($NoWr) { (T 'NON ÉCRITE') } elseif ($Prot) { (T 'NON JUGÉE') } elseif ($m.Missing) { (T 'ABSENTE') } else { (T 'ILLISIBLE') }
         foreach ($v in @(($state + $mark),'-','-','-','-','-','-','-','-','','')) { [void]$it.SubItems.Add([string]$v) }
         $it.SubItems[1].BackColor = $script:AlColors[3]; $it.SubItems[1].ForeColor = [System.Drawing.Color]::White; $it.SubItems[1].Font = $bold
-        if ($Prot) { $it.SubItems[1].BackColor = $script:AlColors[1]; $it.SubItems[1].ForeColor = $script:AlFg[1] }
-        $it.Tag = @{ State = $(if ($Prot) { 'hq' } elseif ($m.Missing) { 'h2a' } else { 'h2' }); Score = ''; M = $m }   # 12.8 (lot 3b) : icones 16 px (DrawSubItem) ; 12.10 : M, metriques (export)
+        if ($Prot -or $NoWr) { $it.SubItems[1].BackColor = $script:AlColors[1]; $it.SubItems[1].ForeColor = $script:AlFg[1] }
+        $it.Tag = @{ State = $(if ($Prot -or $NoWr) { 'hq' } elseif ($m.Missing) { 'h2a' } else { 'h2' }); Score = ''; M = $m }   # 12.8 (lot 3b) : icones 16 px (DrawSubItem) ; 12.10 : M, metriques (export)
         return $it
     }
     $hl = [int]$m.Level
-    $wk = if ($m.Weak) { (T ' (zone instable)') } else { '' }
+    $wk = if ($m.Weak -and -not $NoWr) { (T ' (zone instable)') } else { '' }
     # Zone instable non jugee (controle d une copie dont la source peut porter des zones faibles) : ni SAINE ni faible
     $nj = [bool]($Prot -or $NoSig -or ($m.Unjudged -and $hl -eq 0))
-    $stTxt = if ($NoSig) { (T 'SANS SIGNAL') } elseif ($nj) { (T 'NON JUGÉE') } else { $healthNames[$hl] }
+    $stTxt = if ($NoWr) { (T 'NON ÉCRITE') } elseif ($NoSig) { (T 'SANS SIGNAL') } elseif ($nj) { (T 'NON JUGÉE') } else { $healthNames[$hl] }
     foreach ($v in @(($stTxt + $wk + $mark), ('{0:N1}' -f $m.Ooc), ('{0:N1}' -f $m.Dr), [string]$m.Stab, ('{0:N0}' -f $m.J), $(if ($NoSig) { '-' } else { '{0:N0}' -f $m.Score }), $delta, $(if ($NoSig) { '-' } else { Format-AsymCell $m }), ('{0:N0}' -f $m.Cell))) { [void]$it.SubItems.Add($v) }   # 12.11 : case « Asym. » signee
     foreach ($v in (Get-AllDevCells $m ([bool]($Prot -or $NoSig)))) { [void]$it.SubItems.Add([string]$v) }   # 12.15 rc3 : « Tous ns », « 1/1000 ns »
     $it.SubItems[1].BackColor = $healthColor[$hl]; $it.SubItems[1].ForeColor = $script:AlFg[$(@{0=0;1=2;2=3}[$hl])]
@@ -2100,12 +2102,15 @@ function Test-AlignSameDisk($prev, $cur, [string]$path, [switch]$DriveOnly, $met
     # seulement si la piste de l empreinte est lue saine ($metrics, cle « c.h » -> Get-TrackMetrics), si ses en-tetes de
     # secteurs (AmigaDOS ou IBM, Get-AlignTrackId, 196) donnent le cylindre et la tete demandes, donc pas une piste voisine
     # sous une tete decalee, et si l empreinte n y est pas ; sinon (en-tetes absents, sans $metrics) : lecteur et pistes seulement
+    # Etape 12r : avec $metrics (tous les modes), ou lecture sans empreinte ($cur.Fp vide : disquette devenue illisible, ou haute
+    # densite, dont aucune piste n est saine pour cette mesure) : meme condition sur la piste de l empreinte ; mal lue, elle ne
+    # prouve pas une autre disquette, meme si d autres pistes sont saines. Lue saine : comparee
     if (-not $prev -or -not $cur) { return $false }
     if ([string]$prev.Drive -cne [string]$cur.Drive -or [string]$prev.Keys -cne [string]$cur.Keys) { return $false }
     $fp = [string[]]@($prev.Fp | Where-Object { $_ })
     if ($fp.Count -eq 0) { return $true }
     $c = [int][math]::Floor([int]$prev.Tn / 2); $h = [int]$prev.Tn % 2
-    if ($DriveOnly) {
+    if ($DriveOnly -or $metrics -or @($cur.Fp | Where-Object { $_ }).Count -eq 0) {
         $m = $null; if ($metrics) { $m = $metrics["$c.$h"] }
         if (-not $m -or $m.Bad -or $m.NoSignal -or $m.Weak -or [int]$m.Level -ne 0) { return $true }
     }
@@ -2289,6 +2294,7 @@ function Invoke-AlignAnalysis {
     $last = @{}; $watch = @(); $crit = @(); $weakL = @(); $critK = @(); $nBad = 0
     $naL = @()                                            # 12.14 rc2 : pistes lisibles a asymetrie non mesuree (journal)
     $nsL = @()                                            # 12.14 rc2 : pistes sans signal (cle NoSignal), non jugees
+    $nwL = @()                                            # 12.15 (etape 12r) : pistes non ecrites (disquette reconnue), non jugees
     $res = @{ Kind = 'measure'; Score = $null; Lvl = 3; Count = 0; Bad = 0; Health = 0; NTracks = 0; WatchKeys = @(); CritKeys = @(); Avg = $null; Worst = ''; WorstWeak = $false; NAt = $null
               HealthText = ''; ScoreText = ''; Prev = $null; Best = $null; RefAvg = $null; AsymText = ''; OffsetText = ''; GainText = '' }
     # 12.12 rc12 (demande de l utilisateur du 30/11/2026) : metriques de toutes les pistes d abord ($amk, cle
@@ -2309,12 +2315,19 @@ function Invoke-AlignAnalysis {
     Start-TargetWriteScpCache ([string]$script:AlignTmp)
     try {
     $ipfM = $null; try { $ipfM = Get-TargetWriteProt $drvM $amk ([string]$script:AlignTmp) } catch { $ipfM = $null }
+    # 12.15 (etape 12r) : disquette reconnue, ecriture a la liste de pistes connue : pistes que cette ecriture n a pas ecrites
+    # (Get-TargetWriteUnwritten, 172 ; $nwK : cle -> vrai, vide sinon) : ni relues, ni etat du support, ni garde des pistes
+    # sans signal, ni score ; etat « NON ÉCRITE » (New-AlignRow -NoWr), une ligne au journal
+    $nwM = $null; try { $nwM = Get-TargetWriteUnwritten $drvM $amk ([string]$script:AlignTmp) } catch { $nwM = $null }
+    $nwK = @{}; if ($nwM) { $nwK = $nwM.Keys }
+    $rrSkip = $(if ($ipfM) { $ipfM.Prot } else { $null })
+    if ($nwK.Count -gt 0) { $rrSkip = @{}; foreach ($q in @(@($nwK.Keys) + $(if ($ipfM) { @($ipfM.Prot.Keys) } else { @() }))) { $rrSkip[[string]$q] = $true } }
     # 12.15 rc2 (D5) : mesure unique : pistes en erreur relues une fois avant le verdict. Premiere analyse : relecture
     # lancee, analyse reportee (Start-AlignReread) ; seconde : relecture completee sur $amk (Complete-AlignReread), avant
     # tout jugement (etat, pire piste, lecteur cible, recalage)
     $rrOut = $null
     if ($script:AlignReread) { $rrRun = $script:AlignReread; $script:AlignReread = $null; $rrOut = Complete-AlignReread $rrRun $amk }
-    elseif (Start-AlignReread $amk $(if ($ipfM) { $ipfM.Prot } else { $null })) { return }   # cache oublie par le finally
+    elseif (Start-AlignReread $amk $rrSkip) { return }   # cache oublie par le finally
     $protL = @()
     $tj = $null
     if ($chkAlTarget -and $chkAlTarget.Checked -and -not ($chkAlGuide -and $chkAlGuide.Checked)) { $tj = Get-TargetMeasurePlan $drvM $amk }
@@ -2324,7 +2337,7 @@ function Invoke-AlignAnalysis {
     # mediane, Get-TargetReadFamily, 172, par Get-TargetMeasurePlan et Get-TargetWriteProt) se lit sur $amk sans les
     # pistes sans signal (Get-TargetReadFamily les ecarte : leur cellule est celle du bruit)
     $amkJ = @{}
-    foreach ($k in @($amk.Keys)) { $mj = $amk[$k]; if (-not ($mj -and -not $mj.Bad -and $mj.NoSignal -and -not ($ipfM -and $ipfM.Prot.ContainsKey([string]$k)))) { $amkJ[$k] = $mj } }
+    foreach ($k in @($amk.Keys)) { $mj = $amk[$k]; if (-not $nwK.ContainsKey([string]$k) -and -not ($mj -and -not $mj.Bad -and $mj.NoSignal -and -not ($ipfM -and $ipfM.Prot.ContainsKey([string]$k)))) { $amkJ[$k] = $mj } }
     $nExp = if ($tj -and $tj.On) { [int](Set-TargetMeasureExpected $tj $amkJ) } else { 0 }
     # 12.8 (lot 3b) : icone d etat de 16 px devant le texte ; 12.13 (version finale) : plus large avec une piste protegee
     # d un IPF (« NON JUGÉE (zone instable), protégée (IPF) »), comme Show-WriteCheckTable (170)
@@ -2347,6 +2360,12 @@ function Invoke-AlignAnalysis {
             $lab = "$cyl.$hd"
             $m = $amk[$key]                               # 12.12 rc12 : metriques de la premiere passe sur les pistes
             $pr = [bool]($ipfM -and $ipfM.Prot.ContainsKey($key))
+            # 12.15 (etape 12r) : piste non ecrite : meme traitement que la piste sans signal, illisible comprise
+            if ($nwK.ContainsKey($key)) {
+                $row = New-AlignRow $lab $m '' '-' -1 -NoSig -NoWr; if ($nExp -gt 0) { $row = Add-AlExpCells $row $m }; [void]$lvAl.Items.Add($row)
+                $last[$key] = @{ Score = 9999; Jitter = 0; Asym = 0; Err = 0; Stab = 0; Cell = 0 }
+                $nwL += $lab; continue
+            }
             # 12.14 rc2 : piste sans signal : ligne « SANS SIGNAL » (New-AlignRow -NoSig), hors de tout verdict : ni
             # etat du support, ni zone instable, ni pire piste, ni score moyen, ni resume de l asymetrie, ni comptes du
             # raccord ; reference et « vs ref » : comme une piste illisible (score 9999, ecarte)
@@ -2410,6 +2429,7 @@ function Invoke-AlignAnalysis {
         try {
             $ofSkip = @{}
             if ($ipfM -and $ipfM.Prot) { foreach ($q in @($ipfM.Prot.Keys)) { $ofSkip[[string]$q] = $true } }
+            foreach ($q in $nwL) { $ofSkip[[string]$q] = $true }
             try { $ofMx = Get-TargetWriteMix $drvM $amk ([string]$script:AlignTmp); foreach ($q in @($ofMx.Keys)) { $ofSkip[[string]$q] = $true } } catch { }
             # Etape 4 (reste de l etape 2) : mesure rapprochee de l ecriture de la disquette reconnue (Get-ReadOffsetMem,
             # 172) : pistes des zones de cette ecriture comptees comme pour le recalage ; sans elle, comme avant
@@ -2426,11 +2446,11 @@ function Invoke-AlignAnalysis {
             $res.AsymLine = Get-AsymExpLine $asum $asymFor; $res.AsymLineShort = Get-AsymExpLine $asum $asymFor -Short
             $res.AsymJudge = $(if ($res.AsymLine) { [string]$asum.Judge } else { '' })
         }
-        $nTracks = $tracks.Count - $protL.Count - $nsL.Count   # 12.13 (version finale) : pistes jugees, les protegees d un IPF a part ; 12.14 rc2 : les pistes sans signal aussi
+        $nTracks = $tracks.Count - $protL.Count - $nsL.Count - $nwL.Count   # 12.13 (version finale) : pistes jugees, les protegees d un IPF a part ; 12.14 rc2 : les pistes sans signal aussi
 
         # --- Verdict 1 : etat du support (12.8, lot 3b : carte de resultat ; texte complet dans l infobulle et le journal)
         # 12.14 rc2 : pistes sans signal trop nombreuses pour une fin de disquette non formatee (seuils NoSignalMax*, 040)
-        $nsMany = [bool]($nsL.Count -gt 0 -and ($nsL.Count -gt [int]$script:NoSignalMaxTracks -or [double]$nsL.Count -gt [double]$script:NoSignalMaxShare * $tracks.Count))
+        $nsMany = [bool]($nsL.Count -gt 0 -and ($nsL.Count -gt [int]$script:NoSignalMaxTracks -or [double]$nsL.Count -gt [double]$script:NoSignalMaxShare * ($tracks.Count - $nwL.Count)))
         $res.NTracks = $nTracks; $res.WatchKeys = @($watch); $res.CritKeys = @($critK); $res.Bad = $nBad
         if ($rrOut) { $res.RereadKeys = @($rrOut.Cleared); $res.RereadStill = @($rrOut.Still) }   # 12.15 rc2 (D5)
         $res.NoSigTooMany = $nsMany   # 12.14 : trop de pistes sans signal, quel que soit l etat (suffixe de la carte, 195)
@@ -2472,6 +2492,14 @@ function Invoke-AlignAnalysis {
             $res.NoSigKeys = @($nsL)
             if (-not $res.NoFormat) { $res.HealthText += ((T " ; {0} piste(s) sans signal, non jugée(s) : {1}") -f "$($nsL.Count)", "$(Format-TrackList $nsL)") }
         }
+        # 12.15 (etape 12r) : pistes non ecrites, non jugees : dites de meme (carte : Res.NoWrKeys, 195), et au journal
+        if ($nwL.Count -gt 0) {
+            $res.NoWrKeys = @($nwL)
+            $res.HealthText += ((T " ; {0} piste(s) non écrite(s) par cette écriture, non jugée(s) : {1}") -f "$($nwL.Count)", "$(Format-TrackList $nwL)")
+            if (-not $script:AlignLoop -or [int]$script:QualView.Pass -le 1) {
+                Append-Log ((T "Mesure : disquette reconnue, écrite le {1} (image « {2} ») : {0} piste(s) que cette écriture n'a pas écrite(s) (vide(s) dans l'image, ou hors des pistes choisies), non jugée(s) : ni état du support, ni pire piste, ni score moyen : {3}. Leur contenu, s'il y en a un, date d'avant cette écriture.") -f "$($nwL.Count)", "$($nwM.Date)", "$($nwM.Image)", "$(Format-TrackList $nwL)")
+            }
+        }
         # 12.12 rc12 : jugement pour le lecteur cible : ce sur quoi il repose (premiere passe d une mesure continue), puis
         # son avis a la suite de l etat du support (journal, infobulle, export) ; l etat du support ne change pas
         if ($tj -and (-not $script:AlignLoop -or [int]$script:QualView.Pass -le 1)) {
@@ -2480,7 +2508,8 @@ function Invoke-AlignAnalysis {
         }
         if ($asymFor) {
             # Etats de toutes les pistes poses (zone instable comprise) : avis sur les pistes saines en erreur
-            $tgW = Get-TargetMeasureWarn $tj $asum $amk
+            $amW = $amk; if ($nwL.Count -gt 0) { $amW = @{}; foreach ($q in @($amk.Keys)) { if (-not $nwK.ContainsKey([string]$q)) { $amW[$q] = $amk[$q] } } }   # etape 12r
+            $tgW = Get-TargetMeasureWarn $tj $asum $amW
             $res.TargetWarn = [bool]$tgW.Warn
             if ($tgW.Text) { $res.HealthText += [string]$tgW.Text }
         }

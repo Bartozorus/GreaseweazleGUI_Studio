@@ -424,6 +424,8 @@ function Get-QualityCardModel($v) {
             if ($r.TargetWarn) { $part += (T ', disquette déconseillée pour le lecteur cible') }   # 12.12 rc12 : mesure jugee pour le lecteur cible (190)
             # 12.13 (version finale) : pistes protegees d un IPF non jugees (Res.ProtKeys, 190) : la carte le dit aussi
             if ($r.ProtKeys -and @($r.ProtKeys).Count -gt 0) { $part += ((T ', {0} piste(s) protégée(s) (IPF) non jugée(s)') -f "$(@($r.ProtKeys).Count)") }
+            # 12.15 (etape 12r) : pistes non ecrites par l ecriture de la disquette reconnue, non jugees (Res.NoWrKeys, 190)
+            if ($r.NoWrKeys -and @($r.NoWrKeys).Count -gt 0) { $part += ((T ', {0} piste(s) non écrite(s)') -f "$(@($r.NoWrKeys).Count)") }
             # 12.14 rc2 : pistes sans signal non jugees (Res.NoSigKeys, 190) ; aucune piste jugee et toutes sans signal
             # (Res.NoFormat) : la carte le dit a la place du compte des pistes
             if ($r.NoFormat) { $part = (T 'aucune piste formatée reconnue') }

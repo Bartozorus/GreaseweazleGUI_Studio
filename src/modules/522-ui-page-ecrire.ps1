@@ -6,6 +6,8 @@
 $script:WrSel = $null; $script:WrMode = 'slow'; $script:WrRun = $null; $script:WrView = 'form'; $script:WrResult = $null
 $script:WrNote = ''; $script:WrSync = $false; $script:LibOpLast = $null; $script:WriteProgLast = $null
 $script:WrTabKeep = $null      # etape 12p : reglages de l onglet Ecriture d avant le prereglage pose par la page (Set-WrMode, 147)
+$script:WrTabBack = $false     # etape 12r : reglages rendus en quittant la page : prereglage a poser de nouveau au retour (Sync-WrTabKeep, 147)
+$script:WrTabUndo = $null      # etape 12r : reglages d une operation finie sans ecrire, a remettre si la fermeture est annulee (Sync-WrTabKeep)
 
 $tabWr = New-TabPage (T 'Écrire'); $tabWr.AutoScroll = $true
 $script:WrBorder = [System.Drawing.Color]::FromArgb(205, 212, 224)

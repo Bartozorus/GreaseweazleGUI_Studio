@@ -183,6 +183,9 @@ $script:GwSilentWarnSec = 90; $script:GwLastOut = $null; $script:GwLastLine = ''
 # abandonnee plus de GwHangLateSec secondes apres l arret (PC en veille : la disquette a pu changer) ; gw toujours la
 # GwHangStuckSec secondes apres l arret demande : message, et pas de relance
 $script:GwHangSec = 15; $script:GwHangMax = 2; $script:GwHangLateSec = 60; $script:GwHangStuckSec = 10
+# Etape 12r : effacement sans aucune piste annoncee depuis son lancement : dit apres GwNoLineSec secondes de silence observe, sans arret
+# (valeur de prudence, non mesuree) ; GwNoLine : la barre d etat le dit encore ; GwHangMany : plus d une piste a pu etre effacee
+$script:GwNoLineSec = 30; $script:GwNoLine = $false; $script:GwHangMany = $false
 # GwHang : arret demande (@{ Track ; Sec ; Disk ; At ; Chain ; Queue ; WaitMs ; Stuck }) ; GwHangN : relances faites de la commande ;
 # GwHangOff : « Arreter » ou fermeture, gw pas encore fini : ni arret ni relance de cette commande ; GwHangMsg : avis a montrer
 # au repos (600) ; GwQuiet* : silence compte, derniere ligne vue (GwLastOut) et dernier passage du minuteur
@@ -989,6 +992,7 @@ $script:DriveChecked = ''
 $script:DriveCur = ''
 $script:DriveRescued = $false
 $script:DriveRescueText = $null
+$script:DriveRescueFail = $false    # etape 12r : derniere copie de secours des lecteurs ratee (Save-DriveRescue, 112)
 $script:DriveRescuePairs = $null
 $script:DriveHandled = ''
 $script:DriveBlockKeep = $false

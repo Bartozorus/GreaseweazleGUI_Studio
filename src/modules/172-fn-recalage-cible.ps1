@@ -676,6 +676,15 @@ function Get-TargetReadCover($mem, $keys) {
               Miss = (Sort-TrackKeys $miss); Use = $use }
 }
 
+function Test-TargetWriteBeyond($mem) {
+    # 12.15 (etape 12r) : memoire sans la liste des pistes ecrites (version anterieure) d une ecriture de plus de pistes que
+    # « Complet (0-79) » n en relit (80 par tete ecrite) : la relire toute menerait le lecteur cible au-dela du cylindre
+    # 79 ; il faut reecrire la disquette, la nouvelle memoire aura la liste (Get-TargetReadCover)
+    if (-not $mem -or [string]$mem.Wrote) { return $false }
+    $nh = @(@($mem.Heads) | Where-Object { $null -ne $_ } | Sort-Object -Unique).Count; if ($nh -eq 0) { $nh = 2 }
+    return ([int]$mem.Tracks -gt 80 * $nh)
+}
+
 function Get-TargetWriteZoneCyls($rep, [int]$lh) {
     # Cylindres d une tete logique que la relecture par le lecteur cible ne doit pas compter (Get-TargetRecalReadback) :
     # ceux des zones de la correction R16 (Rep.Zones, 170) dont les pistes ne portent pas la courbe d origine, tries ; aucun
@@ -955,6 +964,35 @@ function Get-TargetWriteProt([string]$drive, $tracks, [string]$path = '') {
     return @{ Prot = $ks; Image = [string]$mem.Image; Date = [string]$mem.Date }
 }
 
+function Get-TargetWriteUnwritten([string]$drive, $tracks, [string]$path) {
+    # 12.15 (etape 12r) : pistes de la mesure $tracks (cle « c.h » -> metriques) par le lecteur cible $drive que l ecriture
+    # gardee en memoire n a pas ecrites (piste vide de l image, ou hors des pistes choisies) : la mesure ne les juge pas
+    # (Invoke-AlignAnalysis, 190). Seulement une disquette reconnue par son empreinte dans $path ('same') et une memoire
+    # avec la liste des pistes ecrites (Wrote). Rend @{ Keys = @{ 'c.h' = $true } ; Image ; Date } ; $null sinon, ou sans
+    # piste de ce genre. Reecriture d une partie d une disquette deja ecrite : ses autres pistes viennent de l ecriture d avant,
+    # la mesure les juge : rien n est ecarte quand plus d un quart des pistes mesurees n ont pas ete ecrites, ni une piste qu une
+    # autre memoire de la meme disquette (Older compris) dit ecrite ; rien non plus si cette memoire n a pas de liste
+    if (-not $tracks -or -not $path) { return $null }
+    $wm = Get-TargetWriteMemoryFor $drive $path $tracks
+    if (-not $wm -or -not $wm.Mem -or [string]$wm.Disk -cne 'same') { return $null }
+    $w = ConvertFrom-TrackSpans ([string]$wm.Mem.Wrote)
+    if ($w.Count -eq 0) { return $null }
+    $ks = @{}
+    foreach ($k in @($tracks.Keys)) { if (-not $w.ContainsKey([string]$k)) { $ks[[string]$k] = $true } }
+    if ($ks.Count -eq 0 -or $ks.Count * 4 -gt @($tracks.Keys).Count) { return $null }
+    $data = Get-TargetWriteScpBytes $path
+    foreach ($k in @($script:LastTargetWrites.Keys)) {
+        $x = Split-CrossDrive ([string]$k); if (-not $x -or [string]$x.Tgt -cne $drive) { continue }
+        foreach ($m in @(@($script:LastTargetWrites[$k]) + @($script:LastTargetWrites[$k].Older))) {
+            if (-not $m -or [object]::ReferenceEquals($m, $wm.Mem) -or [string](Test-TargetWriteSameDisk $m $data $tracks) -cne 'same') { continue }
+            $o = ConvertFrom-TrackSpans ([string]$m.Wrote); if ($o.Count -eq 0) { return $null }
+            foreach ($q in @($ks.Keys)) { if ($o.ContainsKey($q)) { $ks.Remove($q) } }
+        }
+    }
+    if ($ks.Count -eq 0) { return $null }
+    return @{ Keys = $ks; Image = [string]$wm.Mem.Image; Date = [string]$wm.Mem.Date }
+}
+
 function Get-TargetWriteMix([string]$drive, $tracks, [string]$path = '') {
     # 12.14 : pistes dont la precompensation a ete adaptee a leur longueur (Mix, New-TargetWriteMemory) dans la derniere
     # ecriture gardee en memoire pour le lecteur cible $drive, presentes dans la mesure $tracks (cle 'cylindre.tete' ->
@@ -1210,6 +1248,8 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
     }
     if ($part) {
         if ($cv.Miss.Count -gt 0) { $r.Why.Add(@{ Code = 'tracks'; Text = ((T "la mesure ne contient pas {0} piste(s) écrite(s) ({1}) : mesurez « Complet (0-79) », têtes 0+1") -f "$($cv.Miss.Count)", (Format-TrackList $cv.Miss)) }) }
+    } elseif ($keys.Count -ne [int]$mem.Tracks -and (Test-TargetWriteBeyond $mem)) {
+        $r.Why.Add(@{ Code = 'tracks'; Text = ((T "{0} piste(s) relue(s), l'écriture en a écrit {1}, au-delà du cylindre 79, avec une version précédente : réécrivez la disquette avec cette version, puis mesurez « Complet (0-79) », têtes 0+1") -f "$($keys.Count)", "$([int]$mem.Tracks)") })
     } elseif ($keys.Count -ne [int]$mem.Tracks -or ($cv -and $cv.Miss.Count -gt 0)) { $r.Why.Add(@{ Code = 'tracks'; Text = ((T "{0} piste(s) relue(s), l'écriture en a écrit {1} : mesurez les mêmes cylindres et les mêmes têtes") -f "$($keys.Count)", "$([int]$mem.Tracks)") }) }
     $rh = @($keys | ForEach-Object { [int](@($_ -split '\.')[1]) } | Sort-Object -Unique)
     $wh = @(@($mem.Heads) | ForEach-Object { [int]$_ } | Sort-Object -Unique)
@@ -1379,7 +1419,7 @@ function Get-TargetRecalHeadText($mem, $o, $u, [string]$tgt) {
     $line = ((T 'Tête {0} : {1} pistes retenues, écart médian {2} ns ({3}) ; recalage {4} ns, au lieu de {5} ; {6}.') -f "$lk", "$($o.N)", (Format-UiNum $med $sg), $sens, (Format-UiNum $nv $sg), $oldTxt, $eff)
     # 12.14 : recalage calcule au plafond (Get-TargetRecalStep) : dit a la suite de la ligne de la tete, avec le conseil
     if ((Get-TargetRecalStep $u).Cap) { $line += ' ' + ((T "Recalage au plafond de ± {0} ns : l'écart entre la courbe croisée et le besoin du lecteur {1} dépasse ce qu'un recalage corrige ; refaites la calibration croisée ({2}).") -f (Format-UiNum ([double]$script:TargetRecalCapNs) '0'), $tgt, (Get-CalibFamilyName ([string]$mem.Fam))) }
-    if ($u.Br) { $line += ' ' + ((T 'Valeurs des disquettes {0} ; pour une marque dont moins de deux écritures ont été relues : {1} ns, au lieu de {2} ns (la valeur que montre la fenêtre « Lecteurs »).') -f [string]$u.Br.Name, (Format-UiNum ([double]$u.New.Ns) $sg), (Format-UiNum ([double]$u.Old.Ns) $sg)) }
+    if ($u.Br) { $line += ' ' + ((T 'Valeurs des disquettes {0} ; pour une marque dont moins de deux écritures ont été relues : {1} ns, au lieu de {2} ns (la fenêtre « Lecteurs » montre la valeur en vigueur, et celle de chaque marque qui a la sienne).') -f [string]$u.Br.Name, (Format-UiNum ([double]$u.New.Ns) $sg), (Format-UiNum ([double]$u.Old.Ns) $sg)) }
     return $line
 }
 
@@ -1497,6 +1537,7 @@ function Invoke-TargetRecalOffer($res, $tracks, [string]$path = '') {
             $cv = Get-TargetReadCover $mem @()
             if ($nlTxt) { Append-Log $nlTxt }
             elseif ($cv -and -not $cv.Plain) { Append-Log ((T "Recalage de la courbe croisée {0} → {1} : non proposé pendant une mesure continue. Faites une mesure simple de la disquette écrite le {2} (« Complet (0-79) », têtes 0+1).") -f $src, $tgt, "$($mem.Date)") }
+            elseif (Test-TargetWriteBeyond $mem) { Append-Log ((T "Recalage de la courbe croisée {0} → {1} : non proposé pendant une mesure continue. La disquette a été écrite le {2} avec une version précédente, au-delà du cylindre 79 : réécrivez-la avec cette version, puis faites une mesure simple (« Complet (0-79) », têtes 0+1).") -f $src, $tgt, "$($mem.Date)") }
             else { Append-Log ((T "Recalage de la courbe croisée {0} → {1} : non proposé pendant une mesure continue. Faites une mesure simple de toute la disquette écrite le {2} (mêmes cylindres et mêmes têtes que l'écriture).") -f $src, $tgt, "$($mem.Date)") }
         }
         return 'loop'
@@ -1549,6 +1590,29 @@ function Remove-TargetRecal([string]$src, [string]$tgt, [string]$fam) {
     return $n
 }
 
+function Get-TargetRecalBrandsText($es, [string]$since) {
+    # 12.15 (etape 12r) : marques qui ont leur propre recalage (deux ecritures relues au moins, sur une tete au moins) dans
+    # les entrees $es (tete -> entree du magasin) : phrase de la page « Lecteurs », valeur que recoit une ecriture sur cette
+    # marque, par tete (Get-TargetRecalApplied, calcul de l ecriture). Une tete ou la marque n a pas la sienne n est pas
+    # dite : elle recoit la valeur de toutes les marques, montree par Get-TargetRecalSummaryText. Vide sans telle marque
+    $nb = ' '; $bns = @{}   # espace insecable
+    foreach ($h in 0, 1) {
+        if (-not $es[$h]) { continue }
+        $bc = Get-TargetRecalBrandCounts $es[$h].Items $since
+        foreach ($b in @($bc.Keys)) { if ([int]$bc[$b] -ge 2) { $bns[$b] = $true } }
+    }
+    if ($bns.Count -eq 0) { return '' }
+    $bl = @(foreach ($b in @($bns.Keys | Sort-Object)) {
+        $bv = @(foreach ($h in 0, 1) {
+            if (-not $es[$h]) { continue }
+            $ap = Get-TargetRecalApplied $es[$h] $since $b
+            if ([string]$ap.Brand) { ((T 'tête {0} {1} ns') -f "$h", (Format-UiNum ([double]$ap.Ns) '+0.0;-0.0;0.0').Replace('-', '−')).Replace(' ', $nb) }
+        })
+        [string]$b + ' (' + ($bv -join ', ') + ')'
+    })
+    return ((T "Pour une marque dont au moins deux écritures ont été relues, l'écriture emploie sa propre valeur : {0}.") -f ($bl -join (T ' ; ')))
+}
+
 function Get-TargetRecalSummaryText([string]$src, [string]$tgt, [string]$fam) {
     # Ligne du recalage d une courbe croisee dans la fenetre « Lecteurs » (112) : valeur par tete, relectures, date de la
     # derniere ; « sans effet » quand la courbe croisee de la tete a ete recalibree (ou le calcul a change) depuis ; '' sans
@@ -1559,7 +1623,7 @@ function Get-TargetRecalSummaryText([string]$src, [string]$tgt, [string]$fam) {
     $parts = @(); $reads = 0; $last = ''; $stale = $false
     # 12.15 rc2 (C5.2) : relectures d avant la date d oubli du couple non comptees ; entree sans relecture depuis : comme
     # sans entree, et une ligne qui le dit quand aucune tete n en a
-    $since = Get-TargetRecalSince "$src>$tgt"; $hidden = $false; $nOld = 0
+    $since = Get-TargetRecalSince "$src>$tgt"; $hidden = $false; $nOld = 0; $es = @{}
     foreach ($h in 0, 1) {
         $e = Get-TargetRecalEntry $src $tgt $fam $h
         if (-not $e) { continue }
@@ -1567,7 +1631,7 @@ function Get-TargetRecalSummaryText([string]$src, [string]$tgt, [string]$fam) {
         $nOld += [int]$sel.Old
         if (@($sel.Items).Count -eq 0) { $hidden = $true; continue }
         $pv = ((T 'tête {0} {1} ns') -f "$h", (Format-UiNum ([double]$e.Ns) $sg).Replace('-', [string][char]0x2212)).Replace(' ', $nb)
-        $parts += $pv
+        $parts += $pv; $es[$h] = $e
         $rd = Get-TargetRecalReads $e $sel.Items
         if ([int]$rd.N -gt $reads) { $reads = [int]$rd.N }
         if ([string]$rd.Last -and (-not $last -or (ConvertTo-RecalDate ([string]$rd.Last)) -gt (ConvertTo-RecalDate $last))) { $last = [string]$rd.Last }
@@ -1586,6 +1650,8 @@ function Get-TargetRecalSummaryText([string]$src, [string]$tgt, [string]$fam) {
     $lt = if ($last) { (ConvertTo-RecalDate $last).ToString('dd/MM/yyyy', [System.Globalization.CultureInfo]::InvariantCulture) } else { '?' }
     $t = (T 'Recalage de la courbe croisée {0} → {1} ({2}) : {3} ; {4} relecture(s), dernière le {5}.') -f $src, $tgt, (Get-CalibFamilyName $fam), ($parts -join ', '), "$reads", $lt
     if ($nOld -gt 0) { $t += ' ' + ((T "Relectures d'avant le {0} non comptées.") -f $sdt) }
+    $bt = Get-TargetRecalBrandsText $es $since   # 12.15 (etape 12r) : valeur de chaque marque qui a la sienne
+    if ($bt) { $t += ' ' + $bt }
     if ($stale) { $t += ' ' + (T 'Sans effet : courbe croisée recalibrée ou calcul changé depuis.') }
     return $t
 }

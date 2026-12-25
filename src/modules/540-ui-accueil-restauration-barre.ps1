@@ -464,6 +464,7 @@ $pnlPages.Add_Resize({ Update-PageHost })
 # (plus bas), sur toute la hauteur entre le bandeau et la barre de boutons
 $split.Panel1.Controls.Add($pnlPages); $split.Panel1.Controls.Add($pnlPageBar)
 $tabs.Add_SelectedIndexChanged({ Update-NavRail; Update-PagesEnabled })   # 12.12 rc12 : zone des pages active selon la page (147)
+$tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab) { Sync-WrTabKeep } })   # etape 12r : reglages de l onglet Ecriture rendus en quittant la page « Ecrire » (147) ; avant la ligne suivante
 $tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabWr) { Update-WrPage } })   # 12.12 rc9 : page « Ecrire » a jour a son retour
 # 12.8 (lot 2) : onglet Restauration : cadre « 2. Calibration du lecteur » a jour a l entree dans l onglet
 $tabs.Add_SelectedIndexChanged({ if ($tabs.SelectedTab -eq $tabRs) { Update-RsCalib } })
@@ -512,7 +513,8 @@ $btnStop.Add_Click({
         $eraseStop = Get-WriteStopEraseText   # 12.15 rc2 (D8-c) : arret pendant l effacement qui precede l ecriture (170), file encore pleine
         $script:Chain.Clear(); $script:WriteQueue.Clear()
         # 12.8 (FIX-PISTES) : operation de la Bibliotheque arretee : l avis de fin dit comment la reprendre (Show-LibEndNotice)
-        if ($script:OpOverride) { $script:OpOverride.Stopped = $true }
+        # Etape 12r : EraseStop, phrase de l arret pendant l effacement, rien d ecrit : avis de fin et ecran de fin (147)
+        if ($script:OpOverride) { $script:OpOverride.Stopped = $true; $script:OpOverride.EraseStop = [string]$eraseStop }
         Stop-WriteWarmup       # prechauffage d une ecriture lente : chaine d ecriture mise de cote abandonnee, rien n est ecrit
         if ($script:Restore) { Stop-Restore (T 'interrompue par l''utilisateur') }
         if ($script:Rep) { Stop-WriteCheck -Erasing:([bool]$eraseStop) }

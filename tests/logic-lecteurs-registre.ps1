@@ -419,6 +419,8 @@ $TX = [ordered]@{
              'Drives present in the calibrations, without a record: {0}. Set their connection again in "Drives" (Home); until then, they are not offered and their calibrations are not used for any other drive.')
     T76  = @('Calibrations rangées sous un nom de lecteur non admis ({0}) : elles ne servent à aucun lecteur.', 'Calibrations filed under a drive name that is not allowed ({0}): they are not used for any drive.')
     T62  = @('Copie de secours des lecteurs non écrite ({0}) : {1}', 'Rescue copy of the drives not written ({0}): {1}')
+    T62b = @('Elle sera essayée de nouveau à chaque enregistrement de la configuration.', 'It will be tried again each time the configuration is saved.')      # etape 12r
+    T62c = @('Copie de secours des lecteurs écrite après un échec : {0}', 'Rescue copy of the drives written after a failure: {0}')
     T63  = @('Copie de secours des lecteurs illisible ({0}) : {1}', 'Rescue copy of the drives unreadable ({0}): {1}')
     T66  = @('{0} (connexion à préciser)', '{0} (connection to be set)')
     TXa  = @('{0} : {1}', '{0}: {1}')
@@ -534,7 +536,7 @@ Chk 'M2b' ((Get-LnBytesId $rtA.B2) -ceq (Get-LnBytesId $rtA.B1) -and (Get-LnCfgN
 # Save-Config privee des lignes du lot (les trois instructions qui citent $drCfg retirees de son texte reel) : meme fichier
 $saveAst = Get-LnFnAst $mods '120' 'Save-Config'
 $saveTxt = $saveAst.Extent.Text
-$lotStmts = @($saveAst.Body.FindAll({ param($x) ($x -is $tAsg -and $x.Extent.Text.StartsWith('$drCfg = ')) -or ($x -is [System.Management.Automation.Language.IfStatementAst] -and $x.Extent.Text.StartsWith('if ($drCfg)')) }, $true) | Sort-Object { $_.Extent.StartOffset } -Descending)
+$lotStmts = @($saveAst.Body.FindAll({ param($x) ($x -is $tAsg -and $x.Extent.Text.StartsWith('$drCfg = ')) -or ($x -is [System.Management.Automation.Language.IfStatementAst] -and $x.Extent.Text.StartsWith('if ($drCfg')) }, $true) | Sort-Object { $_.Extent.StartOffset } -Descending)
 $bare = $saveTxt
 foreach ($st in $lotStmts) { $o0 = $st.Extent.StartOffset - $saveAst.Extent.StartOffset; $bare = $bare.Remove($o0, $st.Extent.Text.Length) }
 $bare = $bare.Replace('function Save-Config {', 'function Save-ConfigSansLot {')
@@ -547,7 +549,8 @@ Reset-LnWorld 'm2c'
 [System.IO.File]::WriteAllText($script:ConfigFile, $startJson, $utf8)
 [void](Load-Config); Sync-PrecompCurves
 $okBare = [bool](Save-ConfigSansLot); $bBare = [System.IO.File]::ReadAllBytes($script:ConfigFile)
-Chk 'M2c' ($lotStmts.Count -eq 3 -and $bareLot -eq 0 -and $okBare -and (Get-LnBytesId $bBare) -ceq (Get-LnBytesId $rtA.B1)) "registre vide : Save-Config et la meme fonction privee des $($lotStmts.Count) instructions du lot ecrivent le meme fichier, a l octet pres ($(Get-LnBytesId $bBare))"
+# Etape 12r : quatrieme instruction : copie de secours ratee, essayee de nouveau quand le fichier est deja a jour
+Chk 'M2c' ($lotStmts.Count -eq 4 -and $bareLot -eq 0 -and $okBare -and (Get-LnBytesId $bBare) -ceq (Get-LnBytesId $rtA.B1)) "registre vide : Save-Config et la meme fonction privee des $($lotStmts.Count) instructions du lot ecrivent le meme fichier, a l octet pres ($(Get-LnBytesId $bBare))"
 $argsWant = @()
 foreach ($dev in '', 'COM7') {
     $sfx = if ($dev) { " --device=$dev" } else { '' }

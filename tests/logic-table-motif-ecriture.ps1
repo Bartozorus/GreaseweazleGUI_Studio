@@ -1716,7 +1716,8 @@ if (($script:GwProc.Waits -join ',') -cne '3000' -or $script:GwProc.Kills) { $f9
 Close-PatternFiles; if ($script:GwProc.Waits.Count -ne 1) { $f9c += 'attente sans ecriture avec table' }
 $script:GwProc = $null
 $s600 = [System.IO.File]::ReadAllText((Get-FkMod $Wt '600')); $s600 = $s600.Substring($s600.IndexOf('$form.Add_FormClosing(')); $iK = $s600.IndexOf('$script:GwProc.Kill($true)'); $iC = $s600.IndexOf('Close-PatternFiles'); $iS = $s600.IndexOf('Save-Config)')
-if (-not ($iK -gt 0 -and $iC -gt $iK -and $iS -gt $iC)) { $f9c += "600 : place de l appel $iK, $iC, $iS" }
+# Etape 12r (adapte a dessein) : enregistrement, et question s il echoue, avant l arret de gw ; fichiers supprimes apres lui, comme avant
+if (-not ($iS -gt 0 -and $iK -gt $iS -and $iC -gt $iK)) { $f9c += "600 : place de l appel $iK, $iC, $iS" }
 Chk '5c9' ($f9c.Count -eq 0) "fermeture de la fenetre : fichiers supprimes une fois gw arrete ; ecarts : $(if ($f9c.Count) { $f9c -join ' | ' } else { 'aucun' })"
 } catch { $script:GwProc = $null; Chk '5c9' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
 

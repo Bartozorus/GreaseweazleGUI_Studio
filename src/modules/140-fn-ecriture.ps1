@@ -854,7 +854,7 @@ function Enter-OpOverride([string]$kind) {
     # Surcharge deja active (operation precedente non terminee) : l etat d origine est garde
     # Finalisation 12.10 : Refused, ecriture pour un lecteur cible refusee pendant l operation (Test-TargetWriteAllowed),
     # pour l avis de fin de la Bibliotheque (Show-LibEndNotice)
-    if ($script:OpOverride) { $script:OpOverride.Stopped = $false; $script:OpOverride.Refused = $false; return }
+    if ($script:OpOverride) { $script:OpOverride.Stopped = $false; $script:OpOverride.Refused = $false; $script:OpOverride.EraseStop = ''; return }
     $script:OpOverride = @{ Kind = $kind; Saved = (Save-WriteTabState); Started = $false; Written = $false; Stopped = $false; Refused = $false }
 }
 
@@ -867,9 +867,11 @@ function Exit-OpOverride([switch]$Keep) {
     if (-not $o) { return }
     $script:OpOverride = $null
     # 12.12 rc9 : issue d une operation de la Bibliotheque, pour l ecran de fin de la page « Ecrire » (Get-WrResult, 147)
-    if ($o.Kind -eq 'library') { $script:LibOpLast = @{ Written = [bool]$o.Written; Stopped = [bool]$o.Stopped; Refused = [bool]$o.Refused } }
+    if ($o.Kind -eq 'library') { $script:LibOpLast = @{ Written = [bool]$o.Written; Stopped = [bool]$o.Stopped; Refused = [bool]$o.Refused; EraseStop = [string]$o.EraseStop } }
     # Etape 12p : image ecrite : l onglet garde les reglages de cette ecriture, ceux d avant la page « Ecrire » sont oublies (147)
     if ($o.Kind -eq 'library' -and $o.Written) { $script:WrTabKeep = $null }
+    # Etape 12r : rien d ecrit : l avis dit que l onglet garde les reglages de l operation : « Sur mesure » ou la fermeture rend les anciens
+    elseif ($o.Kind -eq 'library' -and $script:WrTabKeep) { $script:WrTabKeep.Hold = $true }
     if ($Keep) { return }
     if ($o.Kind -eq 'library') { Show-LibEndNotice $o } else { Restore-WriteTabState $o.Saved }
     [void](Save-Config)
@@ -913,6 +915,10 @@ function Show-LibEndNotice($o) {
     if ($o.Refused) {
         Append-Log ((T "Bibliothèque : écriture refusée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md")
         Set-WTabNotice ((T "Bibliothèque : écriture refusée. L'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md")
+    } elseif ($o.Stopped -and $o.EraseStop) {
+        # Etape 12r : arret pendant l effacement (540, Get-WriteStopEraseText) : rien n est ecrit
+        Append-Log ((T "Bibliothèque : opération arrêtée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}. {2} Pour reprendre, cliquez sur ÉCRIRE LA DISQUETTE dans l'onglet Écriture, ou relancez l'écriture depuis la Bibliothèque.") -f "$img", "$md", "$($o.EraseStop)")
+        Set-WTabNotice ((T "Image {0}. {1} Pour reprendre : ÉCRIRE LA DISQUETTE, réglages de l'opération gardés.") -f "$img", "$($o.EraseStop)")
     } elseif ($o.Stopped) {
         Append-Log ((T "Bibliothèque : opération arrêtée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}. L'écriture de {0} n'est peut-être pas complète : pour la reprendre, cliquez sur ÉCRIRE LA DISQUETTE dans l'onglet Écriture, ou relancez-la depuis la Bibliothèque.") -f "$img", "$md")
         Set-WTabNotice ((T "Bibliothèque arrêtée : l'image {0} n'est peut-être pas entièrement écrite. Pour reprendre : ÉCRIRE LA DISQUETTE, les réglages de l'opération sont gardés ({1}).") -f "$img", "$md")

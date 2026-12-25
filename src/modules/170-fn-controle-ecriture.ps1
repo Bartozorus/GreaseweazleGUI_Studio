@@ -3106,6 +3106,15 @@ function Test-WriteErased {
     return [bool](($el.Erased -and $el.Erased.Count -gt 1) -or ($script:ErasePass -and [int]$script:ErasePass.Done -gt 1))
 }
 
+function Get-WriteErasedOne {
+    # Etape 12r : cle « c.h » de la seule piste annoncee par l effacement qui precede une ecriture (EraseLog 'write'), quand rien
+    # n est efface a coup sur (Test-WriteErased) ni ecrit : gw l annonce avant de l effacer, elle l a donc peut-etre ete ; '' sinon
+    $el = $script:EraseLog
+    if (-not $el -or [string]$el.Owner -ne 'write' -or ($el.Written -and $el.Written.Count -gt 0) -or (Test-WriteErased)) { return '' }
+    if ($el.Erased -and $el.Erased.Count -eq 1) { return [string]@($el.Erased.Keys)[0] }
+    return ''
+}
+
 function Get-WriteStopEraseText {
     # 12.15 rc2 (D8-c) : arret (bouton « Arreter », 540) pendant l effacement, simple ou haute frequence, qui precede une ecriture
     # (EraseLog 'write' de Start-ImageWrite, 140) : commande gw erase en cours ou derniere lancee, commandes d ecriture
@@ -3113,10 +3122,16 @@ function Get-WriteStopEraseText {
     # ErasePass), '' sinon. A appeler avant que la file soit videe. Etape 12q : ecriture rapide : ses effacements seuls sont dans
     # la file, son ecriture est une etape de la chaine (EraseLog.Step, 140) ; la chercher la, et non compter les etapes : un
     # suivi reste d une ecriture arretee ne vaut pas pour l effacement d une autre operation
+    # Etape 12r : une seule piste annoncee : peut-etre effacee, nommee ; aucune : rien n est efface
     $el = $script:EraseLog
     if (-not $el -or [string]$el.Owner -ne 'write' -or -not $script:GwIsErase) { return '' }
     if ($el.Written -and $el.Written.Count -gt 0) { return '' }
     if ((-not $script:WriteQueue -or $script:WriteQueue.Count -eq 0) -and -not ($el.Step -and $script:Chain -and $script:Chain.Contains($el.Step))) { return '' }
+    if (-not (Test-WriteErased)) {
+        $k1 = [string](Get-WriteErasedOne)
+        if ($k1) { return ((T "Écriture arrêtée pendant l'effacement : rien n'a été écrit ; la piste {0} a peut-être été effacée.") -f $k1) }
+        return (T "Écriture arrêtée avant l'effacement de la première piste : rien n'a été effacé ni écrit.")
+    }
     $ep = $script:ErasePass
     # 12.15 rc3 : passe renforcee des pistes difficiles (Hard.In, 160), hors du compte : texte sans numero de passe
     if ($ep -and [int]$ep.N -gt 1 -and [int]$ep.Per -gt 0 -and [int]$ep.Done -gt 0 -and -not ($ep.Hard -and $ep.Hard.In)) {

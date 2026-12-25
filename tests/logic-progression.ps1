@@ -1364,7 +1364,8 @@ $expUse = @{
     ProgPlan   = '(040), Complete-WriteProgress, Get-ProgPlanFrac, Invoke-CalibAnalysis, Invoke-ContentAnalysis, New-ProgPlan, Start-Progress, Stop-PrecompCalib, Stop-Progress, Undo-GwCommand, Update-CalibProgress, Update-Progress, Update-SeqEnd'
     SeqEnd     = '(040), Clear-SeqEnd, Set-GwLaunchFailedStatus, Set-SeqEnd, Start-Progress, Update-SeqEnd'
     # 12.11 rc3 (corrections de relecture, adapte a dessein) : Test-GwPortRetry decompte aussi la commande sans port
-    SeqCmds    = '(040), Start-Progress, Undo-GwCommand, Update-SeqEnd'
+    # 12.15 etape 12r (adapte a dessein) : Test-GwEraseHang lit le nombre de commandes : etat de la disquette apres un blocage
+    SeqCmds    = '(040), Start-Progress, Test-GwEraseHang, Undo-GwCommand, Update-SeqEnd'
     ProgCost   = '(040), Get-GwCmdUnits'
 }
 $badUse = @()

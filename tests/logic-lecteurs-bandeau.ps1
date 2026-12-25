@@ -103,7 +103,8 @@ $want = [ordered]@{
     '140' = @('Get-DriveIds', 'Get-TargetDrive', 'Set-TargetDrive', 'Get-TargetDriveItems', 'Get-TargetCurves', 'Update-TargetDriveUi', 'Start-ImageWrite', 'Get-TargetWriteInfo')
     # 12.11 rc8 (R17) : configuration des recalages et de la memoire des ecritures pour un lecteur cible (Save-Config,
     # Load-Config), recalage de la courbe choisie dans la fenetre « Lecteurs » (Set-DrivesDialogDetail)
-    '172' = @('Export-TargetRecal', 'Export-LastTargetWrites', 'Import-TargetRecal', 'Import-LastTargetWrites', 'Get-TargetRecalNs', 'Get-TargetRecalSummaryText', 'Get-TargetRecalEntry', 'Get-TargetRecalKey',
+    '172' = @('Get-TargetRecalBrandsText', 'Get-TargetRecalBrandCounts', 'Get-TargetRecalApplied',   # 12.15 (etape 12r) : valeur de chaque marque
+              'Export-TargetRecal', 'Export-LastTargetWrites', 'Import-TargetRecal', 'Import-LastTargetWrites', 'Get-TargetRecalNs', 'Get-TargetRecalSummaryText', 'Get-TargetRecalEntry', 'Get-TargetRecalKey',
               'Get-TargetRecalReads', 'ConvertTo-RecalDate', 'Remove-TargetRecal', 'Get-TargetRuleShift', 'Get-TargetRecalItemK',
               'Export-TargetRecalSince', 'Import-TargetRecalSince', 'Get-TargetRecalSince', 'Select-TargetRecalItems', 'ConvertTo-TargetWriteMemCfg', 'ConvertFrom-TargetWriteMemCfg', 'ConvertFrom-TrackSpans')   # 12.15 rc2 (C5.2, C5.4) ; etape 12q (liste des pistes ecrites)
     '143' = @('Export-PatternTables', 'Import-PatternTables', 'ConvertTo-PatternCfg', 'ConvertFrom-PatternCfg', 'ConvertTo-PatternMemCfg', 'ConvertFrom-PatternMemCfg',   # 12.15 rc3 (Save-Config, Load-Config)

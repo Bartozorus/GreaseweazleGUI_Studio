@@ -166,6 +166,7 @@ try {
             $hard = ($i -lt 2 * $t[0] -or $i -ge 2 * $t[0] + $t[1] + $t[2])
             $o += $(if ($i -lt 2 * $t[0]) { "S$i" } elseif ($hard) { "H$($i - 2 * $t[0] - $t[1] - $t[2])" } else { "R$($i - 2 * $t[0] + 1)" })
             $run = Get-WrEraseRunText $script:ErasePass; if (($run -ceq $tx[$lg][2]) -ne $hard) { $b += "$lg $k, commande $i : « $run »" }
+            $script:EraseLog.Erased = @{ '10.0' = $true; '40.1' = $true }      # etape 12r : pistes annoncees par gw
             $st = Get-WriteStopEraseText; $gen = (T $tStop); if ($hard -or $k -ceq '1') { if ($st -cne $gen) { $b += "$lg $k, arret $i : « $st »" } } elseif ($st -ceq $gen -or -not $st.Contains("$($i - 2 * $t[0] + 1)")) { $b += "$lg $k, arret $i : « $st »" }
         }
         if (-not (Test-Same $o $w)) { $b += "$lg $k : $(@(Compare-Object $w $o | Select-Object -First 3 | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join ' , ')" }

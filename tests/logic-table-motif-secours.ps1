@@ -376,14 +376,17 @@ Reset-Sk 's14e'; [void](Edit-DriveData 'A' 'ALPHA'); $script:PatternTables['ALPH
 if (-not $s.EndsWith('The backup copy keeps 1 table(s) learned with drives missing from this configuration. No copy of the configuration contains their curves: these tables cannot be used again. A cross calibration, a "Careful" write of an IPF image, then its measurement by the target drive will let others be learned.')) { $b14 += "anglais : « $s »" }
 Chk 'S14' ($b14.Count -eq 0) "« Table apprise » : tables gardees pour des lecteurs absents, comptees, et copie de la configuration nommee si elle les rend ; « oubliees », lecteurs presents, sans copie de secours : rien ; ecarts : $(if ($b14.Count) { $b14 -join ' // ' } else { 'aucun' })"
 
-# Configuration illisible : gardee avant le premier enregistrement ; copie impossible : dit, chargement inchange
-$b15 = @(); Reset-Sk 's15'; $ill = $script:ConfigFile + '.illisible'; [void](Load-Config); [void](Save-Config); if (Test-Path -LiteralPath $ill) { $b15 += 'configuration saine : copie' }
+# Configuration illisible : gardee avant le premier enregistrement, etape 12r : sous un nom date, jamais par-dessus une autre ;
+# copie impossible : dit, chargement inchange (nom date plus long que la limite du disque)
+$b15 = @(); Reset-Sk 's15'; $cf15 = $script:ConfigFile; $dir15 = Split-Path -Parent $cf15; function Get-SkIll { return @([System.IO.Directory]::GetFiles($dir15, 'GreaseweazleGUI.json.illisible*')) }
+[void](Load-Config); [void](Save-Config); if (@(Get-SkIll).Count) { $b15 += 'configuration saine : copie' }; $seen15 = @()
 foreach ($i in 1, 2) {
     $bad = "{ `"write`": { tronque $i é"; [System.IO.File]::WriteAllText($script:ConfigFile, $bad, $utf8); Clear-Sk; $l = [bool](Load-Config); [void](Save-Config)
-    if ($l -or [System.IO.File]::ReadAllText($ill) -cne $bad -or (Get-LogN 'Configuration illisible gardée sous le nom GreaseweazleGUI.json.illisible ; le prochain enregistrement en écrira une nouvelle.') -ne 1 -or -not ([System.IO.File]::ReadAllText($script:ConfigFile) | ConvertFrom-Json).write) { $b15 += "essai $i" }
+    $new15 = @(Get-SkIll | Where-Object { $seen15 -cnotcontains $_ }); $seen15 += $new15
+    if ($l -or $new15.Count -ne 1 -or $seen15.Count -ne $i -or [System.IO.File]::ReadAllText($new15[0]) -cne $bad -or (Get-LogN "Configuration illisible gardée sous le nom $([System.IO.Path]::GetFileName($new15[0])) ; le prochain enregistrement en écrira une nouvelle.") -ne 1 -or -not ([System.IO.File]::ReadAllText($script:ConfigFile) | ConvertFrom-Json).write) { $b15 += "essai $i" }
 }
-[System.IO.File]::Delete($ill); [void](New-Item -ItemType Directory -Path $ill); [System.IO.File]::WriteAllText($script:ConfigFile, '{ tronque', $utf8); Clear-Sk; $l = [bool](Load-Config); if ($l -or (Get-LogN 'Configuration illisible non gardée : *') -ne 1) { $b15 += 'copie impossible' }
-Chk 'S15' ($b15.Count -eq 0) "configuration illisible au demarrage : une copie, la derniere, sous .illisible, avant que l enregistrement la remplace ; ecarts : $(if ($b15.Count) { $b15 -join ' // ' } else { 'aucun' })"
+$script:ConfigFile = Join-Path $dir15 ('c' * 235 + '.json'); [System.IO.File]::WriteAllText($script:ConfigFile, '{ tronque', $utf8); Clear-Sk; $l = [bool](Load-Config); $script:ConfigFile = $cf15; if ($l -or (Get-LogN 'Configuration illisible non gardée : *') -ne 1) { $b15 += 'copie impossible' }
+Chk 'S15' ($b15.Count -eq 0) "configuration illisible au demarrage : une copie datee a chaque fois, avant que l enregistrement la remplace ; ecarts : $(if ($b15.Count) { $b15 -join ' // ' } else { 'aucun' })"
 
 # Vraies Add-NamedDrive et Remove-NamedDrive (112) : « Revenir a une calibration precedente » refuse ces copies ; le remede nomme
 # est joue jusqu au bout. Sans copie : aucune promesse

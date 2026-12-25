@@ -33,7 +33,7 @@ $timer.Add_Tick({
             $script:GwDriveKey = $null
             $script:OutStdoutReader = $null; $script:OutStderrReader = $null
             $script:OutStdoutTask = $null; $script:OutStderrTask = $null
-            Stop-Progress $code
+            Stop-Progress $code ([bool]$gwEnd.Incomplete -and -not $soft)      # etape 12r : commande incomplete avec le code 0 (« Command Failed ») : echec, comme au journal
             $wasWrite = [bool]$script:GwIsWrite
             if ($script:GwIsWrite) {
                 if ($script:WriteRetries.Count -gt 0) {
@@ -128,6 +128,7 @@ $timer.Add_Tick({
     # (Update-WriteProgress, 160) ; avant Update-HomeProgress et Update-SeqEnd, qui retire le plan au repos
     if ($script:WriteProg) { Update-WriteProgress }
     if ($script:WrRun) { Update-WrRun }              # 12.12 rc9 : ecriture de la page « Ecrire », puis son ecran de fin (147)
+    if ($script:WrTabBack -and $tabs.SelectedTab -eq $tabWr) { Sync-WrTabKeep -Refresh }   # etape 12r : page rouverte pendant une operation, prereglage pose a sa fin
     if ($script:WriteProgLast) { Update-PatternNext }     # 12.15 rc3 (etape 12l) : une ecriture vient de finir (143), affichage seul
     if ($script:WPlanMemo -or $script:PatternEarly) { try { Update-PatternEarly } catch { } }   # 12.15 rc3 (etape 12n) : image convertie d avance (143)
     if ($script:HomeCalBusy) { Update-HomeCalibCard }     # carte Calibration de l Accueil : progression, puis bilan
@@ -240,6 +241,7 @@ $timerUi.Start()
 $form.KeyPreview = $true
 $form.Add_KeyDown({ if ($_.KeyCode -eq [System.Windows.Forms.Keys]::F1) { Open-HelpForTab; $_.Handled = $true } })
 $form.Add_FormClosing({
+    $rsCut = [bool]$script:Restore
     if ($script:Restore) {
         # 12.8 (lot 5, D3) : question simple, par Show-AppMessage en Oui / Non (texte ecrit au journal)
         $q = Show-AppMessage (T "Une restauration est en cours. Quitter quand même ? La disquette de destination restera incomplète.") (T 'Restauration') 'YesNo' 'Warning'
@@ -249,6 +251,18 @@ $form.Add_FormClosing({
         if ($script:GwProc -and -not $script:GwProc.HasExited) { try { $script:GwProc.Kill() } catch { } }
         Stop-Restore (T 'fenêtre fermée pendant la restauration')   # rapport ecrit, onglet Ecriture et lecteur remis avant Save-Config
     }
+    try { Sync-WrTabKeep -Closing } catch { }   # etape 12r : reglages de l onglet Ecriture mis de cote par la page « Ecrire » (147) rendus avant l enregistrement
+    # Etape 12r : enregistrement et question avant l arret de gw : « Non » laisse l operation en cours continuer. Une restauration,
+    # elle, est deja arretee (ses reglages temporaires sont retires avant l enregistrement) : la question le dit
+    $svUser = ([string]$_.CloseReason -ceq 'UserClosing'); $svKeep = [bool](Test-ConfigUntouched); $hold = $script:CfgHold; $svOk = $true
+    if (-not $svKeep) {
+        $svOk = [bool](Save-Config)
+        if (-not $svOk -and $svUser) {
+            $qt = (T "La configuration n'a pas pu être enregistrée dans « {0} » (voir le journal). Quitter quand même ? Les réglages et les calibrations changés depuis le dernier enregistrement seront perdus. Répondez Non pour rester dans l'application le temps que ce fichier soit de nouveau accessible.") -f [System.IO.Path]::GetFileName([string]$script:ConfigFile)
+            if ($rsCut) { $qt += ' ' + (T 'La restauration en cours a déjà été arrêtée.') }
+            if ((Show-AppMessage $qt 'Greaseweazle Studio' 'YesNo' 'Warning') -ne 'Yes') { try { Sync-WrTabKeep -Cancel } catch { }; $_.Cancel = $true; return }
+        }
+    }
     $script:GwPortRetry = $null; $script:GwHang = $null; $script:GwHangN = 0; $script:GwHangOff = [bool]$script:GwProc      # 12.15 rc4
     if ($script:GwProc -and -not $script:GwProc.HasExited) {
         try { $script:GwProc.Kill($true) } catch { try { $script:GwProc.Kill() } catch { } }
@@ -257,16 +271,9 @@ $form.Add_FormClosing({
     # 12.15 : le journal disparait avec la fenetre : un enregistrement rate est dit ici, et la fermeture peut attendre.
     # Configuration non lue au demarrage et rien d enregistre depuis : elle reste telle quelle (Test-ConfigUntouched, 120), et
     # les reglages changes pendant la seance sont dits perdus ; remplacee seulement maintenant : la copie gardee est nommee
-    $svUser = ([string]$_.CloseReason -ceq 'UserClosing')
-    if (Test-ConfigUntouched) {
+    if ($svKeep) {
         if ($svUser) { [void](Show-AppMessage ((T "La configuration « {0} » n'avait pas pu être lue au démarrage : elle est laissée telle quelle et sera relue au prochain lancement. Les réglages changés pendant cette séance ne sont pas enregistrés.") -f [System.IO.Path]::GetFileName([string]$script:ConfigFile)) 'Greaseweazle Studio' 'OK' 'Information') }
-    } else {
-        $hold = $script:CfgHold; $svOk = [bool](Save-Config)
-        if (-not $svOk -and $svUser) {
-            $q = Show-AppMessage ((T "La configuration n'a pas pu être enregistrée dans « {0} » (voir le journal). Quitter quand même ? Les réglages et les calibrations changés depuis le dernier enregistrement seront perdus. Répondez Non pour rester dans l'application le temps que ce fichier soit de nouveau accessible.") -f [System.IO.Path]::GetFileName([string]$script:ConfigFile)) 'Greaseweazle Studio' 'YesNo' 'Warning'
-            if ($q -ne 'Yes') { $_.Cancel = $true; return }
-        } elseif ($svOk -and $svUser -and $hold -and $hold.Kept) { [void](Show-AppMessage ([string]$hold.Line) 'Greaseweazle Studio' 'OK' 'Information') }
-    }
+    } elseif ($svOk -and $svUser -and $hold -and ($hold.Kept -or $hold.Lost)) { [void](Show-AppMessage ([string]$hold.Line) 'Greaseweazle Studio' 'OK' 'Information') }
     Stop-LibSearch
     if ($script:LibRunspace) { try { $script:LibRunspace.Close(); $script:LibRunspace.Dispose() } catch { } }
     $timer.Stop()

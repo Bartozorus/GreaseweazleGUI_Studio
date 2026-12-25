@@ -288,19 +288,22 @@ function Update-Progress([string]$line, [switch]$Defer) {
     if (-not $Defer) { Show-GwProgress }
 }
 
-function Stop-Progress([int]$code) {
+function Stop-Progress([int]$code, [bool]$failed = $false) {
+    # Etape 12r : $failed, commande incomplete avec le code 0 (Get-GwEndRule : « Command Failed ») : echec, comme un code non nul
     $stBar.Style = 'Continuous'
     # 12.11 : fin de la commande. Echec garde pour la fin de sequence (Update-SeqEnd ne remplace pas « ... en echec ») ;
     # poids de la commande credite au plan de l etape : entier avec le code 0, sinon sa part fixe et ses pistes terminees.
     # Second appel pour la detection des lecteurs (600) : plus de poids a crediter
-    $script:ProgFailed = ($code -ne 0)
+    $script:ProgFailed = ($code -ne 0 -or $failed)
     $pc = $script:ProgCmd; $script:ProgCmd = $null
     if ($pc -and $script:ProgPlan) {
         $u = [double]$pc.Fixed + (Get-GwProgress).Done * [double]$pc.Per
-        if ($code -eq 0 -and $u -lt [double]$pc.Units) { $u = [double]$pc.Units }
+        if (-not $script:ProgFailed -and $u -lt [double]$pc.Units) { $u = [double]$pc.Units }
         $script:ProgPlan.Done = [double]$script:ProgPlan.Done + $u
     }
-    if ($code -eq 0) {
+    if ($code -eq 0 -and $failed) {
+        $stOp.Text = ((T "{0} en échec, voir le journal  -  {1}") -f "$($script:ProgOp)", "$(Get-Date -Format 'HH:mm:ss')"); $stOp.Image = $script:StIcons.err
+    } elseif ($code -eq 0) {
         # 12.11 : commande terminee, la derniere piste vue est finie : pistes terminees = pistes vues (« (82/82, 100 %) »
         # apres une ecriture ou un effacement complets ; image plus courte que l annonce : compte reel, barre pleine)
         if ($script:ProgSeen -and $script:ProgSeen.Count -gt [int]$script:ProgDone) { $script:ProgDone = $script:ProgSeen.Count; $script:ProgDirty = $true }
@@ -310,7 +313,7 @@ function Stop-Progress([int]$code) {
     } else {
         $stOp.Text = ((T "{0} en échec (code {1})  -  {2}") -f "$($script:ProgOp)", "$code", "$(Get-Date -Format 'HH:mm:ss')"); $stOp.Image = $script:StIcons.err
     }
-    $stBar.Visible = ($code -eq 0 -and $script:ProgTotal -gt 0)
+    $stBar.Visible = (-not $script:ProgFailed -and $script:ProgTotal -gt 0)
 }
 
 function Reset-GwSequence {
@@ -365,8 +368,9 @@ function Test-GwPortRetry([int]$code) {
     Undo-GwCommand
     $script:GwPortRetry = @{ Args = [string[]]@($script:GwLastArgs); Soft = [bool]$script:GwLastSoft; At = (Get-Date).AddMilliseconds([double]$script:GwPortRetryMs); Code = $code }
     # 12.15 rc4 (etape 12p) : effacement en attente de sa nouvelle tentative : « Arreter » dit que des pistes sont vierges
-    # (Get-WriteStopEraseText, 170) s il y en a deja, et la mesure garde la phase « effacement » (Update-CalibProgress, 270)
-    if ($er -and ($script:Cal -or (Test-WriteErased))) { $script:GwIsErase = $true }
+    # (Get-WriteStopEraseText, 170) s il y en a deja, et la mesure garde la phase « effacement » (Update-CalibProgress, 270).
+    # Etape 12r : toujours : sans piste effacee, « Arreter » dit que rien ne l est
+    if ($er) { $script:GwIsErase = $true }
     # 12.15 rc4 : port perdu par un effacement deja relance apres un blocage : memes gardes que cette relance
     if ([int]$script:GwHangN -gt 0) { Add-GwHangGuard $script:GwPortRetry $null }
     return $true
@@ -565,7 +569,7 @@ function Start-Gw([string[]]$gwArgs, [switch]$Soft) {
     $argLine = $gwArgs -join ' '
     if (-not $script:Detect) { Append-Log ">>> gw $argLine" $true }
     $script:GwStart = Get-Date; $script:GwLines = 0
-    $script:GwLastOut = $script:GwStart; $script:GwLastLine = ''; $script:GwSilentWarned = $false   # 12.15 rc2 (D8-k)
+    $script:GwLastOut = $script:GwStart; $script:GwLastLine = ''; $script:GwSilentWarned = $false; $script:GwNoLine = $false   # 12.15 rc2 (D8-k)
 
     # gw.exe est appele directement (aucun cmd.exe intermediaire) ; sa sortie est redirigee
     # dans le processus et lue par des gestionnaires d'evenements qui remplissent une file
@@ -687,6 +691,8 @@ function Get-GwHangDiskText {
         $b = @($el.Erased.Keys | Where-Object { -not $el.Written.ContainsKey([string]$_) })
         if ($b.Count -gt 0) { return ((Get-RepBlankText $rep) -f "$(Format-TrackList (Sort-TrackKeys $b))") }
     }
+    # Etape 12r : premiere piste d un effacement seul (GwHangMany, Test-GwEraseHang) : elle seule a pu etre effacee
+    if (-not $script:GwHangMany -and [string]$script:GwLastLine -match '^T(\d+)\.(\d+)\b[^:]*: Erasing Track') { return ((T 'La piste {0} a peut-être été effacée.') -f "$($Matches[1]).$($Matches[2])") }
     return (T 'Les pistes déjà effacées sont vierges.')
 }
 
@@ -726,8 +732,26 @@ function Test-GwEraseHang([datetime]$now) {
     }
     $a = @($script:GwLastArgs)
     if ($a.Count -lt 2 -or [string]$a[0] -cne 'erase' -or @($a -like '--revs*').Count -gt 0) { return $false }
+    # Etape 12r : aucune piste annoncee par cet effacement (rien du tout, ou seulement sa ligne « Erasing c=... ») : dit une fois par
+    # silence au journal et dans la barre d etat (retablie a la ligne suivante, Read-GwOutput) ; gw n est pas arrete. Meme temoin que
+    # Test-GwSilence, qui ne le redit pas
+    if ([int]$script:ProgSeen.Count -eq 0 -and -not $script:GwSilentWarned -and $script:GwQuietMs -ge 1000.0 * [double]$script:GwNoLineSec) {
+        $script:GwSilentWarned = $true; $script:GwNoLine = $true
+        $s0 = "$([int][math]::Floor($script:GwQuietMs / 1000.0))"
+        # Disquette d origine d une restauration en partie effacee : sans « relancez » (Get-RestoreLostText, 300)
+        if ($script:Restore -and $script:Restore.OnOriginal -and (Get-RestoreLostText)) {
+            $stOp.Text = (T "gw ne répond pas : cliquez sur « Arrêter »")
+            Append-Log ((T "gw n'a rien affiché depuis {0} s et n'a annoncé aucune piste de cet effacement : il est peut-être bloqué. Studio ne l'arrête pas de lui-même. Si rien ne bouge, cliquez sur « Arrêter ».") -f $s0)
+        } else {
+            $stOp.Text = (T "gw ne répond pas : cliquez sur « Arrêter », puis relancez")
+            Append-Log ((T "gw n'a rien affiché depuis {0} s et n'a annoncé aucune piste de cet effacement : il est peut-être bloqué. Studio ne l'arrête pas de lui-même. Si rien ne bouge, cliquez sur « Arrêter », puis relancez l'opération.") -f $s0)
+        }
+        $stOp.Image = $script:StIcons.err
+    }
     if ($script:GwQuietMs -lt 1000.0 * [double]$script:GwHangSec) { return $false }
     if ([string]$script:GwLastLine -notmatch '^T(\d+)\.(\d+)\b[^:]*: Erasing Track') { return $false }
+    # Etape 12r : plus d une piste annoncee depuis le premier blocage de cet effacement, ou d autres commandes avant lui
+    $script:GwHangMany = [bool](([int]$script:GwHangN -gt 0 -and $script:GwHangMany) -or $script:ProgSeen.Count -gt 1 -or [int]$script:SeqCmds -gt 1)
     # Etat de la disquette, etapes et file releves maintenant : une operation abandonnee avant la relance se verra
     $script:GwHang = @{ Track = "$($Matches[1]).$($Matches[2])"; Sec = [int][math]::Floor($script:GwQuietMs / 1000.0); Disk = [string](Get-GwHangDiskText); At = $now
                         Chain = $script:Chain.Count; Queue = $script:WriteQueue.Count; WaitMs = 0.0; Stuck = $false }
@@ -759,8 +783,9 @@ function Test-GwHangEnd([int]$code) {
     if (-not $h -or $code -eq 0) {
         # Effacement relance apres un blocage, puis arrete par une autre erreur (port perdu...) : etat de la disquette. Etape
         # 12p : de meme pour tout effacement en echec avant une ecriture (code non nul, ou « Command Failed » avec le code 0),
-        # des qu une piste au moins est effacee a coup sur (Test-WriteErased, 170) : sinon (disquette protegee) rien n est dit
-        if (($code -ne 0 -and [int]$script:GwHangN -gt 0) -or (($code -ne 0 -or $script:GwCmdFailed) -and (Test-WriteErased))) { $d = [string](Get-WriteStopEraseText); if ($d) { Append-Log $d } }
+        # des qu une piste au moins est effacee a coup sur (Test-WriteErased, 170) ; etape 12r : ou une seule annoncee
+        # (Get-WriteErasedOne) : peut-etre effacee ; aucune annoncee : rien n est dit
+        if (($code -ne 0 -and [int]$script:GwHangN -gt 0) -or (($code -ne 0 -or $script:GwCmdFailed) -and ((Test-WriteErased) -or (Get-WriteErasedOne)))) { $d = [string](Get-WriteStopEraseText); if ($d) { Append-Log $d } }
         $script:GwHangN = 0
         return $false
     }
@@ -811,6 +836,7 @@ function Read-GwOutput([bool]$flush) {
     if ($lines.Count -eq 0) { return }
     $script:GwLines += $lines.Count
     $script:GwLastOut = Get-Date; $script:GwLastLine = [string]$lines[-1]; $script:GwSilentWarned = $false   # 12.15 rc2 (D8-k)
+    if ($script:GwNoLine) { $script:GwNoLine = $false; $stOp.Text = ((T "{0} en cours...") -f "$($script:ProgOp)"); $stOp.Image = $script:StIcons.run }   # etape 12r : gw repond (Test-GwEraseHang)
     # 12.11 rc3 (R5) : port du Greaseweazle introuvable a l ouverture (carte deconnectee ou reinitialisee cote USB), lu par
     # Test-GwPortRetry a la fin de la commande
     if (@($lines | Where-Object { $_ -match 'could not open port' }).Count -gt 0) { $script:GwPortLost = $true }

@@ -695,7 +695,8 @@ function Save-DriveRescue($block) {
     # ecrit ($script:DriveRescueText) : Save-Config precede chaque commande gw. Registre devenu vide : reecrite avec une
     # liste vide, jamais supprimee ; registre vide et copie ni lue ni ecrite dans la session : aucun fichier n est cree
     # ni touche. Echec : une ligne de journal, l enregistrement de la configuration reste reussi. Rend vrai si la copie a
-    # ete ecrite
+    # ete ecrite. Etape 12r : copie ratee ($script:DriveRescueFail) : essayee de nouveau a chaque Save-Config, meme sans autre
+    # changement ; une ligne a l echec, une a la reussite, rien entre les deux
     if ($null -eq $block) { return $false }
     $p = Get-DriveRescuePath
     if (-not $p) { return $false }
@@ -703,7 +704,7 @@ function Save-DriveRescue($block) {
     if ($items.Count -eq 0 -and $null -eq $script:DriveRescueText) { return $false }
     $pairs = @(Get-DriveTargetPairs)
     $txt = Get-DriveRescueText $items (Get-DriveField $block 'last') $pairs
-    if ($null -ne $script:DriveRescueText -and $txt -ceq [string]$script:DriveRescueText) { return $false }
+    if ($null -ne $script:DriveRescueText -and $txt -ceq [string]$script:DriveRescueText) { $script:DriveRescueFail = $false; return $false }
     try {
         $o = [ordered]@{
             _comment = (T 'Copie de secours des lecteurs de Greaseweazle Studio (noms, connexions, lecteurs cibles) - régénérée automatiquement.')
@@ -714,9 +715,11 @@ function Save-DriveRescue($block) {
         }
         $o | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $p -Encoding UTF8 -ErrorAction Stop
         $script:DriveRescueText = $txt
+        if ($script:DriveRescueFail) { $script:DriveRescueFail = $false; Append-Log ((T 'Copie de secours des lecteurs écrite après un échec : {0}') -f "$p") }
         return $true
     } catch {
-        Append-Log ((T 'Copie de secours des lecteurs non écrite ({0}) : {1}') -f "$p", "$(([string]$_.Exception.Message).Trim())")
+        if (-not $script:DriveRescueFail) { Append-Log (((T 'Copie de secours des lecteurs non écrite ({0}) : {1}') -f "$p", "$(([string]$_.Exception.Message).Trim())") + ' ' + (T 'Elle sera essayée de nouveau à chaque enregistrement de la configuration.')) }
+        $script:DriveRescueFail = $true
         return $false
     }
 }
@@ -756,7 +759,7 @@ function Import-DriveRegistry($cfg, $old = $null) {
     # lecteur enregistre sur A et aucun dernier lecteur)
     $script:DriveReg = [ordered]@{}; $script:DriveLast = @{}; $script:DriveRescuePairs = $null
     $rs = Read-DriveRescue
-    $script:DriveRescueText = $(if ($rs.Ok) { [string]$rs.Text } else { $null })
+    $script:DriveRescueText = $(if ($rs.Ok) { [string]$rs.Text } else { $null }); $script:DriveRescueFail = $false
     $blk = Get-DriveField $cfg 'drives'
     $fromRescue = $false
     if ($null -eq $blk) {
@@ -1650,6 +1653,16 @@ function Get-DrivesDetailSamples {
     # ne formaient qu un texte)
     $nb = [string][char]0x00A0; $v8 = [string][char]0x2212 + '8,0'
     $rcl = ((T 'Recalage de la courbe croisée {0} → {1} ({2}) : {3} ; {4} relecture(s), dernière le {5}.') -f $w, $w, (T 'Long track 1,89 us'), (((T 'tête {0} {1} ns') -f '0', $v8).Replace(' ', $nb) + ', ' + ((T 'tête {0} {1} ns') -f '1', $v8).Replace(' ', $nb)), '99', '30/10/2026') + ' ' + (T 'Sans effet : courbe croisée recalibrée ou calcul changé depuis.')
+    # 12.15 (etape 12r) : phrase des marques qui ont leur propre valeur : la plus longue du magasin ; aucune : hauteur d avant
+    $bx = ''
+    if ($script:TargetRecal) {
+        foreach ($p in @($script:TargetRecal.Keys | ForEach-Object { ([string]$_) -replace '_h\d$', '' } | Sort-Object -Unique)) {
+            $es = @{}; foreach ($h in 0, 1) { $es[$h] = $script:TargetRecal["${p}_h$h"] }
+            $b1 = Get-TargetRecalBrandsText $es (Get-TargetRecalSince (($p -split '\|')[0]))
+            if ($b1.Length -gt $bx.Length) { $bx = $b1 }
+        }
+    }
+    if ($bx) { $rcl += ' ' + $bx }
     return @{
         Info = @((((T 'Lecteur cible de ses écritures : {0} (réglé dans la page « Lecteurs »).') -f $w) + "`n" + ((T 'Aussi rangés sous ce lecteur : niveaux de la calibration rapide ({0}), mémoire par marque ({1}), facteurs mesurés ({2}).') -f '99', '99', '99') + "`n" + $rcl),
                  (((T "Ces calibrations ont été faites en choisissant « {0} » dans la page « Lecteurs » : l'application ne sait pas avec quel lecteur. Elles ne servent que lorsque « {0} » est le lecteur choisi. Si elles viennent d'un de vos lecteurs, « Donner un nom… » les range sous son nom.") -f 'A') + "`n" + ((T 'Aussi rangés sous ce lecteur : niveaux de la calibration rapide ({0}), mémoire par marque ({1}), facteurs mesurés ({2}).') -f '99', '99', '99') + "`n" + $rcl))

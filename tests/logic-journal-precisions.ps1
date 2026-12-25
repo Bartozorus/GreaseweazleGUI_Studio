@@ -44,7 +44,7 @@ $fns = @{}
 foreach ($m in '150-fn-pistes-densite.ps1', '170-fn-controle-ecriture.ps1', '190-fn-qualite-alignement.ps1', '274-fn-contenu-calcul.ps1', '276-fn-contenu-mesure.ps1') {
     foreach ($fd in (Get-JpAst $m).FindAll({ param($x) $x -is $tFn }, $false)) { $fns[$fd.Name] = $fd }
 }
-$load = @('Format-TrackList', 'Get-WriteStopEraseText', 'Stop-WriteCheck', 'Invoke-ContentAnalysis', 'Test-ContentNeedFourth')
+$load = @('Format-TrackList', 'Test-WriteErased', 'Get-WriteErasedOne', 'Get-WriteStopEraseText', 'Stop-WriteCheck', 'Invoke-ContentAnalysis', 'Test-ContentNeedFourth')
 $gen = Join-Path $here 'gen-journal-precisions.ps1'
 [System.IO.File]::WriteAllText($gen, ((@($load | ForEach-Object { $fns[$_].Extent.Text }) -join "`r`n`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($true)))
 foreach ($f in @(Get-ChildItem -LiteralPath $mods -Filter '01*-i18n*.ps1' | Sort-Object Name)) { . $f.FullName }
@@ -62,7 +62,7 @@ function Stop-Restore([string]$why) { $script:Calls.Add('Stop-Restore') }
 
 '--- JP1 : Get-WriteStopEraseText'
 function Set-JpErase([string]$owner, [int]$written, [bool]$isErase, [int]$queue, $pass) {
-    $script:EraseLog = @{ Owner = $owner; Round = 0; Erased = @{ '0.0' = $true }; Written = @{} }
+    $script:EraseLog = @{ Owner = $owner; Round = 0; Erased = @{ '0.0' = $true; '0.1' = $true }; Written = @{} }
     for ($i = 0; $i -lt $written; $i++) { $script:EraseLog.Written["$i.0"] = $true }
     $script:GwIsErase = $isErase
     $script:WriteQueue = New-Object System.Collections.Generic.Queue[string[]]
@@ -76,6 +76,9 @@ Set-JpErase 'write' 0 $true 17 @{ N = 8; Per = 2; Done = 1 }; $jp1['passe 1 sur 
 Set-JpErase 'write' 0 $true 15 @{ N = 8; Per = 2; Done = 3 }; $jp1['passe 2 sur 8'] = ((Get-WriteStopEraseText) -ceq ($k8 -f '2', '8'))
 Set-JpErase 'write' 0 $true 2 @{ N = 8; Per = 2; Done = 16 }; $jp1['passe 8 sur 8'] = ((Get-WriteStopEraseText) -ceq ($k8 -f '8', '8'))
 Set-JpErase 'write' 0 $true 2 $null; $jp1['une seule passe'] = ((Get-WriteStopEraseText) -ceq $k1)
+# Etape 12r : une seule piste annoncee, puis aucune
+$script:EraseLog.Erased = @{ '3.1' = $true }; $jp1['une seule piste annoncee : nommee'] = ((Get-WriteStopEraseText) -ceq "Écriture arrêtée pendant l'effacement : rien n'a été écrit ; la piste 3.1 a peut-être été effacée.")
+$script:EraseLog.Erased = @{}; $jp1['aucune piste annoncee : rien d efface'] = ((Get-WriteStopEraseText) -ceq "Écriture arrêtée avant l'effacement de la première piste : rien n'a été effacé ni écrit.")
 Set-JpErase 'write' 1 $true 2 @{ N = 8; Per = 2; Done = 16 }; $jp1['piste deja ecrite : rien'] = ((Get-WriteStopEraseText) -ceq '')
 Set-JpErase 'write' 0 $false 2 $null; $jp1['commande d ecriture en cours : rien'] = ((Get-WriteStopEraseText) -ceq '')
 Set-JpErase 'write' 0 $true 0 $null; $jp1['file vide (effacement de l onglet Outils) : rien'] = ((Get-WriteStopEraseText) -ceq '')
