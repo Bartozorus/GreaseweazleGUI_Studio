@@ -2242,7 +2242,7 @@ function Get-TargetTransferPlan($tw, $wf, $td, [bool]$slow) {
     # 12.11 rc8 (R17) : recalage applique (ou garde sans effet, et pourquoi) ; rien sans recalage en memoire
     if ($rc.Text) { $r.Line += (T ' ; ') + [string]$rc.Text }
     $r.Line += '.'
-    if ($rc.BrandText) { $r.Line += ' ' + [string]$rc.BrandText }   # 12.15 rc2 (C5.7) : recalage sur les relectures de cette marque
+    if ($rc.BrandText) { $r.Line += ' ' + [string]$rc.BrandText }   # 12.15 rc2 (C5.7) : valeur propre a la marque de la disquette
     return $r
 }
 

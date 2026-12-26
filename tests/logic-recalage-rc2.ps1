@@ -52,6 +52,9 @@ $Wt = Get-TestRoot $Wt
 #      memoire sans liste et cas nominal : comme avant ; pistes protegees et adaptees d une disquette reconnue.
 #  C57 marque : Select-TargetRecalItems, application (Get-TargetRecalPlan : deux relectures de la marque ou plus, sinon
 #      toutes ; phrase du journal), marque gardee par la relecture, configuration.
+#  C61 (etape 12t) valeur d une marque : part de celle de toutes les disquettes et s en ecarte avec les relectures de la
+#      marque ; magasins d une seule marque, marque de meme moyenne, valeurs a la main, 80 magasins tires juges par un calcul
+#      ecrit ici, textes, configuration inchangee, courbe ecrite et memoire de l ecriture.
 # Non couvert ici : une ecriture et une mesure reelles, la fenetre « Lecteurs » affichee (geste « Oublier les relectures
 # passees » : effet couvert par Set-TargetRecalSince), Start-ImageWrite execute (branchement verifie sur le texte), la
 # mesure sur l image executee (C56 : verifie sur le texte).
@@ -342,10 +345,11 @@ foreach ($h in 0, 1) { $script:TargetRecal["ALPHA>BETA|std_h$h"] = @{ Ns = (Get-
 $pk = Get-TargetRecalPlan @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'std' } @{ Apply = $true; Src = @{ 0 = 'mesure'; 1 = 'mesure' }; Brand = 'KAO' } $xc $true
 $ps = Get-TargetRecalPlan @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'std' } @{ Apply = $true; Src = @{ 0 = 'mesure'; 1 = 'mesure' }; Brand = 'SONY' } $xc $true
 $p0 = Get-TargetRecalPlan @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'std' } @{ Apply = $true; Src = @{ 0 = 'mesure'; 1 = 'mesure' } } $xc $true
-$c57b = ((Near ([double]$pk.O[0]) (Get-TargetRecalNs @($itb[0], $itb[2]))) -and [string]$pk.BrandText -ceq 'Recalage calculé sur 2 relecture(s) de disquettes KAO.' -and [int]$pk.Reads -eq 2 -and
-         (Near ([double]$ps.O[0]) (Get-TargetRecalNs $itb)) -and [string]$ps.BrandText -ceq '' -and (Near ([double]$p0.O[0]) ([double]$script:TargetRecal['ALPHA>BETA|std_h0'].Ns)) -and [string]$p0.BrandText -ceq '')
-$script:Lang = 'en'; $bt = (T 'Recalage calculé sur {0} relecture(s) de disquettes {1}.'); $script:Lang = 'fr'
-Chk 'C57b' ($c57b -and $bt -ceq 'Adjustment computed on {0} read-back(s) of {1} disks.') "KAO : $($pk.O[0]) ns (« $($pk.BrandText) ») ; SONY : $($ps.O[0]) ns, toutes ; sans marque : $($p0.O[0]) ns, valeur du magasin"
+# Etape 12t : KAO part de toutes les disquettes : 0,9 x (-13/3 + 6/7 x (-5,5 + 13/3)) = -4,8 ; nombre de toutes les relectures
+$c57b = ((Near ([double]$pk.O[0]) -4.8) -and [string]$pk.BrandText -ceq 'Recalage des disquettes KAO : celui de toutes les disquettes, rapproché des 2 relecture(s) de cette marque.' -and [int]$pk.Reads -eq 3 -and
+         (Near ([double]$ps.O[0]) (Get-TargetRecalNs $itb)) -and (Near ([double]$ps.O[0]) -3.9) -and [string]$ps.BrandText -ceq '' -and (Near ([double]$p0.O[0]) ([double]$script:TargetRecal['ALPHA>BETA|std_h0'].Ns)) -and [string]$p0.BrandText -ceq '')
+$script:Lang = 'en'; $bt = (T 'Recalage des disquettes {1} : celui de toutes les disquettes, rapproché des {0} relecture(s) de cette marque.'); $script:Lang = 'fr'
+Chk 'C57b' ($c57b -and $bt -ceq 'Adjustment for {1} disks: that of all disks, moved towards the {0} read-back(s) of this brand.') "KAO : $($pk.O[0]) ns (« $($pk.BrandText) ») ; SONY : $($ps.O[0]) ns, toutes ; sans marque : $($p0.O[0]) ns, valeur du magasin"
 $mb = New-FkMem -id 'W4' -at '2026-12-11 09:00:00'; $mb.Brand = 'KAO'
 $evb = Get-TargetRecalReadback $mb (New-FkRead @{ 0 = 1.0; 1 = 1.0 } $GB) 0 $now 'BETA' 'BETA'
 $ub = Get-TargetRecalUpdate 'ALPHA' 'BETA' $mb $evb $now
@@ -640,22 +644,23 @@ $n1 = Get-FkWriteNs 'KAO'
 $r2 = Invoke-FkOffer 'KAO' 4.0 8 $true 'WK2'
 $w2 = if ($script:ConfirmArgs) { [string]$script:ConfirmArgs.Text } else { '' }; $l2 = [string]@($script:Log)[-1]
 $n2 = Get-FkWriteNs 'KAO'; $nS = Get-FkWriteNs 'SONY'; $nG = Get-FkWriteNs 'TDK'
-Chk 'C58a' ($r1 -ceq 'stored' -and (Near $n1 8.4) -and $r2 -ceq 'stored' -and (Near $n2 3.4) -and (Near $nS 10.3) -and (Near $nG 7.4) -and (Near ([double]$script:TargetRecal['ALPHA>BETA|std_h0'].Ns) 7.4)) "deux relectures SONY puis deux KAO : seconde KAO $r2 (pas de 1 ns toutes marques, de 5 ns pour KAO) ; ecriture suivante KAO $n2 ns, SONY $nS ns, autre marque $nG ns ; magasin toutes marques"
-$c58b = ($w2.Contains('recalage +3,4 ns, au lieu de +8,4 ns sur 3 relecture(s)') -and $w2.Contains('Valeurs des disquettes KAO ; pour une marque dont moins de deux écritures ont été relues : +7,4 ns, au lieu de +8,4 ns (la fenêtre « Lecteurs » montre la valeur en vigueur, et celle de chaque marque qui a la sienne).') -and
-         $w2 -match ': −5[^ ]ns par rapport à cette écriture')
+# Etape 12t : m = 8 ; KAO 12/13 x (8 - 6/7 x 4) = 4,22 ; SONY 12/13 x (8 + 6/7 x 4) = 10,55
+Chk 'C58a' ($r1 -ceq 'stored' -and (Near $n1 8.4) -and $r2 -ceq 'stored' -and (Near $n2 4.2) -and (Near $nS 10.5) -and (Near $nG 7.4) -and (Near ([double]$script:TargetRecal['ALPHA>BETA|std_h0'].Ns) 7.4)) "deux relectures SONY puis deux KAO : seconde KAO $r2 (pas de 1 ns toutes marques, de 4 ns pour KAO) ; ecriture suivante KAO $n2 ns, SONY $nS ns, autre marque $nG ns ; magasin toutes marques"
+$c58b = ($w2.Contains('recalage +4,2 ns, au lieu de +8,4 ns sur 3 relecture(s)') -and $w2.Contains('Valeurs des disquettes KAO ; pour une marque dont moins de deux écritures ont été relues : +7,4 ns, au lieu de +8,4 ns (la fenêtre « Lecteurs » montre la valeur en vigueur, et celle de chaque marque qui a la sienne).') -and
+         $w2 -match ': −4[^ ]ns par rapport à cette écriture')
 Chk 'C58b' $c58b "fenetre : valeur que l ecriture KAO emploiera, effet sur la courbe, valeur des marques peu relues"
-Chk 'C58c' ($l2 -ceq "Courbe croisée ALPHA → BETA recalée sur la relecture de l'écriture du 22/11/2026 10:00 : tête 0 +3,4 ns ; tête 1 +3,4 ns ; ajouté aux prochaines écritures pour le lecteur BETA (courbe croisée inchangée). Tête 0, 1 : valeurs des disquettes KAO ; pour une marque dont moins de deux écritures ont été relues : tête 0 +7,4 ns ; tête 1 +7,4 ns.") "journal : « $l2 »"
+Chk 'C58c' ($l2 -ceq "Courbe croisée ALPHA → BETA recalée sur la relecture de l'écriture du 22/11/2026 10:00 : tête 0 +4,2 ns ; tête 1 +4,2 ns ; ajouté aux prochaines écritures pour le lecteur BETA (courbe croisée inchangée). Tête 0, 1 : valeurs des disquettes KAO ; pour une marque dont moins de deux écritures ont été relues : tête 0 +7,4 ns ; tête 1 +7,4 ns.") "journal : « $l2 »"
 # Valeur de la marque inchangee, valeur de toutes les marques changee d au moins 2 ns (la plus ancienne relecture sort du magasin)
 Reset-Fk
 Set-FkStore @(@(20.0, 'SONY'), @(4.0, 'KAO'), @(4.0, 'KAO'), @(4.0, 'KAO'), @(4.0, 'KAO'))
 $gA = Get-FkWriteNs 'TDK'
 $r3 = Invoke-FkOffer 'KAO' 4.0 4 $false; $w3 = if ($script:ConfirmArgs) { [string]$script:ConfirmArgs.Text } else { '' }
-Chk 'C58d' ($r3 -ceq 'declined' -and (Near $gA 6.8) -and $w3.Contains('recalage +3,8 ns, au lieu de +3,7 ns sur 4 relecture(s)') -and $w3.Contains('ont été relues : +3,8 ns, au lieu de +6,8 ns')) "recalage KAO presque inchange, celui des autres marques change de 3 ns : propose ($r3), les deux valeurs montrees"
+Chk 'C58d' ($r3 -ceq 'declined' -and (Near $gA 6.8) -and $w3.Contains('recalage +3,8 ns, au lieu de +4,0 ns sur 5 relecture(s)') -and $w3.Contains('ont été relues : +3,8 ns, au lieu de +6,8 ns')) "recalage KAO presque inchange, celui des autres marques change de 3 ns : propose ($r3), les deux valeurs montrees"
 # Ni la marque ni toutes les marques : rien propose, valeurs de la marque au journal
 Reset-Fk
 Set-FkStore @(@(7.0, 'SONY'), @(4.0, 'KAO'), @(4.0, 'KAO'))
 $r4 = Invoke-FkOffer 'KAO' 4.0 3 $true; $l4 = [string]@($script:Log)[-1]
-Chk 'C58e' ($r4 -ceq 'small' -and $script:ConfirmN -eq 0 -and @($script:TargetRecal['ALPHA>BETA|std_h0'].Items).Count -eq 3 -and $l4.Contains('recalage en vigueur +3,4 ns, +3,6 ns avec cette relecture') -and $l4.EndsWith("rien n'est enregistré. Tête 0, 1 : valeurs des disquettes KAO.")) "variation sous 2 ns dans les deux cas : « $l4 »"
+Chk 'C58e' ($r4 -ceq 'small' -and $script:ConfirmN -eq 0 -and @($script:TargetRecal['ALPHA>BETA|std_h0'].Items).Count -eq 3 -and $l4.Contains('recalage en vigueur +3,7 ns, +3,8 ns avec cette relecture') -and $l4.EndsWith("rien n'est enregistré. Tête 0, 1 : valeurs des disquettes KAO.")) "variation sous 2 ns dans les deux cas : « $l4 »"
 # Sans marque, ou premiere relecture d une marque deja proche du recalage en vigueur : comme avant (toutes les marques,
 # textes sans marque)
 $c58f = $true
@@ -675,7 +680,7 @@ $t1 = [string]$script:ConfirmArgs.Text; $j1i = [string]@($script:Log)[-1]; $v1 =
 $q1b = Invoke-FkOffer 'KAO' 4.0 ([int][math]::Round($v1)) $true 'WI1'
 $q2 = Invoke-FkOffer 'KAO' 4.0 ([int][math]::Round($v1)) $true 'WI2'
 $t2 = [string]$script:ConfirmArgs.Text; $v2 = Get-FkWriteNs 'KAO'
-Chk 'C58i' ($q1 -ceq 'stored' -and @([regex]::Matches($t1, [regex]::Escape($tFst))).Count -eq 1 -and $j1i.EndsWith(' ' + $tFst) -and $q1b -ceq 'small' -and $q2 -ceq 'stored' -and -not $t2.Contains('première relecture gardée') -and (Near $v2 3.4)) "cinq relectures SONY, disquettes KAO : premiere $q1 (ecriture suivante $v1 ns), remesuree $q1b, seconde $q2 (ecriture suivante $v2 ns)"
+Chk 'C58i' ($q1 -ceq 'stored' -and @([regex]::Matches($t1, [regex]::Escape($tFst))).Count -eq 1 -and $j1i.EndsWith(' ' + $tFst) -and $q1b -ceq 'small' -and $q2 -ceq 'stored' -and -not $t2.Contains('première relecture gardée') -and (Near $v2 4.4)) "cinq relectures SONY, disquettes KAO : premiere $q1 (ecriture suivante $v1 ns), remesuree $q1b, seconde $q2 (ecriture suivante $v2 ns)"
 # Marque qui perd son tri : une de ses deux relectures sort du magasin ; dit dans la fenetre et au journal
 Reset-Fk
 Set-FkStore @(@(12.0, 'SONY'), @(12.0, 'SONY'), @(2.0, 'KAO'), @(2.0, 'KAO'), @(2.0, 'KAO'))
@@ -842,7 +847,7 @@ Reset-Fk; Set-FkStore @(@(12.0, 'SONY'), @(4.0, 'KAO'), @(3.0, ''), @(3.0, ''))
 $s0 = Get-FkSum; if ($s0.Contains('marque') -or -not $s0.EndsWith('4 relecture(s), dernière le 20/11/2026.')) { $b60 += "aucune marque : $s0" }
 Reset-Fk; Set-FkStore @(@(12.0, 'SONY'), @(-6.0, 'KAO'), @(-6.0, 'KAO'))
 $s1 = Get-FkSum; $t60 += $s1
-if (-not $s1.EndsWith('dernière le 20/11/2026. ' + $pBr + (Get-FkBrTxt 'KAO') + '.') -or -not $s1.Contains('−') -or (Get-FkWriteNs 'KAO') -ge 0 -or (Get-TargetRecalSummaryText 'ALPHA' 'BETA' 'std') -notmatch 'KAO \(tête\u00A00\u00A0\u22125,1\u00A0ns, tête\u00A01') { $b60 += "une marque : $s1" }
+if (-not $s1.EndsWith('dernière le 20/11/2026. ' + $pBr + (Get-FkBrTxt 'KAO') + '.') -or -not $s1.Contains('−') -or (Get-FkWriteNs 'KAO') -ge 0 -or (Get-TargetRecalSummaryText 'ALPHA' 'BETA' 'std') -notmatch 'KAO \(tête\u00A00\u00A0\u22124,6\u00A0ns, tête\u00A01') { $b60 += "une marque : $s1" }
 # Trois marques : les magasins des deux tetes different ; la tete ou la marque n a pas deux relectures n est pas dite (elle recoit la valeur de toutes les marques)
 Reset-Fk; Set-FkStore @(@(12.0, 'SONY'), @(12.0, 'SONY'), @(4.0, 'KAO'), @(4.0, 'KAO'))
 $itT = @((New-FkItem 'V1' 9.0 '2026-11-01 10:00:00' 'TDK'), (New-FkItem 'V2' 9.0 '2026-11-02 10:00:00' 'TDK'), (New-FkItem 'V3' 2.0 '2026-11-03 10:00:00' 'KAO'), (New-FkItem 'V4' 2.0 '2026-11-04 10:00:00' 'KAO'))
@@ -867,6 +872,130 @@ Reset-Fk; Set-FkStore @(@(12.0, 'SONY'), @(12.0, 'SONY'), @(4.0, 'KAO'), @(4.0, 
 $s6 = Get-FkSum
 if ($s6.Contains('SONY') -or -not $s6.EndsWith($pBr + (Get-FkBrTxt 'KAO') + '.')) { $b60 += "relectures oubliees : $s6" }
 Chk 'C60' ($b60.Count -eq 0) "aucune marque : texte d avant ; une, trois marques : « $($t60 -join ' » / « ') » ; ecarts : $(if ($b60.Count) { $b60 -join ' // ' } else { 'aucun' })"
+
+# =====================================================================================================================
+'--- C61 : la valeur d une marque part de celle de toutes les disquettes (12.15, etape 12t)'
+# Attentes calculees ici d apres la regle, sans les fonctions testees : f(n) = n / (n + 1/3) = 3n / (3n + 1) ; toutes les
+# disquettes f(n) x m ; marque a deux relectures ou plus f(n) x (m + f(nb) x (mb - m)) ; plafond 32 ns. Calcul en [decimal],
+# compare avant l arrondi (0,05 ns) : aucune moitie de decimale ne depend du sens de l arrondi. $l : @(@(estimation, marque))
+function Get-ExpMean($l) { [decimal]$s = 0; foreach ($x in $l) { $s += [decimal]$x[0] }; return $s / @($l).Count }
+function Get-ExpNs($l, [string]$brand) {
+    $l = @($l); if ($l.Count -eq 0) { return [decimal]0 }
+    $b = @($l | Where-Object { $brand -and [string]$_[1] -eq $brand }); [decimal]$n = $l.Count; [decimal]$nb = $b.Count
+    [decimal]$m = Get-ExpMean $l; $v = $m
+    if ($nb -ge 2) { $v = $m + ((Get-ExpMean $b) - $m) * 3 * $nb / (3 * $nb + 1) }
+    return [math]::Max([decimal]-32, [math]::Min([decimal]32, $v * 3 * $n / (3 * $n + 1)))
+}
+function Test-Exp([double]$got, [decimal]$want) { return ([math]::Abs($got - [double]$want) -le 0.05 + 1e-9 -and (Near ($got * 10) ([math]::Round($got * 10)) 1e-6)) }
+# Magasin d une tete ($l), relectures du 01/11/2026 et des jours suivants
+function Set-FkHead([int]$h, $l) {
+    $i = 0; $its = @(foreach ($x in $l) { $i++; New-FkItem "V$i" ([double]$x[0]) ('2026-11-{0:00} 10:00:00' -f $i) ([string]$x[1]) })
+    $script:TargetRecal["ALPHA>BETA|std_h$h"] = @{ Ns = (Get-TargetRecalNs $its); N = $its.Count; Items = $its; XDate = $XD; XKey = "std_h$h"; Calc = $script:CalibCalc; At = '2026-11-20 10:00:00' }
+}
+function Get-FkNs([int]$h = 0) { return [double]$script:TargetRecal["ALPHA>BETA|std_h$h"].Ns }
+# C61a : le defaut. Relectures KAO de meme moyenne (28,2) que les autres : a la seconde, le seul tri rapprochait la valeur KAO de
+# zero de 2 ns (6/7 au lieu de 15/16 de la moyenne) et ouvrait la fenetre
+Reset-Fk; Set-FkStore @(@(30.2, ''), @(26.2, ''), @(28.2, ''), @(28.2, 'KAO'))
+$a0 = Get-FkWriteNs 'KAO'; $ra = Invoke-FkOffer 'KAO' 28.2 26 $false 'WA2'; $la = [string]@($script:Log)[-1]
+Set-FkStore @(@(30.2, ''), @(26.2, ''), @(28.2, ''), @(28.2, 'KAO'), @(28.2, 'KAO')); $a1 = Get-FkWriteNs 'KAO'
+Chk 'C61a' ($ra -ceq 'small' -and $script:ConfirmN -eq 0 -and $la.Contains('recalage en vigueur +26,0 ns, +26,4 ns avec cette relecture') -and (Near $a0 26.0) -and (Near $a1 26.4) -and $a1 -eq (Get-FkNs)) "seconde relecture KAO egale aux autres : $ra, ecriture KAO $a0 -> $a1 ns, toutes les disquettes $(Get-FkNs) ns"
+# C61b : toutes les relectures qui comptent sont de la marque : valeur de toutes les disquettes, egalite stricte des nombres
+$b61 = 0; $n61 = 0; [long]$xs = 4242
+for ($k = 0; $k -lt 40; $k++) {
+    $l = @(); $nI = 2 + ($k % 4)
+    for ($i = 0; $i -lt $nI; $i++) { $xs = ($xs * 48271) % 2147483647; $l += , @(([double]([int]($xs % 8000) - 4000) / 100), @('KAO', ' kao ')[$i % 2]) }
+    Reset-Fk; Set-FkStore $l; $n61++
+    if ((Get-FkWriteNs 'KAO') -ne (Get-FkNs) -or -not (Test-Exp (Get-FkNs) (Get-ExpNs @($l) ''))) { $b61++ }
+}
+Chk 'C61b' ($b61 -eq 0 -and $n61 -eq 40) "$n61 magasins d une seule marque : valeur de la marque strictement egale a celle de toutes les disquettes ; ecarts : $b61"
+# C61c : moyenne de la marque egale a la moyenne de toutes : egalite stricte aussi, sans pas propre au tri
+$b61 = 0; $n61 = 0
+for ($k = 0; $k -lt 40; $k++) {
+    $xs = ($xs * 48271) % 2147483647; $m = [double]([int]($xs % 5000) - 2500) / 100
+    $xs = ($xs * 48271) % 2147483647; $d = [double]($xs % 700) / 100; $xs = ($xs * 48271) % 2147483647; $e = [double]($xs % 700) / 100
+    $l = @(@([math]::Round($m + $d, 2), 'KAO'), @([math]::Round($m - $e, 2), 'SONY'), @([math]::Round($m - $d, 2), 'KAO'), @([math]::Round($m + $e, 2), ''))
+    if ($k % 2) { $l += , @($m, 'TDK') }
+    Reset-Fk; Set-FkStore $l; $n61++
+    if ((Get-FkWriteNs 'KAO') -ne (Get-FkNs)) { $b61++ }
+}
+Chk 'C61c' ($b61 -eq 0 -and $n61 -eq 40) "$n61 magasins ou la marque a la moyenne de toutes : meme valeur, aucun saut ; ecarts : $b61"
+# C61d : valeurs a la main. SONY 12, 12, 9 et KAO 4, 3 : m = 8 ; KAO 15/16 x (8 + 6/7 x (3,5 - 8)) = 3,88 ; SONY
+# 15/16 x (8 + 9/10 x 3) = 10,03 ; TDK, sans relecture, et sans marque : 7,5. Une seule relecture TDK : toutes
+Reset-Fk; Set-FkStore @(@(12.0, 'SONY'), @(4.0, 'KAO'), @(12.0, 'SONY'), @(3.0, 'KAO'), @(9.0, 'SONY'))
+$d1 = @((Get-FkWriteNs 'KAO'), (Get-FkWriteNs 'SONY'), (Get-FkWriteNs 'TDK'), (Get-FkWriteNs ''))
+Reset-Fk; Set-FkStore @(@(12.0, 'SONY'), @(4.0, 'KAO'), @(-3.0, 'TDK')); $d2 = @((Get-FkWriteNs 'KAO'), (Get-FkWriteNs 'TDK'), (Get-FkNs))
+Chk 'C61d' ((Near $d1[0] 3.9) -and (Near $d1[1] 10.0) -and (Near $d1[2] 7.5) -and (Near $d1[3] 7.5) -and $d2[0] -eq $d2[2] -and $d2[1] -eq $d2[2] -and (Near $d2[2] 3.9)) "KAO $($d1[0]), SONY $($d1[1]), marque sans relecture $($d1[2]), sans marque $($d1[3]) ; marques a une seule relecture : $($d2[0]), $($d2[1])"
+# C61e : 80 magasins tires, deux tetes differentes, dates d oubli, estimations fortes (plafond). Partout la valeur du calcul de
+# l essai : ecriture, page « Lecteurs », relecture (avant, apres, marque qui perd son tri) ; entre la valeur de toutes les
+# disquettes et f(n) x moyenne de la marque ; sans tri : valeur de toutes, a la decimale
+[long]$xs = 90210; $b61 = @(); $nTri = 0; $nCap = 0; $nSince = 0; $nLost = 0; $nNo = 0
+for ($k = 0; $k -lt 80; $k++) {
+    Reset-Fk; $L = @{}; $big = $(if ($k % 4 -eq 0) { 45.0 } else { 0.0 })
+    foreach ($h in 0, 1) {
+        $l1 = @(); $xs = ($xs * 48271) % 2147483647; $nI = $(if ($k % 2) { 5 } else { 1 + [int]($xs % 5) })   # magasin plein une fois sur deux
+        for ($i = 0; $i -lt $nI; $i++) { $xs = ($xs * 48271) % 2147483647; $l1 += , @([math]::Round($big + ([int]($xs % 3000) - 1500) / 100, 2), @('KAO', 'SONY', '')[[int](($xs -shr 9) % 3)]) }
+        $L[$h] = $l1; Set-FkHead $h $l1
+    }
+    $d0 = 0; $xs = ($xs * 48271) % 2147483647
+    if ($xs % 3 -eq 0) { $d0 = 1 + [int](($xs -shr 5) % 5); $nSince++; [void](Set-TargetRecalSince 'ALPHA' 'BETA' ([datetime]::ParseExact(('2026-11-{0:00}' -f $d0), 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture))) }
+    $sum = Get-FkSum; $live = @{}
+    foreach ($h in 0, 1) {
+        $live[$h] = @(for ($i = 0; $i -lt $L[$h].Count; $i++) { if ($i + 1 -ge $d0) { , $L[$h][$i] } })
+        $g = Get-ExpNs $live[$h] ''
+        foreach ($b in 'KAO', 'SONY', 'TDK', '') {
+            $w = Get-FkWriteNs $b $h; $ex = Get-ExpNs $live[$h] $b; $bi = @($live[$h] | Where-Object { $b -and [string]$_[1] -eq $b })
+            if (-not (Test-Exp $w $ex)) { $b61 += "$k tete $h $b : ecriture $w, attendu $ex" }
+            if ($bi.Count -ge 2) {
+                if ($bi.Count -lt $live[$h].Count) { $nTri++; if ([math]::Abs($ex) -eq 32) { $nCap++ } }
+                [decimal]$n = $live[$h].Count; $q = [math]::Max([decimal]-32, [math]::Min([decimal]32, (Get-ExpMean $bi) * 3 * $n / (3 * $n + 1)))
+                if ($w -lt [double][math]::Min($g, $q) - 0.05 - 1e-9 -or $w -gt [double][math]::Max($g, $q) + 0.05 + 1e-9) { $b61 += "$k tete $h $b : $w hors de [$g ; $q]" }
+                if (-not $sum.Contains("tête $h " + (Format-UiNum $w $sgM).Replace('-', '−') + ' ns')) { $b61 += "$k tete $h $b : page « Lecteurs » $sum" }
+            } else { $nNo++; if ($w -ne (Get-FkNs $h)) { $b61 += "$k tete $h $b : $w sans tri, magasin $(Get-FkNs $h)" } }
+        }
+    }
+    $bn = @('KAO', 'SONY')[$k % 2]; $m = New-FkMem -id 'WP'; $m.Brand = $bn
+    $up = Get-TargetRecalUpdate 'ALPHA' 'BETA' $m (Get-TargetRecalReadback $m (New-FkRead @{ 0 = -5.0; 1 = 3.0 } $GB) 0 $AT 'BETA' 'BETA') ([datetime]::ParseExact('2026-12-01', 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture))
+    foreach ($u in $up) {
+        $h = [int]$u.Phys; $all = @($L[$h]) + , @(([double]@($u.New.Items)[-1].Est), $bn)
+        $kept = @(for ($i = [math]::Max(0, $all.Count - 5); $i -lt $all.Count; $i++) { if ($i + 1 -ge $d0 -or $i -eq $all.Count - 1) { , $all[$i] } })
+        $x0 = Get-ExpNs $live[$h] $bn; $x1 = Get-ExpNs $kept $bn
+        $v0 = $(if ($u.Br) { [double]$u.Br.Old } else { [double]$u.Old.Ns }); $v1 = $(if ($u.Br) { [double]$u.Br.New } else { [double]$u.New.Ns })
+        if (-not (Test-Exp $v0 $x0) -or -not (Test-Exp $v1 $x1)) { $b61 += "$k tete $h $bn : relecture $v0 -> $v1, attendu $x0 -> $x1" }
+        foreach ($lo in @($u.Lost | Where-Object { $_ })) { $nLost++; if (-not (Test-Exp ([double]$lo.Old) (Get-ExpNs $live[$h] ([string]$lo.Name))) -or -not (Test-Exp ([double]$lo.New) (Get-ExpNs $kept '')) -or [double]$lo.Old -eq [double]$lo.New) { $b61 += "$k tete $h : $($lo.Name) perd son tri, $($lo.Old) -> $($lo.New)" } }
+        $script:TargetRecal[[string]$u.Key] = $u.New
+        if (-not (Test-Exp (Get-FkWriteNs $bn $h) $x1)) { $b61 += "$k tete $h $bn : ecriture suivante $(Get-FkWriteNs $bn $h), attendu $x1" }
+    }
+}
+Chk 'C61e' ($b61.Count -eq 0 -and $nTri -ge 8 -and $nCap -ge 1 -and $nSince -ge 8 -and $nLost -ge 1 -and $nNo -ge 8) "80 magasins, $nTri valeurs de marque triees dont $nCap au plafond, $nNo sans tri, $nSince dates d oubli, $nLost tris perdus ; ecarts : $($b61.Count) $(@($b61)[0..2] -join ' // ')"
+# C61f : textes. Journal de l ecriture : nombre de toutes les relectures, puis celles de la marque ; fenetre : d ou part la valeur
+# d une marque, une fois, seulement avec un tri ; marque qui perd son tri sans changer de valeur : pas de phrase
+Reset-Fk; Set-FkStore @(@(12.0, 'SONY'), @(4.0, 'KAO'), @(12.0, 'SONY'), @(3.0, 'KAO'), @(9.0, 'SONY'))
+$pf = Get-TargetRecalPlan @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'std' } @{ Apply = $true; Src = @{ 0 = 'mesure'; 1 = 'mesure' }; Brand = 'KAO' } $xc $true
+$tBr = "La valeur des disquettes d'une marque part de celle de toutes les disquettes et s'en écarte à mesure que les relectures de cette marque s'ajoutent."
+$rf = Invoke-FkOffer 'KAO' -4.0 4 $false 'WF'; $wf1 = [string]$script:ConfirmArgs.Text
+Reset-Fk; Set-FkStore @(, @(12.0, 'SONY')); $rg = Invoke-FkOffer 'KAO' 4.0 9 $false 'WG'; $wg1 = [string]$script:ConfirmArgs.Text
+Reset-Fk; Set-FkStore @(@(12.0, 'SONY'), @(12.0, 'SONY'), @(12.0, 'KAO'), @(12.0, 'KAO'), @(12.0, 'KAO'))
+$mL = New-FkMem -id 'WL' -o0 11 -o1 11; $mL.Brand = 'KAO'
+$uL = Get-TargetRecalUpdate 'ALPHA' 'BETA' $mL (Get-TargetRecalReadback $mL (New-FkRead @{ 0 = -1.0; 1 = -1.0 } $GB) 0 $AT 'BETA' 'BETA') $AT
+$nL = @(Get-TargetRecalNotes $uL).Count
+$script:Lang = 'en'; $f61 = @((T 'Recalage des disquettes {1} : celui de toutes les disquettes, rapproché des {0} relecture(s) de cette marque.'), (T $tBr)); $script:Lang = 'fr'
+Chk 'C61f' ([string]$pf.BrandText -ceq 'Recalage des disquettes KAO : celui de toutes les disquettes, rapproché des 2 relecture(s) de cette marque.' -and [string]$pf.Text -clike '*(5 relecture(s), dernière le 20/11/2026)*' -and $rf -ceq 'declined' -and @([regex]::Matches($wf1, [regex]::Escape($tBr))).Count -eq 1 -and $wf1.Contains('au lieu de +3,9 ns sur 5 relecture(s)') -and
+            $rg -ceq 'declined' -and -not $wg1.Contains($tBr) -and $nL -eq 0 -and $f61[0] -ceq 'Adjustment for {1} disks: that of all disks, moved towards the {0} read-back(s) of this brand.' -and $f61[1] -ceq 'The value for the disks of a brand starts from that of all disks and moves away from it as the read-backs of this brand add up.') "journal de l ecriture : « $($pf.Text) » « $($pf.BrandText) » ; fenetre avec tri $rf, sans tri $rg"
+# C61g : configuration : memes champs qu avant pour un magasin trie par marque ; valeur du magasin = toutes les disquettes
+Reset-Fk; Set-FkStore @(@(12.0, 'SONY'), @(12.0, 'SONY'), @(4.0, 'KAO'), @(4.0, 'KAO'))
+$jg = (Export-TargetRecal) | ConvertTo-Json -Depth 8; $og = $jg | ConvertFrom-Json; $eg = $og.'ALPHA>BETA|std_h0'
+$gk = @($eg.PSObject.Properties | ForEach-Object { $_.Name }) -join ','; $gi = @($eg.items[0].PSObject.Properties | ForEach-Object { $_.Name }) -join ','
+$kg = Get-FkWriteNs 'KAO'; $ig = Import-TargetRecal $og
+Chk 'C61g' ($gk -ceq 'ns,n,xDate,xKey,calc,rule,at,items' -and $gi -ceq 'writeId,date,est,pistes,nr,read,k,brand' -and (Near ([double]$eg.ns) 7.4) -and [int]$ig.N -eq 2 -and [int]$ig.Bad -eq 0 -and (Near $kg 4.2) -and (Get-FkWriteNs 'KAO') -eq $kg) "champs $gk ; ecriture relue $gi ; ns $($eg.ns) ; KAO $kg ns avant et apres rechargement"
+# C61h : courbe ecrite et memoire de l ecriture (H.O, le recalage que reprend la table par motif, 143) : meme valeur arrondie
+$tw61 = @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'std'; Own = @($script:DriveCurves['ALPHA|std_h0'], $script:DriveCurves['ALPHA|std_h1']); Curves = @($script:DriveCurves['ALPHA>BETA|std_h0'], $script:DriveCurves['ALPHA>BETA|std_h1']) }
+$h61 = @(foreach ($b in 'KAO', 'TDK') {
+    $wfh = @{ Apply = $true; F0 = 1.0; F1 = 1.0; FMean = 1.0; Hard = 400; K = @{ 0 = 1.0; 1 = 1.0 }; Src = @{ 0 = 'mesure'; 1 = 'mesure' }; SrcText = @{ 0 = 'mesure'; 1 = 'mesure' }; Brand = $b }
+    $xh = Get-TargetTransferPlan $tw61 $wfh @{ P0 = '0=40:40=30:70=26'; P1 = '0=38:40=28:70=24'; Kind = @{ 0 = 'own'; 1 = 'own' } } $true
+    $mh = New-TargetWriteMemory $tw61 $wfh $xh $xh.Recal $true '' 'essai.adf' @(0, 1) $false 160
+    "$b $($xh.T[0].Recal) $($xh.T[1].Recal) $($mh.H['0'].O) $($mh.H['1'].O) $($mh.H['0'].W.Split(':')[0])"
+}) -join ' ; '
+Chk 'C61h' ($h61 -ceq 'KAO 4 4 4 4 0=64 ; TDK 7 7 7 7 0=67') "courbe ecrite et memoire de l ecriture : $h61"
 
 "=== bilan logic-recalage-rc2 : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$(if ($script:Fail) { " ; NON CONFORMES : $($script:FailIds -join ', ')" }) ; $([int]$sw.Elapsed.TotalSeconds) s"
 if ($script:Fail -gt 0) { exit 1 }

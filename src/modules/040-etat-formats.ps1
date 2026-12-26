@@ -461,7 +461,8 @@ $script:WriteHeadMaxMult = 4
 # relues / (n + p), p = (1 - TargetRecalFirstShare) / TargetRecalFirstShare, au plus +/- TargetRecalCapNs (Get-TargetRecalNs,
 # 172), arrondi au ns a l application et limite a TargetRecalWShare de la valeur du cylindre (garde des disquettes a faible
 # besoin, non eprouvee : elle ne joue jamais sur les essais). Part de l ecart moyen retenue apres n ecritures relues :
-# f(n) = n / (n + p) ; TargetRecalFirstShare est f(1). 12.11 (decision de l utilisateur pour la version finale) : les trois
+# f(n) = n / (n + p) ; TargetRecalFirstShare est f(1) ; meme part pour l ecart d une marque a toutes les disquettes
+# (Get-TargetRecalApplied). 12.11 (decision de l utilisateur pour la version finale) : les trois
 # quarts des la premiere ecriture relue, p = 1/3, puis 6/7 (0,857), 0,9, 12/13 (0,923) et 15/16 (0,9375) ; la rc8 prenait
 # p = 1 (la moitie, puis 0,67, puis 0,75). Relecture admise : TargetRecalMinTracks pistes retenues au moins par tete, sur
 # TargetRecalMinBlocks blocs de 10 cylindres a TargetRecalBlockTracks pistes au moins ; |ecart median| au plus

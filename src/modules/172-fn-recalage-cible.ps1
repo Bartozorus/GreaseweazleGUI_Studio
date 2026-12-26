@@ -32,7 +32,8 @@
 # retiree (ZoneDz par tete de la memoire, Get-TargetWriteZoneDz ; signe tire du code, Get-TargetRecalReadback) ; (C5.2)
 # relectures d avant une date oubliees sans etre supprimees ($script:TargetRecalSince, « source>cible » -> date,
 # Set-TargetRecalSince ; bloc write.targetRecalSince) ; (C5.7) recalage d une ecriture calcule sur les relectures des
-# disquettes de sa marque quand au moins deux le sont (Brand des ecritures relues, Select-TargetRecalItems) ; (C5.4 avec
+# disquettes de sa marque quand au moins deux le sont (Brand des ecritures relues, Select-TargetRecalItems ; etape 12t :
+# cette valeur part de celle de toutes les disquettes, Get-TargetRecalApplied) ; (C5.4 avec
 # D8-l) jusqu a TargetWriteMemMax memoires par couple (la plus recente dans $script:LastTargetWrites, les autres dans son
 # champ Older), chacune avec l empreinte d une piste de la relecture de controle (Fp, FpTn, FpCell : [ScpStats]::Fingerprint
 # de 030, Update-TargetWriteFp) ; a la mesure par le lecteur cible, memoire de la disquette reconnue (regle des trois quarts
@@ -121,9 +122,10 @@ function Get-TargetRecalNs($items, [string]$since = '') {
     # une relecture, puis 6/7, 0,9, 12/13 et 15/16 ; moyenne retrecie vers 0, sans integrateur, donc sans oscillation.
     # Calcule sous la forme egale somme x F / (n x F + 1 - F), exacte pour F = 0,75 (n x 0,75 + 0,25 sans erreur
     # d arrondi : une moitie exacte comme -3,75 reste exacte pour l arrondi au pair de [math]::Round, -3,8). F hors de
-    # ]0 ; 1] : 0 (aucun recalage). Aucune ecriture : 0. Seul calcul du recalage : cumul apres une relecture
-    # (Get-TargetRecalUpdate) et chargement de la configuration (Import-TargetRecal : une entree enregistree par une version
-    # anterieure suit la regle courante)
+    # ]0 ; 1] : 0 (aucun recalage). Aucune ecriture : 0. Seul calcul du recalage de toutes les disquettes : cumul apres une
+    # relecture (Get-TargetRecalUpdate) et chargement de la configuration (Import-TargetRecal : une entree enregistree par une
+    # version anterieure suit la regle courante). Valeur d une marque : Get-TargetRecalApplied, meme expression plus un terme
+    # d ecart (etape 12t) : changer l une demande de changer l autre
     # 12.15 rc2 (C5.2) : $since, relectures d avant cette date non comptees (Select-TargetRecalItems) ; '' : toutes
     $it = @((Select-TargetRecalItems $items $since).Items)
     if ($it.Count -eq 0) { return 0.0 }
@@ -174,11 +176,31 @@ function Select-TargetRecalItems($items, [string]$since = '', [string]$brand = '
 
 function Get-TargetRecalApplied($e, [string]$since, [string]$brand) {
     # Recalage qu une ecriture sur une disquette de la marque $brand recoit de l entree $e du magasin : relectures qui comptent
-    # (Select-TargetRecalItems : C5.2, apres la date d oubli $since ; C5.7, de cette marque quand au moins deux le sont) et
-    # leur valeur Ns. Sans relecture oubliee ni tri par marque : valeur du magasin. Seul calcul, pour l ecriture
-    # (Get-TargetRecalPlan) et pour l offre apres une relecture (Get-TargetRecalUpdate). Rend @{ Items ; Old ; Brand ; Ns }
+    # (Items : C5.2, apres la date d oubli $since), celles de cette marque quand au moins deux le sont (BrandItems, C5.7 ;
+    # vide sans tri par marque) et leur valeur Ns. Sans relecture oubliee ni tri par marque : valeur du magasin. Seul calcul,
+    # pour l ecriture (Get-TargetRecalPlan), l offre apres une relecture (Get-TargetRecalUpdate) et la page « Lecteurs »
+    # (Get-TargetRecalBrandsText). Rend @{ Items ; BrandItems ; Old ; Brand ; Ns }
+    # 12.15 (etape 12t) : la valeur d une marque part de celle de toutes les disquettes et s en ecarte avec la meme part de
+    # prudence f(n) = n x F / (n x F + 1 - F) (Get-TargetRecalNs) : f(n) x (m + f(nb) x (mb - m)), n et m : nombre et moyenne
+    # de toutes, nb et mb : de la marque. Calculee seule, la marque repartait de zero : moins de recalage que toutes les
+    # disquettes, meme a moyennes egales. Forme : expression de Get-TargetRecalNs + ecart n x sb - nb x s (sommes), arrondi a
+    # 1e-6 pour etre nul a moyennes egales (estimations a deux decimales)
     $r = Select-TargetRecalItems $e.Items $since $brand
-    $r.Ns = $(if ([int]$r.Old -eq 0 -and -not $r.Brand) { [double]$e.Ns } else { [double](Get-TargetRecalNs $r.Items) })
+    $r.BrandItems = @()
+    if (-not $r.Brand) {
+        $r.Ns = $(if ([int]$r.Old -eq 0) { [double]$e.Ns } else { [double](Get-TargetRecalNs $r.Items) })
+        return $r
+    }
+    $r.BrandItems = @($r.Items); $r.Items = @((Select-TargetRecalItems $e.Items $since).Items); $r.Ns = 0.0
+    $f = [double]$script:TargetRecalFirstShare
+    if (-not ($f -gt 0 -and $f -le 1)) { return $r }
+    $n = $r.Items.Count; $nb = $r.BrandItems.Count; $s = 0.0; $sb = 0.0
+    foreach ($x in $r.Items) { $s += [double]$x.Est }
+    foreach ($x in $r.BrandItems) { $sb += [double]$x.Est }
+    $v = $s * $f / ($n * $f + (1 - $f))
+    $v += [math]::Round($n * $sb - $nb * $s, 6) * ($f / ($n * $f + (1 - $f))) * ($f / ($nb * $f + (1 - $f)))
+    $cap = [double]$script:TargetRecalCapNs
+    $r.Ns = [double][math]::Round([math]::Max(-$cap, [math]::Min($cap, $v)), 1)
     return $r
 }
 
@@ -406,7 +428,7 @@ function Get-TargetRecalPlan($tw, $wf, $xc, [bool]$slow) {
     $r = @{ O = @{ 0 = 0.0; 1 = 0.0 }; Used = $false; Text = ''; XDate = @{ 0 = ''; 1 = '' }; XKey = @{ 0 = ''; 1 = '' }; Reads = 0; Last = ''; Brand = ''; BrandText = '' }
     if ($l.Count -eq 0) { return $r }
     $why = New-Object System.Collections.Generic.List[string]
-    $any = $false; $ap = @{ 0 = $false; 1 = $false }
+    $any = $false; $ap = @{ 0 = $false; 1 = $false }; $nBr = 0
     $man = [bool](Test-ManualPrecomp)
     foreach ($h in 0, 1) {
         $cv = if ($slow) { $l[$(if ($h -eq 0) { 0 } else { $l.Count - 1 })] } else { $l[0] }
@@ -416,7 +438,8 @@ function Get-TargetRecalPlan($tw, $wf, $xc, [bool]$slow) {
         $e = Get-TargetRecalEntry $src $tgt $fam $h
         if ($null -eq $e) { continue }
         # 12.15 rc2 : relectures qui comptent (C5.2 : d apres le geste « Oublier les relectures passees » ; C5.7 : de la
-        # marque de cette ecriture, $wf.Brand, quand au moins deux le sont). Aucune : comme sans entree. Sans date d oubli
+        # marque de cette ecriture, $wf.Brand, quand au moins deux le sont ; etape 12t : valeur qui part de celle de toutes les
+        # disquettes, Reads les compte toutes, BrandText dit celles de la marque). Aucune : comme sans entree. Sans date d oubli
         # ni tri par marque : valeur du magasin, comme avant (meme calcul, Get-TargetRecalNs)
         $sel = Get-TargetRecalApplied $e (Get-TargetRecalSince "$src>$tgt") $(if ($wf) { [string]$wf.Brand } else { '' })
         if (@($sel.Items).Count -eq 0) { continue }
@@ -425,7 +448,7 @@ function Get-TargetRecalPlan($tw, $wf, $xc, [bool]$slow) {
         if (-not (Test-TargetRecalValid $e $r.XDate[$h])) { $why.Add(((T 'tête {0} : courbe croisée recalibrée ou calcul changé depuis le recalage') -f "$h")); continue }
         if (-not (Test-TargetRecalKMeasured $wf $h $slow)) { $why.Add(((T 'tête {0} : facteur de la disquette non mesuré (k = 1 par défaut)') -f "$h")); continue }
         $r.O[$h] = [double]$sel.Ns; $r.Used = $true; $ap[$h] = $true
-        if ($sel.Brand) { $r.Brand = [string]$sel.Brand }
+        if ($sel.Brand) { $r.Brand = [string]$sel.Brand; $nBr = [math]::Max($nBr, [int](Get-TargetRecalReads $e $sel.BrandItems).N) }
         $rd = Get-TargetRecalReads $e $sel.Items
         if ([int]$rd.N -gt $r.Reads) { $r.Reads = [int]$rd.N }
         if ([string]$rd.Last -and (-not $r.Last -or (ConvertTo-RecalDate ([string]$rd.Last)) -gt (ConvertTo-RecalDate $r.Last))) { $r.Last = [string]$rd.Last }
@@ -439,8 +462,8 @@ function Get-TargetRecalPlan($tw, $wf, $xc, [bool]$slow) {
         $hv = @{}; foreach ($h in 0, 1) { $hv[$h] = $(if ($ap[$h]) { (T '{0} ns') -f (Format-UiNum ([double]$r.O[$h]) $sg) } else { (T 'aucun') }) }
         $vals = if ($slow) { (T 'tête 0 {0}, tête 1 {1}') -f $hv[0], $hv[1] } else { (T '{0} ns, moyenne des deux têtes') -f (Format-UiNum ([double]$r.O[0]) $sg) }
         $r.Text = (T 'recalage du lecteur cible : {0} ({1} relecture(s), dernière le {2}), arrondi au ns et ajouté à la courbe écrite') -f $vals, "$($r.Reads)", $lastTxt
-        # 12.15 rc2 (C5.7) : relectures de la marque de cette ecriture seulement : phrase a part (BrandText, journal de l ecriture)
-        if ($r.Brand) { $r.BrandText = (T 'Recalage calculé sur {0} relecture(s) de disquettes {1}.') -f "$($r.Reads)", $r.Brand }
+        # 12.15 rc2 (C5.7) : valeur de la marque de cette ecriture : phrase a part (BrandText, journal de l ecriture)
+        if ($r.Brand) { $r.BrandText = (T 'Recalage des disquettes {1} : celui de toutes les disquettes, rapproché des {0} relecture(s) de cette marque.') -f "$nBr", $r.Brand }
         if ($why.Count -gt 0) { $r.Text += ' (' + ((T 'non appliqué : {0}') -f ($why -join ', ')) + ')' }
     } else {
         $r.Text = (T 'recalage du lecteur cible non appliqué : {0}') -f ($why -join ', ')
@@ -1334,11 +1357,12 @@ function Get-TargetRecalUpdate([string]$src, [string]$tgt, $mem, $ev, $now) {
     # Rend une liste de @{ Key ; Head (logique) ; Phys ; Old (entree d avant ou $null) ; Reset ; New }
     # 12.15 (etape 12q) : Br, seulement quand l ecriture sur cette marque trie les relectures par marque
     # (Get-TargetRecalApplied, avant ou apres cette relecture) : @{ Name (marque) ; Old ; New (recalage que recoit une
-    # ecriture sur cette marque, avant et apres) ; Reads (relectures d avant) } ; New.Ns reste celui de toutes les marques.
+    # ecriture sur cette marque, avant et apres) ; Reads (relectures d avant, de toutes les marques : etape 12t) } ; New.Ns
+    # reste celui de toutes les marques.
     # First, marque sans aucune relecture gardee avant celle-ci, dont l estimation s ecarte du recalage en vigueur d au moins
     # TargetRecalMinStepNs : relecture proposee (Test-TargetRecalWorth), sans quoi la marque n aurait jamais ses deux
     # relectures quand le magasin est plein d une autre. Lost, marques que la sortie de la plus ancienne relecture laisse avec
-    # moins de deux : @(@{ Name ; Old ; New }) (Get-TargetRecalNotes)
+    # moins de deux, si leur valeur change : @(@{ Name ; Old ; New }) (Get-TargetRecalNotes)
     # 12.15 rc2 : marque de l ecriture relue gardee (Brand, C5.7) ; relectures d avant la date d oubli du couple non
     # comptees (C5.2) : une ecriture deja relue avant cette date prend l estimation de cette relecture seule
     $out = New-Object System.Collections.Generic.List[object]
@@ -1381,6 +1405,7 @@ function Get-TargetRecalUpdate([string]$src, [string]$tgt, $mem, $ev, $now) {
             $cb = Get-TargetRecalBrandCounts $old.Items $since; $ca = Get-TargetRecalBrandCounts $arr $since; $bn = ([string]$mem.Brand).Trim()
             if ($bn -and [int]$cb[$bn] -eq 0 -and [int]$ca[$bn] -eq 1 -and @($ao.Items).Count -gt 0 -and [math]::Abs([double]$o.Est - [double]$ao.Ns) -ge [double]$script:TargetRecalMinStepNs) { $row.First = $bn }
             $lost = @(foreach ($b in @($cb.Keys | Sort-Object)) { if ([int]$cb[$b] -ge 2 -and [int]$ca[$b] -lt 2) { @{ Name = [string]$b; Old = [double](Get-TargetRecalApplied $old $since $b).Ns; New = [double]$new.Ns } } })
+            $lost = @($lost | Where-Object { $_.Old -ne $_.New })   # etape 12t : meme valeur que toutes les disquettes : rien a dire
             if ($lost.Count -gt 0) { $row.Lost = $lost }
         }
         $out.Add($row)
@@ -1559,6 +1584,8 @@ function Invoke-TargetRecalOffer($res, $tracks, [string]$path = '') {
     $lines = @(foreach ($u in $up) { Get-TargetRecalHeadText $mem $ev.Heads["$($u.Head)"] $u $tgt })
     # 12.15 rc2 (C5.1) : pistes des zones corrigees comptees, leur correction retiree (Get-TargetRecalReadback)
     foreach ($u in $up) { $oz = $ev.Heads["$($u.Head)"]; if ($oz -and [int]$oz.NZ -gt 0) { $lines += ((T 'Tête {0} : {1} piste(s) des zones corrigées comptée(s), leur correction retirée.') -f "$($u.Head)", "$([int]$oz.NZ)") } }
+    # etape 12t : lignes qui donnent les valeurs d une marque : d ou elles partent, une fois
+    if (@($up | Where-Object { $_.Br }).Count -gt 0) { $lines += (T "La valeur des disquettes d'une marque part de celle de toutes les disquettes et s'en écarte à mesure que les relectures de cette marque s'ajoutent.") }
     $lines += @(Get-TargetRecalNotes $up)      # etape 12q : autres marques touchees, premiere relecture d une marque
     $lines += @($hw)
     # rc8 (rendu) : g des deux tetes separes par T(' ; ') comme les listes de Format-WritePlan (145) : « ; » en anglais
