@@ -23846,9 +23846,10 @@ function Update-WrFormView {
             $cd.Tag.Dur.Text = if ($null -eq $mn) { (T 'Durée selon vos choix') } elseif ($ms) { (T 'Environ {0} min (mesure comprise)') -f "$mn" } else { (T 'Environ {0} min') -f "$mn" }
             $cd.Tag.DurT = [string]$cd.Tag.Dur.Text; $cd.Tag.DurS = $(if ($ms) { (T 'Env. {0} min (mesure comprise)') -f "$mn" } else { '' })   # etape 12u : page etroite (Set-WrCardDur)
         }
-        # Etape 12q : image flux ecrite telle quelle (Test-RawFluxWrite, 140, comme « Ce qui va se passer ») : gw ne la verifie pas
+        # Etape 12q : image flux ecrite telle quelle (Test-RawFluxWrite, 140, comme « Ce qui va se passer ») : gw ne la verifie pas ;
+        # format du prereglage de la carte, comme sa duree (Get-WrCardFmt) : « Sur mesure » peut en garder un autre
         if ($m -ceq 'fast' -and $cd.Tag.Ver) {
-            $raw = [bool](Test-RawFluxWrite ([string]$txtWFile.Text) ([string]$cmbWFmt.Text))
+            $raw = [bool](Test-RawFluxWrite ([string]$txtWFile.Text) (Get-WrCardFmt $m ([string]$cmbWFmt.Text)))
             $cd.Tag.Ver.Text = '•  ' + $(if ($raw) { (T 'Aucune piste vérifiée par gw (image flux)') } else { (T 'Chaque piste vérifiée par gw') })
             $tip.SetToolTip($cd, $(if ($raw) { (T "Les deux têtes ensemble. La plus courte ; gw ne vérifie pas une image flux et la qualité de lecture n'est pas mesurée.") } else { (T "Les deux têtes ensemble, vérification de gw. La plus courte ; la qualité de lecture n'est pas mesurée.") }))
         }

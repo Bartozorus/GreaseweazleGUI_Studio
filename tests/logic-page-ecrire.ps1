@@ -44,6 +44,7 @@ $Wt = Get-TestRoot $Wt
 #  X5  12.15 rc3 : conseil dans la partie visible de la page, quelle que soit sa largeur, sans plafond de hauteur.
 #  X6  12.15 rc4 : cases, carte, boutons et note de l ecran de fin dans la meme largeur.
 #  X7  etape 12q : carte « Rapide » d une image flux ecrite telle quelle : aucune piste verifiee par gw ; suivi de meme.
+#  X7b 12.15 : la meme carte, non choisie, dit ce que son choix fera, meme si « Sur mesure » garde un format.
 #  X8  etape 12u : cadres, cartes et suivi dans la partie visible d une page etroite ; places de 522 des 812 px.
 #  X2  rc10 : rendu du suivi (Update-WrRunView) sur de vrais controles : textes, gras, detail sous l etape en cours,
 #      hauteurs.
@@ -910,6 +911,27 @@ foreach ($lg in 'fr', 'en') {
         if ($k) { $x7Info += "$lg $($l.PreferredWidth) px pour $($l.Width)" }
     }
 }
+# X7b (12.15) : carte « Rapide » non choisie, format garde par une autre facon : la carte dit ce qu elle dira une fois choisie (vraies
+# Set-WrMode et Set-WritePreset, qui posent le format du prereglage). Temoins : facon choisie, format de l onglet ; ADF et IPF : verifiees
+$x7b = @(); $s7 = @{ Sel = $script:WrSel; Mode = $script:WrMode; Keep = $script:WrTabKeep; Src = $script:PresetSource }
+foreach ($lg in 'fr', 'en') {
+    $script:Lang = $lg; . $gen7; $script:WrCards = @($cardWrFast, $cardWrSlow); $l = @($cardWrFast.Controls | Where-Object { $_.Top -eq 82 })[0]
+    foreach ($md in 'custom', 'slow', 'fast') {
+        foreach ($c in @(@('y.scp', 'amiga.amigados', 1), @('y.raw', 'amiga.amigados', 1), @('y.scp', '(auto)', 1), @('y.adf', 'amiga.amigados', 0), @('y.ipf', '(auto)', 0))) {
+            $script:WrTabKeep = $null; $script:WrSel = @{ Path = $c[0]; Source = $c[0]; IsImage = $true }; $script:WrMode = $md
+            $txtWFile.Text = $c[0]; $script:PresetSource = $c[0]; $cmbWFmt.Text = $c[1]; $id = "$lg $md $($c[0]) $($c[1])"
+            if ($cmbWFmt.Text -cne $c[1]) { $x7b += "$id : format non pose"; continue }
+            $k = $(if ($md -ceq 'fast' -and $c[1] -cne '(auto)') { 0 } else { [int]$c[2] })
+            Update-WrFormView
+            if ($l.Text -cne ('•  ' + $tR7[$lg][$k]) -or $tip.GetToolTip($cardWrFast) -cne $tR7[$lg][2 + $k]) { $x7b += "$id : « $($l.Text) », « $($tip.GetToolTip($cardWrFast)) »" }
+            if ($cmbWFmt.Text -cne $c[1]) { $x7b += "$id : format de l onglet change en $($cmbWFmt.Text)" }
+            Set-WrMode 'fast' -NoRefresh; Update-WrFormView
+            if ($l.Text -cne ('•  ' + $tR7[$lg][[int]$c[2]])) { $x7b += "$id, carte choisie : « $($l.Text) »" }
+        }
+    }
+}
+$script:WrSel = $s7.Sel; $script:WrMode = $s7.Mode; $script:WrTabKeep = $s7.Keep; $script:PresetSource = $s7.Src
+Chk 'X7b' ($x7b.Count -eq 0) "carte « Rapide » non choisie : verification dite d apres le format de son prereglage, comme une fois choisie, francais et anglais ; ecarts : $(if ($x7b.Count) { $x7b -join ' // ' } else { 'aucun' })"
 $script:Lang = 'fr'; $txtWFile.Text = $f7; $cmbWFmt.Text = $m7; $script:WrCards = @()
 $script:WrPlanLabels = $null; $r7 = @{ Steps = @(New-WrSteps @{ Refuse = ''; Segs = @(@{ T = 'écriture des deux têtes ensemble'; K = 'heads' }, @{ T = 'contrôle complet non demandé'; K = 'check'; Skip = $true }, @{ T = 'sans vérification gw (image flux écrite telle quelle)'; K = 'verify'; Skip = $true; Tie = 'heads' }) } 'fast'); Reach = -1; VerT = '' }
 foreach ($e in 'avant', 'ecriture', 'fin') {
