@@ -28,6 +28,12 @@ $Wt = Get-TestRoot $Wt
 #  P9 12.12 rc12 : choix retenu « ecrire sans mesure » de la fenetre de la mesure sur l image (reglage measureAsk) :
 #     segment de la mesure « sans mesure de la disquette (choix retenu dans Parametres) », etape sans objet ; demander
 #     ou mesurer sans demander : mesure sur l image annoncee.
+#  P11 etape 12u : carte « Soignee » de la page « Ecrire » (vraies Get-WrModeMinutes, Test-WrModeMeasure et instruction du
+#     libelle de Update-WrFormView, 147) : minutes de la mesure comptees et « mesure comprise » exactement quand « Ce qui
+#     va se passer » (vraies Get-WritePlan et Get-WrPlanLines) annonce une mesure sur l image, en francais et en anglais, et
+#     quand le lancement (vraie Start-PresetWrite) la fait ; carte lue aussi avant le choix de « Soignee » (« Rapide » ou
+#     « Sur mesure » choisie, format garde qui n est pas celui de l image) : memes minutes apres le clic ; ni journal, ni
+#     reglage change ; un calcul par etat. Calibration absente ou a refaire : ligne « sans mesure », et sa raison.
 #  P8 12.12 rc11 : segment du controle : texte du controle seul (TC) et passes de reecriture (Rep), pour les deux lignes
 #     de la page « Ecrire » ; la phrase de l onglet (T) les reprend.
 #  L  deux lecteurs enregistres sur A : la phrase change avec le lecteur et avec sa connexion ; le clic aussi.
@@ -876,6 +882,129 @@ foreach ($np in 1, 8, 3) { Set-Setting 'eraseHfreqPasses' $np; $p10 += (Get-PlEr
 Set-Setting 'eraseHfreqPasses' 1
 $p10Want = @((T 'effacement haute fréquence des pistes'), ((T '{0} effacements des pistes : {1} simples puis {2} haute fréquence') -f '8', '4', '4'), ((T 'effacement haute fréquence des pistes, {0} passes') -f '3'))   # 12.15 rc3 : partage a partir de 8 passes
 Chk 'P10' (($p10 -join ' | ') -ceq ($p10Want -join ' | ') -and $p10s[0] -cne $p10s[1] -and $p10s[1] -cne $p10s[2]) "ligne en memoire apres un changement du reglage des passes (1, 8, 3) : « $($p10 -join ' | ') » ; signatures differentes a chaque changement : $($p10s[0] -cne $p10s[1] -and $p10s[1] -cne $p10s[2])"
+# P11 (etape 12u) : la carte « Soignee » et le plan disent la meme mesure. Chaque cas : etat de l onglet tel que la page le
+# pose (vraie Set-WritePreset), reglages du cas, carte lue, puis plan de l ecriture soignee. From : carte lue pendant que
+# « Rapide » ou « Sur mesure » est choisie, prereglage de « Soignee » pose ensuite, comme le ferait le clic. W : attendu
+$ipfOk = [byte[]]$ipf.Clone(); for ($i = 0; $i -lt 160; $i++) { Set-PlBE32 $ipfOk (12 + 80 * $i + 20) 2 }
+$imIpf2 = New-PlFile 'jeu2.ipf' $ipfOk      # densite 2 : pistes ordinaires ; jeu.ipf (densite 0) : toutes ecartees de la mesure
+$ipf1 = New-Object byte[] (12 + 80 * 80); [Array]::Copy($ipfOk, $ipf1, 12); for ($i = 0; $i -lt 80; $i++) { [Array]::Copy($ipfOk, 12 + 160 * $i, $ipf1, 12 + 80 * $i, 80) }
+$imIpf1 = New-PlFile 'une-face.ipf' $ipf1   # tete 0 seule
+function Set-PlNoSlope([string]$s) { Set-PlCurves $s; foreach ($k in @($script:DriveCurves.Keys)) { $script:DriveCurves[$k].Slope = $null }; Sync-PrecompCurves }
+$cs11 = @(
+    @{ N = 'ADF, mesure sur l image'; Img = $imAdf; W = $true; Do = { Set-PlCurves 'motif' } }
+    @{ N = 'IPF, mesure sur l image'; Img = $imIpf2; W = $true; Do = { Set-PlCurves 'motif' } }
+    @{ N = 'reference sans pente, mesure sur l image possible'; Img = $imAdf; W = $true; Do = { Set-PlNoSlope 'motif' } }
+    @{ N = 'mesurer sans demander'; Img = $imAdf; W = $true; Do = { Set-PlCurves 'motif'; Set-Setting 'measureAsk' 'measure' } }
+    @{ N = 'repli au motif, courbe courte'; Img = $imAdf; W = $false; Do = { Set-PlCurves 'courte' } }
+    @{ N = 'repli au motif, IPF aux pistes ecartees'; Img = $imIpf; W = $false; Do = { Set-PlCurves 'motif' } }
+    @{ N = 'sans mesure, IPF, reference sans pente'; Img = $imIpf; W = $false; Do = { Set-PlNoSlope 'motif' } }
+    @{ N = 'sans mesure, IPF, reference sans densite'; Img = $imIpf; W = $false; Do = { Set-PlCurves 'motif'; foreach ($k in @($script:DriveCurves.Keys)) { $script:DriveCurves[$k].Bits = 0 }; Sync-PrecompCurves } }
+    @{ N = 'sans mesure, aucune courbe'; Img = $imAdf; W = $false; Do = { } }
+    @{ N = 'sans format'; Img = $imImg; W = $false; Do = { Set-PlCurves 'motif' } }
+    @{ N = 'flux'; Img = $imScp; W = $false; Do = { Set-PlCurves 'motif'; $script:ScpStatsOk = $false } }
+    @{ N = 'FM'; Img = $imSsd; W = $false; Do = { Set-PlCurves 'motif' } }
+    @{ N = 'secteurs durs'; Img = $imAdf; W = $false; Do = { Set-PlCurves 'motif'; $chkWHard.Checked = $true } }
+    @{ N = 'haute densite'; Img = $imHd; W = $false; Do = { Set-PlCurves 'motif' } }
+    @{ N = 'une face, HFE'; Img = $imHfe1; W = $false; Do = { Set-PlCurves 'motif' } }
+    @{ N = 'une face, IPF'; Img = $imIpf1; W = $false; Do = { Set-PlCurves 'motif' } }
+    @{ N = 'image absente'; Img = (Join-Path $plImg 'absente.adf'); W = $false; Do = { Set-PlCurves 'motif' } }
+    @{ N = 'case de la mesure decochee'; Img = $imAdf; W = $false; Do = { Set-PlCurves 'motif'; $chkWLevel.Checked = $false } }
+    @{ N = 'choix retenu, sans mesure'; Img = $imAdf; W = $false; Do = { Set-PlCurves 'motif'; Set-Setting 'measureAsk' 'nomeasure' } }
+    @{ N = 'liste Mesure, rapide'; Img = $imAdf; W = $false; Do = { Set-PlCurves 'motif'; $cmbWLevelMode.SelectedIndex = 1 } }
+    @{ N = 'liste Mesure, complete'; Img = $imAdf; W = $false; Do = { Set-PlCurves 'motif'; $cmbWLevelMode.SelectedIndex = 2 } }
+    @{ N = 'Test rapide'; Img = $imAdf; W = $false; Do = { Set-PlCurves 'motif'; $cmbWCalMode.SelectedIndex = 2 } }
+    @{ N = 'Test rapide sans reference, refus'; Img = $imAdf; W = $false; Do = { $cmbWCalMode.SelectedIndex = 2 } }
+    @{ N = 'restauration'; Img = $imAdf; W = $false; Do = { Set-PlCurves 'motif'; $script:Restore = @{ Mode = 'sector'; OnOriginal = $false; Saved = $null } } }
+    @{ N = 'champ Pistes, hswap'; Img = $imAdf; W = $false; Do = { Set-PlCurves 'motif'; $txtWTracks.Text = 'hswap' } }
+    @{ N = 'champ Pistes, step=2'; Img = $imAdf; W = $false; Do = { Set-PlCurves 'motif'; $txtWTracks.Text = 'step=2' } }
+    @{ N = 'lecteur cible, courbe propre'; Img = $imAdf; W = $true; Do = { Set-PlCurves 'motif'; Set-PlCurves 'croisee'; $script:TargetDrives['A'] = '0' } }
+    @{ N = 'lecteur cible, sans courbe propre'; Img = $imAdf; W = $false; Do = { Set-PlCurves 'croisee'; $script:TargetDrives['A'] = '0' } }
+    @{ N = 'lecteur cible, refus'; Img = $imAdf; W = $false; Do = { Set-PlCurves 'motif'; $script:TargetDrives['A'] = '0' } }
+    @{ N = 'Rapide choisie, mesure prevue'; Img = $imAdf; W = $true; From = 'fast'; Do = { Set-PlCurves 'motif' } }
+    @{ N = 'Rapide choisie, sans mesure'; Img = $imIpf; W = $false; From = 'fast'; Do = { Set-PlNoSlope 'motif' } }
+    @{ N = 'Rapide choisie, une face'; Img = $imIpf1; W = $false; From = 'fast'; Do = { Set-PlCurves 'motif' } }
+    @{ N = 'Sur mesure, profil Manuel'; Img = $imAdf; W = $true; From = 'custom'; Do = { Set-PlCurves 'motif'; $cmbWProfile.SelectedIndex = 3; $txtWPrecomp.Text = '0=90:40=120' } }
+    @{ N = 'Sur mesure, precompensation decochee, c='; Img = $imAdf; W = $true; From = 'custom'; Do = { Set-PlCurves 'motif'; $chkWPrecomp.Checked = $false; $txtWTracks.Text = 'c=0-39:h=0' } }
+    @{ N = 'Sur mesure, hswap garde'; Img = $imAdf; W = $false; From = 'custom'; Do = { Set-PlCurves 'motif'; $txtWTracks.Text = 'c=0-39:hswap' } }
+    @{ N = 'Sur mesure, sans mesure'; Img = $imAdf; W = $false; From = 'custom'; Do = { Set-PlCurves 'courte' } }
+    # Format garde par « Sur mesure » : le prereglage de « Soignee » pose celui de l image, sauf pour une image secteur deja a l onglet
+    @{ N = 'Sur mesure, ADF, format haute densite garde'; Img = $imAdf; W = $true; From = 'custom'; Do = { Set-PlCurves 'motif'; $cmbWFmt.SelectedItem = 'ibm.1440' } }
+    @{ N = 'Sur mesure, IPF, format haute densite garde'; Img = $imIpf2; W = $true; From = 'custom'; Do = { Set-PlCurves 'motif'; $cmbWFmt.SelectedItem = 'ibm.1440' } }
+    @{ N = 'Sur mesure, ADF haute densite, format double densite garde'; Img = $imHd; W = $false; From = 'custom'; Do = { Set-PlCurves 'motif'; $cmbWFmt.SelectedItem = 'amiga.amigados' } }
+    @{ N = 'Sur mesure, image secteur, son format'; Img = $imImg; W = $true; From = 'custom'; Do = { Set-PlCurves 'motif'; $cmbWFmt.SelectedItem = 'ibm.720' } }
+    @{ N = 'Sur mesure, image secteur, format d une autre source'; Img = $imImg; Src = 'autre.zip'; W = $false; From = 'custom'; Do = { Set-PlCurves 'motif'; $cmbWFmt.SelectedItem = 'ibm.720' } }
+    # Calibration par tete absente ou a refaire : l ecriture calibre le lecteur, ou ecrit sans mesure pour un lecteur cible
+    @{ N = 'courbe commune seule'; Img = $imAdf; W = $false; Y = 'calibration automatique du lecteur à la place'; Do = { Set-PlCurves 'commune' } }
+    @{ N = 'courbe commune seule, liste Mesure, rapide'; Img = $imAdf; W = $false; Do = { Set-PlCurves 'commune'; $cmbWLevelMode.SelectedIndex = 1 } }
+    @{ N = 'courbe mesuree sur le contenu'; Img = $imAdf; W = $false; Y = 'calibration automatique du lecteur à la place'; Do = { Set-PlCurves 'contenu' } }
+    @{ N = 'courbes par tete anterieures a la commune'; Img = $imAdf; W = $false; Y = 'calibration automatique du lecteur à la place'; Do = { Set-PlCurves 'motif'; $script:DriveCurves['A|std'].Date = '02/11/2026 10:00'; Sync-PrecompCurves } }
+    @{ N = 'Rapide choisie, courbe commune seule'; Img = $imAdf; W = $false; Y = 'calibration automatique du lecteur à la place'; From = 'fast'; Do = { Set-PlCurves 'commune' } }
+    @{ N = 'lecteur cible, courbe commune seule'; Img = $imAdf; W = $false; Y = 'calibration par tête du lecteur absente ou à refaire'; Do = { Set-PlCurves 'commune'; Set-PlCurves 'croisee'; $script:TargetDrives['A'] = '0' } }
+)
+$if11 = @($fnAst['Update-WrFormView'].Body.FindAll({ param($x) $x -is [System.Management.Automation.Language.IfStatementAst] -and $x.Extent.Text.StartsWith('if ($cd.Tag.Dur)') }, $true))
+if ($if11.Count -ne 1) { throw "libelle de la duree dans Update-WrFormView : $($if11.Count)" }
+$gen11 = Join-Path $here 'gen-libelle-duree.ps1'; Write-PlGen $gen11 @("function Set-PlCardDur(`$cd, [string]`$m) {`r`n" + $if11[0].Extent.Text + "`r`n}")
+. $gen11
+function Get-PlState11 { return "$($cmbWProfile.SelectedIndex)|$($chkWPrecomp.Checked)|$($txtWTracks.Text)|$($chkWSlow.Checked)|$($chkWEraseEmpty.Checked)|$($cmbWFmt.Text)|$($txtWPrecomp.Text)|$($script:AfterCalib)|$([bool]$script:Cal)|$($script:LevelPostForce)|" + (@($script:Settings.Keys | Sort-Object | ForEach-Object { "$_=$($script:Settings[$_])" }) -join ';') }
+$o11 = @{}; foreach ($n in 'Test-WrModeMeasure', 'Test-ContentMeasurable') { $o11[$n] = (Get-Command $n -CommandType Function).ScriptBlock }
+$lg11 = $script:Lang; $md11 = $script:WrMode; $sl11 = $script:WrSel; $b11 = @(); $t11 = @()
+$pc11 = (Get-Command 'Start-PrecompCalib' -CommandType Function).ScriptBlock
+function script:Start-PrecompCalib { [void]$script:PlTrace.Add('calibration automatique'); $script:Cal = @{ Mode = 'full' } }
+foreach ($c in $cs11) {
+    $script:Lang = 'fr'; Reset-PlState; Set-Setting 'measureAsk' 'ask'; $script:WrMode = $(if ($c.From) { $c.From } else { 'slow' })
+    $chkWLevel.Checked = $true; $txtWFile.Text = $c.Img; $script:PresetSource = $c.Img; $cmbWFmt.SelectedIndex = 0
+    $script:WrSel = @{ Path = $c.Img; Source = $(if ($c.Src) { $c.Src } else { $c.Img }) }
+    if ($c.From -cne 'custom') { Set-WritePreset $script:WrMode $c.Img $c.Img -Quiet }
+    & $c.Do
+    $e = @(); $script:PlTrace.Clear(); $script:PlLog.Clear(); $s0 = Get-PlState11; $script:Pl11 = 0
+    function script:Test-ContentMeasurable { $script:Pl11++; & $o11['Test-ContentMeasurable'] @args }
+    $mn = Get-WrModeMinutes 'slow'; $cd = @{ Tag = @{ Dur = @{ Text = '' } } }; $lb = @{}
+    foreach ($lg in 'fr', 'en') { $script:Lang = $lg; Set-PlCardDur $cd 'slow'; $lb[$lg] = [string]$cd.Tag.Dur.Text; $lb["$lg court"] = [string]$cd.Tag.DurS }
+    $script:Lang = 'fr'; $fast = Test-WrModeMeasure 'fast' ([string]$txtWFile.Text) ([string]$cmbWFmt.Text)
+    Set-Item 'function:script:Test-ContentMeasurable' $o11['Test-ContentMeasurable']
+    if ($script:Pl11 -gt 2) { $e += "$($script:Pl11) calculs" }                                   # un par langue au plus
+    if ($script:PlTrace.Count + $script:PlLog.Count -or (Get-PlState11) -cne $s0) { $e += 'effet de bord' }
+    function script:Test-WrModeMeasure { return $false }; $m0 = Get-WrModeMinutes 'slow'; Set-Item 'function:script:Test-WrModeMeasure' $o11['Test-WrModeMeasure']
+    if ($c.From) { $script:WrMode = 'slow'; Set-WritePreset 'slow' $c.Img $script:WrSel.Source -Quiet; $m2 = Get-WrModeMinutes 'slow'; if ($m2 -ne $mn) { $e += "carte : $mn min, puis $m2 apres le clic" } }
+    $pl = $null; $pe = ''; $sg = @()
+    try { $pl = Get-WritePlan; $sg = @(Get-WrPlanLines $pl 'slow' | Where-Object { [string]$_.K -ceq 'measure' }) } catch { $pe = $_.Exception.Message }
+    $on = ($sg.Count -eq 1 -and -not $sg[0].Skip -and [string]$sg[0].T -ieq (((T 'mesure de la disquette : {0}') -f (Get-SettingText 'levelBeforeWriteMode' 'content')) + '.'))
+    if ($c.Y -and -not ($sg.Count -eq 1 -and $sg[0].Skip -and [string]$sg[0].Ink -ceq 'warn' -and [string]$sg[0].T -ieq (((T 'sans mesure de la disquette ({0})') -f $c.Y) + '.'))) { $e += 'raison de l ecriture sans mesure' }
+    # Lancement : la mesure sur l image part exactement quand la page l annonce. Hors restauration (autre lancement) et choix
+    # « ecrire sans mesure » (lu par la vraie Start-ContentMeasure, ici un bouchon)
+    if (-not $script:Restore -and [string](Get-Setting 'measureAsk') -cne 'nomeasure') {
+        $script:PlTrace.Clear(); $script:Cal = $null; Start-PresetWrite 'slow'
+        $go = (@($script:PlTrace | Where-Object { "$_".StartsWith('mesure sur l image') }).Count -eq 1); $ca = (@($script:PlTrace) -ccontains 'calibration automatique')
+        if ($go -ne $on) { $e += "lancement : mesure sur l image $go" }
+        if ($c.Y -and $ca -ne ($c.Y -clike 'calibration automatique*')) { $e += "lancement : calibration automatique $ca" }
+    }
+    $cnt = ($mn -gt $m0); $fr = $lb['fr'].EndsWith('(mesure comprise)'); $en = $lb['en'].EndsWith('(measuring included)')
+    if ($pe) { $e += "plan : $pe" }
+    if ($on -ne $c.W) { $e += "plan : mesure sur l image $on" }
+    if ($cnt -ne $on) { $e += "minutes de la mesure comptees $cnt ($mn, $m0 sans elle)" }
+    if ($fr -ne $on -or $en -ne $on) { $e += "libelle « $($lb['fr']) » / « $($lb['en']) »" }
+    if ($cd.Tag.ContainsKey('DurS') -and ([bool]$lb['fr court'] -ne $on -or [bool]$lb['en court'] -ne $on)) { $e += 'forme courte du libelle' }   # etape 12u, lot A
+    if ($fast) { $e += 'mesure comptee en rapide' }
+    $say = $(if ($pl.Refuse) { [string]$pl.Refuse } elseif ($sg.Count) { [string]$sg[0].T } else { 'aucune ligne de mesure' })
+    $t11 += "  P11 $(if ($e.Count) { 'ECART' } else { 'ok   ' }) $($c.N) : plan « $say » ; carte « $($lb['fr']) »$(if ($e.Count) { ' ; ' + ($e -join ', ') })"
+    if ($e.Count) { $b11 += $c.N }
+}
+# Reponse gardee : un seul calcul pour un etat, refaite des que le plan le serait
+Reset-PlState; $script:WrMode = 'slow'; $chkWLevel.Checked = $true; Set-PlCurves 'motif'; Set-WritePreset 'slow' $imAdf $imAdf -Quiet; $script:Pl11 = 0
+function script:Test-ContentMeasurable { $script:Pl11++; & $o11['Test-ContentMeasurable'] @args }
+$q11 = @(); foreach ($i in 1..5) { [void](Get-WrModeMinutes 'slow'); $q11 += [bool](Test-WrModeMeasure 'slow' $imAdf ([string]$cmbWFmt.Text)) }; $n11 = $script:Pl11
+Set-Setting 'measureAsk' 'nomeasure'; $q11 += [bool](Test-WrModeMeasure 'slow' $imAdf ([string]$cmbWFmt.Text)); Set-Setting 'measureAsk' 'ask'
+Set-PlCurves 'courte'; $q11 += [bool](Test-WrModeMeasure 'slow' $imAdf ([string]$cmbWFmt.Text))
+Set-Item 'function:script:Test-ContentMeasurable' $o11['Test-ContentMeasurable']
+$k11 = ($n11 -le 1 -and ($q11 -join ',') -ceq 'True,True,True,True,True,False,False')
+# « Sur mesure » : bouton de l onglet, sans la condition de la calibration : mesure annoncee et faite, courbe commune seule
+Reset-PlState; $script:WrMode = 'custom'; $chkWLevel.Checked = $true; Set-PlCurves 'commune'; Set-WritePreset 'slow' $imAdf $imAdf -Quiet
+$u11 = @(Get-WrPlanLines (Get-WritePlan) 'custom' | Where-Object { [string]$_.K -ceq 'measure' -and -not $_.Skip }).Count
+$script:PlTrace.Clear(); Start-WriteTabWrite; $u11 = "$u11/$(@($script:PlTrace | Where-Object { "$_".StartsWith('mesure sur l image') }).Count)"; $k11 = ($k11 -and $u11 -ceq '1/1')
+Set-Item 'function:script:Start-PrecompCalib' $pc11
+$script:Lang = $lg11; $script:WrMode = $md11; $script:WrSel = $sl11; Reset-PlState
+$t11
+Chk 'P11' ($b11.Count -eq 0 -and $k11) "carte « Soignee » et plan d accord sur la mesure sur l image, $($cs11.Count) cas, francais et anglais, sans journal ni reglage change ; dix lectures sans changement : $n11 calcul(s), puis reponses $($q11[5..6] -join ', ') apres un reglage et une courbe changes ; « Sur mesure », mesure annoncee puis faite : $u11 ; ecarts : $(Get-List $b11 40)"
 if ($Before) {
     $ra = $res['avant-fr']
     $eb = @()

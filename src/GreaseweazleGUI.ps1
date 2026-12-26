@@ -3363,6 +3363,9 @@ $script:I18n['Recalage des disquettes {1} : celui de toutes les disquettes, rapp
 $script:I18n["Pistes de la disquette d'origine effacées et non réécrites, ou en cours d'écriture à l'arrêt de gw : {0}. Leur contenu est dans l'image lue {1} : écrivez cette image sur la disquette pour les rétablir."] = 'Tracks of the original disk erased and not rewritten, or being written when gw stopped: {0}. Their content is in the read image {1}: write this image to the disk to restore them.'
 $script:I18n["Pistes de la disquette d'origine effacées et non réécrites, ou en cours d'écriture à l'arrêt de gw : {0}. Leur contenu est dans l'image lue {1}. N'écrivez pas cette image en entier : les cylindres {2}, laissés intacts pour garder la protection, seraient perdus. Pour rétablir ces pistes, choisissez cette image dans l'onglet Écriture, tapez « {3} » dans le champ Pistes de ses options avancées, puis cliquez sur « ÉCRIRE LA DISQUETTE »."] = 'Tracks of the original disk erased and not rewritten, or being written when gw stopped: {0}. Their content is in the read image {1}. Do not write this whole image: cylinders {2}, left untouched to keep the protection, would be lost. To restore these tracks, choose this image in the Write tab, type "{3}" in the Tracks field of its advanced options, then click "WRITE THE DISK".'
 $script:I18n[" Ne relancez pas la restauration sur cette disquette : elle relirait des pistes vierges ou incomplètes."] = ' Do not start the restoration again on this disk: it would read blank or incomplete tracks.'
+# 12.15 etape 12u, lot E : page « Ecrire », mesure que l ecriture ne fait pas sans calibration a jour (147 : Get-WrNoMeasureWhy)
+$script:I18n['calibration automatique du lecteur à la place'] = 'automatic calibration of the drive instead'
+$script:I18n['calibration {0} du lecteur absente ou à refaire'] = '{0} calibration of the drive missing or to be redone'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -23000,6 +23003,35 @@ function Get-WrDriveLine {
     return $r
 }
 
+function Get-WrNoMeasureWhy([string]$mode, [string]$img, [string]$fmt) {
+    # Etape 12u : « Rapide » et « Soignee » (Start-PresetWrite, 140) ne mesurent la disquette que si la calibration du lecteur est a
+    # jour (Get-CalibState 'ok') ; sinon calibration automatique puis ecriture, ou, pour un lecteur cible avec effet, ecriture sans
+    # mesure. Le plan de l onglet (Get-WritePlan, 145) n a pas cette condition : son bouton ne calibre jamais. Raison de l ecriture
+    # sans mesure, '' si rien ne l empeche ici. Hors du champ : « Sur mesure » (bouton de l onglet), test rapide et restauration (la
+    # mesure y precede cette condition). Memes lectures que Start-PresetWrite
+    if (@('fast', 'slow') -notcontains $mode -or $script:Restore -or $cmbWCalMode.SelectedIndex -eq 2 -or (Get-WriteLevelKind $img $fmt) -ne 'dd') { return '' }
+    $heads = ($mode -eq 'slow')
+    $nc = (Get-CalibCylinders $img $fmt).NCyl
+    $nc = if ($null -eq $nc) { 80 } else { [math]::Max(2, [math]::Min(84, [int]$nc)) }
+    if ((Get-CalibState (Get-ImageFamily $img) $heads $nc) -eq 'ok') { return '' }
+    if (-not (Get-TargetWriteInfo $img $fmt $heads).Applies) { return (T 'calibration automatique du lecteur à la place') }
+    return ((T 'calibration {0} du lecteur absente ou à refaire') -f $(if ($heads) { (T 'par tête') } else { (T 'commune') }))
+}
+
+function Get-WrCardFmt([string]$mode, [string]$fmt) {
+    # Etape 12u : format qui vaut pour la duree d une carte : celui de l onglet ($fmt) pour la facon choisie ; pour une autre, celui
+    # que son prereglage poserait sur l image de la page (Set-WritePreset, 140, memes regles) : « Sur mesure » peut en garder un qui
+    # n est pas celui de l image
+    $s = $script:WrSel
+    if (-not $s -or $mode -ceq [string]$script:WrMode) { return $fmt }
+    try {
+        $p = [string]$s.Path; $src = $(if ($s.Source) { [string]$s.Source } else { $p })
+        if ($p -match '\.adf$') { return $(if (Test-AdfHd $p) { 'amiga.amigados_hd' } else { 'amiga.amigados' }) }
+        if ([string]$txtWFile.Text -eq $p -and [string]$script:PresetSource -eq $src -and (Test-NeedsFormat $p)) { return $fmt }
+        return '(auto)'
+    } catch { return $fmt }
+}
+
 function Get-WrCalibNote([string]$mode) {
     # « Rapide » et « Soignee » (Start-PresetWrite, 140) : calibration automatique du lecteur avant l ecriture quand celle de
     # la famille de l image manque ou est a refaire. Memes conditions que Start-PresetWrite : image calibrable en double
@@ -23022,12 +23054,34 @@ function Get-WrCalibNote([string]$mode) {
 }
 
 function Test-WrModeMeasure([string]$mode, [string]$img, [string]$fmt) {
-    # 12.15 rc2 (D6) : mesure sur l image comptee dans la duree annoncee de la « Soignee » : case de la mesure
-    # (Test-WriteLevelWanted, 140), image calibrable en double densite (Get-WriteLevelKind 'dd'), mesure sur l image
-    # (Get-LevelBeforeWriteKind 'content', 260), fenetre de la mesure qui ne decide pas d ecrire sans mesure (measureAsk) ;
-    # jamais en restauration. Erreur : non comptee
+    # 12.15 rc2 (D6) : mesure sur l image comptee dans la duree annoncee de la « Soignee ». Etape 12u : exactement quand « Ce
+    # qui va se passer » l annonce : memes decisions que Get-WritePlan (145) : Get-WriteLevelPlan (140), puis
+    # Get-LevelBeforeWritePlan (260 : repli, refus, reference insuffisante), fenetre de la mesure qui ne decide pas d ecrire
+    # sans mesure (measureAsk) ; et calibration du lecteur a jour, sans laquelle l ecriture ne mesure pas (Get-WrNoMeasureWhy, lue
+    # aussi par Get-WrPlanLines). Jamais en restauration. Erreur : non comptee
     if ($mode -ne 'slow' -or $script:Restore -or -not $img) { return $false }
-    try { return [bool]((Test-WriteLevelWanted 'slow') -and [string](Get-WriteLevelKind $img $fmt) -ceq 'dd' -and [string](Get-LevelBeforeWriteKind 'slow' $false $true) -ceq 'content' -and [string](Get-Setting 'measureAsk') -cne 'nomeasure') } catch { return $false }
+    # Format du prereglage (Get-WrCardFmt), avant la signature, qui le lit ; variable locale, comme plus bas
+    $fmt = Get-WrCardFmt $mode $fmt
+    if ($fmt -cne [string]$cmbWFmt.Text) { $cmbWFmt = @{ Text = $fmt } }
+    # Reponse gardee (elle lit l image) tant que la ligne du plan le serait : meme signature (Get-WritePlanSig, 145)
+    $own = ([string]$script:WrMode -ceq 'slow')
+    $sig = ''; try { $sig = "$own`n" + (Get-WritePlanSig) } catch { }
+    if ($sig -and $script:WrMeasMemo -and [string]$script:WrMeasMemo.Sig -ceq $sig) { return [bool]$script:WrMeasMemo.On }
+    if (-not $own) {
+        # Autre facon choisie : l onglet n a pas encore ce que « Soignee » y poserait (Set-WritePreset, 140) : profil « Auto »,
+        # precompensation, champ Pistes sans c= ni h=. Variables LOCALES, a la place des controles que lisent les decisions
+        # appelees d ici (portee dynamique) : aucun controle n est touche
+        $xt = ([string](Get-TSpecExtras $txtWTracks.Text)).TrimStart(':')
+        $cmbWProfile = @{ SelectedIndex = 0 }; $chkWPrecomp = @{ Checked = $true }; $chkWSlow = @{ Checked = $true }
+        $chkWEraseEmpty = @{ Checked = $false }; $txtWTracks = @{ Text = $xt }
+    }
+    $on = $false
+    try {
+        $wp = Get-WriteLevelPlan $img $fmt 'slow'
+        if ($wp.Kind -ne 'none') { $on = ([string](Get-LevelBeforeWritePlan ([string]$wp.LbMode) $false ([bool]$wp.LbMeasure)).Kind -ceq 'content' -and [string](Get-Setting 'measureAsk') -cne 'nomeasure' -and -not (Get-WrNoMeasureWhy 'slow' $img $fmt)) }
+    } catch { return $false }
+    if ($sig) { $script:WrMeasMemo = @{ Sig = $sig; On = $on } }
+    return $on
 }
 
 function Get-WrModeMinutes([string]$mode) {
@@ -23050,6 +23104,8 @@ function Get-WrModeMinutes([string]$mode) {
     # pas de passes d effacement
     $img = [string]$txtWFile.Text; $fmt = [string]$cmbWFmt.Text
     if (@('fast', 'slow') -notcontains $mode -or -not $img) { return $null }
+    $fmt = Get-WrCardFmt $mode $fmt                       # etape 12u : format du prereglage de la carte ; variable locale, lue par les decisions
+    if ($fmt -cne [string]$cmbWFmt.Text) { $cmbWFmt = @{ Text = $fmt } }
     $n = 160
     try { $set = Get-ImageTrackSet $img; if ($null -ne $set -and $set.Count -gt 0) { $n = $set.Count } } catch { }
     $hd = $false; try { $hd = [bool](Test-ImageHighDensity $img $fmt) } catch { }
@@ -23131,6 +23187,11 @@ function Get-WrPlanLines($p, [string]$mode) {
     foreach ($s in @($p.Segs)) {
         if (-not ($s -and [string]$s.T)) { continue }
         if ([string]$s.K -ceq 'harderase') { continue }
+        # Etape 12u : mesure annoncee par le plan de l onglet, que cette facon d ecrire ne ferait pas (Get-WrNoMeasureWhy)
+        if ([string]$s.K -ceq 'measure' -and -not $s.Skip) {
+            $nm = ''; try { $nm = [string](Get-WrNoMeasureWhy $mode ([string]$txtWFile.Text) ([string]$cmbWFmt.Text)) } catch { $nm = '' }
+            if ($nm) { $s = @{ T = ((T 'sans mesure de la disquette ({0})') -f $nm); Crit = $true; K = 'measure'; Skip = $true } }
+        }
         if ($hds.Count -gt 0 -and [string]$s.K -ceq 'erase') { $s = @{ T = ([string]$s.T + (T ' ; ') + [string]$hds[0].T); Crit = $s.Crit; K = 'erase'; Skip = $s.Skip; Tie = $s.Tie } }
         if ($ptj -and @('pattern', 'patternoff') -ccontains [string]$s.K) { continue }
         if ($ptj -and [string]$s.K -ceq 'target') { $s = @{ T = ([string]$s.T + (T ' ; ') + [string]$pts[0].T); Crit = $s.Crit; K = 'target'; Skip = $s.Skip; Tie = $s.Tie } }

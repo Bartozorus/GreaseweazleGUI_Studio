@@ -539,17 +539,23 @@ function Get-WriteFormatArgs { return @() }
 function Get-WriteCheckBlocker([string]$i, [string]$f) { return $null }
 function Get-EraseMode([bool]$hd) { return 'hfreq' }
 function Get-WriteContentPlan { return @{ On = $true } }
-function Test-WriteLevelWanted([string]$m) { return $script:FeMeas }
-function Get-WriteLevelKind([string]$i, [string]$f) { return 'dd' }
-function Get-LevelBeforeWriteKind { return 'content' }
+# Etape 12u : decisions du plan (Get-WriteLevelPlan, Get-LevelBeforeWritePlan), lues par la carte ; vraies : logic-ecriture-plan, P11
+function Get-WriteLevelPlan { return @{ Kind = $(if ($script:FeMeas) { 'measure' } else { 'none' }); LbMode = 'slow'; LbMeasure = $true } }
+function Get-LevelBeforeWritePlan { return @{ Kind = $script:FeKind } }
+function Get-WrNoMeasureWhy { return $script:FeNo }      # calibration a jour ('') ou non
+$script:FeNo = ''
+function Get-WritePlanSig { throw 'bouchon' }      # aucune reponse gardee d un cas a l autre
+$script:FeKind = 'content'
 $script:Settings['eraseHfreqPasses'] = 1
 $script:FeMeas = $false; $m0 = Get-WrModeMinutes 'slow'; $mf0 = Get-WrModeMinutes 'fast'
 $script:FeMeas = $true; $m1 = Get-WrModeMinutes 'slow'; $mf1 = Get-WrModeMinutes 'fast'
 $script:Settings['measureAsk'] = 'nomeasure'; $m2 = Get-WrModeMinutes 'slow'; $script:Settings['measureAsk'] = 'ask'
 $script:Restore = @{ Mode = 'flux'; OnOriginal = $false }; $m3 = Get-WrModeMinutes 'slow'; $script:Restore = $null
+$m4 = @(foreach ($k in 'quick', 'complete', 'none') { $script:FeKind = $k; Get-WrModeMinutes 'slow' }); $script:FeKind = 'content'
+$script:FeNo = 'calibration'; $m4 += Get-WrModeMinutes 'slow'; $script:FeNo = ''
 $mm = [double](Get-ContentMeasureMinutes 80 3 -NoWarmup)
 $script:FeMeas = $false; $script:Settings['eraseHfreqPasses'] = 8
-if ($m1 -lt $m0 + [math]::Floor($mm) -or $m1 -gt $m0 + [math]::Ceiling($mm) + 1 -or $mf1 -ne $mf0 -or $m2 -ne $m0 -or $m3 -ne $m0) { $e16 += "soignee $m0 puis $m1 min avec la mesure ($mm min), rapide $mf0/$mf1, measureAsk nomeasure $m2, restauration $m3" }
+if ($m1 -lt $m0 + [math]::Floor($mm) -or $m1 -gt $m0 + [math]::Ceiling($mm) + 1 -or $mf1 -ne $mf0 -or $m2 -ne $m0 -or $m3 -ne $m0 -or @($m4 | Where-Object { $_ -ne $m0 }).Count) { $e16 += "soignee $m0 puis $m1 min avec la mesure ($mm min), rapide $mf0/$mf1, measureAsk nomeasure $m2, restauration $m3, autre mesure, aucune ou calibration a refaire $($m4 -join '/')" }
 # F16b (etape 7, reste de l etape 5) : flux brut (SCP sans format, vraie Test-RawFluxWrite) : la « Soignee » ne compte pas la
 # verification de gw, meme quand la verification du contenu ne la remplace pas (Get-WriteContentPlan inactif) : meme
 # duree qu une image verifiee par le contenu, moins qu une image verifiee par gw ; rapide : inchangee
