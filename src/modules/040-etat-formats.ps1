@@ -272,7 +272,8 @@ $script:TrackLenPairTol = 0.1
 #    max(V1, TrackLenExtTargetMaxNs) aussi, la dose au jitter le plus bas du meme essai (une dose plus forte y
 #    surcompensait) : une piste dont V1 depasse celui de la piste essayee n est pas portee au-dela de cette dose.
 #  - Lecteur qui ecrit pour lui-meme : Kx = TrackLenExtGainSelf (meme essai, relu par le lecteur qui a ecrit), puis V au
-#    plus max(V1, TrackLenExtSelfMaxNs) : borne ABSOLUE, plus forte dose essayee pour soi ; jamais sous V1, la valeur de
+#    plus max(V1, TrackLenExtSelfMaxNs) : borne ABSOLUE, choisie par prudence au-dessus des doses essayees pour soi (aucune
+#    ne l atteint : valeur non essayee, dite telle au journal, Get-TrackLenLogText, 142) ; jamais sous V1, la valeur de
 #    la rc1 (un lecteur dont V1 depasse deja cette borne garde la valeur de la rc1). Cloture de l etape 5 : loi prolongee
 #    pour soi seulement quand V1 ne depasse pas TrackLenExtSelfBaseMaxNs : l essai a ete fait sur une piste dont V1 vaut
 #    le quart de la borne absolue ; un lecteur dont la courbe long track demande deja plus de la moitie de cette borne n a
@@ -695,8 +696,9 @@ $script:PlainEraseMinPasses = 8
 # Regle A, avant l ecriture (Get-HardErasePlan, 150) : pistes tres longues ou protegees d une image IPF. Regle B, avant une
 # reecriture du controle (Invoke-WriteCheckAnalysis, 170) : pistes de la passe, quand elles sont HardRewriteMaxTracks au
 # plus (au-dela, c est le disque entier qui est en cause : effacement d avant). La recette a 16 passes a ete mesuree meilleure
-# que celle a 8 sur des pistes ORDINAIRES d une disquette, avec un couple de lecteurs ; son emploi sur les pistes difficiles
-# est une extrapolation, non mesuree sur ces pistes. Le lecteur qui ecrit ne voit presque pas ce que ces passes enlevent :
+# que celle a 8 sur des pistes ORDINAIRES d une disquette, avec un couple de lecteurs ; essayee aussi sur les pistes
+# difficiles de quelques disquettes relues par le lecteur cible (campagne du 24 et du 25/12/2026) : gain non demontre, aucun
+# effet nuisible etabli, reglages inchanges. Le lecteur qui ecrit ne voit presque pas ce que ces passes enlevent :
 # l application ne detecte donc pas un besoin d effacement, elle applique la recette la ou la marge de lecture est la plus mince
 $script:HardErasePasses = 8
 $script:HardRewriteMaxTracks = 16

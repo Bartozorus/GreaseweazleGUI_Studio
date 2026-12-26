@@ -284,7 +284,8 @@ function Set-AlTargetLayout { }
 Update-AlTargetUi; $tt = $tip.GetToolTip($chkAlTarget)
 $script:Lang = 'en'; Update-AlTargetUi; $tte = $tip.GetToolTip($chkAlTarget); $script:Lang = 'fr'
 Chk 'TR8' ($tt.EndsWith("`nDécochée : mesure jugée pour le lecteur ALPHA lui-même. Prise en compte à la prochaine mesure.") -and -not $tt.Contains('Inactive') -and
-          $tte.EndsWith("`nUnchecked: measurement judged for drive ALPHA itself. Applies to the next measurement.") -and -not $tte.Contains('Inactive')) "infobulle : « ...$($tt.Substring([math]::Max(0, $tt.Length - 90))) » ; anglais : « ...$($tte.Substring([math]::Max(0, $tte.Length - 80))) »"
+          $tte.EndsWith("`nUnchecked: measurement judged for drive ALPHA itself. Applies to the next measurement.") -and -not $tte.Contains('Inactive') -and
+          @($script:I18n.Keys | Where-Object { ([string]$_).Contains('Inactive en mode réglage du lecteur') }).Count -eq 0) "infobulle : « ...$($tt.Substring([math]::Max(0, $tt.Length - 90))) » ; anglais : « ...$($tte.Substring([math]::Max(0, $tte.Length - 80))) »"
 $tip.Dispose(); $chkAlTarget.Dispose(); $chkAlGuide.Dispose()
 
 # =====================================================================================================================

@@ -11,7 +11,7 @@
 #   (t > 1 ; ces longueurs sont celles des courbes utilisees : une piste un peu plus courte que la famille long track
 #   peut donc etre concernee) recoit une loi prolongee au-dela de la valeur V1 de la part 1 (12.15 rc2, lot C :
 #   Get-TrackLenValue) : V = V1 + Kx x (t - 1) x (V1 - W), Kx etant le gain mesure pour le regime de l ecriture, puis
-#   bornee a la plus forte precompensation retenue par les essais pour ce regime (040 : lecteur cible : TrackLenExtGain,
+#   bornee au maximum de ce regime, tire des essais ou choisi par prudence (040 : lecteur cible : TrackLenExtGain,
 #   TrackLenExtMaxRatio x V1 et max(V1, TrackLenExtTargetMaxNs) ; lecteur qui ecrit pour lui-meme : TrackLenExtGainSelf et
 #   max(V1, TrackLenExtSelfMaxNs), jamais sous V1, la valeur de la 12.15 rc1, et seulement quand V1 ne depasse pas
 #   TrackLenExtSelfBaseMaxNs) ; Get-TrackLenWrite ;
@@ -323,7 +323,9 @@ function Get-TrackLenLogText($plan, [bool]$slow, [string]$src, [string]$tgt) {
     # quand les deux tetes d un cylindre n ont pas la meme longueur. 12.15 : pistes dont la loi est prolongee au-dela de
     # la famille long track (Ext, Get-TrackLenPlan) : variante de la phrase qui les nomme ; sans elles, phrase de la 12.14.
     # 12.15 rc2 (lot C, C1 et C2) : variante qui dit la progression mesuree pour le regime de l ecriture (lecteur cible
-    # ou lecteur qui ecrit pour lui-meme) ; pistes ramenees a la plus forte valeur essayee (Cap) nommees a la suite
+    # ou lecteur qui ecrit pour lui-meme) ; pistes ramenees au maximum de ce regime (Cap) nommees a la suite. Finale : pour
+    # un lecteur cible, ce maximum vient des essais ; pour le lecteur qui ecrit pour lui-meme, TrackLenExtSelfMaxNs est une
+    # borne de prudence qu aucun essai n a atteinte (040) : une phrase pour chaque cas
     # 12.15 rc2 (C4c) : valeur de chaque piste adaptee dans une ligne a part (Get-TrackLenValuesText)
     if (-not $plan -or @($plan.Concerned).Count -eq 0) { return '' }
     $fF = Get-CalibFamilyName ([string]$plan.Fam); $fG = Get-CalibFamilyName ([string]$plan.Other)
@@ -353,7 +355,8 @@ function Get-TrackLenLogText($plan, [bool]$slow, [string]$src, [string]$tgt) {
         else { $extFmt = (T "Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3}, ou au-delà pour {5} piste(s) qui dépassent la longueur des autres pistes de plus que l'écart de longueur entre les deux familles ({6}) : même progression qu'entre les deux familles, jusqu'à la plus grande longueur essayée ; {4}.") }
         $line = $extFmt -f "$(@($plan.Mix).Count)", (Format-TrackList @($plan.Mix)), $fF, $fG, ($fs -join (T ' ; ')), "$($ext.Count)", (Format-TrackList $ext)
         $cap = @(foreach ($k in $ext) { if ($plan.Tracks[[string]$k].Cap) { [string]$k } })
-        if ($cap.Count -gt 0) { $line += ' ' + ((T '{0} piste(s) limitée(s) à la plus forte précompensation retenue par les essais pour ce cas : {1}.') -f "$($cap.Count)", (Format-TrackList $cap)) }
+        if ($cap.Count -gt 0 -and $tgt) { $line += ' ' + ((T '{0} piste(s) limitée(s) à la plus forte précompensation retenue par les essais pour ce cas : {1}.') -f "$($cap.Count)", (Format-TrackList $cap)) }
+        elseif ($cap.Count -gt 0) { $line += ' ' + ((T '{0} piste(s) limitée(s) à {2} ns, borne de prudence non essayée pour ce cas : {1}.') -f "$($cap.Count)", (Format-TrackList $cap), "$($script:TrackLenExtSelfMaxNs)") }
     } else {
         $line = (T "Précompensation adaptée à la longueur de {0} piste(s) : {1}. Ces pistes n'ont pas la longueur des autres pistes de l'image ({2}) et reçoivent la précompensation de leur longueur, entre celle de la famille {2} et celle de la famille {3} ; {4}.") -f "$(@($plan.Mix).Count)", (Format-TrackList @($plan.Mix)), $fF, $fG, ($fs -join (T ' ; '))
     }

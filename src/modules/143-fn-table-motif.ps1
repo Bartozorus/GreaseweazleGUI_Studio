@@ -205,7 +205,7 @@ function Get-PatternPairs([switch]$Rescue) {
 }
 
 function Get-PatternTabPair([string]$drv) {
-    # Couple sur lequel agit le bouton de la ligne « Table apprise », pour le lecteur choisi en haut de la fenetre : celui ou
+    # Couple sur lequel agit le bouton de la ligne « Table apprise », pour le lecteur qui ecrit, choisi page « Lecteurs » : celui ou
     # il ecrit (son lecteur cible courant d abord, sinon le seul), sinon le seul dont il est la cible. @{ Src ; Tgt ; Act
     # (Get-PatternTabAct) } ; $null : aucun, ou plusieurs sans moyen de choisir (bouton grise). Couple de la seule copie de
     # secours : admis si ses deux lecteurs existent encore (la copie garde les tables d un lecteur supprime), et apres ceux du
