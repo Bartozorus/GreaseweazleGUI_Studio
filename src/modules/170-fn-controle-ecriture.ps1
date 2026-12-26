@@ -534,6 +534,7 @@ function Invoke-WriteCheckAnalysis {
     # 12.15 rc2 (C5.4, D8-l) : empreinte de la disquette ecrite pour un lecteur cible, prise sur cette relecture ; une erreur
     # laisse la memoire sans empreinte (regle d avant), jamais le controle arrete
     try { Update-TargetWriteFp $rep $fpReads } catch { }
+    try { Set-TargetWriteSame $rep $fpReads } catch { }   # etape 12u : ecritures precedentes de la meme image (172)
     if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T 'analyse des pistes relues au contrôle') $swChk.Elapsed.TotalMilliseconds }
     # 12.12 : contenu compare au flux de reference. rc9 (etape 2) : une piste sure dont le contenu differe de l image
     # devient illisible (critique, Set-ContentVerdicts), avant le classement : elle est reecrite avec les pistes faibles,
@@ -1938,7 +1939,8 @@ function Get-ContentVerdict($rep, [bool]$gwError = $false) {
     # 12.15 rc3 : piste du flux prepare non comparable a l image ('nocmp', 143) : comme une piste differente, meme sans
     # comparaison lancee ; plus de la moitie des pistes sous garde-fou : texte propre (l image sera ecrite sans la table par
     # motif) ; sinon leur nombre, le dernier filet de Complete-WriteCheck les nomme
-    $r = @{ Text = ''; Level = 0; Short = ''; Redo = $false }
+    # Etape 12u : Disk : le texte conseille une autre disquette (Complete-WriteCheck ne le redit pas)
+    $r = @{ Text = ''; Level = 0; Short = ''; Redo = $false; Disk = $false }
     $c = $rep.Content
     if ($gwError) { return $r }
     $nc = @(); if ($rep.Pat) { $nc = @(Get-PatternNoCmp $rep) }
@@ -1997,6 +1999,7 @@ function Get-ContentVerdict($rep, [bool]$gwError = $false) {
         $r.Text += ((T " ; {0} piste(s) illisible(s), contenu différent de l'image : {1}  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette") -f "$($diff.Count)", "$(Format-TrackList $diff)")
         $r.Redo = $true; $r.Level = 3; $r.Short = ((T "{0} piste(s) illisible(s) : {1}") -f "$($diff.Count)", "$(Format-TrackList $diff)")
         $r.ShortN = ((T '{0} piste(s) illisible(s)') -f "$($diff.Count)")   # 12.15 rc3 : sans la liste (Complete-WriteCheck)
+        $r.Disk = $true
     }
     if ($none.Count -gt 0) {
         $r.Text += ((T " ; contenu non vérifié sur {0} piste(s) : {1}, alors que la vérification de gw n'était pas demandée  ->  réécrivez l'image : la vérification de gw sera gardée") -f "$($none.Count)", "$(Format-TrackList $none)")
@@ -2861,6 +2864,7 @@ function Complete-WriteCheck([switch]$GwError) {
     if ($ipfK.Count -gt 0) { $ncS += ((T ", {0} piste(s) protégée(s) contre la copie dans l'image IPF non jugée(s) : {1}") -f "$($ipfK.Count)", "$(Format-TrackList (Sort-TrackKeys $ipfK))") }
     if ($unjK.Count -gt 0) { $ncS += ((T ", {0} piste(s) à zone instable non jugée(s) : {1}") -f "$($unjK.Count)", "$(Format-TrackList (Sort-TrackKeys $unjK))") }
     $wkEnd = $false   # 12.15 rc2 (B2) : pistes encore faibles apres les passes de reecriture (verdict de la restauration)
+    $cv = Get-ContentVerdict $rep ([bool]$GwError)   # verification du contenu : son texte est ajoute plus bas
     if ($GwError) {
         # gw a echoue pendant une passe de reecriture : les pistes de la passe restent faibles
         # 12.10 (lot 1, I-5) : verdict neutre, l usure du support n est pas presumee
@@ -2890,6 +2894,8 @@ function Complete-WriteCheck([switch]$GwError) {
         # 12.15 rc2 (B2) : restauration en copie de flux : sans le conseil, que le verdict de la restauration donne selon l etat
         # de l original sur ces pistes (Get-RestoreWeakOrigin, Finish-Restore, 300)
         if ($script:Restore -and [string]$script:Restore.Mode -eq 'flux') { $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0} piste(s) encore faible(s) après {1} passe(s) de réécriture : {2}") -f "$($wkO.Count)", "$($rep.Round)", "$(Format-TrackList $wkO)"); $lvl = 3 }
+        # Etape 12u : une piste au contenu encore different : le conseil (autre disquette) est donne une fois, par $cv.Text
+        elseif ($cv.Disk) { $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0} piste(s) encore faible(s) après {1} passe(s) de réécriture : {2} (autre type de disquette ou usure, non distingués)") -f "$($wkA.Count)", "$($rep.Round)", "$(Format-TrackList $wkA)"); $lvl = 3 }
         else { $txt = ((T "CONTRÔLE APRÈS ÉCRITURE : {0} piste(s) encore faible(s) après {1} passe(s) de réécriture : {2}  ->  autre type de disquette ou usure, non distingués ; essayez une autre disquette") -f "$($wkA.Count)", "$($rep.Round)", "$(Format-TrackList $wkA)"); $lvl = 3 }
         $wkEnd = $true
     }
@@ -2903,7 +2909,6 @@ function Complete-WriteCheck([switch]$GwError) {
     # rc9 (etape 2) : verification du contenu : pistes dont le contenu differe encore de l image, ou comparaison en
     # defaut pour une ecriture sans la verification de gw (Get-ContentVerdict) : erreur, dite avant le reste ; la
     # verification de gw est alors gardee pour la suite de la seance (Set-ContentOff)
-    $cv = Get-ContentVerdict $rep ([bool]$GwError)
     if ($cv.Text) { $txt += $cv.Text; if ([int]$cv.Level -gt $lvl) { $lvl = [int]$cv.Level } }
     # 12.15 rc3 : dernier filet de la table par motif : une piste du flux prepare, que gw ne verifie pas, sans comparaison
     # reussie de son contenu (Get-PatternOpen, 143) : erreur, quelle que soit la cause
@@ -2986,7 +2991,20 @@ function Complete-WriteCheck([switch]$GwError) {
     Set-SeqEnd ((T "Contrôle après écriture : {0}") -f "$short") $(if ($lvl -le 0) { 'ok' } elseif ($lvl -ge 3) { 'err' } else { 'idle' })
     # 12.8 (lot 3) : verdict sur la carte de l onglet Qualite (texte complet dans l infobulle) et dans l onglet Ecriture,
     # avec l icone d etat (niveau 0 : h0, 2 : h1, 3 : h2) et son encre
-    Set-QualityCheckState $lvl $txt $short $weak.Count
+    # Etape 12u : $mini : forme breve de $short pour une petite fenetre, du meme avis que lui ; « faible(s) » pour les seules
+    # pistes faibles ($wkA), jamais pour des pistes non comparees ; vide : la carte renvoie a l infobulle
+    $mini = ''; $seeT = (T " · voir l'infobulle")
+    if (-not $GwError -and $n -gt 0) {
+        if ($cv.Short) { if ($cv.ShortN) { $mini = [string]$cv.ShortN + $seeT } }
+        elseif ($pNv.Count -eq 0) {
+            if (($stx.Warn -or $taw.Warn) -and $weak.Count -eq 0) { if ($lim.Count -eq 0) { $mini = ((T '{0}/{1} saines, déconseillée (lecteur cible)') -f "$nOk", "$n") } }
+            elseif ($wkA.Count -gt 0) { $mini = ((T '{0} piste(s) faible(s)') -f "$($wkA.Count)") + $seeT }
+        }
+    }
+    # Titre de la carte : une piste lisible, sans autre defaut que d etre restee non comparee, n y est pas dite faible (meme
+    # filtre que PatOnly, plus bas) ; sans autre piste faible, le titre est celui du niveau (Get-QualStateTitle, 195)
+    $wkT = @($weak | Where-Object { -not $rep.State[$_] -or [string]$rep.State[$_].Content -cne 'nocmp' -or -not $rep.State[$_].CmpOnly })
+    Set-QualityCheckState $lvl $txt $short $wkT.Count $mini
     Set-WCalVerdict $txt $(if ($lvl -le 0) { 'h0' } elseif ($lvl -le 2) { 'h1' } else { 'h2' })
     # 12.12 rc9 : pistes saines, score (Show-WriteCheckTable ; finale : celui de la pire piste, et sa piste) et etat de chaque piste (Get-CheckTrackMap), pour
     # l ecran de fin de la page « Ecrire » (147). rc10 : pistes saines = pistes comptees moins les pistes encore faibles

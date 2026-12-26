@@ -32,6 +32,9 @@ $Wt = Get-TestRoot $Wt
 # 12.13 (revue de la rc1) : R18, calibration faite sur une disquette sacrifiee (Enter-RestoreSwapBack reel, qui ramene la
 # restauration a l attente de la destination), puis « Annuler » : une disquette a ete ecrite, la note du resultat ne dit
 # pas « Rien n a ete ecrit » (elle le dit pour l attente simple, R2). Sur une source d avant : R18 NON CONFORME.
+# 12.15 (etape 12u) : R21d, piste en cours d ecriture a l arret de gw (WriteOpen) citee parmi les pistes a retablir, sans et avec
+# cylindres preserves, francais et anglais, journal et ecran de fin (sur une source d avant : NON CONFORME) ; R22 (temoin) :
+# apres la vraie Set-RsStep, l infobulle d une etape porte son texte entier, que la ligne peut couper.
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 Import-TestWinForms
@@ -74,6 +77,9 @@ $code += "`r`n`r`nfunction Invoke-RsCancelClick {`r`n" + $cancelBody + "`r`n}`r`
 $srr = [string]$all['Show-RestoreResult']
 if (-not $srr.StartsWith('function Show-RestoreResult')) { throw 'en-tete inattendu pour Show-RestoreResult' }
 $code += "`r`nfunction Show-RestoreResultReal" + $srr.Substring('function Show-RestoreResult'.Length) + "`r`n"
+# Etape 12u : vraie Set-RsStep sous un autre nom (R22), le remplacant reste employe par les autres cas
+$srs = [string]$all['Set-RsStep']; if (-not $srs.StartsWith('function Set-RsStep(')) { throw 'en-tete inattendu pour Set-RsStep' }
+$code += "`r`nfunction Set-RsStepReal" + $srs.Substring('function Set-RsStep'.Length) + "`r`n"
 $gen = Join-Path $here 'gen-1210-rc11.ps1'
 [System.IO.File]::WriteAllText($gen, $code, (New-Object System.Text.UTF8Encoding($true)))
 # Set-Busy et Get-AppBusy reels, charges seulement pour R8 (les cas E simulent l occupation)
@@ -342,6 +348,41 @@ else {
     $script:EraseLog = $null; $script:Restore = $null
 }
 Chk 'R21c' ($b21.Count -eq 0) "cylindres preserves et elements du lecteur ensemble (8 cas) : champ ecrit et champ conseille calcules par les vraies instructions, memes cylindres et memes elements ; conseil au journal et a l ecran de fin, sans relancer la restauration ; ecarts : $(if ($b21.Count) { $b21 -join ' // ' } else { 'aucun' })"
+# R21d (etape 12u) : piste annoncee par gw write et pas finie a l arret : dans la liste avec les pistes effacees, ou seule sans
+# effacement separe (EraseLog nul) ; textes propres ; deja dans la liste : une fois ; autre disquette : rien
+$t21d = @(foreach ($c in @('fr', @(), $true, '2.1', '2.1,3.1'), @('en', @(), $true, '2.1', '2.1,3.1'), @('fr', @(40, 41), $true, '2.1', '2.1,3.1'), @('en', @(40, 41), $true, '2.1', '2.1,3.1'),
+                           @('fr', @(), $false, '2.1', '2.1'), @('en', @(40, 41), $false, '2.1', '2.1'), @('fr', @(), $true, '3.1', '3.1')) {
+    $script:Lang = $c[0]; New-Rs 'flux'; $script:Restore.Stage = 'write'; $script:Restore.OnOriginal = $true; $script:Restore.Preserved = $c[1]; $script:Restore.KeepSpec = 'c=0-39,42-79'; $script:Calls.Clear(); $script:WriteOpen = $c[3]
+    $script:EraseLog = $(if ($c[2]) { @{ Owner = 'write'; Round = 0; Erased = @{ '1.1' = $true; '2.1' = $true; '3.1' = $true }; Written = @{ '1.1' = $true; '2.1' = $true } } })
+    Fail-Restore 5 'essai'
+    # Sort-TrackKeys est remplacee ici (ordre d ajout) : pistes comparees dans les deux ordres
+    $ok = 0
+    foreach ($k in @($c[4], (@($c[4] -split ',')[-1..-(@($c[4] -split ',').Count)] -join ',')) | Select-Object -Unique) {
+        $x = $(if ($c[0] -ceq 'en') { "Tracks of the original disk erased and not rewritten, or being written when gw stopped: $k. Their content is in the read image orig.adf" + $(if ($c[1].Count) { '. Do not write this whole image: cylinders 40-41, left untouched to keep the protection, would be lost. To restore these tracks, choose this image in the Write tab, type "c=0-39,42-79" in the Tracks field of its advanced options, then click "WRITE THE DISK".' } else { ': write this image to the disk to restore them.' }) + ' Do not start the restoration again on this disk: it would read blank or incomplete tracks.' }
+               else { "Pistes de la disquette d'origine effacées et non réécrites, ou en cours d'écriture à l'arrêt de gw : $k. Leur contenu est dans l'image lue orig.adf" + $(if ($c[1].Count) { ". N'écrivez pas cette image en entier : les cylindres 40-41, laissés intacts pour garder la protection, seraient perdus. Pour rétablir ces pistes, choisissez cette image dans l'onglet Écriture, tapez « c=0-39,42-79 » dans le champ Pistes de ses options avancées, puis cliquez sur « ÉCRIRE LA DISQUETTE »." } else { ' : écrivez cette image sur la disquette pour les rétablir.' }) + ' Ne relancez pas la restauration sur cette disquette : elle relirait des pistes vierges ou incomplètes.' })
+        if ($script:Calls.Contains("Append-Log $x") -and @($script:Calls | Where-Object { ([string]$_).StartsWith('Show-RestoreResult ') -and ([string]$_).Contains($x) }).Count -eq 1) { $ok++ }
+    }
+    "$ok"
+})
+$script:Lang = 'fr'; New-Rs 'flux'; $script:Restore.Stage = 'write'; $script:Restore.OnOriginal = $false; $script:EraseLog = $null; $script:WriteOpen = '2.1'; $script:Calls.Clear(); Fail-Restore 5 'essai'
+$n21d = @($script:Calls | Where-Object { ([string]$_).Contains("disquette d'origine") }).Count
+$script:EraseLog = $null; $script:Restore = $null; $script:WriteOpen = ''
+Chk 'R21d' (($t21d -join ' ') -ceq '1 1 1 1 1 1 1' -and $n21d -eq 0) "piste en cours d ecriture a l arret : citee au journal et a l ecran de fin, avec les pistes effacees ou seule, sans et avec cylindres preserves, francais et anglais : $($t21d -join ' ') ; autre disquette : $n21d"
+# R22 (etape 12u, temoin) : etape de la restauration plus longue que sa ligne (372 px, 540) : l infobulle porte le texte entier
+$th22 = $script:Theme; $script:Theme = @{ WarnInk = $th22.WarnInk; Muted = [System.Drawing.Color]::Gray; Accent = [System.Drawing.Color]::Navy; Ok = [System.Drawing.Color]::Green; Danger = [System.Drawing.Color]::Red }
+$tip = New-Object System.Windows.Forms.ToolTip; $form = New-Object System.Windows.Forms.Label; $bold = New-Object System.Drawing.Font($form.Font, [System.Drawing.FontStyle]::Bold); $b22 = @(); $w22 = 0
+foreach ($lg in 'fr', 'en') {
+    $script:Lang = $lg; New-Rs 'flux'
+    $script:RsStepNames = @((T 'Lire la disquette d''origine'), (T 'Écrire la tête 0 puis la tête 1'), (T 'Comparer la copie à l''original'))
+    $script:RsStepLabels = @(foreach ($q in $script:RsStepNames) { $l = New-Object System.Windows.Forms.Label; $l.Size = New-Object System.Drawing.Size(372, 20); $l.AutoEllipsis = $true; $l })
+    foreach ($s in @(0, 'run', ''), @(1, 'fail', (T "aucun cylindre réécrivable sans toucher aux pistes non reproductibles : rien n'a été écrit")), @(2, 'warn', (T "Studio ne décode pas les secteurs d'une copie de flux : essayez-la sur la machine d'origine."))) {
+        Set-RsStepReal $s[0] $s[1] $s[2]; $l = $script:RsStepLabels[$s[0]]; $x = [string]$tip.GetToolTip($l)
+        $w22 = [math]::Max($w22, [System.Windows.Forms.TextRenderer]::MeasureText($x, $l.Font).Width)
+        if ($x -cne [string]$l.Text -or -not $x.EndsWith($script:RsStepNames[$s[0]] + $(if ($s[2]) { "  -  $($s[2])" })) -or [string]$script:Restore.Steps[$s[0]].Detail -cne $s[2]) { $b22 += "$lg, etape $($s[0]) : « $x »" }
+    }
+}
+$script:Lang = 'fr'; $script:Theme = $th22; $script:Restore = $null
+Chk 'R22' ($b22.Count -eq 0 -and $w22 -gt 372) "etape de la restauration : infobulle egale au texte entier, meme plus long que la ligne ($w22 px pour 372), francais et anglais ; ecarts : $(if ($b22.Count) { $b22 -join ' // ' } else { 'aucun' })"
 $fr = $allAst['Fail-Restore']
 $callsFr = @($fr.Body.FindAll({ param($x) $x -is [System.Management.Automation.Language.CommandAst] -and $x.GetCommandName() -eq 'Close-Restore' }, $true)).Count
 $sr = $allAst['Stop-Restore']

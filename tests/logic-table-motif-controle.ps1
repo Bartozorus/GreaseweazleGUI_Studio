@@ -19,7 +19,9 @@ $Wt = Get-TestRoot $Wt
 #      asymetrie attendue retrouvee par une piste reecrite depuis l image
 #  7h  (etape 12g) pistes du flux non verifiees : ligne du garde-fou, « reecrivez l image » une fois ; ligne de la verification du
 #      contenu, seulement les pistes vraiment comparees ; carte, etat, couleur et legende propres ; une piste differente en plus : un
-#      seul conseil, l autre disquette (7h4), et la piste differente jamais comptee parmi les non verifiees (7h5 a 7h7)
+#      seul conseil, l autre disquette (7h4), et la piste differente jamais comptee parmi les non verifiees (7h5 a 7h7) ;
+#      (etape 12u) ce conseil dit une seule fois dans la ligne finale (7h8) ; 7i : forme breve du bilan pour la carte « Qualite » ;
+#      7j : nombre de pistes faibles du titre de la carte, sans celles qui sont seulement non comparees
 #  11  constat : part du deplacement ecrit retrouvee a la relecture par le lecteur qui ecrit ; table de base
 # Harnais : fonctions extraites de logic-table-motif-ecriture et de logic-cible-facteur ; vraies Start-WriteTabWrite,
 # Start-ImageWrite, Start-WriteCheck, Start-ContentRef (gw absent : aucun processus ; la conversion est ensuite simulee par un
@@ -537,6 +539,77 @@ try {
     }
     Chk '7h4' ($r.Count -eq 0) "une piste differente et des pistes du flux non verifiees : un seul conseil, l autre disquette, francais et anglais ; ecarts : $(if ($r.Count) { $r -join ' | ' } else { 'aucun' })"
 } catch { $script:Lang = 'fr'; Chk '7h4' $false (Err $_) }
+
+try {
+    # 7h8 (etape 12u) : piste au contenu encore different apres les passes : « autre disquette » conseillee une fois dans la ligne
+    # finale (hors de la phrase du lecteur cible, qui parle d autres pistes), le constat des pistes faibles garde ; avec des pistes
+    # non verifiees, seule, avec une piste faible. Temoins : piste faible seule, premiere phrase d avant, mot pour mot
+    # 7i (etape 12u) : forme breve du bilan pour la carte « Qualite » (Set-QualityCheckState, 195) dans ces memes cas, et avec
+    # des pistes seulement non comparees, qui ne sont jamais dites faibles, une erreur de gw et des pistes toutes saines
+    # 7j (etape 12u) : pistes faibles dites par le titre de la carte (vraie Get-QualStateTitle, 195)
+    $r = @(); $r2 = @(); $r3 = @(); $fl = $flG.Clone(); $fl['13.1'] = $fM; $k5 = @($grK[0..4])
+    . (Export-TmFunctions (Get-FkMod $Wt '195') @('Get-QualStateTitle') 'titre')
+    function Set-QualityCheckState($l, $t, $s, $n, $mi) { $script:TcCard = @{ Lvl = $l; Text = $t; Short = $s; Mini = $mi; N = $n } }
+    $w8 = @{ fr = @('CONTRÔLE APRÈS ÉCRITURE : {0} piste(s) encore faible(s) après 3 passe(s) de réécriture : {1} (autre type de disquette ou usure, non distingués) ; ', 'autre disquette', ' ; pour le lecteur cible [^;]*', "; 1 piste(s) illisible(s), contenu différent de l'image : 13.1  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette",
+                    'CONTRÔLE APRÈS ÉCRITURE : 1 piste(s) encore faible(s) après 3 passe(s) de réécriture : 12.1  ->  autre type de disquette ou usure, non distingués ; essayez une autre disquette', "1 piste(s) illisible(s) · voir l'infobulle", "1 piste(s) faible(s) · voir l'infobulle", '1 piste(s) illisible(s) : 13.1', '1 piste(s) faible(s) : 12.1')
+             en = @('POST-WRITE CHECK: {0} track(s) still weak after 3 rewrite pass(es): {1} (another type of disk or wear, not distinguished); ', 'another disk', '; for target drive [^;]*', '; 1 unreadable track(s), content different from the image: 13.1  ->  do not use this disk as it is, write the image to another disk',
+                    'POST-WRITE CHECK: 1 track(s) still weak after 3 rewrite pass(es): 12.1  ->  another type of disk or wear, not distinguished; try another disk', '1 unreadable track(s) · see the tooltip', '1 weak track(s) · see the tooltip', '1 unreadable track(s): 13.1', '1 weak track(s): 12.1') }
+    foreach ($lg in 'fr', 'en') { $w = $w8[$lg]
+        foreach ($c in @(@{ N = 'non verifiees'; Nc = $k5; Wk = @(); P = @('1', '13.1') }, @{ N = 'seule'; Nc = @(); Wk = @(); P = @('1', '13.1') }, @{ N = 'et une faible'; Nc = @(); Wk = @('12.1'); P = @('2', '12.1, 13.1') })) {
+            $script:TcCard = $null; $script:Lang = $lg; $x = Invoke-TcOpen $c.Nc $c.Wk $fl; $script:Lang = 'fr'; $t = [string]$x.L.Text; $h = $t -replace $w[2], ''
+            if (-not $t.StartsWith(($w[0] -f $c.P)) -or [regex]::Matches($h, $w[1]).Count -ne 1 -or -not $t.Contains($w[3]) -or @($h -split '  ->  ').Count -ne 2 -or @($script:FkLog | Where-Object { "$_" -ceq $t }).Count -ne 1 -or [int]$x.L.Level -ne 3 -or
+                -not ([string]$x.L.Short).StartsWith($(if ($c.Nc.Count) { ($w[7] -split ' ?:')[0] } else { $w[7] })) -or (Get-LogColor $t) -ne $script:LogColors.err -or [string]$x.E.Primary.Text -cne $w5[$lg][3]) { $r += "$lg, $($c.N) : « $t » « $($x.L.Short) »" }
+            if (-not $script:TcCard -or [string]$script:TcCard.Mini -cne $w[5] -or [string]$script:TcCard.Text -cne $t) { $r2 += "$lg, $($c.N) : « $($script:TcCard.Mini) »" }
+        }
+        $script:TcCard = $null; $script:Lang = $lg; $x = Invoke-TcOpen @() @('12.1'); $script:Lang = 'fr'
+        if (-not ([string]$x.L.Text).StartsWith($w[4]) -or [string]$x.L.Short -cne $w[8]) { $r += "$lg, temoin, faible seule : « $($x.L.Text) »" }
+        if ([string]$script:TcCard.Mini -cne $w[6]) { $r2 += "$lg, faible seule : « $($script:TcCard.Mini) »" }
+        # Seulement non comparees ; toutes saines : pas de forme breve (la carte montre le bilan ou renvoie a l infobulle)
+        foreach ($nc in @(, $k5), @(, @())) {
+            $script:TcCard = $null; $script:Lang = $lg; $x = Invoke-TcOpen $nc[0]; $script:Lang = 'fr'
+            if (-not $script:TcCard -or [string]$script:TcCard.Mini -cne '' -or "$($script:TcCard.Short)" -match 'faible|weak') { $r2 += "$lg, $(@($nc[0]).Count) non comparee(s) : « $($script:TcCard.Mini) » « $($script:TcCard.Short) »" }
+        }
+    }
+    # Erreur de gw pendant une passe, piste faible : ni forme breve ni conseil change
+    $script:TcCard = $null; $script:TcState = @{ '6.0' = 'faible' }; Start-TcWrite $scP (New-TcGood) $rfP; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis; [void](Invoke-TcPass 1); Stop-WriteCheck -GwError
+    if (-not $script:TcCard -or [string]$script:TcCard.Mini -cne '' -or -not ([string]$script:TcCard.Text).StartsWith('CONTRÔLE APRÈS ÉCRITURE interrompu par une erreur gw')) { $r2 += "erreur de gw : « $($script:TcCard.Mini) » « $($script:TcCard.Text) »" }
+    # Lecteur cible deconseille, pistes toutes saines : la forme breve garde l avertissement ; avec une piste faible, non
+    $sv8 = ${function:Get-TargetStrictText}
+    try {
+        function Get-TargetStrictText($rep, $gwe) { return @{ Text = ' ; essai cible'; Warn = $true; Note = '' } }
+        foreach ($lg in 'fr', 'en') {
+            $script:TcCard = $null; $script:Lang = $lg; [void](Invoke-TcOpen @()); $a = [string]$script:TcCard.Mini; $l = [int]$script:TcCard.Lvl; [void](Invoke-TcOpen @() @('12.1')); $b = [string]$script:TcCard.Mini; $script:Lang = 'fr'
+            if ($l -ne 2 -or $a -cne $(if ($lg -ceq 'fr') { '26/26 saines, déconseillée (lecteur cible)' } else { '26/26 healthy, not advised (target drive)' }) -or $b -cne $w8[$lg][6]) { $r2 += "$lg, deconseillee : niveau $l, « $a », « $b »" }
+        }
+        # Une piste a la limite de la source en plus (Rep.SrcLim, pose au debut de Complete-WriteCheck) : pas de forme breve sans
+        # piste faible : elle tairait cette mention ; avec une autre piste faible, la forme breve renvoie a l infobulle
+        $sw8 = ${function:Show-WriteCheckTable}
+        try {
+            function Show-WriteCheckTable($rep) { $rep.SrcLim = @{ '13.1' = 'near' } }
+            foreach ($lg in 'fr', 'en') {
+                $script:TcCard = $null; $script:Lang = $lg; [void](Invoke-TcOpen @()); $a = $script:TcCard; [void](Invoke-TcOpen @() @('12.1')); $b = [string]$script:TcCard.Mini; $script:Lang = 'fr'
+                if ([int]$a.Lvl -ne 2 -or [string]$a.Mini -cne '' -or [string]$a.Short -cne $(if ($lg -ceq 'fr') { '25/26 pistes saines ; 1 piste(s) à la limite de la source : 13.1' } else { '25/26 healthy tracks; 1 track(s) at the limit of the source: 13.1' }) -or $b -cne $w8[$lg][6]) { $r2 += "$lg, limite de la source : niveau $($a.Lvl), « $($a.Mini) », « $($a.Short) », « $b »" }
+            }
+        } finally { ${function:Show-WriteCheckTable} = $sw8 }
+    } finally { ${function:Get-TargetStrictText} = $sv8 }
+    # Titre : seulement non comparees (peu, puis toutes : garde-fou) ; avec une faible ; differente ; faible seule. Puis une erreur de gw
+    # pendant la passe : avant l effacement de la piste non comparee, puis apres (piste vide : comptee), et une piste faible
+    $tt7 = { param($q) $h = $(if ([int]$q.Lvl -le 0) { 0 } elseif ([int]$q.Lvl -le 2) { 1 } else { 2 }); Get-QualStateTitle @{ Kind = 'check'; Health = $h; CheckLvl = [int]$q.Lvl; Weak = [int]$q.N; Count = 26 } }
+    foreach ($c in @(@{ N = 'non comparees'; Nc = $k5; Wk = @(); Fl = $flG; T = 'COPIE À REFAIRE' }, @{ N = 'toutes non comparees'; Nc = $grK; Wk = @(); Fl = $flG; T = 'COPIE À REFAIRE' }, @{ N = 'non comparees et une faible'; Nc = $k5; Wk = @('12.1'); Fl = $flG; T = '1 PISTE(S) FAIBLE(S)' },
+                     @{ N = 'temoin, differente'; Nc = @(); Wk = @(); Fl = $fl; T = '1 PISTE(S) FAIBLE(S)' }, @{ N = 'temoin, faible'; Nc = @(); Wk = @('12.1'); Fl = $flG; T = '1 PISTE(S) FAIBLE(S)' }, @{ N = 'temoin, saines'; Nc = @(); Wk = @(); Fl = $flG; T = 'COPIE SAINE' })) {
+        $script:TcCard = $null; [void](Invoke-TcOpen $c.Nc $c.Wk $c.Fl); $q = $script:TcCard
+        $a = [string](& $tt7 $q)
+        if ($a -cne $c.T) { $r3 += "$($c.N) : « $a », niveau $($q.Lvl)" }
+    }
+    foreach ($c in @(@{ S = 'nc'; P = 0; T = 'COPIE À REFAIRE' }, @{ S = 'nc'; P = 1; T = '1 PISTE(S) FAIBLE(S)' }, @{ S = 'faible'; P = 1; T = '1 PISTE(S) FAIBLE(S)' })) {
+        $script:TcCard = $null; $script:TcState = @{ '6.0' = $c.S }; Start-TcWrite $scP (New-TcGood) $rfP; [void](Invoke-TcPass); Invoke-WriteCheckAnalysis; [void](Invoke-TcPass $c.P); Stop-WriteCheck -GwError
+        $a = [string](& $tt7 $script:TcCard); if ($a -cne $c.T -or -not ([string]$script:TcCard.Text).Contains('erreur gw')) { $r3 += "erreur de gw, $($c.S) $($c.P) : « $a »" }
+    }
+    Set-Item 'function:Set-QualityCheckState' { }
+    Chk '7h8' ($r.Count -eq 0) "piste au contenu encore different, avec des non verifiees, seule, avec une faible : constat garde, autre disquette conseillee une fois, journal comme bilan, en rouge, francais et anglais ; faible seule : textes d avant ; ecarts : $(if ($r.Count) { $r -join ' | ' } else { 'aucun' })"
+    Chk '7i' ($r2.Count -eq 0) "forme breve du bilan pour la carte : illisible, faible, deconseillee ; vide pour des pistes seulement non comparees, saines, a la limite de la source, et une erreur de gw ; ecarts : $(if ($r2.Count) { $r2 -join ' | ' } else { 'aucun' })"
+    Chk '7j' ($r3.Count -eq 0) "titre de la carte : pistes seulement non comparees jamais dites faibles, les autres comptees comme avant ; ecarts : $(if ($r3.Count) { $r3 -join ' | ' } else { 'aucun' })"
+} catch { $script:Lang = 'fr'; Set-Item 'function:Set-QualityCheckState' { }; Chk '7h8' $false (Err $_) }
 
 try {
     # Une piste comparee et trouvee differente n est pas « non verifiee » (etape 12h) : meme compte et memes pistes au journal

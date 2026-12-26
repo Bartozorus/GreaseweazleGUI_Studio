@@ -338,7 +338,7 @@ $fnR = @('Invoke-TargetRecalOffer', 'Get-TargetWriteMemoryFor', 'Complete-Target
          'Get-TargetWriteUnwritten', 'ConvertFrom-TrackSpans',   # 12.15 (etape 12r) : pistes non ecrites de la disquette reconnue (NS29)
          'Get-TargetWriteMix',        # 12.14 : pistes a la precompensation adaptee a leur longueur (TE20)
          'Get-TargetWriteZoneCyls', 'Get-TargetWriteNoLearn', 'Get-TargetWriteFewWhy', 'Get-TargetRecalBrandCounts', 'Get-TargetRecalNotes', 'Get-TargetWriteKLearnWhy', 'Get-TargetWriteLearnHowText',   # 12.14 rc2 : fin de la memoire d une ecriture pour un lecteur cible (NA10)
-         'Get-TargetWriteZoneDz', 'Get-TargetWriteOlder', 'Test-TargetWriteFpSame', 'Update-TargetWriteFp', 'Test-TargetWriteSameDisk',   # 12.15 rc2 (C5.1, C5.4) : memoire et empreinte
+         'Get-TargetWriteZoneDz', 'Get-TargetWriteOlder', 'Test-TargetWriteFpSame', 'Update-TargetWriteFp', 'Test-TargetWriteSameDisk', 'Set-TargetWriteSame',   # 12.15 rc2 (C5.1, C5.4) : memoire et empreinte
          'Get-ReadOffset', 'Get-ReadOffsetText', 'Get-TargetReadGain',   # 12.15 rc2 (C5.3) : decalage corrigible de la mesure (Invoke-AlignAnalysis)
          'Get-ReadGainText',   # 12.15 rc2 (C5.8 n 59) : gain de lecture par tete (Res.GainText, en-tete de l export)
          'Start-TargetWriteScpCache', 'Stop-TargetWriteScpCache', 'Get-TargetWriteScpBytes', 'Get-ReadOffsetMem')   # etape 4 (restes de l etape 2) : SCP lu une fois par analyse (TE18c), decalage avec la memoire
@@ -629,6 +629,7 @@ $j7KCv = " ; contenu non vérifié ({0}), alors que la vérification de gw n'ét
 $j7KIl = " ; {0} piste(s) illisible(s), contenu différent de l'image : {1}  ->  n'utilisez pas cette disquette telle quelle, écrivez l'image sur une autre disquette"
 $j7KZn = " ; zones écartées de l'attendu corrigées : {0} sur {1}"
 $j7KFb = "CONTRÔLE APRÈS ÉCRITURE : {0} piste(s) encore faible(s) après {1} passe(s) de réécriture : {2}  ->  autre type de disquette ou usure, non distingués ; essayez une autre disquette"
+$j7KFd = "CONTRÔLE APRÈS ÉCRITURE : {0} piste(s) encore faible(s) après {1} passe(s) de réécriture : {2} (autre type de disquette ou usure, non distingués)"   # etape 12u
 $j7KNo1 = "Écriture pour le lecteur cible {0} : aucune erreur comptée sur les pistes relues."
 $j7KNo2 = "Écriture pour le lecteur cible {0} : aucune erreur comptée sur les pistes jugées ({1} non jugée(s))."
 $j7Miss = @($j7KOk, $j7KRelu, $j7KAw, $j7KSt, $j7KCv, $j7KIl, $j7KZn, $j7KFb, $j7KNo1, $j7KNo2 | Where-Object { -not $script:I18n.ContainsKey($_) })
@@ -657,6 +658,9 @@ foreach ($j8Lang in 'fr', 'en') {
     foreach ($j8L in ($j8Ok + ((T $j8KNc) -f '3') + $j8Nv + $j8Re), ($j8Ok + $j8Nv + ((T $j7KAw) -f 'Lecteur B')), ($j8Ok + $j8Re), ($j8Ok + ((T $j7KAw) -f 'Lecteur B')), ((T $j8KNv) -f '1', '6.0'), ((T 'Contrôle après écriture : {0}') -f (Get-AsymSummaryText @{ N = 0; NJ = 142; NExp = 0 }))) { $j8 += [string](Get-LogColor $j8L) }
 }
 $script:Lang = 'fr'
+# Etape 12u : pistes encore faibles dont une au contenu different (conseil dit une fois) : rouge, meme sans la suite
+$j9 = @(); foreach ($j9Lang in 'fr', 'en') { $script:Lang = $j9Lang; $j9L = (T $j7KFd) -f '1', '3', '13.1'; $j9 += [string](Get-LogColor $j9L); $j9 += [string](Get-LogColor ($j9L + ((T $j7KIl) -f '1', '13.1'))) }; $script:Lang = 'fr'
+Chk 'J9' ($script:I18n.ContainsKey($j7KFd) -and ($j9 -join ' ') -ceq 'err err err err') "pistes encore faibles et contenu different : rouge au journal, francais puis anglais : $($j9 -join ' ')"
 Chk 'J8' ($j8Miss -eq 0 -and ($j8 -join ' ') -ceq 'err err ok warn std std err err ok warn std std') "bilan aux pistes saines, pistes du flux prepare non verifiees : rouge, avec ou sans conseil ; sans elles : vert, orange avec conseil ; phrase seule, et asymetrie que la table empeche de juger : texte courant ; francais puis anglais : $($j8 -join ' ')"
 
 # ---------------------------------------------------------------- T : infobulles
@@ -3918,16 +3922,18 @@ if ($rQ.Health -ne 0 -or [int]$rQ.NTracks -ne 8 -or (@($rQ.ProtKeys) -join ',') 
 foreach ($p in 1, 2) { $rP2 = Invoke-PtMeasure (New-NwMem '0:0-4;1:0-3' 9) 'A>0' $p (New-NwTracks 9 1); $nL = @($script:RLog | Where-Object { $_ -like '*disquette reconnue, écrite le*' }).Count; if ($nL -ne [int]($p -eq 1) -or -not ([string]$rP2.HealthText).EndsWith(($nwKSuf -f '1', '4.1'))) { $nwB += "passe $p : $nL ligne(s)" } }
 # d2) etape 12s : pistes non ecrites et sans signal : formes plus courtes de la ligne de la carte, dont la derniere tient dans la
 # place de la fenetre minimale (964 x 620 : 258 px en francais, 260 en anglais) avec 150 pistes jugees ; une seule des deux
-# mentions : aucune forme de plus
+# mentions : aucune forme de plus. Etape 12u : trop de pistes sans signal : une seule forme de plus, avec « à confirmer », puis le
+# renvoi a l infobulle (SubEnd) : jamais un simple compte
 $rQ = Invoke-PtMeasure (New-NwMem '0:0-4;1:0-3' 9) 'A>0' 0 (New-NwTracks 9 1); $fQ = New-Object System.Drawing.Font('Segoe UI', [single]8.25); $oneQ = [System.Windows.Forms.TextFormatFlags]::NoPrefix -bor [System.Windows.Forms.TextFormatFlags]::SingleLine
 foreach ($lg in 'fr', 'en') { foreach ($c in @(@(9, 1, $false, ', 9 non écrite(s), 1 sans signal · ', ', 9 not written, 1 without signal · '), @(12, 14, $false, ', 12 non écrite(s), 14 sans signal · ', ', 12 not written, 14 without signal · '), @(12, 41, $true, ', 12 non écrite(s), 41 sans signal (à confirmer) · ', ', 12 not written, 41 without signal (to confirm) · '), @(9, 0, $false, '', ''), @(0, 3, $false, '', ''))) {
     $script:Lang = $lg; $rQ.NoWrKeys = @(1..10 | Select-Object -First 0); if ($c[0]) { $rQ.NoWrKeys = @(1..$c[0] | ForEach-Object { "$_.1" }) }; $rQ.NoSigKeys = @(); if ($c[1]) { $rQ.NoSigKeys = @(1..$c[1] | ForEach-Object { "$_.0" }) }; $rQ.NoSigTooMany = $c[2]; $rQ.NTracks = 150
     $mQ = Get-NsCard $rQ; $wx = [string]$c[$(if ($lg -ceq 'fr') { 3 } else { 4 })]; $more = @($mQ.SubMore); $script:Lang = 'fr'
     if (-not $wx) { if ($more.Count) { $nwB += "carte $lg $($c[0])/$($c[1]) : forme de plus « $($more -join '|') »" }; continue }
-    $gQ = [string](Get-QualFitText $mQ.Sub $mQ.SubShort $fQ 258 $more)
+    $gQ = [string](Get-QualFitText $mQ.Sub $mQ.SubShort $fQ 258 (@($more) + @($mQ.SubEnd)))
     $wq = [System.Windows.Forms.TextRenderer]::MeasureText($gQ, $fQ, (New-Object System.Drawing.Size(32000, 100)), $oneQ).Width
     $wl = $(if ($lg -ceq 'fr') { "150/150 propres, $($c[0]) non écrite(s), $($c[1]) sans signal" } else { "150/150 clean, $($c[0]) not written, $($c[1]) without signal" })
-    if ($more.Count -ne 2 -or -not ([string]$more[0]).Contains($wx) -or $gQ -cne $wl -or (Get-QualFitText $mQ.Sub $mQ.SubShort $fQ 32000 $more) -cne [string]$mQ.Sub -or $wq -gt 258) { $nwB += "carte $lg $($c[0])/$($c[1]) : « $gQ », $wq px" }
+    if ($c[2]) { $wl = $(if ($lg -ceq 'fr') { "150/150 propres · voir l'infobulle" } else { '150/150 clean · see the tooltip' }) }
+    if ($more.Count -ne $(if ($c[2]) { 1 } else { 2 }) -or -not ([string]$more[0]).Contains($wx) -or $gQ -cne $wl -or (Get-QualFitText $mQ.Sub $mQ.SubShort $fQ 32000 $more) -cne [string]$mQ.Sub -or $wq -gt 258) { $nwB += "carte $lg $($c[0])/$($c[1]) : « $gQ », $wq px" }
 } }
 $fQ.Dispose()
 # e) anglais, couleur de la ligne du journal (orange, comme celles des pistes sans signal et des pistes protegees)
@@ -3936,6 +3942,84 @@ if ($nwE[0] -cne 'NOT WRITTEN' -or $nwE[1] -cne '; {0} track(s) not written by t
 $nwC = @(foreach ($s in $nwKLine, $nwE[2]) { [string](Get-LogColor ($s -f '1', '07/12/2026 10:00', 'essai.ipf', '4.1')) }); if (($nwC -join ' ') -cne 'warn warn') { $nwB += "couleur $($nwC -join ' ')" }
 $script:LastTargetWrites = $null; $script:AlignLoop = $false; ${function:Test-TargetWriteSameDisk} = $nwSame; ${function:Start-AlignReread} = $nwReal
 Chk 'NS29' ($nwB.Count -eq 0) "pistes non ecrites de la disquette reconnue : bornes de la garde a 4 et 5 pistes sans signal, defauts hors de l ecriture, reecriture partielle, protegee, mesure continue ; sans liste, autre disquette, non reconnue, toutes ecrites : identique ; ecarts : $(if ($nwB.Count) { $nwB -join ' // ' } else { 'aucun' })"
+
+# NS30 (12.15, etape 12u) : ligne d etat de la carte dans la place de la fenetre minimale (258 px). Table croisee : etat x lecteur
+# cible x pistes protegees x non ecrites x sans signal (168 pistes au plus), francais et anglais. (a) la derniere forme tient ;
+# (b) la forme choisie dit chaque avertissement ou renvoie a l infobulle ; trop de pistes sans signal : « à confirmer » ou le
+# renvoi, a 258 et a 284 px (taille par defaut), meme quand une forme d avant tient ; (c) l infobulle a la ligne entiere, avec chaque
+# compte ; (d) quand une forme d avant l etape 12u (Sub, SubShort, SubMore) tient, elle est montree. Puis le controle (vraie
+# Set-QualityCheckState) ; ses formes breves elles-memes : logic-table-motif-controle, 7i
+"--- NS30 : ligne d etat de la carte a la taille minimale de la fenetre (12.15, etape 12u)"
+$q30 = @(); $n30 = 0; $s30 = 0; $f30 = New-Object System.Drawing.Font('Segoe UI', [single]8.25); $z30 = New-Object System.Drawing.Size(32000, 100)
+$o30 = [System.Windows.Forms.TextFormatFlags]::NoPrefix -bor [System.Windows.Forms.TextFormatFlags]::SingleLine
+function Get-Ns30W([string]$t) { return [System.Windows.Forms.TextRenderer]::MeasureText($t, $f30, $z30, $o30).Width }
+function New-Ns30Keys([int]$n, [int]$from) { if ($n -le 0) { return , @() }; return , @($from..($from + $n - 1) | ForEach-Object { "$([math]::Floor($_ / 2)).$($_ % 2)" }) }
+$x30 = @{ fr = @('déconseillée', "voir l'infobulle", 'à confirmer', 'non jugée(s)', 'Ligne entière : '); en = @('not advised', 'see the tooltip', 'to be confirmed', 'not judged', 'Full line: ') }
+foreach ($lg in 'fr', 'en') { $script:Lang = $lg; $w = $x30[$lg]
+    foreach ($st in 'sain', 'marginal', 'erreur', 'rien', 'vierge', 'garde', 'garde marginal', 'garde erreur') { foreach ($tg in $false, $true) { foreach ($np in 0, 1, 160) { foreach ($nw in 0, 12) { foreach ($ns in 0, 1, 14) { foreach ($cx in $false, $true) {
+        $j = 168 - $np - $nw - $ns; if ($st -ceq 'rien' -or $st -ceq 'vierge') { $j = 0 }
+        if ($j -lt 0 -or ($j -eq 0 -and @('rien', 'vierge') -cnotcontains $st) -or ($st -like 'garde*' -and $ns -ne 14) -or ($st -ceq 'vierge' -and ($np -or -not $ns)) -or ($st -ceq 'rien' -and -not $np)) { continue }
+        $hl = $(if ($st -like '*erreur') { 2 } elseif ($st -like '*marginal' -or $st -ceq 'garde' -or $st -ceq 'vierge') { 1 } else { 0 })
+        $r = @{ Kind = 'measure'; Score = 129; Lvl = 1; Count = 160; Bad = 0; Health = $hl; NTracks = $j; Avg = 129; Worst = '0.0'; HealthText = 'etat'; ScoreText = 'score'; TargetWarn = $tg; WatchKeys = @(); CritKeys = @(); NoSigMany = ($st -ceq 'garde'); NoSigTooMany = ($st -like 'garde*') }
+        if ($hl -eq 2) { $r.CritKeys = (New-Ns30Keys $j 0) } elseif ($st -like '*marginal') { $r.WatchKeys = (New-Ns30Keys $j 0) }
+        if ($np) { $r.ProtKeys = (New-Ns30Keys $np 0) }; if ($nw) { $r.NoWrKeys = (New-Ns30Keys $nw 0) }; if ($ns) { $r.NoSigKeys = (New-Ns30Keys $ns 0) }; if ($st -ceq 'vierge') { $r.NoFormat = $true }
+        if ($cx) { $r.Ctx = @{ Drive = 'BETA'; Heads = '0+1'; Revs = 3 } }
+        $m = Get-NsCard $r; $n30++; $id = "$lg $st, cible $tg, $np/$nw/$ns"
+        $old = [string](Get-QualFitText $m.Sub $m.SubShort $f30 258 $m.SubMore); $new = [string](Get-QualFitText $m.Sub $m.SubShort $f30 258 (@($m.SubMore) + @($m.SubEnd))); $all = @(@($m.Sub, $m.SubShort) + @($m.SubMore) + @($m.SubEnd) | Where-Object { $_ })
+        if ((Get-Ns30W $all[-1]) -gt 258 -or (Get-Ns30W $new) -gt 258) { $q30 += "$id : (a) $(Get-Ns30W $new) px, « $new »" }
+        if ($st -like 'garde*') { foreach ($pl in 258, 284) { $gx = [string](Get-QualFitText $m.Sub $m.SubShort $f30 $pl (@($m.SubMore) + @($m.SubEnd))); if (-not $gx.Contains($w[1]) -and $gx -cnotmatch 'à confirmer|to (be )?confirm') { $q30 += "$id : (b) garde, $pl px : « $gx »" } } }
+        if ((Get-Ns30W $old) -le 258) { if ($new -cne $old) { $q30 += "$id : (d) « $new » au lieu de « $old »" } }
+        else {
+            $s30++
+            if (-not $new.Contains($w[1])) {
+                $cn = @(@($np, $nw, $ns) | Where-Object { $_ -gt 0 }); $sum = ($cn | Measure-Object -Sum).Sum
+                if (($tg -and -not $new.Contains($w[0])) -or ($st -like 'garde*' -and -not $new.Contains($w[2])) -or ($hl -and $st -notlike 'garde' -and -not $new.StartsWith("$j")) -or
+                    ($cn.Count -and -not $new.Contains(", $sum $($w[3])") -and @($cn | Where-Object { -not $new.Contains(", $_ ") }).Count)) { $q30 += "$id : (b) « $new »" }
+            }
+            if ($new -match '\d+\.\d+, ' -and -not $new.Contains(' : ') -and -not $new.Contains(': ')) { $q30 += "$id : liste sans son titre « $new »" }
+        }
+        $tp = @(([string]$m.Tip) -split "`n"); $ln = $w[4] + [string]$m.Sub
+        if (@($tp | Where-Object { $_ -ceq $ln }).Count -ne 1 -or ([array]::IndexOf($tp, $ln)) -gt ([array]::IndexOf($tp, 'etat')) -or ($st -cne 'vierge' -and @(@($np, $nw, $ns) | Where-Object { $_ -gt 0 -and -not $ln.Contains(", $_ ") }).Count)) { $q30 += "$id : (c) infobulle" }
+    } } } } } }
+}
+$script:Lang = 'fr'
+# Cas courants du defaut, mot pour mot : lecteur cible seul, image IPF ordinaire, liste de pistes en erreur, garde
+$r30 = @{ Kind = 'measure'; Score = 129; Lvl = 1; Count = 160; Bad = 0; Health = 0; NTracks = 160; Avg = 129; HealthText = 'etat'; ScoreText = 'score'; TargetWarn = $true; WatchKeys = @(); CritKeys = @() }
+foreach ($c in @(@('cible', '160/160 propres, déconseillée (lecteur cible)', '160/160 clean, not advised (target drive)'), @('protegee', '159/159 propres, 1 non jugée(s)', '159/159 clean, 1 not judged'), @('erreurs', "40 piste(s) en erreur · voir l'infobulle", '40 track(s) in error · see the tooltip'), @('garde', "146/146 propres · voir l'infobulle", '146/146 clean · see the tooltip'), @('garde, non ecrites', "134/134 propres · voir l'infobulle", '134/134 clean · see the tooltip'))) {
+    $r = $r30.Clone()
+    switch ($c[0]) { 'protegee' { $r.TargetWarn = $false; $r.NTracks = 159; $r.ProtKeys = @('0.1') } 'erreurs' { $r.TargetWarn = $false; $r.Health = 2; $r.CritKeys = (New-Ns30Keys 40 0) } 'garde' { $r.Health = 1; $r.NTracks = 146; $r.NoSigMany = $true; $r.NoSigTooMany = $true; $r.NoSigKeys = (New-Ns30Keys 14 0) }
+        'garde, non ecrites' { $r.TargetWarn = $false; $r.Health = 1; $r.NTracks = 134; $r.NoSigMany = $true; $r.NoSigTooMany = $true; $r.NoSigKeys = (New-Ns30Keys 14 0); $r.NoWrKeys = (New-Ns30Keys 12 20) } }
+    foreach ($lg in 'fr', 'en') {
+        $script:Lang = $lg; $m = Get-NsCard $r; $new = [string](Get-QualFitText $m.Sub $m.SubShort $f30 258 (@($m.SubMore) + @($m.SubEnd))); $script:Lang = 'fr'; $e = [string]$c[$(if ($lg -ceq 'fr') { 1 } else { 2 })]
+        if ($new -cne $e -or (Get-QualFitText $m.Sub $m.SubShort $f30 32000 (@($m.SubMore) + @($m.SubEnd))) -cne [string]$m.Sub) { $q30 += "$lg $($c[0]) : « $new »" }
+    }
+}
+# Resultat perime et mesure suivante en cours : memes formes et meme infobulle que le resultat
+$r = $r30.Clone(); $r.At = [datetime]::new(2026, 12, 11, 11, 0, 0); $m0 = Get-NsCard $r
+foreach ($s in 'stale', 'run') {
+    $m = Get-QualityCardModel @{ State = $s; Kind = 'measure'; Reason = 'written'; At = $r.At; Has = $true; Pass = 1; Drive = '0'; Heads = '0+1'; Revs = 3; NCyl = 80; RunText = ''; Res = $r }
+    if ((@($m.SubEnd) -join '|') -cne (@($m0.SubEnd) -join '|') -or @($m.SubEnd).Count -lt 3 -or -not ([string]$m.Tip).Contains("Ligne entière : $($m0.Sub)")) { $q30 += "$s : « $(@($m.SubEnd) -join '|') »" }
+}
+# Controle : bilan qui tient, inchange ; bilan trop long : forme breve de 170, sinon forme generale ; l infobulle a le verdict
+$g30 = Join-Path $here 'gen-ns30.ps1'; $d30 = @((Get-Ast (Join-Path $mods '195-fn-qualite-affichage.ps1')).FindAll({ param($x) $x -is $tFn -and $x.Name -eq 'Set-QualityCheckState' }, $false))
+[System.IO.File]::WriteAllText($g30, ($d30[0].Extent.Text + "`r`n"), $utf8Bom); . $g30
+$v30 = $script:QualView; $u30 = ${function:Update-QualityView}; function Update-QualityView { }
+$k30 = (New-Ns30Keys 24 0) -join ', '
+foreach ($lg in 'fr', 'en') { $script:Lang = $lg
+    foreach ($c in @(@(0, 0, (T '{0}/{1} pistes saines'), '', $false), @(3, 24, ((T '{0} piste(s) faible(s) : {1}') -f '24', $k30), (((T '{0} piste(s) faible(s)') -f '24') + (T " · voir l'infobulle")), $true),
+                     @(2, 0, ((T '{0}/{1} pistes saines, disquette déconseillée pour le lecteur cible') -f '160', '160'), ((T '{0}/{1} saines, déconseillée (lecteur cible)') -f '160', '160'), $true), @(3, 24, ((T '{0} piste(s) du flux préparé non vérifiée(s) : {1}') -f '24', $k30), '', $true))) {
+        $r = @{ Kind = 'check'; Score = 60; Lvl = 0; Count = 160; Bad = 0; Health = -1; CheckLvl = -1; Weak = 0; HealthText = ''; HealthSub = ''; Avg = 60; Worst = ''; WorstWeak = $false; NAt = $null }
+        $script:QualView = @{ State = 'result'; Kind = 'check'; Reason = ''; At = [datetime]::new(2026, 12, 11, 11, 0, 0); Has = $true; Pass = 0; Drive = '0'; Heads = '0+1'; Revs = 3; NCyl = 80; RunText = ''; Res = $r }
+        $m = Get-QualityCardModel $script:QualView; if ([string](Get-QualFitText $m.Sub $m.SubShort $f30 258 (@($m.SubMore) + @($m.SubEnd))) -cne '') { $q30 += "$lg controle sans bilan : texte montre" }
+        $tx = [string]$c[2]; if ($c[0] -eq 0) { $tx = $tx -f '160', '160' }
+        Set-QualityCheckState $c[0] 'verdict entier' $tx $c[1] ([string]$c[3])
+        $m = Get-QualityCardModel $script:QualView; $new = [string](Get-QualFitText $m.Sub $m.SubShort $f30 258 (@($m.SubMore) + @($m.SubEnd)))
+        $e = $(if (-not $c[4]) { $tx } elseif ($c[3]) { [string]$c[3] } else { $(if ($lg -ceq 'fr') { "bilan du contrôle : voir l'infobulle" } else { 'check result: see the tooltip' }) })
+        if ($new -cne $e -or (Get-Ns30W $new) -gt 258 -or (Get-Ns30W ([string]@($m.SubEnd)[-1])) -gt 258 -or [string]$m.Sub -cne $tx -or @(([string]$m.Tip) -split "`n" | Where-Object { $_ -ceq 'verdict entier' }).Count -ne 1 -or ([string]$m.Tip).Contains($x30[$lg][4])) { $q30 += "$lg controle, niveau $($c[0]) : « $new », $(Get-Ns30W $new) px" }
+    }
+}
+$script:Lang = 'fr'; $script:QualView = $v30; ${function:Update-QualityView} = $u30; $f30.Dispose()
+Chk 'NS30' ($q30.Count -eq 0 -and $n30 -gt 300 -and $s30 -gt 100) "ligne d etat de la carte, 258 px : $n30 cas de mesure, dont $s30 qui demandent une forme de l etape 12u, et le controle : derniere forme entiere, avertissement dit ou renvoi a l infobulle, ligne entiere dans l infobulle, texte d avant garde quand il tient ; ecarts : $(if ($q30.Count) { "$($q30.Count) : $(@($q30 | Select-Object -First 6) -join ' // ')" } else { 'aucun' })"
 
 # RJ1 a RJ3 (12.14, version finale) : trous du raccord d ecriture d un duplicateur ecartes a la lecture. Quatre pistes
 # factices ; Post pose a la main sur le premier tour de 0.0 (3 trous ecartes, 25,0 us, 162,4 us de l index) et de 1.1

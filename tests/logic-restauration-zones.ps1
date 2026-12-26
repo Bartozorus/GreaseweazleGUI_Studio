@@ -397,6 +397,7 @@ Chk 'J3' ($cJ.Res.Ok -and $cJ.Lv -eq 0 -and $cJ.Lv0 -ge 1) "copie aux zones repr
 function Add-ContentCheck($rep, $keys) { }
 function Set-ContentVerdicts($rep, $keys) { return @() }
 function Update-TargetWriteFp($rep, $reads) { }
+function Set-TargetWriteSame($rep, $reads) { }
 function Find-WriteZones($rep) { return @() }
 function Add-WriteZoneNote($rep, [int[]]$skipHeads = @()) { return 0 }
 function Stop-WriteCheck([switch]$GwError, [switch]$Erasing) { $script:WcaEnd = -1 }

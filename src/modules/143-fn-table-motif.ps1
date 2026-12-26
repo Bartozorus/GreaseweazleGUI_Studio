@@ -1320,15 +1320,37 @@ function Rename-PatternNotes([string]$from, [string]$to) {
     $fix = { param($s) (@(foreach ($l in @([string]$s -split "`n")) { if (-not $l) { continue }; if ($to) { [regex]::Replace($l, $rx, $nw) } elseif (-not [regex]::IsMatch($l, $rx)) { $l } }) -join "`n") }
     if ($to -or [regex]::IsMatch([string]$script:PatternNote, $rx)) { $script:PatternNote = $(if ($to) { [string](& $fix $script:PatternNote) } else { '' }) }
     $e = $script:PatternEnd; if (-not $e) { Update-PatternNotes; return }
-    $e.Lost = [string](& $fix $e.Lost); if ([string]$e.Tgt -ieq $from) { $e.Tgt = $to }
+    # Etape 12u : lignes « a refaire » du demarrage encore montrees : relues dans les memoires, car elles ne nomment pas le lecteur
+    # qui a ecrit : supprime, ses ecritures n y sont plus
+    $l = @(([string]$e.Lost) -split "`n" | Where-Object { $_ }); $o = @($l | Where-Object { @($script:PatternRedoEnd) -cnotcontains $_ }); $rd = @()
+    if ($o.Count -lt $l.Count) { $rd = @(Get-PatternRedoLines); $script:PatternRedoEnd = $rd }
+    $e.Lost = (@($rd) + @(([string](& $fix ($o -join "`n"))) -split "`n") | Where-Object { $_ }) -join "`n"; if ([string]$e.Tgt -ieq $from) { $e.Tgt = $to }
     Update-PatternEnd
+}
+
+function Get-PatternRedoLines {
+    # Etape 12u : ecritures « a refaire » (Get-PatternRedo) des memoires, pour le rappel du demarrage (Show-PatternStart) : une
+    # ligne par image et par lecteur cible (la plus recente)
+    $ts = @(); if ($script:LastTargetWrites) { foreach ($k in @($script:LastTargetWrites.Keys | Sort-Object)) { $x = Split-CrossDrive ([string]$k); if ($x -and $ts -cnotcontains [string]$x.Tgt) { $ts += [string]$x.Tgt } } }
+    foreach ($d in $ts) {
+        $seen = @{}
+        foreach ($x in @(Get-PatternRedo $d)) {
+            if ($seen.ContainsKey([string]$x.Mem.Image)) { continue }; $seen[[string]$x.Mem.Image] = $true
+            (T "Réécrivez « {1} » sur une autre disquette, en « Soignée », disquette mesurée avant l'écriture : l'écriture du {0} était à refaire. Si vous avez encore le lecteur {2}, mesurez ensuite cette disquette avec lui : elle peut faire apprendre ou compléter la table par motif.") -f "$($x.Mem.Date)", "$($x.Mem.Image)", $d
+        }
+    }
 }
 
 function Show-PatternStart {
     # Etape 12m : demarrage (600), configuration chargee : ecritures des seances precedentes qui attendent encore leur mesure,
     # rappelees dans les deux pages, sans fenetre ; rien sans elles, ni reglage decoche (Update-PatternNotes). Etape 12l : celles
-    # dont une mesure a deja montre qu elle n apprendra rien de plus : leur remede a la place
-    try { $script:PatternEnd = Get-PatternStillEnd ''; if ($script:PatternEnd) { Update-PatternNotes } } catch { }
+    # dont une mesure a deja montre qu elle n apprendra rien de plus : leur remede a la place. Etape 12u : ecritures « a refaire »
+    # (Get-PatternRedoLines), gardees comme une disquette perdue (Lost) ; $script:PatternRedoEnd : leurs lignes (Rename-PatternNotes)
+    try {
+        $script:PatternRedoEnd = @(Get-PatternRedoLines)
+        $script:PatternEnd = Add-PatternEndLost (Get-PatternStillEnd '') ($script:PatternRedoEnd -join "`n") ''
+        if ($script:PatternEnd) { Update-PatternNotes }
+    } catch { }
 }
 
 function Set-PatternEnd([string]$src, [string]$tgt, $lost, [bool]$ok) {
@@ -1393,7 +1415,8 @@ function Get-PatternBrief([string]$note, $e) {
     # decocher avant de reecrire (Fu) : avant les reecritures ; seul, la premiere ligne du texte le dit deja. Etape 12o : la mesure
     # a faire vient en premier (le lecteur cible est encore la), comme dans le texte entier ; deux variantes de plus, sans noms de
     # disquettes puis sans noms de lecteurs, pour que la ligne tienne a la taille minimale de la fenetre. Derniere mesure trop
-    # courte ('cover', 'again') : la disquette en main d abord, a mesurer de nouveau ; derniere variante : elle seule, et l infobulle
+    # courte ('cover', 'again') : la disquette en main d abord, a mesurer de nouveau ; derniere variante : la premiere consigne
+    # seule, et l infobulle (etape 12u : pour tous les melanges)
     if (-not $e) { return '' }
     $ts = @($e.Ts | Where-Object { $_ }); $ot = @($e.Ot | Where-Object { $_ })
     $fu = @($e.Fu | Where-Object { $_ })
@@ -1428,7 +1451,7 @@ function Get-PatternBrief([string]$note, $e) {
     if ($x -ieq $c2[1]) { $re = @((T "décochez un réglage (voir l'infobulle), puis réécrivez")) }
     $l = $cv + @(if ($ts.Count -gt 0) { (T 'mesurez des disquettes') }) + $re + @(if ($ot.Count -gt 0 -or $x -ieq $c2[0]) { (T 'écrivez une autre image IPF') }) + $h
     $r += (T 'À faire : {0}') -f ($l -join (T ' ; '))
-    if ($cv.Count -gt 0) { $r += (T 'À faire : {0}') -f ((@($cv) + @((T "la suite est dans l'infobulle"))) -join (T ' ; ')) }
+    if (@($l).Count -gt 1) { $r += (T 'À faire : {0}') -f ((@(@($l)[0]) + @((T "la suite est dans l'infobulle"))) -join (T ' ; ')) }   # etape 12u : pour tous les melanges
     return $r -join "`n"
 }
 
@@ -2148,29 +2171,49 @@ function Get-PatternCheckWhy([string]$img, $cp, [string]$eraseMode, $opts, [stri
     return ''
 }
 
+function Test-PatternTracks([string]$img, $tw, $heads, [string]$userTs) {
+    # Etape 12u : une piste au moins de cette ecriture peut-elle encore employer la table, d apres l image, le champ Pistes et
+    # les zones apprises seulement (raisons cyl0, cyl, den et tab de Get-PatternFlux) ? Sans conversion. Image illisible : vrai, la
+    # decision est celle du lancement
+    $info = Get-IpfTrackInfo $img
+    if ($null -eq $info) { return $true }
+    $sel = Get-TSpecSelection $userTs; $tab = @{}
+    foreach ($h in @($heads)) { $tab["$h"] = Get-PatternTable ([string]$tw.Src) ([string]$tw.Tgt) ([string]$tw.Fam) ([int]$h) }
+    foreach ($k in @($info.Keys)) {
+        $p = $k -split '\.'; $c = [int]$p[0]; $t = $tab[[string]$p[1]]; $i = $info[$k]
+        if (-not $t -or ($sel.Cyls -and -not $sel.Cyls.ContainsKey($c))) { continue }
+        if ([long]$i.Blocks -le 0 -or [long]$i.Bits -le 0 -or [long]$i.Den -ne 2) { continue }
+        $z = Get-PatternZone $c
+        if ($z -ge 0 -and $t.Has[$z]) { return $true }
+    }
+    return $false
+}
+
 function Get-PatternFastWhy([string]$img, $tw, $heads, $opts, [string]$userTs, $cp, [string]$eraseMode) {
     # Etape 12i : ecriture rapide d un IPF pour un lecteur cible dont une tete ecrite a une table valable, que « Soignee »
     # emploierait d apres les conditions connues ici : la raison et le remede ; '' sinon. Conditions d une ecriture soignee : courbes
     # propres du lecteur qui ecrit (celles d une ecriture lente, et celles que l onglet a chargees : $tw.ViewWhy,
-    # Get-TargetWriteInfo, 140), options, comparaison du contenu possible et non suspendue, avec le controle que « Soignee » pose
+    # Get-TargetWriteInfo, 140), options, comparaison du contenu possible et non suspendue, avec le controle que « Soignee » pose ;
+    # etape 12u : et une piste au moins qui puisse l employer (Test-PatternTracks)
     $src = [string]$tw.Src; $tgt = [string]$tw.Tgt; $fam = [string]$tw.Fam
     if (-not $src -or -not $tgt -or $tw.ViewWhy) { return '' }
     $own = Get-DriveFamilyCurves $src $fam $true           # tableau protege par la virgule : pas de @() autour de l appel
     if ((Get-PatternCtxWhy $img $(if (@($own).Count -gt 0) { $tw } else { $null })) -or (Get-PatternOptWhy $opts $userTs -Preset)) { return '' }
     if (Get-PatternCheckWhy $img @{ Post = $true; Blocker = $(if ($cp) { $cp.Blocker } else { $null }) } $eraseMode $opts $userTs -Preset) { return '' }
-    foreach ($h in @($heads)) { if (Get-PatternTable $src $tgt $fam ([int]$h)) { return (T "écriture rapide (choisissez « Soignée » pour l'employer)") } }
+    foreach ($h in @($heads)) { if (Get-PatternTable $src $tgt $fam ([int]$h)) { if (Test-PatternTracks $img $tw $heads $userTs) { return (T "écriture rapide (choisissez « Soignée » pour l'employer)") }; return '' } }
     return ''
 }
 
 function Get-PatternLikely([string]$img, [bool]$slow, $tw, $cp, $heads, [string]$userTs, $opts, [string]$eraseMode, [switch]$Preset) {
-    # Avant l ecriture (Get-WritePlan, 145 ; Test-PatternLikely) : @{ On ; Why }. On : Get-PatternPlan retiendrait-il la table,
+    # Avant l ecriture (Get-WritePlan, 145 ; Test-PatternLikely) : @{ On ; Why ; None }. On : Get-PatternPlan retiendrait-il la table,
     # d apres ses seules conditions connues sans conversion (off, ctx, opt, check, notab, dans le meme ordre) ? La conversion de
     # l image et le tri des pistes peuvent encore l ecarter : aucun nombre de pistes n est annonce. Why (etape 12i) : raison a
     # dire quand le couple a une table et que cette ecriture d un IPF ne l emploiera pas (rapide : Get-PatternFastWhy) ; ''
     # sinon : reglage decoche, couple sans table, autre image, restauration. Aucun effet : ni journal, ni fichier, ni barre d etat.
     # Une erreur : faux, sans raison (Get-PatternPlan la dira). Preset : carte « Soignee », choisie ou non : la case « Sans
-    # verification » et le nombre de passes sont ceux que Set-WritePreset (140) poserait, pas ceux de l onglet
-    $r = @{ On = $false; Why = '' }
+    # verification » et le nombre de passes sont ceux que Set-WritePreset (140) poserait, pas ceux de l onglet. None (etape 12u) :
+    # table valable, mais aucune piste de cette ecriture ne peut l employer, ce qui se sait sans conversion (Test-PatternTracks)
+    $r = @{ On = $false; Why = ''; None = $false }
     if (-not (Test-PatternOn)) { return $r }
     try {
         if (-not $tw -or -not $tw.Applies -or -not $tw.Tgt) { return $r }
@@ -2180,11 +2223,15 @@ function Get-PatternLikely([string]$img, [bool]$slow, $tw, $cp, $heads, [string]
         if (-not $w) { $w = Get-PatternOptWhy $opts $userTs -Preset:$Preset }
         if (-not $w) { $w = Get-PatternCheckWhy $img $cp $eraseMode $opts $userTs -Preset:$Preset }
         if (-not $w) {
-            foreach ($h in @($heads)) { if (Get-PatternTable ([string]$tw.Src) ([string]$tw.Tgt) ([string]$tw.Fam) ([int]$h)) { $r.On = $true; return $r } }
+            foreach ($h in @($heads)) {
+                if (-not (Get-PatternTable ([string]$tw.Src) ([string]$tw.Tgt) ([string]$tw.Fam) ([int]$h))) { continue }
+                if (Test-PatternTracks $img $tw $heads $userTs) { $r.On = $true } else { $r.None = $true; $r.Why = (T "aucune piste de cette écriture ne peut l'employer") }
+                return $r
+            }
             $w = Get-PatternNoTabWhy ([string]$tw.Src) ([string]$tw.Tgt) ([string]$tw.Fam) $heads
         }
         if (Test-PatternStored ([string]$tw.Src) ([string]$tw.Tgt)) { $r.Why = [string]$w }
-    } catch { $r.On = $false; $r.Why = '' }
+    } catch { $r.On = $false; $r.Why = ''; $r.None = $false }
     return $r
 }
 

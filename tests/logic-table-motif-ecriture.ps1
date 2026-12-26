@@ -1474,6 +1474,8 @@ function Get-TmDirect { $o = @{}; if ($script:PatternPlan) { foreach ($k in $scr
 $script:TmSrc = @{ Src = $rf6; Code = 0 }
 $rOff = Invoke-TmCase $sc6 'decoche' -WriteOnly; $cOff = Get-TmCmds $rOff; $jOff = $script:FkLog.ToArray(); $spOff = $script:WriteSplice
 $zfOff = [bool]$script:Rep.ZoneFix; $mxOff = Format-TmValue $script:Rep.AsymMix; $klOff = [bool]$script:TargetWritePending.H['0'].KLearn; $cvOff = @($script:TmConv).Count
+# Etape 12u : table de la seule tete 0 : la correction d une tete entiere est suspendue aussi pour l autre, sans rien decocher
+$hf6 = [bool]$script:Rep.HeadFix; [void](Invoke-TmCase $sc6 'une-tete' -WriteOnly); $ht6 = "$(if ($script:PatternPlan) { @($script:PatternPlan.Tracks.Keys | Sort-Object) -join ',' }) $([bool](Get-Setting 'targetHeadFix')) $([bool]$script:Rep.HeadFix) $([bool]$script:Rep.ZoneFix)"; Clear-TmFiles
 $r6 = Invoke-TmCase $sc6 'valable' -WriteOnly; $c6 = Get-TmCmds $r6; $rep6 = $script:Rep; $mem6 = $script:TargetWritePending; $pp6 = $script:PatternPlan
 $w6 = Get-TmWant $cOff @{ 0 = '0,2,4-81'; 1 = '0-81' } @{ 0 = '1,3'; 1 = '' }
 $dif = Compare-TmText $w6 $c6
@@ -1492,6 +1494,7 @@ try {
 $pt = $rep6.Pat
 Chk '6b4' ($pt -and $pt.Ok.Count -eq 0 -and $pt.NoCmp.Count -eq 0 -and $pt.Direct.Count -eq 0 -and (@($pt.Flux.Keys | Sort-Object) -join ',') -ceq '1.0,3.0' -and $pt.File -ceq (Join-Path $script:TempDir 'motif-ecrit.scp') -and $pt.Ref -ceq (Join-Path $script:TempDir 'motif-ref.scp') -and [double]$pt.Q -eq 0.8 -and $pt.Tab[0] -and $rep6.WriteImage -ceq $im6 -and -not $rep6.ByContent) "controle prepare : Rep.Pat, image des reecritures = l IPF"
 Chk '6b5' ($zfOff -and -not $rep6.ZoneFix -and -not $rep6.HeadFix -and $rep6.AsymMix -and $rep6.AsymMix.ContainsKey('1.0') -and $null -eq $rep6.AsymMix['1.0'] -and $rep6.AsymMix.ContainsKey('3.0') -and $null -eq $rep6.AsymMix['3.0'] -and $null -eq (Get-RepAsymExcess $rep6 '1.0') -and $null -ne (Get-RepAsymExcess $rep6 '0.0') -and $mxOff -notmatch '1\.0=' -and (Format-TmValue $rep6.AsymMix['2.0']) -ceq ([regex]::Match($mxOff, '2\.0=([^ }]*)').Groups[1].Value)) "zones et tete entiere suspendues, asymetrie attendue retiree des pistes a table seulement ; decoche : $mxOff ; avec table : $(Format-TmValue $rep6.AsymMix)"
+Chk '6b5t' ($hf6 -and $ht6 -ceq '1.0,3.0 True False False') "temoin, table de la tete 0 seule, « Corriger une tete ecartee de l attendu » coche : correction demandee sans table ($hf6), suspendue pour les deux tetes avec elle (pistes a table, reglage, tete, zones : $ht6)"
 $pm = $mem6.Pat
 Chk '6b6' ($pm -and [double]$pm.Q -eq 0.8 -and -not $mem6.H['0'].KLearn -and -not $mem6.H['1'].KLearn -and $pm.KL['0'] -eq $klOff -and (@($pm.Dir) -join ',') -ceq '0.0,1.1,2.0,2.1' -and $pm.D['0.0'] -ceq $script:PatternTables['A>0|std'].D['0.0'] -and $pm.W['0'] -and $pm.W['1']) "memoire de l ecriture : Q, table, pistes directes ($(@($pm.Dir) -join ','))"
 $fl = $null; if ($pt -and (Test-Path -LiteralPath $pt.File)) { $fb = [System.IO.File]::ReadAllBytes($pt.File); $fl = Get-ScpRevTable $fb; $fx = Get-ScpExtBlock $fb }

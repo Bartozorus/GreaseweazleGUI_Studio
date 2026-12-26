@@ -56,8 +56,10 @@ function Open-WritePage {
     $script:WrSel = $sel
     $script:WrView = 'form'; $script:WrRun = $null; $script:WrResult = $null; $script:WrNote = ''
     if (@('fast', 'slow', 'custom') -notcontains [string]$script:WrMode) { $script:WrMode = 'slow' }
-    Set-WrMode ([string]$script:WrMode) -NoRefresh
-    Update-PrecompForImage $sel.Path
+    # Etape 12u : un seul calcul de « Ce qui va se passer » (Update-WritePlanUi, 145), une fois les reglages poses ; journal inchange
+    $script:WPlanHold = $true
+    try { Set-WrMode ([string]$script:WrMode) -NoRefresh; Update-PrecompForImage $sel.Path }
+    finally { $script:WPlanHold = $false; try { Update-WritePlanUi -NoPage } catch { } }
     $tabWr.Text = Get-WrTitle $sel
     Show-Tab $tabWr
     Update-NavRail
@@ -96,18 +98,20 @@ function Restore-WrTabKeep([switch]$Leave) {
     Restore-WriteTabState $own
 }
 
-function Enter-WrTabSwap { $script:WrTabSwap = 'hold' }   # etape 12s : reglages rendus ou reposes par un changement de page : calculs du profil differes (Update-PrecompForImage, 220)
+function Enter-WrTabSwap { $script:WrTabSwap = 'hold' }   # etape 12s : reglages rendus ou reposes par un changement de page : calculs du profil differes (Update-PrecompForImage, 220) ; etape 12u : et ceux du plan (Update-WritePlanUi, 145)
 
 function Exit-WrTabSwap {
     # Etape 12s : reglages en place : un seul calcul du profil, sans ligne au journal, et aucun quand rien de ce dont il depend n a
-    # change depuis le dernier (Get-WProfileKey, 220). La case --precomp rendue decochee le reste (Set-PrecompFields la recoche)
+    # change depuis le dernier (Get-WProfileKey, 220). La case --precomp rendue decochee le reste (Set-PrecompFields la recoche).
+    # Etape 12u : puis un seul calcul du plan, toujours (des reglages hors de cette cle ont pu changer) ; son erreur ne passe pas a
+    # l appelant, qui a encore son etat a poser (Sync-WrTabKeep) ; la vue de la page est refaite par l appelant
     $script:WrTabSwap = 'quiet'
     try {
         if ([string]$script:WProfileKey) { try { if ([string]$script:WProfileKey -ceq [string](Get-WProfileKey)) { return } } catch { } }
         $pc = [bool]$chkWPrecomp.Checked
         Update-PrecompForImage $txtWFile.Text
         if ([bool]$chkWPrecomp.Checked -ne $pc) { $chkWPrecomp.Checked = $pc }
-    } finally { $script:WrTabSwap = '' }
+    } finally { $script:WrTabSwap = ''; try { Update-WritePlanUi -NoPage } catch { } }
 }
 
 function Sync-WrTabKeep([switch]$Closing, [switch]$Refresh, [switch]$Cancel) {
@@ -120,6 +124,7 @@ function Sync-WrTabKeep([switch]$Closing, [switch]$Refresh, [switch]$Cancel) {
     if ($Cancel) {
         $u = $script:WrTabUndo; $script:WrTabUndo = $null
         if ($u) { Enter-WrTabSwap; try { Restore-WriteTabState $u.Cur } finally { Exit-WrTabSwap }; $script:WrTabKeep = $u.Keep; $script:WrTabBack = $false }
+        if ($script:WrSel -and $tabs.SelectedTab -eq $tabWr -and [string]$script:WrView -eq 'form') { Update-WrFormView }   # etape 12u : page restee affichee
         return
     }
     if ($Closing) { $script:WrTabUndo = $null }
@@ -271,20 +276,28 @@ function Get-WrModeMinutes([string]$mode) {
     # minute (conversion de l image et preparation du flux) [estimation de la conception]. Champ Pistes : ce que « Soignee » en
     # garde (Set-WritePreset, 140 : pas, tetes echangees) ; limite : profil autre qu « Auto » ou precompensation decochee dans
     # l onglet, que « Soignee » remettrait, laissent la table hors du compte
+    # Etape 12u : « Soignee » : controle non applicable (Get-WriteCheckBlocker, 170 : haute densite, GCR, FM, secteurs durs, TG43) : ni
+    # relecture ni reecriture ; pre-effacement par gw write (Get-EraseMode, 150 : haute densite, secteurs durs, TG43, --densel) :
+    # pas de passes d effacement
     $img = [string]$txtWFile.Text; $fmt = [string]$cmbWFmt.Text
     if (@('fast', 'slow') -notcontains $mode -or -not $img) { return $null }
     $n = 160
     try { $set = Get-ImageTrackSet $img; if ($null -ne $set -and $set.Count -gt 0) { $n = $set.Count } } catch { }
     $hd = $false; try { $hd = [bool](Test-ImageHighDensity $img $fmt) } catch { }
     $u = { param($a, [int]$k) [double](Get-GwCmdUnits ([string[]]$a) $k).Units }
-    $pre = if ($hd) { @('--pre-erase') } else { @() }
+    $blk = ''; $noEr = $hd
+    if ($mode -eq 'slow') {
+        try { $blk = [string](Get-WriteCheckBlocker $img $fmt) } catch { $blk = '' }
+        try { if ([string](Get-EraseMode $hd) -ceq 'pre') { $noEr = $true } } catch { }
+    }
+    $pre = if ($noEr) { @('--pre-erase') } else { @() }
     $sec = 0.0
     # 12.15 : effacement en N passes en ecriture lente (Get-WriteErasePasses, 150) ; rapide : un seul
-    if (-not $hd) { $sec += [int](Get-WriteErasePasses ($mode -eq 'slow')) * (& $u @('erase') $n) }
+    if (-not $noEr) { $sec += [int](Get-WriteErasePasses ($mode -eq 'slow')) * (& $u @('erase') $n) }
     # 12.15 rc3 : passes ajoutees aux pistes difficiles (Get-HardErasePlan, 150), une commande par groupe de pistes. Celles des
     # reecritures (regle B, 170) ne sont pas comptees : la passe prevue plus bas porte sur WrRewriteShare des pistes, au-dela
     # de HardRewriteMaxTracks pour une image de 160 pistes, ou l effacement est celui d avant
-    if (-not $hd -and $mode -eq 'slow') {
+    if (-not $noEr -and $mode -eq 'slow') {
         try {
             $he = Get-HardErasePlan $img $fmt $true (Get-EraseMode $hd) ([int](Get-WriteErasePasses $true)) (Get-WriteEraseKeys $img $fmt '' ([int[]]@(0, 1))) (Get-TargetWriteInfo $img $fmt $true)
             if (@($he.Keys).Count -gt 0) { foreach ($ts in (Get-EraseTSpecs $he.Keys)) { $sec += ([int]$he.Pre + [int]$he.Post) * (& $u @('erase', "--tracks=$ts") -1) } }
@@ -295,13 +308,13 @@ function Get-WrModeMinutes([string]$mode) {
         $by = $false
         try {
             $opts = @('write') + @(Get-CommonArgs) + @(Get-WriteFormatArgs)
-            $by = [bool](Get-WriteContentPlan $img $true @{ Post = $true; Blocker = (Get-WriteCheckBlocker $img $fmt) } (Get-EraseMode $hd) '' $opts).On
+            $by = [bool](Get-WriteContentPlan $img $true @{ Post = $true; Blocker = $blk } (Get-EraseMode $hd) '' $opts).On
         } catch { $by = $false }
         try {
             if (Test-PatternOn) {
                 $xt = ([string](Get-TSpecExtras $txtWTracks.Text)).TrimStart(':')
                 $wh = Get-WriteHeads $img $xt $true ([bool]$chkWEraseEmpty.Checked)
-                if (Test-PatternLikely $img $true (Get-TargetWriteInfo $img $fmt $true) @{ Post = $true; Blocker = (Get-WriteCheckBlocker $img $fmt) } $wh.Heads $xt $opts (Get-EraseMode $hd) -Preset) { $by = $true; $sec += 60.0 }
+                if (Test-PatternLikely $img $true (Get-TargetWriteInfo $img $fmt $true) @{ Post = $true; Blocker = $blk } $wh.Heads $xt $opts (Get-EraseMode $hd) -Preset) { $by = $true; $sec += 60.0 }
             }
         } catch { }
         # Cloture de l etape 5 : flux brut ecrit tel quel (Test-RawFluxWrite, 140) : gw ne le verifie pas (journaux du
@@ -310,11 +323,11 @@ function Get-WrModeMinutes([string]$mode) {
         $nv = if ($by -or $raw) { @('--no-verify') } else { @() }
         $h = [int][math]::Ceiling($n / 2)
         $sec += 2 * (& $u (@('write') + $pre + $nv) $h)
-        $sec += 2 * (& $u @('read', '--revs=3') $h)
+        if (-not $blk) { $sec += 2 * (& $u @('read', '--revs=3') $h) }
         if ($chkWWarm -and $chkWWarm.Checked -and $numWWarmMin) { $sec += 60.0 * [double]$numWWarmMin.Value }
         $q = [int][math]::Ceiling($n * [double]$script:WrRewriteShare)
-        if ($q -gt 0) {
-            if (-not $hd) { $sec += & $u @('erase') $q }
+        if ($q -gt 0 -and -not $blk) {
+            if (-not $noEr) { $sec += & $u @('erase') $q }
             $sec += & $u (@('write') + $pre + $nv) $q
             $sec += & $u @('read', '--revs=3') $q
         }
@@ -931,11 +944,46 @@ function Set-WrLineSize($l, [int]$w, [int]$min) {
     return $h
 }
 
+function Set-WrFormWidth {
+    # Etape 12u : cadres, cartes et suivi bornes a la partie visible de la page, comme l ecran de fin (Show-WrResultView) ; page
+    # assez large pour 812 px : places de 522. Bords minimaux (80 px) : fenetre reduite, page sans largeur
+    $w = (Get-WrLineWidth 788) + 24
+    if ($pnlWr1.Width -eq $w -and $pnlWr3.Width -eq $w -and $pnlWrRun.Width -eq $w) { return }
+    $full = ($w -ge 812); $h = [int][math]::Floor((812 - $w) / 2)
+    $pnlWr1.Width = $w; $pnlWr3.Width = $w; $pnlWrRun.Width = $w; $pbWrRun.Width = $w - 28; $lblWrRunText.Width = $w - 54
+    $btnWrDrives.Left = $w - 112
+    # Ligne de la calibration : ses 436 px de 522 gardes, la liste des marques (168 px) lui laisse la place
+    $cmbWrDrive.Width = [math]::Max(80, 180 - $h); $lblWrTarget.Left = 364 - $h
+    $lblWrLine.Left = [math]::Max(256, $w - 448); $lblWrLine.Width = $w - 12 - $lblWrLine.Left; $cmbWrBrand.Width = $lblWrLine.Left - 168 - $(if ($full) { 16 } else { 8 })
+    if ($full) { $cmbWrTarget.Left = 530; $cmbWrTarget.Width = 160 }
+    else { $cmbWrTarget.Left = $lblWrTarget.Right + 4; $cmbWrTarget.Width = [math]::Max(80, $btnWrDrives.Left - 10 - $cmbWrTarget.Left) }
+    $gap = $(if ($full) { 10 } else { 6 }); $cw = [int][math]::Floor(($w - 2 * $gap) / 3); $x = $pnlWr1.Left
+    $lx = $(if ($full) { 14 } else { [math]::Max(6, [math]::Min(14, $cw - 240)) })   # carte de 246 px : 238 px pour la ligne la plus longue
+    foreach ($cd in @($script:WrCards)) {
+        $cd.Left = $x; $cd.Width = $cw; $x += $cw + $gap
+        foreach ($l in @($cd.Tag.Lab)) { $l.Left = $lx; $l.Width = $(if ($full) { 244 } else { $cw - $lx - 2 }) }
+        $cd.Tag.Dur.Left = $lx
+        if ($cd.Tag.Badge) { $cd.Tag.Badge.Left = $cw - 104 }
+        $cd.Invalidate()
+    }
+    foreach ($p in $pnlWr1, $pnlWr3, $pnlWrRun) { $p.Invalidate() }
+}
+
+function Set-WrCardDur($cd) {
+    # Etape 12u : duree d une carte : forme entiere (Tag.DurT), ou forme courte (Tag.DurS, avec la mesure) quand l entiere ne tient
+    # pas dans la carte, bord de la carte choisie (2 px) compris. Largeur du libelle lui-meme : quelques px de plus que TextRenderer
+    if (-not $cd.Tag.Dur -or -not $cd.Tag.DurS) { return }
+    $cd.Tag.Dur.Text = [string]$cd.Tag.DurT
+    if ($cd.Tag.Dur.PreferredWidth -gt $cd.Width - 2 - $cd.Tag.Dur.Left) { $cd.Tag.Dur.Text = [string]$cd.Tag.DurS }
+}
+
 function Set-WrPlanLayout {
     # 12.15 (etape 9) : place des lignes montrees de « Ce qui va se passer » ($script:WrPlanShown, pose par
     # Update-WrFormView), hauteur du cadre, boutons et consigne sous lui. Une ligne trop longue (lecteur cible aux noms
     # longs) passe sur plusieurs lignes ; avant : 786 x 18 px fixes, fin de la ligne cachee. Consigne : largeur bornee aussi
-    # a la partie visible de la page, 42 px de haut ou la hauteur de son texte
+    # a la partie visible de la page, 42 px de haut ou la hauteur de son texte. Etape 12u : cadres et cartes d abord (Set-WrFormWidth)
+    Set-WrFormWidth
+    foreach ($cd in @($script:WrCards)) { Set-WrCardDur $cd }
     $w = Get-WrLineWidth 786
     $y = 30
     for ($i = 0; $i -lt [int]$script:WrPlanShown; $i++) {
@@ -960,7 +1008,9 @@ function Update-WrFormView {
         $m = [string]$cd.Tag.Mode
         if ($cd.Tag.Dur) {
             $mn = Get-WrModeMinutes $m
-            $cd.Tag.Dur.Text = if ($null -eq $mn) { (T 'Durée selon vos choix') } elseif (Test-WrModeMeasure $m ([string]$txtWFile.Text) ([string]$cmbWFmt.Text)) { (T 'Environ {0} min (mesure comprise)') -f "$mn" } else { (T 'Environ {0} min') -f "$mn" }
+            $ms = ($null -ne $mn -and (Test-WrModeMeasure $m ([string]$txtWFile.Text) ([string]$cmbWFmt.Text)))
+            $cd.Tag.Dur.Text = if ($null -eq $mn) { (T 'Durée selon vos choix') } elseif ($ms) { (T 'Environ {0} min (mesure comprise)') -f "$mn" } else { (T 'Environ {0} min') -f "$mn" }
+            $cd.Tag.DurT = [string]$cd.Tag.Dur.Text; $cd.Tag.DurS = $(if ($ms) { (T 'Env. {0} min (mesure comprise)') -f "$mn" } else { '' })   # etape 12u : page etroite (Set-WrCardDur)
         }
         # Etape 12q : image flux ecrite telle quelle (Test-RawFluxWrite, 140, comme « Ce qui va se passer ») : gw ne la verifie pas
         if ($m -ceq 'fast' -and $cd.Tag.Ver) {
@@ -1009,6 +1059,7 @@ function Update-WrRunView {
     # l ecriture ou une calibration : WriteProg, Cal), la duree ecoulee, le bouton « Arreter » (rc12 : actif aussi entre
     # deux commandes gw tant que l operation continue, Invoke-WrStop) ; hauteurs posees ici. 12.15 (etape 9) : une ligne trop
     # longue passe sur plusieurs lignes, comme avant l ecriture (Set-WrLineSize)
+    Set-WrFormWidth                                        # etape 12u
     $r = $script:WrRun
     $t0 = if ($r) { [string]$r.Text0 } else { '' }
     $t = if ([string]$lblWCal.Text -and [string]$lblWCal.Text -cne $t0) { [string]$lblWCal.Text } else { (T "Préparation de l'écriture…") }

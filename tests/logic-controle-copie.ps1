@@ -512,6 +512,7 @@ $jrW = @{}; foreach ($tn in @($tO.Keys)) { $pp = @($tO[$tn])[0].PSObject.Propert
 function Find-WriteZones($rep) { return @() }
 function Add-WriteZoneNote($rep, [int[]]$skipHeads = @()) { return 0 }
 function Update-TargetWriteFp($rep, $reads) { }
+function Set-TargetWriteSame($rep, $reads) { }
 # L13b (12.15, etape 12p) : image ecrite telle quelle avec un point de fin d ecriture (Rep.SpliceWin) : fenetre du point
 # ecartee du constat, comme pour une copie. 0.0 abimee dans la fenetre, 0.1 loin d elle, 1.0 hors du point (sans fenetre),
 # 1.1 decalee de 40 intervalles (bords tolerants)

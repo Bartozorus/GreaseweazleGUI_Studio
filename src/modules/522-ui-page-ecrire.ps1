@@ -9,6 +9,7 @@ $script:WrTabKeep = $null      # etape 12p : reglages de l onglet Ecriture d ava
 $script:WrTabBack = $false     # etape 12r : reglages rendus en quittant la page : prereglage a poser de nouveau au retour (Sync-WrTabKeep, 147)
 $script:WrTabUndo = $null      # etape 12r : reglages d une operation finie sans ecrire, a remettre si la fermeture est annulee (Sync-WrTabKeep)
 $script:WrTabSwap = ''         # etape 12s : changement de page en cours : 'hold', calcul du profil differe ; 'quiet', calcul sans ligne au journal (Enter- et Exit-WrTabSwap, 147)
+$script:WPlanHold = $false     # etape 12u : reglages en train d etre poses a l arrivee de la Bibliotheque : calcul de « Ce qui va se passer » retenu (Open-WritePage, 147 ; Update-WritePlanUi, 145)
 $script:WProfileKey = ''       # etape 12s : etat du dernier calcul du profil de l image (Get-WProfileKey, 220)
 
 $tabWr = New-TabPage (T 'Écrire'); $tabWr.AutoScroll = $true
@@ -81,7 +82,9 @@ $lblWr2.ForeColor = $script:Theme.Accent2
 function New-WrCard([string]$mode, [string]$title, [string[]]$lines, [int]$x, [switch]$Badge, [switch]$Options) {
     # Carte d une facon d ecrire : clic sur toute la carte = choix (Set-WrMode) ; rond de choix et bord dessines a
     # l etat choisi (Tag.On) ; Tag.Dur : libelle de la duree ; Tag.Ver : deuxieme ligne, celle de la verification de gw sur
-    # « Rapide » (Update-WrFormView)
+    # « Rapide » (Update-WrFormView) ; etape 12u : Tag.Lab, lignes, et Tag.Badge, pastille ($null sans elle) : places dans une page
+    # etroite (Set-WrFormWidth, 147)
+    $b = $null
     $p = New-Object System.Windows.Forms.Panel
     $p.Name = "pnlWrCard_$mode"; $p.Location = New-Object System.Drawing.Point($x, 132); $p.Size = '264,134'; $p.BackColor = [System.Drawing.Color]::White
     $p.Cursor = [System.Windows.Forms.Cursors]::Hand
@@ -112,7 +115,7 @@ function New-WrCard([string]$mode, [string]$title, [string[]]$lines, [int]$x, [s
         $p.Controls.Add($o)
         $script:WrOptBtn = $o
     }
-    $p.Tag = @{ Mode = $mode; On = $false; Dur = $d; Ver = $(if ($lab.Count -gt 1) { $lab[1] } else { $null }) }
+    $p.Tag = @{ Mode = $mode; On = $false; Dur = $d; Ver = $(if ($lab.Count -gt 1) { $lab[1] } else { $null }); Lab = $lab; Badge = $b }
     foreach ($c in @($p.Controls) + @($p)) {
         if ($c -is [System.Windows.Forms.Button]) { continue }
         $c.Cursor = [System.Windows.Forms.Cursors]::Hand
@@ -248,7 +251,7 @@ $script:WrRunCtl = @($pnlWrRun, $btnWrStop)
 $script:WrResCtl = @($pnlWrBanner) + @($script:WrTiles) + @($pnlWrMap, $pnlWrAdvice, $btnWrPrimary, $btnWrDetail, $btnWrExport, $btnWrLib, $lblWrFoot)
 foreach ($c in @($script:WrRunCtl) + @($script:WrResCtl)) { $c.Visible = $false }
 $tabWr.Controls.AddRange(@($script:WrFormCtl) + @($script:WrChoiceCtl) + @($script:WrRunCtl) + @($script:WrResCtl))
-$tabWr.Add_SizeChanged({ if ([string]$script:WrView -eq 'form' -and $script:WrPlanShown) { Set-WrPlanLayout } elseif ([string]$script:WrView -eq 'result' -and $script:WrResult -and $lblWrAdvice.Width -ne (Get-WrLineWidth 788)) { Show-WrResultView $script:WrResult } })
+$tabWr.Add_SizeChanged({ if ([string]$script:WrView -eq 'form' -and $script:WrPlanShown) { Set-WrPlanLayout } elseif ([string]$script:WrView -eq 'run') { Update-WrRunView } elseif ([string]$script:WrView -eq 'result' -and $script:WrResult -and $lblWrAdvice.Width -ne (Get-WrLineWidth 788)) { Show-WrResultView $script:WrResult } })
 Set-Btn $btnWrDrives 'Usb'
 Set-Btn $script:WrOptBtn 'Setting'
 Set-Btn $btnWrGo 'Save' 'primary'

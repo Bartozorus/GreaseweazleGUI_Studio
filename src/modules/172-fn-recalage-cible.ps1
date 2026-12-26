@@ -428,7 +428,7 @@ function Get-TargetRecalPlan($tw, $wf, $xc, [bool]$slow) {
     $r = @{ O = @{ 0 = 0.0; 1 = 0.0 }; Used = $false; Text = ''; XDate = @{ 0 = ''; 1 = '' }; XKey = @{ 0 = ''; 1 = '' }; Reads = 0; Last = ''; Brand = ''; BrandText = '' }
     if ($l.Count -eq 0) { return $r }
     $why = New-Object System.Collections.Generic.List[string]
-    $any = $false; $ap = @{ 0 = $false; 1 = $false }; $nBr = 0
+    $any = $false; $ap = @{ 0 = $false; 1 = $false }; $nBr = @{}      # $nBr : tete -> relectures de la marque (etape 12u)
     $man = [bool](Test-ManualPrecomp)
     foreach ($h in 0, 1) {
         $cv = if ($slow) { $l[$(if ($h -eq 0) { 0 } else { $l.Count - 1 })] } else { $l[0] }
@@ -448,7 +448,7 @@ function Get-TargetRecalPlan($tw, $wf, $xc, [bool]$slow) {
         if (-not (Test-TargetRecalValid $e $r.XDate[$h])) { $why.Add(((T 'tête {0} : courbe croisée recalibrée ou calcul changé depuis le recalage') -f "$h")); continue }
         if (-not (Test-TargetRecalKMeasured $wf $h $slow)) { $why.Add(((T 'tête {0} : facteur de la disquette non mesuré (k = 1 par défaut)') -f "$h")); continue }
         $r.O[$h] = [double]$sel.Ns; $r.Used = $true; $ap[$h] = $true
-        if ($sel.Brand) { $r.Brand = [string]$sel.Brand; $nBr = [math]::Max($nBr, [int](Get-TargetRecalReads $e $sel.BrandItems).N) }
+        if ($sel.Brand) { $r.Brand = [string]$sel.Brand; $nBr[$h] = [int](Get-TargetRecalReads $e $sel.BrandItems).N }
         $rd = Get-TargetRecalReads $e $sel.Items
         if ([int]$rd.N -gt $r.Reads) { $r.Reads = [int]$rd.N }
         if ([string]$rd.Last -and (-not $r.Last -or (ConvertTo-RecalDate ([string]$rd.Last)) -gt (ConvertTo-RecalDate $r.Last))) { $r.Last = [string]$rd.Last }
@@ -463,7 +463,13 @@ function Get-TargetRecalPlan($tw, $wf, $xc, [bool]$slow) {
         $vals = if ($slow) { (T 'tête 0 {0}, tête 1 {1}') -f $hv[0], $hv[1] } else { (T '{0} ns, moyenne des deux têtes') -f (Format-UiNum ([double]$r.O[0]) $sg) }
         $r.Text = (T 'recalage du lecteur cible : {0} ({1} relecture(s), dernière le {2}), arrondi au ns et ajouté à la courbe écrite') -f $vals, "$($r.Reads)", $lastTxt
         # 12.15 rc2 (C5.7) : valeur de la marque de cette ecriture : phrase a part (BrandText, journal de l ecriture)
-        if ($r.Brand) { $r.BrandText = (T 'Recalage des disquettes {1} : celui de toutes les disquettes, rapproché des {0} relecture(s) de cette marque.') -f "$nBr", $r.Brand }
+        if ($r.Brand) {
+            # Etape 12u : tete(s) qui ont la valeur de la marque, et leurs relectures
+            $bh = @($nBr.Keys | Sort-Object)
+            $r.BrandText = if ($bh.Count -eq 1) { (T 'Recalage des disquettes {1}, tête {2} seulement : celui de toutes les disquettes, rapproché des {0} relecture(s) de cette marque.') -f "$($nBr[$bh[0]])", $r.Brand, "$($bh[0])" }
+                           elseif ($nBr[0] -ne $nBr[1]) { (T 'Recalage des disquettes {1} : celui de toutes les disquettes, rapproché des relectures de cette marque ({0} pour la tête 0, {2} pour la tête 1).') -f "$($nBr[0])", $r.Brand, "$($nBr[1])" }
+                           else { (T 'Recalage des disquettes {1} : celui de toutes les disquettes, rapproché des {0} relecture(s) de cette marque.') -f "$($nBr[0])", $r.Brand }
+        }
         if ($why.Count -gt 0) { $r.Text += ' (' + ((T 'non appliqué : {0}') -f ($why -join ', ')) + ')' }
     } else {
         $r.Text = (T 'recalage du lecteur cible non appliqué : {0}') -f ($why -join ', ')
@@ -572,8 +578,20 @@ function Get-TargetWriteZoneDz($rep, [int]$lh) {
 function Test-TargetWriteFpSame($a, $b) {
     # 12.15 rc2 (C5.4) : deux memoires d ecriture d une meme disquette ? Meme piste d empreinte et au moins les trois quarts
     # des blocs de l empreinte de $b dans celle de $a (seuil de Test-AlignSameDisk, 190) ; faux sans empreinte
+    # Etape 12u ($a : la nouvelle ecriture) : ou contenu de $b retrouve au controle de $a (Same, Set-TargetWriteSame), si $a
+    # couvre toutes les pistes de $b. $b sans liste (Wrote) : $a doit avoir ecrit les cylindres 0 a 79 de chaque tete de $b,
+    # et au moins autant de pistes sur elles
     $fa = @($a.Fp | Where-Object { $_ }); $fb = @($b.Fp | Where-Object { $_ })
     if ($fa.Count -eq 0 -or $fb.Count -eq 0 -or [int]$a.FpTn -ne [int]$b.FpTn) { return $false }
+    if ($a.Same -and $a.Same.ContainsKey([string]$b.Id)) {
+        $w = ConvertFrom-TrackSpans ([string]$a.Wrote); $o = ConvertFrom-TrackSpans ([string]$b.Wrote)
+        if ($o.Count -eq 0) {
+            $hs = @(@($b.Heads) | Where-Object { $null -ne $_ } | Sort-Object -Unique); if ($hs.Count -eq 0) { $hs = @(0, 1) }
+            foreach ($h in $hs) { foreach ($c in 0..79) { $o["$c.$h"] = $true } }
+            if (@($w.Keys | Where-Object { $hs -contains [int](@($_ -split '\.')[1]) }).Count -lt [int]$b.Tracks) { $o['-'] = $true }
+        }
+        if (@($o.Keys | Where-Object { -not $w.ContainsKey($_) }).Count -eq 0) { return $true }
+    }
     $set = @{}; foreach ($x in $fa) { $set[[string]$x] = $true }
     $n = 0; foreach ($x in $fb) { if ($set.ContainsKey([string]$x)) { $n++ } }
     return ($n * 4 -ge $fb.Count * 3)
@@ -651,6 +669,30 @@ function Test-TargetWriteSameDisk($mem, [byte[]]$data, $tracks) {
     return 'other'
 }
 
+function Set-TargetWriteSame($rep, $reads) {
+    # 12.15 (etape 12u) : memoires plus anciennes du couple ($p.Prev, Older compris) de la MEME image dont l empreinte est
+    # retrouvee dans cette relecture de controle, ou que commence le tour (Test-TargetWriteSameDisk, recherche de la mesure) :
+    # Same de la memoire en attente, identifiant -> $true, lu par Test-TargetWriteFpSame ; jamais enregistre. Seulement sur la
+    # piste de l empreinte de la nouvelle ecriture : une mesure qui n a que la piste de l ancienne la choisirait encore
+    # (Get-TargetWriteMemoryFor) ; et cette piste relue saine : l empreinte d une piste reecrite encore faible pourrait n etre
+    # pas retrouvee sur la disquette de l ancienne. Passe qui relit cette piste : juge de nouveau ; qui ne la relit pas :
+    # inchange. Apres Update-TargetWriteFp ; une erreur laisse la regle d avant (blocs egaux)
+    $p = $script:TargetWritePending
+    if (-not $p -or -not $p.Prev -or -not $rep -or -not $script:ScpStatsOk -or -not [string]$p.Image) { return }
+    if (@($p.Fp | Where-Object { $_ }).Count -eq 0) { $p.Remove('Same'); return }
+    foreach ($rd in @($reads)) {
+        if (-not $rd -or -not $rd.Tracks -or -not $rd.Tracks.ContainsKey([int]$p.FpTn)) { continue }
+        $p.Same = @{}
+        $s = $null; if ($rep.State) { $s = $rep.State["$([math]::Floor([int]$p.FpTn / 2)).$([int]$p.FpTn % 2)"] }
+        if (-not $s -or $s.Bad -or $s.NoSignal -or $s.Weak -or [int]$s.Level -ne 0) { return }
+        $c = @(@(@($p.Prev) + @($p.Prev.Older)) | Where-Object { $_ -and [string]$_.Id -and [string]$_.Image -ieq [string]$p.Image -and @($_.Fp | Where-Object { $_ }).Count -gt 0 -and [int]$_.FpTn -eq [int]$p.FpTn })
+        if ($c.Count -eq 0) { return }
+        $data = [System.IO.File]::ReadAllBytes([string]$rd.Path)
+        foreach ($m in $c) { if ([string](Test-TargetWriteSameDisk $m $data $rep.State) -ceq 'same') { $p.Same[[string]$m.Id] = $true } }
+        return
+    }
+}
+
 function ConvertTo-TrackSpans($keys) {
     # 12.15 (etape 12q) : pistes (cles « c.h ») en un texte court, etendues de cylindres par tete : « 0:0-79;1:0-39,41-79 »
     # (champ Wrote de la memoire d une ecriture) ; '' sans piste
@@ -706,6 +748,15 @@ function Test-TargetWriteBeyond($mem) {
     if (-not $mem -or [string]$mem.Wrote) { return $false }
     $nh = @(@($mem.Heads) | Where-Object { $null -ne $_ } | Sort-Object -Unique).Count; if ($nh -eq 0) { $nh = 2 }
     return ([int]$mem.Tracks -gt 80 * $nh)
+}
+
+function Test-TargetWriteVague($mem) {
+    # 12.15 (etape 12u) : memoire sans la liste des pistes ecrites, d une ecriture de moins de pistes que « Complet (0-79) »
+    # n en relit (80 par tete ecrite) : cylindres choisis a l ecriture, ou image a pistes vides, qui peut depasser le
+    # cylindre 79 : la memoire ne permet pas de le dire
+    if (-not $mem -or [string]$mem.Wrote) { return $false }
+    $nh = @(@($mem.Heads) | Where-Object { $null -ne $_ } | Sort-Object -Unique).Count; if ($nh -eq 0) { $nh = 2 }
+    return ([int]$mem.Tracks -gt 0 -and [int]$mem.Tracks -lt 80 * $nh)
 }
 
 function Get-TargetWriteZoneCyls($rep, [int]$lh) {
@@ -840,6 +891,7 @@ function Complete-TargetWriteMemory([bool]$ok, $rep = $null) {
     }
     # 12.15 rc3 (etape 12i) : ecritures en attente de mesure que la limite de memoires par couple vient de retirer
     $drop = @(); if ($prev) { $drop = @(Get-PatternDropLines $p $prev $src $tgt); foreach ($q in $drop) { $l = [string](ConvertTo-PatternShown $q $tgt); Append-Log $l; Add-PatternRunNote $l } }
+    $p.Remove('Same')   # etape 12u : sert aux deux tris ci-dessus (Get-TargetWriteOlder, Get-PatternDropLines), jamais garde
     if ($over.Count -gt 0) { foreach ($l in @(Get-PatternOverLines $over $tgt)) { Append-Log $l; Add-PatternRunNote $l } }
     try { Set-PatternEnd $src $tgt $drop $true } catch { }   # etape 12j : onglet « Ecriture », affichage seul
     if (-not $script:Restore) { [void](Save-Config) }
@@ -1273,6 +1325,8 @@ function Get-TargetRecalReadback($mem, $tracks, [int]$health, $at, [string]$driv
         if ($cv.Miss.Count -gt 0) { $r.Why.Add(@{ Code = 'tracks'; Text = ((T "la mesure ne contient pas {0} piste(s) écrite(s) ({1}) : mesurez « Complet (0-79) », têtes 0+1") -f "$($cv.Miss.Count)", (Format-TrackList $cv.Miss)) }) }
     } elseif ($keys.Count -ne [int]$mem.Tracks -and (Test-TargetWriteBeyond $mem)) {
         $r.Why.Add(@{ Code = 'tracks'; Text = ((T "{0} piste(s) relue(s), l'écriture en a écrit {1}, au-delà du cylindre 79, avec une version précédente : réécrivez la disquette avec cette version, puis mesurez « Complet (0-79) », têtes 0+1") -f "$($keys.Count)", "$([int]$mem.Tracks)") })
+    } elseif ($keys.Count -ne [int]$mem.Tracks -and (Test-TargetWriteVague $mem)) {
+        $r.Why.Add(@{ Code = 'tracks'; Text = ((T "{0} piste(s) relue(s), l'écriture en a écrit {1}, mais Studio n'a pas gardé lesquelles : si vous aviez choisi à l'écriture une partie des cylindres 0 à 79, mesurez ces mêmes cylindres et les mêmes têtes ; sinon (image à pistes vides ou au-delà du cylindre 79, par exemple), réécrivez la disquette avec cette version, puis mesurez « Complet (0-79) », têtes 0+1") -f "$($keys.Count)", "$([int]$mem.Tracks)") })
     } elseif ($keys.Count -ne [int]$mem.Tracks -or ($cv -and $cv.Miss.Count -gt 0)) { $r.Why.Add(@{ Code = 'tracks'; Text = ((T "{0} piste(s) relue(s), l'écriture en a écrit {1} : mesurez les mêmes cylindres et les mêmes têtes") -f "$($keys.Count)", "$([int]$mem.Tracks)") }) }
     $rh = @($keys | ForEach-Object { [int](@($_ -split '\.')[1]) } | Sort-Object -Unique)
     $wh = @(@($mem.Heads) | ForEach-Object { [int]$_ } | Sort-Object -Unique)
@@ -1563,6 +1617,7 @@ function Invoke-TargetRecalOffer($res, $tracks, [string]$path = '') {
             if ($nlTxt) { Append-Log $nlTxt }
             elseif ($cv -and -not $cv.Plain) { Append-Log ((T "Recalage de la courbe croisée {0} → {1} : non proposé pendant une mesure continue. Faites une mesure simple de la disquette écrite le {2} (« Complet (0-79) », têtes 0+1).") -f $src, $tgt, "$($mem.Date)") }
             elseif (Test-TargetWriteBeyond $mem) { Append-Log ((T "Recalage de la courbe croisée {0} → {1} : non proposé pendant une mesure continue. La disquette a été écrite le {2} avec une version précédente, au-delà du cylindre 79 : réécrivez-la avec cette version, puis faites une mesure simple (« Complet (0-79) », têtes 0+1).") -f $src, $tgt, "$($mem.Date)") }
+            elseif (Test-TargetWriteVague $mem) { Append-Log ((T "Recalage de la courbe croisée {0} → {1} : non proposé pendant une mesure continue. Studio n'a pas gardé la liste des pistes écrites le {2} : si vous aviez choisi à l'écriture une partie des cylindres 0 à 79, faites une mesure simple de ces mêmes cylindres et des mêmes têtes ; sinon (image à pistes vides ou au-delà du cylindre 79, par exemple), réécrivez la disquette avec cette version, puis faites une mesure simple (« Complet (0-79) », têtes 0+1).") -f $src, $tgt, "$($mem.Date)") }
             else { Append-Log ((T "Recalage de la courbe croisée {0} → {1} : non proposé pendant une mesure continue. Faites une mesure simple de toute la disquette écrite le {2} (mêmes cylindres et mêmes têtes que l'écriture).") -f $src, $tgt, "$($mem.Date)") }
         }
         return 'loop'

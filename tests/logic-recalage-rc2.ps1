@@ -39,6 +39,11 @@ $Wt = Get-TestRoot $Wt
 #      de la disquette reconnue seulement.
 #  C54g (cloture de l etape 2) configuration ecrite par les vraies fonctions d export de la rc2 (fichier
 #      config-rc2-export.json du dossier de travail, relu hors depot par les fonctions de la 12.14), relue par la rc2.
+#  C54j a C54o (etape 12u) meme image reecrite, debut du tour a une autre place : une ecriture entiere jouee par les vraies
+#      instructions du controle (170) et la vraie fin d ecriture ; l ancienne est remplacee (C54j), jamais une autre image, un
+#      autre nom, une autre piste d empreinte, ni sans relecture (C54k) ; seulement si toutes ses pistes sont reecrites (C54l) ;
+#      passes suivantes du controle (C54m) ; lignes des disquettes perdues (C54n) ; configuration et memoire choisie par la
+#      mesure (C54o) ; pistes non ecrites d une mesure, ecriture faite par un autre lecteur (C54p).
 #  C56 union des pistes ecartees aux deux echelles dans Test-ContentMeasurable : texte de la fonction, puis (cloture de
 #      l etape 2) ses deux blocs extraits par l arbre syntaxique et executes avec des echelles bouchonnees : avec un
 #      lecteur cible, union ; sans lecteur cible ou sans courbe croisee, echelle propre seule ; echelle croisee en echec,
@@ -47,6 +52,10 @@ $Wt = Get-TestRoot $Wt
 #      bouchonnee) : decision, fenetre et journal = valeur que l ecriture suivante emploiera (Get-TargetRecalPlan), sur le
 #      scenario B, B, A puis A et sur 40 magasins tires ; propose aussi quand seule la valeur de toutes les marques change ;
 #      sans marque : comme avant.
+#  C57j (etape 12u) phrase de la marque au journal : relectures de la marque comptees par tete (une seule tete, nombres differents,
+#      tete non appliquee, ecriture rapide) ; valeurs du recalage calculees a la main.
+#  C59l (etapes 12r et 12u) memoire ancienne sans la liste des pistes : au-dela du cylindre 79, exactement « Complet (0-79) », ou
+#      moins de pistes (les deux cas possibles sont dits) ; mesure simple et continue, francais et anglais.
 #  C59 (etape 12q) liste des pistes ecrites (Wrote) : forme, configuration, taille ; image au-dela du cylindre 79 et image a
 #      pistes vides mesurees de 0 a 79 : recalage propose, pistes non ecrites hors du jugement ; mesure incomplete : refus ;
 #      memoire sans liste et cas nominal : comme avant ; pistes protegees et adaptees d une disquette reconnue.
@@ -586,6 +595,141 @@ $rW = $script:LastTargetWrites['ALPHA>BETA']
 Chk 'C54g' ([int]$iS.N -eq 1 -and [int]$iS.Bad -eq 0 -and [int]$iR.N -ge 1 -and [int]$iR.Bad -eq 0 -and [int]$iW.N -eq 2 -and [int]$iW.Bad -eq 0 -and @($rW.Older).Count -eq 2 -and [string]$rW.Brand -ceq 'KAO' -and $rW.H['0'].ZoneDz.Count -eq 3 -and $jw.Contains('"targetRecalSince"') -and $jw.Contains('"zoneDz"') -and $jw.Contains('"older"')) "fichier $([System.IO.Path]::GetFileName($fw)) ($($jw.Length) caracteres) relu par la rc2 : depuis $($iS.N), recalages $($iR.N), memoires $($iW.N), illisibles $([int]$iS.Bad + [int]$iR.Bad + [int]$iW.Bad)"
 
 # =====================================================================================================================
+'--- C54j a C54o : meme image reecrite, debut du tour a une autre place (etape 12u)'
+Reset-Fk
+# Instructions de Invoke-WriteCheckAnalysis (170) qui emploient les fichiers relus pour l empreinte, extraites telles quelles
+$fWca = @((Get-Ast (Join-Path $mods '170-fn-controle-ecriture.ps1')).FindAll({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -eq 'Invoke-WriteCheckAnalysis' }, $true))[0]
+$tryF = @($fWca.FindAll({ param($x) $x -is [System.Management.Automation.Language.TryStatementAst] -and $x.Body.Extent.Text.Contains('$fpReads') }, $true) | ForEach-Object { $_.Extent.Text })
+$genF = Join-Path $here 'gen-empreinte.ps1'
+[System.IO.File]::WriteAllText($genF, ("function Invoke-FkFpCheck(`$rep, `$fpReads) {`r`n" + ($tryF -join "`r`n") + "`r`n}`r`n"), $utf8b)
+. $genF
+function New-FkTurn([string]$name, [long]$disk, [int]$k) {
+    # Disquette $disk (2 pistes) dont chaque tour commence $k intervalles plus loin
+    $t = @{}
+    foreach ($tn in 0, 1) { $f = New-FkRev ($disk * 1000 + 7 * $tn + 1); if ($k -gt 0) { $f = [int[]]@($f[$k..($f.Length - 1)] + $f[0..($k - 1)]) }; $t[$tn] = @($f, $f, $f) }
+    $p = Join-Path $here $name; Write-FkScp $p $t 3; return $p
+}
+function New-FkSpan([int]$c0, [int]$c1, [int[]]$heads = @(0, 1)) { $k = @{}; foreach ($h in $heads) { for ($c = $c0; $c -le $c1; $c++) { $k["$c.$h"] = $true } }; return $k }
+$stF = @{}; foreach ($k in @((New-FkSpan 0 79).Keys)) { $stF[$k] = @{ Bad = $false; Weak = $false; Level = 0; Ooc = 0.0; R3 = 1.5; R4 = 2.0; Cell = 2000; Asym = 0.0; Score = 60; J = 40 } }
+$WF = '0:0-79;1:0-79'; $IMG = 'jeu.ipf'
+function New-FkOld([string]$id, [string]$at, [string]$path, [int]$tn = 0, [string]$wrote = $WF, [string]$image = $IMG) {
+    # Memoire d une ecriture d avant, empreinte prise sur la piste $tn du fichier $path
+    $m = New-FkMem -id $id -at $at; $m.Image = $image; $m.Wrote = $wrote; $m.Tracks = (ConvertFrom-TrackSpans $wrote).Count; $m.Date = $at.Substring(0, 16)
+    $t = Read-ScpFile $path -IdxJoin; $i = Get-AlignDiskId $t $path '' $stF $(if ($tn -eq 1) { @{ '0.0' = $true } } else { $null })
+    $m.Fp = [string[]]$i.Fp; $m.FpTn = [int]$i.Tn; $m.FpCell = [double]$i.Cell
+    return $m
+}
+function End-FkW([string]$path, $prev, $o = @{}) {
+    # Ecriture entiere jouee : memoire en attente, premier controle ($path), autres passes ($o.More : fichiers, pistes 0 et 1
+    # relues, ou la seule $o.MoreOnly ; $o.Bad : niveau de la piste 0.0 a ces passes), fin. Rend les identifiants gardes, le plus
+    # recent d abord
+    $script:Log.Clear(); $script:LastTargetWrites = @{}; if ($prev) { $script:LastTargetWrites['ALPHA>BETA'] = $prev }
+    if ($o.Also) { $script:LastTargetWrites['GAMMA>BETA'] = $o.Also }
+    $p = New-FkMem -id 'WN'; $p.Src = 'ALPHA'; $p.Tgt = 'BETA'; $p.Image = $(if ($null -ne $o.Image) { $o.Image } else { $IMG }); $p.Rule = $script:TargetRule; if ($o.Pat) { $p.Pat = $o.Pat }
+    Set-TargetWritePending $p
+    $t = Read-ScpFile $path -IdxJoin
+    Invoke-FkFpCheck @{ Round = 0; State = $stF; IpfProt = $o.Prot } @(@{ Path = $path; Tracks = $t })
+    # Empreinte deja prise, fichier devenu illisible a la recherche des anciennes
+    if ($o.Lost) { & { function Update-TargetWriteFp($rep, $reads) { }; Invoke-FkFpCheck @{ Round = 1; State = $stF; IpfProt = $o.Prot } @(@{ Path = [string]$o.Lost; Tracks = $t }) } }
+    foreach ($q in @($o.More)) { if ($q) { $tq = Read-ScpFile $q -IdxJoin; if ($null -ne $o.MoreOnly) { $tq = @{ ([int]$o.MoreOnly) = $tq[[int]$o.MoreOnly] } }; Invoke-FkFpCheck @{ Round = 1; State = $(if ($o.Bad) { @{ '0.0' = @{ Bad = $false; Weak = $false; Level = [int]$o.Bad; Cell = 2000 } } } else { $stF }); IpfProt = $o.Prot } @(@{ Path = $q; Tracks = $tq }) } }
+    $wr = $(if ($o.Wr) { $o.Wr } else { New-FkSpan 0 79 })
+    Complete-TargetWriteMemory $true @{ State = $stF; Written = $wr; HeadPrecomp = @{ 0 = '0=40'; 1 = '0=38' }; Zones = @() }
+    $n = $script:LastTargetWrites['ALPHA>BETA']
+    return (@(@($n) + @($n.Older) | Where-Object { $_ } | ForEach-Object { [string]$_.Id }) -join ',')
+}
+$A0 = New-FkTurn 'tour-a0.scp' 31 0; $D1 = '2026-12-01 10:00:00'; $D2 = '2026-12-02 10:00:00'; $D3 = '2026-12-03 10:00:00'
+$B0 = New-FkTurn 'tour-b0.scp' 47 0
+# C54j : meme contenu, tour commence 1, 2, 4 et 37 intervalles plus loin : les empreintes n ont presque rien de commun
+$bj = @(); $dj = @(); $tour = @{}
+foreach ($k in 1, 2, 4, 37) {
+    $tour[$k] = New-FkTurn "tour-a$k.scp" 31 $k
+    $old = New-FkOld 'WO' $D1 $A0; $r = End-FkW $tour[$k] $old; $n = $script:LastTargetWrites['ALPHA>BETA']
+    $com = @(@($old.Fp) | Where-Object { @($n.Fp) -ccontains $_ }).Count
+    $dj += "$k : $com bloc(s) commun(s) sur $(@($old.Fp).Count), garde $r"
+    if ($com -ge 6 -or @($n.Fp).Count -lt 6 -or $r -cne 'WN') { $bj += "$k" }
+}
+# L ancienne au milieu des autres : elle seule part, l ordre reste
+$pj = New-FkOld 'WX' $D3 $B0 0 $WF 'autre.ipf'; $pj.Older = @((New-FkOld 'WO' $D2 $A0), (New-FkOld 'WY' $D1 $B0 0 $WF 'tiers.ipf'))
+$rj = End-FkW $tour[4] $pj; if ($rj -cne 'WN,WX,WY') { $bj += "au milieu : $rj" }
+Chk 'C54j' ($bj.Count -eq 0) "meme image reecrite, debut du tour decale : l ancienne est remplacee ; $($dj -join ' ; ') ; au milieu des autres : $rj ; ecarts : $(if ($bj.Count) { $bj -join ', ' } else { 'aucun' })"
+# C54k : temoins, l ancienne est gardee
+$bk = @(); $kk = @(
+    @('autre image de meme nom', $B0, (New-FkOld 'WO' $D1 $A0), @{}),
+    @('meme contenu, autre nom', $tour[4], (New-FkOld 'WO' $D1 $A0 0 $WF 'copie.ipf'), @{}),
+    @('image sans nom', $tour[4], (New-FkOld 'WO' $D1 $A0 0 $WF ''), @{ Image = '' }),
+    @('ancienne reconnue sur une autre piste', $tour[4], (New-FkOld 'WO' $D1 $A0 1), @{}),
+    @('nouvelle reconnue sur une autre piste', $tour[4], (New-FkOld 'WO' $D1 $A0), @{ Prot = @{ '0.0' = $true } }),
+    @('fichier relu illisible', $tour[4], (New-FkOld 'WO' $D1 $A0), @{ Lost = (Join-Path $here 'absent.scp') }))
+foreach ($q in $kk) { $r = ''; try { $r = End-FkW $q[1] $q[2] $q[3] } catch { $r = "erreur : $($_.Exception.Message)" }; if ($r -cne 'WN,WO') { $bk += "$($q[0]) : $r" } }
+Chk 'C54k' ($bk.Count -eq 0) "ancienne ecriture gardee : $(@($kk | ForEach-Object { $_[0] }) -join ', ') ; ecarts : $(if ($bk.Count) { $bk -join ' // ' } else { 'aucun' })"
+# C54l : la nouvelle doit couvrir toutes les pistes de l ancienne ; ancienne sans liste (version anterieure) : cylindres 0 a 79 de
+# ses tetes, et autant de pistes ; le meme nombre ne suffit pas, meme si l image a des pistes vides : il ne dit pas lesquelles
+$not = New-FkSpan 0 79; $not.Remove('40.1')
+$bl = @(); $kl = @(
+    @('reecriture des cylindres 0 a 9', $WF, 160, @(0, 1), (New-FkSpan 0 9), $false),
+    @('une piste de l ancienne non reecrite', $WF, 160, @(0, 1), $not, $false),
+    @('ancienne partielle, nouvelle entiere', '0:0-39;1:0-39', 80, @(0, 1), (New-FkSpan 0 79), $true),
+    @('meme etendue partielle', '0:0-39;1:0-39', 80, @(0, 1), (New-FkSpan 0 39), $true),
+    @('autant de pistes, mais d autres', '0:0-79', 80, @(0), (New-FkSpan 0 39), $false),
+    @('sans liste, 160 et 160', '', 160, @(0, 1), (New-FkSpan 0 79), $true),
+    @('sans liste, 160 et 80', '', 160, @(0, 1), (New-FkSpan 0 39), $false),
+    @('sans liste, 80 sur une tete et 80 sur deux', '', 80, @(0), (New-FkSpan 0 39), $false),
+    @('sans liste, 164 et 160', '', 164, @(0, 1), (New-FkSpan 0 79), $false),
+    @('sans liste, 82 sur une tete et 160 sur deux', '', 82, @(0), (New-FkSpan 0 79), $false),
+    @('sans liste, 164 et 164', '', 164, @(0, 1), (New-FkSpan 0 81), $true),
+    @('avec liste, image aux cylindres 70 a 79 vides, memes pistes', '0:0-69;1:0-69', 140, @(0, 1), (New-FkSpan 0 69), $true),
+    @('sans liste, image aux cylindres 70 a 79 vides, memes pistes', '', 140, @(0, 1), (New-FkSpan 0 69), $false),
+    @('sans liste, 80 et 80, etendue inconnue', '', 80, @(0, 1), (New-FkSpan 0 39), $false))
+foreach ($q in $kl) {
+    $old = New-FkOld 'WO' $D1 $A0; $old.Wrote = $q[1]; $old.Tracks = $q[2]; $old.Heads = [int[]]$q[3]; if (-not $q[1]) { $old.Remove('Wrote') }
+    $r = End-FkW $tour[4] $old @{ Wr = $q[4] }; $w = $(if ($q[5]) { 'WN' } else { 'WN,WO' }); if ($r -cne $w) { $bl += "$($q[0]) : $r" }
+}
+Chk 'C54l' ($bl.Count -eq 0) "$($kl.Count) etendues : remplacee seulement si toutes ses pistes sont reecrites ; ecarts : $(if ($bl.Count) { $bl -join ' // ' } else { 'aucun' })"
+# C54m : passes suivantes : piste relue avec le meme contenu ou non relue : remplacee ; relue autre, sans empreinte ou encore
+# faible : gardee
+$V0 = Join-Path $here 'tour-vide.scp'; $fv = [int[]]::new(21000); for ($i = 0; $i -lt 21000; $i++) { $fv[$i] = 4000 }; Write-FkScp $V0 @{ 0 = @($fv, $fv, $fv); 1 = @($fv, $fv, $fv) } 3
+$bm = @(); $dm2 = @(foreach ($q in @(@('meme contenu', @{ More = @($tour[37]) }, 'WN'), @('piste non relue', @{ More = @($B0); MoreOnly = 1 }, 'WN'), @('autre contenu', @{ More = @($B0) }, 'WN,WO'),
+                                     @('empreinte perdue', @{ More = @($V0) }, 'WN,WO'), @('piste encore faible', @{ More = @($tour[37]); Bad = 1 }, 'WN,WO'), @('autre contenu puis le bon', @{ More = @($B0, $tour[2]) }, 'WN'))) {
+    $r = End-FkW $tour[4] (New-FkOld 'WO' $D1 $A0) $q[1]; if ($r -cne $q[2]) { $bm += "$($q[0]) : $r" }; "$($q[0]) : $r" })
+Chk 'C54m' ($bm.Count -eq 0) "passes suivantes du controle : $($dm2 -join ' ; ')"
+# C54n : lignes des disquettes perdues : quatre ecritures en attente, la premiere reecrite : jamais « 4 au plus » ; la nouvelle qui
+# n apprendra rien : la perte est dite
+& {
+    function Test-PatternOn { return $true }
+    $mk = { param($id, $at, $path, $img) $m = New-FkOld $id $at $path 0 $WF $img; $m.Rule = $script:TargetRule; $m.Pat = New-PatternWriteMem @{ 0 = $true; 1 = $true }; $m }
+    $four = { $m = & $mk 'W4' '2026-12-04 10:00:00' $B0 'b4.ipf'; $m.Older = @((& $mk 'W3' $D3 $B0 'b3.ipf'), (& $mk 'W2' $D2 $B0 'b2.ipf'), (& $mk 'WO' $D1 $A0 $IMG)); $m }
+    $pr = & $four; $wt = @(@($pr) + @($pr.Older) | Where-Object { Test-PatternWaits $_ 'ALPHA' 'BETA' }).Count
+    $rn = @(foreach ($q in @(@($IMG, $true, $tour[4]), @($IMG, $false, $tour[4]), @('b5.ipf', $true, $tour[4]))) {
+        $r = End-FkW $q[2] (& $four) @{ Image = $q[0]; Pat = (New-PatternWriteMem @{ 0 = $q[1]; 1 = $q[1] }) }
+        @{ R = $r; Max = @($script:Log | Where-Object { $_.Contains("n'est plus gardée en mémoire (4 au plus") }).Count; Rep = @($script:Log | Where-Object { $_.Contains('elle remplace en mémoire celle du 2026-12-01 10:00') }).Count }
+    })
+    $tn = @($rn | ForEach-Object { "$($_.R) $($_.Max) $($_.Rep)" }) -join ' ; '
+    Chk 'C54n' ($wt -eq 4 -and $tn -ceq 'WN,W4,W3,W2 0 0 ; WN,W4,W3,W2 0 1 ; WN,W4,W3,W2 1 0') "ecritures gardees, lignes « 4 au plus », lignes « remplace en memoire » ($wt en attente) : meme image, puis meme image sans rien a apprendre, puis autre image (limite atteinte) : $tn"
+}
+# C54o : configuration : memes champs, rien de plus ; une configuration relue garde ses doublons ; memoire choisie par la mesure :
+# la plus recente, doublon garde ou non ; mesure de la seule piste de l ancienne : l ancienne, d ou la condition sur la piste
+[void](End-FkW $tour[4] (New-FkOld 'WO' $D1 $A0)); $nO = $script:LastTargetWrites['ALPHA>BETA']; $cO = Export-LastTargetWrites
+$kO = @($cO['ALPHA>BETA'].Keys) -join ','; $jO = $cO | ConvertTo-Json -Depth 10
+$okC = ($kO -ceq "$keys1214,fp,fpTn,fpCell,wrote" -and -not $nO.ContainsKey('Same') -and -not $nO.ContainsKey('Prev') -and $jO -notmatch '(?i)"same"')
+$nO.Older = @((New-FkOld 'WO' $D1 $A0)); $iO = Import-LastTargetWrites ((Export-LastTargetWrites | ConvertTo-Json -Depth 10) | ConvertFrom-Json); $okI = ([int]$iO.N -eq 1 -and @($script:LastTargetWrites['ALPHA>BETA'].Older).Count -eq 1)
+$wO1 = Get-FkWm (Get-TargetWriteMemoryFor 'BETA' $A0 $stF); $script:LastTargetWrites['ALPHA>BETA'].Older = @(); $wO2 = Get-FkWm (Get-TargetWriteMemoryFor 'BETA' $A0 $stF)
+[void](End-FkW $tour[4] (New-FkOld 'WO' $D1 $A0 1)); $P1 = Join-Path $here 'tour-piste1.scp'; $f1 = New-FkRev (31 * 1000 + 8); Write-FkScp $P1 @{ 1 = @($f1, $f1, $f1) } 3
+$wO3 = Get-FkWm (Get-TargetWriteMemoryFor 'BETA' $P1 $stF)
+Chk 'C54o' ($okC -and $okI -and $wO1 -ceq 'WN/same/True' -and $wO2 -ceq $wO1 -and $wO3 -ceq 'WO/same/False') "configuration : $kO ; doublon d une configuration relue garde ($okI) ; mesure : $wO1 avec le doublon, $wO2 sans ; mesure de la seule piste 0.1 : $wO3"
+# C54p : pistes 80 et 81 mesurees et non ecrites (Get-TargetWriteUnwritten). Ancienne sans liste remplacee : elles ne sont plus jugees ;
+# avec la liste : comme avant. Reecriture de 0 a 69 : l ancienne reste et dit d ou viennent les cylindres 70 a 79. Meme image ecrite par
+# un autre lecteur (GAMMA) : gardee
+$sP = @{}; foreach ($k in @((New-FkSpan 0 81).Keys)) { $sP[$k] = $stF['0.0'] }
+$dP = @(foreach ($q in @(@('sans liste', '', (New-FkSpan 0 79), $false), @('avec liste', $WF, (New-FkSpan 0 79), $false), @('0 a 69', $WF, (New-FkSpan 0 69), $false), @('autre lecteur', $WF, (New-FkSpan 0 79), $true))) {
+    $old = New-FkOld 'WO' $D1 $A0; if (-not $q[1]) { $old.Remove('Wrote') }
+    $r = $(if ($q[3]) { End-FkW $tour[4] $null @{ Wr = $q[2]; Also = $old } } else { End-FkW $tour[4] $old @{ Wr = $q[2] } })
+    $u = Get-TargetWriteUnwritten 'BETA' $sP $tour[4]
+    "$($q[0]) : $r $([string]$script:LastTargetWrites['GAMMA>BETA'].Id) $(if ($u) { @($u.Keys.Keys | Sort-Object) -join ' ' } else { 'aucune' })"
+}) -join ' ; '
+Chk 'C54p' ($dP -ceq 'sans liste : WN  80.0 80.1 81.0 81.1 ; avec liste : WN  80.0 80.1 81.0 81.1 ; 0 a 69 : WN,WO  80.0 80.1 81.0 81.1 ; autre lecteur : WN WO 80.0 80.1 81.0 81.1') "ecritures gardees et pistes non ecrites : $dP"
+Reset-Fk
+
+# =====================================================================================================================
 '--- C56 : pistes ecartees aux deux echelles'
 $a276 = Get-Ast (Join-Path $mods '276-fn-contenu-mesure.ps1')
 $ftc = @($a276.FindAll({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -eq 'Test-ContentMeasurable' }, $false))[0].Extent.Text
@@ -817,21 +961,42 @@ $c59k = ($f1.Contains('pourra recaler') -and -not $f1.Contains('ne servira pas')
 Chk 'C59k' $c59k "$mn pistes par tete : promesse ; une de moins ou une protegee : tete nommee ; aucune tete : « $f4 » ; relecture : « $l6 »"
 
 # C59l (etape 12r) : memoire sans liste au-dela de « Complet (0-79) » : jamais « memes cylindres » ; bornes 160 / 161 pistes sur
-# deux tetes, 80 / 82 sur une ; meme etendue relue : pas de refus sur le compte ; image ordinaire et liste connue : textes d avant
+# deux tetes, 80 / 82 sur une ; meme etendue relue : pas de refus sur le compte ; image ordinaire et liste connue : textes d avant.
+# Etape 12u : moins de pistes que « Complet (0-79) » (B 'v') : cylindres choisis, ou image a pistes vides qui peut depasser le
+# cylindre 79 : les deux cas sont dits ; bornes 159 / 160 et 79 / 80 ; nombre de pistes inconnu (0) : texte d avant
 $tOrd = "{0} piste(s) relue(s), l'écriture en a écrit {1} : mesurez les mêmes cylindres et les mêmes têtes"
 $tLpB = 'Recalage de la courbe croisée ALPHA → BETA : non proposé pendant une mesure continue. La disquette a été écrite le 22/11/2026 10:00 avec une version précédente, au-delà du cylindre 79 : réécrivez-la avec cette version, puis faites une mesure simple (« Complet (0-79) », têtes 0+1).'
+$tVag = "{0} piste(s) relue(s), l'écriture en a écrit {1}, mais Studio n'a pas gardé lesquelles : si vous aviez choisi à l'écriture une partie des cylindres 0 à 79, mesurez ces mêmes cylindres et les mêmes têtes ; sinon (image à pistes vides ou au-delà du cylindre 79, par exemple), réécrivez la disquette avec cette version, puis mesurez « Complet (0-79) », têtes 0+1"
+$tLpV = "Recalage de la courbe croisée ALPHA → BETA : non proposé pendant une mesure continue. Studio n'a pas gardé la liste des pistes écrites le 22/11/2026 10:00 : si vous aviez choisi à l'écriture une partie des cylindres 0 à 79, faites une mesure simple de ces mêmes cylindres et des mêmes têtes ; sinon (image à pistes vides ou au-delà du cylindre 79, par exemple), réécrivez la disquette avec cette version, puis faites une mesure simple (« Complet (0-79) », têtes 0+1)."
 $b59 = @(); Reset-Fk
-foreach ($c in @(@{ T = 160; H = @(0, 1); B = $false }, @{ T = 161; H = @(0, 1); B = $true }, @{ T = 164; H = @(0, 1); B = $true }, @{ T = 80; H = @(0); B = $false }, @{ T = 82; H = @(0); B = $true }, @{ T = 82; H = @(0, 1); B = $false }, @{ T = 162; H = @(); B = $true })) {
+foreach ($c in @(@{ T = 160; H = @(0, 1); B = 'o' }, @{ T = 161; H = @(0, 1); B = 'b' }, @{ T = 164; H = @(0, 1); B = 'b' }, @{ T = 80; H = @(0); B = 'o' }, @{ T = 82; H = @(0); B = 'b' }, @{ T = 82; H = @(0, 1); B = 'v' }, @{ T = 162; H = @(); B = 'b' },
+                 @{ T = 159; H = @(0, 1); B = 'v' }, @{ T = 154; H = @(0, 1); B = 'v' }, @{ T = 79; H = @(0); B = 'v' }, @{ T = 159; H = @(); B = 'v' }, @{ T = 0; H = @(0, 1); B = 'o' })) {
     $m = New-FkWrote '' $c.T; $m.Heads = [int[]]$c.H; $q = "$($c.T) pistes, $(@($c.H).Count) tete(s)"
     $why = @((Get-TargetRecalReadback $m $rd40 0 $AT 'BETA' 'BETA').Why | Where-Object { $_.Code -ceq 'tracks' } | ForEach-Object { [string]$_.Text })
-    if ($why.Count -ne 1 -or $why[0] -cne ($(if ($c.B) { $tBey } else { $tOrd }) -f '156', "$($c.T)")) { $b59 += "refus, $q" }
+    if ($why.Count -ne 1 -or $why[0] -cne (@{ o = $tOrd; b = $tBey; v = $tVag }[$c.B] -f '156', "$($c.T)")) { $b59 += "refus, $q" }
     $script:AlignLoop = $true; $script:QualView = @{ Pass = 1 }; [void](Invoke-FkRead $m $rd80); $lq = [string]@($script:Log)[-1]; $script:AlignLoop = $false
-    if ($c.B -ne ($lq -ceq $tLpB) -or ($c.B -and $lq.Contains('mêmes cylindres')) -or (-not $c.B -and -not $lq.EndsWith("(mêmes cylindres et mêmes têtes que l'écriture)."))) { $b59 += "continue, $q" }
+    if (($c.B -ceq 'b') -ne ($lq -ceq $tLpB) -or ($c.B -ceq 'v') -ne ($lq -ceq $tLpV) -or ($c.B -ceq 'b' -and $lq.Contains('mêmes cylindres')) -or ($c.B -ceq 'o' -and -not $lq.EndsWith("(mêmes cylindres et mêmes têtes que l'écriture)."))) { $b59 += "continue, $q" }
+}
+# Image de 82 cylindres a 10 pistes vides ecrite par une version anterieure : « Complet (0-79) » relit 160 pistes, plus que les 154 ecrites
+if ((Invoke-FkRead (New-FkWrote '' 154) $rd80) -cne 'refused' -or -not ([string]@($script:Log)[-1]).EndsWith('non proposé : ' + ($tVag -f '160', '154') + '.')) { $b59 += "154 pistes, 0 a 79 relus : $(@($script:Log)[-1])" }
+# Cylindres 0 a 39 choisis a l ecriture : les memes relus, aucun refus sur le compte ; toute la disquette relue : les deux cas
+$rdH = New-FkRead @{ 0 = 6.0; 1 = 4.0 } $GB 40
+if (@((Get-TargetRecalReadback (New-FkWrote '' 80) $rdH 0 $AT 'BETA' 'BETA').Why | Where-Object { $_.Code -ceq 'tracks' }).Count) { $b59 += '80 pistes, memes cylindres relus' }
+$rdH = New-FkRead @{ 0 = 6.0; 1 = 4.0 } $GB 60; if ((Invoke-FkRead (New-FkWrote '' 120) $rdH) -cne 'declined') { $b59 += "120 pistes, memes cylindres relus : $(@($script:Log)[-1])" }
+if (-not (@((Get-TargetRecalReadback (New-FkWrote '' 80) $rd80 0 $AT 'BETA' 'BETA').Why | Where-Object { $_.Code -ceq 'tracks' } | ForEach-Object { [string]$_.Text }) -join '|').Equals(($tVag -f '160', '80'))) { $b59 += '80 pistes, tout relu' }
+# Memoire avec la liste : jamais le texte des deux cas
+foreach ($m in (New-FkWrote '0:0-59;1:0-59' 120), (New-FkWrote '0:1-60;1:0-39,41-79' 139)) {
+    if (@((Get-TargetRecalReadback $m $rdO 0 $AT 'BETA' 'BETA').Why | Where-Object { ([string]$_.Text).Contains('lesquelles') }).Count) { $b59 += "liste connue, $($m.Tracks) pistes" }
+    $script:AlignLoop = $true; $script:QualView = @{ Pass = 1 }; [void](Invoke-FkRead $m $rd80); $lq = [string]@($script:Log)[-1]; $script:AlignLoop = $false
+    if (-not $lq.Contains('non proposé pendant une mesure continue') -or $lq.Contains('pas gardé la liste')) { $b59 += "liste connue, continue, $($m.Tracks) pistes" }
 }
 if ((Invoke-FkRead (New-FkWrote '' 164) (New-FkRead @{ 0 = 6.0; 1 = 4.0 } $GB 82)) -cne 'declined') { $b59 += 'meme etendue relue' }
 $script:Lang = 'en'; $eB = @((T $tBey), (T $tLpB.Replace('ALPHA', '{0}').Replace('BETA', '{1}').Replace('22/11/2026 10:00', '{2}'))); $script:Lang = 'fr'
 if ($eB[0] -cne '{0} track(s) read back, the write wrote {1}, beyond cylinder 79, with an earlier version: write the disk again with this version, then measure "Full (0-79)", heads 0+1' -or -not $eB[1].EndsWith('with an earlier version, beyond cylinder 79: write it again with this version, then make a single measurement ("Full (0-79)", heads 0+1).')) { $b59 += 'anglais' }
-Chk 'C59l' ($b59.Count -eq 0) "memoire sans liste d une image au-dela du cylindre 79 : reecrire puis « Complet (0-79) » ; image ordinaire : textes d avant ; ecarts : $(if ($b59.Count) { $b59 -join ' ; ' } else { 'aucun' })"
+$script:Lang = 'en'; $eV = @((T $tVag), (T $tLpV.Replace('ALPHA', '{0}').Replace('BETA', '{1}').Replace('22/11/2026 10:00', '{2}'))); $script:Lang = 'fr'
+if ($eV[0] -cne '{0} track(s) read back, the write wrote {1}, but Studio did not keep which ones: if you had chosen part of cylinders 0 to 79 for the write, measure those same cylinders and the same heads; otherwise (image with empty tracks or beyond cylinder 79, for example), write the disk again with this version, then measure "Full (0-79)", heads 0+1' -or
+    $eV[1] -cne 'Cross curve adjustment {0} → {1}: not offered during a continuous measurement. Studio did not keep the list of tracks written on {2}: if you had chosen part of cylinders 0 to 79 for the write, make a single measurement of those same cylinders and the same heads; otherwise (image with empty tracks or beyond cylinder 79, for example), write the disk again with this version, then make a single measurement ("Full (0-79)", heads 0+1).') { $b59 += 'anglais, deux cas' }
+Chk 'C59l' ($b59.Count -eq 0) "memoire sans liste d une image au-dela du cylindre 79 : reecrire puis « Complet (0-79) » ; moins de pistes : les deux cas possibles ; image ordinaire : textes d avant ; ecarts : $(if ($b59.Count) { $b59 -join ' ; ' } else { 'aucun' })"
 
 # =====================================================================================================================
 '--- C60 : valeur de chaque marque a la page « Lecteurs » (12.15, etape 12r)'
@@ -981,6 +1146,29 @@ $nL = @(Get-TargetRecalNotes $uL).Count
 $script:Lang = 'en'; $f61 = @((T 'Recalage des disquettes {1} : celui de toutes les disquettes, rapproché des {0} relecture(s) de cette marque.'), (T $tBr)); $script:Lang = 'fr'
 Chk 'C61f' ([string]$pf.BrandText -ceq 'Recalage des disquettes KAO : celui de toutes les disquettes, rapproché des 2 relecture(s) de cette marque.' -and [string]$pf.Text -clike '*(5 relecture(s), dernière le 20/11/2026)*' -and $rf -ceq 'declined' -and @([regex]::Matches($wf1, [regex]::Escape($tBr))).Count -eq 1 -and $wf1.Contains('au lieu de +3,9 ns sur 5 relecture(s)') -and
             $rg -ceq 'declined' -and -not $wg1.Contains($tBr) -and $nL -eq 0 -and $f61[0] -ceq 'Adjustment for {1} disks: that of all disks, moved towards the {0} read-back(s) of this brand.' -and $f61[1] -ceq 'The value for the disks of a brand starts from that of all disks and moves away from it as the read-backs of this brand add up.') "journal de l ecriture : « $($pf.Text) » « $($pf.BrandText) » ; fenetre avec tri $rf, sans tri $rg"
+# C57j (etape 12u) : la phrase de la marque dit la tete et le nombre de relectures de chacune. Valeurs a la main, f(n) = 3n / (3n + 1) :
+# SONY 12, KAO 4 et 3 : 0,9 x (19/3 + 6/7 x (3,5 - 19/3)) = 3,5 ; SONY 12, KAO 4 (une relecture : pas de tri) : 6/7 x 8 = 6,9 ;
+# SONY 12, KAO 4, 3 et 5 : 12/13 x (6 + 0,9 x (4 - 6)) = 3,9
+$b57 = @(); $d57 = @()
+$k2 = @(@(12.0, 'SONY'), @(4.0, 'KAO'), @(3.0, 'KAO')); $k1 = @(@(12.0, 'SONY'), @(4.0, 'KAO')); $k3 = $k2 + @(, @(5.0, 'KAO'))
+$tOne = 'Recalage des disquettes KAO, tête {0} seulement : celui de toutes les disquettes, rapproché des 2 relecture(s) de cette marque.'
+$tTwo = 'Recalage des disquettes KAO : celui de toutes les disquettes, rapproché des relectures de cette marque ({0} pour la tête 0, {1} pour la tête 1).'
+$tSam = 'Recalage des disquettes KAO : celui de toutes les disquettes, rapproché des 2 relecture(s) de cette marque.'
+foreach ($c in @(@{ N = 'tete 0 seule'; L = $k2, $k1; O = 3.5, 6.9; T = ($tOne -f 0) }, @{ N = 'tete 1 seule'; L = $k1, $k2; O = 6.9, 3.5; T = ($tOne -f 1) },
+                 @{ N = '3 et 2'; L = $k3, $k2; O = 3.9, 3.5; T = ($tTwo -f 3, 2) }, @{ N = '2 et 3'; L = $k2, $k3; O = 3.5, 3.9; T = ($tTwo -f 2, 3) }, @{ N = 'meme nombre'; L = $k2, $k2; O = 3.5, 3.5; T = $tSam },
+                 @{ N = 'tete 1 non mesuree'; L = $k2, $k2; O = 3.5, 0; T = ($tOne -f 0); K1 = 'defaut' }, @{ N = 'tete 0 recalibree'; L = $k2, $k3; O = 0, 3.9; T = $tOne.Replace('des 2', 'des 3') -f 1; X0 = '20/11/2026 08:00' },
+                 @{ N = 'aucune tete appliquee'; L = $k2, $k2; O = 0, 0; T = ''; K0 = 'defaut'; K1 = 'defaut' }, @{ N = 'aucun tri'; L = $k1, $k1; O = 6.9, 6.9; T = '' }, @{ N = 'profil Manuel'; L = $k2, $k1; O = 0, 0; T = ''; Man = $true },
+                 @{ N = 'rapide, tete 0 seule'; L = $k2, $k1; O = 5.2, 5.2; T = ($tOne -f 0); Fast = $true }, @{ N = 'rapide, 3 et 2'; L = $k3, $k2; O = 3.7, 3.7; T = ($tTwo -f 3, 2); Fast = $true })) {
+    Reset-Fk; Set-FkHead 0 $c.L[0]; Set-FkHead 1 $c.L[1]; $script:Manual = [bool]$c.Man
+    $xj = @(@{ Date = $(if ($c.X0) { $c.X0 } else { $XD }); Head = 0; Spec = '0=60:40=44:70=36' }, @{ Date = $XD; Head = 1; Spec = '0=58:40=42:70=34' })
+    $pj = Get-TargetRecalPlan @{ Src = 'ALPHA'; Tgt = 'BETA'; Fam = 'std' } @{ Apply = $true; Src = @{ 0 = $(if ($c.K0) { $c.K0 } else { 'mesure' }); 1 = $(if ($c.K1) { $c.K1 } else { 'mesure' }) }; Brand = 'KAO' } $xj (-not $c.Fast)
+    $script:Manual = $false; $d57 += "$($c.N) $($pj.O[0]) / $($pj.O[1])"
+    if ([string]$pj.BrandText -cne $c.T) { $b57 += "$($c.N) : « $($pj.BrandText) »" }
+    if (-not (Near ([double]$pj.O[0]) $c.O[0]) -or -not (Near ([double]$pj.O[1]) $c.O[1]) -or [bool]$pj.Used -ne [bool]($c.O[0] -or $c.O[1]) -or [bool]$pj.Text -ne $true -or [string]$pj.XDate[0] -cne $xj[0].Date -or [string]$pj.XDate[1] -cne $XD) { $b57 += "$($c.N) : valeurs $($pj.O[0]) / $($pj.O[1]), « $($pj.Text) »" }
+}
+$script:Lang = 'en'; $e57 = @((T 'Recalage des disquettes {1}, tête {2} seulement : celui de toutes les disquettes, rapproché des {0} relecture(s) de cette marque.'), (T 'Recalage des disquettes {1} : celui de toutes les disquettes, rapproché des relectures de cette marque ({0} pour la tête 0, {2} pour la tête 1).')); $script:Lang = 'fr'
+if ($e57[0] -cne 'Adjustment for {1} disks, head {2} only: that of all disks, moved towards the {0} read-back(s) of this brand.' -or $e57[1] -cne 'Adjustment for {1} disks: that of all disks, moved towards the read-backs of this brand ({0} for head 0, {2} for head 1).') { $b57 += 'anglais' }
+Chk 'C57j' ($b57.Count -eq 0) "phrase de la marque au journal, tete par tete ; valeurs (ns) : $($d57 -join ' ; ') ; ecarts : $(if ($b57.Count) { $b57 -join ' // ' } else { 'aucun' })"
 # C61g : configuration : memes champs qu avant pour un magasin trie par marque ; valeur du magasin = toutes les disquettes
 Reset-Fk; Set-FkStore @(@(12.0, 'SONY'), @(12.0, 'SONY'), @(4.0, 'KAO'), @(4.0, 'KAO'))
 $jg = (Export-TargetRecal) | ConvertTo-Json -Depth 8; $og = $jg | ConvertFrom-Json; $eg = $og.'ALPHA>BETA|std_h0'

@@ -395,7 +395,8 @@ function Invoke-GwPortRetry {
     # 12.15 rc4 : aussi relance d un effacement qui ne repondait plus (Hang, Test-GwHangEnd) : rien n est relance si l operation a
     # ete abandonnee depuis l arret (etapes ou file changees, autre commande gw lancee), ni trop tard (GwHangLateSec), ni apres un
     # recul de l horloge (le temps passe n est plus connu ; le minuteur, 600, n attend pas alors l heure prevue) ; Fresh :
-    # premiere tentative apres un blocage, une reprise de port reste possible ensuite
+    # premiere tentative apres un blocage, une reprise de port reste possible ensuite. Etape 12u : l annulation dit sa vraie
+    # raison (veille, ou heure de l ordinateur changee) d apres un compteur du systeme (Tick, Get-GwTick)
     $r = $script:GwPortRetry; $script:GwPortRetry = $null
     if (-not $r) { return }
     $disk = ''
@@ -403,6 +404,9 @@ function Invoke-GwPortRetry {
     if ($r.Hang) {
         $orphan = ([int]$r.Chain -ne $script:Chain.Count -or [int]$r.Queue -ne $script:WriteQueue.Count -or $r.Start -ne $script:GwStart)
         $dt = ((Get-Date) - $r.From).TotalSeconds
+        # Etape 12u : l heure a change : recul, ou avance que le compteur du systeme ne confirme pas
+        $clk = ($dt -lt -5)
+        if (-not $clk -and $null -ne $r.Tick -and $dt -gt [double]$script:GwHangLateSec) { $clk = ((Get-GwTick) - [double]$r.Tick) -le [double]$script:GwHangLateSec }
         if ($orphan -or $dt -gt [double]$script:GwHangLateSec -or $dt -lt -5) {
             $script:GwHangN = 0
             if ($orphan) { Append-Log (T "Relance de l'effacement annulée : l'opération a été abandonnée entre-temps.") }
@@ -410,8 +414,8 @@ function Invoke-GwPortRetry {
                 # Etape 12q : disquette d origine d une restauration en partie effacee : ni « relancez l operation », ni l etat
                 # general, mais les pistes a retablir et ce qu il faut faire (Get-RestoreLostText, 300)
                 $lost = [string](Get-GwHangOrigText)
-                if ($lost) { $script:GwHangMsg = $(if ($dt -lt 0) { (T "Relance de l'effacement annulée : l'heure de l'ordinateur a changé pendant l'attente.") } else { (T "Relance de l'effacement annulée : trop de temps a passé depuis l'arrêt de gw (ordinateur en veille ?).") }) + "`n`n" + $lost }
-                else { $script:GwHangMsg = $(if ($dt -lt 0) { (T "Relance de l'effacement annulée : l'heure de l'ordinateur a changé pendant l'attente. Vérifiez la disquette, puis relancez l'opération.") } else { (T "Relance de l'effacement annulée : trop de temps a passé depuis l'arrêt de gw (ordinateur en veille ?). Vérifiez la disquette, puis relancez l'opération.") }) + "`n`n" + (Get-GwHangDiskText) }
+                if ($lost) { $script:GwHangMsg = $(if ($clk) { (T "Relance de l'effacement annulée : l'heure de l'ordinateur a changé pendant l'attente.") } else { (T "Relance de l'effacement annulée : trop de temps a passé depuis l'arrêt de gw (ordinateur en veille ?).") }) + "`n`n" + $lost }
+                else { $script:GwHangMsg = $(if ($clk) { (T "Relance de l'effacement annulée : l'heure de l'ordinateur a changé pendant l'attente. Vérifiez la disquette, puis relancez l'opération.") } else { (T "Relance de l'effacement annulée : trop de temps a passé depuis l'arrêt de gw (ordinateur en veille ?). Vérifiez la disquette, puis relancez l'opération.") }) + "`n`n" + (Get-GwHangDiskText) }
                 Reset-GwSequence
             }
             # Abandon par une autre operation, qui tourne encore : son affichage n est pas touche
@@ -753,11 +757,19 @@ function Test-GwEraseHang([datetime]$now) {
     # Etape 12r : plus d une piste annoncee depuis le premier blocage de cet effacement, ou d autres commandes avant lui
     $script:GwHangMany = [bool](([int]$script:GwHangN -gt 0 -and $script:GwHangMany) -or $script:ProgSeen.Count -gt 1 -or [int]$script:SeqCmds -gt 1)
     # Etat de la disquette, etapes et file releves maintenant : une operation abandonnee avant la relance se verra
-    $script:GwHang = @{ Track = "$($Matches[1]).$($Matches[2])"; Sec = [int][math]::Floor($script:GwQuietMs / 1000.0); Disk = [string](Get-GwHangDiskText); At = $now
+    $script:GwHang = @{ Track = "$($Matches[1]).$($Matches[2])"; Sec = [int][math]::Floor($script:GwQuietMs / 1000.0); Disk = [string](Get-GwHangDiskText); At = $now; Tick = (Get-GwTick)
                         Chain = $script:Chain.Count; Queue = $script:WriteQueue.Count; WaitMs = 0.0; Stuck = $false }
     $script:GwSilentWarned = $true      # pas de « La commande continue » (Test-GwSilence) apres l arret demande
     try { $script:GwProc.Kill($true) } catch { try { $script:GwProc.Kill() } catch { } }
     return $true
+}
+
+function Get-GwTick {
+    # Etape 12u : secondes d un compteur du systeme qui ne suit pas l heure du poste : choisit la RAISON d une annulation
+    # (Invoke-GwPortRetry), jamais l annulation elle-meme. Compteur de performance de Windows, qui compte aussi le temps passe
+    # en veille et en veille prolongee (documentation de Microsoft, « Acquiring high-resolution time stamps ») : apres une
+    # vraie veille, il a avance comme l heure
+    return ([double][System.Diagnostics.Stopwatch]::GetTimestamp() / [double][System.Diagnostics.Stopwatch]::Frequency)
 }
 
 function Add-GwHangGuard($r, $h) {
@@ -766,6 +778,7 @@ function Add-GwHangGuard($r, $h) {
     # « Arreter » dit alors que des pistes sont vierges (Get-WriteStopEraseText, 170)
     $r.Hang = $true; $r.Start = $script:GwStart
     $r.From = $(if ($h) { $h.At } else { Get-Date })
+    $r.Tick = $(if ($h) { $h.Tick } else { Get-GwTick })      # etape 12u
     $r.Chain = $(if ($h) { [int]$h.Chain } else { $script:Chain.Count })
     $r.Queue = $(if ($h) { [int]$h.Queue } else { $script:WriteQueue.Count })
     $script:GwIsErase = $true
@@ -847,6 +860,9 @@ function Read-GwOutput([bool]$flush) {
     if ($script:Detect) { return }                      # detection des lecteurs : sortie analysee, pas affichee
     if ($script:GwIsWrite) {
         foreach ($l in $lines) {
+            # Etape 12u : gw 1.23 annonce une piste avant de l effacer (--pre-erase) et de l ecrire (tools/write.py) : seules
+            # l annonce de la suivante et la ligne de bilan prouvent qu elle est finie (Get-RestoreLostText, 300)
+            if (-not $script:Cal -and $l -match '^T(\d+)\.(\d+)\b[^:]*: (?:Erasing|Writing) Track') { $script:WriteOpen = "$($Matches[1]).$($Matches[2])" }
             if ($l -match '^T(\d+)\.(\d+)\b[^:]*:.*Retry #(\d+)') {
                 $k = "$($Matches[1]).$($Matches[2])"; $n = [int]$Matches[3]
                 if (-not $script:WriteRetries.ContainsKey($k) -or $n -gt $script:WriteRetries[$k]) { $script:WriteRetries[$k] = $n }
@@ -859,7 +875,7 @@ function Read-GwOutput([bool]$flush) {
                 if ($script:EraseLog) { $script:EraseLog.Written["$($Matches[1]).$($Matches[2])"] = $true }   # 12.8.2 (Start-ImageWrite, 170)
             }
             if ($l -match '^(All tracks verified|No tracks verified|\d+ tracks verified)') {
-                $script:GwWriteSummary = $true
+                $script:GwWriteSummary = $true; $script:WriteOpen = ''
                 # Etape 12p : bilan de gw garde pour l ecran de fin (Get-WrResult, 147) : 'all', 'none' ou 'some', toutes les
                 # commandes d ecriture de l image ensemble, reecritures du controle exclues
                 $wp = $script:WriteProg

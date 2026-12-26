@@ -284,11 +284,13 @@ function Reset-QualityView {
     Update-QualityView
 }
 
-function Set-QualityCheckState([int]$lvl, [string]$text, [string]$short, [int]$nWeak) {
-    # Verdict du controle apres ecriture (Complete-WriteCheck, niveau 0, 2 ou 3) sur le resultat du controle
+function Set-QualityCheckState([int]$lvl, [string]$text, [string]$short, [int]$nWeak, [string]$mini = '') {
+    # Verdict du controle apres ecriture (Complete-WriteCheck, niveau 0, 2 ou 3) sur le resultat du controle ; $mini (etape 12u) :
+    # forme breve de $short pour la carte, quand il ne tient pas dans la fenetre (vide : forme generale, Get-QualityCardModel) ;
+    # $nWeak : pistes faibles que dit le titre, sans celles qui n ont que d etre non comparees
     $r = $script:QualView.Res
     if (-not $r -or $r.Kind -ne 'check') { return }
-    $r.CheckLvl = $lvl; $r.Health = $(if ($lvl -le 0) { 0 } elseif ($lvl -le 2) { 1 } else { 2 }); $r.HealthText = $text; $r.HealthSub = $short; $r.Weak = $nWeak
+    $r.CheckLvl = $lvl; $r.Health = $(if ($lvl -le 0) { 0 } elseif ($lvl -le 2) { 1 } else { 2 }); $r.HealthText = $text; $r.HealthSub = $short; $r.HealthMini = $mini; $r.Weak = $nWeak
     Update-QualityView
 }
 
@@ -368,7 +370,7 @@ function Get-QualityCardModel($v) {
     $edge = [System.Drawing.Color]::FromArgb(205, 212, 224)
     $m = @{ Back = $wh; Bar = $edge; Icon = 'none'; Badge = ''; GreyIcon = $false; Score = [string][char]0x2013; ScoreInk = $th.Muted
             Caption = (T 'pire piste · plus bas = mieux'); CaptionInk = $th.Muted; Level = ''; LevelInk = $th.Muted; Line2 = ''; Line2Short = ''; Line2More = @()
-            Line2Ink = $th.Muted; Line3 = ''; Line3Short = ''; Line3More = @(); Line3Ink = $th.Muted; StateIcon = ''; State = ''; StateInk = $th.Muted; Sub = ''; SubShort = ''; SubMore = @(); SubInk = $th.Muted; Chip = ''; ChipBack = $th.Muted
+            Line2Ink = $th.Muted; Line3 = ''; Line3Short = ''; Line3More = @(); Line3Ink = $th.Muted; StateIcon = ''; State = ''; StateInk = $th.Muted; Sub = ''; SubShort = ''; SubMore = @(); SubEnd = @(); SubInk = $th.Muted; Chip = ''; ChipBack = $th.Muted
             Tip = ''; Access = '' }
     $r = $v.Res
     $at = if ($r -and $r.At -is [datetime]) { $r.At.ToString('HH:mm') } else { '' }
@@ -410,7 +412,11 @@ function Get-QualityCardModel($v) {
         $count = [int]$r.Count; $bad = [int]$r.Bad; $lvl = [int]$r.Lvl; $hl = [int]$r.Health
         $m.State = Get-QualStateTitle $r
         $m.StateIcon = $(if ($hl -ge 0) { "h$hl" } else { '' })
-        if ($r.Kind -eq 'check') { $m.Sub = [string]$r.HealthSub; $m.SubShort = $m.Sub }
+        if ($r.Kind -eq 'check') {
+            $m.Sub = [string]$r.HealthSub; $m.SubShort = $m.Sub
+            # Etape 12u : formes breves (Set-QualityCheckState) ; verdict entier dans l infobulle (Res.HealthText)
+            if ($m.Sub) { $m.SubEnd = @(@([string]$r.HealthMini, (T "bilan du contrôle : voir l'infobulle")) | Where-Object { $_ }) }
+        }
         else {
             $keys = if ($hl -eq 2) { @($r.CritKeys) } elseif ($hl -eq 1) { @($r.WatchKeys) } else { @() }
             # 12.14 : aucune piste jugee (toutes protegees d un IPF ou sans signal, Res.NTracks 0) : « aucune piste jugée »
@@ -437,11 +443,28 @@ function Get-QualityCardModel($v) {
             $m.SubShort = $part + ' · ' + $at
             # Etape 12s : pistes non ecrites et pistes sans signal : formes plus courtes quand la ligne ne tient pas
             # (Render-QualityCard) : mentions raccourcies, puis sans l heure ni « à confirmer » (258 px a la fenetre minimale) ;
-            # texte entier dans l infobulle (Res.HealthText)
+            # texte entier dans l infobulle (Res.HealthText). Etape 12u : trop de pistes sans signal : la seconde forme, sans
+            # « à confirmer », n existe pas : la carte passe au renvoi a l infobulle (SubEnd)
             $nNw = @($r.NoWrKeys | Where-Object { $_ }).Count; $nNs = @($r.NoSigKeys | Where-Object { $_ }).Count
             if ($nNw -gt 0 -and $nNs -gt 0 -and -not $r.NoFormat) {
                 $m.SubMore = @($p0 + $(if ($r.NoSigMany -or $r.NoSigTooMany) { (T ', {0} non écrite(s), {1} sans signal (à confirmer)') -f "$nNw", "$nNs" } else { (T ', {0} non écrite(s), {1} sans signal') -f "$nNw", "$nNs" }) + ' · ' + $at)
-                $m.SubMore += $(if ($p0 -ceq $cln -and [int]$r.NTracks -gt 0) { (T '{0}/{1} propres') -f "$($r.NTracks)", "$($r.NTracks)" } else { $p0 }) + ((T ', {0} non écrite(s), {1} sans signal') -f "$nNw", "$nNs")
+                if (-not $r.NoSigMany -and -not $r.NoSigTooMany) { $m.SubMore += $(if ($p0 -ceq $cln -and [int]$r.NTracks -gt 0) { (T '{0}/{1} propres') -f "$($r.NTracks)", "$($r.NTracks)" } else { $p0 }) + ((T ', {0} non écrite(s), {1} sans signal') -f "$nNw", "$nNs") }
+            }
+            # Etape 12u : dernieres formes (SubEnd, apres SubMore) ; la derniere tient toujours dans 258 px : sans l heure, puis
+            # sans la liste des pistes, puis l etat seul et le renvoi a l infobulle (ligne entiere et Res.HealthText)
+            $m.SubEnd = @($part)
+            if (-not $r.NoFormat) {
+                $nNj = @($r.ProtKeys | Where-Object { $_ }).Count + $nNw + $nNs
+                $cb = if ($hl -eq 2) { (T '{0} piste(s) en erreur') -f "$($keys.Count)" }
+                      elseif ($hl -eq 1 -and -not $r.NoSigMany) { (T '{0}/{1} piste(s) marginale(s)') -f "$($keys.Count)", "$($r.NTracks)" }
+                      elseif ([int]$r.NTracks -gt 0) { (T '{0}/{1} propres') -f "$($r.NTracks)", "$($r.NTracks)" } else { $cln }
+                # Trop de pistes sans signal : « lecture a confirmer » n est jamais reduite a un compte : renvoi a l infobulle
+                if (-not $r.NoSigMany -and -not $r.NoSigTooMany) {
+                    $c = $cb; if ($r.TargetWarn) { $c += (T ', déconseillée (lecteur cible)') }; if ($nNj -gt 0) { $c += ((T ', {0} non jugée(s)') -f "$nNj") }
+                    if ($c -cne $cb) { $m.SubEnd += $c }      # etat seul : la forme suivante, avec le renvoi, dit plus
+                    if ($r.TargetWarn) { $m.SubEnd += (T "déconseillée (lecteur cible) · voir l'infobulle") }
+                }
+                $m.SubEnd += ($cb + (T " · voir l'infobulle"))
             }
             $m.Sub = if ($r.Ctx) { $part + ' · ' + ((T 'lecteur {0}, têtes {1}, {2} tours · {3}') -f "$($r.Ctx.Drive)", "$($r.Ctx.Heads)", "$($r.Ctx.Revs)", $at) } else { $m.SubShort }
         }
@@ -549,6 +572,7 @@ function Get-QualityCardModel($v) {
     if ($m.Chip) { $tips += ($m.Chip + (T ' : ') + $m.Line2) } elseif ($v.State -eq 'empty' -and $m.Line2) { $tips += $m.Line2 }
     if ($prevTip) { $tips += $prevTip }
     if ($show -eq $true -and $fullL2) { $tips += $fullL2 }
+    if ($r -and $null -ne $show -and $r.Kind -ne 'check' -and $m.Sub) { $tips += ((T 'Ligne entière : {0}') -f $m.Sub) }   # etape 12u : la carte peut n en montrer qu une forme breve
     if ($r -and $null -ne $show) { if ($r.HealthText) { $tips += [string]$r.HealthText }; if ($r.ScoreText) { $tips += [string]$r.ScoreText }; if ($r.AsymText) { $tips += [string]$r.AsymText }; if ($r.OffsetText) { $tips += [string]$r.OffsetText } }   # 12.11 : AsymText, resume de l asymetrie (Get-AsymSummaryText, 190) ; 12.15 rc2 (C5.3) : OffsetText, decalage corrigible, a part
     $tips += ''
     $tips += (T "État du support : basé uniquement sur les erreurs, les trous de signal, la stabilité entre tours et le jitter. Erreurs comptées sans le premier intervalle de la lecture ni, en double densité, le raccord d'écriture dans la zone de ± 1 ms autour de l'index ; stabilité mesurée sur des tours alignés (double densité, 3 tours ou plus).`nIndépendant du contenu : comparable d'une disquette à l'autre.")
@@ -752,7 +776,7 @@ function Render-QualityCard {
             $tx = $lay.StX
             if ($m.StateIcon) { $g.DrawImage((Get-QualityIcon $m.StateIcon 20 -Grey:([bool]$m.GreyIcon)), $lay.StX, 8, 20, 20); $tx = $lay.StX + 26 }
             [System.Windows.Forms.TextRenderer]::DrawText($g, $m.State, $fState, (New-Object System.Drawing.Rectangle($tx, 6, [math]::Max(10, $w - 10 - $tx), 24)), $m.StateInk, $m.Back, $tf)
-            $sub = Get-QualFitText $m.Sub $m.SubShort $fSmall $lay.StW $m.SubMore
+            $sub = Get-QualFitText $m.Sub $m.SubShort $fSmall $lay.StW (@($m.SubMore) + @($m.SubEnd))
             [System.Windows.Forms.TextRenderer]::DrawText($g, $sub, $fSmall, (New-Object System.Drawing.Rectangle($lay.StX, 32, $lay.StW, 20)), $m.SubInk, $m.Back, $tf)
         }
     } finally { $g.Dispose() }

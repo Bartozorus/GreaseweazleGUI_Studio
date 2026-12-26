@@ -186,7 +186,7 @@ $script:GwHangSec = 15; $script:GwHangMax = 2; $script:GwHangLateSec = 60; $scri
 # Etape 12r : effacement sans aucune piste annoncee depuis son lancement : dit apres GwNoLineSec secondes de silence observe, sans arret
 # (valeur de prudence, non mesuree) ; GwNoLine : la barre d etat le dit encore ; GwHangMany : plus d une piste a pu etre effacee
 $script:GwNoLineSec = 30; $script:GwNoLine = $false; $script:GwHangMany = $false
-# GwHang : arret demande (@{ Track ; Sec ; Disk ; At ; Chain ; Queue ; WaitMs ; Stuck }) ; GwHangN : relances faites de la commande ;
+# GwHang : arret demande (@{ Track ; Sec ; Disk ; At ; Tick ; Chain ; Queue ; WaitMs ; Stuck }) ; GwHangN : relances faites de la commande ;
 # GwHangOff : « Arreter » ou fermeture, gw pas encore fini : ni arret ni relance de cette commande ; GwHangMsg : avis a montrer
 # au repos (600) ; GwQuiet* : silence compte, derniere ligne vue (GwLastOut) et dernier passage du minuteur
 $script:GwHang = $null; $script:GwHangN = 0; $script:GwHangOff = $false; $script:GwHangMsg = ''
@@ -196,6 +196,7 @@ $script:GwDriveKey  = $null     # lecteur du gw en cours s il peut faire tourner
                                 # minuteur a la fin de la commande, seulement si le moteur a tourne)
 $script:WriteRetries = @{}      # pistes ayant necessite des retries a l ecriture : 'cyl.tete' -> nb max de retries
 $script:WriteTracks  = @{}      # pistes annoncees « Writing Track » par la derniere ecriture gw : 'cyl.tete' -> $true
+$script:WriteOpen    = ''       # etape 12u : piste annoncee par gw write et pas encore finie a coup sur (Read-GwOutput, 110 ; Get-RestoreLostText, 300)
 $script:WriteQueue   = New-Object System.Collections.Queue   # ecriture lente : commandes gw write restantes (une par tete)
 $script:AlPos       = $null     # guide : position courante du stepper en crans declares (0 = repere)
 $script:AlLastMove  = 0         # guide : dernier deplacement declare (+1 / -1 / 0)

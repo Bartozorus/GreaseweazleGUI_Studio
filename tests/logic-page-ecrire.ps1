@@ -16,11 +16,13 @@ $Wt = Get-TestRoot $Wt
 #  D1b (12.15 rc2, etape 7, rendu hors ecran) : duree de la carte (instruction reelle de Update-WrFormView) entiere dans
 #      la carte de 264 px (police reelle de 522), de 1 a 999 min, francais et anglais.
 #  D2  12.15 : soignee avec 8 passes d effacement (7 effacements de plus) ; rapide inchangee.
+#  D3  etape 12u : soignee sans controle possible (haute densite, GCR, secteurs durs) ou avec pre-effacement par gw write.
 #  R3  12.15 rc4 (etape 12p) : fins sans bilan du controle : mode, verification de gw (faite, partielle, non faite), controle non
 #      applicable, interrompu ou non fait ; gw en cause pendant une reecriture ; textes francais et anglais. R4 : Get-WrCtl.
 #  K1  etape 12p : « Sur mesure » rend a l onglet Ecriture ses reglages d avant le prereglage pose par la page (vrais controles).
 #  K2  etape 12r : reglages de l onglet Ecriture rendus aussi en quittant la page et a la fermeture ; retour : prereglage pose de nouveau.
 #  K3  etape 12s : ces changements de page n ecrivent rien au journal et ne recalculent le profil de l image que s il change.
+#  K4  etape 12u : un seul calcul du plan (Update-WritePlanUi, 145) par changement de page et par arrivee de la Bibliotheque.
 #  U1  Update-WrRun : attente, retour aux choix quand rien n est ecrit, ecran de fin.
 #  W1  Start-LibWrite (130) depuis la page : image donnee, prereglage ou reglages de l onglet, onglet Ecriture non affiche.
 #  Q1  Set-WritePreset -Quiet (140) : memes reglages, aucune ligne de journal ; Exit-OpOverride : issue notee.
@@ -42,6 +44,7 @@ $Wt = Get-TestRoot $Wt
 #  X5  12.15 rc3 : conseil dans la partie visible de la page, quelle que soit sa largeur, sans plafond de hauteur.
 #  X6  12.15 rc4 : cases, carte, boutons et note de l ecran de fin dans la meme largeur.
 #  X7  etape 12q : carte « Rapide » d une image flux ecrite telle quelle : aucune piste verifiee par gw ; suivi de meme.
+#  X8  etape 12u : cadres, cartes et suivi dans la partie visible d une page etroite ; places de 522 des 812 px.
 #  X2  rc10 : rendu du suivi (Update-WrRunView) sur de vrais controles : textes, gras, detail sous l etape en cours,
 #      hauteurs.
 #  E1  rc10 : Export-WrReport : journal et tableau des pistes, meme date et heure, ligne de journal ; sans tableau.
@@ -361,6 +364,10 @@ if ($fh.Count -ne 1) { $d1b += 'police de la carte introuvable' } else {
             $d1bw += "$lg « $t » $mw px"
             if (14 + $mw + 6 -gt 264) { $d1b += "$lg « $t » : $mw px" }
         }
+        # Etape 12u : carte de 246 px (fenetre a sa taille minimale) : libelle a 6 px, bord de 2 px : l une des deux formes tient (X8 : libelle reel)
+        $m2 = @('Environ {0} min (mesure comprise)', 'Env. {0} min (mesure comprise)' | ForEach-Object { [System.Windows.Forms.TextRenderer]::MeasureText(((T $_) -f '999'), $fhf).Width })
+        $d1bw += "$lg, carte de 246 px : $($m2 -join ' ou ') px pour 238"; if (($m2 | Measure-Object -Minimum).Minimum -gt 238) { $d1b += "$lg, carte de 246 px : $($m2 -join ' et ') px" }
+        if ($lg -eq 'en' -and (T 'Env. {0} min (mesure comprise)') -ceq 'Env. {0} min (mesure comprise)') { $d1b += 'entree anglaise courte absente' }
         if ((T 'Environ {0} min (mesure comprise)') -ceq 'Environ {0} min (mesure comprise)' -and $lg -eq 'en') { $d1b += 'entree anglaise absente' }
     }
     $script:Lang = 'fr'; $fhf.Dispose()
@@ -372,6 +379,43 @@ Chk 'D1' ($d1f -eq 4 -and $d1s -eq 6 -and $d1v -eq 8 -and $d1w -eq 10 -and $null
 # = 546,4 s, 10 min ; rapide inchangee (une passe)
 $script:PePasses = 8; $script:PeBy = $true; $d2s = Get-WrModeMinutes 'slow'; $d2f = Get-WrModeMinutes 'fast'; $script:PePasses = 1
 Chk 'D2' ($d2s -eq 11 -and $d2f -eq $d1f) "durees estimees avec 8 passes d effacement, 160 pistes : soignee $d2s min (11 attendues : 7 effacements de 41,8 s de plus et la passe de reecriture, 618,6 s) ; rapide $d2f min, inchangee ($d1f)"
+
+# D3 (etape 12u) : « Soignee » d une image que l analyse de flux ne juge pas : ni relecture ni reecriture (New-WriteCheck, 170, ne
+# part pas) ; pre-effacement par gw write (Get-EraseMode 'pre') : pas de passes de gw erase. Couts (040) : ecriture 0,40, avec
+# pre-effacement + 0,21, avec verification + 0,58. Haute densite, 160 pistes : 2 x (5 + 80 x 1,19) = 200,4 s, 4 min (8 avant) ;
+# GCR, 8 passes : 8 x 41,8 + 2 x (5 + 80 x 0,98) = 501,2 s, 9 min (13 avant) ; GCR, 35 pistes d une face : 149,7 s, 3 min (4 avant)
+$d3 = [ordered]@{}; $d3i = @(); $sv3 = @{}; foreach ($n in 'Get-ImageTrackSet', 'Test-ImageHighDensity', 'Get-WriteCheckBlocker', 'Get-EraseMode', 'Get-WriteContentPlan') { $sv3[$n] = (Get-Item "function:$n").ScriptBlock }
+function Get-ImageTrackSet([string]$p) { $s = @{}; for ($c = 0; $c -lt [int]$script:PeCyl; $c++) { for ($h = 0; $h -lt [int]$script:PeHds; $h++) { $s["$c.$h"] = $true } }; return $s }
+function Test-ImageHighDensity([string]$i, [string]$f) { return [bool]$script:PeHd }
+function Get-WriteCheckBlocker([string]$i, [string]$f) { if ($script:PeBlk -ceq 'erreur') { throw 'image illisible' }; if ($script:PeBlk) { return [string]$script:PeBlk }; return $null }
+function Get-EraseMode([bool]$hd) { if ($hd -or $script:PeEr) { return 'pre' }; return 'hfreq' }
+function Get-WriteContentPlan([string]$i, [bool]$s, $pc) { return @{ On = [bool]($script:PeBy -and -not $pc.Blocker) } }
+$script:PePasses = 8; $script:PeBy = $false
+foreach ($c in @(@{ N = 'haute densite, 160 pistes'; Hd = $true; Blk = 'hd'; W = 4 }, @{ N = 'GCR, 160 pistes'; Blk = 'gcr'; W = 9 }, @{ N = 'GCR, 35 pistes, une face'; Blk = 'gcr'; Cyl = 35; Hds = 1; W = 3 }, @{ N = 'secteurs durs, 160 pistes'; Blk = 'durs'; Er = $true; W = 4 },
+                 @{ N = 'haute densite, prechauffage de 2 min'; Hd = $true; Blk = 'hd'; Warm = $true; W = 6 }, @{ N = '--densel, controle possible'; Er = $true; W = 8 }, @{ N = 'aucun obstacle'; W = 13 }, @{ N = 'obstacle inconnu (erreur) : controle compte'; Blk = 'erreur'; W = 13 })) {
+    $script:PeHd = [bool]$c.Hd; $script:PeBlk = [string]$c.Blk; $script:PeEr = [bool]$c.Er; $script:PeCyl = $(if ($c.Cyl) { $c.Cyl } else { 80 }); $script:PeHds = $(if ($c.Hds) { $c.Hds } else { 2 }); $chkWWarm.Checked = [bool]$c.Warm
+    $g = Get-WrModeMinutes 'slow'; $d3[$c.N] = ($g -eq $c.W); $d3i += "$($c.N) $g"
+}
+$chkWWarm.Checked = $false
+# « Rapide » : la meme duree avec et sans obstacle (avant comme apres : effacement, ecriture et verification de gw)
+$script:PeHd = $false; $script:PeCyl = 80; $script:PeHds = 2; $script:PeBlk = 'gcr'; $script:PeEr = $true; $d3['rapide : inchangee'] = ((Get-WrModeMinutes 'fast') -eq $d1f)
+# Vraies Get-WriteCheckBlocker, Get-EraseMode et leurs appels, vraies tables (040)
+$sbR = New-Object System.Text.StringBuilder
+foreach ($n in 'Get-WriteCheckBlocker', 'Get-EraseMode', 'Get-EraseFallbackNote', 'Get-HighDensityReason', 'Get-ImageEncoding', 'Test-HdFormat') { [void]$sbR.AppendLine($all[$n].Extent.Text) }
+$n40 = 0; foreach ($st in (Get-PeAst (Join-Path $mods '040-etat-formats.ps1')).EndBlock.Statements) { if ($st.Extent.Text.StartsWith('$script:GwFormats') -or $st.Extent.Text.StartsWith('$script:ExtDefaultFmt')) { [void]$sbR.AppendLine($st.Extent.Text); $n40++ } }   # --densel, controle possible : 200,4 + 2 x (5 + 80 x 0,8) + une passe de 40 pistes (52,6 + 37) = 428 s, 8 min
+$genD = Join-Path $here 'gen-duree-reelle.ps1'; [System.IO.File]::WriteAllText($genD, $sbR.ToString(), (New-Object System.Text.UTF8Encoding($true)))
+. $genD; function Test-ImageHighDensity([string]$i, [string]$f) { return [bool](Get-HighDensityReason $i $f) }
+$chkWHard = New-Object System.Windows.Forms.CheckBox; $chkWTG43 = New-Object System.Windows.Forms.CheckBox; $cmbWDensel = New-Object System.Windows.Forms.ComboBox; $cmbWDensel.Text = '(non)'
+$f3d = $txtWFile.Text; $m3d = $cmbWFmt.Text; $d3['tables de 040'] = ($n40 -ge 2)
+foreach ($c in @(@('x.d64', '(auto)', 160, '', 9), @('x.d64', '(auto)', 35, '', 3), @('x.img', 'ibm.1440', 160, '', 4), @('x.adf', 'amiga.amigados', 160, 'durs', 4), @('x.adf', 'amiga.amigados', 160, 'tg43', 4), @('x.adf', 'amiga.amigados', 160, 'densel', 8), @('x.adf', 'amiga.amigados', 160, '', 13))) {
+    $txtWFile.Text = $c[0]; $cmbWFmt.Text = $c[1]; if ($c[2] -eq 35) { $script:PeCyl = 35; $script:PeHds = 1 } else { $script:PeCyl = 80; $script:PeHds = 2 }
+    $chkWHard.Checked = ($c[3] -ceq 'durs'); $chkWTG43.Checked = ($c[3] -ceq 'tg43'); $cmbWDensel.Text = $(if ($c[3] -ceq 'densel') { 'L' } else { '(non)' })
+    $g = Get-WrModeMinutes 'slow'; $d3["fonctions reelles : $($c[0]) $($c[1]) $($c[2]) $($c[3])"] = ($g -eq $c[4]); $d3i += "reel $($c[0]) $($c[2]) $($c[3]) $g"
+}
+$txtWFile.Text = $f3d; $cmbWFmt.Text = $m3d; $chkWHard.Checked = $false; $chkWTG43.Checked = $false; $cmbWDensel.Text = '(non)'; $script:PePasses = 1
+foreach ($n in @($sv3.Keys)) { Set-Item "function:$n" $sv3[$n] }
+$d3Bad = @($d3.Keys | Where-Object { -not $d3[$_] })
+Chk 'D3' ($d3Bad.Count -eq 0) "duree de « Soignee » sans controle possible ou avec pre-effacement : $($d3i -join ' ; ') ; ecarts : $(if ($d3Bad.Count) { $d3Bad -join ', ' } else { 'aucun' })"
 
 # =====================================================================================================================
 '--- U : suivi de l ecriture'
@@ -567,6 +611,57 @@ foreach ($c in @(@{ N = 'ecriture rapide'; S = $false; P = 0; B = $true }, @{ N 
 # Rien de change depuis le dernier calcul : aucun calcul ; image modifiee sur le disque : calcul refait
 $cmbWProfile.SelectedIndex = 0; $chkWSlow.Checked = $true; Update-PrecompForImage $f3; $script:PeN = 0
 if ($all.ContainsKey('Exit-WrTabSwap')) { Enter-WrTabSwap; $chkWSlow.Checked = $false; $chkWSlow.Checked = $true; Exit-WrTabSwap; $n0 = $script:PeN; [System.IO.File]::WriteAllText($f3, 'autre'); Enter-WrTabSwap; Exit-WrTabSwap; $k3['rien de change : aucun calcul ; fichier image change : un calcul'] = ($n0 -eq 0 -and $script:PeN -eq 1 -and $script:WrTabSwap -ceq '') }
+# K4 (etape 12u) : vraies Update-WritePlanUi, Enter- et Exit-WrTabSwap, Sync-WrTabKeep et Open-WritePage ; chaque reglage de l onglet
+# demande un calcul du plan, comme dans 520 (Register-WAdvCtl, Register-WPlanCtl, Update-WLevelUi). Compte des calculs du plan et des mises
+# a jour de la vue pour chaque chemin ; phrase et infobulles toujours celles d un calcul complet fait ensuite
+$genK = Join-Path $here 'gen-page-ecrire-plan.ps1'; [System.IO.File]::WriteAllText($genK, [string]$all['Update-WritePlanUi'].Extent.Text, (New-Object System.Text.UTF8Encoding($true)))
+$nmK = 'Get-WritePlanCached', 'Update-WVerifyUi', 'Update-WLevelSpreadTip', 'Show-WritePlan', 'Update-WPlanTip', 'Update-PatternNotes', 'Get-WriteAdvChanges', 'Update-WrFormView', 'Update-WrPage', 'Update-NavRail', 'Show-Tab', 'Get-WrSelection', 'Restore-WriteTabState', 'Update-PrecompForImage', 'Update-WritePlanUi'
+$savK = @{}; foreach ($n in $nmK) { $it = Get-Item "function:$n" -ErrorAction SilentlyContinue; $savK[$n] = $(if ($it) { $it.ScriptBlock } else { $null }) }
+. $genK
+function Get-WritePlanCached { $script:K4N++; return @{ Full = "plan $(Get-Pe2)"; Verify = "verif $(Get-Pe2)"; Spread = "mesure $(Get-Pe2)" } }
+function Update-WVerifyUi($v) { $script:K4V = [string]$v }; function Update-WLevelSpreadTip([string]$l) { $script:K4S = $l }; function Update-WPlanTip { }; function Get-WriteAdvChanges { }
+function Show-WritePlan { if ($script:K4Err) { throw 'affichage' }; $script:WPlanFull = [string]$script:WPlanCur.Full; $lblWPlan.Text = $script:WPlanFull }
+function Update-PatternNotes { $script:K4P = [string]$script:WPlanCur.Full }
+function Update-WrFormView { $script:K4Vu++ }; function Update-WrPage { if ([string]$script:WrView -eq 'form') { Update-WrFormView } }; function Update-NavRail { }
+function Get-WrSelection { return $s3 }
+function Show-Tab($p) { $script:K4Av = $script:K4N; Set-PeNav $p }
+function Set-PeNav($p) { $tabs.SelectedTab = $p; & $hq; if ($tabs.SelectedTab -eq $tabWr) { Update-WrPage } }   # les gestionnaires de 540, dans leur ordre
+function Get-K4 { return "$($lblWPlan.Text)|$($script:K4V)|$($script:K4S)|$($script:K4P)|$(Get-Pe2)" }
+$k4 = [ordered]@{}; $k4i = @(); $lb4 = $lblWPlan; $ur4 = $script:UiReady; $lblWPlan = New-Object System.Windows.Forms.Label; $script:UiReady = $true; $script:WPlanHold = $false; $script:K4Err = $false
+function Test-K4([string]$n, [scriptblock]$do, [int]$plan, [int]$vue) {
+    $script:K4N = 0; $script:K4Vu = 0; . $do; $a = $script:K4N; $b = $script:K4Vu; $s = Get-K4; Update-WritePlanUi
+    $script:K4R = ($a -eq $plan -and $b -eq $vue -and $s -ceq (Get-K4) -and [string]$script:WrTabSwap -ceq '' -and -not $script:WPlanHold); $script:K4T = "$n : $a calcul(s), $b vue(s)$(if ($s -cne (Get-K4)) { ', phrase ou infobulles perimees' })"
+}
+$nh = @((Get-PeAst (Join-Path $mods '540-ui-accueil-restauration-barre.ps1')).EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('$tabs.Add_SelectedIndexChanged(') } | ForEach-Object { $_.Extent.Text })
+$k4['gestionnaires de 540 : retablissement, puis page'] = ((@($nh | Where-Object { $_.Contains('Sync-WrTabKeep') -or $_.Contains('Update-WrPage') }) | ForEach-Object { $_.Contains('Sync-WrTabKeep') }) -join ',' -ceq 'True,False')
+$h4 = { Update-WritePlanUi }; $ck4 = @($chkWPreErase, $chkWEraseEmpty, $chkWNoVerify, $chkWPrecomp, $chkWSlow, $chkWPostCheck); $nu4 = @($numWRetries, $numWRepair); $tx4 = @($txtWFile, $txtWTracks, $txtWPrecomp, $txtWPrecomp1); $cb4 = @($cmbWFmt, $cmbWProfile)
+foreach ($c in $ck4) { $c.Add_CheckedChanged($h4) }; foreach ($c in $nu4) { $c.Add_ValueChanged($h4) }; foreach ($c in $tx4) { $c.Add_TextChanged($h4) }; foreach ($c in $cb4) { $c.Add_SelectedIndexChanged($h4) }
+foreach ($m in 'slow', 'fast') {
+    Set-PeOwn; $script:PeIdle = $true; $script:OpOverride = $null; $script:WrView = 'form'; $script:WrTabBack = $false; $script:WrTabUndo = $null; $tabs.SelectedTab = $tabW; $script:WrSel = $null; $script:WrMode = $m
+    $script:PeLog.Clear(); Test-K4 "$m, arrivee de la Bibliotheque" { Open-WritePage } 1 2; $k4["$m arrivee"] = ($script:K4R -and $script:K4Av -eq 1); $k4i += $script:K4T; $j1 = $script:PeLog -join ' | '
+    Set-PeOwn; $script:PeLog.Clear(); $script:WrTabKeep = $null; Set-WrMode $m -NoRefresh; Update-PrecompForImage $f3; $k4["$m arrivee : lignes du journal"] = ($script:PeLog.Count -gt 0 -and $j1 -ceq ($script:PeLog -join ' | '))
+    foreach ($i in 1, 2) { Test-K4 "$m, page quittee" { Set-PeNav $tabW } 1 0; $k4["$m quittee $i"] = $script:K4R; $k4i += $script:K4T; Test-K4 "$m, page rouverte" { Set-PeNav $tabWr } 1 1; $k4["$m rouverte $i"] = $script:K4R; $k4i += $script:K4T }
+}
+# Retour pendant une operation, repris au repos par le minuteur (600) ; fermeture annulee, page affichee : vue refaite, puis minuteur
+Set-PeNav $tabW; $script:PeIdle = $false; Set-PeNav $tabWr; $script:PeIdle = $true; Test-K4 'reprise au repos' { Sync-WrTabKeep -Refresh } 1 1; $k4['reprise au repos'] = $script:K4R; $k4i += $script:K4T
+Sync-WrTabKeep -Closing; Test-K4 'fermeture annulee' { Sync-WrTabKeep -Cancel } 0 1; $k4['fermeture annulee'] = $script:K4R; $k4i += $script:K4T; Sync-WrTabKeep -Refresh
+$script:WrTabKeep.Hold = $true; Sync-WrTabKeep -Closing; Test-K4 'fermeture annulee, reglages d une operation' { Sync-WrTabKeep -Cancel } 1 1; $k4['fermeture annulee, reglages d une operation'] = $script:K4R; $k4i += $script:K4T; $script:WrTabKeep.Hold = $false
+$tabs.SelectedTab = $tabW; Test-K4 'fermeture annulee, autre page' { Sync-WrTabKeep -Cancel } 0 0; $k4['fermeture annulee, autre page : aucune vue'] = $script:K4R; $tabs.SelectedTab = $tabWr
+# Erreur pendant le retablissement ou a l arrivee : indicateurs vides, un calcul, erreur transmise comme avant
+$rs4 = (Get-Item 'function:Restore-WriteTabState').ScriptBlock; function Restore-WriteTabState($s) { $chkWPostCheck.Checked = -not $chkWPostCheck.Checked; throw 'essai' }
+Test-K4 'erreur en quittant' { $script:K4E = $false; try { Set-PeNav $tabW } catch { $script:K4E = $true } } 1 0; $k4['erreur en quittant'] = ($script:K4R -and $script:K4E); $k4i += $script:K4T; Set-Item 'function:Restore-WriteTabState' $rs4
+$up4 = (Get-Item 'function:Update-PrecompForImage').ScriptBlock; Set-PeOwn; $tabs.SelectedTab = $tabW; function Update-PrecompForImage([string]$p) { throw 'essai' }
+$chkWSlow.Remove_CheckedChanged($h3); $cmbWProfile.Remove_SelectedIndexChanged($h3); Test-K4 'erreur a l arrivee' { $script:K4E = $false; try { Open-WritePage } catch { $script:K4E = $true } } 1 0; $k4['erreur a l arrivee'] = ($script:K4R -and $script:K4E); $k4i += $script:K4T
+Set-Item 'function:Update-PrecompForImage' $up4; $chkWSlow.Add_CheckedChanged($h3); $cmbWProfile.Add_SelectedIndexChanged($h3)
+# Erreur du dernier calcul : l etat de la page est pose quand meme
+Set-PeOwn; $tabs.SelectedTab = $tabWr; $script:WrTabBack = $false; Set-WrMode 'slow' -NoRefresh; $script:K4Err = $true; $e4 = ''
+try { Set-PeNav $tabW } catch { $e4 = 'sortie' }; $k4['erreur du dernier calcul, page quittee'] = ($e4 -ceq '' -and $script:WrTabBack -and -not $script:WrTabKeep -and [string]$script:WrTabSwap -ceq '')
+$script:K4Err = $false; $txtWFile.Text = 'autre.img'; $script:PresetSource = 'autre.img'; $script:K4Err = $true; try { Set-PeNav $tabWr } catch { $e4 = 'retour' }; $k4['erreur du dernier calcul, page rouverte'] = ($e4 -ceq '' -and $script:WrTabKeep -and $script:WrTabKeep.OwnImg -and [string]$script:WrTabSwap -ceq ''); $script:K4Err = $false
+foreach ($c in $ck4) { $c.Remove_CheckedChanged($h4) }; foreach ($c in $nu4) { $c.Remove_ValueChanged($h4) }; foreach ($c in $tx4) { $c.Remove_TextChanged($h4) }; foreach ($c in $cb4) { $c.Remove_SelectedIndexChanged($h4) }
+foreach ($n in $nmK) { if ($savK[$n]) { Set-Item "function:$n" $savK[$n] } else { Remove-Item "function:$n" -ErrorAction SilentlyContinue } }
+$lblWPlan = $lb4; $script:UiReady = $ur4; $script:WPlanCur = $null; $script:WPlanFull = ''; $script:WrTabKeep = $null; $script:WrTabUndo = $null; $script:WrSel = $null; $tabs.SelectedTab = $tabWr
+$k4Bad = @($k4.Keys | Where-Object { -not $k4[$_] })
+Chk 'K4' ($k4Bad.Count -eq 0) "un calcul du plan par changement de page : $(@($k4i | Select-Object -Unique) -join ' ; ') ; ecarts : $(if ($k4Bad.Count) { $k4Bad -join ', ' } else { 'aucun' })"
 $cmbWProfile.Remove_SelectedIndexChanged($h3); $chkWSlow.Remove_CheckedChanged($h3); if ($lbl3) { $lblWProfileInfo = $lbl3 }
 foreach ($n in @($sav3.Keys)) { if ($sav3[$n]) { Set-Item "function:$n" $sav3[$n].ScriptBlock } else { Remove-Item "function:$n" -ErrorAction SilentlyContinue } }
 function Update-PrecompForImage([string]$p) { $script:PeCalls.Add("profil:$p") }
@@ -704,6 +799,9 @@ $lblWrRunText = New-Object System.Windows.Forms.Label; $pbWrRun = New-Object Sys
 $lblWrRunTime = New-Object System.Windows.Forms.Label; $btnWrStop = New-Object System.Windows.Forms.Button; $btnStop = New-Object System.Windows.Forms.Button
 $tip = New-Object System.Windows.Forms.ToolTip
 $lblWCal.Text = 'Écriture : 45 %'
+# Etape 12u : cadres et controles de la section 1, places aussi par Set-WrFormWidth (X8 : ceux de 522)
+$pnlWr1 = New-Object System.Windows.Forms.Panel; $pnlWr1.Location = '12,6'; $pnlWr3 = New-Object System.Windows.Forms.Panel; $btnWrDrives = New-Object System.Windows.Forms.Button; $script:WrCards = @()
+$cmbWrDrive = New-Object System.Windows.Forms.ComboBox; $cmbWrBrand = New-Object System.Windows.Forms.ComboBox; $cmbWrTarget = New-Object System.Windows.Forms.ComboBox; $lblWrTarget = New-Object System.Windows.Forms.Label; $lblWrLine = New-Object System.Windows.Forms.Label
 $script:WrRun = @{ Start = (Get-Date).AddSeconds(-30); Text0 = 'avant'; Steps = $rX.Steps }
 $script:WriteProg = @{ Seg = 'check' }; $script:Cal = $null
 Update-WrRunView
@@ -885,6 +983,75 @@ foreach ($lg in 'fr', 'en') {
 if (@($x5H | Where-Object { [int]($_ -replace '^.* x ', '') -gt 200 }).Count -eq 0) { $x5 += 'aucun conseil au-dela de l ancien plafond' }
 if (-not [System.IO.File]::ReadAllText((Join-Path $mods '522-ui-page-ecrire.ps1')).Contains("elseif ([string]`$script:WrView -eq 'result' -and `$script:WrResult -and `$lblWrAdvice.Width -ne (Get-WrLineWidth 788)) { Show-WrResultView `$script:WrResult }")) { $x5 += 'taille changee' }
 $tabWr = $tabWr4
+# X8 (etape 12u) : vrais controles de 522 (toutes ses instructions sauf la creation de la page), vraies fonctions de 147, vrai
+# gestionnaire de la taille ; pages de 852 (taille par defaut), 836, 800 et 783 px (taille minimale), francais et anglais, choix et suivi
+$x8 = New-Object System.Collections.Generic.List[string]; $x8i = New-Object System.Collections.Generic.List[string]
+$gen8 = Join-Path $here 'gen-page-etroite.ps1'; $sb8 = New-Object System.Text.StringBuilder
+foreach ($n in 'Get-WrLineWidth', 'Set-WrLineSize', 'Set-WrFormWidth', 'Set-WrCardDur', 'Set-WrPlanLayout', 'Update-WrFormView', 'Update-WrRunView') { if ($all.ContainsKey($n)) { [void]$sb8.AppendLine($all[$n].Extent.Text) } }
+foreach ($st in $a522.EndBlock.Statements) { $t8 = $st.Extent.Text; if ($t8 -notmatch '^\$tabWr(\s*=|\.AutoScroll)' -and $t8 -notmatch '^\$script:(WrMode|WrSel|WrView|WrNote|WrTab\w+|WPlanHold|WProfileKey)\b') { [void]$sb8.AppendLine($t8) } }
+[System.IO.File]::WriteAllText($gen8, $sb8.ToString(), (New-Object System.Text.UTF8Encoding($true)))
+$sv8 = @{}; foreach ($n in 'WrCards', 'WrPlanLabels', 'WrStepLabels', 'WrPlanShown', 'WrTiles', 'WrOptBtn', 'WrRun', 'WrView', 'WrNote', 'WrFormCtl', 'WrChoiceCtl', 'WrRunCtl', 'WrResCtl', 'PePlan', 'Theme') { $sv8[$n] = Get-Variable -Scope Script -Name $n -ValueOnly -ErrorAction SilentlyContinue }
+foreach ($n in 'Get-WrModeMinutes', 'Test-WrModeMeasure', 'Update-WrFormView', 'Update-WrRunView') { $sv8["f:$n"] = (Get-Item "function:$n").ScriptBlock }
+if (-not $script:Theme.Accent2) { $script:Theme.Accent2 = [System.Drawing.Color]::Navy }
+function Get-WrModeMinutes([string]$m) { return $script:PeMin }; function Test-WrModeMeasure { return $true }
+$pbWCal8 = $pbWCal; if (-not $pbWCal) { $pbWCal = New-Object System.Windows.Forms.ProgressBar }
+function Get-Pe8([switch]$All) {
+    # Places des controles que la largeur de la page peut changer : position, et taille de ceux qui ne suivent pas leur texte
+    $r = New-Object System.Collections.Generic.List[string]
+    foreach ($c in @($pnlWr1) + @($pnlWr1.Controls) + @($script:WrCards) + @($script:WrCards | ForEach-Object { $_.Controls })) { $r.Add("$($c.Left),$($c.Top)$(if (-not $c.AutoSize -or $c -isnot [System.Windows.Forms.Label]) { ",$($c.Width)$(if ($c -isnot [System.Windows.Forms.ComboBox]) { "x$($c.Height)" })" })") }   # hauteur d une liste : celle de sa police
+    foreach ($c in $pnlWr3, $pnlWrRun, $pbWrRun, $lblWrRunText) { $r.Add("$($c.Left),$($c.Width)") }
+    return ($r -join ' ')
+}
+function Test-Pe8([string]$id, [int]$vis, $box, [string[]]$skip) {
+    # Rien au-dela du bord droit du cadre (ou de la page), aucun controle sur un autre
+    $cs = @($box.Controls | Where-Object { $_.Text -or $_ -isnot [System.Windows.Forms.Label] })
+    for ($i = 0; $i -lt $cs.Count; $i++) {
+        if ($cs[$i].Right -gt $box.Width) { $x8.Add("$id : « $($cs[$i].Text) » $($cs[$i].GetType().Name) finit a $($cs[$i].Right) px pour $($box.Width)") }
+        for ($j = $i + 1; $j -lt $cs.Count; $j++) { if ($cs[$i].Bounds.IntersectsWith($cs[$j].Bounds)) { $x8.Add("$id : « $($cs[$i].Text) » sur « $($cs[$j].Text) »") } }
+    }
+    if ($box.Right -gt $vis) { $x8.Add("$id : cadre $($box.Name) finit a $($box.Right) px pour $vis") }
+}
+foreach ($lg in 'fr', 'en') {
+    $script:Lang = $lg; $script:PeMin = 999; $script:WrNote = ''; $script:WrRun = $null; $script:WrView = 'form'
+    $tabWr = New-Object System.Windows.Forms.TabPage; $tabWr.Font = New-Object System.Drawing.Font('Segoe UI', 9.75); $tabWr.AutoScroll = $true; . $gen8
+    $p522 = Get-Pe8; $script:PePlan = @{ Refuse = ''; Segs = @(@{ T = 'effacement'; K = 'erase' }, @{ T = 'tête 0 puis tête 1'; K = 'heads' }) }
+    foreach ($c in @($script:WrResCtl) + @($script:WrRunCtl)) { $c.Visible = $false }
+    foreach ($w in 852, 836, 800, 783, 852) {
+        $vis = $w - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth; $id = "$lg $w"
+        # Page a sa nouvelle taille, sans autre appel : le gestionnaire de 522 replace tout ; la vue est ensuite refaite
+        $tabWr.Size = New-Object System.Drawing.Size($w, 480); $bf = Get-Pe8; $bd = @($script:WrCards | ForEach-Object { $_.Tag.Dur.Text }) -join '|'; Update-WrFormView; $tabWr.PerformLayout()
+        if ($script:WrPlanShown -and $x8i.Count -and ($bf -cne (Get-Pe8) -or ($bd -cne '||' -and $bd -cne (@($script:WrCards | ForEach-Object { $_.Tag.Dur.Text }) -join '|')))) { $x8.Add("$id : page redimensionnee, places ou durees differentes de celles de la vue refaite") }
+        Test-Pe8 $id $vis $pnlWr1; Test-Pe8 $id $vis $pnlWr3; if ($lblWrLine.Width -lt 436) { $x8.Add("$id : ligne de la calibration de $($lblWrLine.Width) px pour 436") }
+        for ($i = 0; $i -lt 3; $i++) {
+            $cd = $script:WrCards[$i]; Test-Pe8 $id $vis $cd
+            if ($i -and $cd.Left -lt $script:WrCards[$i - 1].Right + 4) { $x8.Add("$id : cartes $i et $($i + 1) trop proches") }
+            foreach ($l in @($cd.Controls | Where-Object { $_ -is [System.Windows.Forms.Label] -and -not $_.AutoSize -and $_.Top -ge 60 })) { if ($l.PreferredWidth -gt $l.Width) { $x8.Add("$id : « $($l.Text) » coupee, $($l.PreferredWidth) px pour $($l.Width)") } }
+            if ($cd.Tag.Dur.Right -gt $cd.Width - 2) { $x8.Add("$id : duree « $($cd.Tag.Dur.Text) » finit a $($cd.Tag.Dur.Right) px pour $($cd.Width)") }
+        }
+        if ($w -ge 852 -and ($cardWrSlow.Tag.Dur.Text -cne ((T 'Environ {0} min (mesure comprise)') -f '999') -or (Get-Pe8) -cne $p522)) { $x8.Add("$id : places de 522 changees : $(Get-Pe8) pour $p522") }
+        if ($tabWr.HorizontalScroll.Visible) { $x8.Add("$id : barre de defilement horizontale (choix)") }
+        # Image flux : la deuxieme ligne la plus longue de « Rapide » ; marge de la duree la plus courte : forme entiere
+        $lv = $cardWrFast.Tag.Ver; $tv = $lv.Text; $lv.Text = '•  ' + (T 'Aucune piste vérifiée par gw (image flux)'); if ($lv.PreferredWidth -gt $lv.Width) { $x8.Add("$id : « $($lv.Text) » coupee, $($lv.PreferredWidth) px pour $($lv.Width)") }; $lv.Text = $tv
+        $x8i.Add("$id : cadre $($pnlWr1.Width), carte $($cardWrSlow.Width), « $($cardWrSlow.Tag.Dur.Text) »")
+        # Suivi de l ecriture, page redimensionnee pendant l ecriture comprise
+        $script:WrView = 'run'; foreach ($c in @($script:WrChoiceCtl)) { $c.Visible = $false }; foreach ($c in @($script:WrRunCtl)) { $c.Visible = $true }
+        $script:WrRun = @{ Start = (Get-Date); Text0 = ''; Steps = @(@{ K = 'erase'; T = 'Effacement.'; Ink = 'text'; State = 'run' }, @{ K = 'heads'; T = 'Tête 0 puis tête 1.'; Ink = 'text'; State = 'todo' }) }
+        $tabWr.Size = New-Object System.Drawing.Size(1000, 480); $tabWr.Size = New-Object System.Drawing.Size($w, 480); $tabWr.PerformLayout(); $rw = $pnlWrRun.Width; Update-WrRunView
+        if ($rw -ne $pnlWrRun.Width) { $x8.Add("$id : suivi non replace a la nouvelle taille ($rw px pour $($pnlWrRun.Width))") }
+        Test-Pe8 "$id suivi" $vis $pnlWrRun; if ($tabWr.HorizontalScroll.Visible) { $x8.Add("$id : barre de defilement horizontale (suivi)") }
+        if ($w -ge 852 -and (Get-Pe8) -cne $p522) { $x8.Add("$id : suivi, places de 522 changees") }
+        $script:WrView = 'form'; $script:WrRun = $null; foreach ($c in @($script:WrRunCtl)) { $c.Visible = $false }; foreach ($c in @($script:WrChoiceCtl)) { $c.Visible = $true }
+    }
+    # Duree courte : forme entiere aussi dans la carte etroite quand elle y tient
+    $script:PeMin = 5; $tabWr.Size = New-Object System.Drawing.Size(783, 480); Update-WrFormView; if ($cardWrSlow.Tag.Dur.Text -cne ((T 'Environ {0} min (mesure comprise)') -f '5')) { $x8.Add("$lg : « $($cardWrSlow.Tag.Dur.Text) » pour 5 min") }
+    # Page defilee vers la droite (plus etroite que la fenetre minimale) : cartes toujours alignees sur le cadre de la section 1
+    $tabWr.Size = New-Object System.Drawing.Size(400, 480); $tabWr.PerformLayout(); $tabWr.AutoScrollPosition = New-Object System.Drawing.Point(30, 0); $tabWr.Size = New-Object System.Drawing.Size(470, 480)
+    if ($cardWrFast.Left -ne $pnlWr1.Left -or $cardWrSlow.Left -le $cardWrFast.Right) { $x8.Add("$lg : page defilee, cartes a $($cardWrFast.Left) px pour $($pnlWr1.Left)") }
+    $tabWr.Dispose()
+}
+Remove-Item -LiteralPath $gen8 -Force; $script:Lang = 'fr'; $tabWr = $tabWr4; $pbWCal = $pbWCal8
+foreach ($n in @($sv8.Keys)) { if ($n.StartsWith('f:')) { Set-Item "function:$($n.Substring(2))" $sv8[$n] } else { Set-Variable -Scope Script -Name $n -Value $sv8[$n] } }
+Chk 'X8' ($x8.Count -eq 0) "page « Ecrire » dans une fenetre etroite, choix et suivi : $($x8i -join ' ; ') ; ecarts : $(if ($x8.Count) { "$($x8.Count) : $(($x8 | Select-Object -First 12) -join ' // ')" } else { 'aucun' })"
 Chk 'X6' ($x6.Count -eq 0) "cases, carte, boutons et note de l ecran de fin : dans la largeur du bandeau, a quatre largeurs de page, deux langues ; places de 522 des 812 px ; ecarts : $(if ($x6.Count) { ($x6 | Select-Object -First 4) -join ' ; ' } else { 'aucun' })"
 Chk 'X5' ($x5.Count -eq 0) "bandeau et conseil de l ecran de fin, six textes : largeur bornee a la partie visible, hauteur du texte ($($x5H -join ' ; ')) ; ecarts : $(if ($x5.Count) { $x5 -join ' ; ' } else { 'aucun' })"
 $script:Lang = 'fr'; $script:WrTiles = $null; $script:Theme = $th4

@@ -1186,6 +1186,7 @@ function Start-RestoreWrite {
     $r.Stage = 'write'; $r.Idle = Get-Date
     $script:LastCheck = $null
     $script:EraseLog = $null          # 12.8.2 : seul celui de l ecriture de cette restauration compte (Fail-Restore)
+    $script:WriteOpen = ''            # etape 12u : de meme pour la piste en cours d ecriture
     $r.InCall = $true
     try {
         # 12.15 rc2 (B4) : flux regularise par l application (Test-RestoreRegularWanted, 140 ; Invoke-FluxWritePrep). 12.15
@@ -1854,14 +1855,25 @@ function Get-RestoreLostText {
     # et jamais ecrites ensuite : citees au journal et dans le resultat, avec l image lue qui les contient. Relecture de la
     # rc3 : de meme pour une passe de reecriture du controle (Owner 'check', Invoke-WriteCheckAnalysis, 170). Etape 12q : texte
     # partage par Fail-Restore et par l avis d un effacement abandonne (Get-GwHangOrigText, 110) ; il dit aussi de ne pas
-    # relancer la restauration, qui relirait des pistes vierges. '' hors de ce cas. A appeler avant l arret de la restauration
+    # relancer la restauration, qui relirait des pistes vierges. '' hors de ce cas. A appeler avant l arret de la restauration.
+    # Etape 12u : la piste en cours d ecriture a l arret de gw (WriteOpen, Read-GwOutput, 110) est citee aussi, meme sans
+    # effacement separe (EraseLog nul) : peut-etre incomplete ; une piste de trop ne coute rien. EraseLog.Written ne change pas :
+    # il sert au controle et a la memoire des ecritures
     $r = $script:Restore; $el = $script:EraseLog
-    if (-not $r -or -not $r.OnOriginal -or [string]$r.Stage -ne 'write' -or -not $el -or @('write', 'check') -notcontains [string]$el.Owner) { return '' }
-    $lost = Sort-TrackKeys @(@($el.Erased.Keys) | Where-Object { -not $el.Written.ContainsKey([string]$_) })
+    if (-not $r -or -not $r.OnOriginal -or [string]$r.Stage -ne 'write') { return '' }
+    $lk = @(); if ($el -and @('write', 'check') -contains [string]$el.Owner) { $lk = @(@($el.Erased.Keys) | Where-Object { -not $el.Written.ContainsKey([string]$_) }) }
+    $cut = [string]$script:WriteOpen
+    if ($cut -and $lk -notcontains $cut) { $lk += $cut }
+    $lost = Sort-TrackKeys $lk
     if (@($lost).Count -eq 0) { return '' }
     # 12.15 (etape 12p) : cylindres preserves (Start-RestoreWrite) : l image entiere les ecraserait ; meme champ Pistes
     # que cette ecriture
     $img = [System.IO.Path]::GetFileName([string]$r.Orig); $prs = @(@($r.Preserved) | Where-Object { $null -ne $_ })
+    if ($cut) {
+        if ($prs.Count -gt 0) { $t = (T "Pistes de la disquette d'origine effacées et non réécrites, ou en cours d'écriture à l'arrêt de gw : {0}. Leur contenu est dans l'image lue {1}. N'écrivez pas cette image en entier : les cylindres {2}, laissés intacts pour garder la protection, seraient perdus. Pour rétablir ces pistes, choisissez cette image dans l'onglet Écriture, tapez « {3} » dans le champ Pistes de ses options avancées, puis cliquez sur « ÉCRIRE LA DISQUETTE ».") -f "$(Format-TrackList $lost)", $img, "$(Format-CylRanges ([int[]]$prs))", "$($r.KeepSpec)" }
+        else { $t = (T "Pistes de la disquette d'origine effacées et non réécrites, ou en cours d'écriture à l'arrêt de gw : {0}. Leur contenu est dans l'image lue {1} : écrivez cette image sur la disquette pour les rétablir.") -f "$(Format-TrackList $lost)", $img }
+        return ($t + (T " Ne relancez pas la restauration sur cette disquette : elle relirait des pistes vierges ou incomplètes."))
+    }
     if ($prs.Count -gt 0) { $t = (T "Pistes de la disquette d'origine effacées et non réécrites : {0}. Leur contenu est dans l'image lue {1}. N'écrivez pas cette image en entier : les cylindres {2}, laissés intacts pour garder la protection, seraient perdus. Pour rétablir les pistes effacées, choisissez cette image dans l'onglet Écriture, tapez « {3} » dans le champ Pistes de ses options avancées, puis cliquez sur « ÉCRIRE LA DISQUETTE ».") -f "$(Format-TrackList $lost)", $img, "$(Format-CylRanges ([int[]]$prs))", "$($r.KeepSpec)" }
     else { $t = (T "Pistes de la disquette d'origine effacées et non réécrites : {0}. Leur contenu est dans l'image lue {1} : écrivez cette image sur la disquette pour les rétablir.") -f "$(Format-TrackList $lost)", $img }
     return ($t + (T " Ne relancez pas la restauration sur cette disquette : elle relirait des pistes vierges."))

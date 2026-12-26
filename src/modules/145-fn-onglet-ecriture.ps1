@@ -238,7 +238,10 @@ function Get-WritePlan([switch]$NoPattern) {
     # ecriture n emploiera pas : $ptl.Why, sa raison (segment 'patternoff')
     $ptl = $(if ($NoPattern) { @{ On = $false; Why = '' } } else { Get-PatternLikely $img $slow $tw $cp $wh.Heads $userTs $wo ([string]$ep.Check) })
     $pat = [bool]$ptl.On
-    if ($pat) { $ctp.On = $false; $r.PatImg = $img }   # PatImg (etape 12n) : image dont le plan annonce la table (Update-PatternEarly, 143)
+    if ($pat) { $ctp.On = $false }
+    # PatImg (etape 12n) : image que l ecriture convertira, preparee d avance (Update-PatternEarly, 143) ; None (etape 12u) : aucune
+    # piste ne peut employer la table, mais le lancement convertit encore l image avant de l ecarter
+    if ($pat -or $ptl.None) { $r.PatImg = $img }
     $r.Verify = Get-WriteVerifyPlan $cp $ctp
     # Image flux ecrite telle quelle (Test-RawFluxWrite, 140) : gw ne verifie que les pistes MasterTrack (tools/write.py),
     # jamais un flux brut, quels que soient la case « Sans verification » et le champ « Essais » : la ligne le dit
@@ -264,11 +267,12 @@ function Get-WritePlan([switch]$NoPattern) {
         if ($x.EndsWith('.')) { $x = $x.Substring(0, $x.Length - 1) }
         [void]$sg.Add(@{ T = ($x.Substring(0, 1).ToLower() + $x.Substring(1)); Crit = $true; S = ((T 'lecteur cible {0} sans effet') -f "$($tw.Tgt)"); K = 'target' })
     }
-    # 12.15 rc3 : table par motif, apres la precompensation ; sans nombre de pistes (la conversion de l image n est pas faite)
+    # 12.15 rc3 : table par motif, apres la precompensation ; sans nombre de pistes (la conversion de l image n est pas faite), et
+    # au conditionnel (etape 12u) : la conversion et le tri des pistes peuvent encore l ecarter au lancement
     # Etape 12i : table partielle : tetes ou cylindres sans table nommes (Get-PatternGapText, 143)
     if ($pat) {
         $pgt = [string](Get-PatternGapText ([string]$tw.Src) ([string]$tw.Tgt) ([string]$tw.Fam) $wh.Heads)
-        [void]$sg.Add(@{ T = (((T 'table par motif pour le lecteur {0}') -f "$($tw.Tgt)") + $pgt); Crit = $true; S = $(if ($pgt) { (T 'table par motif incomplète') } else { (T 'table par motif') }); K = 'pattern' })
+        [void]$sg.Add(@{ T = (((T "table par motif pour le lecteur {0}, si des pistes de l'image s'y prêtent") -f "$($tw.Tgt)") + $pgt); Crit = $true; S = $(if ($pgt) { (T 'table par motif incomplète') } else { (T 'table par motif si possible') }); K = 'pattern' })
     }
     elseif ($ptl.Why) { [void]$sg.Add(@{ T = ((T 'table par motif non employée : {0}') -f "$($ptl.Why)"); Crit = $true; S = (T 'table par motif non employée'); K = 'patternoff' }) }
     # 12.11 rc7 (R16) : correction par zones au controle (Get-WriteZonePlan, 140, sur le meme controle $cp : celle de
@@ -398,7 +402,7 @@ function Show-WritePlan {
     if ($lblWPlan.Text -cne $shown) { $lblWPlan.Text = $shown } else { Update-WPlanTip }
 }
 
-function Update-WritePlanUi([switch]$Typing) {
+function Update-WritePlanUi([switch]$Typing, [switch]$NoPage) {
     # 12.11 (L10) : ligne a droite du bouton ECRIRE. Avant l affichage de la fenetre (aucun acces au fichier au demarrage,
     # racine reseau possible, comme Update-WLevelUi) ou sans image : options avancees modifiees seules, texte du lot L9
     # (« Options avancees : Sans verification. », vide sans option modifiee). Sinon : plan de Get-WritePlanCached, affiche
@@ -407,7 +411,10 @@ function Update-WritePlanUi([switch]$Typing) {
     # ($script:WPlanError la garde). Appels : fin d Update-WLevelUi (140), Update-WAdvLink, Register-WAdvCtl,
     # Register-WPlanCtl
     # 12.11 (version finale, R12) : infobulle de la case de la mesure accordee au plan affiche (Update-WLevelSpreadTip)
+    # Etape 12u : NoPage, page « Ecrire » mise a jour ensuite par l appelant (Exit-WrTabSwap, Open-WritePage, 147)
     if (-not $lblWPlan) { return }
+    # Etape 12u : changement de page (WrTabSwap) ou arrivee de la Bibliotheque (WPlanHold) : un seul calcul, a la fin
+    if ($script:WrTabSwap -or $script:WPlanHold) { return }
     if ($script:UiReady -and [string]$txtWFile.Text) {
         if (($Typing -or $script:WProfileBuilding) -and $script:WPlanCur) { Update-WLevelSpreadTip ([string]$script:WPlanCur.Spread); return }
         $p = $null
@@ -415,7 +422,7 @@ function Update-WritePlanUi([switch]$Typing) {
         if ($p) {
             $script:WPlanCur = $p; Update-WVerifyUi $p.Verify; Update-WLevelSpreadTip ([string]$p.Spread); Show-WritePlan; Update-PatternNotes
             # 12.12 rc9 : page « Ecrire » affichee, vue des choix : « Ce qui va se passer » et ses listes a jour (147)
-            if ($tabWr -and $script:WrSel -and [string]$script:WrView -eq 'form' -and $tabs.SelectedTab -eq $tabWr -and -not $script:WrSync) { Update-WrFormView }
+            if (-not $NoPage -and $tabWr -and $script:WrSel -and [string]$script:WrView -eq 'form' -and $tabs.SelectedTab -eq $tabWr -and -not $script:WrSync) { Update-WrFormView }
             return
         }
     }
