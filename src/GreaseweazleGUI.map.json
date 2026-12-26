@@ -2,7 +2,7 @@
   "format": 1,
   "note": "Genere par tools/Assemble-Source.ps1, ne pas modifier. Lignes de src/GreaseweazleGUI.ps1, bornes incluses.",
   "source": "src/GreaseweazleGUI.ps1",
-  "sha256": "a822fbcea6462f4caeb9eeda32343ba1c225e3179f635247fbb5cbdcfebdfffb",
+  "sha256": "855ab2dc499d0023e751aa33873e4b30a162889f0b2186bb20cb98bce81d8081",
   "lines": 56156,
   "modules": [
     { "file": "000-entete.ps1", "first": 1, "last": 64 },
