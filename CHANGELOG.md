@@ -5,7 +5,7 @@ Le numéro de version est celui de `$script:Version` dans `src/GreaseweazleGUI.p
 
 Chaque version s'ouvre sur un résumé de ce qu'elle apporte, puis classe ses changements en Nouveautés, Améliorations et Corrections. La rubrique « À savoir pour la mise à jour » indique ce qu'il faut faire en installant la version, par exemple recalibrer un lecteur. « Pour les développeurs » regroupe la compilation, la publication et le format de configuration. Le fonctionnement détaillé est décrit dans le [wiki](https://github.com/Bartozorus/GreaseweazleGUI_Studio/wiki).
 
-## [12.15] - 2026-??-??
+## [12.15] - 2026-12-27
 
 Cette version porte surtout sur la restauration en copie exacte du flux, sur l'effacement avant l'écriture et sur l'écriture pour un lecteur cible. En restauration, la copie est comparée à l'original, y compris à travers l'index, et la fin de l'écriture d'une piste peut être placée dans un espace vide. En écriture « Soignée », la disquette est effacée huit fois avant l'écriture, par défaut, et un effacement bloqué est relancé tout seul. L'onglet « Qualité » relit une fois les pistes en erreur avant son verdict. Un réglage à l'essai, la table par motif, adapte l'écriture d'une image IPF au lecteur cible ; il ne change rien tant qu'aucune table n'est apprise.
 
