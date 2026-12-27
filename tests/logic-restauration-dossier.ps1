@@ -10,7 +10,9 @@ $Wt = Get-TestRoot $Wt
 #  RD2 instructions reelles de Start-Restore apres la confirmation : ligne de journal une fois apres une migration, champ
 #      jamais reecrit, drapeau remis a faux ;
 #  RD3 (statique) Start-Restore n ecrit plus le champ ; Load-Config passe la valeur relue par Get-RestoreFolderLoaded ;
-#      Save-Config enregistre le champ tel quel ; infobulle du champ en francais et en anglais.
+#      Save-Config enregistre le champ tel quel ; infobulle du champ en francais et en anglais ;
+#  RD4 (12.16) instructions reelles de Start-Restore qui creent le dossier : absent : cree, une ligne avec son chemin ; deja la :
+#      rien ; impossible a creer (un fichier porte ce nom, caractere interdit) : aucune ligne, message garde.
 # Aucun gw, aucune fenetre, aucune configuration reelle ; chemins du test inventes (compte « testeur »).
 function Chk([string]$id, [bool]$ok, [string]$d) {
     $script:NChk++
@@ -91,6 +93,39 @@ $s540 = [System.IO.File]::ReadAllText((Join-Path $mods '540-ui-accueil-restaurat
 $kTip = "Dossier où sont enregistrés la lecture de l'original, la relecture de la copie et le rapport de restauration. Vide : dossier « Restaurations » dans les Documents de ce poste. Un autre dossier choisi ici est enregistré tel quel dans la configuration ; le dossier par défaut n'y est pas gardé."
 $script:Lang = 'en'; $tipEn = T $kTip; $script:Lang = 'fr'
 Chk 'RD3' (-not ($sr -match '\$txtRsDir\.Text\s*=') -and $lc.Contains("`$txtRsDir.Text = Get-RestoreFolderLoaded ([string](Get-Cfg `$rs 'folder' ''))") -and $sc.Contains('restore  = @{ folder = $txtRsDir.Text }') -and $s540.Contains('(T "' + $kTip.Replace('"', '`"') + '")') -and $tipEn -cne $kTip -and $tipEn.Contains('Empty:')) "Start-Restore n ecrit plus le champ ; Load-Config : valeur relue par Get-RestoreFolderLoaded ; Save-Config : champ tel quel ; infobulle (540) et sa traduction"
+
+# RD4 : de l instruction qui suit GetFullPath a celle qui precede Get-SafeFileName, recopiees telles quelles
+$j0 = -1; $j1 = -1
+for ($i = 0; $i -lt $srSt.Count; $i++) {
+    if ($j0 -lt 0 -and $srSt[$i].Extent.Text.Contains('GetFullPath($dir)')) { $j0 = $i }
+    elseif ($j0 -ge 0 -and $j1 -lt 0 -and $srSt[$i].Extent.Text.Contains('Get-SafeFileName')) { $j1 = $i }
+}
+if ($j0 -lt 0 -or $j1 -le $j0 + 1) { throw "instructions de Start-Restore qui creent le dossier introuvables ($j0, $j1)" }
+$mk = (@($srSt[($j0 + 1)..($j1 - 1)] | ForEach-Object { $_.Extent.Text }) -join "`r`n")
+$gen4 = Join-Path $here 'gen-dossier-cree.ps1'
+[System.IO.File]::WriteAllText($gen4, ("function Invoke-MakeDir([string]`$dir) {`r`n" + $mk + "`r`n    `$script:RdNext++`r`n}`r`n"), (New-Object System.Text.UTF8Encoding($true)))
+. $gen4
+function Show-AppMessage([string]$text, [string]$title, [string]$buttons = 'OK', [string]$icon = 'Information') { $script:RMsg.Add($text); return 'OK' }
+$script:RMsg = New-Object System.Collections.Generic.List[string]
+$root4 = Join-Path $here 'rd4'; if (Test-Path -LiteralPath $root4) { Remove-Item -LiteralPath $root4 -Recurse -Force }
+[void](New-Item -ItemType Directory -Path $root4 -Force)
+$new4 = Join-Path $root4 'neuf\sous'; $acc4 = Join-Path $root4 'Mes copies été'; $busy4 = Join-Path $root4 'fichier'; $en4 = Join-Path $root4 'anglais'
+[System.IO.File]::WriteAllText($busy4, 'x')
+$rd4Bad = @()
+# D : dossier demande ; L : ligne attendue ('' : aucune) ; M : messages ; la suite de Start-Restore n a lieu que sans message.
+# M = -1 : non juge : New-Item -Force ne dit rien quand un fichier porte ce nom (comme avant la 12.16) ; aucune ligne ne doit mentir
+foreach ($c in @(@{ N = 'absent, deux niveaux'; D = $new4; L = "Restauration : dossier de sauvegarde créé : $new4"; M = 0 }, @{ N = 'le meme, deja la'; D = $new4; L = ''; M = 0 },
+                 @{ N = 'un fichier porte ce nom'; D = $busy4; L = ''; M = -1 }, @{ N = 'espaces et accents'; D = $acc4; L = "Restauration : dossier de sauvegarde créé : $acc4"; M = 0 },
+                 @{ N = 'caractere interdit'; D = "$root4\a|b"; L = ''; M = 1 }, @{ N = 'anglais'; D = $en4; L = "Restore: backup folder created: $en4"; M = 0; Lang = 'en' })) {
+    $script:RLog.Clear(); $script:RMsg.Clear(); $script:RdNext = 0; $er4 = ''
+    $script:Lang = $(if ($c.Lang) { $c.Lang } else { 'fr' })
+    try { Invoke-MakeDir $c.D } catch { $er4 = 'erreur non rattrapee' }
+    $script:Lang = 'fr'
+    $there = [System.IO.Directory]::Exists($c.D)
+    if ($er4 -or ($script:RLog -join '|') -cne $c.L -or ($c.M -ge 0 -and ($script:RMsg.Count -ne $c.M -or $script:RdNext -ne 1 - $c.M)) -or $there -ne ($c.M -eq 0)) { $rd4Bad += "$($c.N) : $er4 « $($script:RLog -join '|') », $($script:RMsg.Count) message(s), dossier $there" }
+}
+Remove-Item -LiteralPath $root4 -Recurse -Force
+Chk 'RD4' ($rd4Bad.Count -eq 0) "dossier de sauvegarde absent : cree, et dit au journal avec son chemin ; deja la : aucune ligne ; impossible a creer : message seul ; anglais ; ecarts : $(if ($rd4Bad.Count) { $rd4Bad -join ' ; ' } else { 'aucun' })"
 
 $nk = if ($script:Fail) { " ; non conformes : $($script:FailIds -join ', ')" } else { '' }
 "=== bilan logic-restauration-dossier : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

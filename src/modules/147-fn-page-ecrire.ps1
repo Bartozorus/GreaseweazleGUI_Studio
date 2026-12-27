@@ -479,7 +479,7 @@ function Start-WrWrite {
     $p = $null; try { $p = Get-WritePlanCached } catch { $p = $null }
     if ($p -and $p.Refuse) { return }
     $script:WrNote = ''
-    $script:WriteProgLast = $null; $script:LibOpLast = $null
+    $script:WriteProgLast = $null; $script:LibOpLast = $null; $script:GwWrProtFirst = $false
     # rc10 : Steps, lignes du suivi (New-WrSteps : celles de « Ce qui va se passer ») ; Reach, rang de l etape la plus
     # avancee vue (Update-WrSteps) ; VerT, resultat de la verification du contenu une fois faite. 12.15 rc3 : table par motif
     # annoncee : StepsAlt, lignes de la meme ecriture sans elle, montrees si elle est ecartee au lancement (NoPat)
@@ -534,8 +534,10 @@ function Update-WrRun {
         $script:WrView = 'form'
         $lo = $script:LibOpLast
         $script:WrNote = if ($lo -and $lo.Refused) { (T 'Écriture refusée : voir « Ce qui va se passer » et le journal.') } else { (T "Rien n'a été écrit : voir le journal.") }
+        # 12.16 : disquette protegee, refusee des la premiere commande (110) : aucune piste n a pu etre effacee
+        if ($script:GwWrProtFirst -and -not ($lo -and $lo.Refused)) { $script:WrNote = (T "Disquette protégée en écriture : rien n'a été effacé ni écrit. Retirez la protection, puis relancez l'écriture.") }
         # Etape 12p : arret pendant l effacement de cette ecriture : l ancien contenu n est plus entier
-        if ($script:EraseLog -and -not [object]::ReferenceEquals($script:EraseLog, $r.Erase) -and (Test-WriteErased)) { $script:WrNote += ' ' + (T 'Les pistes déjà effacées sont vierges.') }
+        elseif ($script:EraseLog -and -not [object]::ReferenceEquals($script:EraseLog, $r.Erase) -and (Test-WriteErased)) { $script:WrNote += ' ' + (T 'Les pistes déjà effacées sont vierges.') }
         elseif ($script:EraseLog -and -not [object]::ReferenceEquals($script:EraseLog, $r.Erase) -and (Get-WriteErasedOne)) { $script:WrNote += ' ' + ((T 'La piste {0} a peut-être été effacée.') -f (Get-WriteErasedOne)) }   # etape 12r
         Update-WrPage
         return
@@ -775,6 +777,18 @@ function Get-WrNextDisk($run) {
     return $null
 }
 
+function Get-CheckKind($chk) {
+    # 12.16 : verdict d un bilan de controle (LastCheck, 170) : 'ok', 'watch', 'redo' ; '' sans bilan. Ecran de fin
+    # (Get-WrResult) et avis de fin de la Bibliotheque (Show-LibEndNotice, 140)
+    if (-not $chk) { return '' }
+    if ($chk.GwError -or [int]$chk.Level -ge 3) { return 'redo' }
+    if ([int]$chk.Level -gt 0) { return 'watch' }
+    # Regle de l utilisateur du 30/11/2026 (« c'est le score le plus élevé qui définit si une disquette est viable ») :
+    # pistes saines, mais pire piste de qualite mauvaise : a verifier, pas reussie
+    if ($null -ne $chk.Score -and [int]$chk.ScoreLvl -ge 3) { return 'watch' }
+    return 'ok'
+}
+
 function Get-WrResult($run) {
     # Ecran de fin d une ecriture lancee de la page : @{ Kind ('ok', 'watch', 'redo', 'stop', 'fail', 'done') ; Title ;
     # Text ; Tiles (quatre @{ Cap ; Val ; Ink }) ; Map (cle de piste -> etat, controle seulement) ; Advice ; Primary
@@ -812,11 +826,8 @@ function Get-WrResult($run) {
         $n = [int]$chk.Measured; $ok = [int]$chk.Healthy
         $lvl = [int]$chk.Level
         if ($chk.GwError) { $lvl = 3 }
-        $r.Kind = if ($lvl -le 0) { 'ok' } elseif ($lvl -ge 3) { 'redo' } else { 'watch' }
-        # Relecture finale (regle de l utilisateur du 30/11/2026 : « c'est le score le plus élevé qui définit si une
-        # disquette est viable ») : pistes saines, mais pire piste de qualite mauvaise : a verifier, pas reussie
-        $badQ = ($r.Kind -eq 'ok' -and $null -ne $chk.Score -and [int]$chk.ScoreLvl -ge 3)
-        if ($badQ) { $r.Kind = 'watch' }
+        $r.Kind = Get-CheckKind $chk
+        $badQ = ($r.Kind -ceq 'watch' -and $lvl -le 0)      # pistes saines, pire piste de qualite mauvaise
         $r.Title = switch ($r.Kind) { 'ok' { (T 'Écriture réussie') } 'watch' { (T 'Écriture à vérifier') } default { (T 'Écriture à refaire') } }
         # 12.15 rc3 : pistes finalement ecrites avec la table par motif (Complete-WriteCheck, 170) ; etape 12i : « sur M » quand
         # des reecritures sans elle en ont retire (PatN : pistes ecrites avec elle au lancement), meme toutes
@@ -911,6 +922,13 @@ function Get-WrResult($run) {
     $r.Advice = if ($good -and $why) { (T "La qualité de lecture n'a pas été mesurée : le contrôle de toutes les pistes ne s'applique pas à cette écriture ({0}).") -f "$why" } elseif ($good) { (T "La qualité de lecture n'a pas été mesurée : choisissez « Soignée » pour un contrôle de toutes les pistes.") } else { (T "Que faire ? Relancez l'écriture, ou prenez une autre disquette.") }
     $r.Primary = @{ Text = $(if ($good) { (T 'ÉCRIRE UNE AUTRE DISQUETTE') } else { (T 'RÉESSAYER, AUTRE DISQUETTE') }); Act = 'again' }
     if ($good) { $nx = Get-WrNextDisk $run; if ($nx) { $r.Next = $nx; $r.Primary = @{ Text = ((T 'ÉCRIRE LE DISQUE {0}') -f "$([int]$s.DiskNo + 1)"); Act = 'next' } } }
+    if (-not $good -and $script:GwWrProtFirst) {
+        # 12.16 : disquette protegee, refusee des la premiere commande (110) : rien n est efface ni ecrit, sans « ecrit par »
+        $r.Text = ((T "{0}. Disquette protégée en écriture : rien n'a été effacé ni écrit.") -f "$what") + $pno
+        $r.Tiles[1] = @{ Cap = (T 'Vérification gw'); Val = (T 'non faite'); Ink = 'muted' }
+        $r.Advice = (T "Que faire ? Retirez la protection de la disquette, puis relancez l'écriture.")
+        $r.Primary = @{ Text = (T 'RÉÉCRIRE LA DISQUETTE'); Act = 'again' }
+    }
     return $r
 }
 

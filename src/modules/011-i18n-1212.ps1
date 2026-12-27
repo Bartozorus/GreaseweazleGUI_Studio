@@ -1217,3 +1217,23 @@ $script:I18n['calibration automatique du lecteur à la place'] = 'automatic cali
 $script:I18n['calibration {0} du lecteur absente ou à refaire'] = '{0} calibration of the drive missing or to be redone'
 # 12.16, lot A : champ « Positionner » de la page « Outils » (530)
 $script:I18n['Cylindre où placer la tête, de 0 à 83.'] = 'Cylinder to move the head to, from 0 to 83.'
+# 12.16, lot C : dossier de la restauration cree (300)
+$script:I18n['Restauration : dossier de sauvegarde créé : {0}'] = 'Restore: backup folder created: {0}'
+# 12.16, lot C : fenetre du recalage pour un lecteur cible (172)
+$script:I18n["En écriture rapide, quand le recalage s'applique, les deux têtes reçoivent la même valeur : la moyenne de leurs deux recalages (0 ns pour une tête sans recalage applicable)."] = 'In a fast write, when the adjustment applies, both heads get the same value: the average of their two adjustments (0 ns for a head with no applicable adjustment).'
+# 12.16, lot C : disquette protegee en ecriture, refusee des la premiere commande (600, 270, 147)
+$script:I18n["ERREUR : disquette protégée en écriture, refusée dès la première commande : rien n'a été effacé ni écrit. Retirez la protection (disquette 3,5 pouces : déplacez la languette pour fermer la petite fenêtre), puis relancez l'opération."] = 'ERROR: write-protected disk, refused at the first command: nothing was erased or written. Remove the protection (3.5-inch disk: slide the tab to close the small window), then start the operation again.'
+$script:I18n["ERREUR : la disquette insérée est protégée en écriture, refusée dès la première commande : rien n'a été effacé ni écrit. Vérifiez que ce n'est pas la disquette d'origine avant de retirer sa protection."] = 'ERROR: the inserted disk is write-protected, refused at the first command: nothing was erased or written. Check that it is not the original disk before removing its protection.'
+$script:I18n["ERREUR : disquette protégée en écriture, refusée dès la première commande : rien n'a été effacé ni écrit. Cette disquette a le contenu de l'original : ne retirez sa protection que si vous voulez vraiment l'écraser."] = 'ERROR: write-protected disk, refused at the first command: nothing was erased or written. This disk has the content of the original: remove its protection only if you really want to overwrite it.'
+$script:I18n["disquette protégée en écriture, rien n'a été effacé ni écrit"] = 'write-protected disk, nothing was erased or written'
+$script:I18n["Disquette protégée en écriture : rien n'a été effacé ni écrit. Retirez la protection, puis relancez l'écriture."] = 'Write-protected disk: nothing was erased or written. Remove the protection, then start the write again.'
+$script:I18n["{0}. Disquette protégée en écriture : rien n'a été effacé ni écrit."] = '{0}. Write-protected disk: nothing was erased or written.'
+$script:I18n["Que faire ? Retirez la protection de la disquette, puis relancez l'écriture."] = 'What to do? Remove the write protection of the disk, then start the write again.'
+# 12.16, lot C : avis de fin de la Bibliotheque (140) : resultat du controle, ecriture en echec
+$script:I18n["Bibliothèque : opération terminée, {2}. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}."] = 'Library: operation finished, {2}. The Write tab keeps the image and the settings of the operation: {0}, {1}.'
+$script:I18n["Bibliothèque terminée, {2} : l'onglet Écriture garde l'image {0} et les réglages de l'opération ({1})."] = 'Library finished, {2}: the Write tab keeps the image {0} and the settings of the operation ({1}).'
+$script:I18n['écriture réussie'] = 'write successful'
+$script:I18n['écriture à vérifier'] = 'write to be checked'
+$script:I18n['écriture à refaire'] = 'write to be redone'
+$script:I18n["Bibliothèque : l'écriture a échoué, elle est à refaire. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}."] = 'Library: the write failed, it must be done again. The Write tab keeps the image and the settings of the operation: {0}, {1}.'
+$script:I18n["Bibliothèque : l'écriture a échoué, elle est à refaire. L'onglet Écriture garde l'image {0} et les réglages de l'opération ({1})."] = 'Library: the write failed, it must be done again. The Write tab keeps the image {0} and the settings of the operation ({1}).'

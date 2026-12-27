@@ -3366,6 +3366,26 @@ $script:I18n['calibration automatique du lecteur à la place'] = 'automatic cali
 $script:I18n['calibration {0} du lecteur absente ou à refaire'] = '{0} calibration of the drive missing or to be redone'
 # 12.16, lot A : champ « Positionner » de la page « Outils » (530)
 $script:I18n['Cylindre où placer la tête, de 0 à 83.'] = 'Cylinder to move the head to, from 0 to 83.'
+# 12.16, lot C : dossier de la restauration cree (300)
+$script:I18n['Restauration : dossier de sauvegarde créé : {0}'] = 'Restore: backup folder created: {0}'
+# 12.16, lot C : fenetre du recalage pour un lecteur cible (172)
+$script:I18n["En écriture rapide, quand le recalage s'applique, les deux têtes reçoivent la même valeur : la moyenne de leurs deux recalages (0 ns pour une tête sans recalage applicable)."] = 'In a fast write, when the adjustment applies, both heads get the same value: the average of their two adjustments (0 ns for a head with no applicable adjustment).'
+# 12.16, lot C : disquette protegee en ecriture, refusee des la premiere commande (600, 270, 147)
+$script:I18n["ERREUR : disquette protégée en écriture, refusée dès la première commande : rien n'a été effacé ni écrit. Retirez la protection (disquette 3,5 pouces : déplacez la languette pour fermer la petite fenêtre), puis relancez l'opération."] = 'ERROR: write-protected disk, refused at the first command: nothing was erased or written. Remove the protection (3.5-inch disk: slide the tab to close the small window), then start the operation again.'
+$script:I18n["ERREUR : la disquette insérée est protégée en écriture, refusée dès la première commande : rien n'a été effacé ni écrit. Vérifiez que ce n'est pas la disquette d'origine avant de retirer sa protection."] = 'ERROR: the inserted disk is write-protected, refused at the first command: nothing was erased or written. Check that it is not the original disk before removing its protection.'
+$script:I18n["ERREUR : disquette protégée en écriture, refusée dès la première commande : rien n'a été effacé ni écrit. Cette disquette a le contenu de l'original : ne retirez sa protection que si vous voulez vraiment l'écraser."] = 'ERROR: write-protected disk, refused at the first command: nothing was erased or written. This disk has the content of the original: remove its protection only if you really want to overwrite it.'
+$script:I18n["disquette protégée en écriture, rien n'a été effacé ni écrit"] = 'write-protected disk, nothing was erased or written'
+$script:I18n["Disquette protégée en écriture : rien n'a été effacé ni écrit. Retirez la protection, puis relancez l'écriture."] = 'Write-protected disk: nothing was erased or written. Remove the protection, then start the write again.'
+$script:I18n["{0}. Disquette protégée en écriture : rien n'a été effacé ni écrit."] = '{0}. Write-protected disk: nothing was erased or written.'
+$script:I18n["Que faire ? Retirez la protection de la disquette, puis relancez l'écriture."] = 'What to do? Remove the write protection of the disk, then start the write again.'
+# 12.16, lot C : avis de fin de la Bibliotheque (140) : resultat du controle, ecriture en echec
+$script:I18n["Bibliothèque : opération terminée, {2}. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}."] = 'Library: operation finished, {2}. The Write tab keeps the image and the settings of the operation: {0}, {1}.'
+$script:I18n["Bibliothèque terminée, {2} : l'onglet Écriture garde l'image {0} et les réglages de l'opération ({1})."] = 'Library finished, {2}: the Write tab keeps the image {0} and the settings of the operation ({1}).'
+$script:I18n['écriture réussie'] = 'write successful'
+$script:I18n['écriture à vérifier'] = 'write to be checked'
+$script:I18n['écriture à refaire'] = 'write to be redone'
+$script:I18n["Bibliothèque : l'écriture a échoué, elle est à refaire. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}."] = 'Library: the write failed, it must be done again. The Write tab keeps the image and the settings of the operation: {0}, {1}.'
+$script:I18n["Bibliothèque : l'écriture a échoué, elle est à refaire. L'onglet Écriture garde l'image {0} et les réglages de l'opération ({1})."] = 'Library: the write failed, it must be done again. The Write tab keeps the image {0} and the settings of the operation ({1}).'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -6617,6 +6637,7 @@ $script:ProgCmd        = $null
 $script:ProgPlan       = $null
 $script:SeqEnd         = $null
 $script:SeqCmds        = 0
+$script:SeqWrites      = 0       # 12.16 : effacements et ecritures lances depuis le debut de l operation (Start-Progress, 110)
 # 12.11 (L11) : barre de l onglet Ecriture pendant une ecriture et son controle (Start-WriteProgress, 160) : etapes de
 # l operation (prechauffage, ecriture, passes du controle), leur poids estime et la plus grande valeur affichee ; $null hors
 # d une ecriture, et pendant une restauration (onglet verrouille). Affichage seulement
@@ -6654,6 +6675,7 @@ $script:AlignLastInfo = $null   # 12.11 rc3 (R7) : lecteur, tetes et heure de la
 $script:GwIsWrite   = $false    # le gw en cours est un 'write' : on capture les retries de verification
 $script:GwIsErase   = $false    # 12.8.2 : le gw en cours est un 'erase' (pistes effacees, « Command Failed » avec le code 0)
 $script:GwCmdFailed = $false    # 12.8.2 : « Command Failed » d un gw erase en cours (Get-GwEndRule)
+$script:GwWrProtFirst = $false  # 12.16 : disquette protegee en ecriture, refusee des la premiere commande d effacement ou d ecriture de l operation (Read-GwOutput, 110)
 $script:EraseLog    = $null     # 12.8.2 : pistes effacees et ecrites de l operation en cours (Start-ImageWrite, 170)
 $script:ErasePass   = $null     # 12.15 : passes de l effacement avant l ecriture, simples (Plain) puis haute frequence (Start-ImageWrite, 140 ; Invoke-WriteQueueNext, 160)
 $script:GwSoft      = $false    # le gw en cours est une lecture de prechauffage : code retour et piste manquante sans effet
@@ -8622,6 +8644,10 @@ function Start-Progress([string]$verb, [string[]]$gwArgs = $null) {
     # attente annule (calibration puis ecriture, Set-SeqEnd), commande comptee dans la sequence (Update-SeqEnd)
     $script:ProgHead = ''; $script:ProgKey = ''; $script:ProgRetry = ''; $script:ProgDone = 0
     $script:ProgDirty = $false; $script:ProgFailed = $false
+    # 12.16 : effacements et ecritures lances (SeqWrites), remis a zero au debut d une operation (aucune commande comptee), sauf
+    # pour la relance d un effacement bloque, qui a pu effacer sa piste
+    if ([int]$script:SeqCmds -le 0 -and [int]$script:GwHangN -le 0) { $script:SeqWrites = 0 }
+    if ($gwArgs -and $gwArgs.Count -gt 0 -and @('erase', 'write') -ccontains ([string]$gwArgs[0] -split ' ')[0]) { $script:SeqWrites = 1 + [int]$script:SeqWrites }
     $script:SeqEnd = $null; $script:SeqCmds = 1 + [int]$script:SeqCmds
     # 12.11 : poids de la commande dans le plan de l etape en cours (New-ProgPlan), d apres ses arguments ; second parametre
     # absent (appels a un argument, lecture de prechauffage, detection des lecteurs) : commande hors de tout plan
@@ -8958,7 +8984,7 @@ function Start-Gw([string[]]$gwArgs, [switch]$Soft) {
     $script:GwWriteSummary = $false
     # Revue 12.8.2 : gw erase 1.23 intercepte l erreur du Greaseweazle, imprime « Command Failed: ... » et rend le code 0
     # (tools/erase.py) : drapeau pose par Read-GwOutput, lu par la regle de fin (Get-GwEndRule : commande incomplete)
-    $script:GwIsErase = ($first -eq 'erase'); $script:GwCmdFailed = $false
+    $script:GwIsErase = ($first -eq 'erase'); $script:GwCmdFailed = $false; $script:GwWrProtFirst = $false
     $driveKey = if ($script:Detect) { $null } else { Get-GwDriveKey $gwArgs }
     if ($chkTime.Checked) { $gwArgs = @('--time') + $gwArgs }
     $argLine = $gwArgs -join ' '
@@ -8996,7 +9022,8 @@ function Start-Gw([string[]]$gwArgs, [switch]$Soft) {
         [void]$p.Start()
     } catch {
         Append-Log ((T "ERREUR lancement : {0}") -f "$($_.Exception.Message)")
-        if ($libWr -and $script:OpOverride) { $script:OpOverride.Written = $false }
+        # 12.16 : 'Prep' : la commande ecrivait un fichier prepare pour l image (Set-LibImageWritten)
+        if ($libWr -and $script:OpOverride) { if ($libWr -ceq 'Prep') { $script:OpOverride.Prep = $false } else { $script:OpOverride.Written = $false } }
         $script:GwProc = $null; $script:GwSoft = $false; $script:GwDriveKey = $null
         Reset-GwSequence
         Set-GwLaunchFailedStatus
@@ -9183,13 +9210,15 @@ function Test-GwHangEnd([int]$code) {
     # cause, l etat de la disquette et le remede, montres au repos (600)
     if ($script:GwHangMsg) { Append-Log $script:GwHangMsg; $script:GwHangMsg = '' }      # avis d une operation precedente pas encore montre
     $h = $script:GwHang; $script:GwHang = $null
-    if ($script:GwHangOff) { $script:GwHangOff = $false; $script:GwHangN = 0; return $false }
+    # 12.16 : « Arreter » a deja dit l etat de la disquette (540) : la fin ne dit pas en plus « rien n a ete efface » (600)
+    if ($script:GwHangOff) { $script:GwHangOff = $false; $script:GwHangN = 0; $script:GwWrProtFirst = $false; return $false }
     if (-not $h -or $code -eq 0) {
         # Effacement relance apres un blocage, puis arrete par une autre erreur (port perdu...) : etat de la disquette. Etape
         # 12p : de meme pour tout effacement en echec avant une ecriture (code non nul, ou « Command Failed » avec le code 0),
         # des qu une piste au moins est effacee a coup sur (Test-WriteErased, 170) ; etape 12r : ou une seule annoncee
-        # (Get-WriteErasedOne) : peut-etre effacee ; aucune annoncee : rien n est dit
-        if (($code -ne 0 -and [int]$script:GwHangN -gt 0) -or (($code -ne 0 -or $script:GwCmdFailed) -and ((Test-WriteErased) -or (Get-WriteErasedOne)))) { $d = [string](Get-WriteStopEraseText); if ($d) { Append-Log $d } }
+        # (Get-WriteErasedOne) : peut-etre effacee ; aucune annoncee : rien n est dit. 12.16 : disquette protegee, refusee des la
+        # premiere commande (GwWrProtFirst) : rien n est efface, dit par la ligne d erreur (600)
+        if (-not $script:GwWrProtFirst -and (($code -ne 0 -and [int]$script:GwHangN -gt 0) -or (($code -ne 0 -or $script:GwCmdFailed) -and ((Test-WriteErased) -or (Get-WriteErasedOne))))) { $d = [string](Get-WriteStopEraseText); if ($d) { Append-Log $d } }
         $script:GwHangN = 0
         return $false
     }
@@ -9292,6 +9321,22 @@ function Read-GwOutput([bool]$flush) {
         }
     }
     if ($lines.Count -gt 0) { Append-Log ($lines -join [Environment]::NewLine) $true }
+    # 12.16 : disquette protegee en ecriture, refusee des la premiere commande d effacement ou d ecriture de l operation, une piste
+    # annoncee au plus : le Greaseweazle lit la protection avant d ecrire, rien n est donc efface ni ecrit. Au moindre doute, faux :
+    # calibration qui a deja des passes, reecriture du controle, plusieurs tours, nouvel essai, piste deja effacee par la commande.
+    # Ecrit ici, apres le journal et sans fonction a part : des suites d essais chargent Read-GwOutput seule
+    if (($script:GwIsErase -or $script:GwIsWrite) -and [int]$script:SeqWrites -eq 1 -and $script:ProgSeen.Count -le 1 -and
+        -not ($script:Cal -and [int]$script:Cal.PassesDone -gt 0) -and -not ($script:Rep -and [int]$script:Rep.Round -gt 0)) {
+        $wpArgs = @($script:GwLastArgs) -join ' '
+        foreach ($l in $lines) {
+            if ([string]$l -notmatch '^Command Failed: (EraseFlux|WriteFlux): Disk is Write Protected') { continue }
+            $wpKind = [string]$Matches[1]
+            if ($script:GwIsErase) { $script:GwWrProtFirst = ($wpArgs -notmatch '(^|\s)--r') }                 # --revs : premier tour peut-etre fait
+            elseif ($script:WriteRetries.Count -gt 0) { $script:GwWrProtFirst = $false }                       # piste deja ecrite
+            elseif ($wpKind -ceq 'EraseFlux') { $script:GwWrProtFirst = ($script:WriteTracks.Count -eq 0) }    # effacement d un nouvel essai
+            else { $script:GwWrProtFirst = ($wpArgs -notmatch '(^|\s)--pre-') }                                # --pre-erase : piste deja effacee
+        }
+    }
 }
 
 function Get-GwEndRule([int]$code, [bool]$soft, [bool]$isWrite, [bool]$summary, [int]$progTotal, [int]$progSeen, $verifyFail, [string]$calMode, [bool]$cmdFailed = $false) {
@@ -17625,8 +17670,9 @@ function Enter-OpOverride([string]$kind) {
     # Surcharge deja active (operation precedente non terminee) : l etat d origine est garde
     # Finalisation 12.10 : Refused, ecriture pour un lecteur cible refusee pendant l operation (Test-TargetWriteAllowed),
     # pour l avis de fin de la Bibliotheque (Show-LibEndNotice)
-    if ($script:OpOverride) { $script:OpOverride.Stopped = $false; $script:OpOverride.Refused = $false; $script:OpOverride.EraseStop = ''; return }
-    $script:OpOverride = @{ Kind = $kind; Saved = (Save-WriteTabState); Started = $false; Written = $false; Stopped = $false; Refused = $false }
+    # 12.16 : Check0, Prog0 : bilan de controle et issue d ecriture d avant l operation (Show-LibEndNotice ne dit que les siens)
+    if ($script:OpOverride) { $script:OpOverride.Stopped = $false; $script:OpOverride.Refused = $false; $script:OpOverride.EraseStop = ''; $script:OpOverride.Check0 = $script:LastCheck; $script:OpOverride.Prog0 = $script:WriteProgLast; return }
+    $script:OpOverride = @{ Kind = $kind; Saved = (Save-WriteTabState); Started = $false; Written = $false; Stopped = $false; Refused = $false; Check0 = $script:LastCheck; Prog0 = $script:WriteProgLast }
 }
 
 function Exit-OpOverride([switch]$Keep) {
@@ -17638,7 +17684,8 @@ function Exit-OpOverride([switch]$Keep) {
     if (-not $o) { return }
     $script:OpOverride = $null
     # 12.12 rc9 : issue d une operation de la Bibliotheque, pour l ecran de fin de la page « Ecrire » (Get-WrResult, 147)
-    if ($o.Kind -eq 'library') { $script:LibOpLast = @{ Written = [bool]$o.Written; Stopped = [bool]$o.Stopped; Refused = [bool]$o.Refused; EraseStop = [string]$o.EraseStop } }
+    # 12.16 : ou un fichier que Studio prepare pour elle (Prep, Set-LibImageWritten)
+    if ($o.Kind -eq 'library') { $script:LibOpLast = @{ Written = [bool]($o.Written -or $o.Prep); Stopped = [bool]$o.Stopped; Refused = [bool]$o.Refused; EraseStop = [string]$o.EraseStop } }
     # Etape 12p : image ecrite : l onglet garde les reglages de cette ecriture, ceux d avant la page « Ecrire » sont oublies (147)
     if ($o.Kind -eq 'library' -and $o.Written) { $script:WrTabKeep = $null }
     # Etape 12r : rien d ecrit : l avis dit que l onglet garde les reglages de l operation : « Sur mesure » ou la fermeture rend les anciens
@@ -17659,12 +17706,20 @@ function Save-LibKeepImg {
 function Set-LibImageWritten([string[]]$gwArgs) {
     # 12.10 (lot 1, R1-corrections-revue, constat d) : Start-Gw, avant le lancement : commande gw write de l image memorisee
     # de l operation de la Bibliotheque (Save-LibKeepImg ; le motif de calibration et la mesure s ecrivent depuis TempDir)
-    # -> Written. Renvoie vrai si cette commande l a pose, pour le retirer si gw ne demarre pas
+    # -> Written. Renvoie la cle que cette commande a posee, pour la retirer si gw ne demarre pas ; '' sinon
+    # 12.16 : Prep, commande gw write d un fichier que Studio prepare pour cette image : copie d un flux SCP avec ses points de
+    # fin d ecriture (FluxWrite, Invoke-FluxWritePrep) ou flux de la table par motif (PatternPlan, 143) : ecrite elle aussi pour
+    # l avis de fin et l ecran de fin. Cle a part : les reglages rendus a l onglet (Exit-OpOverride, WrTabKeep) suivent
+    # Written seul, comme avant
     $o = $script:OpOverride
-    if (-not $o -or $o.Kind -ne 'library' -or $o.Written -or -not $o.KeepImg) { return $false }
-    if ($gwArgs.Count -eq 0 -or $gwArgs[0] -ne 'write' -or $gwArgs -notcontains "`"$($o.KeepImg.File)`"") { return $false }
-    $o.Written = $true
-    return $true
+    if (-not $o -or $o.Kind -ne 'library' -or $o.Written -or -not $o.KeepImg) { return '' }
+    if ($gwArgs.Count -eq 0 -or $gwArgs[0] -ne 'write') { return '' }
+    if ($gwArgs -contains "`"$($o.KeepImg.File)`"") { $o.Written = $true; return 'Written' }
+    if ($o.Prep) { return '' }
+    $fw = $script:FluxWrite; $pp = $script:PatternPlan
+    if (($fw -and $fw.Path -and [string]$fw.Src -eq [string]$o.KeepImg.File -and $gwArgs -contains "`"$($fw.Path)`"") -or
+        ($pp -and $pp.File -and $gwArgs -contains "`"$($pp.File)`"")) { $o.Prep = $true; return 'Prep' }
+    return ''
 }
 
 function Get-WriteModeText($s) {
@@ -17693,12 +17748,30 @@ function Show-LibEndNotice($o) {
     } elseif ($o.Stopped) {
         Append-Log ((T "Bibliothèque : opération arrêtée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}. L'écriture de {0} n'est peut-être pas complète : pour la reprendre, cliquez sur ÉCRIRE LA DISQUETTE dans l'onglet Écriture, ou relancez-la depuis la Bibliothèque.") -f "$img", "$md")
         Set-WTabNotice ((T "Bibliothèque arrêtée : l'image {0} n'est peut-être pas entièrement écrite. Pour reprendre : ÉCRIRE LA DISQUETTE, les réglages de l'opération sont gardés ({1}).") -f "$img", "$md")
-    } elseif (-not $o.Written) {
+    } elseif (-not ($o.Written -or $o.Prep) -or $script:GwWrProtFirst) {      # 12.16 : Prep ; ou disquette protegee, refusee des la premiere commande (110)
         Append-Log ((T "Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md")
         Set-WTabNotice ((T "Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md")
     } else {
-        Append-Log ((T "Bibliothèque : opération terminée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md")
-        Set-WTabNotice ((T "Bibliothèque terminée : l'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md")
+        # 12.16 : resultat dit seulement s il est certain : bilan rendu par un controle de cette operation (Get-CheckKind, 147) ;
+        # sans bilan, issue de l ecriture (Wrote, celle de l ecran de fin) ; sinon le texte d avant. Le minuteur donne l avis juste
+        # avant de finir la barre de l ecriture (600) : elle est finie ici, l application est au repos (sans effet si elle l est deja)
+        $k = ''; $fail = $false
+        if ($script:LastCheck -and -not [object]::ReferenceEquals($script:LastCheck, $o.Check0)) { $k = [string](Get-CheckKind $script:LastCheck) }
+        else {
+            Complete-WriteProgress
+            if ($script:WriteProgLast -and -not [object]::ReferenceEquals($script:WriteProgLast, $o.Prog0)) { $fail = -not $script:WriteProgLast.Wrote }
+        }
+        $res = switch -CaseSensitive ($k) { 'ok' { (T 'écriture réussie') } 'watch' { (T 'écriture à vérifier') } 'redo' { (T 'écriture à refaire') } default { '' } }
+        if ($res) {
+            Append-Log ((T "Bibliothèque : opération terminée, {2}. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md", "$res")
+            Set-WTabNotice ((T "Bibliothèque terminée, {2} : l'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md", "$res")
+        } elseif ($fail) {
+            Append-Log ((T "Bibliothèque : l'écriture a échoué, elle est à refaire. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md")
+            Set-WTabNotice ((T "Bibliothèque : l'écriture a échoué, elle est à refaire. L'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md")
+        } else {
+            Append-Log ((T "Bibliothèque : opération terminée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md")
+            Set-WTabNotice ((T "Bibliothèque terminée : l'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md")
+        }
     }
 }
 
@@ -23269,7 +23342,7 @@ function Start-WrWrite {
     $p = $null; try { $p = Get-WritePlanCached } catch { $p = $null }
     if ($p -and $p.Refuse) { return }
     $script:WrNote = ''
-    $script:WriteProgLast = $null; $script:LibOpLast = $null
+    $script:WriteProgLast = $null; $script:LibOpLast = $null; $script:GwWrProtFirst = $false
     # rc10 : Steps, lignes du suivi (New-WrSteps : celles de « Ce qui va se passer ») ; Reach, rang de l etape la plus
     # avancee vue (Update-WrSteps) ; VerT, resultat de la verification du contenu une fois faite. 12.15 rc3 : table par motif
     # annoncee : StepsAlt, lignes de la meme ecriture sans elle, montrees si elle est ecartee au lancement (NoPat)
@@ -23324,8 +23397,10 @@ function Update-WrRun {
         $script:WrView = 'form'
         $lo = $script:LibOpLast
         $script:WrNote = if ($lo -and $lo.Refused) { (T 'Écriture refusée : voir « Ce qui va se passer » et le journal.') } else { (T "Rien n'a été écrit : voir le journal.") }
+        # 12.16 : disquette protegee, refusee des la premiere commande (110) : aucune piste n a pu etre effacee
+        if ($script:GwWrProtFirst -and -not ($lo -and $lo.Refused)) { $script:WrNote = (T "Disquette protégée en écriture : rien n'a été effacé ni écrit. Retirez la protection, puis relancez l'écriture.") }
         # Etape 12p : arret pendant l effacement de cette ecriture : l ancien contenu n est plus entier
-        if ($script:EraseLog -and -not [object]::ReferenceEquals($script:EraseLog, $r.Erase) -and (Test-WriteErased)) { $script:WrNote += ' ' + (T 'Les pistes déjà effacées sont vierges.') }
+        elseif ($script:EraseLog -and -not [object]::ReferenceEquals($script:EraseLog, $r.Erase) -and (Test-WriteErased)) { $script:WrNote += ' ' + (T 'Les pistes déjà effacées sont vierges.') }
         elseif ($script:EraseLog -and -not [object]::ReferenceEquals($script:EraseLog, $r.Erase) -and (Get-WriteErasedOne)) { $script:WrNote += ' ' + ((T 'La piste {0} a peut-être été effacée.') -f (Get-WriteErasedOne)) }   # etape 12r
         Update-WrPage
         return
@@ -23565,6 +23640,18 @@ function Get-WrNextDisk($run) {
     return $null
 }
 
+function Get-CheckKind($chk) {
+    # 12.16 : verdict d un bilan de controle (LastCheck, 170) : 'ok', 'watch', 'redo' ; '' sans bilan. Ecran de fin
+    # (Get-WrResult) et avis de fin de la Bibliotheque (Show-LibEndNotice, 140)
+    if (-not $chk) { return '' }
+    if ($chk.GwError -or [int]$chk.Level -ge 3) { return 'redo' }
+    if ([int]$chk.Level -gt 0) { return 'watch' }
+    # Regle de l utilisateur du 30/11/2026 (« c'est le score le plus élevé qui définit si une disquette est viable ») :
+    # pistes saines, mais pire piste de qualite mauvaise : a verifier, pas reussie
+    if ($null -ne $chk.Score -and [int]$chk.ScoreLvl -ge 3) { return 'watch' }
+    return 'ok'
+}
+
 function Get-WrResult($run) {
     # Ecran de fin d une ecriture lancee de la page : @{ Kind ('ok', 'watch', 'redo', 'stop', 'fail', 'done') ; Title ;
     # Text ; Tiles (quatre @{ Cap ; Val ; Ink }) ; Map (cle de piste -> etat, controle seulement) ; Advice ; Primary
@@ -23602,11 +23689,8 @@ function Get-WrResult($run) {
         $n = [int]$chk.Measured; $ok = [int]$chk.Healthy
         $lvl = [int]$chk.Level
         if ($chk.GwError) { $lvl = 3 }
-        $r.Kind = if ($lvl -le 0) { 'ok' } elseif ($lvl -ge 3) { 'redo' } else { 'watch' }
-        # Relecture finale (regle de l utilisateur du 30/11/2026 : « c'est le score le plus élevé qui définit si une
-        # disquette est viable ») : pistes saines, mais pire piste de qualite mauvaise : a verifier, pas reussie
-        $badQ = ($r.Kind -eq 'ok' -and $null -ne $chk.Score -and [int]$chk.ScoreLvl -ge 3)
-        if ($badQ) { $r.Kind = 'watch' }
+        $r.Kind = Get-CheckKind $chk
+        $badQ = ($r.Kind -ceq 'watch' -and $lvl -le 0)      # pistes saines, pire piste de qualite mauvaise
         $r.Title = switch ($r.Kind) { 'ok' { (T 'Écriture réussie') } 'watch' { (T 'Écriture à vérifier') } default { (T 'Écriture à refaire') } }
         # 12.15 rc3 : pistes finalement ecrites avec la table par motif (Complete-WriteCheck, 170) ; etape 12i : « sur M » quand
         # des reecritures sans elle en ont retire (PatN : pistes ecrites avec elle au lancement), meme toutes
@@ -23701,6 +23785,13 @@ function Get-WrResult($run) {
     $r.Advice = if ($good -and $why) { (T "La qualité de lecture n'a pas été mesurée : le contrôle de toutes les pistes ne s'applique pas à cette écriture ({0}).") -f "$why" } elseif ($good) { (T "La qualité de lecture n'a pas été mesurée : choisissez « Soignée » pour un contrôle de toutes les pistes.") } else { (T "Que faire ? Relancez l'écriture, ou prenez une autre disquette.") }
     $r.Primary = @{ Text = $(if ($good) { (T 'ÉCRIRE UNE AUTRE DISQUETTE') } else { (T 'RÉESSAYER, AUTRE DISQUETTE') }); Act = 'again' }
     if ($good) { $nx = Get-WrNextDisk $run; if ($nx) { $r.Next = $nx; $r.Primary = @{ Text = ((T 'ÉCRIRE LE DISQUE {0}') -f "$([int]$s.DiskNo + 1)"); Act = 'next' } } }
+    if (-not $good -and $script:GwWrProtFirst) {
+        # 12.16 : disquette protegee, refusee des la premiere commande (110) : rien n est efface ni ecrit, sans « ecrit par »
+        $r.Text = ((T "{0}. Disquette protégée en écriture : rien n'a été effacé ni écrit.") -f "$what") + $pno
+        $r.Tiles[1] = @{ Cap = (T 'Vérification gw'); Val = (T 'non faite'); Ink = 'muted' }
+        $r.Advice = (T "Que faire ? Retirez la protection de la disquette, puis relancez l'écriture.")
+        $r.Primary = @{ Text = (T 'RÉÉCRIRE LA DISQUETTE'); Act = 'again' }
+    }
     return $r
 }
 
@@ -29138,7 +29229,7 @@ function Stop-WriteCheck([switch]$GwError, [switch]$Erasing) {
     if ($rep.Pat) {
         Remove-PatternFiles $rep.Pat
         $pTxt = Get-PatternOpenText $rep -WrittenOnly:([int]$rep.Round -eq 0)
-        if ($pTxt -and -not $Erasing) { Append-Log $pTxt }
+        if ($pTxt -and -not $Erasing -and -not $script:GwWrProtFirst) { Append-Log $pTxt }      # 12.16 : disquette protegee, rien n est ecrit (600)
         # Etape 12h : piste differente deja reecrite par la commande arretee : dite non verifiee, pas encore differente
         $pNv = @(Get-PatternOpen $rep -NoDiff); $cdx = @($cdx | Where-Object { $pNv -notcontains [string]$_ })
     }
@@ -29152,7 +29243,9 @@ function Stop-WriteCheck([switch]$GwError, [switch]$Erasing) {
         }
         Append-Log ($tx -f "$(@($cdx).Count)", "$(Format-TrackList $cdx)")
     }
-    if (-not $Erasing -and $rep.ByContent -and (-not $rep.Content -or $rep.Content.Done.Count -eq 0)) { Append-Log (T "La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image.") }
+    if (-not $script:GwWrProtFirst) {      # 12.16 : de meme
+        if (-not $Erasing -and $rep.ByContent -and (-not $rep.Content -or $rep.Content.Done.Count -eq 0)) { Append-Log (T "La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image.") }
+    }
     Complete-TargetWriteMemory $false                     # 12.11 rc8 (R17) : ecriture pour un lecteur cible non gardee (172)
     if (@($blank).Count -gt 0) { Append-Log ((Get-RepBlankText $rep) -f "$(Format-TrackList $blank)") }
     Set-QualityStale 'checkabort'                         # 12.8 (lot 3a) : resultat de l onglet Qualite perime
@@ -30802,6 +30895,7 @@ function Invoke-TargetRecalOffer($res, $tracks, [string]$path = '') {
     # etape 12t : lignes qui donnent les valeurs d une marque : d ou elles partent, une fois
     if (@($up | Where-Object { $_.Br }).Count -gt 0) { $lines += (T "La valeur des disquettes d'une marque part de celle de toutes les disquettes et s'en écarte à mesure que les relectures de cette marque s'ajoutent.") }
     $lines += @(Get-TargetRecalNotes $up)      # etape 12q : autres marques touchees, premiere relecture d une marque
+    $lines += (T "En écriture rapide, quand le recalage s'applique, les deux têtes reçoivent la même valeur : la moyenne de leurs deux recalages (0 ns pour une tête sans recalage applicable).")      # 12.16 : Get-TargetRecalPlan
     $lines += @($hw)
     # rc8 (rendu) : g des deux tetes separes par T(' ; ') comme les listes de Format-WritePlan (145) : « ; » en anglais
     $gt = @(foreach ($lk in @($ev.Heads.Keys | Sort-Object)) { $o = $ev.Heads[$lk]; if ($o.GMeasured) { (T "tête {0} : g = {1}, deux fois la pente mesurée sur l'image") -f "$lk", (Format-UiNum ([double]$o.G) '0.00') } else { (T 'tête {0} : g = {1} par défaut, pente non mesurée') -f "$lk", (Format-UiNum ([double]$o.G) '0.00') } })
@@ -46467,6 +46561,7 @@ function Get-CalibStopCause($cal, [bool]$gwError) {
     if ($script:GwHangMsg) { return @{ Kind = 'gw'; Text = (T 'gw ne répondait plus pendant un effacement') } }      # 12.15 rc4 : surveillant des effacements (Test-GwHangEnd, 110)
     if ([string]$cal.StopBy -eq 'launch') { return @{ Kind = 'gw'; Text = (T "gw n'a pas pu être lancé") } }
     if ($script:GwPortLost) { return @{ Kind = 'gw'; Text = (T "Greaseweazle déconnecté, gw n'a pas pu ouvrir son port, même à la nouvelle tentative") } }
+    if ($script:GwLastIncomplete -and $script:GwWrProtFirst) { return @{ Kind = 'gw'; Text = (T "disquette protégée en écriture, rien n'a été effacé ni écrit") } }      # 12.16
     if ($script:GwLastIncomplete) { return @{ Kind = 'gw'; Text = (T 'commande gw incomplète (disquette protégée en écriture ou absente, lecteur en défaut ?)') } }
     if ([int]$script:GwLastCode -ne 0) { return @{ Kind = 'gw'; Text = ((T 'erreur de gw (code retour {0})') -f "$([int]$script:GwLastCode)") } }
     return @{ Kind = 'gw'; Text = (T "gw n'a pas pu être lancé") }
@@ -51417,8 +51512,10 @@ function Start-Restore {
     if (-not $dir) { $dir = Get-RestoreDefaultDir }
     if (-not [System.IO.Path]::IsPathRooted($dir)) { $dir = Join-Path $script:AppDir $dir }
     try { $dir = [System.IO.Path]::GetFullPath($dir) } catch { }
+    $dirNew = -not [System.IO.Directory]::Exists($dir)      # 12.16 : dossier absent, cree ici : dit au journal
     try { New-Item -ItemType Directory -Force -Path $dir -ErrorAction Stop | Out-Null }
     catch { [void](Show-AppMessage ((T "Dossier de sauvegarde inaccessible : {0}") -f "$($_.Exception.Message)") (T 'Restauration') 'OK' 'Warning'); return }
+    if ($dirNew -and [System.IO.Directory]::Exists($dir)) { Append-Log ((T 'Restauration : dossier de sauvegarde créé : {0}') -f "$dir") }
     $name = Get-SafeFileName $txtRsName.Text
     if (-not $name) { $name = (T 'disquette') + ' ' + (Get-Date -Format "yyyy-MM-dd HH'h'mm") }
     # 12.8 (D10) : un seul lecteur, celui du bandeau, fige pour toute la restauration (Set-RsLock verrouille le bandeau)
@@ -52851,6 +52948,7 @@ function Get-RestoreLostText {
     # il sert au controle et a la memoire des ecritures
     $r = $script:Restore; $el = $script:EraseLog
     if (-not $r -or -not $r.OnOriginal -or [string]$r.Stage -ne 'write') { return '' }
+    if ($script:GwWrProtFirst) { return '' }      # 12.16 : disquette protegee, refusee des la premiere commande : rien n est efface
     $lk = @(); if ($el -and @('write', 'check') -contains [string]$el.Owner) { $lk = @(@($el.Erased.Keys) | Where-Object { -not $el.Written.ContainsKey([string]$_) }) }
     $cut = [string]$script:WriteOpen
     if ($cut -and $lk -notcontains $cut) { $lk += $cut }
@@ -56229,12 +56327,19 @@ $timer.Add_Tick({
             if ($incomplete -and -not $soft) {
                 # Etape 12q : disquette d origine en partie effacee : sans « relancer » (Get-RestoreLostText, 300, dit quoi faire)
                 $ol = [bool]($script:Restore -and $script:Restore.OnOriginal -and (Get-RestoreLostText))
-                if ($ol -and $eraseFailed) { Append-Log (T "ERREUR : l'effacement a échoué (« Command Failed » de gw, code 0) : la suite de l'opération n'est pas lancée. Vérifier le lecteur, le câble USB et l'alimentation.") }
+                if ($script:GwWrProtFirst) {
+                    # 12.16 : disquette protegee, refusee des la premiere commande (Read-GwOutput, 110) : rien n est efface ni ecrit.
+                    # Restauration : la disquette inseree peut etre l original ; « Ecraser quand meme » : son contenu, dit
+                    if ($script:Restore -and $script:Restore.OnOriginal -and -not $script:Cal) { Append-Log (T "ERREUR : disquette protégée en écriture, refusée dès la première commande : rien n'a été effacé ni écrit. Cette disquette a le contenu de l'original : ne retirez sa protection que si vous voulez vraiment l'écraser.") }
+                    elseif ($script:Restore) { Append-Log (T "ERREUR : la disquette insérée est protégée en écriture, refusée dès la première commande : rien n'a été effacé ni écrit. Vérifiez que ce n'est pas la disquette d'origine avant de retirer sa protection.") }
+                    else { Append-Log (T "ERREUR : disquette protégée en écriture, refusée dès la première commande : rien n'a été effacé ni écrit. Retirez la protection (disquette 3,5 pouces : déplacez la languette pour fermer la petite fenêtre), puis relancez l'opération.") }
+                }
+                elseif ($ol -and $eraseFailed) { Append-Log (T "ERREUR : l'effacement a échoué (« Command Failed » de gw, code 0) : la suite de l'opération n'est pas lancée. Vérifier le lecteur, le câble USB et l'alimentation.") }
                 elseif ($eraseFailed) { Append-Log (T "ERREUR : l'effacement a échoué (« Command Failed » de gw, code 0) : la suite de l'opération n'est pas lancée. Vérifier le lecteur, le câble USB et l'alimentation, puis relancer.") }
                 else { Append-Log ($(if ($ol) { (T "ERREUR : opération incomplète, gw s'est arrêté après {0} piste(s) sur {1} annoncées avec le code 0. Vérifier le lecteur, le câble USB et l'alimentation.") } else { (T "ERREUR : opération incomplète, gw s'est arrêté après {0} piste(s) sur {1} annoncées avec le code 0. Vérifier le lecteur, le câble USB et l'alimentation, puis relancer.") }) -f "$($script:ProgSeen.Count)", "$(Get-EndRuleTotal)") }
                 $script:Chain.Clear(); $script:WriteQueue.Clear()
                 Stop-WriteWarmup        # defensif : une lecture de prechauffage est « soft »
-                $why = (T 'opération gw incomplète : disquette protégée en écriture, absente, ou lecteur en défaut ? Voir le journal')
+                $why = $(if ($script:GwWrProtFirst) { (T "disquette protégée en écriture, rien n'a été effacé ni écrit") } else { (T 'opération gw incomplète : disquette protégée en écriture, absente, ou lecteur en défaut ? Voir le journal') })
                 if ($script:Restore -and $script:Restore.Stage -eq 'probe') { Restore-ProbeFailed }
                 else {
                     # Restauration : raison exacte d abord, sauf si le controle a deja un bilan (il l ecrira dans le rapport)

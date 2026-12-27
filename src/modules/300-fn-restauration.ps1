@@ -427,8 +427,10 @@ function Start-Restore {
     if (-not $dir) { $dir = Get-RestoreDefaultDir }
     if (-not [System.IO.Path]::IsPathRooted($dir)) { $dir = Join-Path $script:AppDir $dir }
     try { $dir = [System.IO.Path]::GetFullPath($dir) } catch { }
+    $dirNew = -not [System.IO.Directory]::Exists($dir)      # 12.16 : dossier absent, cree ici : dit au journal
     try { New-Item -ItemType Directory -Force -Path $dir -ErrorAction Stop | Out-Null }
     catch { [void](Show-AppMessage ((T "Dossier de sauvegarde inaccessible : {0}") -f "$($_.Exception.Message)") (T 'Restauration') 'OK' 'Warning'); return }
+    if ($dirNew -and [System.IO.Directory]::Exists($dir)) { Append-Log ((T 'Restauration : dossier de sauvegarde créé : {0}') -f "$dir") }
     $name = Get-SafeFileName $txtRsName.Text
     if (-not $name) { $name = (T 'disquette') + ' ' + (Get-Date -Format "yyyy-MM-dd HH'h'mm") }
     # 12.8 (D10) : un seul lecteur, celui du bandeau, fige pour toute la restauration (Set-RsLock verrouille le bandeau)
@@ -1861,6 +1863,7 @@ function Get-RestoreLostText {
     # il sert au controle et a la memoire des ecritures
     $r = $script:Restore; $el = $script:EraseLog
     if (-not $r -or -not $r.OnOriginal -or [string]$r.Stage -ne 'write') { return '' }
+    if ($script:GwWrProtFirst) { return '' }      # 12.16 : disquette protegee, refusee des la premiere commande : rien n est efface
     $lk = @(); if ($el -and @('write', 'check') -contains [string]$el.Owner) { $lk = @(@($el.Erased.Keys) | Where-Object { -not $el.Written.ContainsKey([string]$_) }) }
     $cut = [string]$script:WriteOpen
     if ($cut -and $lk -notcontains $cut) { $lk += $cut }

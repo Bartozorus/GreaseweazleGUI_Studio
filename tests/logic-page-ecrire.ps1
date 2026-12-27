@@ -209,6 +209,30 @@ $r1['saine mais pire piste mauvaise : a verifier'] = ($rq3.Kind -ceq 'watch' -an
 $r1['qualite : pire piste'] = ($rq2.Tiles[1].Cap -ceq 'Qualité, pire piste 79.1' -and $rq2.Tiles[1].Val -ceq '255 · moyenne' -and $rq2.Tiles[1].Ink -ceq 'warn' -and $rq3.Tiles[1].Val -ceq '420 · mauvaise' -and $rq3.Tiles[1].Ink -ceq 'err' -and $rq1.Tiles[1].Val -ceq '150 · bonne' -and $rq1.Tiles[1].Ink -ceq 'text')
 $r1['a refaire : pire piste lisible'] = ($rqr.Kind -ceq 'redo' -and $rqr.Tiles[1].Cap -ceq 'Pire piste lisible, 79.1' -and $rqr.Tiles[1].Val -ceq '255' -and $rqr.Tiles[1].Ink -ceq 'muted')
 $script:LastCheck = $prev
+# 12.16 : disquette protegee en ecriture, refusee des la premiere commande : issue de la vraie Get-WriteProgEnd (commandes pas finies)
+$lwP = $lblWCal; $lblWCal = New-Object System.Windows.Forms.Label; $lblWCal.Text = 'e'
+$fgP = ${function:Get-ProgPlanFrac}; function Get-ProgPlanFrac { return 0.25 }; $script:ProgFailed = $true; $script:GwLastIncomplete = $true
+$genW = Join-Path $here 'gen-fin-barre.ps1'; [System.IO.File]::WriteAllText($genW, ([string]$all['Get-WriteProgEnd'].Extent.Text).Replace('function Get-WriteProgEnd(', 'function Get-WpEndReal('), (New-Object System.Text.UTF8Encoding($true))); . $genW
+foreach ($c in $false, $true) {
+    $wpR = @{ Seg = 'write'; Text = 'e'; Check = $c }; $t = [string](Get-WpEndReal $wpR); $script:WriteProgLast = @{ Text = $t; Ok = [bool]$script:WriteProgEndOk; Check = $c; Wrote = [bool]$script:WriteProgWrote; Seg = 'write'; Ver = '' }
+    $n = $(if ($c) { 'controle prevu' } else { 'sans controle' })
+    $script:GwWrProtFirst = $true; $x = Get-WrResult (New-PeRun); $script:Lang = 'en'; $y = Get-WrResult (New-PeRun); $script:Lang = 'fr'
+    $r1["protegee en ecriture, $n"] = ($x.Kind -ceq 'fail' -and $x.Title -ceq 'Écriture interrompue' -and $x.Text -ceq "« Jeu », disque 1 sur 3. Disquette protégée en écriture : rien n'a été effacé ni écrit." -and $x.Advice -ceq "Que faire ? Retirez la protection de la disquette, puis relancez l'écriture." -and $x.Primary.Text -ceq 'RÉÉCRIRE LA DISQUETTE' -and $x.Primary.Act -ceq 'again' -and $x.Tiles[1].Val -ceq 'non faite' -and $x.Tiles[1].Ink -ceq 'muted' -and @($x.Tiles).Count -eq 4)
+    $r1["protegee en ecriture, $n, anglais"] = ($y.Text.EndsWith('. Write-protected disk: nothing was erased or written.') -and $y.Advice -ceq 'What to do? Remove the write protection of the disk, then start the write again.' -and $y.Primary.Text -ceq 'WRITE THE DISK AGAIN')
+    $script:GwWrProtFirst = $false; $x = Get-WrResult (New-PeRun)
+    $r1["autre echec, $n : textes d avant"] = ($x.Kind -ceq 'fail' -and $x.Text -clike "*L'écriture n'est pas allée à son terme : voir le journal." -and $x.Advice -ceq "Que faire ? Relancez l'écriture, ou prenez une autre disquette." -and $x.Primary.Text -ceq 'RÉESSAYER, AUTRE DISQUETTE' -and $x.Tiles[1].Ink -ceq 'err')
+}
+$script:WriteProgLast = @{ Text = 'Écriture terminée.'; Ok = $true; Check = $false }; $script:GwWrProtFirst = $true; $x = Get-WrResult (New-PeRun); $script:GwWrProtFirst = $false
+$r1['ecriture reussie, etat reste vrai : rien'] = ($x.Kind -ceq 'done')
+$lblWCal = $lwP; if ($fgP) { Set-Item function:Get-ProgPlanFrac $fgP } else { Remove-Item function:Get-ProgPlanFrac }; $script:ProgFailed = $false; $script:GwLastIncomplete = $false; $script:WriteProgLast = $null
+# 12.16 : meme verdict que l avis de fin de la Bibliotheque (Get-CheckKind, Show-LibEndNotice)
+$ckF = [bool](Get-Command Get-CheckKind -ErrorAction SilentlyContinue); $ckO = @()
+foreach ($c in @(@(0, 0, $false, 'ok'), @(0, 3, $false, 'watch'), @(2, 0, $false, 'watch'), @(3, 0, $false, 'redo'), @(0, 0, $true, 'redo'))) {
+    $script:LastCheck = New-PeCheck $c[0] 160 $c[2]; $script:LastCheck.ScoreLvl = $c[1]; $ck1 = [string](Get-WrResult (New-PeRun)).Kind
+    if (-not $ckF -or $ck1 -cne $c[3] -or (Get-CheckKind $script:LastCheck) -cne $ck1) { $ckO += $c[3] }
+}
+$r1['meme verdict que l avis de la Bibliotheque'] = ($ckF -and $ckO.Count -eq 0 -and (Get-CheckKind $null) -ceq '')
+$script:LastCheck = $prev
 $r1Bad = @($r1.Keys | Where-Object { -not $r1[$_] })
 Chk 'R1' ($r1Bad.Count -eq 0) "ecran de fin : $(@($r1.Keys) -join ' ; ') ; ecarts : $(if ($r1Bad.Count) { $r1Bad -join ', ' } else { 'aucun' })"
 # Etape 12p : fins sans bilan du controle. $c : Mode, Ctl, WriteProgLast, verdict, texte, cases, conseil, bouton
@@ -446,8 +470,19 @@ foreach ($c in @(@{ N = 'effacee'; E = @{ Owner = 'write'; Erased = @{ '0.0' = 1
     $u1["rien d ecrit, $($c.N)"] = ($script:WrView -ceq 'form' -and $script:WrNote -ceq ("Rien n'a été écrit : voir le journal." + $(if ($c.W) { ' Les pistes déjà effacées sont vierges.' } elseif ($c.One) { ' La piste 0.0 a peut-être été effacée.' } else { '' })))
 }
 $script:EraseLog = $null
+# 12.16 : disquette protegee, refusee des la premiere commande : dite aussi sur la page, une piste annoncee ou non
+$tP4 = "Disquette protégée en écriture : rien n'a été effacé ni écrit. Retirez la protection, puis relancez l'écriture."
+foreach ($c in $true, $false) {
+    $script:WrRun = New-PeRun; $script:EraseLog = @{ Owner = 'write'; Erased = @{ '0.0' = 1 }; Written = @{} }; $script:GwWrProtFirst = $c
+    $script:WrView = 'run'; $script:LibOpLast = @{ Written = $false; Stopped = $false; Refused = $false }; Update-WrRun
+    $u1["premiere piste seule, disquette protegee $c"] = ($script:WrView -ceq 'form' -and $script:WrNote -ceq $(if ($c) { $tP4 } else { "Rien n'a été écrit : voir le journal. La piste 0.0 a peut-être été effacée." }))
+}
+$script:EraseLog = $null; $script:GwWrProtFirst = $false
 $u1Bad = @($u1.Keys | Where-Object { -not $u1[$_] })
 Chk 'U1' ($u1Bad.Count -eq 0) "suivi au minuteur : $(@($u1.Keys) -join ' ; ') ; ecarts : $(if ($u1Bad.Count) { $u1Bad -join ', ' } else { 'aucun' })"
+# U2 (12.16) : temoin : ecriture refusee par Studio, etat reste vrai : « Écriture refusée », pas la disquette protegee
+$script:WrRun = New-PeRun; $script:WrView = 'run'; $script:GwWrProtFirst = $true; $script:LibOpLast = @{ Written = $false; Stopped = $false; Refused = $true }; Update-WrRun; $script:GwWrProtFirst = $false
+Chk 'U2' ($script:WrView -ceq 'form' -and $script:WrNote -ceq 'Écriture refusée : voir « Ce qui va se passer » et le journal.') "refus de Studio : « $($script:WrNote) »"
 
 # =====================================================================================================================
 '--- W, Q : ecriture de la Bibliotheque depuis la page, prereglage silencieux, issue notee'
@@ -481,6 +516,17 @@ foreach ($cs in @(@{ M = 'slow'; Page = $true; Want = 'surcharge:library | prere
 }
 $w1Bad = @($w1.Keys | Where-Object { -not $w1[$_] })
 Chk 'W1' ($w1Bad.Count -eq 0) "Start-LibWrite : image de la page sans nouvelle resolution, prereglage rejoue (rapide, soignee) ou reglages de l onglet (sur mesure, image posee, bouton ECRIRE de l onglet) ; page affichee : l onglet Ecriture ne l est pas ; bouton de la Bibliotheque : comme avant ; ecarts : $(if ($w1Bad.Count) { $w1Bad -join ', ' } else { 'aucun' })"
+# W2 (12.16) : bouton de la page (vraie Start-WrWrite) : etat « disquette protegee » d une ecriture precedente remis a faux avant l ecriture
+$nmW = 'Get-WritePlanCached', 'Start-UnattendedWrite', 'Start-LibWrite', 'New-WrSteps', 'Get-WrCtl', 'Update-WrPage', 'Get-TargetDrive'
+$savW = @{}; foreach ($n in $nmW) { $it = Get-Item "function:$n" -ErrorAction SilentlyContinue; $savW[$n] = $(if ($it) { $it.ScriptBlock } else { $null }) }
+function Get-WritePlanCached { return @{ Refuse = ''; Segs = @() } }; function Start-UnattendedWrite { }; function New-WrSteps($p, [string]$mode) { }; function Get-WrCtl($p) { }; function Update-WrPage { }; function Get-TargetDrive { return '' }
+function Start-LibWrite([string]$m, $s) { $script:PeWp = "$m $($script:GwWrProtFirst)" }
+$svW = @($script:WrSel, $script:WrRun, $script:WrView, $script:WrMode, $script:OpOverride, $script:GwProc)
+$script:OpOverride = $null; $script:GwProc = $null; $script:WrMode = 'fast'; $script:WrSel = @{ Path = $PSCommandPath; Source = 'x'; Title = 'Jeu' }; $script:PeWp = ''; $script:GwWrProtFirst = $true
+Start-WrWrite; $w2 = $script:PeWp; $script:GwWrProtFirst = $false
+$script:WrSel, $script:WrRun, $script:WrView, $script:WrMode, $script:OpOverride, $script:GwProc = $svW
+foreach ($n in $nmW) { if ($savW[$n]) { Set-Item "function:$n" $savW[$n] } else { Remove-Item "function:$n" -ErrorAction SilentlyContinue } }
+Chk 'W2' ($w2 -ceq 'fast False') "ecriture lancee de la page, etat « disquette protegee » reste vrai : remis a faux avant le lancement (« $w2 »)"
 # Set-WritePreset reelle (definition remise apres le bouchon de W1, par un fichier de travail), controles reels de l onglet
 $gen2 = Join-Path $here 'gen-page-ecrire-prereglage.ps1'
 [System.IO.File]::WriteAllText($gen2, [string]$all['Set-WritePreset'].Extent.Text, (New-Object System.Text.UTF8Encoding($true)))

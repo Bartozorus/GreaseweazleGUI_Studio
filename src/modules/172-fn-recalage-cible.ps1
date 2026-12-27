@@ -1642,6 +1642,7 @@ function Invoke-TargetRecalOffer($res, $tracks, [string]$path = '') {
     # etape 12t : lignes qui donnent les valeurs d une marque : d ou elles partent, une fois
     if (@($up | Where-Object { $_.Br }).Count -gt 0) { $lines += (T "La valeur des disquettes d'une marque part de celle de toutes les disquettes et s'en écarte à mesure que les relectures de cette marque s'ajoutent.") }
     $lines += @(Get-TargetRecalNotes $up)      # etape 12q : autres marques touchees, premiere relecture d une marque
+    $lines += (T "En écriture rapide, quand le recalage s'applique, les deux têtes reçoivent la même valeur : la moyenne de leurs deux recalages (0 ns pour une tête sans recalage applicable).")      # 12.16 : Get-TargetRecalPlan
     $lines += @($hw)
     # rc8 (rendu) : g des deux tetes separes par T(' ; ') comme les listes de Format-WritePlan (145) : « ; » en anglais
     $gt = @(foreach ($lk in @($ev.Heads.Keys | Sort-Object)) { $o = $ev.Heads[$lk]; if ($o.GMeasured) { (T "tête {0} : g = {1}, deux fois la pente mesurée sur l'image") -f "$lk", (Format-UiNum ([double]$o.G) '0.00') } else { (T 'tête {0} : g = {1} par défaut, pente non mesurée') -f "$lk", (Format-UiNum ([double]$o.G) '0.00') } })

@@ -12,7 +12,7 @@ $Wt = Get-TestRoot $Wt
 #  7d  exceptions dans Start-ContentRef, Add-ContentCheck, Set-ContentVerdicts ; reference preparee bonne, puis absente ; piste
 #      absente de la relecture
 #  7e  arret pendant la relecture, l effacement ou une passe, erreur de gw pendant une passe, piste jamais ecrite par gw, passes
-#      epuisees
+#      epuisees ; 7e2p (12.16) : disquette protegee, refusee des la premiere commande
 #  7f  textes : carte des pistes, suivi et ecran de fin de la page « Ecrire », rapport, anglais ; memoire (pistes finalement
 #      directes)
 #  7g  bilan court (liste des pistes au seuil CheckListMax, leur nombre au-dela), seule raison du verdict (PatOnly) et conseil ;
@@ -382,6 +382,18 @@ try {
     Start-TcWrite $scP (New-TcGood) $rfP; $script:FkLog.Clear(); Stop-WriteCheck -Erasing; if ((Get-TcM14 $all10 10) -ne 0) { $r += 'arret pendant l effacement initial : ligne en trop' }
     Chk '7e2' ($r.Count -eq 0 -and @(Get-TmPatternFiles).Count -eq 0) "arret pendant la relecture : toutes les pistes du flux nommees ; erreur de gw ou arret pendant la passe 1 : celles de la passe ; effacement initial : rien ; ecarts : $(if ($r.Count) { $r -join ' | ' } else { 'aucun' })"
 } catch { Chk '7e2' $false (Err $_) }
+try {
+    # 12.16 : premiere commande refusee : gw a annonce une piste sans l ecrire. Protection sure : aucune piste dite ecrite, sans
+    # « Reecrivez l image » (la ligne d erreur, 600, dit tout). Autre erreur : textes d avant
+    $r = @()
+    foreach ($pw in $true, $false) {
+        Clear-TmFiles; $script:TmSrc = @{ Src = $rfP; Code = 0 }; [void](Invoke-TmCase $scP 'valable' -WriteOnly); $okP = [bool]($script:Rep -and $script:Rep.Pat)
+        $script:WriteTracks = @{ '1.0' = $true }; $script:GwWrProtFirst = $pw; $script:FkLog.Clear(); Stop-WriteCheck -GwError; $script:GwWrProtFirst = $false
+        $n1 = Get-TcM14 '1.0' 1; $n2 = @($script:FkLog | Where-Object { "$_".Contains("Réécrivez l'image") }).Count
+        if (-not $okP -or $n1 -ne $(if ($pw) { 0 } else { 1 }) -or ($pw -and $n2)) { $r += "protegee $pw : table $okP, $n1 / $n2, « $($script:FkLog -join ' | ') »" }
+    }
+    Chk '7e2p' ($r.Count -eq 0 -and @(Get-TmPatternFiles).Count -eq 0) "disquette protegee, refusee des la premiere commande : aucune piste du flux prepare dite ecrite ; autre erreur : dite ; ecarts : $(if ($r.Count) { $r -join ' | ' } else { 'aucun' })"
+} catch { $script:GwWrProtFirst = $false; Chk '7e2p' $false (Err $_) }
 
 try {
     # Fins de securite : une piste du flux jamais comparee met le bilan en erreur et est nommee, quelle que soit la cause

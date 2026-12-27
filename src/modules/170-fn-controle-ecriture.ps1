@@ -3188,7 +3188,7 @@ function Stop-WriteCheck([switch]$GwError, [switch]$Erasing) {
     if ($rep.Pat) {
         Remove-PatternFiles $rep.Pat
         $pTxt = Get-PatternOpenText $rep -WrittenOnly:([int]$rep.Round -eq 0)
-        if ($pTxt -and -not $Erasing) { Append-Log $pTxt }
+        if ($pTxt -and -not $Erasing -and -not $script:GwWrProtFirst) { Append-Log $pTxt }      # 12.16 : disquette protegee, rien n est ecrit (600)
         # Etape 12h : piste differente deja reecrite par la commande arretee : dite non verifiee, pas encore differente
         $pNv = @(Get-PatternOpen $rep -NoDiff); $cdx = @($cdx | Where-Object { $pNv -notcontains [string]$_ })
     }
@@ -3202,7 +3202,9 @@ function Stop-WriteCheck([switch]$GwError, [switch]$Erasing) {
         }
         Append-Log ($tx -f "$(@($cdx).Count)", "$(Format-TrackList $cdx)")
     }
-    if (-not $Erasing -and $rep.ByContent -and (-not $rep.Content -or $rep.Content.Done.Count -eq 0)) { Append-Log (T "La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image.") }
+    if (-not $script:GwWrProtFirst) {      # 12.16 : de meme
+        if (-not $Erasing -and $rep.ByContent -and (-not $rep.Content -or $rep.Content.Done.Count -eq 0)) { Append-Log (T "La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image.") }
+    }
     Complete-TargetWriteMemory $false                     # 12.11 rc8 (R17) : ecriture pour un lecteur cible non gardee (172)
     if (@($blank).Count -gt 0) { Append-Log ((Get-RepBlankText $rep) -f "$(Format-TrackList $blank)") }
     Set-QualityStale 'checkabort'                         # 12.8 (lot 3a) : resultat de l onglet Qualite perime

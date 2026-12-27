@@ -231,6 +231,10 @@ function Start-Progress([string]$verb, [string[]]$gwArgs = $null) {
     # attente annule (calibration puis ecriture, Set-SeqEnd), commande comptee dans la sequence (Update-SeqEnd)
     $script:ProgHead = ''; $script:ProgKey = ''; $script:ProgRetry = ''; $script:ProgDone = 0
     $script:ProgDirty = $false; $script:ProgFailed = $false
+    # 12.16 : effacements et ecritures lances (SeqWrites), remis a zero au debut d une operation (aucune commande comptee), sauf
+    # pour la relance d un effacement bloque, qui a pu effacer sa piste
+    if ([int]$script:SeqCmds -le 0 -and [int]$script:GwHangN -le 0) { $script:SeqWrites = 0 }
+    if ($gwArgs -and $gwArgs.Count -gt 0 -and @('erase', 'write') -ccontains ([string]$gwArgs[0] -split ' ')[0]) { $script:SeqWrites = 1 + [int]$script:SeqWrites }
     $script:SeqEnd = $null; $script:SeqCmds = 1 + [int]$script:SeqCmds
     # 12.11 : poids de la commande dans le plan de l etape en cours (New-ProgPlan), d apres ses arguments ; second parametre
     # absent (appels a un argument, lecture de prechauffage, detection des lecteurs) : commande hors de tout plan
@@ -567,7 +571,7 @@ function Start-Gw([string[]]$gwArgs, [switch]$Soft) {
     $script:GwWriteSummary = $false
     # Revue 12.8.2 : gw erase 1.23 intercepte l erreur du Greaseweazle, imprime « Command Failed: ... » et rend le code 0
     # (tools/erase.py) : drapeau pose par Read-GwOutput, lu par la regle de fin (Get-GwEndRule : commande incomplete)
-    $script:GwIsErase = ($first -eq 'erase'); $script:GwCmdFailed = $false
+    $script:GwIsErase = ($first -eq 'erase'); $script:GwCmdFailed = $false; $script:GwWrProtFirst = $false
     $driveKey = if ($script:Detect) { $null } else { Get-GwDriveKey $gwArgs }
     if ($chkTime.Checked) { $gwArgs = @('--time') + $gwArgs }
     $argLine = $gwArgs -join ' '
@@ -605,7 +609,8 @@ function Start-Gw([string[]]$gwArgs, [switch]$Soft) {
         [void]$p.Start()
     } catch {
         Append-Log ((T "ERREUR lancement : {0}") -f "$($_.Exception.Message)")
-        if ($libWr -and $script:OpOverride) { $script:OpOverride.Written = $false }
+        # 12.16 : 'Prep' : la commande ecrivait un fichier prepare pour l image (Set-LibImageWritten)
+        if ($libWr -and $script:OpOverride) { if ($libWr -ceq 'Prep') { $script:OpOverride.Prep = $false } else { $script:OpOverride.Written = $false } }
         $script:GwProc = $null; $script:GwSoft = $false; $script:GwDriveKey = $null
         Reset-GwSequence
         Set-GwLaunchFailedStatus
@@ -792,13 +797,15 @@ function Test-GwHangEnd([int]$code) {
     # cause, l etat de la disquette et le remede, montres au repos (600)
     if ($script:GwHangMsg) { Append-Log $script:GwHangMsg; $script:GwHangMsg = '' }      # avis d une operation precedente pas encore montre
     $h = $script:GwHang; $script:GwHang = $null
-    if ($script:GwHangOff) { $script:GwHangOff = $false; $script:GwHangN = 0; return $false }
+    # 12.16 : « Arreter » a deja dit l etat de la disquette (540) : la fin ne dit pas en plus « rien n a ete efface » (600)
+    if ($script:GwHangOff) { $script:GwHangOff = $false; $script:GwHangN = 0; $script:GwWrProtFirst = $false; return $false }
     if (-not $h -or $code -eq 0) {
         # Effacement relance apres un blocage, puis arrete par une autre erreur (port perdu...) : etat de la disquette. Etape
         # 12p : de meme pour tout effacement en echec avant une ecriture (code non nul, ou « Command Failed » avec le code 0),
         # des qu une piste au moins est effacee a coup sur (Test-WriteErased, 170) ; etape 12r : ou une seule annoncee
-        # (Get-WriteErasedOne) : peut-etre effacee ; aucune annoncee : rien n est dit
-        if (($code -ne 0 -and [int]$script:GwHangN -gt 0) -or (($code -ne 0 -or $script:GwCmdFailed) -and ((Test-WriteErased) -or (Get-WriteErasedOne)))) { $d = [string](Get-WriteStopEraseText); if ($d) { Append-Log $d } }
+        # (Get-WriteErasedOne) : peut-etre effacee ; aucune annoncee : rien n est dit. 12.16 : disquette protegee, refusee des la
+        # premiere commande (GwWrProtFirst) : rien n est efface, dit par la ligne d erreur (600)
+        if (-not $script:GwWrProtFirst -and (($code -ne 0 -and [int]$script:GwHangN -gt 0) -or (($code -ne 0 -or $script:GwCmdFailed) -and ((Test-WriteErased) -or (Get-WriteErasedOne))))) { $d = [string](Get-WriteStopEraseText); if ($d) { Append-Log $d } }
         $script:GwHangN = 0
         return $false
     }
@@ -901,6 +908,22 @@ function Read-GwOutput([bool]$flush) {
         }
     }
     if ($lines.Count -gt 0) { Append-Log ($lines -join [Environment]::NewLine) $true }
+    # 12.16 : disquette protegee en ecriture, refusee des la premiere commande d effacement ou d ecriture de l operation, une piste
+    # annoncee au plus : le Greaseweazle lit la protection avant d ecrire, rien n est donc efface ni ecrit. Au moindre doute, faux :
+    # calibration qui a deja des passes, reecriture du controle, plusieurs tours, nouvel essai, piste deja effacee par la commande.
+    # Ecrit ici, apres le journal et sans fonction a part : des suites d essais chargent Read-GwOutput seule
+    if (($script:GwIsErase -or $script:GwIsWrite) -and [int]$script:SeqWrites -eq 1 -and $script:ProgSeen.Count -le 1 -and
+        -not ($script:Cal -and [int]$script:Cal.PassesDone -gt 0) -and -not ($script:Rep -and [int]$script:Rep.Round -gt 0)) {
+        $wpArgs = @($script:GwLastArgs) -join ' '
+        foreach ($l in $lines) {
+            if ([string]$l -notmatch '^Command Failed: (EraseFlux|WriteFlux): Disk is Write Protected') { continue }
+            $wpKind = [string]$Matches[1]
+            if ($script:GwIsErase) { $script:GwWrProtFirst = ($wpArgs -notmatch '(^|\s)--r') }                 # --revs : premier tour peut-etre fait
+            elseif ($script:WriteRetries.Count -gt 0) { $script:GwWrProtFirst = $false }                       # piste deja ecrite
+            elseif ($wpKind -ceq 'EraseFlux') { $script:GwWrProtFirst = ($script:WriteTracks.Count -eq 0) }    # effacement d un nouvel essai
+            else { $script:GwWrProtFirst = ($wpArgs -notmatch '(^|\s)--pre-') }                                # --pre-erase : piste deja effacee
+        }
+    }
 }
 
 function Get-GwEndRule([int]$code, [bool]$soft, [bool]$isWrite, [bool]$summary, [int]$progTotal, [int]$progSeen, $verifyFail, [string]$calMode, [bool]$cmdFailed = $false) {

@@ -198,6 +198,7 @@ foreach ($p in @(@('140', 'Update-WCalTip'), @('200', 'Update-HomeCalDescTip'), 
     $tx = Get-FFnOpt $p[0] $p[1]
     if ($tx) { $parts.Add($tx) } else { $r3Missing += "$($p[1]) ($($p[0]))" }
 }
+foreach ($p in @(@('147', 'Get-CheckKind'), @('160', 'Complete-WriteProgress'))) { $tx = Get-FFnOpt $p[0] $p[1]; if ($tx) { $parts.Add($tx) } }      # 12.16 : resultat du controle ou echec dans l avis de fin (Show-LibEndNotice)
 # fixA (RC5) : decision de la restauration, lue par Get-RsCalibText (300)
 foreach ($p in @(@('300', 'Get-RestoreFormat'), @('300', 'Get-RestorePlan'), @('300', 'Get-RestoreTargetInfo'), @('150', 'Test-HdFormat'))) {
     $tx = Get-FFnOpt $p[0] $p[1]
@@ -1311,6 +1312,43 @@ $b5n = "Bibliothèque : écriture refusée. L'onglet Écriture garde l'image op.
 Chk 'B5' (($script:Log -join '|') -ceq $b5l -and $script:Notice -ceq $b5n) "refus : journal « $($script:Log -join '|') » ; avis « $($script:Notice) »"
 Reset-Run; Show-LibEndNotice @{ Kind = 'library'; Refused = $false; Stopped = $false; Written = $true }
 Chk 'B6' (($script:Log -join '|') -ceq "Bibliothèque : opération terminée. L'onglet Écriture garde l'image et les réglages de l'opération : op.adf, $mdS." -and $script:Notice -ceq "Bibliothèque terminée : l'onglet Écriture garde l'image op.adf et les réglages de l'opération ($mdS).") "image ecrite, ni refus ni arret : « $($script:Log -join '|') »"
+# 12.16 : resultat du controle dans l avis de fin (B6b, B6e), seulement s il est de cette operation (B6c, B6d) ; disquette protegee en
+# ecriture (B6f) ; ecriture en echec sans bilan (B6g ; ecritures reelles : logic-gw-blocage, W24)
+$ovB6 = $script:OpOverride; $script:LastCheck = $null; $script:WriteProgLast = $null; $script:WriteProg = $null
+$ckB6 = @(@{ C = @{ Level = 0; Score = 91; ScoreLvl = 0 }; R = 'écriture réussie'; E = 'write successful' }, @{ C = @{ Level = 0; Score = 420; ScoreLvl = 3 }; R = 'écriture à vérifier'; E = 'write to be checked' }, @{ C = @{ Level = 2; Score = 91; ScoreLvl = 0 }; R = 'écriture à vérifier'; E = 'write to be checked' }, @{ C = @{ Level = 3; Score = 91; ScoreLvl = 0 }; R = 'écriture à refaire'; E = 'write to be redone' }, @{ C = @{ Level = 0; Score = 91; ScoreLvl = 0; GwError = $true }; R = 'écriture à refaire'; E = 'write to be redone' })
+function Get-B6Notice($chk, [hashtable]$set, [string]$lg = 'fr') {
+    # Vraies Enter-OpOverride et Show-LibEndNotice : operation commencee, puis bilan $chk, puis avis ; « journal | avis »
+    $script:OpOverride = $null; Enter-OpOverride 'library'; $o = $script:OpOverride; $script:OpOverride = $null; $o.Written = $true
+    foreach ($k in @($set.Keys)) { $o[$k] = $set[$k] }; if ($chk) { $script:LastCheck = $chk }
+    Reset-Run; $script:Lang = $lg; try { Show-LibEndNotice $o } finally { $script:Lang = 'fr' }
+    return "$($script:Log -join '|')|$($script:Notice)"
+}
+$fin6 = "Bibliothèque : opération terminée. L'onglet Écriture garde l'image et les réglages de l'opération : op.adf, $mdS.|Bibliothèque terminée : l'onglet Écriture garde l'image op.adf et les réglages de l'opération ($mdS)."
+$b6 = @(foreach ($c in $ckB6) { $t = Get-B6Notice $c.C @{}; if ($t -cne "Bibliothèque : opération terminée, $($c.R). L'onglet Écriture garde l'image et les réglages de l'opération : op.adf, $mdS.|Bibliothèque terminée, $($c.R) : l'onglet Écriture garde l'image op.adf et les réglages de l'opération ($mdS).") { "$($c.R) : « $t »" } })
+Chk 'B6b' ($b6.Count -eq 0) "controle fini : l avis dit reussie, a verifier (score mauvais compris) ou a refaire (gw en erreur compris) ; ecarts : $($b6 -join ' // ')"
+$script:LastCheck = @{ Level = 3 }; $t1 = Get-B6Notice $null @{}; $script:LastCheck = $null; $t2 = Get-B6Notice $null @{}
+$script:OpOverride = @{ Kind = 'library'; Saved = $null; Check0 = $null }; $script:LastCheck = @{ Level = 3 }; Enter-OpOverride 'library'; $o6 = $script:OpOverride; $script:OpOverride = $null; $o6.Written = $true; Reset-Run; Show-LibEndNotice $o6; $t3 = "$($script:Log -join '|')|$($script:Notice)"
+Chk 'B6c' ($t1 -ceq $fin6 -and $t2 -ceq $fin6 -and $t3 -ceq $fin6) "temoin : bilan d une operation precedente, aucun bilan, operation reprise apres un bilan ancien : textes d avant (« $t1 » ; « $t2 » ; « $t3 »)"
+$t1 = Get-B6Notice @{ Level = 0 } @{ Stopped = $true }; $t2 = Get-B6Notice @{ Level = 0 } @{ Refused = $true }
+Chk 'B6d' ($t1.StartsWith('Bibliothèque : opération arrêtée. ') -and $t2.StartsWith('Bibliothèque : écriture refusée. ') -and -not ($t1 + $t2).Contains('écriture réussie')) "temoin : arret ou refus : textes d avant, meme avec un bilan (« $t1 » ; « $t2 »)"
+$b6 = @(foreach ($c in $ckB6) { $t = Get-B6Notice $c.C @{} 'en'; if ($t -cnotlike "Library: operation finished, $($c.E). The Write tab keeps *|Library finished, $($c.E): the Write tab keeps *" -or $t -match '[éèàùçÉ«»]') { "$($c.E) : « $t »" } })
+# Vraie table des modules (elle distingue les majuscules ; celle de cette suite, non), puis table de la suite rendue
+$sv6 = $script:I18n; $script:Lang = 'en'
+$ti6 = [string](& { foreach ($n in '010', '011') { . (Get-FMod $n) }; $script:Lang = 'en'; "$(T 'Écriture réussie')/$(T 'Écriture à refaire')/$(T 'écriture réussie')" })
+$script:I18n = $sv6; $script:Lang = 'fr'
+Chk 'B6e' ($b6.Count -eq 0 -and $ti6 -ceq 'Write successful/Write to be redone/write successful') "anglais : resultat en minuscules, titres de l ecran de fin inchanges ($ti6) ; ecarts : $($b6 -join ' // ')"
+$script:GwWrProtFirst = $true; $t1 = Get-B6Notice $null @{}; $script:GwWrProtFirst = $false
+Chk 'B6f' ($t1 -ceq "Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image et les réglages de l'opération : op.adf, $mdS.|Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image op.adf et les réglages de l'opération ($mdS).") "disquette protegee en ecriture, refusee des la premiere commande : rien n a ete ecrit (« $t1 »)"
+$ko6 = "Bibliothèque : l'écriture a échoué, elle est à refaire. L'onglet Écriture garde l'image et les réglages de l'opération : op.adf, $mdS.|Bibliothèque : l'écriture a échoué, elle est à refaire. L'onglet Écriture garde l'image op.adf et les réglages de l'opération ($mdS)."
+$script:LastCheck = $null; $b6 = @()
+foreach ($c in @(@{ N = 'issue deja posee, en echec'; W = $false; New = $true; T = $ko6 }, @{ N = 'ecriture finie'; W = $true; New = $true; T = $fin6 }, @{ N = 'echec d une operation precedente'; W = $false; New = $false; T = $fin6 })) {
+    $script:WriteProgLast = @{ Wrote = $c.W }; $script:OpOverride = $null; Enter-OpOverride 'library'; $o6 = $script:OpOverride; $script:OpOverride = $null; $o6.Written = $true
+    if ($c.New) { $script:WriteProgLast = @{ Wrote = $c.W } }; Reset-Run; Show-LibEndNotice $o6; $t = "$($script:Log -join '|')|$($script:Notice)"; if ($t -cne $c.T) { $b6 += "$($c.N) : « $t »" }
+}
+$script:WriteProgLast = @{ Wrote = $false }; $o6 = @{ Kind = 'library'; Written = $true; Prog0 = $null }; Reset-Run; $script:Lang = 'en'; Show-LibEndNotice $o6; $script:Lang = 'fr'; $t = "$($script:Log -join '|')|$($script:Notice)"
+if ($t -cnotlike 'Library: the write failed, it must be done again. The Write tab keeps *|Library: the write failed, it must be done again. The Write tab keeps the image op.adf and *' -or $t -match '[éèàùçÉ«»]') { $b6 += "anglais : « $t »" }
+Chk 'B6g' ($b6.Count -eq 0) "ecriture en echec sans bilan : dite, a refaire ; finie, ou echec d une operation precedente : texte d avant ; ecarts : $($b6 -join ' // ')"
+$script:WriteProgLast = $null; $script:LastCheck = $null; $script:OpOverride = $ovB6
 Reset-Run; Show-LibEndNotice @{ Kind = 'library'; Stopped = $true; Written = $true }
 Chk 'B7' ($script:Log.Count -eq 1 -and @($script:Log)[0] -ceq "Bibliothèque : opération arrêtée. L'onglet Écriture garde l'image et les réglages de l'opération : op.adf, $mdS. L'écriture de op.adf n'est peut-être pas complète : pour la reprendre, cliquez sur ÉCRIRE LA DISQUETTE dans l'onglet Écriture, ou relancez-la depuis la Bibliothèque." -and $script:Notice -ceq "Bibliothèque arrêtée : l'image op.adf n'est peut-être pas entièrement écrite. Pour reprendre : ÉCRIRE LA DISQUETTE, les réglages de l'opération sont gardés ($mdS).") "arret (surcharge sans cle Refused) : la reprise par le bouton ECRIRE est dite : « $($script:Notice) »"
 $chkWSlow.Checked = $false; $chkWPostCheck.Checked = $false; $txtWFile.Text = ''

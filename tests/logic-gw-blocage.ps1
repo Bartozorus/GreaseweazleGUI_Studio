@@ -41,6 +41,12 @@ $Wt = Get-TestRoot $Wt
 #  H3  effacement sans aucune piste annoncee (aucune ligne, ou l annonce seule) : dit une fois a 30 s, gw jamais arrete, barre d etat
 #      retablie a la premiere ligne ; autres commandes : rien
 #  H4  « Arreter » pendant l effacement d une ecriture de la Bibliotheque : avis de fin et issue gardee pour l ecran de fin
+#  W1 a W23  (12.16) disquette protegee en ecriture : refusee des la premiere commande d effacement ou d ecriture de l operation :
+#      « rien n a ete efface ni ecrit » (ecriture, effacement seul, calibration, restauration, Bibliotheque) ; au moindre doute (passe
+#      deja faite, reecriture du controle, nouvel essai, --revs, relance d un blocage) : anciens textes (cas « temoin »)
+#  W24 (12.16) avis de fin de la Bibliotheque : ecriture en echec dite (code, commande incomplete, port) ; aucun gw write demarre (gw
+#      non lance, effacement en echec) : « rien n a ete ecrit ». W25 : de meme quand gw ecrit un fichier prepare pour l image
+#      (copie d un flux SCP) ; W26 : commandes que la vraie Set-LibImageWritten reconnait
 #  H5  fermeture, enregistrement en echec : « Non » : gw continue ; « Oui » : arrete ; restauration deja arretee : dit
 # Harnais : fonctions de logic-cible-facteur, logic-controle-contenu et logic-table-motif-ecriture ; toutes les fonctions reelles
 # des modules, dont Start-Gw (seule la creation du processus est remplacee), la branche gw du minuteur et les gestionnaires
@@ -878,6 +884,149 @@ try {
     Chk 'H5' ($b.Count -eq 0) "fermeture avec un enregistrement rate : question avant l arret de gw, « Non » laisse l operation finir ; ecarts : $(Get-Bad $b)"
     ${function:Save-Config} = $sc0
 } catch { Chk 'H5' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
+
+# --- W (12.16) : disquette protegee en ecriture. Vrais textes de gw 1.23 ; « rien n a ete efface » seulement si c est certain
+$eP = 'Command Failed: EraseFlux: Disk is Write Protected'; $wP2 = 'Command Failed: WriteFlux: Disk is Write Protected'
+$pN = 'refusée dès la première commande'; $p3 = 'disquette protégée en écriture, rien n''a été effacé ni écrit'
+$p1 = 'ERREUR : disquette protégée en écriture, refusée dès la première commande : rien n''a été effacé ni écrit. Retirez la protection (disquette 3,5 pouces : déplacez la languette pour fermer la petite fenêtre), puis relancez l''opération.'
+$p2 = 'ERREUR : la disquette insérée est protégée en écriture, refusée dès la première commande : rien n''a été effacé ni écrit. Vérifiez que ce n''est pas la disquette d''origine avant de retirer sa protection.'
+$p2b = 'ERREUR : disquette protégée en écriture, refusée dès la première commande : rien n''a été effacé ni écrit. Cette disquette a le contenu de l''original : ne retirez sa protection que si vous voulez vraiment l''écraser.'
+$wOff = [string[]]@('write', '--drive=A', '"x.ipf"'); $wPre = [string[]]@('write', '--drive=A', '--pre-erase', '"x.ipf"'); $wHd = 'Writing c=0-79:h=0-1'; $wTk = 'T0.0: Writing Track (Flux: 199.9ms period, 199.9 ms total, Terminate at index)'
+$scW = ${function:Save-Config}; function Save-Config { return $true }
+. (Export-TmFunctions (Get-FkMod $Wt '140') @('Save-LibKeepImg', 'Set-LibImageWritten') 'ecrite')      # la vraie : bouchon jusqu ici
+function Start-BlLibWrite([string]$i, [string]$rg, $plan) {
+    # Ecriture de la Bibliotheque : surcharge posee juste avant l ecriture, image gardee, comme Start-LibWrite (130)
+    $script:BlSw = ${function:Start-WriteTabWrite}; ${function:script:Start-WriteTabWrite} = { Enter-OpOverride 'library'; Save-LibKeepImg; & $script:BlSw }
+    try { Start-BlWrite $i $rg $plan } finally { ${function:script:Start-WriteTabWrite} = $script:BlSw }
+    $script:OpOverride.Started = $true
+}
+function Get-WpBad([string]$n, [string]$p, [int]$cmds = 1) {
+    # Fin d une commande refusee : $p, texte attendu une seule fois, sans un mot de l ancien texte ; '' : ancien texte seul (prudent)
+    $l = @($script:FkLog | Where-Object { "$_".Contains($pN) }); $old = @($script:FkLog | Where-Object { "$_" -match '^ERREUR : (l''effacement a échoué|opération incomplète)|peut-être été effacée|sont vierges|Réécrivez l''image' })
+    if ($p -and ($l.Count -ne 1 -or $l[0] -cne $p -or $old.Count)) { "$n : « $($l -join ' / ') » ; ancien texte « $($old -join ' / ') »" }
+    if (-not $p -and ($l.Count -or $script:GwWrProtFirst -or -not $old.Count)) { "$n, prudent : « $($l -join ' / ') » ; ancien texte « $($old -join ' / ') »" }
+    if ($script:BlCmds.Count -ne $cmds -or $script:Chain.Count -or $script:WriteQueue.Count -or $btnStop.Enabled -or (Get-LogCount '<<< ') -ne $cmds) { "$n : $($script:BlCmds.Count) commandes, $(Get-LogCount '<<< ') fins, etapes $($script:Chain.Count), file $($script:WriteQueue.Count), Arreter $($btnStop.Enabled)" }
+}
+function Invoke-WpCase([string]$id, [string]$d, [scriptblock]$do) {
+    try { $b = @(& $do | Where-Object { $_ }); Chk $id ($b.Count -eq 0) "$d ; ecarts : $(Get-Bad $b)" } catch { $script:Restore = $null; $script:Cal = $null; $script:Lang = 'fr'; Chk $id $false "$d ; erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
+}
+function Start-WpCmd([string[]]$a, $plan, $rst, $cal) { Reset-Bl $plan; $script:Restore = $rst; $script:Cal = $cal; $null = New-ProgPlan @(, $a); $script:Chain.Enqueue({ $script:BlWhy.Add('etape suivante') }); Start-Gw $a }
+Invoke-WpCase 'W1' 'premier effacement refuse, ecriture lente (pistes choisies) et rapide (disquette entiere) : rien d efface, dit une fois' {
+    foreach ($x in @('k', 'n=8', $eP), @('o', 'rapide', $eP), @('k', 'n=8', $wP2), @('o', 'rapide', $wP2)) { Start-BlWrite $x[0] $x[1] @{ 0 = @{ Cut = 1; Last = $x[2] } }; Wait-BlEnd; Get-WpBad "$($x[1]) $($x[2])" $p1; if (-not $script:BlCmds[0].StartsWith('erase')) { "$($x[1]) : $($script:BlCmds[0])" } }
+}
+Invoke-WpCase 'W2' 'premiere commande d ecriture refusee, sans effacement avant, avec et sans controle : rien d ecrit, sans « Reecrivez l image »' {
+    foreach ($rg in 'rapide;sans;seule', 'sans') { Start-BlWrite 'o' $rg @{ 0 = @{ Cut = 1; Last = $wP2 } }; $script:BlWhy.Add("controle $([bool]$script:Rep) $([bool]$script:Rep.ByContent)"); Wait-BlEnd; Get-WpBad $rg $p1; if (-not $script:BlCmds[0].StartsWith('write') -or $script:BlWhy[0] -cne $(if ($rg -ceq 'sans') { 'controle True True' } else { 'controle False False' })) { "$rg : $($script:BlCmds[0]), $($script:BlWhy[0])" } }
+}
+Invoke-WpCase 'W3' 'effacement seul (Outils) refuse' { Start-BlErase $eOne @{ 0 = @{ Cut = 1; Last = $eP } }; Wait-BlEnd; Get-WpBad 'effacement' $p1 }
+Invoke-WpCase 'W4' 'temoin : refus apres une passe faite : ancien texte' { Start-BlWrite 'k' 'n=8' @{ 1 = @{ Cut = 1; Last = $eP } }; Wait-BlEnd; Get-WpBad 'deuxieme passe' '' 2 }
+Invoke-WpCase 'W5' 'temoin : deux pistes annoncees : ancien texte' { Start-BlWrite 'o' 'rapide' @{ 0 = @{ Cut = 2; Last = $eP } }; Wait-BlEnd; Get-WpBad 'deux pistes' ''; if (@($script:FkLog | ForEach-Object { "$_" -split "`r?`n" } | Where-Object { $_ -like 'T*Erasing Track' }).Count -ne 2) { 'deux pistes annoncees' } }
+Invoke-WpCase 'W6' 'temoin : reecriture du controle, premier effacement refuse : ancien texte' {
+    if (-not (Get-Command Start-BlCheck -ErrorAction SilentlyContinue)) { 'Start-BlCheck absente' }
+    Start-BlCheck @('1.0', '2.1') @{ 0 = @{ Cut = 1; Last = $eP } }; if ([int]$script:Rep.Round -ne 1 -or -not $script:BlCmds[0].StartsWith('erase')) { "passe $($script:Rep.Round), $($script:BlCmds[0])" }
+    [void](Wait-Bl { -not $script:GwProc } 100); $l = @($script:FkLog | Where-Object { "$_".Contains($pN) }); if ($l.Count -or $script:GwWrProtFirst -or -not (Get-LogCount 'ERREUR : l''effacement a échoué')) { "« $($script:FkLog -join ' / ') »" }
+}
+Invoke-WpCase 'W7' 'calibration : premiere commande refusee : cause exacte ; deuxieme : ancienne cause' {
+    Start-WpCmd $eOne @{ 0 = @{ Cut = 1; Last = $eP } } $null @{ Mode = 'full'; PassesDone = 0 }; Wait-BlEnd; Get-WpBad 'premiere' $p1; if (($script:BlWhy -join '|') -cne "calibration : $p3") { "cause « $($script:BlWhy -join '|') »" }
+    Reset-Bl @{ 1 = @{ Cut = 1; Last = $eP } }; $script:Cal = @{ Mode = 'full'; PassesDone = 0 }; $null = New-ProgPlan @($eOne, $eOne); $script:Chain.Enqueue({ Start-Gw $eOne }); Start-Gw $eOne; Wait-BlEnd; Get-WpBad 'deuxieme' '' 2; if (($script:BlWhy -join '|') -cne 'calibration : commande gw incomplète (disquette protégée en écriture ou absente, lecteur en défaut ?)') { "cause, deuxieme « $($script:BlWhy -join '|') »" }
+}
+Invoke-WpCase 'W8' 'temoin : premier effacement bloque, relance puis refuse : ancien texte' { Start-BlErase $eOne @{ 0 = @{ K = 1 }; 1 = @{ Cut = 1; Last = $eP } }; Wait-BlEnd; Get-WpBad 'relance' '' 2 }
+Invoke-WpCase 'W9' 'port perdu au premier effacement (rien de fait), relance puis refuse : rien d efface' { Start-BlErase $eOne @{ 0 = @{ Port = $true }; 1 = @{ Cut = 1; Last = $eP } }; Wait-BlEnd; $l = @($script:FkLog | Where-Object { "$_".Contains($pN) }); if ($script:BlCmds.Count -ne 2 -or $l.Count -ne 1 -or $l[0] -cne $p1 -or (Get-LogCount 'La piste ')) { "$($script:BlCmds.Count) commandes, « $($script:FkLog -join ' / ') »" } }
+Invoke-WpCase 'W10' 'restauration : verifier que ce n est pas l original ; sur l original, choisi : son contenu ; aucune piste a retablir ; cause exacte' {
+    foreach ($o in $false, $true) {
+        $n = "original $o"; $r = @{ Stage = 'write'; OnOriginal = $o; Orig = 'C:\x\orig.scp' }
+        Reset-Bl @{ 0 = @{ Cut = 1; Last = $eP } }; $script:Restore = $r; $script:EraseLog = @{ Owner = 'write'; Round = 0; Erased = @{}; Written = @{} }; $null = New-ProgPlan @(, $eOne); $script:Chain.Enqueue({ }); Start-Gw $eOne; Wait-BlEnd
+        Get-WpBad $n $(if ($o) { $p2b } else { $p2 }); if (($script:BlWhy -join '|') -cne "restauration : $p3") { "$n : cause « $($script:BlWhy -join '|') »" }
+        $script:Restore = $r; $script:EraseLog = @{ Owner = 'write'; Round = 0; Erased = @{ '0.0' = $true }; Written = @{} }; $t = [string](Get-RestoreLostText); $script:GwWrProtFirst = $false; $t2 = [string](Get-RestoreLostText); $script:Restore = $null; $script:EraseLog = $null
+        if ($t -or [bool]$t2 -ne $o) { "$n : pistes a retablir « $t » / « $t2 »" }
+    }
+}
+Invoke-WpCase 'W11' 'temoin : refus au nouvel essai d une piste deja ecrite : ancien texte' { Start-WpCmd $wOff @{ 0 = @{ Raw = @($wHd, $wTk, 'T0.0: Writing Track (Verify Failure: Retry #1)', $wP2) } }; Wait-BlEnd; Get-WpBad 'nouvel essai' '' }
+Invoke-WpCase 'W12' 'temoin : operation suivante, autre erreur : rien de la disquette protegee' { Start-WpCmd $eOne @{ 0 = @{ Cut = 1; Last = $eP }; 1 = @{ Cut = 1; Last = 'Command Failed: GetFluxStatus: No Index' } }; Wait-BlEnd; $script:FkLog.Clear(); Start-Gw $eOne; Wait-BlEnd; if ($script:GwWrProtFirst -or @($script:FkLog | Where-Object { "$_".Contains($pN) }).Count -or -not (Get-LogCount 'ERREUR : l''effacement a échoué')) { "« $($script:FkLog -join ' / ') »" } }
+Invoke-WpCase 'W13' 'anglais : aucun texte francais' {
+    $script:Lang = 'en'; $n = 0
+    foreach ($r in $null, @{ Stage = 'write'; OnOriginal = $false; Orig = 'x' }, @{ Stage = 'write'; OnOriginal = $true; Orig = 'x' }) { Start-WpCmd $eOne @{ 0 = @{ Cut = 1; Last = $eP } } $r; Wait-BlEnd; $n += @($script:FkLog | Where-Object { "$_" -clike 'ERROR: *write-protected*nothing was erased or written*' }).Count; foreach ($l in @($script:FkLog) + @($script:BlWhy | ForEach-Object { "$_" -replace '^restauration : ', '' })) { if ("$l" -match '[éèêàùçÉ«»]|\b(disquette|rien|piste)\b') { "« $l »" } } }
+    $script:Lang = 'fr'; if ($n -ne 3) { "$n texte(s) anglais" }
+}
+Invoke-WpCase 'W14' 'write --pre-erase refuse a son effacement : rien d efface' { Start-WpCmd $wPre @{ 0 = @{ Raw = @($wHd, 'T0.0: Erasing Track', $eP) } }; Wait-BlEnd; Get-WpBad 'pre-erase' $p1 }
+Invoke-WpCase 'W15' 'temoin : write --pre-erase (et son abreviation) refuse a l ecriture, piste deja effacee : ancien texte' { foreach ($a in '--pre-erase', '--pre-') { Start-WpCmd @('write', '--drive=A', $a, '"x.ipf"') @{ 0 = @{ Raw = @($wHd, 'T0.0: Erasing Track', $wTk, $wP2) } }; Wait-BlEnd; Get-WpBad $a '' } }
+Invoke-WpCase 'W16' 'temoin : write --pre-erase refuse a l effacement d un nouvel essai : ancien texte' { Start-WpCmd $wPre @{ 0 = @{ Raw = @($wHd, 'T0.0: Erasing Track', $wTk, $eP) } }; Wait-BlEnd; Get-WpBad 'deuxieme effacement' '' }
+Invoke-WpCase 'W17' 'temoin : erase --revs=2 refuse, arguments separes ou commande libre : ancien texte' { foreach ($a in @(, @('erase', '--revs=2', '--drive=A')) + @(, @('erase --revs=2 --drive=A'))) { Start-WpCmd ([string[]]$a) @{ 0 = @{ Raw = @('Erasing c=0-79:h=0-1, revs=2', 'T0.0: Erasing Track', $eP) } }; Wait-BlEnd; Get-WpBad "$($a.Count) argument(s)" '' } }
+Invoke-WpCase 'W18' 'calibration demandee par une restauration : verifier la disquette, cause exacte' { Start-WpCmd $eOne @{ 0 = @{ Cut = 1; Last = $eP } } @{ Stage = 'write'; OnOriginal = $true; Orig = 'x' } @{ Mode = 'full'; PassesDone = 0 }; Wait-BlEnd; Get-WpBad 'calibration' $p2; if (@($script:BlWhy | Where-Object { -not "$_".EndsWith(" : $p3") }).Count -or -not $script:BlWhy.Count) { "cause « $($script:BlWhy -join '|') »" } }
+Invoke-WpCase 'W19' 'Bibliotheque, premiere commande d ecriture refusee : « rien n a ete ecrit »' { Start-BlLibWrite 'o' 'rapide;sans' @{ 0 = @{ Cut = 1; Last = $wP2 } }; if (-not $script:OpOverride.Written) { 'ecriture non reconnue' }; Wait-BlEnd; $script:FkLog.Clear(); Exit-OpOverride; if (-not ([string]$script:FkLog[0]).StartsWith("Bibliothèque : rien n'a été écrit. ") -or -not ([string]$script:WTabNotice).StartsWith("Bibliothèque : rien n'a été écrit. ")) { "« $($script:FkLog[0]) » / « $($script:WTabNotice) »" } }
+Invoke-WpCase 'W20' 'temoin : calibration reprise (une passe faite) : ancien texte' { Start-WpCmd $eOne @{ 0 = @{ Cut = 1; Last = $eP } } $null @{ Mode = 'full'; PassesDone = 1 }; Wait-BlEnd; Get-WpBad 'reprise' '' }
+Invoke-WpCase 'W21' 'temoin : ecriture sans erreur : rien' { Start-BlWrite 'o' 'rapide;seule' $null; Wait-BlEnd; if ($script:GwWrProtFirst -or @($script:FkLog | Where-Object { "$_" -match 'protégée en écriture|^ERREUR' }).Count -or $script:BlEnd -cne 'repos') { "« $($script:FkLog -join ' / ') »" } }
+Invoke-WpCase 'W22' 'temoin : ligne de refus lue, puis « Arreter » : une fin, jamais deux textes contraires, gw encore la ou deja parti' {
+    foreach ($gone in $false, $true) { foreach ($rg in 'n=8', 'rapide;sans') {
+        $er = ($rg -ceq 'n=8'); $raw = $(if ($er) { @('Erasing c=71:h=1, revs=1', 'T71.1: Erasing Track', $eP, 'fin') } else { @($wHd, $wTk, $wP2, 'fin') })
+        Start-BlWrite 'k' $rg @{ 0 = @{ Raw = $raw; K = 2 } }; Step-Bl; if (-not $script:GwProc) { "$rg : deja finie" }; if ($gone) { $script:BlProcs[0].Gone = $true; $script:BlProcs[0].ExitCode = 0 }
+        Invoke-BlStop; for ($i = 0; $i -lt 20; $i++) { Step-Bl }
+        $n1 = @($script:FkLog | Where-Object { "$_".Contains($pN) }).Count; $n2 = @($script:FkLog | Where-Object { "$_" -match 'peut-être été effacée|sont vierges|Réécrivez l''image' }).Count
+        if ((Get-LogCount '<<< ') -ne 1 -or ($n1 -and $n2) -or $script:GwProc -or $btnStop.Enabled) { "$rg, parti $gone : $(Get-LogCount '<<< ') fin(s), $n1 / $n2, « $($script:FkLog -join ' / ') »" }
+    } }
+}
+Invoke-WpCase 'W24' 'Bibliotheque, avis de fin donne au repos avant la fin de la barre (ordre du minuteur) : ecriture en echec dite, sans et avec controle ; aucun gw write demarre : rien d ecrit ; ecriture finie, relecture interrompue : texte d avant' {
+    $ko = "Bibliothèque : l'écriture a échoué, elle est à refaire. "; $fi = 'Bibliothèque : opération terminée. '; $no = "Bibliothèque : rien n'a été écrit. "
+    foreach ($rg in 'rapide;sans;seule', 'rapide;sans', 'rapide;seule', 'n=8;seule', 'n=8') {
+        # Rang des commandes d ecriture de ce mode
+        Start-BlWrite 'o' $rg $null; Wait-BlEnd; $iw = @(for ($i = 0; $i -lt $script:BlCmds.Count; $i++) { if ($script:BlCmds[$i].StartsWith('write')) { $i } }); if (-not $iw.Count) { "$rg : aucune ecriture"; continue }
+        $cs = @(@{ N = 'finie'; P = $null; T = $fi }, @{ N = 'code 1'; P = @{ $iw[0] = @{ Cut = 30; Code = 1 } }; T = $ko }, @{ N = 'code 0 incomplete'; P = @{ $iw[-1] = @{ Cut = 30; Last = 'Command Failed: WriteFlux: No Index' } }; T = $ko },
+                @{ N = 'derniere commande, code 1, toutes les pistes annoncees'; P = @{ $iw[-1] = @{ Code = 1 } }; T = $ko }, @{ N = 'port perdu deux fois'; P = @{ $iw[-1] = @{ Port = $true }; ($iw[-1] + 1) = @{ Port = $true } }; T = $ko })
+        # gw non lance : une premiere tete est deja ecrite en ecriture lente, rien ne l est en rapide
+        if ($iw[-1] -gt 0) { $cs += @{ N = 'gw non lance'; P = @{ $iw[-1] = @{ Fail = $true } }; T = $(if ($iw.Count -gt 1) { $ko } else { $no }) }; $cs += @{ N = 'premier effacement en echec'; P = @{ 0 = @{ Cut = 30; Code = 1 } }; T = $no } }
+        foreach ($c in $cs) { foreach ($late in $false, $true) {
+            Start-BlLibWrite 'o' $rg $c.P; if (-not $script:WriteProg) { "$rg, $($c.N) : barre absente" }
+            # $late faux : ordre du minuteur (600) : vraie Update-OpOverride juste avant Update-WriteProgress ; vrai : barre deja retiree
+            $script:BlBar = ''; $upW = ${function:Update-WriteProgress}; $script:BlUpW = $upW; if (-not $late) { ${function:script:Update-WriteProgress} = { if ($script:OpOverride) { $b0 = [string][bool]$script:WriteProg; Update-OpOverride $true; if (-not $script:OpOverride) { $script:BlBar = $b0 } }; & $script:BlUpW } }
+            try {
+                Wait-BlEnd
+                if ($script:BlEnd -ceq 'controle') {
+                    if ($c.T -cne $fi) { "$rg, $($c.N) : controle commence" }
+                    $script:GwProc.Gone = $true; $script:GwProc.ExitCode = 1; for ($i = 0; $i -lt 5; $i++) { Step-Bl }      # relecture interrompue, sans bilan
+                }
+            } finally { ${function:script:Update-WriteProgress} = $upW }
+            if (-not $late -and ($script:OpOverride -or $script:BlBar -cne 'True')) { "$rg, $($c.N) : avis donne sans la barre « $($script:BlBar) »" }
+            if ($late) { if ($script:WriteProg) { "$rg, $($c.N) : barre encore la" }; Exit-OpOverride }
+            $j = [string]@($script:FkLog | Where-Object { "$_".StartsWith('Bibliothèque') })[-1]; $n = [string]$script:WTabNotice
+            if (-not $j.StartsWith($c.T) -or -not $n.StartsWith($(if ($c.T -ceq $fi) { 'Bibliothèque terminée : ' } else { $c.T }))) { "$rg, $($c.N), barre retiree $late : « $j » / « $n »" }
+        } }
+    }
+}
+Invoke-WpCase 'W25' 'Bibliotheque, image SCP ecrite par la copie que Studio prepare : finie, en echec ou disquette protegee : avis et issue vrais ; reglages gardes pour l onglet comme avant' {
+    # Invoke-FluxWritePrep simulee : memes resultats que la vraie (logic-fichier-ecrit, F13) : chemin rendu, FluxWrite.Src et Path
+    $im['s'] = Join-Path $img 'flux.scp'; [System.IO.File]::WriteAllBytes($im['s'], (New-Object byte[] 4096)); $fp = ${function:Invoke-FluxWritePrep}
+    ${function:script:Invoke-FluxWritePrep} = { param($i, $f, $o, $u) $script:WriteSplice = @{}; $p = Join-Path $script:TempDir 'flux - écriture.scp'; $script:FluxWrite = @{ Src = [string]$i; Path = $p; Splice = $true; Points = @('0.0'); Zeroed = @(); Regular = $false; Reg = @(); NoFollow = @(); Raw = @(); Prec = $false; Win = $null }; return $p }
+    try {
+        foreach ($rg in 'rapide;seule', 'rapide;sans;seule') {
+            Start-BlWrite 's' $rg $null; Wait-BlEnd; $iw = @(for ($i = 0; $i -lt $script:BlCmds.Count; $i++) { if ($script:BlCmds[$i].StartsWith('write')) { $i } })
+            if ($iw.Count -ne 1 -or -not $script:BlCmds[$iw[0]].Contains('flux - écriture.scp')) { "$rg : $($script:BlCmds -join ' / ')"; continue }
+            # Protegee, refusee a l ecriture : la commande (--pre-erase) a pu effacer sa piste avant, ou rien n est touche
+            $pre = ($iw[0] -gt 0 -or $script:BlCmds[0].Contains('--pre-erase')); if ($pre -ne ($rg -ceq 'rapide;seule')) { "$rg : effacement $pre" }
+            $cs = @(@{ N = 'finie'; P = $null; T = 'Bibliothèque : opération terminée. ' }, @{ N = 'en echec'; P = @{ $iw[0] = @{ Cut = 30; Code = 1 } }; T = "Bibliothèque : l'écriture a échoué, elle est à refaire. " }, @{ N = 'protegee'; P = @{ $iw[0] = @{ Cut = 1; Last = $wP2 } }; T = $(if ($pre) { "Bibliothèque : l'écriture a échoué, elle est à refaire. " } else { "Bibliothèque : rien n'a été écrit. " }) })
+            foreach ($c in $cs) {
+                Start-BlLibWrite 's' $rg $c.P; Wait-BlEnd; $script:WrTabKeep = @{ Own = $null; Set = $null }; if ($script:OpOverride) { Exit-OpOverride }
+                $j = [string]@($script:FkLog | Where-Object { "$_".StartsWith('Bibliothèque') })[-1]; $k = $script:WrTabKeep; $script:WrTabKeep = $null
+                if (-not $j.StartsWith($c.T) -or -not $script:LibOpLast.Written -or -not $k -or -not $k.Hold) { "$rg, $($c.N) : « $j », ecrite $($script:LibOpLast.Written), reglages gardes $([bool]$k)" }
+            }
+        }
+    } finally { ${function:script:Invoke-FluxWritePrep} = $fp; $script:FluxWrite = $null; $script:WriteSplice = $null }
+}
+Invoke-WpCase 'W26' 'commandes reconnues : image, copie preparee de cette image, flux de la table par motif ; jamais celles d une autre image, de la calibration, d un effacement ou d une lecture ; gw non lance : seule la marque de cette commande est retiree' {
+    $f = 'C:\x\a.scp'; $d = 'C:\t\a - écriture.scp'; $m = 'C:\t\motif-ecrit.scp'
+    foreach ($c in @(@('write', $f, $f, 'Written'), @('write', $d, $f, 'Prep'), @('write', $m, $f, 'Prep'), @('write', $d, 'C:\x\b.scp', ''), @('write', 'C:\t\calib.scp', $f, ''), @('erase', $d, $f, ''), @('read', $f, $f, ''))) {
+        $script:OpOverride = @{ Kind = 'library'; Written = $false; KeepImg = @{ File = $f } }; $script:FluxWrite = @{ Src = $c[2]; Path = $d }; $script:PatternPlan = @{ File = $m }
+        $g = [string](Set-LibImageWritten ([string[]]@($c[0], '--drive=A', "`"$($c[1])`""))); $o = $script:OpOverride
+        if ($g -cne $c[3] -or [bool]$o.Written -ne ($c[3] -ceq 'Written') -or [bool]$o.Prep -ne ($c[3] -ceq 'Prep')) { "$($c[0]) $($c[1]), copie de $($c[2]) : « $g »" }
+    }
+    # Copie preparee, gw non lance : rien d ecrit
+    Reset-Bl @{ 0 = @{ Fail = $true } }; $script:FluxWrite = @{ Src = $f; Path = $d }; $script:PatternPlan = $null; $script:OpOverride = @{ Kind = 'library'; Written = $false; KeepImg = @{ File = $f } }
+    Start-Gw ([string[]]@('write', '--drive=A', "`"$d`"")); if ($script:OpOverride.Written -or $script:OpOverride.Prep -or -not $script:OpOverride.ContainsKey('Prep')) { "copie, lancement refuse : $($script:OpOverride.Written), $($script:OpOverride.Prep)" }
+    # Une commande du flux prepare finie, puis l image elle-meme, gw non lance : quelque chose est ecrit
+    Reset-Bl @{ 0 = @{ Fail = $true } }; $script:FluxWrite = $null; $script:PatternPlan = $null; $script:OpOverride = @{ Kind = 'library'; Written = $false; Prep = $true; KeepImg = @{ File = $f } }
+    Start-Gw ([string[]]@('write', '--drive=A', "`"$f`"")); if ($script:OpOverride.Written -or -not $script:OpOverride.Prep) { "apres un lancement refuse : $($script:OpOverride.Written), $($script:OpOverride.Prep)" }
+    $script:OpOverride = $null; $script:FluxWrite = $null; $script:PatternPlan = $null
+}
+Invoke-WpCase 'W23' 'commande suivante : etat remis a zero' { Reset-Bl $null; $script:GwWrProtFirst = $true; Start-Gw ([string[]]@('read', '--drive=A', '"x.scp"')); if ($script:GwWrProtFirst) { 'reste vrai apres une lecture lancee' }; $script:GwWrProtFirst = $false }
+Reset-Bl $null; ${function:Save-Config} = $scW
 
 $t6 = [string]$a600.Extent.Text; $t5 = (Get-BlHandler $a540 '$btnStop.Add_Click({').Extent.Text; $tCl = (Get-BlHandler $a600 '$form.Add_FormClosing({').Extent.Text
 $offN = [regex]::Matches($tCl, '\$script:GwPortRetry = \$null; \$script:GwHang = \$null; \$script:GwHangN = 0; \$script:GwHangOff = \[bool\]\$script:GwProc').Count

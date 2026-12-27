@@ -517,6 +517,23 @@ $o2 = Invoke-TargetRecalOffer $res $rb
 $script:Lang = 'fr'
 $ctEn = [string]$script:ConfirmArgs.Text
 Chk 'O3' ($o2 -eq 'declined' -and $script:TargetRecal.Count -eq 0 -and $script:Saves -eq 0 -and $ctEn.Contains('; head 1: g = ') -and -not $ctEn.Contains(' ; ')) "non confirmee : rien n est garde ; fenetre en anglais sans « ; » francais"
+# O3b (12.16) : la fenetre dit ce que recoit une ecriture rapide, une fois, quel que soit le nombre de tetes recalees ; O3c : la
+# phrase est vraie (vraie Get-TargetRecalPlan, ecriture rapide : moyenne des deux tetes, 0 pour une tete sans recalage)
+$tM = "En écriture rapide, quand le recalage s'applique, les deux têtes reçoivent la même valeur : la moyenne de leurs deux recalages (0 ns pour une tête sans recalage applicable)."
+$tMEn = 'In a fast write, when the adjustment applies, both heads get the same value: the average of their two adjustments (0 ns for a head with no applicable adjustment).'
+Reset-Fk; $script:LastTargetWrites['A>0'] = New-FkMem; $script:ConfirmN = 0; $script:ConfirmAns = $false
+$oOne = Invoke-TargetRecalOffer $res (New-FkRead @{ 0 = 6.0; 1 = 20.5 } $G); $ctOne = [string]$script:ConfirmArgs.Text; $nOne = $script:ConfirmN
+$cntM = @(foreach ($x in @($ct, $tM), @($ctEn, $tMEn), @($ctOne, $tM)) { ([string]$x[0]).Split([string[]]@($x[1]), [System.StringSplitOptions]::None).Count - 1 })
+Chk 'O3b' (($cntM -join ',') -ceq '1,1,1' -and -not $ctEn.Contains($tM) -and $nOne -eq 1 -and $oOne -eq 'declined' -and $ctOne.Contains('Tête 0 : 80 pistes') -and -not $ctOne.Contains('Tête 1 : 80 pistes')) "fenetre : ecriture rapide, moyenne des deux tetes, dite une fois en francais, en anglais, et quand une seule tete est recalee ($($cntM -join ', ') ; $nOne fenetre, $oOne)"
+Reset-Fk
+$twO = @{ Src = 'A'; Tgt = '0'; Fam = 'std' }; $wfO = @{ Apply = $true; K = @{ 0 = 0.74; 1 = 0.80 }; Src = @{ 0 = 'mesure'; 1 = 'mesure' } }; $xcO = @((New-FkCurve 'A' '0' $null '0=59:40=43:70=35' $XD))
+$itO = @(@{ WriteId = 'W1'; Date = '22/11/2026 10:00'; Est = -9.0; Tracks = 80; NR = 1; Read = '2026-11-22 11:00:00' })
+$script:TargetRecal['A>0|std_h0'] = @{ Ns = -4.5; N = 1; Items = $itO; XDate = $XD; XKey = 'std_h0'; Calc = $script:CalibCalc; At = '2026-11-22 11:00:00' }
+$pO1 = Get-TargetRecalPlan $twO $wfO $xcO $false
+$script:TargetRecal['A>0|std_h1'] = @{ Ns = -3.0; N = 1; Items = $itO; XDate = $XD; XKey = 'std_h1'; Calc = $script:CalibCalc; At = '2026-11-22 11:00:00' }
+$pO2 = Get-TargetRecalPlan $twO $wfO $xcO $false
+Chk 'O3c' ($pO1.O[0] -eq -2.25 -and $pO1.O[1] -eq -2.25 -and $pO2.O[0] -eq -3.75 -and $pO2.O[1] -eq -3.75) "temoin : ecriture rapide, -4,5 et -3,0 ns : -3,75 ns aux deux tetes ; tete 0 seule : -2,25 ns ($($pO2.O[0]), $($pO2.O[1]) ; $($pO1.O[0]), $($pO1.O[1]))"
+Reset-Fk; $script:LastTargetWrites['A>0'] = New-FkMem
 $script:ConfirmAns = $true; $script:AlignLoop = $true; $script:QualView = @{ Pass = 1 }
 $o3 = Invoke-TargetRecalOffer $res $rb
 $script:AlignLoop = $false

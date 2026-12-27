@@ -56,12 +56,19 @@ $timer.Add_Tick({
             if ($incomplete -and -not $soft) {
                 # Etape 12q : disquette d origine en partie effacee : sans « relancer » (Get-RestoreLostText, 300, dit quoi faire)
                 $ol = [bool]($script:Restore -and $script:Restore.OnOriginal -and (Get-RestoreLostText))
-                if ($ol -and $eraseFailed) { Append-Log (T "ERREUR : l'effacement a échoué (« Command Failed » de gw, code 0) : la suite de l'opération n'est pas lancée. Vérifier le lecteur, le câble USB et l'alimentation.") }
+                if ($script:GwWrProtFirst) {
+                    # 12.16 : disquette protegee, refusee des la premiere commande (Read-GwOutput, 110) : rien n est efface ni ecrit.
+                    # Restauration : la disquette inseree peut etre l original ; « Ecraser quand meme » : son contenu, dit
+                    if ($script:Restore -and $script:Restore.OnOriginal -and -not $script:Cal) { Append-Log (T "ERREUR : disquette protégée en écriture, refusée dès la première commande : rien n'a été effacé ni écrit. Cette disquette a le contenu de l'original : ne retirez sa protection que si vous voulez vraiment l'écraser.") }
+                    elseif ($script:Restore) { Append-Log (T "ERREUR : la disquette insérée est protégée en écriture, refusée dès la première commande : rien n'a été effacé ni écrit. Vérifiez que ce n'est pas la disquette d'origine avant de retirer sa protection.") }
+                    else { Append-Log (T "ERREUR : disquette protégée en écriture, refusée dès la première commande : rien n'a été effacé ni écrit. Retirez la protection (disquette 3,5 pouces : déplacez la languette pour fermer la petite fenêtre), puis relancez l'opération.") }
+                }
+                elseif ($ol -and $eraseFailed) { Append-Log (T "ERREUR : l'effacement a échoué (« Command Failed » de gw, code 0) : la suite de l'opération n'est pas lancée. Vérifier le lecteur, le câble USB et l'alimentation.") }
                 elseif ($eraseFailed) { Append-Log (T "ERREUR : l'effacement a échoué (« Command Failed » de gw, code 0) : la suite de l'opération n'est pas lancée. Vérifier le lecteur, le câble USB et l'alimentation, puis relancer.") }
                 else { Append-Log ($(if ($ol) { (T "ERREUR : opération incomplète, gw s'est arrêté après {0} piste(s) sur {1} annoncées avec le code 0. Vérifier le lecteur, le câble USB et l'alimentation.") } else { (T "ERREUR : opération incomplète, gw s'est arrêté après {0} piste(s) sur {1} annoncées avec le code 0. Vérifier le lecteur, le câble USB et l'alimentation, puis relancer.") }) -f "$($script:ProgSeen.Count)", "$(Get-EndRuleTotal)") }
                 $script:Chain.Clear(); $script:WriteQueue.Clear()
                 Stop-WriteWarmup        # defensif : une lecture de prechauffage est « soft »
-                $why = (T 'opération gw incomplète : disquette protégée en écriture, absente, ou lecteur en défaut ? Voir le journal')
+                $why = $(if ($script:GwWrProtFirst) { (T "disquette protégée en écriture, rien n'a été effacé ni écrit") } else { (T 'opération gw incomplète : disquette protégée en écriture, absente, ou lecteur en défaut ? Voir le journal') })
                 if ($script:Restore -and $script:Restore.Stage -eq 'probe') { Restore-ProbeFailed }
                 else {
                     # Restauration : raison exacte d abord, sauf si le controle a deja un bilan (il l ecrira dans le rapport)

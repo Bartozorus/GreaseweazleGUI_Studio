@@ -126,6 +126,7 @@ $script:ProgCmd        = $null
 $script:ProgPlan       = $null
 $script:SeqEnd         = $null
 $script:SeqCmds        = 0
+$script:SeqWrites      = 0       # 12.16 : effacements et ecritures lances depuis le debut de l operation (Start-Progress, 110)
 # 12.11 (L11) : barre de l onglet Ecriture pendant une ecriture et son controle (Start-WriteProgress, 160) : etapes de
 # l operation (prechauffage, ecriture, passes du controle), leur poids estime et la plus grande valeur affichee ; $null hors
 # d une ecriture, et pendant une restauration (onglet verrouille). Affichage seulement
@@ -163,6 +164,7 @@ $script:AlignLastInfo = $null   # 12.11 rc3 (R7) : lecteur, tetes et heure de la
 $script:GwIsWrite   = $false    # le gw en cours est un 'write' : on capture les retries de verification
 $script:GwIsErase   = $false    # 12.8.2 : le gw en cours est un 'erase' (pistes effacees, « Command Failed » avec le code 0)
 $script:GwCmdFailed = $false    # 12.8.2 : « Command Failed » d un gw erase en cours (Get-GwEndRule)
+$script:GwWrProtFirst = $false  # 12.16 : disquette protegee en ecriture, refusee des la premiere commande d effacement ou d ecriture de l operation (Read-GwOutput, 110)
 $script:EraseLog    = $null     # 12.8.2 : pistes effacees et ecrites de l operation en cours (Start-ImageWrite, 170)
 $script:ErasePass   = $null     # 12.15 : passes de l effacement avant l ecriture, simples (Plain) puis haute frequence (Start-ImageWrite, 140 ; Invoke-WriteQueueNext, 160)
 $script:GwSoft      = $false    # le gw en cours est une lecture de prechauffage : code retour et piste manquante sans effet

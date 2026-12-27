@@ -826,6 +826,7 @@ function Get-CalibStopCause($cal, [bool]$gwError) {
     if ($script:GwHangMsg) { return @{ Kind = 'gw'; Text = (T 'gw ne répondait plus pendant un effacement') } }      # 12.15 rc4 : surveillant des effacements (Test-GwHangEnd, 110)
     if ([string]$cal.StopBy -eq 'launch') { return @{ Kind = 'gw'; Text = (T "gw n'a pas pu être lancé") } }
     if ($script:GwPortLost) { return @{ Kind = 'gw'; Text = (T "Greaseweazle déconnecté, gw n'a pas pu ouvrir son port, même à la nouvelle tentative") } }
+    if ($script:GwLastIncomplete -and $script:GwWrProtFirst) { return @{ Kind = 'gw'; Text = (T "disquette protégée en écriture, rien n'a été effacé ni écrit") } }      # 12.16
     if ($script:GwLastIncomplete) { return @{ Kind = 'gw'; Text = (T 'commande gw incomplète (disquette protégée en écriture ou absente, lecteur en défaut ?)') } }
     if ([int]$script:GwLastCode -ne 0) { return @{ Kind = 'gw'; Text = ((T 'erreur de gw (code retour {0})') -f "$([int]$script:GwLastCode)") } }
     return @{ Kind = 'gw'; Text = (T "gw n'a pas pu être lancé") }

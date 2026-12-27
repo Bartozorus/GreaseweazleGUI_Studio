@@ -854,8 +854,9 @@ function Enter-OpOverride([string]$kind) {
     # Surcharge deja active (operation precedente non terminee) : l etat d origine est garde
     # Finalisation 12.10 : Refused, ecriture pour un lecteur cible refusee pendant l operation (Test-TargetWriteAllowed),
     # pour l avis de fin de la Bibliotheque (Show-LibEndNotice)
-    if ($script:OpOverride) { $script:OpOverride.Stopped = $false; $script:OpOverride.Refused = $false; $script:OpOverride.EraseStop = ''; return }
-    $script:OpOverride = @{ Kind = $kind; Saved = (Save-WriteTabState); Started = $false; Written = $false; Stopped = $false; Refused = $false }
+    # 12.16 : Check0, Prog0 : bilan de controle et issue d ecriture d avant l operation (Show-LibEndNotice ne dit que les siens)
+    if ($script:OpOverride) { $script:OpOverride.Stopped = $false; $script:OpOverride.Refused = $false; $script:OpOverride.EraseStop = ''; $script:OpOverride.Check0 = $script:LastCheck; $script:OpOverride.Prog0 = $script:WriteProgLast; return }
+    $script:OpOverride = @{ Kind = $kind; Saved = (Save-WriteTabState); Started = $false; Written = $false; Stopped = $false; Refused = $false; Check0 = $script:LastCheck; Prog0 = $script:WriteProgLast }
 }
 
 function Exit-OpOverride([switch]$Keep) {
@@ -867,7 +868,8 @@ function Exit-OpOverride([switch]$Keep) {
     if (-not $o) { return }
     $script:OpOverride = $null
     # 12.12 rc9 : issue d une operation de la Bibliotheque, pour l ecran de fin de la page « Ecrire » (Get-WrResult, 147)
-    if ($o.Kind -eq 'library') { $script:LibOpLast = @{ Written = [bool]$o.Written; Stopped = [bool]$o.Stopped; Refused = [bool]$o.Refused; EraseStop = [string]$o.EraseStop } }
+    # 12.16 : ou un fichier que Studio prepare pour elle (Prep, Set-LibImageWritten)
+    if ($o.Kind -eq 'library') { $script:LibOpLast = @{ Written = [bool]($o.Written -or $o.Prep); Stopped = [bool]$o.Stopped; Refused = [bool]$o.Refused; EraseStop = [string]$o.EraseStop } }
     # Etape 12p : image ecrite : l onglet garde les reglages de cette ecriture, ceux d avant la page « Ecrire » sont oublies (147)
     if ($o.Kind -eq 'library' -and $o.Written) { $script:WrTabKeep = $null }
     # Etape 12r : rien d ecrit : l avis dit que l onglet garde les reglages de l operation : « Sur mesure » ou la fermeture rend les anciens
@@ -888,12 +890,20 @@ function Save-LibKeepImg {
 function Set-LibImageWritten([string[]]$gwArgs) {
     # 12.10 (lot 1, R1-corrections-revue, constat d) : Start-Gw, avant le lancement : commande gw write de l image memorisee
     # de l operation de la Bibliotheque (Save-LibKeepImg ; le motif de calibration et la mesure s ecrivent depuis TempDir)
-    # -> Written. Renvoie vrai si cette commande l a pose, pour le retirer si gw ne demarre pas
+    # -> Written. Renvoie la cle que cette commande a posee, pour la retirer si gw ne demarre pas ; '' sinon
+    # 12.16 : Prep, commande gw write d un fichier que Studio prepare pour cette image : copie d un flux SCP avec ses points de
+    # fin d ecriture (FluxWrite, Invoke-FluxWritePrep) ou flux de la table par motif (PatternPlan, 143) : ecrite elle aussi pour
+    # l avis de fin et l ecran de fin. Cle a part : les reglages rendus a l onglet (Exit-OpOverride, WrTabKeep) suivent
+    # Written seul, comme avant
     $o = $script:OpOverride
-    if (-not $o -or $o.Kind -ne 'library' -or $o.Written -or -not $o.KeepImg) { return $false }
-    if ($gwArgs.Count -eq 0 -or $gwArgs[0] -ne 'write' -or $gwArgs -notcontains "`"$($o.KeepImg.File)`"") { return $false }
-    $o.Written = $true
-    return $true
+    if (-not $o -or $o.Kind -ne 'library' -or $o.Written -or -not $o.KeepImg) { return '' }
+    if ($gwArgs.Count -eq 0 -or $gwArgs[0] -ne 'write') { return '' }
+    if ($gwArgs -contains "`"$($o.KeepImg.File)`"") { $o.Written = $true; return 'Written' }
+    if ($o.Prep) { return '' }
+    $fw = $script:FluxWrite; $pp = $script:PatternPlan
+    if (($fw -and $fw.Path -and [string]$fw.Src -eq [string]$o.KeepImg.File -and $gwArgs -contains "`"$($fw.Path)`"") -or
+        ($pp -and $pp.File -and $gwArgs -contains "`"$($pp.File)`"")) { $o.Prep = $true; return 'Prep' }
+    return ''
 }
 
 function Get-WriteModeText($s) {
@@ -922,12 +932,30 @@ function Show-LibEndNotice($o) {
     } elseif ($o.Stopped) {
         Append-Log ((T "Bibliothèque : opération arrêtée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}. L'écriture de {0} n'est peut-être pas complète : pour la reprendre, cliquez sur ÉCRIRE LA DISQUETTE dans l'onglet Écriture, ou relancez-la depuis la Bibliothèque.") -f "$img", "$md")
         Set-WTabNotice ((T "Bibliothèque arrêtée : l'image {0} n'est peut-être pas entièrement écrite. Pour reprendre : ÉCRIRE LA DISQUETTE, les réglages de l'opération sont gardés ({1}).") -f "$img", "$md")
-    } elseif (-not $o.Written) {
+    } elseif (-not ($o.Written -or $o.Prep) -or $script:GwWrProtFirst) {      # 12.16 : Prep ; ou disquette protegee, refusee des la premiere commande (110)
         Append-Log ((T "Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md")
         Set-WTabNotice ((T "Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md")
     } else {
-        Append-Log ((T "Bibliothèque : opération terminée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md")
-        Set-WTabNotice ((T "Bibliothèque terminée : l'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md")
+        # 12.16 : resultat dit seulement s il est certain : bilan rendu par un controle de cette operation (Get-CheckKind, 147) ;
+        # sans bilan, issue de l ecriture (Wrote, celle de l ecran de fin) ; sinon le texte d avant. Le minuteur donne l avis juste
+        # avant de finir la barre de l ecriture (600) : elle est finie ici, l application est au repos (sans effet si elle l est deja)
+        $k = ''; $fail = $false
+        if ($script:LastCheck -and -not [object]::ReferenceEquals($script:LastCheck, $o.Check0)) { $k = [string](Get-CheckKind $script:LastCheck) }
+        else {
+            Complete-WriteProgress
+            if ($script:WriteProgLast -and -not [object]::ReferenceEquals($script:WriteProgLast, $o.Prog0)) { $fail = -not $script:WriteProgLast.Wrote }
+        }
+        $res = switch -CaseSensitive ($k) { 'ok' { (T 'écriture réussie') } 'watch' { (T 'écriture à vérifier') } 'redo' { (T 'écriture à refaire') } default { '' } }
+        if ($res) {
+            Append-Log ((T "Bibliothèque : opération terminée, {2}. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md", "$res")
+            Set-WTabNotice ((T "Bibliothèque terminée, {2} : l'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md", "$res")
+        } elseif ($fail) {
+            Append-Log ((T "Bibliothèque : l'écriture a échoué, elle est à refaire. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md")
+            Set-WTabNotice ((T "Bibliothèque : l'écriture a échoué, elle est à refaire. L'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md")
+        } else {
+            Append-Log ((T "Bibliothèque : opération terminée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md")
+            Set-WTabNotice ((T "Bibliothèque terminée : l'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md")
+        }
     }
 }
 
