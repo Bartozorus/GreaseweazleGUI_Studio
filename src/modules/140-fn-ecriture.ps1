@@ -391,6 +391,7 @@ function Start-ImageWrite([switch]$NoWarmup) {
     }
     $slow = $chkWSlow.Checked
     $userTs = $txtWTracks.Text.Trim()
+    $script:WriteSel = $(if ($userTs -match '(^|:)\s*[ch]\s*=') { $userTs } else { '' })      # 12.16 : lu si gw doit etre arrete (Get-GwWriteStopText, 110)
     # 12.11 (L10) : tetes ecrites et refus decides par Get-WriteHeads, dont la ligne « Ce qui va se passer » tire aussi son
     # segment ; memes fenetres et ligne de journal, dans le meme ordre
     $wh = Get-WriteHeads $txtWFile.Text $userTs ([bool]$slow) ([bool]$chkWEraseEmpty.Checked)
@@ -860,9 +861,10 @@ function Enter-OpOverride([string]$kind) {
     # Surcharge deja active (operation precedente non terminee) : l etat d origine est garde
     # Finalisation 12.10 : Refused, ecriture pour un lecteur cible refusee pendant l operation (Test-TargetWriteAllowed),
     # pour l avis de fin de la Bibliotheque (Show-LibEndNotice)
-    # 12.16 : Check0, Prog0 : bilan de controle et issue d ecriture d avant l operation (Show-LibEndNotice ne dit que les siens)
-    if ($script:OpOverride) { $script:OpOverride.Stopped = $false; $script:OpOverride.Refused = $false; $script:OpOverride.EraseStop = ''; $script:OpOverride.Check0 = $script:LastCheck; $script:OpOverride.Prog0 = $script:WriteProgLast; return }
-    $script:OpOverride = @{ Kind = $kind; Saved = (Save-WriteTabState); Started = $false; Written = $false; Stopped = $false; Refused = $false; Check0 = $script:LastCheck; Prog0 = $script:WriteProgLast }
+    # 12.16 : Check0, Prog0 : bilan de controle et issue d ecriture d avant l operation (Show-LibEndNotice ne dit que les siens) ;
+    # Hang : ecriture arretee par le surveillant (Test-GwHangEnd, 110), @{ Track ; Cal (ecriture d essai) ; Sel (champ Pistes) }
+    if ($script:OpOverride) { $script:OpOverride.Stopped = $false; $script:OpOverride.Refused = $false; $script:OpOverride.EraseStop = ''; $script:OpOverride.Hang = $null; $script:OpOverride.Check0 = $script:LastCheck; $script:OpOverride.Prog0 = $script:WriteProgLast; return }
+    $script:OpOverride = @{ Kind = $kind; Saved = (Save-WriteTabState); Started = $false; Written = $false; Stopped = $false; Refused = $false; Hang = $null; Check0 = $script:LastCheck; Prog0 = $script:WriteProgLast }
 }
 
 function Exit-OpOverride([switch]$Keep) {
@@ -875,7 +877,7 @@ function Exit-OpOverride([switch]$Keep) {
     $script:OpOverride = $null
     # 12.12 rc9 : issue d une operation de la Bibliotheque, pour l ecran de fin de la page « Ecrire » (Get-WrResult, 147)
     # 12.16 : ou un fichier que Studio prepare pour elle (Prep, Set-LibImageWritten)
-    if ($o.Kind -eq 'library') { $script:LibOpLast = @{ Written = [bool]($o.Written -or $o.Prep); Stopped = [bool]$o.Stopped; Refused = [bool]$o.Refused; EraseStop = [string]$o.EraseStop } }
+    if ($o.Kind -eq 'library') { $script:LibOpLast = @{ Written = [bool]($o.Written -or $o.Prep); Stopped = [bool]$o.Stopped; Refused = [bool]$o.Refused; EraseStop = [string]$o.EraseStop; Hang = $o.Hang } }
     # Etape 12p : image ecrite : l onglet garde les reglages de cette ecriture, ceux d avant la page « Ecrire » sont oublies (147)
     if ($o.Kind -eq 'library' -and $o.Written) { $script:WrTabKeep = $null }
     # Etape 12r : rien d ecrit : l avis dit que l onglet garde les reglages de l operation : « Sur mesure » ou la fermeture rend les anciens
@@ -938,6 +940,17 @@ function Show-LibEndNotice($o) {
     } elseif ($o.Stopped) {
         Append-Log ((T "Bibliothèque : opération arrêtée. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}. L'écriture de {0} n'est peut-être pas complète : pour la reprendre, cliquez sur ÉCRIRE LA DISQUETTE dans l'onglet Écriture, ou relancez-la depuis la Bibliothèque.") -f "$img", "$md")
         Set-WTabNotice ((T "Bibliothèque arrêtée : l'image {0} n'est peut-être pas entièrement écrite. Pour reprendre : ÉCRIRE LA DISQUETTE, les réglages de l'opération sont gardés ({1}).") -f "$img", "$md")
+    } elseif ($o.Hang) {
+        # 12.16 : ecriture arretee par le surveillant. Hang.Cal, et non Written : gw ecrit parfois un fichier derive de l image
+        $ht = [string]$o.Hang.Track
+        if ($o.Hang.Cal) {
+            Append-Log ((T "Bibliothèque : opération interrompue, gw ne répondait plus pendant l'écriture d'essai de la piste {2}. L'image n'a pas été écrite. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md", $ht)
+            Set-WTabNotice ((T "Calibration interrompue à la piste {1} : l'image {0} n'a pas été écrite. Réglages de l'opération gardés.") -f "$img", $ht)
+        } else {
+            $do = $(if ($o.Hang.Sel) { (T "Relancez cette écriture avec le même champ Pistes (« {0} ») ; n'écrivez pas les autres pistes.") -f [string]$o.Hang.Sel } else { (T "Réécrivez l'image en entier.") })
+            Append-Log ((T "Bibliothèque : opération interrompue, gw ne répondait plus pendant l'écriture de la piste {2}. La disquette n'est pas utilisable en l'état. {3} L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md", $ht, $do)
+            Set-WTabNotice ((T "Écriture interrompue à la piste {1} : la disquette n'est pas utilisable en l'état. Pour réécrire l'image {0} : ÉCRIRE LA DISQUETTE, réglages de l'opération gardés.") -f "$img", $ht)
+        }
     } elseif (-not ($o.Written -or $o.Prep) -or $script:GwWrProtFirst) {      # 12.16 : Prep ; ou disquette protegee, refusee des la premiere commande (110)
         Append-Log ((T "Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}.") -f "$img", "$md")
         Set-WTabNotice ((T "Bibliothèque : rien n'a été écrit. L'onglet Écriture garde l'image {0} et les réglages de l'opération ({1}).") -f "$img", "$md")

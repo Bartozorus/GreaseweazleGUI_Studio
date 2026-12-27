@@ -198,7 +198,8 @@ $script:GwHang = $null; $script:GwHangN = 0; $script:GwHangOff = $false; $script
 $script:GwQuietRef = $null; $script:GwQuietAt = $null; $script:GwQuietMs = 0.0
 # 12.16 : table de Get-GwHangRule (110), une ligne par commande gw dont le silence peut demander un arret : premier argument (Verb),
 # argument qui l exclut (Not), delai en secondes (Sec, plus PerRev par tour), relances (Max), derniere ligne exigee (Line), ou
-# lecture entre deux pistes (Between : au moins une piste vue, pas toutes)
+# lecture entre deux pistes (Between : au moins une piste vue, pas toutes) ; Open, pour une ecriture : au moins une piste vue, bilan
+# non recu (aucune ligne de la table ne l emploie encore)
 $script:GwHangRows = @(
     @{ Verb = 'erase'; Not = '--revs*'; Sec = [double]$script:GwHangSec; PerRev = 0.0; Max = [int]$script:GwHangMax; Line = '^T(\d+)\.(\d+)\b[^:]*: Erasing Track'; Between = $false },
     @{ Verb = 'read'; Not = ''; Sec = 120.0; PerRev = 1.5; Max = 0; Line = ''; Between = $true })
@@ -206,6 +207,10 @@ $script:GwHangRows = @(
 # journal a sa fin au-dela de GwQuietLogSec secondes (600) ; GwHangWhy : cause d un arret par le surveillant autre qu un effacement
 # (lecture bloquee, Test-GwHangEnd, 110), lue avec GwHangMsg par tout ce qui dit une cause ('' : effacement)
 $script:GwQuietLogSec = 20; $script:GwQuietMax = 0.0; $script:GwQuietMaxLine = ''; $script:GwHangWhy = ''
+# GwHangWr : l arret pose avec GwHangMsg est celui d une ecriture ; GwHangShow : son avis est a l ecran, avant une fenetre de
+# decision de la calibration, qui l attend (600) ; WriteSel : champ Pistes de l ecriture de l image lancee, quand il limite les
+# cylindres ou les tetes (Start-ImageWrite, 140)
+$script:GwHangWr = $false; $script:GwHangShow = $false; $script:WriteSel = ''
 $script:GwLastIncomplete = $false   # dernier gw termine avec le code 0 mais incomplet (prechauffage)
 $script:GwDriveKey  = $null     # lecteur du gw en cours s il peut faire tourner le moteur (DriveActivity, mise a jour par le
                                 # minuteur a la fin de la commande, seulement si le moteur a tourne)

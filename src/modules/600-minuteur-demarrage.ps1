@@ -108,7 +108,7 @@ $timer.Add_Tick({
                     # 12.8 (lot 3a) : toute mesure de qualite (et non plus la seule mesure continue) : resultat affiche perime
                     if ($script:AlignLoop) { $script:AlignLoop = $false; $script:AlignNextAt = $null }
                     if ($script:QualView.State -eq 'run' -and $script:QualView.Kind -eq 'measure') { Set-QualityStale 'gwerror' }
-                    if ($script:Rep) { Stop-WriteCheck -GwError -Warm:([bool]($warm -and $script:GwHangWhy)) }
+                    if ($script:Rep) { Stop-WriteCheck -GwError -Warm:([bool]($warm -and $script:GwHangWhy)) -Writing:([bool]$script:GwHangWr) }
                     if ($script:Cal) { Stop-PrecompCalib -GwError }       # 12.8 (VAL01) : passe du nouvel essai : jugement garde
                     # 12.16 : lecture de prechauffage ou effacement arretes par le surveillant, ecriture sans controle : comme « Arreter »
                     # (540) et Reset-GwSequence (110) : fichiers de la table par motif supprimes, memoire en attente retiree. Avec un
@@ -118,6 +118,12 @@ $timer.Add_Tick({
                         if ($script:TargetWritePending) { Complete-TargetWriteMemory $false }
                     }
                 }
+            }
+            # 12.16 : ecriture arretee par le surveillant, sans etape suivante (derniere commande, sans controle) : comme plus haut. Un
+            # flux prepare ne nomme pas l image : Update-TargetWriteMemoryGw (172) laisse alors sa memoire en attente
+            if ($script:GwHangWr -and $wasWrite) {
+                if ($script:PatternPlan) { Remove-PatternFiles }
+                if ($script:TargetWritePending) { Complete-TargetWriteMemory $false }
             }
             if ($code -ne 0 -and -not $soft -and $script:Restore -and -not $script:Restore.Waiting) { Stop-Restore $(if ($script:GwHangMsg -and $script:GwHangWhy) { [string]$script:GwHangWhy } elseif ($script:GwHangMsg) { (T 'gw ne répondait plus pendant un effacement') } else { ((T "gw a retourné le code {0}, voir le journal") -f "$code") }) }
         } else {
@@ -136,7 +142,8 @@ $timer.Add_Tick({
         $script:LevelFieldsPending = $false
         if ($cmbWProfile.SelectedIndex -eq 0 -and -not $script:Restore) {
             Update-PrecompForImage $txtWFile.Text
-            Append-Log (T 'Calibration rapide : écriture terminée, champs --precomp remis au profil de la référence (le profil décalé ne valait que pour la disquette écrite).')
+            if ($script:GwHangWr) { Append-Log (T "Calibration rapide : écriture interrompue, champs --precomp remis au profil de la référence (le profil décalé ne valait que pour la disquette écrite).") }      # 12.16
+            else { Append-Log (T 'Calibration rapide : écriture terminée, champs --precomp remis au profil de la référence (le profil décalé ne valait que pour la disquette écrite).') }
         }
     }
     # 12.8 (D4) : operation de la Bibliotheque ou restauration terminee (12.12 rc8 : apres la Bibliotheque, l onglet
@@ -158,14 +165,21 @@ $timer.Add_Tick({
     # 12.7 : bareme de calibration remis a la double densite une fois l application au repos (filet de securite ; chaque
     # calibration pose le sien a son debut). Fenetre principale (ShowDialog, donc modale) exclue, comme pour Resume-CalibRedo
     if ($script:CalScaleFam -ne 'dd' -and -not (Get-AppBusy) -and -not $script:CalRedo -and @([System.Windows.Forms.Application]::OpenForms | Where-Object { $_.Modal -and $_.Visible -and -not [object]::ReferenceEquals($_, $form) }).Count -eq 0) { Set-CalibScale '' }
+    # 12.16 : ecriture arretee par le surveillant pendant une calibration B ou un nouvel essai : avis AVANT la fenetre de decision
+    # des deux instructions suivantes (l avis du repos, plus bas, attend la fin de la calibration). Le minuteur tourne pendant une
+    # boite de message, absente d OpenForms : GwHangShow retient ces fenetres, le temps de l avis seulement
+    if ($script:GwHangWr -and $script:GwHangMsg -and (($script:CalRedo -and $script:CalRedo.Stage -eq 'interrupted' -and -not (Get-AppBusy)) -or ($script:Cal -and $script:Cal.RetestEnd)) -and -not $script:GwPortRetry -and -not $script:GwProc -and $script:Chain.Count -eq 0 -and @([System.Windows.Forms.Application]::OpenForms | Where-Object { $_.Modal -and $_.Visible -and -not [object]::ReferenceEquals($_, $form) }).Count -eq 0) {
+        $hgm = $script:GwHangMsg; $script:GwHangMsg = ''; $script:GwHangWhy = ''; $script:GwHangWr = $false; $script:GwHangShow = $true
+        try { [void](Show-AppMessage $hgm (T 'Écriture interrompue') 'OK' 'Warning') } finally { $script:GwHangShow = $false }
+    }
     # 12.7 point 2 : calibration B arretee avant sa fin (Stop-PrecompCalib) : decision sur la courbe A, ouverte ici une fois
     # l application au repos et sans autre fenetre modale (Stop-PrecompCalib est appele pendant le traitement de la fin
     # de gw, ou une fenetre modale le bloquerait). La fenetre principale, affichee par ShowDialog, est modale : exclue
-    if ($script:CalRedo -and $script:CalRedo.Stage -eq 'interrupted' -and -not (Get-AppBusy) -and @([System.Windows.Forms.Application]::OpenForms | Where-Object { $_.Modal -and $_.Visible -and -not [object]::ReferenceEquals($_, $form) }).Count -eq 0) { Resume-CalibRedo }
+    if ($script:CalRedo -and $script:CalRedo.Stage -eq 'interrupted' -and -not $script:GwHangShow -and -not (Get-AppBusy) -and @([System.Windows.Forms.Application]::OpenForms | Where-Object { $_.Modal -and $_.Visible -and -not [object]::ReferenceEquals($_, $form) }).Count -eq 0) { Resume-CalibRedo }
     # 12.8 (VAL01) : erreur gw pendant la passe du nouvel essai (Stop-PrecompCalib -GwError) : fin de la calibration sur le
     # jugement de la derniere verification, ici une fois gw fini, sans etape en attente ni autre fenetre modale (la fin peut
     # ouvrir la fenetre de decision, jamais pendant le traitement de la fin de gw). Bouton Arreter entre-temps : abandon
-    if ($script:Cal -and $script:Cal.RetestEnd -and -not $script:GwProc -and -not $script:GwPortRetry -and $script:Chain.Count -eq 0 -and @([System.Windows.Forms.Application]::OpenForms | Where-Object { $_.Modal -and $_.Visible -and -not [object]::ReferenceEquals($_, $form) }).Count -eq 0) { Complete-CalibRetestEnd }
+    if ($script:Cal -and $script:Cal.RetestEnd -and -not $script:GwHangShow -and -not $script:GwProc -and -not $script:GwPortRetry -and $script:Chain.Count -eq 0 -and @([System.Windows.Forms.Application]::OpenForms | Where-Object { $_.Modal -and $_.Visible -and -not [object]::ReferenceEquals($_, $form) }).Count -eq 0) { Complete-CalibRetestEnd }
     Update-HomeProgress                                   # 12.7 : zone de progression de l Accueil, puis bilan
     # Bouton « Passer le prechauffage » : visible pendant tout prechauffage (ecriture lente, calibration), inactif une fois
     # clique ; Enregistrer et Reinitialiser (inactifs pendant une operation) lui cedent leur place dans la barre
@@ -179,8 +193,8 @@ $timer.Add_Tick({
     # (Set-SeqEnd), sans compteur ni barre ; jamais sur l echec de la derniere commande gw (110)
     Update-SeqEnd
     # 12.15 rc4 : effacement abandonne par le surveillant (Test-GwHangEnd, 110) : avis montre une fois, l application au repos ;
-    # 12.16 : de meme pour une lecture arretee
-    if ($script:GwHangMsg -and (Test-OpIdle)) { $hgm = $script:GwHangMsg; $hgt = $(if ($script:GwHangWhy) { (T 'Lecture interrompue') } else { (T 'Effacement interrompu') }); $script:GwHangMsg = ''; $script:GwHangWhy = ''; [void](Show-AppMessage $hgm $hgt 'OK' 'Warning') }
+    # 12.16 : de meme pour une lecture arretee, ou une ecriture (GwHangWr)
+    if ($script:GwHangMsg -and (Test-OpIdle)) { $hgm = $script:GwHangMsg; $hgt = $(if ($script:GwHangWr) { (T 'Écriture interrompue') } elseif ($script:GwHangWhy) { (T 'Lecture interrompue') } else { (T 'Effacement interrompu') }); $script:GwHangMsg = ''; $script:GwHangWhy = ''; $script:GwHangWr = $false; [void](Show-AppMessage $hgm $hgt 'OK' 'Warning') }
     # 12.11 rc3 (R3) : plus de detection des lecteurs au demarrage (seule la carte « Tester le Greaseweazle » en lance une)
     # Alignement : passe suivante en mode continu
     if ($script:AlignLoop -and $script:AlignNextAt -and -not $script:GwProc -and -not $script:GwPortRetry -and -not $script:Cal -and -not $script:Rep -and -not $script:Restore -and $script:Chain.Count -eq 0 -and (Get-Date) -ge $script:AlignNextAt) {

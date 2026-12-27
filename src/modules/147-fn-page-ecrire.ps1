@@ -535,7 +535,9 @@ function Update-WrRun {
         $lo = $script:LibOpLast
         $script:WrNote = if ($lo -and $lo.Refused) { (T 'Écriture refusée : voir « Ce qui va se passer » et le journal.') } else { (T "Rien n'a été écrit : voir le journal.") }
         # 12.16 : disquette protegee, refusee des la premiere commande (110) : aucune piste n a pu etre effacee
-        if ($script:GwWrProtFirst -and -not ($lo -and $lo.Refused)) { $script:WrNote = (T "Disquette protégée en écriture : rien n'a été effacé ni écrit. Retirez la protection, puis relancez l'écriture.") }
+        # ou ecriture d essai de la calibration arretee par le surveillant : ce n est pas l effacement de cette image
+        if ($lo -and $lo.Hang -and -not $lo.Refused) { $script:WrNote = (T "Écriture annulée : gw ne répondait plus pendant une écriture d'essai. Voir le journal.") }
+        elseif ($script:GwWrProtFirst -and -not ($lo -and $lo.Refused)) { $script:WrNote = (T "Disquette protégée en écriture : rien n'a été effacé ni écrit. Retirez la protection, puis relancez l'écriture.") }
         # Etape 12p : arret pendant l effacement de cette ecriture : l ancien contenu n est plus entier
         elseif ($script:EraseLog -and -not [object]::ReferenceEquals($script:EraseLog, $r.Erase) -and (Test-WriteErased)) { $script:WrNote += ' ' + (T 'Les pistes déjà effacées sont vierges.') }
         elseif ($script:EraseLog -and -not [object]::ReferenceEquals($script:EraseLog, $r.Erase) -and (Get-WriteErasedOne)) { $script:WrNote += ' ' + ((T 'La piste {0} a peut-être été effacée.') -f (Get-WriteErasedOne)) }   # etape 12r
@@ -798,7 +800,8 @@ function Get-WrResult($run) {
     # sans controle : verdict de gw seul (fin de la barre de l onglet, $script:WriteProgLast : terminee ou interrompue) ; etape
     # 12p : controle prevu, ecriture finie mais aucun bilan (gw en erreur pendant la relecture) : a verifier, controle interrompu
     $lo = $script:LibOpLast
-    if (-not $lo -or $lo.Refused -or (-not $lo.Written -and -not $lo.Stopped)) { return $null }
+    # 12.16 : gw arrete par le surveillant pendant l ecriture de l image (Hang, sans Cal) : ecran de fin aussi
+    if (-not $lo -or $lo.Refused -or (-not $lo.Written -and -not $lo.Stopped -and -not ($lo.Hang -and -not $lo.Hang.Cal))) { return $null }
     $s = $run.Sel
     $dur = Format-WrDuration ((Get-Date) - [datetime]$run.Start)
     $chk = if ($script:LastCheck -and -not [object]::ReferenceEquals($script:LastCheck, $run.Last)) { $script:LastCheck } else { $null }
@@ -894,6 +897,18 @@ function Get-WrResult($run) {
     $nov = [bool]($cl -and $cl.NoVer)
     $ver = $(if ($wp -and [string]$wp.Ver) { [string]$wp.Ver } elseif ($nov) { 'none' } else { 'all' })
     $vt = switch ($ver) { 'all' { @{ Val = (T 'réussie'); Ink = 'ok' } } 'some' { @{ Val = (T 'partielle'); Ink = 'warn' } } default { @{ Val = (T 'non faite'); Ink = 'muted' } } }
+    if ($lo.Hang -and -not $lo.Hang.Cal -and -not $lo.Stopped) {
+        # 12.16 : ecriture arretee par le surveillant (un bilan de controle, plus haut, garde ses textes)
+        $r.Kind = 'fail'; $r.Title = (T 'Écriture interrompue')
+        $r.Text = ((T "{0} : gw ne répondait plus pendant l'écriture de la piste {1}. La disquette n'est pas utilisable telle quelle.") -f "$by", "$($lo.Hang.Track)") + $pno
+        $hc = $(if ($ask -ceq 'yes' -or ($wp -and $wp.Check)) { (T 'non fait') } elseif ($ask -ceq 'na') { (T 'non applicable') } else { (T 'non demandé') })
+        $hv = $(if ($nov) { @{ Val = (T 'non faite'); Ink = 'muted' } } else { @{ Val = (T 'incomplète'); Ink = 'err' } })
+        $r.Tiles = @(@{ Cap = (T 'Contrôle'); Val = $hc; Ink = 'muted' }, @{ Cap = (T 'Vérification gw'); Val = $hv.Val; Ink = $hv.Ink },
+                     @{ Cap = (T 'Pistes réécrites'); Val = '0'; Ink = 'text' }, @{ Cap = (T 'Durée'); Val = $dur; Ink = 'text' })
+        $r.Advice = $(if ($lo.Hang.Sel) { (T "Que faire ? Vérifiez le câble USB, l'alimentation du lecteur et la disquette, puis relancez cette écriture avec le même champ Pistes (« {0} ») ; n'écrivez pas les autres pistes.") -f [string]$lo.Hang.Sel } else { (T "Que faire ? Vérifiez le câble USB, l'alimentation du lecteur et la disquette, puis réécrivez l'image en entier.") })
+        $r.Primary = @{ Text = (T 'RÉÉCRIRE LA DISQUETTE'); Act = 'again' }
+        return $r
+    }
     if ($wp -and $wp.Check -and $wp.Wrote -and -not $lo.Stopped) {
         # Ecriture finie, controle prevu et sans bilan : relecture interrompue (Seg 'check'), ou controle pas commence
         $cut = ([string]$wp.Seg -ceq 'check')

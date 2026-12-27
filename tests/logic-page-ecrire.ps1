@@ -278,6 +278,22 @@ $script:LastCheck = New-PeCheck 3 157 $true; $x = Get-WrResult (New-PeRun); $scr
 if ($x.Kind -cne 'redo' -or $x.Advice -cne "Que faire ? Relancez l'écriture : gw s'est arrêté pendant le contrôle, la disquette n'est pas forcément en cause. Le journal dit ce qui s'est passé. Le détail de chaque piste est dans « Qualité & alignement »." -or $x.Primary.Text -cne 'RÉÉCRIRE LA DISQUETTE') { $r3b += "gw en cause : « $($x.Advice) » $($x.Primary.Text)" }
 if ($y.Advice -notlike "Que faire ? Prenez une autre disquette : c'est le plus sûr.*" -or $y.Primary.Text -cne 'RÉESSAYER, AUTRE DISQUETTE') { $r3b += "piste refusee : « $($y.Advice) »" }
 Chk 'R3' ($r3b.Count -eq 0) "fins sans bilan du controle ($($r3c.Count) cas, francais et anglais), gw en cause pendant une reecriture : textes, cases, conseil et bouton vrais ; ecarts : $(if ($r3b.Count) { $r3b -join ' // ' } else { 'aucun' })"
+# Y21 (12.16) : ecriture de la page arretee par le surveillant (LibOpLast.Hang) : ecran de fin ; ecriture d essai : retour aux choix (U3)
+$y21 = @(); $y21A = "Que faire ? Vérifiez le câble USB, l'alimentation du lecteur et la disquette, puis réécrivez l'image en entier."; $y21S = "Que faire ? Vérifiez le câble USB, l'alimentation du lecteur et la disquette, puis relancez cette écriture avec le même champ Pistes (« c=0-3 ») ; n'écrivez pas les autres pistes."
+$y21T = "« Jeu », écrit par le lecteur L-A : gw ne répondait plus pendant l'écriture de la piste 2.1. La disquette n'est pas utilisable telle quelle."
+foreach ($c in @(@{ N = 'rapide'; M = 'fast'; C = $no; W = (New-PeWp $false); V = 'non demandé|incomplète|err' }, @{ N = 'fichier derive de l image, champ Pistes'; M = 'fast'; C = $nv; W = (New-PeWp $false); Not = $true; Sel = 'c=0-3'; V = 'non demandé|non faite|muted' },
+                 @{ N = 'soignee'; M = 'slow'; C = $ye; W = (New-PeWp $false $true); V = 'non fait|non faite|muted' }, @{ N = 'soignee, bilan de gw recu a l arret'; M = 'slow'; C = $no; W = (New-PeWp $false $true 'all' $true); V = 'non fait|incomplète|err' }, @{ N = 'controle non applicable'; M = 'slow'; C = $na; W = (New-PeWp $false); V = 'non applicable|incomplète|err' })) {
+    $script:LibOpLast = @{ Written = (-not $c.Not); Stopped = $false; Refused = $false; Hang = @{ Track = '2.1'; Cal = $false; Sel = [string]$c.Sel } }; $x = Get-WrResult (New-PeEnd $c.M $c.C $c.W)
+    if (-not $x) { $y21 += "$($c.N) : pas d ecran de fin"; continue }; $v = "$($x.Tiles[0].Val)|$($x.Tiles[1].Val)|$($x.Tiles[1].Ink)"
+    if ($x.Kind -cne 'fail' -or $x.Title -cne 'Écriture interrompue' -or $x.Text -cne $y21T -or $v -cne $c.V -or $x.Advice -cne $(if ($c.Sel) { $y21S } else { $y21A }) -or $x.Primary.Text -cne 'RÉÉCRIRE LA DISQUETTE' -or $x.Primary.Act -cne 'again') { $y21 += "$($c.N) : $($x.Kind) « $($x.Text) » $v « $($x.Advice) » $($x.Primary.Text)" }
+    $script:Lang = 'en'; $y = Get-WrResult (New-PeEnd $c.M $c.C $c.W); $script:Lang = 'fr'; foreach ($t in @($y.Text, $y.Advice, $y.Primary.Text, $y.Title) + @($y.Tiles | ForEach-Object { $_.Val; $_.Cap })) { if ([string]$t -cmatch '[éèàêÉ]|\{\d\}|piste|disquette|contrôle') { $y21 += "$($c.N), anglais : « $t »" } }
+}
+# Arret demande par l utilisateur, bilan du controle : textes d avant ; ecriture d essai : pas d ecran de fin
+$script:LibOpLast = @{ Written = $true; Stopped = $true; Refused = $false; Hang = @{ Track = '2.1'; Cal = $false; Sel = '' } }; $x = Get-WrResult (New-PeEnd 'fast' $no (New-PeWp $false)); if ($x.Kind -cne 'stop') { $y21 += "arretee par l utilisateur : $($x.Kind)" }
+$script:LibOpLast.Stopped = $false; $script:LastCheck = New-PeCheck 3 157 $true; $x = Get-WrResult (New-PeRun); $script:LastCheck = $prev; if ($x.Kind -cne 'redo' -or -not $x.Advice.StartsWith("Que faire ? Relancez l'écriture : gw s'est arrêté pendant le contrôle")) { $y21 += "bilan du controle : $($x.Kind) « $($x.Advice) »" }
+$script:LibOpLast = @{ Written = $false; Stopped = $false; Refused = $false; Hang = @{ Track = '2.1'; Cal = $true; Sel = '' } }; if (Get-WrResult (New-PeEnd 'fast' $no (New-PeWp $false))) { $y21 += 'ecriture d essai : ecran de fin' }
+$script:LibOpLast = @{ Written = $true; Stopped = $false; Refused = $false }
+Chk 'Y21' ($y21.Count -eq 0) "ecriture arretee par le surveillant : ecran de fin vrai, francais et anglais, champ Pistes redit ; arret demande et bilan du controle : textes d avant ; ecriture d essai : pas d ecran de fin ; ecarts : $(if ($y21.Count) { $y21 -join ' // ' } else { 'aucun' })"
 $r4b = @()
 if (-not $all.ContainsKey('Get-WrCtl')) { $r4b += 'Get-WrCtl absente' }
 else {
@@ -483,6 +499,16 @@ Chk 'U1' ($u1Bad.Count -eq 0) "suivi au minuteur : $(@($u1.Keys) -join ' ; ') ; 
 # U2 (12.16) : temoin : ecriture refusee par Studio, etat reste vrai : « Écriture refusée », pas la disquette protegee
 $script:WrRun = New-PeRun; $script:WrView = 'run'; $script:GwWrProtFirst = $true; $script:LibOpLast = @{ Written = $false; Stopped = $false; Refused = $true }; Update-WrRun; $script:GwWrProtFirst = $false
 Chk 'U2' ($script:WrView -ceq 'form' -and $script:WrNote -ceq 'Écriture refusée : voir « Ce qui va se passer » et le journal.') "refus de Studio : « $($script:WrNote) »"
+
+# Y21, suite (12.16) : ecriture d essai de la calibration arretee par le surveillant : dite, sans complement sur l effacement ; refus d abord
+$y21 = @()
+foreach ($rf in $false, $true) { foreach ($lg in 'fr', 'en') {
+    $script:EraseLog = $null; $script:WrRun = New-PeRun; $script:EraseLog = @{ Owner = 'write'; Erased = @{ '0.0' = 1; '0.1' = 1 }; Written = @{} }; $script:WrView = 'run'; $script:Lang = $lg
+    $script:LibOpLast = @{ Written = $false; Stopped = $false; Refused = $rf; Hang = @{ Track = '2.1'; Cal = $true; Sel = '' } }; try { Update-WrRun } finally { $script:Lang = 'fr' }
+    $ok = $(if ($rf) { $script:WrNote -match '^(Écriture refusée|Write refused)' } elseif ($lg -ceq 'fr') { $script:WrNote -ceq "Écriture annulée : gw ne répondait plus pendant une écriture d'essai. Voir le journal." } else { $script:WrNote -ceq 'Write cancelled: gw had stopped responding during a test write. See the log.' }); if (-not $ok -or $script:WrView -cne 'form') { $y21 += "refus $rf, $lg : « $($script:WrNote) »" }
+} }
+$script:EraseLog = $null
+Chk 'Y21b' ($y21.Count -eq 0) "ecriture d essai arretee : retour aux choix, « Écriture annulée », rien sur des pistes effacees ; ecarts : $(if ($y21.Count) { $y21 -join ' // ' } else { 'aucun' })"
 
 # =====================================================================================================================
 '--- W, Q : ecriture de la Bibliotheque depuis la page, prereglage silencieux, issue notee'

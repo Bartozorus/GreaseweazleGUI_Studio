@@ -66,6 +66,11 @@ $Wt = Get-TestRoot $Wt
 #      calibration ; R26 mesure de qualite, continue comprise ; R27 gw non lance, avis d une lecture arretee pas encore montre
 #  R18  image de 0 octet refusee avant tout effacement, toute mesure et toute calibration ; R28 effacement bloque trois fois avant une
 #      ecriture sans controle : memoire de l ecriture pour le lecteur cible retiree et fichiers de la table par motif supprimes, comme avec un controle
+#  Y0  (12.16) temoin : table de l application, ecriture muette pendant une piste : ni arretee ni annoncee comme allant l etre
+#  Y9 a Y27  ecriture bloquee, ligne « write » ajoutee a la table POUR L ESSAI (Use-YRow) : arretee, jamais relancee. Y9 « Rapide » ; Y10
+#      « Soignee » ; Y12 texte de l avis seul ; Y13 reecriture du controle ; Y14 table par motif ; Y15, Y16 calibration et nouvel essai,
+#      avis avant la decision ; Y17 mesure sur l image ; Y18, Y19 restauration ; Y20 Bibliotheque ; Y24 anglais ; Y25 titres et causes ;
+#      Y27 sortie de gw qui n est plus lue : ni lecture ni ecriture arretee. Y21 : logic-page-ecrire
 # Harnais : fonctions de logic-cible-facteur, logic-controle-contenu et logic-table-motif-ecriture ; toutes les fonctions reelles
 # des modules, dont Start-Gw (seule la creation du processus est remplacee), la branche gw du minuteur et les gestionnaires
 # d « Arreter » et de la fermeture. gw est un objet simule, l horloge aussi (Get-Date remplacee) : aucun processus, aucune
@@ -163,8 +168,9 @@ $keep = @('$gwDoneTick = $false', 'if ($script:GwProc) {', 'if ($script:GwPortRe
 $tkKeep = @(foreach ($k in $keep) { $x = @($tkTxt | Where-Object { $_.StartsWith($k) }); if ($x.Count -ne 1) { throw "instruction du minuteur : $k ($($x.Count))" }; $x[0] })
 # 12.16 : Invoke-BlTickFull : en plus, fins de calibration et passes suivantes d une mesure continue ou de l assistant d alignement,
 # dans l ordre du minuteur ($script:BlFull, lu par Step-Bl)
-$keepF = @('if ($script:CalRedo -and', 'if ($script:Cal -and $script:Cal.RetestEnd', 'if ($script:AlignLoop -and $script:AlignNextAt', 'if ($script:AlAssist -and')
-foreach ($k in $keepF) { $n = @($tkTxt | Where-Object { $_.StartsWith($k) }).Count; if ($n -ne 1) { throw "instruction du minuteur : $k ($n)" } }
+$keepF = @('if ($script:CalRedo -and', 'if ($script:Cal -and $script:Cal.RetestEnd', 'if ($script:AlignLoop -and $script:AlignNextAt', 'if ($script:AlAssist -and', 'if ($script:LevelFieldsPending -and', 'if ($script:GwHangWr -and')
+# L avis d une ecriture arretee avant une fenetre de decision (GwHangWr) manque aux versions d avant la 12.16 : exigee par Y15 et Y16
+foreach ($k in $keepF) { $n = @($tkTxt | Where-Object { $_.StartsWith($k) }).Count; if ($n -gt 1 -or ($n -eq 0 -and -not $k.StartsWith('if ($script:GwHangWr'))) { throw "instruction du minuteur : $k ($n)" } }
 $tkFull = @($tkTxt | Where-Object { $t = $_; @(($keep + $keepF) | Where-Object { $t.StartsWith($_) }).Count })
 $sg = @((Get-Ast (Get-FkMod $Wt '110')).FindAll({ param($x) $x -is $tFnA -and $x.Name -ceq 'Start-Gw' }, $false))[0].Extent.Text
 $i1 = $sg.IndexOf('    $psi = New-Object System.Diagnostics.ProcessStartInfo'); $i2 = $sg.IndexOf('    $p.StartInfo = $psi')
@@ -203,7 +209,9 @@ function Get-BlState {
 function New-BlProc([string[]]$a) {
     # Objet simule : n° de lancement -> comportement ($script:BlPlan) : K lignes « Erasing Track » puis silence (Kill : now, never,
     # late = parti au troisieme passage, old = Kill($true) refuse, zero = fini de lui-meme, code 0), Ann : ligne d annonce seule, puis silence, Port : port
-    # introuvable, Code et Last : fin en erreur, Fail, Raw : lignes donnees par l essai
+    # introuvable, Code et Last : fin en erreur, Fail, Raw : lignes donnees par l essai, Late : lignes recues a l arret (Kill), une
+    # seule fois, Deaf : sortie de gw perdue des la premiere lecture. Sinon, sa sortie d erreur reste ouverte tant qu il tourne, comme
+    # celle du vrai gw : la tache de lecture ne finit qu avec lui
     $n = $script:BlCmds.Count; $script:BlCmds.Add(@($a) -join ' '); $script:BlState.Add((Get-BlState))
     $b = $script:BlPlan[$n]; if (-not $b) { $b = @{} }
     $v = [string]$a[0]; $l = New-Object System.Collections.Generic.List[string]
@@ -215,14 +223,21 @@ function New-BlProc([string[]]$a) {
     if ($b.Last) { $l.Add([string]$b.Last) }
     $code = 0; if ($b.Port) { $code = 1 } elseif ($b.Code) { $code = [int]$b.Code }
     $p = New-Object PSObject -Property @{ Args = $a; Lines = $l; Pos = 0; Stop = $(if ($b.Ann) { 1 } elseif ($b.K) { [int]$b.K + 1 } else { -1 }); Mode = $(if ($b.Kill) { [string]$b.Kill } else { 'now' }); Kills = 0; Left = -1; Gone = $false; ExitCode = $code; Fail = [bool]$b.Fail
-                                          StandardOutput = (New-Object System.IO.StringReader('')); StandardError = (New-Object System.IO.StringReader('')) }
-    $p | Add-Member ScriptProperty HasExited { [bool]$this.Gone }
+                                          StandardOutput = (New-Object System.IO.StringReader('')); StandardError = (New-Object System.IO.StringReader('')); ErrEnd = $null; Late = $b.Late }
+    if (-not $b.Deaf) {
+        # Type object, et non string : PowerShell passerait '' au lieu de $null, qui dit la fin du flux a Drain-GwReader
+        $p.ErrEnd = New-Object 'System.Threading.Tasks.TaskCompletionSource[object]'
+        $p.StandardError = New-Object PSObject -Property @{ End = $p.ErrEnd }; $p.StandardError | Add-Member ScriptMethod ReadLineAsync { return $this.End.Task }
+    }
+    $p | Add-Member ScriptProperty HasExited { if ($this.Gone -and $this.ErrEnd) { [void]$this.ErrEnd.TrySetResult($null) }; [bool]$this.Gone }
     $p | Add-Member ScriptMethod Start { if ($this.Fail) { throw 'lancement refuse' }; return $true }
     $p | Add-Member ScriptMethod WaitForExit { param($ms) return [bool]$this.Gone }
     $p | Add-Member ScriptMethod Kill {
         if ($this.Mode -ceq 'old' -and $args.Count) { throw 'Kill(bool) absent' }
         $this.Kills++; if ($this.Gone) { return }
+        if ($this.Late) { foreach ($x in @($this.Late)) { $script:OutQueue.Enqueue([string]$x) }; $this.Late = $null }
         if ($this.Mode -ceq 'late') { if ($this.Left -lt 0) { $this.Left = 3 } } elseif ($this.Mode -cne 'never') { $this.Gone = $true; $this.ExitCode = $(if ($this.Mode -ceq 'zero') { 0 } else { -1 }) }
+        if ($this.Gone -and $this.ErrEnd) { [void]$this.ErrEnd.TrySetResult($null) }
     }
     [void]$script:BlProcs.Add($p)
     return $p
@@ -251,6 +266,7 @@ function Reset-Bl($plan) {
     $script:BlProcs = New-Object System.Collections.ArrayList
     $script:FkLog.Clear(); $script:Chain.Clear(); $script:WriteQueue.Clear(); $btnStop.Enabled = $false; $stOp.Text = ''
     foreach ($n in 'GwProc', 'GwDriveKey', 'GwPortRetry', 'GwHang', 'Restore', 'Rep', 'Cal', 'EraseLog', 'ErasePass', 'WriteProg', 'WriteProgLast', 'ProgPlan', 'SeqEnd', 'Detect', 'OpOverride', 'WriteWarm', 'TargetWritePending', 'GwCapture', 'QualView', 'WriteArgs', 'PatternPlan', 'AlignReread', 'AlAssist', 'AlignNextAt') { Set-Variable -Scope Script -Name $n -Value $null }
+    $script:GwHangWr = $false; $script:GwHangShow = $false; $script:WriteSel = ''; $script:OutStderrReader = $null; $script:OutStderrTask = $null
     $script:BlFull = $false; $script:AfterCalib = ''; $script:GwHangWhy = ''; $script:GwQuietMax = 0.0; $script:GwQuietMaxLine = ''; $script:ProgTotal = 0; $script:ProgSeen = New-Object 'System.Collections.Generic.HashSet[string]'
     $script:WriteOpen = ''; $script:QualView = @{ State = '' }; $script:GwHangN = 0; $script:GwHangOff = $false; $script:GwHangMsg = ''; $script:SeqCmds = 0; $script:GwIsErase = $false; $script:GwIsWrite = $false; $script:GwLastIncomplete = $false; $script:DriveActivity = @{}; $script:CalRedo = $null; $script:AlignLoop = $false; $script:LevelFieldsPending = $false
 }
@@ -293,7 +309,7 @@ $eOne = [string[]]@('erase', '--drive=A', '--hfreq', '--tracks=c=0-3:h=0-1')
 '--- A : detection'
 try {
     $b = @()
-    function Set-BlDirect([string[]]$a, [string]$last) { Reset-Bl $null; $script:OutQueue = New-Object System.Collections.Queue; $script:GwLastArgs = $a; $script:GwProc = New-BlProc $a; $script:GwLastOut = $script:Now; $script:GwLastLine = $last; $script:GwSilentWarned = $false; $script:GwQuietAt = $null; $script:GwQuietRef = $null }
+    function Set-BlDirect([string[]]$a, [string]$last) { Reset-Bl $null; $script:OutQueue = New-Object System.Collections.Queue; $script:GwLastArgs = $a; $script:GwProc = New-BlProc $a; $script:OutStderrReader = $script:GwProc.StandardError; $script:OutStderrTask = $script:OutStderrReader.ReadLineAsync(); $script:GwLastOut = $script:Now; $script:GwLastLine = $last; $script:GwSilentWarned = $false; $script:GwQuietAt = $null; $script:GwQuietRef = $null }
     Set-BlDirect $eOne 'T0.0: Erasing Track'; $t0 = $script:Now; [void](Test-GwEraseHang $t0)
     for ($i = 1; $i -le 149; $i++) { if (Test-GwEraseHang $t0.AddMilliseconds(100 * $i)) { $b += "arret a $($i / 10) s" } }
     $k149 = $script:GwProc.Kills; $h15 = Test-GwEraseHang $t0.AddMilliseconds(15000)
@@ -1575,6 +1591,255 @@ Invoke-WpCase 'R19' 'lecture arretee, en anglais : aucun texte francais, tous le
     foreach ($k in 'does not restart the read. The file "x.scp" is empty or incomplete: do not use it.', 'The file set "y00.0.raw" is incomplete', 'The planned write is cancelled: it had not started.', 'its check is not finished', 'has not been compared with the original', 'without the new trial', 'Studio erases and writes nothing afterwards.', 'the disk before restoring these tracks.', 'the disk, then start the operation again.', 'after track 0.1: Studio stopped it.', 'Read interrupted', 'while checking the inserted disk') { if (-not @($o | Where-Object { "$_".Contains($k) }).Count) { "absent : $k" } }
     $lc = $script:LogColors; $script:LogColors = @{ cmd = 'cmd'; dim = 'dim'; std = 'std'; ok = 'ok'; warn = 'warn'; err = 'err' }
     try { foreach ($l in @(($tRl -f 125, '0.1'), [string]($script:I18n[$tRl] -f 125, '0.1'))) { $co = [string](Get-LogColor $l); if ($co -cne 'std') { "$co : « $l »" } } } finally { $script:LogColors = $lc }
+}
+Reset-Bl $null
+
+# --- Y (12.16) : ecriture bloquee pendant une piste : arretee, jamais relancee. DORMANT : la table de l application n a pas de ligne
+# « write » (Y0) ; elle est ajoutee pour un essai par Use-YRow, puis retiree. Suite de l arret : textes, minuteur, controle,
+# calibration, restauration
+$yRow = @{ Verb = 'write'; Not = '--help'; Sec = 120.0; PerRev = 0.0; Max = 0; Line = '^T(\d+)\.(\d+)\b[^:]*: (?:Erasing|Writing) Track'; Between = $false; Open = $true }
+function Use-YRow([scriptblock]$yRun) { $yRows = $script:GwHangRows; $script:GwHangRows = @($yRows) + @($yRow); try { & $yRun } finally { $script:GwHangRows = $yRows } }
+function Invoke-YCase([string]$yId, [string]$yD, [scriptblock]$yDo) { Invoke-WpCase $yId $yD { Use-YRow $yDo } }
+$tYc = 'gw ne répondait plus pendant une écriture'; $tYi = 'Écriture interrompue : voir le journal.'
+$y = @{
+    a = "gw ne répondait plus depuis environ deux minutes pendant l'écriture de la piste {0}. Studio l'a arrêté et ne relance pas l'écriture."; i = 'La piste {0} est peut-être incomplète.'; s = "gw a annoncé la fin de cette commande au moment de l'arrêt."
+    o = "Les autres pistes que gw n'avait pas encore atteintes gardent ce qu'elles contenaient avant cette écriture."; p = "Les autres pistes que gw n'avait pas encore atteintes gardent leur écriture précédente."; v = "Pistes effacées avant l'écriture et pas encore écrites, donc vierges : {0}."
+    n = "La disquette n'est pas utilisable telle quelle."; c = "La disquette est peut-être complète, mais rien ne le garantit : ne l'utilisez pas sans la réécrire."; t = "La disquette contient une écriture d'essai incomplète."; m = "La mesure en cours est arrêtée : rien de cette passe n'est gardé."
+    e = "Vérifiez le câble USB, l'alimentation du lecteur et la disquette, puis réécrivez l'image en entier."; w = "Vérifiez le câble USB, l'alimentation du lecteur et la disquette, puis relancez cette écriture avec le même champ Pistes (« {0} ») ; n'écrivez pas les autres pistes."
+    r = "Vérifiez le câble USB, l'alimentation du lecteur et la disquette, puis relancez la restauration."; b = "Vérifiez le câble USB, l'alimentation du lecteur et la disquette avant de rétablir ces pistes."
+    g = "Si la disquette d'origine est dans le lecteur, une partie de ses pistes a reçu une écriture d'essai : ne relancez pas la restauration sur elle. Son contenu est dans l'image lue orig.scp : écrivez cette image pour la rétablir."
+    q = "Ne relancez pas la restauration sur cette disquette. Le contenu de la disquette d'origine est dans l'image lue orig.scp."; f = "Pour la réécrire, choisissez cette image dans l'onglet Écriture et tapez « {0} » dans le champ Pistes ; n'écrivez pas les autres pistes."
+}
+$yTmp = [string[]]@('write', '--drive=A', '--no-verify', '--tracks=c=0-3:h=0-1', "`"$(Join-Path $script:TempDir 'motif.scp')`"")
+function Get-YHead([string]$k, [switch]$Sum) { return @(($y.a -f $k), $(if ($Sum) { $y.s } else { $y.i -f $k })) }
+function Wait-YKill { $p = $script:GwProc; if (-not (Wait-Bl { $p.Kills } 700)) { throw "ecriture jamais arretee, piste $([string]$p.Lines[$p.Pos - 1])" } }
+function Start-YWrite([string]$i, [string]$rg, [int]$nth = 1, [int]$k = 6, $late, [scriptblock]$set) {
+    # Vraie ecriture, bloquee a sa $nth-ieme commande gw write, apres $k pistes (0 : toutes, bilan non recu), jusqu a l arret demande.
+    # $set : etat pose au debut de cette commande. Rend la piste en cours
+    Start-BlWrite $i $rg $null
+    if (-not (Wait-Bl { $script:GwProc -and [string]$script:GwProc.Args[0] -ceq 'write' -and @($script:BlCmds | Where-Object { $_.StartsWith('write') }).Count -eq $nth })) { throw "$i $rg : pas de commande d ecriture $nth" }
+    $p = $script:GwProc; $p.Stop = $(if ($k) { $k + 1 } else { $p.Lines.Count - 1 }); if ($late) { $p.Late = $late }; if ($set) { . $set }
+    Wait-YKill; if ([string]$p.Lines[$p.Pos - 1] -match '^T(\d+\.\d+)') { return $Matches[1] }
+}
+function Get-YBlank([string]$trk) {
+    # Pistes vierges d apres les lignes de gw : effacees, pas ecrites, sans la piste en cours ; '' : aucune
+    $l = @(($script:FkLog -join "`n") -split '\r?\n'); $er = @{}; $wr = @{}
+    foreach ($s in $l) { if ($s -match '^T(\d+\.\d+): Erasing') { $er[$Matches[1]] = 1 } elseif ($s -match '^T(\d+\.\d+): Writing') { $wr[$Matches[1]] = 1 } }
+    $b = @($er.Keys | Where-Object { -not $wr.ContainsKey($_) -and $_ -cne $trk }); if ($b.Count) { return ($y.v -f (Format-TrackList (Sort-TrackKeys $b))) }
+}
+function Get-YBad([string]$n, [string]$trk, [string[]]$want) {
+    # Fin propre apres l arret demande : une demande, aucune commande ensuite, une ligne au journal, un avis exact, rien qui reste
+    $p = @($script:BlProcs)[-1]; $c = $script:BlCmds.Count
+    if (-not (Wait-BlQuiet)) { "$n : suite lancee : $(@($script:BlCmds)[$c..($script:BlCmds.Count - 1)] -join ' , ')" }
+    if ($p.Kills -ne 1) { "$n : $($p.Kills) arrets" }
+    $l = @($script:FkLog | Where-Object { "$_".StartsWith('gw ne répondait plus depuis') }); $x = "gw ne répondait plus depuis 120 s pendant l'écriture de la piste $trk : Studio l'a arrêté et ne relance pas l'écriture."; if ($l.Count -ne 1 -or $l[0] -cne $x) { "$n : journal « $($l -join ' / ') »" }
+    $m = 'Écriture interrompue|OK|Warning|' + (@($want | Where-Object { $_ }) -join "`n`n"); if ($script:BlMsg.Count -ne 1 -or $script:BlMsg[0] -cne $m) { "$n : $($script:BlMsg.Count) avis, « $($script:BlMsg -join ' / ') »" }
+    $l = @($script:FkLog | Where-Object { "$_" -cmatch 'Interrompu par l''utilisateur|Contrôle après écriture interrompu\.|Réécrivez l''image\.|relance l''effacement' }); if ($l.Count) { "$n : journal « $($l -join ' / ') »" }
+    $l = @(foreach ($s in 'GwProc', 'GwPortRetry', 'GwHang', 'GwHangN', 'GwHangMsg', 'GwHangWhy', 'GwHangWr', 'GwHangShow', 'Rep', 'Cal', 'Restore', 'PatternPlan', 'TargetWritePending', 'WriteProg', 'WriteWarm', 'AfterCalib', 'GwVerifyFail', 'GwIsWrite') { if (Get-Variable -Scope Script -Name $s -ValueOnly -ErrorAction SilentlyContinue) { $s } })
+    if ($l.Count -or $script:Chain.Count -or $script:WriteQueue.Count -or $btnStop.Enabled) { "$n : reste $($l -join ', '), etapes $($script:Chain.Count), file $($script:WriteQueue.Count), Arreter $($btnStop.Enabled)" }
+}
+Invoke-WpCase 'Y0' 'temoin, a changer avec l armement : table de l application, ecriture muette 10 min pendant une piste, derniere piste comprise : ni arretee, ni annoncee comme allant l etre' {
+    if (@($script:GwHangRows | Where-Object { $_ -and [string]$_.Verb -ceq 'write' }).Count) { 'table de l application : ligne « write »' }
+    foreach ($k in 6, 8) { Start-BlCmd $sWr @{ K = $k }; $t = $(if ($k -eq 8) { '3.1' } else { '2.1' }); Step-BlN 3000; Get-BlSayBad "piste $t" (($tNw -f 90, $t) + ', puis relancez l''opération.') "Piste $t : gw ne répond pas. Si rien ne bouge, cliquez sur « Arrêter »" 'err'; Stop-BlSilence; if ($script:GwProc -or $script:GwLastCode -or $script:BlMsg.Count) { "piste $t : fin" } }
+}
+Invoke-YCase 'Y27' 'sortie de gw qui n est plus lue : ni lecture ni ecriture arretee en 10 min, aucun arret annonce, suite normale si gw finit ; effacement : arrete comme avant ; regle seule' {
+    foreach ($c in @(@('ecriture', $sWr, @{ K = 6; Deaf = $true }), @('lecture', $sR, @{ Raw = $sRl; K = 2; Deaf = $true }))) {
+        Start-BlCmd $c[1] $c[2]; Step-BlN 3000; if ($null -ne $script:OutStderrTask) { "$($c[0]) : sortie encore lue" }; $l = @(Get-BlSay)
+        if ($script:BlProcs[0].Kills -or $l.Count -ne 1 -or "$l$($stOp.Text)" -match 'arrêtera|va bientôt') { "$($c[0]) : $($script:BlProcs[0].Kills) arret(s), « $($l -join ' / ') », barre « $($stOp.Text) »" }
+        if ($c[0] -ceq 'lecture' -and $l[0] -cne ($tNl -f 90, 'T0.1: Raw Flux (1 flux in 1 ms)')) { "lecture : « $($l[0]) »" }
+        Stop-BlSilence; if ($script:GwProc -or $script:GwLastCode -or $script:BlMsg.Count) { "$($c[0]) : fin" }
+    }
+    # Memes commandes, sortie lue : arretees, une fois
+    foreach ($c in @(@('ecriture', $sWr, @{ K = 6 }), @('lecture', $sR, @{ Raw = $sRl; K = 2 }))) { Start-BlCmd $c[1] $c[2]; Step-BlN 700; if ($script:BlProcs[0].Kills -ne 1) { "$($c[0]), sortie lue : $($script:BlProcs[0].Kills) arret(s)" } }
+    Start-BlErase $eOne @{ 0 = @{ K = 1; Deaf = $true } }; if (-not (Wait-Bl { $script:GwPortRetry } 100) -or $script:BlProcs[0].Kills -ne 1) { 'effacement non arrete' }
+    foreach ($q in 10000.0, 95000.0, 600000.0) { foreach ($seen in 0, 1, 8) {
+        $a = Get-GwHangRule $eOne $seen 8 $q 'T0.0: Erasing Track' $false $false; $b = Get-GwHangRule $eOne $seen 8 $q 'T0.0: Erasing Track' $false $true; if ("$($a.Stop) $($a.Notice) $($a.Sec) $($a.Max)" -cne "$($b.Stop) $($b.Notice) $($b.Sec) $($b.Max)") { "effacement, $q ms, $seen pistes" }
+        foreach ($x in @($sR, $sWr)) { $b = Get-GwHangRule $x $seen 8 $q 'T0.0: Writing Track' $false $true; if ($b.Stop -or $b.Sec -or $b.Notice -ceq 'read') { "$($x[0]), $q ms, $seen pistes : $($b.Stop) $($b.Notice)" } }
+        if ((Get-GwHangRule $sR $seen 8 $q 'T0.0: x' $false).Stop -ne ($q -gt 500000 -and $seen -eq 1)) { "lecture, sans l argument, $q ms, $seen pistes" }
+    } }
+}
+Invoke-YCase 'Y9' '« Rapide » sans controle, seule, apres un effacement et apres une reprise du port : arretee, dite, memoire de l ecriture retiree ; apres une calibration rapide : « ecriture interrompue », jamais « terminee »' {
+    function Update-PrecompForImage([string]$f) { }
+    $sp = $cmbWProfile.SelectedIndex; $lw = $script:LastTargetWrites
+    try {
+        foreach ($rg in 'rapide;sans;seule', 'rapide;seule') {
+            $script:LastTargetWrites = @{}; $k = Start-YWrite 'o' $rg; $bl = Get-YBlank $k; if ([bool]$bl -ne ($rg -ceq 'rapide;seule')) { "$rg : vierges « $bl »" }; if (-not $script:TargetWritePending -or $script:Chain.Count) { "$rg : depart, etapes $($script:Chain.Count)" }
+            Get-YBad $rg $k (@(Get-YHead $k) + @($bl, $y.o, $y.n, $y.e)); if ([string]$lblWCal.Text -cne $tYi -or $script:WriteProgLast.Ok -or $script:WriteProgLast.Wrote -or $script:LastTargetWrites.Count) { "$rg : « $($lblWCal.Text) »" }
+            if ((Get-LogCount 'Écriture pour le lecteur cible 0 interrompue') -ne 1 -or -not ([string]$stOp.Text).StartsWith('Écriture en échec (code -1)')) { "$rg : memoire dite $(Get-LogCount 'Écriture pour le lecteur cible 0 interrompue') fois, barre « $($stOp.Text) »" }
+        }
+        Start-BlWrite 'o' 'rapide;sans;seule' @{ 0 = @{ Port = $true }; 1 = @{ K = 6 } }; if (-not (Wait-Bl { $script:BlCmds.Count -eq 2 -and $script:GwProc } 100)) { 'port : pas de reprise' }; Wait-YKill; Get-YBad 'port' '2.1' (@(Get-YHead '2.1') + @($y.o, $y.n, $y.e)); if ($script:BlCmds.Count -ne 2) { "port : $($script:BlCmds.Count) commandes" }
+        foreach ($hg in $true, $false) {
+            if ($hg) { $null = Start-YWrite 'o' 'rapide;sans;seule' } else { Start-BlWrite 'o' 'rapide;sans;seule' $null }
+            $script:BlFull = $true; $script:LevelFieldsPending = $true; $cmbWProfile.SelectedIndex = 0; if (-not (Wait-Bl { -not $script:GwProc } 100)) { 'calibration rapide : pas finie' }; Step-BlN 20
+            $a = Get-LogCount 'Calibration rapide : écriture interrompue, champs --precomp'; $b = Get-LogCount 'Calibration rapide : écriture terminée, champs --precomp'; if ($a -ne [int]$hg -or $b -ne [int](-not $hg) -or $script:BlMsg.Count -ne [int]$hg -or $script:LevelFieldsPending) { "calibration rapide, arret $hg : interrompue $a, terminee $b, $($script:BlMsg.Count) avis" }
+        }
+    } finally { $cmbWProfile.SelectedIndex = $sp; $script:LastTargetWrites = $lw }
+}
+Invoke-YCase 'Y10' '« Soignee », avec et sans controle, chaque commande d ecriture, sa derniere piste comprise : fichiers et file vides, aucun mot du controle ; bilan de gw recu a l arret : « peut-etre complete » seulement s il ne restait rien a ecrire' {
+    function Set-QualityStale([string]$w) { $script:BlQs += $w }
+    foreach ($rg in 'n=8', 'n=8;seule') {
+        Start-BlWrite 'k' $rg $null; Wait-BlEnd; $nw = @($script:BlCmds | Where-Object { $_.StartsWith('write') }).Count; if ($nw -lt 2) { "$rg : $nw ecriture(s)" }
+        foreach ($i in 1..$nw) { foreach ($lt in $null, @('No tracks verified')) {
+            $n = "$rg, ecriture $i sur $nw, bilan $([bool]$lt)"; $k = Start-YWrite 'k' $rg $i 0 $lt { $script:BlQs = '' }; $bl = Get-YBlank $k; if ([bool]$script:Rep -ne ($rg -ceq 'n=8')) { "$n : controle $([bool]$script:Rep)" }; if ($i -lt $nw -and -not $bl) { "$n : aucune piste vierge" }
+            $full = ($lt -and $i -eq $nw); Get-YBad $n $k (@(Get-YHead $k -Sum:([bool]$lt)) + @($bl, $(if (-not $full) { $y.o }), $(if ($full) { $y.c } else { $y.n }), $y.e))
+            if ([string]$lblWCal.Text -cne $tYi -or $script:WriteProgLast.Ok -or $script:BlQs -cne $(if ($rg -ceq 'n=8') { 'written' } else { '' })) { "$n : « $($lblWCal.Text) », page Qualite « $($script:BlQs) »" }
+        } }
+    }
+    if (-not (Get-QualStaleText 'written' '')) { 'page Qualite : raison sans texte' }
+}
+Invoke-WpCase 'Y12' 'texte de l avis seul : pistes effacees d avance, en partie ou non, suivi d une autre operation, bilan, file, champ Pistes, calibration, nouvel essai, restauration, disquette d origine ; jamais « en entier » avec un champ Pistes' {
+    if (-not (Get-Command Get-GwWriteStopText -ErrorAction SilentlyContinue)) { 'fonction absente'; return }
+    function New-YEl([string]$own, [int]$r, [string[]]$er, [string[]]$wr) { $e = @{ Owner = $own; Round = $r; Erased = @{}; Written = @{} }; foreach ($k in @($er)) { $e.Erased[$k] = $true }; foreach ($k in @($wr)) { if ($k) { $e.Written[$k] = $true } }; return $e }
+    $hd = @(Get-YHead '2.1'); $hs = @(Get-YHead '2.1' -Sum); $qw = @(, $sWr); $qe = @(, $eOne); $all = @('2.0', '2.1', '3.0', '3.1'); $cp = @{ Stage = 'write'; OnOriginal = $false; Orig = 'C:\x\orig.scp' }; $og = @{ Stage = 'write'; OnOriginal = $true; Orig = 'C:\x\orig.scp' }; $ogk = @{ Stage = 'write'; OnOriginal = $true; Orig = 'C:\x\orig.scp'; KeepSpec = 'c=0-1,3:h=0'; Preserved = @(2) }
+    $rt = @{ Mode = 'std'; Stage = 'verify'; Retests = 1; RtVLast = 2; Units = @(@{ RtPre = @{} }) }; $rt0 = @{ Mode = 'std'; Stage = 'verify'; Retests = 1; RtVLast = 2; Units = @(@{ RtPre = $null }) }
+    $cut = 'Pistes de la disquette d''origine effacées et non réécrites, ou en cours d''écriture à l''arrêt de gw : 2.1, 3.0, 3.1. Leur contenu est dans l''image lue orig.scp : écrivez cette image sur la disquette pour les rétablir. Ne relancez pas la restauration sur cette disquette : elle relirait des pistes vierges ou incomplètes.'
+    foreach ($c in @(
+        @{ N = 'sans effacement'; W = $hd + @($y.o, $y.n, $y.e) }, @{ N = 'tout efface'; El = (New-YEl 'write' 0 $all @('2.0', '2.1')); W = $hd + @(($y.v -f '3.0, 3.1'), $y.o, $y.n, $y.e) }, @{ N = 'piste en cours annoncee par son seul effacement'; El = (New-YEl 'write' 0 $all @('2.0')); W = $hd + @(($y.v -f '3.0, 3.1'), $y.o, $y.n, $y.e) },
+        @{ N = 'efface en partie, rien de vierge'; El = (New-YEl 'write' 0 @('2.1') @('2.1')); W = $hd + @($y.o, $y.n, $y.e) }, @{ N = 'suivi d un controle precedent'; El = (New-YEl 'check' 1 $all @()); W = $hd + @($y.o, $y.n, $y.e) },
+        @{ N = 'bilan, rien ensuite'; S = $true; W = $hs + @($y.c, $y.e) }, @{ N = 'bilan, pistes vierges'; S = $true; El = (New-YEl 'write' 0 $all @('2.0', '2.1')); W = $hs + @(($y.v -f '3.0, 3.1'), $y.c, $y.e) }, @{ N = 'bilan, une ecriture ensuite'; S = $true; Q = $qw; W = $hs + @($y.o, $y.n, $y.e) }, @{ N = 'bilan, un effacement seul ensuite'; S = $true; Q = $qe; W = $hs + @($y.c, $y.e) },
+        @{ N = 'reecriture'; R = 2; El = (New-YEl 'check' 2 $all @('2.0', '2.1')); W = $hd + @(($y.v -f '3.0, 3.1'), $y.p, $y.n, $y.e) }, @{ N = 'reecriture, suivi d une autre passe, bilan'; R = 2; S = $true; El = (New-YEl 'check' 1 $all @()); W = $hs + @($y.p, $y.n, $y.e) },
+        @{ N = 'champ Pistes'; Sel = 'c=0-3:h=1'; W = $hd + @($y.o, $y.n, ($y.w -f 'c=0-3:h=1')) }, @{ N = 'champ Pistes, bilan'; Sel = 'h=0'; S = $true; W = $hs + @($y.c, ($y.w -f 'h=0')) }, @{ N = 'champ Pistes, reecriture'; Sel = 'c=0-3'; R = 1; W = $hd + @($y.p, $y.n, ($y.w -f 'c=0-3')) },
+        @{ N = 'calibration, suivi et champ d avant'; C = @{ Mode = 'full'; Stage = 'coarse' }; El = (New-YEl 'write' 0 $all @()); Sel = 'c=0-3'; W = $hd + @($y.t, $y.m, $tRk) }, @{ N = 'calibration, bilan, ecriture prevue'; C = @{ Mode = 'full'; Stage = 'coarse' }; S = $true; Af = 'write'; W = $hs + @($y.t, $y.m, $tRw, $tRk) },
+        @{ N = 'nouvel essai'; C = $rt; Af = 'write'; W = $hd + @($y.t, $tRt, $tRw, $tRk) }, @{ N = 'nouvel essai, sans etat d avant'; C = $rt0; W = $hd + @($y.t, $y.m, $tRk) },
+        @{ N = 'copie'; Rs = $cp; Sel = 'c=0-3'; W = $hd + @($y.o, $y.n, $y.r) }, @{ N = 'copie, bilan'; Rs = $cp; S = $true; W = $hs + @($y.c, $y.r) }, @{ N = 'copie, calibration'; Rs = $cp; C = @{ Mode = 'full'; Stage = 'coarse' }; W = $hd + @($y.t, $y.m, $tRk) },
+        @{ N = 'original'; Rs = $og; Op = '2.1'; El = (New-YEl 'write' 0 $all @('2.0', '2.1')); W = $hd + @($cut, $y.b) }, @{ N = 'original, bilan'; Rs = $og; S = $true; W = $hs + @($y.q, $tRk) }, @{ N = 'original, cylindres preserves, bilan'; Rs = $ogk; S = $true; W = $hs + @($y.q, ($y.f -f 'c=0-1,3:h=0'), $tRk) },
+        @{ N = 'original, calibration'; Rs = $og; C = @{ Mode = 'full'; Stage = 'coarse' }; Op = '2.1'; El = (New-YEl 'write' 0 $all @()); Af = 'restore'; W = $hd + @($y.t, $y.m, $tRw, $y.g, $tRk) })) {
+        Reset-Bl $null; $script:EraseLog = $c.El; $script:GwWriteSummary = [bool]$c.S; foreach ($q in @($c.Q)) { if ($q) { $script:WriteQueue.Enqueue([string[]]$q) } }; if ($c.R) { $script:Rep = @{ Round = $c.R } }; $script:WriteSel = [string]$c.Sel; $script:Cal = $c.C; $script:AfterCalib = [string]$c.Af; $script:Restore = $c.Rs; $script:WriteOpen = [string]$c.Op
+        $t = [string](Get-GwWriteStopText @{ Track = '2.1' }); $x = @($c.W) -join "`n`n"; if ($t -cne $x) { "$($c.N) : « $t »" }
+        if ($c.Sel -and -not $c.C -and -not $c.Rs -and $t.Contains('en entier')) { "$($c.N) : « en entier »" }; if ($c.Rs -and $c.Rs.OnOriginal -and $t -match 'relancez l''opération|puis relancez la restauration|réécrivez l''image en entier|peut-être complète') { "$($c.N) : conseil dangereux" }
+    }
+    # Champ Pistes de la vraie ecriture : garde quand il limite cylindres ou tetes, oublie a l ecriture suivante
+    foreach ($s in @(@('c=0-3', 'c=0-3'), @('h=0', 'h=0'), @(' c=0-3:h=1 ', 'c=0-3:h=1'), @('step=1:c=2', 'step=1:c=2'), @('h1.off=-8', ''), @('step=2', ''), @('', ''))) { Reset-Bl $null; $script:WriteSel = 'reste'; $tk = $txtWTracks.Text; function Get-WriteHeads { return @{ Err = 'arret de l essai' } }; try { $txtWFile.Text = $im.adf; $txtWTracks.Text = $s[0]; Start-ImageWrite } finally { $txtWTracks.Text = $tk }; if ($script:WriteSel -cne $s[1]) { "champ « $($s[0]) » : « $($script:WriteSel) » ; $($script:BlMsg -join ' / ')" } }
+    Reset-Bl $null; $script:GwWriteSummary = $false
+}
+Invoke-YCase 'Y13' 'reecriture du controle, premiere puis seconde piste : bilan en erreur de gw, sans refus de verification ; pistes de la passe vierges dites, sans « reecrivez l image » avec un champ Pistes ; aucune reecriture ensuite' {
+    Start-BlCheck @('1.0', '2.1') @{}; Wait-BlEnd; $wi = @(for ($i = 0; $i -lt $script:BlCmds.Count; $i++) { if ($script:BlCmds[$i].StartsWith('write')) { $i } }); if ($wi.Count -ne 2) { "commandes : $($script:BlCmds -join ' , ')" }
+    foreach ($x in @(@($wi[0], '1.0', $false, ''), @($wi[1], '2.1', $false, ''), @($wi[0], '1.0', $true, ''), @($wi[0], '1.0', $true, 'c=0-3'))) {
+        $n = "piste $($x[1]), vierge $($x[2]), champ « $($x[3]) »"; Start-BlCheck @('1.0', '2.1') @{ $x[0] = @{ K = 1 } }; $lc = $script:LastCheck; if (-not (Wait-Bl { $script:BlCmds.Count -eq $x[0] + 1 })) { "$n : pas de commande" }; if ($x[2]) { $script:EraseLog.Erased['2.1'] = $true }
+        $script:WriteSel = $x[3]; Wait-YKill; Get-YBad $n $x[1] (@(Get-YHead $x[1]) + @($(if ($x[2]) { $y.v -f '2.1' }), $y.p, $y.n, $(if ($x[3]) { $y.w -f $x[3] } else { $y.e })))
+        $l = @($script:FkLog | Where-Object { "$_".Contains("non réécrite(s) après l'arrêt de gw : ") }); $w = 'après l''arrêt de gw : 2.1. Elles sont vierges sur la disquette' + $(if ($x[3]) { '.' } else { ' : réécrivez l''image.' }); if ($l.Count -ne [int]$x[2] -or ($l.Count -and -not ([string]$l[0]).EndsWith($w))) { "$n : pistes vierges au journal « $($l -join ' / ') »" }
+        if ([object]::ReferenceEquals($lc, $script:LastCheck) -or -not $script:LastCheck.GwError -or $script:LastCheck.GwVerFail -or (Get-CheckKind $script:LastCheck) -cne 'redo') { "$n : bilan « $($script:LastCheck.Short) », erreur $($script:LastCheck.GwError), refus $($script:LastCheck.GwVerFail)" }
+    }
+}
+Invoke-YCase 'Y14' 'table par motif, derniere commande : flux prepare qui ne nomme pas l image, sans controle (chaine vide), puis avec : fichier supprime, memoire retiree et dite une fois ; pistes non verifiees dites sans « Reecrivez l image »' {
+    $lw = $script:LastTargetWrites; $f = Join-Path $script:TempDir 'motif-essai.tmp'; $script:BlF = $f; $script:LastTargetWrites = @{}
+    function Get-PatternOpen($rep, [switch]$NoDiff) { return @('0.0', '79.0') }
+    try {
+        foreach ($rg in 'n=8;seule', 'n=8') {
+            Start-BlWrite 'k' $rg $null; Wait-BlEnd; $nw = @($script:BlCmds | Where-Object { $_.StartsWith('write') }).Count
+            $k = Start-YWrite 'k' $rg $nw 1 $null { [System.IO.File]::WriteAllBytes($script:BlF, (New-Object byte[] 4)); $script:PatternPlan = @{ File = $script:BlF; Ref = ''; Tracks = @{} }; $script:TargetWritePending.ImgPath = 'C:\x\autre.ipf'; if ($script:Rep) { $script:Rep.Pat = $script:PatternPlan; $script:Rep.Written = @{ '0.0' = $true } } }
+            if ($rg -ceq 'n=8;seule' -and $script:Chain.Count) { "$rg : une etape suit" }; $bl = Get-YBlank $k; Get-YBad $rg $k (@(Get-YHead $k) + @($bl, $y.o, $y.n, $y.e))
+            if (Test-Path -LiteralPath $f) { "$rg : fichier garde" }; if ((Get-LogCount 'Écriture pour le lecteur cible 0 interrompue') -ne 1 -or $script:LastTargetWrites.Count) { "$rg : memoire dite $(Get-LogCount 'Écriture pour le lecteur cible 0 interrompue') fois, gardee $($script:LastTargetWrites.Count)" }
+            $l = @($script:FkLog | Where-Object { "$_".Contains('écrites par le flux préparé non vérifiées') }); if ($l.Count -ne [int]($rg -ceq 'n=8') -or ($l.Count -and $l[0] -cne '1 piste(s) écrites par le flux préparé non vérifiées : 0.0')) { "$rg : « $($l -join ' / ') »" }
+        }
+    } finally { $script:LastTargetWrites = $lw; if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f } }
+}
+function Send-YMessage([string]$text, [string]$title, [string]$buttons = 'OK', [string]$icon = 'Information') { $script:BlMsg.Add("$title|$buttons|$icon|$text"); $script:BlWhy.Add('avis'); Step-BlN 5; $script:BlWhy.Add('avis ferme'); return 'OK' }      # le minuteur tourne pendant une boite de message
+Invoke-YCase 'Y15' 'calibration (mise en condition, passes, mesure sur l image, B) : cause exacte, ecriture prevue annulee, reprise gardee comme pour une autre erreur ; B : avis, puis decision, jamais pendant l avis' {
+    . (Export-TmFunctions (Get-FkMod $Wt '270') $rStopF 'calib'); function Show-AppMessage($t, $ti, $bt, $ic) { Send-YMessage $t $ti $bt $ic }
+    function Resume-CalibRedo { $script:BlWhy.Add("decision A : $($script:CalRedo.Stage)"); $script:CalRedo = $null }
+    foreach ($c in @(@{ N = 'mise en condition'; C = (New-RdCal 'warmup' 0) }, @{ N = 'passe 1'; C = (New-RdCal 'coarse' 0) }, @{ N = 'passe 2'; C = (New-RdCal 'coarse' 1); Keep = $true }, @{ N = 'mesure sur l image'; C = (New-RdCal 'coarse' 0 @{ Mode = 'content'; ResumeKind = $null }) }, @{ N = 'calibration B'; C = (New-RdCal 'coarse' 1 @{ ResumeKind = $null }); B = $true })) {
+        $n = $c.N; $script:CalResume = $null; Start-RdCmd $yTmp @{ K = 6 } -cal $c.C; $script:BlFull = $true; $script:AfterCalib = 'write'; $script:CalRedo = $(if ($c.B) { @{ Stage = 'running'; Why = '' } })
+        Wait-YKill; Get-YBad $n '2.1' (@(Get-YHead '2.1') + @($y.t, $y.m, $tRw, $tRk)); $x = 'avis , avis ferme' + $(if ($c.B) { ' , decision A : interrupted' }); if ("$($script:BlWhy -join ' , ')" -cne $x) { "$n : « $($script:BlWhy -join ' , ') »" }
+        if ((Get-LogCount 'Calibration precomp interrompue.') -ne 1 -or (Get-LogCount 'Écriture annulée : calibration interrompue.') -ne 1) { "$n : journal « $($script:FkLog -join ' / ') »" }
+        $l = @($script:FkLog | Where-Object { "$_".StartsWith('Calibration interrompue à l''étape') }); if ($l.Count -ne [int][bool]$c.C.ResumeKind -or ($l.Count -and -not $l[0].Contains(") : $tYc. ")) -or [bool]$script:CalResume -ne [bool]$c.Keep) { "$n : « $($l -join ' / ') », reprise $([bool]$script:CalResume)" }
+        $script:CalResume = $null
+    }
+}
+Invoke-YCase 'Y16' 'nouvel essai d une calibration : jugement precedent garde ; avis, puis fin de la calibration, une fois, jamais pendant l avis ; l application est rendue' {
+    . (Export-TmFunctions (Get-FkMod $Wt '270') $rStopF 'calib'); function Show-AppMessage($t, $ti, $bt, $ic) { Send-YMessage $t $ti $bt $ic }
+    function Complete-CalibRetestEnd { $script:BlWhy.Add("fin du nouvel essai, verification $($script:Cal.VerifyCount)"); $script:Cal = $null }
+    foreach ($bb in $false, $true) {
+        Start-RdCmd $yTmp @{ K = 6 } -cal (New-RdCal 'verify' 3 @{ Retests = 1; RtVLast = 2; VerifyCount = 3; Units = @(@{ RtPre = @{ Verify = @{}; Witness = @() } }) }); $script:BlFull = $true; $script:AfterCalib = 'write'; if ($bb) { $script:CalRedo = @{ Stage = 'running'; Why = '' } }
+        Wait-YKill; Get-YBad "B $bb" '2.1' (@(Get-YHead '2.1') + @($y.t, $tRt, $tRw, $tRk)); if ("$($script:BlWhy -join ' , ')" -cne 'avis , avis ferme , fin du nouvel essai, verification 2') { "B $bb : « $($script:BlWhy -join ' , ') »" }
+        $script:CalRedo = $null; if (-not (Test-OpIdle)) { "B $bb : application occupee" }
+    }
+    $script:CalResume = $null
+}
+Invoke-YCase 'Y17' 'mesure sur l image, « Failed to verify Track » recu au moment de l arret : la mesure ne continue pas, aucune ecriture ensuite ; temoin : le meme refus sans arret, elle continue' {
+    . (Export-TmFunctions (Get-FkMod $Wt '270') $rStopF 'calib'); function Register-ContentWriteStop($c, $w, $v) { $script:BlWhy.Add("refus $($v.Key)") }; function Save-ContentCompanion { }
+    foreach ($hg in $true, $false) {
+        $td = New-Object System.Collections.ArrayList; [void]$td.Add(@{ Erase = $eOne })
+        Reset-Bl @{ 0 = $(if ($hg) { @{ K = 6; Late = @('** FATAL ERROR:', 'Failed to verify Track 2.1') } } else { @{ K = 6; Cut = 6; Last = 'Failed to verify Track 2.1'; Code = 1 } }) }; if (-not $hg) { $script:BlPlan[0].K = 0 }
+        $script:Cal = New-RdCal 'coarse' 0 @{ Mode = 'content'; ResumeKind = $null; Content = @{ Current = @{ H = 0 }; Todo = $td } }; $null = New-ProgPlan @(, $yTmp); $script:Chain.Enqueue({ Invoke-ContentWriteNext }); Start-Gw $yTmp; Step-Bl
+        if ($hg) { Wait-YKill; Step-Bl; if (-not @($script:FkLog | Where-Object { "$_".Contains('Failed to verify Track 2.1') }).Count) { 'ligne de refus pas au journal' }; Get-YBad 'arret' '2.1' (@(Get-YHead '2.1') + @($y.t, $y.m, $tRk)); if ($script:BlCmds.Count -ne 1 -or $script:BlWhy.Count) { "arret : $($script:BlCmds.Count) commandes, « $($script:BlWhy -join ' , ') »" } }
+        else { [void](Wait-Bl { $script:BlCmds.Count -gt 1 } 20); if ($script:BlCmds.Count -ne 2 -or -not ([string]$script:BlWhy[0]).StartsWith('refus')) { "temoin : $($script:BlCmds.Count) commandes, « $($script:BlWhy -join ' , ') »" } }
+    }
+    Reset-Bl $null; $script:CalResume = $null
+}
+function Get-YRestBad([string]$n, [int]$stp = 5) {
+    if ("$($script:BlWhy -join ' , ')" -cne "etape $stp fail $tYc , rapport False RESTAURATION ÉCHOUÉE : $tYc" -or $script:Restore) { "$n : « $($script:BlWhy -join ' , ') »" }
+}
+$yRestF = Join-Path $here 'gen-y-restauration.ps1'; [System.IO.File]::WriteAllText($yRestF, @'
+function Set-RsStep([int]$i, [string]$s, [string]$d = '') { $script:BlWhy.Add("etape $i $s $d".Trim()) }
+function Show-Tab($t) { }
+function Write-RestoreReport([bool]$ok, [string]$v) { $script:BlWhy.Add("rapport $ok $v") }
+function Show-RestoreResult([bool]$ok, [string]$t) { $script:BlRes = $t }
+function Close-Restore { $script:Restore = $null }
+'@, $utf8b)
+# Restauration : Start-WriteProgress (160) ne pose pas la barre ; avec un controle, le libelle est celui de New-WriteCheck (170), et
+# Rep.Rst est pose (Set-RestoreRepRules, 300)
+function Set-YRestore($yr) { $script:Restore = $yr; $script:WriteProg = $null; $script:BlVerd = ''; if ($script:Rep) { $script:Rep.Rst = @{ OnOriginal = [bool]$yr.OnOriginal } }; $lblWCal.Text = $(if ($script:Rep) { 'Écriture en cours, contrôle de toutes les pistes ensuite.' } else { '' }) }
+function Get-YLblBad([string]$n, [bool]$chk) { $w = $(if ($chk) { 'Écriture interrompue|h2' } else { '|' }); if ("$($lblWCal.Text)|$($script:BlVerd)" -cne $w) { "$n : libelle « $($lblWCal.Text) », icone « $($script:BlVerd) »" } }
+Invoke-YCase 'Y18' 'restauration sur une copie, avec et sans controle, pendant l ecriture, puis pendant une reecriture : echec avec la cause, « relancez la restauration » ; libelle de l onglet « Ecriture interrompue », pas « en cours »' {
+    . $rWaitF; . $yRestF; function Set-WCalVerdict([string]$t, [string]$k) { $lblWCal.Text = $t; $script:BlVerd = $k }
+    foreach ($rg in 'n=8', 'n=8;seule', 'rapide;sans;seule') { $k = Start-YWrite 'k' $rg 1 6 $null { Set-YRestore (New-RdRestore 'write' 5) }; $ck = [bool]$script:Rep; if ($ck -ne ($rg -ceq 'n=8')) { "$rg : controle $ck" }; $bl = Get-YBlank $k; Get-YBad $rg $k (@(Get-YHead $k) + @($bl, $y.o, $y.n, $y.r)); Get-YRestBad $rg; Get-YLblBad $rg $ck }
+    Start-BlCheck @('1.0', '2.1') @{}; if (-not (Wait-Bl { $script:GwProc -and [string]$script:GwProc.Args[0] -ceq 'write' })) { 'pas de reecriture' }; $script:GwProc.Stop = 2; $script:Restore = New-RdRestore 'write' 6; $script:Rep.Rst = $script:Restore
+    Wait-YKill; Get-YBad 'reecriture' '1.0' (@(Get-YHead '1.0') + @($y.p, $y.n, $y.r)); Get-YRestBad 'reecriture' 6
+}
+Invoke-YCase 'Y19' 'restauration sur la disquette d origine, ecriture, reecriture, bilan recu, cylindres preserves, calibration d avant l ecriture : pistes ou image lue nommees, jamais « relancez la restauration » ni « en entier » (avis de 90 secondes : avec l armement)' {
+    . $rWaitF; . $yRestF; . (Export-TmFunctions (Get-FkMod $Wt '270') $rStopF 'calib'); $wh = [string[]]@('write', '--drive=A', '--tracks=c=0-3:h=1', '"x.adf"'); $s0 = 'à l''arrêt de gw : {0}. Leur contenu est dans l''image lue orig.scp'
+    foreach ($c in @(@{ N = 'ecriture'; P = @{ K = 3 } }, @{ N = 'cylindres preserves'; P = @{ K = 3 }; Kp = $true }, @{ N = 'bilan'; P = @{ K = 4; Late = @('No tracks verified') }; W = @($y.q, $tRk) }, @{ N = 'bilan, cylindres preserves'; P = @{ K = 4; Late = @('No tracks verified') }; Kp = $true; W = @($y.q, ($y.f -f 'c=0-1,3'), $tRk) }, @{ N = 'calibration'; P = @{ K = 3 }; C = $true; W = @($y.t, $y.m, $tRw, $y.g, $tRk) })) {
+        $n = $c.N; $r = New-RdRestore 'write' 5; $r.OnOriginal = $true; $r.Orig = 'C:\x\orig.scp'; if ($c.Kp) { $r.KeepSpec = 'c=0-1,3'; $r.Preserved = @(2) }
+        Start-RdCmd $wh $c.P -rst $r -cal $(if ($c.C) { New-RdCal 'coarse' 0 @{ ResumeKind = $null } }); if ($c.C) { $script:AfterCalib = 'restore' }; $script:EraseLog = @{ Owner = 'write'; Round = 0; Erased = @{ '3.1' = $true }; Written = $(if ($c.P.Late) { @{ '3.1' = $true } } else { @{} }) }; $k = $(if ($c.P.Late) { '3.1' } else { '2.1' }); $script:BlRes = ''      # lignes deja lues : 3.1 annoncee avec le bilan
+        Wait-YKill; $want = $c.W; if (-not $want) { $lo = [string](Get-RestoreLostText); if (-not $lo.Contains(($s0 -f '2.1, 3.1')) -or ($c.Kp -and -not $lo.Contains('tapez « c=0-1,3 »'))) { "$n : pistes « $lo »" }; $want = @($lo, $y.b) }
+        Get-YBad $n $k (@(Get-YHead $k -Sum:([bool]$c.P.Late)) + $want); if ($c.C) { if ($script:Restore -or -not ([string]$script:BlWhy[-1]).StartsWith('rapport False')) { "$n : « $($script:BlWhy -join ' , ') »" } } else { Get-YRestBad $n }
+        if (("$($script:BlMsg -join ' ')$($script:BlRes)$($script:FkLog -join ' ')") -cmatch 'relancez l''opération|puis relancez la restauration|réécrivez l''image en entier|peut-être complète') { "$n : « $($Matches[0]) »" }
+    }
+    # Ecriture suivie d un controle, barre de l onglet non posee : libelle remplace
+    function Set-WCalVerdict([string]$t, [string]$k) { $lblWCal.Text = $t; $script:BlVerd = $k }
+    $r = New-RdRestore 'write' 5; $r.OnOriginal = $true; $r.Orig = 'C:\x\orig.scp'; $k = Start-YWrite 'k' 'n=8' 1 6 $null { Set-YRestore $r }; $lo = [string](Get-RestoreLostText); if (-not $lo) { 'avec controle : pistes non dites' }; Get-YBad 'avec controle' $k (@(Get-YHead $k) + @($lo, $y.b)); Get-YRestBad 'avec controle'; Get-YLblBad 'avec controle' $true
+    Start-BlCheck @('1.0', '2.1') @{}; if (-not (Wait-Bl { $script:GwProc -and [string]$script:GwProc.Args[0] -ceq 'write' })) { 'pas de reecriture' }; $script:GwProc.Stop = 2; $r = New-RdRestore 'write' 6; $r.OnOriginal = $true; $r.Orig = 'C:\x\orig.scp'; $script:Restore = $r; $script:Rep.Rst = $r
+    Wait-YKill; $lo = [string](Get-RestoreLostText); if (-not $lo.Contains(($s0 -f '1.0'))) { "reecriture : « $lo »" }; Get-YBad 'reecriture' '1.0' (@(Get-YHead '1.0') + @($lo, $y.b)); Get-YRestBad 'reecriture' 6
+}
+Invoke-YCase 'Y20' 'ecriture de la Bibliotheque arretee : image ecrite, fichier derive, sans calibration jamais « rien n a ete ecrit » ni « terminee » ; champ Pistes redit ; ecriture d essai : image pas ecrite ; etat rendu a la page, oublie a l operation suivante' {
+    . (Export-TmFunctions (Get-FkMod $Wt '140') @('Enter-OpOverride', 'Exit-OpOverride', 'Show-LibEndNotice', 'Set-WTabNotice') 'avis'); . (Export-TmFunctions (Get-FkMod $Wt '270') $rStopF 'calib'); function Save-Config { return $true }
+    foreach ($c in @(@('o', 'rapide;sans;seule', ''), @('o', 'rapide;seule', 'c=0-3'), @('k', 'n=8', ''), @('k', 'n=8;seule', ''), @('calibration', '', 'c=0-3'))) {
+        $n = "$($c[0]) $($c[1]) $($c[2])"; $cal = ($c[0] -ceq 'calibration')
+        if ($cal) { Start-RdCmd $yTmp @{ K = 6 } -cal (New-RdCal 'coarse' 0 @{ ResumeKind = $null }); $script:AfterCalib = 'write'; $script:OpOverride = $null; Enter-OpOverride 'library'; $script:OpOverride.Started = $true; Wait-YKill; $k = '2.1' }
+        else { Start-BlLibWrite $c[0] $c[1] $null; if (-not (Wait-Bl { $script:GwProc -and [string]$script:GwProc.Args[0] -ceq 'write' })) { "$n : pas d ecriture" }; $script:GwProc.Stop = 4; Wait-YKill; $k = $(if ([string]$script:GwProc.Lines[3] -match '^T(\d+\.\d+)') { $Matches[1] }) }
+        $script:WriteSel = $c[2]; [void](Wait-BlQuiet); $h = $script:OpOverride.Hang; if (-not $h -or [string]$h.Track -cne $k -or [bool]$h.Cal -ne $cal) { "$n : etat « $($h.Track) $($h.Cal) »" }
+        $script:FkLog.Clear(); Exit-OpOverride; $j = @($script:FkLog | Where-Object { "$_".StartsWith('Bibliothèque : ') }); $w = [string]$script:WTabNotice; if (-not $script:LibOpLast.Hang) { "$n : page pas prevenue" }
+        $xj = $(if ($cal) { "Bibliothèque : opération interrompue, gw ne répondait plus pendant l'écriture d'essai de la piste $k. L'image n'a pas été écrite. L'onglet Écriture garde" } else { "Bibliothèque : opération interrompue, gw ne répondait plus pendant l'écriture de la piste $k. La disquette n'est pas utilisable en l'état. $(if ($c[2]) { 'Relancez cette écriture avec le même champ Pistes (« c=0-3 ») ; n''écrivez pas les autres pistes.' } else { 'Réécrivez l''image en entier.' }) L'onglet Écriture garde" })
+        if ($j.Count -ne 1 -or -not ([string]$j[0]).StartsWith($xj) -or -not $w.Contains($(if ($cal) { "Calibration interrompue à la piste $k : " } else { "Écriture interrompue à la piste $k : " }))) { "$n : « $($j -join ' / ') », avis « $w »" }
+    }
+    # Operation suivante : etat d avant oublie, surcharge neuve ou reprise ; fin normale : textes d avant
+    foreach ($re in $false, $true) { $script:OpOverride = $null; if ($re) { Enter-OpOverride 'library'; $script:OpOverride.Hang = @{ Track = '2.1' } }; Enter-OpOverride 'library'; $script:FkLog.Clear(); $script:OpOverride.Written = $true; Exit-OpOverride; if (($script:FkLog -join ' ').Contains('interrompue') -or $script:LibOpLast.Hang) { "operation suivante, reprise $re : « $($script:FkLog -join ' / ') »" } }
+    $script:OpOverride = $null; $script:LibOpLast = $null
+}
+Invoke-YCase 'Y25' 'titre et cause de chaque arret : ecriture, puis lecture ou effacement abandonne, avis deja montre ou encore en attente : l ancien avis va au journal, le nouveau a son titre' {
+    foreach ($wait in $false, $true) { foreach ($v in 'read', 'erase') {
+        $n = "attente $wait, puis $v"; Start-RdCmd $yTmp @{ K = 6 }; $script:LevelFieldsPending = $wait; Wait-YKill; Step-BlN 20; if ($script:BlMsg.Count -ne [int](-not $wait) -or [bool]$script:GwHangMsg -ne $wait -or [bool]$script:GwHangWr -ne $wait) { "$n : $($script:BlMsg.Count) avis" }; $script:BlMsg.Clear()
+        if ($v -ceq 'read') { $script:BlPlan = @{ 1 = $rHg }; Start-Gw $rTmp } else { $script:BlPlan = @{ 1 = @{ K = 1 }; 2 = @{ K = 1 }; 3 = @{ K = 1 } }; $script:Cal = @{ Mode = 'full' }; $script:Chain.Enqueue({ $script:BlWhy.Add('etape suivante') }); Start-Gw $eOne }
+        [void](Wait-Bl { -not $script:GwProc -and -not $script:GwPortRetry } 1000); $script:LevelFieldsPending = $false; Step-BlN 50
+        if ($script:BlMsg.Count -ne 1 -or -not ([string]$script:BlMsg[0]).StartsWith($(if ($v -ceq 'read') { "Lecture interrompue|OK|Warning|$($tRm -f '0.1')" } else { "Effacement interrompu|OK|Warning|$($tN -f '0.0')" })) -or $script:GwHangWr) { "$n : « $($script:BlMsg -join ' / ') »" }
+        if ($v -ceq 'erase' -and "$($script:BlWhy -join ' , ')" -cne "calibration : $tC") { "$n : « $($script:BlWhy -join ' , ') »" }; if (@($script:FkLog | Where-Object { "$_".StartsWith(($y.a -f '2.1')) }).Count -ne [int]$wait) { "$n : ancien avis au journal" }
+    } }
+}
+Invoke-WpCase 'Y24' 'ecriture arretee, en anglais : aucun texte francais, tous les {n} remplaces ; couleur courante au journal (avis de 90 secondes : avec l armement)' {
+    $o = New-Object System.Collections.Generic.List[string]; $script:Lang = 'en'
+    try {
+        $og = @{ Stage = 'write'; OnOriginal = $true; Orig = 'C:\x\orig.scp' }; $ca = @{ Mode = 'full'; Stage = 'coarse' }
+        foreach ($c in @(@{ N = 'image'; El = $true }, @{ N = 'bilan'; S = $true }, @{ N = 'champ'; Sel = 'c=0-3' }, @{ N = 'reecriture'; R = 1 }, @{ N = 'calibration'; C = $ca }, @{ N = 'nouvel essai'; C = @{ Mode = 'std'; Stage = 'verify'; Retests = 1; RtVLast = 2; Units = @(@{ RtPre = @{} }) } }, @{ N = 'copie'; Rs = @{ Stage = 'write'; Orig = 'C:\x\orig.scp' } }, @{ N = 'original'; Rs = $og; Op = '2.1' }, @{ N = 'original, bilan'; S = $true; Rs = @{ Stage = 'write'; OnOriginal = $true; Orig = 'C:\x\orig.scp'; KeepSpec = 'c=0-1' } }, @{ N = 'original, calibration'; Rs = $og; C = $ca })) {
+            Reset-Bl $null; $script:GwLastArgs = $yTmp; $script:GwLastLine = "T2.1: Writing Track $sFx"; $script:GwWriteSummary = [bool]$c.S; $script:WriteSel = [string]$c.Sel; if ($c.R) { $script:Rep = @{ Round = 1 } }; $script:Cal = $c.C; $script:Restore = $c.Rs; $script:WriteOpen = [string]$c.Op; $script:AfterCalib = $(if ($c.C) { 'write' } else { '' }); if ($c.El) { $script:EraseLog = @{ Owner = 'write'; Round = 0; Erased = @{ '3.1' = $true }; Written = @{} } }
+            $script:GwHang = @{ Kind = 'write'; Max = 0; Track = '2.1'; Sec = 120; Disk = ''; Stuck = $false }; if (Test-GwHangEnd -1) { "$($c.N) : relance" }; if (-not $script:GwHangWr) { "$($c.N) : pas une ecriture" }; $o.Add([string]$script:GwHangMsg); $o.Add([string]$script:GwHangWhy); $o.AddRange($script:FkLog)
+        }
+        foreach ($t in 'Écriture interrompue', $tYi, 'Calibration rapide : écriture interrompue, champs --precomp remis au profil de la référence (le profil décalé ne valait que pour la disquette écrite).') { $o.Add((T $t)) }
+    } finally { $script:Lang = 'fr'; $script:GwWriteSummary = $false; Reset-Bl $null }
+    foreach ($l in $o) { if ($l -match '[éèêàùçÉ«»]|\{\d\}|\b(gw ne|piste|pendant|lecture|disquette|interrompue)\b') { $l } }
+    foreach ($k in 'for 120 s while writing track 2.1: Studio stopped it and does not restart the write.', 'Track 2.1 may be incomplete.', 'so blank: 3.1.', 'may be complete, but nothing guarantees it', 'with the same Tracks field ("c=0-3")', 'keep their previous write', 'an incomplete test write', 'nothing from this pass is kept', 'without the new trial', 'then start the restoration again.', 'the disk before restoring these tracks.', 'type "c=0-1" in the Tracks field', 'If the original disk is in the drive', 'then write the whole image again.', 'had stopped responding during a write', 'Write interrupted') { if (-not @($o | Where-Object { "$_".Contains($k) }).Count) { "absent : $k" } }
+    $lc = $script:LogColors; $script:LogColors = @{ cmd = 'cmd'; dim = 'dim'; std = 'std'; ok = 'ok'; warn = 'warn'; err = 'err' }; $k = "gw ne répondait plus depuis {0} s pendant l'écriture de la piste {1} : Studio l'a arrêté et ne relance pas l'écriture."
+    try { foreach ($l in @(($k -f 120, '2.1'), [string]("$($script:I18n[$k])" -f 120, '2.1'))) { $co = [string](Get-LogColor $l); if ($co -cne 'std') { "$co : « $l »" } } } finally { $script:LogColors = $lc }
 }
 Reset-Bl $null
 
