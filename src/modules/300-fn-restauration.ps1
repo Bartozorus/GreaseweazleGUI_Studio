@@ -1013,12 +1013,15 @@ function Start-RestoreProbe {
 }
 
 function Restore-ProbeFailed {
-    # Sonde sans resultat (pas de disquette, pas d index) : retour a l attente plutot qu un abandon
+    # Sonde sans resultat (pas de disquette, pas d index) : retour a l attente plutot qu un abandon. 12.16 : Hang, lecture de la
+    # sonde arretee par le surveillant (Test-GwHangEnd, 110) : la consigne dit cette cause
     $r = $script:Restore
     $script:Chain.Clear()
     $r.Override = $false
     Set-RsStep 3 'pending'
-    Enter-RestoreWait (T 'Aucune disquette lisible n''a été détectée dans le lecteur de destination.')
+    $x = (T 'Aucune disquette lisible n''a été détectée dans le lecteur de destination.')
+    if ($r.Hang) { $r.Hang = $false; $x = (T "gw ne répondait plus pendant la vérification de la disquette insérée : Studio l'a arrêté. Vérifiez le câble USB, l'alimentation du lecteur et la disquette.") }
+    Enter-RestoreWait $x
 }
 
 function Complete-RestoreProbe {

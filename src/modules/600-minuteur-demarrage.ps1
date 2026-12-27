@@ -96,25 +96,32 @@ $timer.Add_Tick({
                     Invoke-NextChainStep
                 } else {
                     $why = ((T "gw a retourné le code {0}, voir le journal") -f "$code")
-                    if ($script:GwHangMsg) { $why = (T 'gw ne répondait plus pendant un effacement') }      # 12.15 rc4
+                    $warm = [bool]$script:WriteWarm       # 12.16 : avant Stop-Restore, qui arrete le prechauffage
+                    if ($script:GwHangMsg) { $why = $(if ($script:GwHangWhy) { [string]$script:GwHangWhy } else { (T 'gw ne répondait plus pendant un effacement') }) }      # 12.15 rc4 ; 12.16 : lecture
                     if ($script:Restore -and $script:Restore.Stage -eq 'probe') { Restore-ProbeFailed }
                     elseif ($script:Restore -and -not ($script:Rep -and $script:Rep.Round -gt 0)) { Stop-Restore $why }
                     $script:Chain.Clear(); $script:WriteQueue.Clear()
                     Stop-WriteWarmup    # defensif : une lecture de prechauffage est « soft »
                     Append-Log (T 'Séquence interrompue : gw a retourné une erreur.')
-                    if ($txtCmpResult.Text -like ((T 'Comparaison en cours') + '*')) { $txtCmpResult.Text = ((T "ÉCHEC : gw a retourné le code {0}. Voir le journal.") -f "$code") }
+                    if ($txtCmpResult.Text -like ((T 'Comparaison en cours') + '*')) { $txtCmpResult.Text = $(if ($script:GwHangWhy) { ((T "ÉCHEC : {0}") -f [string]$script:GwHangWhy) } else { ((T "ÉCHEC : gw a retourné le code {0}. Voir le journal.") -f "$code") }) }
                     # 12.8 (lot 3a) : toute mesure de qualite (et non plus la seule mesure continue) : resultat affiche perime
                     if ($script:AlignLoop) { $script:AlignLoop = $false; $script:AlignNextAt = $null }
                     if ($script:QualView.State -eq 'run' -and $script:QualView.Kind -eq 'measure') { Set-QualityStale 'gwerror' }
-                    if ($script:Rep) { Stop-WriteCheck -GwError }
+                    if ($script:Rep) { Stop-WriteCheck -GwError -Warm:([bool]($warm -and $script:GwHangWhy)) }
                     if ($script:Cal) { Stop-PrecompCalib -GwError }       # 12.8 (VAL01) : passe du nouvel essai : jugement garde
+                    # 12.16 : lecture de prechauffage arretee par le surveillant, ecriture sans controle : comme « Arreter » (540) et
+                    # Reset-GwSequence (110) : fichiers de la table par motif supprimes, memoire en attente retiree
+                    if ($warm -and $script:GwHangWhy) {
+                        if ($script:PatternPlan) { Remove-PatternFiles }
+                        if ($script:TargetWritePending) { Complete-TargetWriteMemory $false }
+                    }
                 }
             }
-            if ($code -ne 0 -and -not $soft -and $script:Restore -and -not $script:Restore.Waiting) { Stop-Restore $(if ($script:GwHangMsg) { (T 'gw ne répondait plus pendant un effacement') } else { ((T "gw a retourné le code {0}, voir le journal") -f "$code") }) }
+            if ($code -ne 0 -and -not $soft -and $script:Restore -and -not $script:Restore.Waiting) { Stop-Restore $(if ($script:GwHangMsg -and $script:GwHangWhy) { [string]$script:GwHangWhy } elseif ($script:GwHangMsg) { (T 'gw ne répondait plus pendant un effacement') } else { ((T "gw a retourné le code {0}, voir le journal") -f "$code") }) }
         } else {
             Read-GwOutput $false
             [void](Test-GwSilence (Get-Date))      # 12.15 rc2 (D8-k) : gw silencieux depuis GwSilentWarnSec : une ligne
-            [void](Test-GwEraseHang (Get-Date))    # 12.15 rc4 : effacement qui ne repond plus : gw arrete, relance a sa fin
+            [void](Test-GwEraseHang (Get-Date))    # 12.15 rc4 : effacement qui ne repond plus : gw arrete, relance a sa fin ; 12.16 : lecture, arretee sans relance
         }
     }
     # 12.11 rc3 (R5) : nouvelle tentative de la commande gw sans port, a son heure (Test-GwPortRetry, 110)
@@ -169,8 +176,9 @@ $timer.Add_Tick({
     # 12.11 : fin de sequence : une fois l application au repos, la barre d etat annonce le resultat de l operation
     # (Set-SeqEnd), sans compteur ni barre ; jamais sur l echec de la derniere commande gw (110)
     Update-SeqEnd
-    # 12.15 rc4 : effacement abandonne par le surveillant (Test-GwHangEnd, 110) : avis montre une fois, l application au repos
-    if ($script:GwHangMsg -and (Test-OpIdle)) { $hgm = $script:GwHangMsg; $script:GwHangMsg = ''; [void](Show-AppMessage $hgm (T 'Effacement interrompu') 'OK' 'Warning') }
+    # 12.15 rc4 : effacement abandonne par le surveillant (Test-GwHangEnd, 110) : avis montre une fois, l application au repos ;
+    # 12.16 : de meme pour une lecture arretee
+    if ($script:GwHangMsg -and (Test-OpIdle)) { $hgm = $script:GwHangMsg; $hgt = $(if ($script:GwHangWhy) { (T 'Lecture interrompue') } else { (T 'Effacement interrompu') }); $script:GwHangMsg = ''; $script:GwHangWhy = ''; [void](Show-AppMessage $hgm $hgt 'OK' 'Warning') }
     # 12.11 rc3 (R3) : plus de detection des lecteurs au demarrage (seule la carte « Tester le Greaseweazle » en lance une)
     # Alignement : passe suivante en mode continu
     if ($script:AlignLoop -and $script:AlignNextAt -and -not $script:GwProc -and -not $script:GwPortRetry -and -not $script:Cal -and -not $script:Rep -and -not $script:Restore -and $script:Chain.Count -eq 0 -and (Get-Date) -ge $script:AlignNextAt) {

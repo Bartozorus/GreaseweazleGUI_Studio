@@ -2282,13 +2282,14 @@ function Stop-AlignReread {
 
 function Invoke-AlignAnalysis {
     if ($null -ne $script:UiMarks) { Add-UiMark (T 'analyse de la mesure de qualité') }
-    # 12.8 (lot 3a) : analyse impossible : resultat affiche declare perime (ou carte vide avec la raison)
+    # 12.8 (lot 3a) : analyse impossible : resultat affiche declare perime (ou carte vide avec la raison). 12.16 : relecture des
+    # pistes en erreur oubliee aussi (AlignReread) : laissee posee, une autre lecture passait pour elle
     if (-not $script:AlignTmp -or -not (Test-Path -LiteralPath $script:AlignTmp)) {
-        Append-Log (T 'Mesure : fichier SCP absent, analyse impossible.'); $script:AlignLoop = $false; Set-QualityStale 'noscp'; return
+        Append-Log (T 'Mesure : fichier SCP absent, analyse impossible.'); $script:AlignReread = $null; $script:AlignLoop = $false; Set-QualityStale 'noscp'; return
     }
     $swAl = [System.Diagnostics.Stopwatch]::StartNew()   # 12.12 (vitesse) : duree au journal, case « Chrono » (Add-UiTiming, 110)
     # 12.14 : trou du raccord d ecriture d un duplicateur pres de l index non compte (-IdxJoin, Get-ScpIdxJoinDrop)
-    try { $tracks = Read-ScpFile $script:AlignTmp -IdxJoin } catch { Append-Log ((T "Mesure : {0}") -f "$($_.Exception.Message)"); $script:AlignLoop = $false; Set-QualityStale 'noscp'; return }
+    try { $tracks = Read-ScpFile $script:AlignTmp -IdxJoin } catch { Append-Log ((T "Mesure : {0}") -f "$($_.Exception.Message)"); $script:AlignReread = $null; $script:AlignLoop = $false; Set-QualityStale 'noscp'; return }
     if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T 'analyse du flux de la mesure') $swAl.Elapsed.TotalMilliseconds }
 
     $last = @{}; $watch = @(); $crit = @(); $weakL = @(); $critK = @(); $nBad = 0

@@ -190,7 +190,8 @@ $script:GwHangSec = 15; $script:GwHangMax = 2; $script:GwHangLateSec = 60; $scri
 # (valeur de prudence, non mesuree) ; GwNoLine : la barre d etat dit encore ce silence, ou celui de Test-GwSilence (12.16) ;
 # GwHangMany : plus d une piste a pu etre effacee
 $script:GwNoLineSec = 30; $script:GwNoLine = $false; $script:GwHangMany = $false
-# GwHang : arret demande (@{ Track ; Sec ; Disk ; At ; Tick ; Chain ; Queue ; WaitMs ; Stuck }) ; GwHangN : relances faites de la commande ;
+# GwHang : arret demande (@{ Kind : premier argument de la commande ; Max : relances permises ; Track ; Sec ; Disk ; At ; Tick ; Chain ;
+# Queue ; WaitMs ; Stuck }) ; GwHangN : relances faites de la commande ;
 # GwHangOff : « Arreter » ou fermeture, gw pas encore fini : ni arret ni relance de cette commande ; GwHangMsg : avis a montrer
 # au repos (600) ; GwQuiet* : silence compte, derniere ligne vue (GwLastOut) et dernier passage du minuteur
 $script:GwHang = $null; $script:GwHangN = 0; $script:GwHangOff = $false; $script:GwHangMsg = ''
@@ -203,6 +204,7 @@ $script:GwHangRows = @(
     @{ Verb = 'read'; Not = ''; Sec = 120.0; PerRev = 1.5; Max = 0; Line = ''; Between = $true })
 # 12.16 : plus long silence de la commande en cours (GwQuietMax, en ms) et ligne d avant ce silence (GwQuietMaxLine), dits au
 # journal a sa fin au-dela de GwQuietLogSec secondes (600) ; GwHangWhy : cause d un arret par le surveillant autre qu un effacement
+# (lecture bloquee, Test-GwHangEnd, 110), lue avec GwHangMsg par tout ce qui dit une cause ('' : effacement)
 $script:GwQuietLogSec = 20; $script:GwQuietMax = 0.0; $script:GwQuietMaxLine = ''; $script:GwHangWhy = ''
 $script:GwLastIncomplete = $false   # dernier gw termine avec le code 0 mais incomplet (prechauffage)
 $script:GwDriveKey  = $null     # lecteur du gw en cours s il peut faire tourner le moteur (DriveActivity, mise a jour par le

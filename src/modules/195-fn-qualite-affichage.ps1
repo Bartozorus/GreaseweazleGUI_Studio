@@ -302,6 +302,7 @@ function Get-QualStaleText([string]$reason, [string]$at) {
         'thresholds' { return (T 'Seuils de jitter modifiés : relancez la mesure') }
         'written'    { return (T 'Disquette écrite depuis la mesure') }
         'checkabort' { return (T 'Contrôle après écriture interrompu.') }
+        'nowrite'    { return (T "L'écriture prévue est annulée : elle n'avait pas commencé.") }   # 12.16 : prechauffage arrete par le surveillant (Stop-WriteCheck -Warm, 170)
         'checknone'  { return (T 'Contrôle après écriture : aucune piste à relire.') }   # 12.8 (FIX-PISTES) : champ Pistes
         default      { if ($at) { return ((T 'Mesure interrompue : résultat de {0}') -f $at) } else { return '' } }
     }

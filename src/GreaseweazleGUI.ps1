@@ -3401,6 +3401,22 @@ $script:I18n["gw ne répond pas : Studio va bientôt arrêter cette lecture"] = 
 $script:I18n["gw finit la lecture et enregistre l'image : attendez"] = 'gw is finishing the read and saving the image: please wait'
 $script:I18n["gw finit une lecture de préchauffage : attendez"] = 'gw is finishing a warm-up read: please wait'
 $script:I18n["Piste {0} : gw ne répond pas. Si rien ne bouge, cliquez sur « Arrêter »"] = 'Track {0}: gw is not responding. If nothing moves, click "Stop"'
+# 12.16, lot B : lecture bloquee arretee par le surveillant (Test-GwHangEnd, Get-GwReadFileText, Get-GwReadStopText, 110 ; 300 ; 600)
+$script:I18n["gw ne répondait plus depuis {0} s pendant une lecture, après la piste {1} : Studio l'a arrêté et ne la relance pas."] = 'gw had not responded for {0} s during a read, after track {1}: Studio stopped it and does not restart the read.'
+$script:I18n['gw ne répondait plus pendant une lecture'] = 'gw had stopped responding during a read'
+$script:I18n['Lecture interrompue'] = 'Read interrupted'
+$script:I18n["gw ne répondait plus pendant la vérification de la disquette insérée : Studio l'a arrêté. Vérifiez le câble USB, l'alimentation du lecteur et la disquette."] = 'gw had stopped responding while checking the inserted disk: Studio stopped it. Check the USB cable, the drive power supply and the disk.'
+$script:I18n["gw ne répondait plus pendant une lecture, après la piste {0} : Studio l'a arrêté."] = 'gw had stopped responding during a read, after track {0}: Studio stopped it.'
+$script:I18n["Le fichier « {0} » est vide ou incomplet : ne l'utilisez pas."] = 'The file "{0}" is empty or incomplete: do not use it.'
+$script:I18n["La série de fichiers « {0} » est incomplète : ne l'utilisez pas."] = 'The file set "{0}" is incomplete: do not use it.'
+$script:I18n["L'écriture prévue est annulée : elle n'avait pas commencé."] = 'The planned write is cancelled: it had not started.'
+$script:I18n["La disquette est écrite, mais son contrôle n'est pas terminé."] = 'The disk is written, but its check is not finished.'
+$script:I18n["La copie est écrite, mais sa comparaison à l'original n'est pas faite."] = 'The copy is written, but it has not been compared with the original.'
+$script:I18n["Le résultat déjà obtenu par la calibration est gardé, sans le nouvel essai. Studio n'efface et n'écrit rien de lui-même ensuite."] = 'The result already obtained by the calibration is kept, without the new trial. Studio erases and writes nothing by itself afterwards.'
+$script:I18n["L'opération est arrêtée : Studio n'efface et n'écrit rien ensuite."] = 'The operation is stopped: Studio erases and writes nothing afterwards.'
+$script:I18n["Vérifiez le câble USB, l'alimentation du lecteur et la disquette, puis relancez l'opération."] = 'Check the USB cable, the drive power supply and the disk, then start the operation again.'
+$script:I18n["Vérifiez le câble USB, l'alimentation du lecteur et la disquette."] = 'Check the USB cable, the drive power supply and the disk.'
+$script:I18n["Vérifiez le câble USB, l'alimentation du lecteur et la disquette avant de rétablir ces pistes."] = 'Check the USB cable, the drive power supply and the disk before restoring these tracks.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -6716,7 +6732,8 @@ $script:GwHangSec = 15; $script:GwHangMax = 2; $script:GwHangLateSec = 60; $scri
 # (valeur de prudence, non mesuree) ; GwNoLine : la barre d etat dit encore ce silence, ou celui de Test-GwSilence (12.16) ;
 # GwHangMany : plus d une piste a pu etre effacee
 $script:GwNoLineSec = 30; $script:GwNoLine = $false; $script:GwHangMany = $false
-# GwHang : arret demande (@{ Track ; Sec ; Disk ; At ; Tick ; Chain ; Queue ; WaitMs ; Stuck }) ; GwHangN : relances faites de la commande ;
+# GwHang : arret demande (@{ Kind : premier argument de la commande ; Max : relances permises ; Track ; Sec ; Disk ; At ; Tick ; Chain ;
+# Queue ; WaitMs ; Stuck }) ; GwHangN : relances faites de la commande ;
 # GwHangOff : « Arreter » ou fermeture, gw pas encore fini : ni arret ni relance de cette commande ; GwHangMsg : avis a montrer
 # au repos (600) ; GwQuiet* : silence compte, derniere ligne vue (GwLastOut) et dernier passage du minuteur
 $script:GwHang = $null; $script:GwHangN = 0; $script:GwHangOff = $false; $script:GwHangMsg = ''
@@ -6729,6 +6746,7 @@ $script:GwHangRows = @(
     @{ Verb = 'read'; Not = ''; Sec = 120.0; PerRev = 1.5; Max = 0; Line = ''; Between = $true })
 # 12.16 : plus long silence de la commande en cours (GwQuietMax, en ms) et ligne d avant ce silence (GwQuietMaxLine), dits au
 # journal a sa fin au-dela de GwQuietLogSec secondes (600) ; GwHangWhy : cause d un arret par le surveillant autre qu un effacement
+# (lecture bloquee, Test-GwHangEnd, 110), lue avec GwHangMsg par tout ce qui dit une cause ('' : effacement)
 $script:GwQuietLogSec = 20; $script:GwQuietMax = 0.0; $script:GwQuietMaxLine = ''; $script:GwHangWhy = ''
 $script:GwLastIncomplete = $false   # dernier gw termine avec le code 0 mais incomplet (prechauffage)
 $script:GwDriveKey  = $null     # lecteur du gw en cours s il peut faire tourner le moteur (DriveActivity, mise a jour par le
@@ -8768,7 +8786,7 @@ function Reset-GwSequence {
     Stop-WriteWarmup
     # 12.15 rc4 : relance venue trop tard pendant une restauration : cause exacte d abord, comme le minuteur (600), sauf si le
     # controle a deja un bilan (il l ecrira dans le rapport)
-    if ($script:GwHangMsg -and $script:Restore -and -not ($script:Rep -and $script:Rep.Round -gt 0)) { Stop-Restore (T 'gw ne répondait plus pendant un effacement') }
+    if ($script:GwHangMsg -and $script:Restore -and -not ($script:Rep -and $script:Rep.Round -gt 0)) { Stop-Restore $(if ($script:GwHangWhy) { [string]$script:GwHangWhy } else { (T 'gw ne répondait plus pendant un effacement') }) }
     if ($script:Rep) { Stop-WriteCheck }
     if ($script:PatternPlan) { Remove-PatternFiles }   # 12.15 rc3 : table par motif (143)
     if ($script:TargetWritePending) { Complete-TargetWriteMemory $false }   # 12.11 rc8 (R17) : ecriture pour un lecteur cible non gardee (172)
@@ -8776,7 +8794,7 @@ function Reset-GwSequence {
     # 270), que l etat de la commande gw precedente (code retour, commande incomplete) ne doit pas remplacer
     if ($script:Cal) { $script:Cal.StopBy = 'launch'; Stop-PrecompCalib -GwError }       # 12.8 (VAL01) : passe du nouvel essai : jugement garde
     if ($txtCmpResult.Text -like ((T 'Comparaison en cours') + '*')) { $txtCmpResult.Text = ((T "ÉCHEC : {0}") -f (T 'gw n''a pas pu être lancé.')) }
-    if ($script:Restore) { Stop-Restore $(if ($script:GwHangMsg) { (T 'gw ne répondait plus pendant un effacement') } else { (T 'gw n''a pas pu être lancé') }) }   # 12.15 rc4 : relance venue trop tard
+    if ($script:Restore) { Stop-Restore $(if ($script:GwHangMsg -and $script:GwHangWhy) { [string]$script:GwHangWhy } elseif ($script:GwHangMsg) { (T 'gw ne répondait plus pendant un effacement') } else { (T 'gw n''a pas pu être lancé') }) }   # 12.15 rc4 : relance venue trop tard
     # 12.8 (lot 3a) : mesure de qualite sans lecture : erreur gw, resultat affiche perime
     if ($script:QualView.State -eq 'run' -and $script:QualView.Kind -eq 'measure') { $script:AlignLoop = $false; $script:AlignNextAt = $null; Set-QualityStale 'gwerror' }
 }
@@ -9213,11 +9231,45 @@ function Get-GwHangOrigText {
     return ($t + "`n`n" + (T "Vérifiez le câble USB et l'alimentation du lecteur avant de rétablir ces pistes. Si le blocage revient, insérez une disquette déjà enregistrée, cliquez sur « MESURER LA DISQUETTE », puis remettez la disquette d'origine et recommencez."))
 }
 
+function Get-GwReadFileText {
+    # 12.16 : fichier de sortie d une lecture arretee par le surveillant (dernier argument de gw read), pour le journal et l avis :
+    # gw l ouvre au lancement et ne l ecrit qu a la fin : il est vide, ou incomplet pour une serie .raw (un fichier par piste). Studio
+    # ne le supprime pas. '' pour un fichier temporaire de Studio. Options gw (« nom.ext::opt=... ») retirees
+    $f = (([string]@($script:GwLastArgs)[-1]).Trim('"') -split '::')[0]
+    if (-not $f -or $f.StartsWith((([string]$script:TempDir).TrimEnd('\') + '\'), [System.StringComparison]::OrdinalIgnoreCase)) { return '' }
+    $n = [System.IO.Path]::GetFileName($f)
+    if ([System.IO.Path]::GetExtension($f) -eq '.raw') { return ((T "La série de fichiers « {0} » est incomplète : ne l'utilisez pas.") -f $n) }
+    return ((T "Le fichier « {0} » est vide ou incomplet : ne l'utilisez pas.") -f $n)
+}
+
+function Get-GwReadStopText($h, [string]$file) {
+    # 12.16 : avis d une lecture arretee par le surveillant ($h : GwHang ; $file : Get-GwReadFileText) : cause, fichier, ou en est
+    # l operation, que faire. A appeler avant que la suite soit videe. Prechauffage d une ecriture avant le controle : Rep est cree
+    # avant lui (140). Nouvel essai d une calibration : memes conditions que Restore-CalibRetestPre (270), qui garde le jugement.
+    # Disquette d origine d une restauration en partie effacee : pistes a retablir, sans « relancez » (Get-RestoreLostText, 300)
+    $cal = $script:Cal
+    $retest = [bool]($cal -and [string]$cal.Stage -eq 'verify' -and [int]$cal.Retests -gt 0 -and $null -ne $cal.RtVLast -and @($cal.Units | Where-Object { $_.RtPre }).Count -gt 0)
+    $p = @((T "gw ne répondait plus pendant une lecture, après la piste {0} : Studio l'a arrêté.") -f "$($h.Track)")
+    if ($file) { $p += $file }
+    if ($script:WriteWarm) { $p += (T "L'écriture prévue est annulée : elle n'avait pas commencé.") }
+    elseif ($script:Rep) { $p += (T "La disquette est écrite, mais son contrôle n'est pas terminé.") }
+    elseif ($script:Restore -and [string]$script:Restore.Stage -eq 'compare') { $p += (T "La copie est écrite, mais sa comparaison à l'original n'est pas faite.") }
+    elseif ($retest) { $p += (T "Le résultat déjà obtenu par la calibration est gardé, sans le nouvel essai. Studio n'efface et n'écrit rien de lui-même ensuite.") }
+    else { $p += (T "L'opération est arrêtée : Studio n'efface et n'écrit rien ensuite.") }
+    $lost = ''; if ($script:Restore) { $lost = [string](Get-RestoreLostText) }
+    if ($lost) { $p += $lost; $p += (T "Vérifiez le câble USB, l'alimentation du lecteur et la disquette avant de rétablir ces pistes.") }
+    elseif ($retest) { $p += (T "Vérifiez le câble USB, l'alimentation du lecteur et la disquette.") }
+    else { $p += (T "Vérifiez le câble USB, l'alimentation du lecteur et la disquette, puis relancez l'opération.") }
+    return ($p -join "`n`n")
+}
+
 function Test-GwEraseHang([datetime]$now) {
     # 12.15 rc4 : minuteur (600), gw en cours, apres la lecture de sa sortie : effacement qui ne repond plus. Commande dont le
     # premier argument est exactement « erase », sans --revs, derniere ligne recue « Tc.h: Erasing Track », GwHangSec secondes de
-    # silence : gw est arrete comme par « Arreter » ; la suite est decidee a sa fin (Test-GwHangEnd). Aucune autre commande n est
-    # arretee (la commande libre est un seul argument). Le silence est OBSERVE : 1 s comptee au plus par passage du minuteur, la
+    # silence : gw est arrete comme par « Arreter » ; la suite est decidee a sa fin (Test-GwHangEnd). 12.16 : de meme une lecture
+    # (premier argument exactement « read ») muette entre deux pistes, 120 s et 1,5 s par tour : conditions et delais dans la table
+    # GwHangRows (040), lue par Get-GwHangRule. Aucune autre commande n est arretee : ni une ecriture, ni une lecture d une seule
+    # piste, ni la commande libre, un seul argument. Le silence est OBSERVE : 1 s comptee au plus par passage du minuteur, la
     # veille du PC et une fenetre figee ne comptent pas. Rend vrai quand l arret est demande
     if (-not $script:GwProc -or $script:GwHangOff) { return $false }
     if ($null -eq $script:GwQuietAt -or $script:GwQuietRef -ne $script:GwLastOut) {
@@ -9239,11 +9291,12 @@ function Test-GwEraseHang([datetime]$now) {
         return $false
     }
     $a = @($script:GwLastArgs)
-    if ($a.Count -lt 2 -or [string]$a[0] -cne 'erase' -or @($a -like '--revs*').Count -gt 0) { return $false }
+    $hr = Get-GwHangRule ([string[]]$a) $(if ($script:ProgSeen) { $script:ProgSeen.Count } else { 0 }) ([int]$script:ProgTotal) ([double]$script:GwQuietMs) ([string]$script:GwLastLine) ([bool]$script:GwWriteSummary)
+    $er = ($a.Count -ge 2 -and [string]$a[0] -ceq 'erase' -and @($a -like '--revs*').Count -eq 0)
     # Etape 12r : aucune piste annoncee par cet effacement (rien du tout, ou seulement sa ligne « Erasing c=... ») : dit une fois par
     # silence au journal et dans la barre d etat (retablie a la ligne suivante, Read-GwOutput) ; gw n est pas arrete. Meme temoin que
     # Test-GwSilence, qui ne le redit pas
-    if ([int]$script:ProgSeen.Count -eq 0 -and -not $script:GwSilentWarned -and $script:GwQuietMs -ge 1000.0 * [double]$script:GwNoLineSec) {
+    if ($er -and [int]$script:ProgSeen.Count -eq 0 -and -not $script:GwSilentWarned -and $script:GwQuietMs -ge 1000.0 * [double]$script:GwNoLineSec) {
         $script:GwSilentWarned = $true; $script:GwNoLine = $true
         $s0 = "$([int][math]::Floor($script:GwQuietMs / 1000.0))"
         # Disquette d origine d une restauration en partie effacee : sans « relancez » (Get-RestoreLostText, 300)
@@ -9256,12 +9309,14 @@ function Test-GwEraseHang([datetime]$now) {
         }
         $stOp.Image = $script:StIcons.err
     }
-    if ($script:GwQuietMs -lt 1000.0 * [double]$script:GwHangSec) { return $false }
-    if ([string]$script:GwLastLine -notmatch '^T(\d+)\.(\d+)\b[^:]*: Erasing Track') { return $false }
+    if (-not $hr.Stop) { return $false }
     # Etape 12r : plus d une piste annoncee depuis le premier blocage de cet effacement, ou d autres commandes avant lui
-    $script:GwHangMany = [bool](([int]$script:GwHangN -gt 0 -and $script:GwHangMany) -or $script:ProgSeen.Count -gt 1 -or [int]$script:SeqCmds -gt 1)
-    # Etat de la disquette, etapes et file releves maintenant : une operation abandonnee avant la relance se verra
-    $script:GwHang = @{ Track = "$($Matches[1]).$($Matches[2])"; Sec = [int][math]::Floor($script:GwQuietMs / 1000.0); Disk = [string](Get-GwHangDiskText); At = $now; Tick = (Get-GwTick)
+    if ($er) { $script:GwHangMany = [bool](([int]$script:GwHangN -gt 0 -and $script:GwHangMany) -or $script:ProgSeen.Count -gt 1 -or [int]$script:SeqCmds -gt 1) }
+    # Etat de la disquette, etapes et file releves maintenant : une operation abandonnee avant la relance se verra. Lecture (12.16) :
+    # duree dite, le delai de l avis de 90 secondes (Test-GwSilence) ; rien a dire de la disquette
+    $script:GwHang = @{ Kind = [string]$hr.Verb; Max = [int]$hr.Max; Track = $(if ($hr.Track) { [string]$hr.Track } else { '?' })
+                        Sec = $(if ($er) { [int][math]::Floor($script:GwQuietMs / 1000.0) } else { [int][math]::Ceiling($hr.Sec) })
+                        Disk = $(if ($er) { [string](Get-GwHangDiskText) } else { '' }); At = $now; Tick = (Get-GwTick)
                         Chain = $script:Chain.Count; Queue = $script:WriteQueue.Count; WaitMs = 0.0; Stuck = $false }
     $script:GwSilentWarned = $true      # pas de « La commande continue » (Test-GwSilence) apres l arret demande
     try { $script:GwProc.Kill($true) } catch { try { $script:GwProc.Kill() } catch { } }
@@ -9293,8 +9348,10 @@ function Test-GwHangEnd([int]$code) {
     # posee, memes arguments, dans GwPortRetryMs (Invoke-GwPortRetry) ; la fin n est pas traitee, comme pour une reprise de port.
     # Faux : la regle de fin commune s applique ; quand l effacement est abandonne (GwHangMax relances faites, gw qu il a fallu
     # debrancher, ou --fake-index : aucune lecture de mesure avant l effacement, la relance bloquerait de meme), GwHangMsg dit la
-    # cause, l etat de la disquette et le remede, montres au repos (600)
+    # cause, l etat de la disquette et le remede, montres au repos (600). 12.16 : lecture arretee : jamais relancee, GwSoft faux :
+    # rien n est efface ni ecrit ensuite (Get-GwEndRule, 600) ; GwHangWhy dit la cause
     if ($script:GwHangMsg) { Append-Log $script:GwHangMsg; $script:GwHangMsg = '' }      # avis d une operation precedente pas encore montre
+    $script:GwHangWhy = ''
     $h = $script:GwHang; $script:GwHang = $null
     # 12.16 : « Arreter » a deja dit l etat de la disquette (540) : la fin ne dit pas en plus « rien n a ete efface » (600)
     if ($script:GwHangOff) { $script:GwHangOff = $false; $script:GwHangN = 0; $script:GwWrProtFirst = $false; return $false }
@@ -9310,7 +9367,7 @@ function Test-GwHangEnd([int]$code) {
     }
     $script:GwQuietMax = 0.0      # 12.16 : arretee par le surveillant : ses lignes disent deja la duree du silence (600)
     $a = [string[]]@($script:GwLastArgs)
-    if ([int]$script:GwHangN -lt [int]$script:GwHangMax -and -not $h.Stuck -and @($a -like '--fake-index*').Count -eq 0) {
+    if ([int]$script:GwHangN -lt [int]$h.Max -and -not $h.Stuck -and @($a -like '--fake-index*').Count -eq 0) {
         $script:GwHangN = [int]$script:GwHangN + 1
         $el = if ($script:GwStart -is [datetime]) { [math]::Round(((Get-Date) - $script:GwStart).TotalSeconds, 1) } else { 0 }
         Append-Log ((T "<<< Terminé (code retour : {0}, {1} s, {2} ligne(s) reçues)") -f "$code", "$el", "$($script:GwLines)")
@@ -9319,6 +9376,22 @@ function Test-GwHangEnd([int]$code) {
         $script:GwPortRetry = @{ Args = $a; Soft = [bool]$script:GwLastSoft; At = (Get-Date).AddMilliseconds([double]$script:GwPortRetryMs); Code = $code; Fresh = $true }
         Add-GwHangGuard $script:GwPortRetry $h
         return $true
+    }
+    if ([string]$h.Kind -ceq 'read') {
+        $script:GwHangN = 0
+        $why = (T 'gw ne répondait plus pendant une lecture'); $f = [string](Get-GwReadFileText)
+        Append-Log (((T "gw ne répondait plus depuis {0} s pendant une lecture, après la piste {1} : Studio l'a arrêté et ne la relance pas.") -f "$($h.Sec)", "$($h.Track)") + $(if ($f) { ' ' + $f } else { '' }))
+        # Seule lecture qui reste « soft » : relecture des pistes en erreur d une mesure (190) : la suite donne, sans gw, le verdict
+        # de la premiere lecture. Reconnue par sa commande exacte, pour ne jamais prendre un prechauffage ou l assistant
+        # d alignement (196) pour elle si AlignReread est reste pose
+        $rr = $script:AlignReread
+        if ($rr -and $script:GwLastSoft -and [int]$rr.Step -gt 0 -and -not $script:WriteWarm -and -not $script:Cal -and -not $script:Restore -and
+            ((@($script:GwLastArgs) -join ' ') -ceq (@($rr.Cmds[[int]$rr.Step - 1]) -join ' '))) { $rr.Fault = $why; return $false }
+        $script:GwSoft = $false
+        # Restauration, verification de la disquette inseree : retour a l attente, qui dit la cause (Restore-ProbeFailed, 300)
+        if ($script:Restore -and [string]$script:Restore.Stage -eq 'probe') { $script:Restore.Hang = $true; return $false }
+        $script:GwHangWhy = $why; $script:GwHangMsg = [string](Get-GwReadStopText $h $f)
+        return $false
     }
     $script:GwHangN = 0; $script:GwSoft = $false
     $lost = [string](Get-GwHangOrigText)      # etape 12q
@@ -29287,11 +29360,12 @@ function Get-WriteStopEraseText {
     return (T "Écriture arrêtée pendant l'effacement : rien n'a été écrit ; les pistes déjà effacées sont vierges.")
 }
 
-function Stop-WriteCheck([switch]$GwError, [switch]$Erasing) {
+function Stop-WriteCheck([switch]$GwError, [switch]$Erasing, [switch]$Warm) {
     # Abandon (bouton Arreter, erreur gw, operation incomplete, fichier manquant) : rien n est reecrit ensuite.
     # Erreur gw pendant une passe de reecriture : verdict et tableau avec les mesures deja acquises.
     # 12.15 rc2 (D8-c) : -Erasing, arret pendant l effacement qui precede l ecriture (Get-WriteStopEraseText) : rien n est
     # ecrit, ni « Controle apres ecriture interrompu. » ni la ligne du contenu non verifie (ligne de l appelant, 540)
+    # 12.16 : -Warm, lecture de prechauffage arretee par le surveillant (600) : de meme ; libelle de Stop-WriteWarmup garde
     if (-not $script:Rep) { return }
     if ($GwError -and $script:Rep.Round -gt 0 -and $script:Rep.State.Count -gt 0) { Update-RepPartial; Complete-WriteCheck -GwError; return }
     # Relecture rc7 (R16) : arret pendant une passe de reecriture (Arreter) : pistes de la passe effacees en haute frequence
@@ -29304,7 +29378,7 @@ function Stop-WriteCheck([switch]$GwError, [switch]$Erasing) {
     $script:Rep = $null
     Exit-CheckTab                                         # 12.10 (lot 1, E11) : sans effet si la relecture n a pas commence
     if ($Erasing) { Set-WCalVerdict (T "Écriture arrêtée pendant l'effacement : rien n'a été écrit.") 'h1' }
-    else {
+    elseif (-not $Warm) {
         Set-WCalVerdict (T 'Contrôle après écriture interrompu.') 'h1'     # 12.8 (lot 3) : icone d etat dans l onglet Ecriture
         Append-Log (T 'Contrôle après écriture interrompu.')
     }
@@ -29330,12 +29404,12 @@ function Stop-WriteCheck([switch]$GwError, [switch]$Erasing) {
         }
         Append-Log ($tx -f "$(@($cdx).Count)", "$(Format-TrackList $cdx)")
     }
-    if (-not $script:GwWrProtFirst) {      # 12.16 : de meme
+    if (-not $script:GwWrProtFirst -and -not $Warm) {      # 12.16 : de meme
         if (-not $Erasing -and $rep.ByContent -and (-not $rep.Content -or $rep.Content.Done.Count -eq 0)) { Append-Log (T "La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image.") }
     }
     Complete-TargetWriteMemory $false                     # 12.11 rc8 (R17) : ecriture pour un lecteur cible non gardee (172)
     if (@($blank).Count -gt 0) { Append-Log ((Get-RepBlankText $rep) -f "$(Format-TrackList $blank)") }
-    Set-QualityStale 'checkabort'                         # 12.8 (lot 3a) : resultat de l onglet Qualite perime
+    Set-QualityStale $(if ($Warm) { 'nowrite' } else { 'checkabort' })      # 12.8 (lot 3a) : resultat de l onglet Qualite perime ; 12.16 : rien n a ete ecrit
     if ($script:Restore) { Stop-Restore (T 'contrôle des pistes interrompu') }
 }
 # --- 12.11 rc8 (R17) : recalage de la courbe croisee par une relecture du lecteur cible ---------------------------------
@@ -34505,13 +34579,14 @@ function Stop-AlignReread {
 
 function Invoke-AlignAnalysis {
     if ($null -ne $script:UiMarks) { Add-UiMark (T 'analyse de la mesure de qualité') }
-    # 12.8 (lot 3a) : analyse impossible : resultat affiche declare perime (ou carte vide avec la raison)
+    # 12.8 (lot 3a) : analyse impossible : resultat affiche declare perime (ou carte vide avec la raison). 12.16 : relecture des
+    # pistes en erreur oubliee aussi (AlignReread) : laissee posee, une autre lecture passait pour elle
     if (-not $script:AlignTmp -or -not (Test-Path -LiteralPath $script:AlignTmp)) {
-        Append-Log (T 'Mesure : fichier SCP absent, analyse impossible.'); $script:AlignLoop = $false; Set-QualityStale 'noscp'; return
+        Append-Log (T 'Mesure : fichier SCP absent, analyse impossible.'); $script:AlignReread = $null; $script:AlignLoop = $false; Set-QualityStale 'noscp'; return
     }
     $swAl = [System.Diagnostics.Stopwatch]::StartNew()   # 12.12 (vitesse) : duree au journal, case « Chrono » (Add-UiTiming, 110)
     # 12.14 : trou du raccord d ecriture d un duplicateur pres de l index non compte (-IdxJoin, Get-ScpIdxJoinDrop)
-    try { $tracks = Read-ScpFile $script:AlignTmp -IdxJoin } catch { Append-Log ((T "Mesure : {0}") -f "$($_.Exception.Message)"); $script:AlignLoop = $false; Set-QualityStale 'noscp'; return }
+    try { $tracks = Read-ScpFile $script:AlignTmp -IdxJoin } catch { Append-Log ((T "Mesure : {0}") -f "$($_.Exception.Message)"); $script:AlignReread = $null; $script:AlignLoop = $false; Set-QualityStale 'noscp'; return }
     if ($chkTime -and $chkTime.Checked) { Add-UiTiming (T 'analyse du flux de la mesure') $swAl.Elapsed.TotalMilliseconds }
 
     $last = @{}; $watch = @(); $crit = @(); $weakL = @(); $critK = @(); $nBad = 0
@@ -35471,6 +35546,7 @@ function Get-QualStaleText([string]$reason, [string]$at) {
         'thresholds' { return (T 'Seuils de jitter modifiés : relancez la mesure') }
         'written'    { return (T 'Disquette écrite depuis la mesure') }
         'checkabort' { return (T 'Contrôle après écriture interrompu.') }
+        'nowrite'    { return (T "L'écriture prévue est annulée : elle n'avait pas commencé.") }   # 12.16 : prechauffage arrete par le surveillant (Stop-WriteCheck -Warm, 170)
         'checknone'  { return (T 'Contrôle après écriture : aucune piste à relire.') }   # 12.8 (FIX-PISTES) : champ Pistes
         default      { if ($at) { return ((T 'Mesure interrompue : résultat de {0}') -f $at) } else { return '' } }
     }
@@ -46645,7 +46721,7 @@ function Get-CalibStopCause($cal, [bool]$gwError) {
         return @{ Kind = ''; Text = '' }
     }
     if ([string]$cal.StopBy -eq 'scp') { return @{ Kind = 'gw'; Text = (T 'relevé de la passe absent ou illisible') } }
-    if ($script:GwHangMsg) { return @{ Kind = 'gw'; Text = (T 'gw ne répondait plus pendant un effacement') } }      # 12.15 rc4 : surveillant des effacements (Test-GwHangEnd, 110)
+    if ($script:GwHangMsg) { return @{ Kind = 'gw'; Text = $(if ($script:GwHangWhy) { [string]$script:GwHangWhy } else { (T 'gw ne répondait plus pendant un effacement') }) } }      # 12.15 rc4 : surveillant (Test-GwHangEnd, 110) ; 12.16 : lecture
     if ([string]$cal.StopBy -eq 'launch') { return @{ Kind = 'gw'; Text = (T "gw n'a pas pu être lancé") } }
     if ($script:GwPortLost) { return @{ Kind = 'gw'; Text = (T "Greaseweazle déconnecté, gw n'a pas pu ouvrir son port, même à la nouvelle tentative") } }
     if ($script:GwLastIncomplete -and $script:GwWrProtFirst) { return @{ Kind = 'gw'; Text = (T "disquette protégée en écriture, rien n'a été effacé ni écrit") } }      # 12.16
@@ -52185,12 +52261,15 @@ function Start-RestoreProbe {
 }
 
 function Restore-ProbeFailed {
-    # Sonde sans resultat (pas de disquette, pas d index) : retour a l attente plutot qu un abandon
+    # Sonde sans resultat (pas de disquette, pas d index) : retour a l attente plutot qu un abandon. 12.16 : Hang, lecture de la
+    # sonde arretee par le surveillant (Test-GwHangEnd, 110) : la consigne dit cette cause
     $r = $script:Restore
     $script:Chain.Clear()
     $r.Override = $false
     Set-RsStep 3 'pending'
-    Enter-RestoreWait (T 'Aucune disquette lisible n''a été détectée dans le lecteur de destination.')
+    $x = (T 'Aucune disquette lisible n''a été détectée dans le lecteur de destination.')
+    if ($r.Hang) { $r.Hang = $false; $x = (T "gw ne répondait plus pendant la vérification de la disquette insérée : Studio l'a arrêté. Vérifiez le câble USB, l'alimentation du lecteur et la disquette.") }
+    Enter-RestoreWait $x
 }
 
 function Complete-RestoreProbe {
@@ -56454,25 +56533,32 @@ $timer.Add_Tick({
                     Invoke-NextChainStep
                 } else {
                     $why = ((T "gw a retourné le code {0}, voir le journal") -f "$code")
-                    if ($script:GwHangMsg) { $why = (T 'gw ne répondait plus pendant un effacement') }      # 12.15 rc4
+                    $warm = [bool]$script:WriteWarm       # 12.16 : avant Stop-Restore, qui arrete le prechauffage
+                    if ($script:GwHangMsg) { $why = $(if ($script:GwHangWhy) { [string]$script:GwHangWhy } else { (T 'gw ne répondait plus pendant un effacement') }) }      # 12.15 rc4 ; 12.16 : lecture
                     if ($script:Restore -and $script:Restore.Stage -eq 'probe') { Restore-ProbeFailed }
                     elseif ($script:Restore -and -not ($script:Rep -and $script:Rep.Round -gt 0)) { Stop-Restore $why }
                     $script:Chain.Clear(); $script:WriteQueue.Clear()
                     Stop-WriteWarmup    # defensif : une lecture de prechauffage est « soft »
                     Append-Log (T 'Séquence interrompue : gw a retourné une erreur.')
-                    if ($txtCmpResult.Text -like ((T 'Comparaison en cours') + '*')) { $txtCmpResult.Text = ((T "ÉCHEC : gw a retourné le code {0}. Voir le journal.") -f "$code") }
+                    if ($txtCmpResult.Text -like ((T 'Comparaison en cours') + '*')) { $txtCmpResult.Text = $(if ($script:GwHangWhy) { ((T "ÉCHEC : {0}") -f [string]$script:GwHangWhy) } else { ((T "ÉCHEC : gw a retourné le code {0}. Voir le journal.") -f "$code") }) }
                     # 12.8 (lot 3a) : toute mesure de qualite (et non plus la seule mesure continue) : resultat affiche perime
                     if ($script:AlignLoop) { $script:AlignLoop = $false; $script:AlignNextAt = $null }
                     if ($script:QualView.State -eq 'run' -and $script:QualView.Kind -eq 'measure') { Set-QualityStale 'gwerror' }
-                    if ($script:Rep) { Stop-WriteCheck -GwError }
+                    if ($script:Rep) { Stop-WriteCheck -GwError -Warm:([bool]($warm -and $script:GwHangWhy)) }
                     if ($script:Cal) { Stop-PrecompCalib -GwError }       # 12.8 (VAL01) : passe du nouvel essai : jugement garde
+                    # 12.16 : lecture de prechauffage arretee par le surveillant, ecriture sans controle : comme « Arreter » (540) et
+                    # Reset-GwSequence (110) : fichiers de la table par motif supprimes, memoire en attente retiree
+                    if ($warm -and $script:GwHangWhy) {
+                        if ($script:PatternPlan) { Remove-PatternFiles }
+                        if ($script:TargetWritePending) { Complete-TargetWriteMemory $false }
+                    }
                 }
             }
-            if ($code -ne 0 -and -not $soft -and $script:Restore -and -not $script:Restore.Waiting) { Stop-Restore $(if ($script:GwHangMsg) { (T 'gw ne répondait plus pendant un effacement') } else { ((T "gw a retourné le code {0}, voir le journal") -f "$code") }) }
+            if ($code -ne 0 -and -not $soft -and $script:Restore -and -not $script:Restore.Waiting) { Stop-Restore $(if ($script:GwHangMsg -and $script:GwHangWhy) { [string]$script:GwHangWhy } elseif ($script:GwHangMsg) { (T 'gw ne répondait plus pendant un effacement') } else { ((T "gw a retourné le code {0}, voir le journal") -f "$code") }) }
         } else {
             Read-GwOutput $false
             [void](Test-GwSilence (Get-Date))      # 12.15 rc2 (D8-k) : gw silencieux depuis GwSilentWarnSec : une ligne
-            [void](Test-GwEraseHang (Get-Date))    # 12.15 rc4 : effacement qui ne repond plus : gw arrete, relance a sa fin
+            [void](Test-GwEraseHang (Get-Date))    # 12.15 rc4 : effacement qui ne repond plus : gw arrete, relance a sa fin ; 12.16 : lecture, arretee sans relance
         }
     }
     # 12.11 rc3 (R5) : nouvelle tentative de la commande gw sans port, a son heure (Test-GwPortRetry, 110)
@@ -56527,8 +56613,9 @@ $timer.Add_Tick({
     # 12.11 : fin de sequence : une fois l application au repos, la barre d etat annonce le resultat de l operation
     # (Set-SeqEnd), sans compteur ni barre ; jamais sur l echec de la derniere commande gw (110)
     Update-SeqEnd
-    # 12.15 rc4 : effacement abandonne par le surveillant (Test-GwHangEnd, 110) : avis montre une fois, l application au repos
-    if ($script:GwHangMsg -and (Test-OpIdle)) { $hgm = $script:GwHangMsg; $script:GwHangMsg = ''; [void](Show-AppMessage $hgm (T 'Effacement interrompu') 'OK' 'Warning') }
+    # 12.15 rc4 : effacement abandonne par le surveillant (Test-GwHangEnd, 110) : avis montre une fois, l application au repos ;
+    # 12.16 : de meme pour une lecture arretee
+    if ($script:GwHangMsg -and (Test-OpIdle)) { $hgm = $script:GwHangMsg; $hgt = $(if ($script:GwHangWhy) { (T 'Lecture interrompue') } else { (T 'Effacement interrompu') }); $script:GwHangMsg = ''; $script:GwHangWhy = ''; [void](Show-AppMessage $hgm $hgt 'OK' 'Warning') }
     # 12.11 rc3 (R3) : plus de detection des lecteurs au demarrage (seule la carte « Tester le Greaseweazle » en lance une)
     # Alignement : passe suivante en mode continu
     if ($script:AlignLoop -and $script:AlignNextAt -and -not $script:GwProc -and -not $script:GwPortRetry -and -not $script:Cal -and -not $script:Rep -and -not $script:Restore -and $script:Chain.Count -eq 0 -and (Get-Date) -ge $script:AlignNextAt) {

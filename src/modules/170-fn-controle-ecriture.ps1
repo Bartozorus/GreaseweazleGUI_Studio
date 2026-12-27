@@ -3159,11 +3159,12 @@ function Get-WriteStopEraseText {
     return (T "Écriture arrêtée pendant l'effacement : rien n'a été écrit ; les pistes déjà effacées sont vierges.")
 }
 
-function Stop-WriteCheck([switch]$GwError, [switch]$Erasing) {
+function Stop-WriteCheck([switch]$GwError, [switch]$Erasing, [switch]$Warm) {
     # Abandon (bouton Arreter, erreur gw, operation incomplete, fichier manquant) : rien n est reecrit ensuite.
     # Erreur gw pendant une passe de reecriture : verdict et tableau avec les mesures deja acquises.
     # 12.15 rc2 (D8-c) : -Erasing, arret pendant l effacement qui precede l ecriture (Get-WriteStopEraseText) : rien n est
     # ecrit, ni « Controle apres ecriture interrompu. » ni la ligne du contenu non verifie (ligne de l appelant, 540)
+    # 12.16 : -Warm, lecture de prechauffage arretee par le surveillant (600) : de meme ; libelle de Stop-WriteWarmup garde
     if (-not $script:Rep) { return }
     if ($GwError -and $script:Rep.Round -gt 0 -and $script:Rep.State.Count -gt 0) { Update-RepPartial; Complete-WriteCheck -GwError; return }
     # Relecture rc7 (R16) : arret pendant une passe de reecriture (Arreter) : pistes de la passe effacees en haute frequence
@@ -3176,7 +3177,7 @@ function Stop-WriteCheck([switch]$GwError, [switch]$Erasing) {
     $script:Rep = $null
     Exit-CheckTab                                         # 12.10 (lot 1, E11) : sans effet si la relecture n a pas commence
     if ($Erasing) { Set-WCalVerdict (T "Écriture arrêtée pendant l'effacement : rien n'a été écrit.") 'h1' }
-    else {
+    elseif (-not $Warm) {
         Set-WCalVerdict (T 'Contrôle après écriture interrompu.') 'h1'     # 12.8 (lot 3) : icone d etat dans l onglet Ecriture
         Append-Log (T 'Contrôle après écriture interrompu.')
     }
@@ -3202,11 +3203,11 @@ function Stop-WriteCheck([switch]$GwError, [switch]$Erasing) {
         }
         Append-Log ($tx -f "$(@($cdx).Count)", "$(Format-TrackList $cdx)")
     }
-    if (-not $script:GwWrProtFirst) {      # 12.16 : de meme
+    if (-not $script:GwWrProtFirst -and -not $Warm) {      # 12.16 : de meme
         if (-not $Erasing -and $rep.ByContent -and (-not $rep.Content -or $rep.Content.Done.Count -eq 0)) { Append-Log (T "La vérification de gw n'était pas demandée pour cette écriture : le contenu de la disquette n'est pas vérifié. Réécrivez l'image.") }
     }
     Complete-TargetWriteMemory $false                     # 12.11 rc8 (R17) : ecriture pour un lecteur cible non gardee (172)
     if (@($blank).Count -gt 0) { Append-Log ((Get-RepBlankText $rep) -f "$(Format-TrackList $blank)") }
-    Set-QualityStale 'checkabort'                         # 12.8 (lot 3a) : resultat de l onglet Qualite perime
+    Set-QualityStale $(if ($Warm) { 'nowrite' } else { 'checkabort' })      # 12.8 (lot 3a) : resultat de l onglet Qualite perime ; 12.16 : rien n a ete ecrit
     if ($script:Restore) { Stop-Restore (T 'contrôle des pistes interrompu') }
 }
