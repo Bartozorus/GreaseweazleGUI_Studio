@@ -56557,6 +56557,7 @@ $timer.Add_Tick({
                 } else {
                     $why = ((T "gw a retourné le code {0}, voir le journal") -f "$code")
                     $warm = [bool]$script:WriteWarm       # 12.16 : avant Stop-Restore, qui arrete le prechauffage
+                    $hang = [bool]$script:GwHangMsg       # 12.16 : gw arrete par le surveillant (Test-GwHangEnd, 110), sans relance
                     if ($script:GwHangMsg) { $why = $(if ($script:GwHangWhy) { [string]$script:GwHangWhy } else { (T 'gw ne répondait plus pendant un effacement') }) }      # 12.15 rc4 ; 12.16 : lecture
                     if ($script:Restore -and $script:Restore.Stage -eq 'probe') { Restore-ProbeFailed }
                     elseif ($script:Restore -and -not ($script:Rep -and $script:Rep.Round -gt 0)) { Stop-Restore $why }
@@ -56569,9 +56570,10 @@ $timer.Add_Tick({
                     if ($script:QualView.State -eq 'run' -and $script:QualView.Kind -eq 'measure') { Set-QualityStale 'gwerror' }
                     if ($script:Rep) { Stop-WriteCheck -GwError -Warm:([bool]($warm -and $script:GwHangWhy)) }
                     if ($script:Cal) { Stop-PrecompCalib -GwError }       # 12.8 (VAL01) : passe du nouvel essai : jugement garde
-                    # 12.16 : lecture de prechauffage arretee par le surveillant, ecriture sans controle : comme « Arreter » (540) et
-                    # Reset-GwSequence (110) : fichiers de la table par motif supprimes, memoire en attente retiree
-                    if ($warm -and $script:GwHangWhy) {
+                    # 12.16 : lecture de prechauffage ou effacement arretes par le surveillant, ecriture sans controle : comme « Arreter »
+                    # (540) et Reset-GwSequence (110) : fichiers de la table par motif supprimes, memoire en attente retiree. Avec un
+                    # controle, Stop-WriteCheck l a deja fait. Sinon, l arret d une lecture suivante disait cette ecriture interrompue
+                    if ($hang) {
                         if ($script:PatternPlan) { Remove-PatternFiles }
                         if ($script:TargetWritePending) { Complete-TargetWriteMemory $false }
                     }

@@ -64,7 +64,8 @@ $Wt = Get-TestRoot $Wt
 #      bloque ensuite : ses textes a lui ; R22 analyse d une mesure impossible : relecture des pistes en erreur oubliee
 #  R23  prechauffage de l ecriture d une restauration ; R24 restauration, lecture sans etape suivante ; R25 prechauffage d une
 #      calibration ; R26 mesure de qualite, continue comprise ; R27 gw non lance, avis d une lecture arretee pas encore montre
-#  R18  image de 0 octet refusee avant tout effacement, toute mesure et toute calibration
+#  R18  image de 0 octet refusee avant tout effacement, toute mesure et toute calibration ; R28 effacement bloque trois fois avant une
+#      ecriture sans controle : memoire de l ecriture pour le lecteur cible retiree et fichiers de la table par motif supprimes, comme avec un controle
 # Harnais : fonctions de logic-cible-facteur, logic-controle-contenu et logic-table-motif-ecriture ; toutes les fonctions reelles
 # des modules, dont Start-Gw (seule la creation du processus est remplacee), la branche gw du minuteur et les gestionnaires
 # d « Arreter » et de la fermeture. gw est un objet simule, l horloge aussi (Get-Date remplacee) : aucun processus, aucune
@@ -1459,6 +1460,24 @@ Invoke-WpCase 'R27' 'restauration, gw non lance alors que l avis d un arret prec
         Start-Gw $rTmp; if ("$($script:BlWhy -join ' , ')" -cne "restauration : $($c[2])" -or $script:Restore -or $script:GwProc) { "bilan $rd, « $($c[1]) » : « $($script:BlWhy -join ' , ') »" }
     } }
     $script:GwHangMsg = ''; $script:GwHangWhy = ''
+}
+Invoke-WpCase 'R28' 'effacement bloque trois fois avant une ecriture pour le lecteur cible sans controle : la memoire en attente finit avec elle, dite une fois comme avec un controle, et les fichiers de la table par motif sont supprimes ; rien de cette ecriture n est dit a l arret d une lecture suivante' {
+    $tI = 'Écriture pour le lecteur cible 0 interrompue : elle ne servira pas à recaler la courbe croisée A → 0.'; $h3 = @{ 0 = @{ K = 1 }; 1 = @{ K = 1 }; 2 = @{ K = 1 } }; $lw = $script:LastTargetWrites; $f = Join-Path $script:TempDir 'motif-essai.tmp'
+    try {
+        foreach ($c in @(@{ N = 'controle'; R = 'n=8'; P = $h3; K = 3 }, @{ N = 'sans controle'; R = 'n=8;seule'; P = $h3; K = 3 }, @{ N = 'rapide sans controle'; R = 'rapide;seule'; P = $h3; K = 3 }, @{ N = 'deuxieme passe'; R = 'n=8;seule'; P = @{ 1 = @{ K = 1 }; 2 = @{ K = 1 }; 3 = @{ K = 1 } }; K = 4 }, @{ N = 'relance reussie'; R = 'n=8;seule'; P = @{ 0 = @{ K = 1 } }; K = 0 }, @{ N = 'temoin sans blocage'; R = 'n=8;seule'; P = $null; K = 0 })) {
+            $script:LastTargetWrites = @{}; Start-BlWrite 'k' $c.R $c.P; $n = $c.N; $chk = ($n -ceq 'controle'); if (-not $script:TargetWritePending -or [bool]$script:Rep -ne $chk -or $script:PatternPlan) { "$n : depart, memoire $([bool]$script:TargetWritePending), controle $([bool]$script:Rep), table $([bool]$script:PatternPlan)" }
+            if ($c.K) { [System.IO.File]::WriteAllBytes($f, (New-Object byte[] 4)); $script:PatternPlan = @{ File = $f; Ref = ''; Tracks = @{} }; if ($chk) { $script:Rep.Pat = $script:PatternPlan } }      # table par motif : un fichier prepare
+            Wait-BlEnd; Step-BlN 20; $l = @($script:FkLog | Where-Object { "$_" -ceq $tI }).Count
+            if ($c.K) {
+                if ($script:BlCmds.Count -ne $c.K -or $script:BlMsg.Count -ne 1 -or -not ([string]$script:BlMsg[0]).StartsWith("Effacement interrompu|OK|Warning|") -or (Get-LogCount 'Séquence interrompue : gw a retourné une erreur.') -ne 1) { "$n : $($script:BlCmds.Count) commandes, « $($script:BlMsg -join ' / ') »" }
+                if ($script:TargetWritePending -or $l -ne 1 -or $script:LastTargetWrites.Count) { "$n : memoire en attente $([bool]$script:TargetWritePending), ligne $l fois, gardee $($script:LastTargetWrites.Count)" }
+                if ($script:PatternPlan -or (Test-Path -LiteralPath $f)) { "$n : table par motif $([bool]$script:PatternPlan), fichier $(Test-Path -LiteralPath $f)" }
+            } elseif ($l -or $script:TargetWritePending -or $script:LastTargetWrites.Count -ne 1 -or -not $script:LastTargetWrites.ContainsKey('A>0') -or [string]$script:LastTargetWrites['A>0'].Image -cne 'k.ipf') { "$n : ecriture finie non gardee, ligne $l fois" }
+            # Lecture lancee ensuite, arretee par l utilisateur
+            $script:FkLog.Clear(); $script:BlPlan = @{}; $script:BlPlan[$script:BlCmds.Count] = $rHg; Start-Gw $rTmp; Step-BlN 5; Invoke-BlStop; Step-BlN 10
+            $x = @($script:FkLog | Where-Object { "$_" -match '^Écriture pour le lecteur cible' }); if ($x.Count) { "$n, lecture suivante arretee : « $($x -join ' / ') »" }
+        }
+    } finally { $script:LastTargetWrites = $lw }
 }
 Invoke-WpCase 'R14' 'comparaison : echec avec la cause, images jamais comparees' {
     Start-RdCmd $rTmp $rHg; $txtCmpResult.Text = 'Comparaison en cours...'; Get-RdBad 'comparaison' (Get-RdMsg $tRs); if ($txtCmpResult.Text -cne "ÉCHEC : $tRc" -or $script:BlWhy.Count) { "« $($txtCmpResult.Text) », $($script:BlWhy -join ' , ')" }; $txtCmpResult.Text = ''
