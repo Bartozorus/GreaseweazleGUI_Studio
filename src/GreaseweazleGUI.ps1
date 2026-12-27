@@ -3386,6 +3386,21 @@ $script:I18n['écriture à vérifier'] = 'write to be checked'
 $script:I18n['écriture à refaire'] = 'write to be redone'
 $script:I18n["Bibliothèque : l'écriture a échoué, elle est à refaire. L'onglet Écriture garde l'image et les réglages de l'opération : {0}, {1}."] = 'Library: the write failed, it must be done again. The Write tab keeps the image and the settings of the operation: {0}, {1}.'
 $script:I18n["Bibliothèque : l'écriture a échoué, elle est à refaire. L'onglet Écriture garde l'image {0} et les réglages de l'opération ({1})."] = 'Library: the write failed, it must be done again. The Write tab keeps the image {0} and the settings of the operation ({1}).'
+# 12.16, lot B : plus long silence de gw (600), avis de 90 secondes d apres ce que gw est en train de faire (Test-GwSilence, 110)
+$script:I18n["Plus long silence de gw pendant cette commande : {0} s, après la ligne « {1} »."] = 'Longest gw silence during this command: {0} s, after the line "{1}".'
+$script:I18n["Plus long silence de gw pendant cette commande : {0} s, avant sa première ligne."] = 'Longest gw silence during this command: {0} s, before its first line.'
+$script:I18n["gw n'a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). Si rien ne vient, Studio arrêtera cette lecture après {2} s de silence."] = 'gw has shown no output for {0} s (last line received: "{1}"). If nothing comes, Studio will stop this read after {2} s of silence.'
+$script:I18n["gw n'a rien affiché depuis {0} s. Toutes les pistes ont été vues : gw finit la dernière ou enregistre l'image. Ne l'arrêtez pas, la lecture serait perdue. Si rien ne change après plusieurs minutes, cliquez sur « Arrêter » : la lecture sera à refaire."] = 'gw has shown no output for {0} s. All tracks have been seen: gw is finishing the last one or saving the image. Do not stop it, the read would be lost. If nothing changes after several minutes, click "Stop": the read will have to be done again.'
+$script:I18n["gw n'a rien affiché depuis {0} s : gw finit une lecture de préchauffage. Si rien ne change après plusieurs minutes, cliquez sur « Arrêter » : l'opération sera annulée."] = 'gw has shown no output for {0} s: gw is finishing a warm-up read. If nothing changes after several minutes, click "Stop": the operation will be cancelled.'
+$script:I18n["gw n'a rien affiché depuis {0} s pendant l'écriture de la piste {1} : il est peut-être bloqué. Studio n'arrête pas une écriture de lui-même. Si rien ne bouge, cliquez sur « Arrêter », puis relancez l'opération."] = 'gw has shown no output for {0} s while writing track {1}: it may be stuck. Studio does not stop a write by itself. If nothing moves, click "Stop", then start the operation again.'
+$script:I18n["gw n'a rien affiché depuis {0} s pendant l'écriture de la piste {1} : il est peut-être bloqué. Studio n'arrête pas une écriture de lui-même. Si rien ne bouge, cliquez sur « Arrêter »."] = 'gw has shown no output for {0} s while writing track {1}: it may be stuck. Studio does not stop a write by itself. If nothing moves, click "Stop".'
+$script:I18n["gw n'a rien affiché depuis {0} s et n'a annoncé aucune piste de cette écriture : il prépare peut-être l'image, ce qui peut être long. Cette commande n'a encore rien écrit. Attendez ; si rien ne change après plusieurs minutes, cliquez sur « Arrêter »."] = 'gw has shown no output for {0} s and has announced no track of this write: it may be preparing the image, which can take long. This command has not written anything yet. Wait; if nothing changes after several minutes, click "Stop".'
+$script:I18n["gw n'a rien affiché depuis {0} s : l'écriture est annoncée, mais la première piste n'est pas commencée. Si rien ne bouge, cliquez sur « Arrêter »."] = 'gw has shown no output for {0} s: the write is announced, but the first track has not started. If nothing moves, click "Stop".'
+$script:I18n["gw n'a rien affiché depuis {0} s, mais son bilan est reçu : l'écriture est finie et gw se ferme. Si rien ne change, cliquez sur « Arrêter »."] = 'gw has shown no output for {0} s, but its summary was received: the write is finished and gw is closing. If nothing changes, click "Stop".'
+$script:I18n["gw ne répond pas : Studio va bientôt arrêter cette lecture"] = 'gw is not responding: Studio will soon stop this read'
+$script:I18n["gw finit la lecture et enregistre l'image : attendez"] = 'gw is finishing the read and saving the image: please wait'
+$script:I18n["gw finit une lecture de préchauffage : attendez"] = 'gw is finishing a warm-up read: please wait'
+$script:I18n["Piste {0} : gw ne répond pas. Si rien ne bouge, cliquez sur « Arrêter »"] = 'Track {0}: gw is not responding. If nothing moves, click "Stop"'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -6688,7 +6703,8 @@ $script:GwPortRetry = $null; $script:GwPortRetryMs = 3000
 # 12.15 rc2 (D8-k) : gw silencieux : aucune ligne de gw depuis GwSilentWarnSec secondes pendant une commande : une ligne de
 # journal (Test-GwSilence, 110), sans arret. GwLastOut : heure de la derniere ligne recue (ou du lancement), GwLastLine :
 # cette ligne, GwSilentWarned : ligne deja ecrite pour ce silence. 90 s : une passe d effacement haute frequence d une
-# disquette entiere dure environ 41 s et gw ecrit une ligne par piste
+# disquette entiere dure environ 41 s et gw ecrit une ligne par piste. 12.16 : silence observe (GwQuietMs), texte d apres ce que
+# gw fait, dit aussi dans la barre d etat entre deux pistes et a la fin d une lecture
 $script:GwSilentWarnSec = 90; $script:GwLastOut = $null; $script:GwLastLine = ''; $script:GwSilentWarned = $false
 # 12.15 rc4 : surveillant des effacements (Test-GwEraseHang, Test-GwHangEnd, 110) : gw peut ne plus repondre au debut d un
 # effacement haute frequence, et attendre sans fin. Apres GwHangSec secondes de silence OBSERVE sur une ligne « Erasing Track »
@@ -6697,13 +6713,23 @@ $script:GwSilentWarnSec = 90; $script:GwLastOut = $null; $script:GwLastLine = ''
 # GwHangStuckSec secondes apres l arret demande : message, et pas de relance
 $script:GwHangSec = 15; $script:GwHangMax = 2; $script:GwHangLateSec = 60; $script:GwHangStuckSec = 10
 # Etape 12r : effacement sans aucune piste annoncee depuis son lancement : dit apres GwNoLineSec secondes de silence observe, sans arret
-# (valeur de prudence, non mesuree) ; GwNoLine : la barre d etat le dit encore ; GwHangMany : plus d une piste a pu etre effacee
+# (valeur de prudence, non mesuree) ; GwNoLine : la barre d etat dit encore ce silence, ou celui de Test-GwSilence (12.16) ;
+# GwHangMany : plus d une piste a pu etre effacee
 $script:GwNoLineSec = 30; $script:GwNoLine = $false; $script:GwHangMany = $false
 # GwHang : arret demande (@{ Track ; Sec ; Disk ; At ; Tick ; Chain ; Queue ; WaitMs ; Stuck }) ; GwHangN : relances faites de la commande ;
 # GwHangOff : « Arreter » ou fermeture, gw pas encore fini : ni arret ni relance de cette commande ; GwHangMsg : avis a montrer
 # au repos (600) ; GwQuiet* : silence compte, derniere ligne vue (GwLastOut) et dernier passage du minuteur
 $script:GwHang = $null; $script:GwHangN = 0; $script:GwHangOff = $false; $script:GwHangMsg = ''
 $script:GwQuietRef = $null; $script:GwQuietAt = $null; $script:GwQuietMs = 0.0
+# 12.16 : table de Get-GwHangRule (110), une ligne par commande gw dont le silence peut demander un arret : premier argument (Verb),
+# argument qui l exclut (Not), delai en secondes (Sec, plus PerRev par tour), relances (Max), derniere ligne exigee (Line), ou
+# lecture entre deux pistes (Between : au moins une piste vue, pas toutes)
+$script:GwHangRows = @(
+    @{ Verb = 'erase'; Not = '--revs*'; Sec = [double]$script:GwHangSec; PerRev = 0.0; Max = [int]$script:GwHangMax; Line = '^T(\d+)\.(\d+)\b[^:]*: Erasing Track'; Between = $false },
+    @{ Verb = 'read'; Not = ''; Sec = 120.0; PerRev = 1.5; Max = 0; Line = ''; Between = $true })
+# 12.16 : plus long silence de la commande en cours (GwQuietMax, en ms) et ligne d avant ce silence (GwQuietMaxLine), dits au
+# journal a sa fin au-dela de GwQuietLogSec secondes (600) ; GwHangWhy : cause d un arret par le surveillant autre qu un effacement
+$script:GwQuietLogSec = 20; $script:GwQuietMax = 0.0; $script:GwQuietMaxLine = ''; $script:GwHangWhy = ''
 $script:GwLastIncomplete = $false   # dernier gw termine avec le code 0 mais incomplet (prechauffage)
 $script:GwDriveKey  = $null     # lecteur du gw en cours s il peut faire tourner le moteur (DriveActivity, mise a jour par le
                                 # minuteur a la fin de la commande, seulement si le moteur a tourne)
@@ -8991,6 +9017,7 @@ function Start-Gw([string[]]$gwArgs, [switch]$Soft) {
     if (-not $script:Detect) { Append-Log ">>> gw $argLine" $true }
     $script:GwStart = Get-Date; $script:GwLines = 0
     $script:GwLastOut = $script:GwStart; $script:GwLastLine = ''; $script:GwSilentWarned = $false; $script:GwNoLine = $false   # 12.15 rc2 (D8-k)
+    $script:GwQuietMax = 0.0; $script:GwQuietMaxLine = ''      # 12.16 : plus long silence de cette commande (Test-GwEraseHang, 600)
 
     # gw.exe est appele directement (aucun cmd.exe intermediaire) ; sa sortie est redirigee
     # dans le processus et lue par des gestionnaires d'evenements qui remplissent une file
@@ -9079,26 +9106,84 @@ function Drain-GwReader($reader, [ref]$task) {
     }
 }
 
+function Get-GwHangRule([string[]]$a, [int]$seen, [int]$total, [double]$quietMs, [string]$last, [bool]$sum) {
+    # 12.16 : decision pour la commande gw en cours, d apres ses arguments ($a), ses pistes vues et annoncees, le silence observe
+    # (ms), sa derniere ligne et son bilan d ecriture recu ou non. Sans effet. Rend @{ Verb ; Track : piste de la derniere ligne ;
+    # Sec : delai avant l arret, 0 si aucun ; Max : relances ; Stop : delai atteint (table GwHangRows, 040) ; Notice : avis de
+    # GwSilentWarnSec, '' (aucun), 'log' (texte general), 'read', 'save', 'write', 'prep', 'start' ou 'done' (Test-GwSilence) }
+    $a = @($a | Where-Object { $null -ne $_ })
+    $r = @{ Verb = $(if ($a.Count -ge 2) { [string]$a[0] } else { '' }); Track = ''; Sec = 0.0; Max = 0; Stop = $false; Notice = '' }
+    if ($last -match '^T(\d+)\.(\d+)\b') { $r.Track = "$($Matches[1]).$($Matches[2])" }
+    # Sans --revs : 3 tours supposes, valeur de reserve (avec un format, gw prend le nombre de tours du format)
+    $rv = 3; foreach ($x in $a) { if ($x -match '^--revs=(\d+)$') { $rv = [int]$Matches[1] } }
+    foreach ($w in @($script:GwHangRows)) {
+        if ($null -eq $w -or [string]$w.Verb -cne $r.Verb) { continue }
+        if ($w.Not -and @($a -like [string]$w.Not).Count -gt 0) { continue }
+        if ($w.Line -and $last -notmatch [string]$w.Line) { continue }
+        if ($w.Between -and ($a -ccontains '--help' -or -not ($total -gt 0 -and $seen -ge 1 -and $seen -lt $total))) { continue }
+        $r.Sec = [double]$w.Sec + [double]$w.PerRev * $rv; $r.Max = [int]$w.Max
+        $r.Stop = ($quietMs -ge 1000.0 * $r.Sec)
+    }
+    if ($quietMs -lt 1000.0 * [double]$script:GwSilentWarnSec) { return $r }
+    $r.Notice = 'log'
+    # Commande libre comprise (un seul argument) : « gw update » ne s arrete pas, « gw clean » n affiche rien pendant une passe
+    if ($a.Count -gt 0 -and $a[0] -match '^\s*(--\S+\s+)*(update|clean)(\s|$)') { $r.Notice = '' }
+    elseif ($a -ccontains '--help') { }
+    elseif ($r.Verb -ceq 'read' -and $total -gt 0 -and $seen -ge 1) { $r.Notice = $(if ($seen -lt $total) { 'read' } else { 'save' }) }
+    elseif ($r.Verb -ceq 'write') {
+        if ($sum) { $r.Notice = 'done' }
+        elseif ($seen -eq 0) { $r.Notice = $(if ($total -gt 0) { 'start' } else { 'prep' }) }
+        elseif ($r.Track) { $r.Notice = 'write' }
+    }
+    return $r
+}
+
 function Test-GwSilence([datetime]$now) {
     # 12.15 rc2 (D8-k) : commande gw en cours sans aucune ligne depuis GwSilentWarnSec secondes (depuis son lancement ou sa
-    # derniere ligne, GwLastOut, Read-GwOutput) : une ligne de journal, une seule par silence (une nouvelle ligne de gw
-    # rearme) ; aucun arret, une commande peut rester longtemps sur une piste difficile. Appelee par le minuteur (600)
-    # tant que gw tourne. Rend vrai quand la ligne est ecrite
-    # 12.15 rc4 : jamais pendant « gw update » (commande libre comprise) : la ligne invitait a l arreter
+    # derniere ligne) : une ligne de journal, une seule par silence (une nouvelle ligne de gw rearme) ; aucun arret ici.
+    # Appelee par le minuteur (600) tant que gw tourne, juste avant Test-GwEraseHang. Rend vrai quand la ligne est ecrite
+    # 12.16 : silence OBSERVE (GwQuietMs, Test-GwEraseHang), et non plus l heure du poste : une veille n est pas du silence. Texte
+    # d apres ce que gw est en train de faire (Get-GwHangRule), aussi dans la barre d etat entre deux pistes d une lecture ou
+    # d une ecriture et a la fin d une lecture (GwNoLine : retablie a la ligne suivante de gw) ; rien pendant « gw update » (la
+    # ligne invitait a l arreter) ni « gw clean »
     if (-not $script:GwProc -or $script:GwSilentWarned -or $script:GwLastOut -isnot [datetime] -or $script:Detect) { return $false }
-    if ([string]@($script:GwLastArgs)[0] -match '^\s*(--\S+\s+)*update(\s|$)') { return $false }
-    $s = ($now - $script:GwLastOut).TotalSeconds
-    if ($s -lt [double]$script:GwSilentWarnSec) { return $false }
+    if ($script:GwHangOff) { return $false }                              # « Arreter » deja demande
+    if ($script:GwQuietRef -ne $script:GwLastOut) { return $false }       # ligne recue depuis le dernier comptage : GwQuietMs date d avant elle
+    $hr = Get-GwHangRule ([string[]]@($script:GwLastArgs)) $(if ($script:ProgSeen) { $script:ProgSeen.Count } else { 0 }) ([int]$script:ProgTotal) ([double]$script:GwQuietMs) ([string]$script:GwLastLine) ([bool]$script:GwWriteSummary)
+    if (-not $hr.Notice) { return $false }
     $script:GwSilentWarned = $true
-    $sec = "$([int][math]::Floor($s))"
+    $sec = "$([int][math]::Floor([double]$script:GwQuietMs / 1000.0))"
     $ll = [string]$script:GwLastLine
     if ($ll.Length -gt 120) { $ll = $ll.Substring(0, 117) + '...' }
     # Etape 12q : disquette d origine d une restauration en partie effacee : sans « relancez » (Get-RestoreLostText, 300)
     $ol = [bool]($script:Restore -and $script:Restore.OnOriginal -and (Get-RestoreLostText))
-    if ($ll -and $ol) { Append-Log ((T "gw n'a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). La commande continue ; si rien ne bouge, cliquez sur « Arrêter ».") -f $sec, $ll) }
+    $warm = [bool]($script:WriteWarm -or ($script:Cal -and [string]$script:Cal.Stage -eq 'warmup'))
+    $st = ''; $ic = 'err'; $n = [string]$hr.Notice
+    if ($n -ceq 'read') {
+        Append-Log ((T "gw n'a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). Si rien ne vient, Studio arrêtera cette lecture après {2} s de silence.") -f $sec, $ll, "$([int][math]::Ceiling($hr.Sec))")
+        $st = (T "gw ne répond pas : Studio va bientôt arrêter cette lecture")
+    }
+    elseif ($n -ceq 'save' -and $warm) {
+        Append-Log ((T "gw n'a rien affiché depuis {0} s : gw finit une lecture de préchauffage. Si rien ne change après plusieurs minutes, cliquez sur « Arrêter » : l'opération sera annulée.") -f $sec)
+        $st = (T "gw finit une lecture de préchauffage : attendez"); $ic = 'run'
+    }
+    elseif ($n -ceq 'save') {
+        Append-Log ((T "gw n'a rien affiché depuis {0} s. Toutes les pistes ont été vues : gw finit la dernière ou enregistre l'image. Ne l'arrêtez pas, la lecture serait perdue. Si rien ne change après plusieurs minutes, cliquez sur « Arrêter » : la lecture sera à refaire.") -f $sec)
+        $st = (T "gw finit la lecture et enregistre l'image : attendez"); $ic = 'run'
+    }
+    elseif ($n -ceq 'write') {
+        if ($ol) { Append-Log ((T "gw n'a rien affiché depuis {0} s pendant l'écriture de la piste {1} : il est peut-être bloqué. Studio n'arrête pas une écriture de lui-même. Si rien ne bouge, cliquez sur « Arrêter ».") -f $sec, $hr.Track) }
+        else { Append-Log ((T "gw n'a rien affiché depuis {0} s pendant l'écriture de la piste {1} : il est peut-être bloqué. Studio n'arrête pas une écriture de lui-même. Si rien ne bouge, cliquez sur « Arrêter », puis relancez l'opération.") -f $sec, $hr.Track) }
+        $st = ((T "Piste {0} : gw ne répond pas. Si rien ne bouge, cliquez sur « Arrêter »") -f $hr.Track)
+    }
+    elseif ($n -ceq 'prep') { Append-Log ((T "gw n'a rien affiché depuis {0} s et n'a annoncé aucune piste de cette écriture : il prépare peut-être l'image, ce qui peut être long. Cette commande n'a encore rien écrit. Attendez ; si rien ne change après plusieurs minutes, cliquez sur « Arrêter ».") -f $sec) }
+    elseif ($n -ceq 'start') { Append-Log ((T "gw n'a rien affiché depuis {0} s : l'écriture est annoncée, mais la première piste n'est pas commencée. Si rien ne bouge, cliquez sur « Arrêter ».") -f $sec) }
+    elseif ($n -ceq 'done') { Append-Log ((T "gw n'a rien affiché depuis {0} s, mais son bilan est reçu : l'écriture est finie et gw se ferme. Si rien ne change, cliquez sur « Arrêter ».") -f $sec) }
+    elseif ($ll -and $ol) { Append-Log ((T "gw n'a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). La commande continue ; si rien ne bouge, cliquez sur « Arrêter ».") -f $sec, $ll) }
     elseif ($ol) { Append-Log ((T "gw n'a rien affiché depuis {0} s (aucune ligne reçue de cette commande). La commande continue ; si rien ne bouge, cliquez sur « Arrêter ».") -f $sec) }
     elseif ($ll) { Append-Log ((T "gw n'a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération.") -f $sec, $ll) }
     else { Append-Log ((T "gw n'a rien affiché depuis {0} s (aucune ligne reçue de cette commande). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération.") -f $sec) }
+    if ($st) { $stOp.Text = $st; $stOp.Image = $script:StIcons[$ic]; $script:GwNoLine = $true }
     return $true
 }
 
@@ -9141,6 +9226,7 @@ function Test-GwEraseHang([datetime]$now) {
     }
     $d = [math]::Max(0.0, [math]::Min(1000.0, ($now - $script:GwQuietAt).TotalMilliseconds))
     $script:GwQuietAt = $now; $script:GwQuietMs += $d
+    if (-not $script:Detect -and $script:GwQuietMs -gt [double]$script:GwQuietMax) { $script:GwQuietMax = $script:GwQuietMs; $script:GwQuietMaxLine = [string]$script:GwLastLine }      # 12.16 ; pas une detection : « Arreter » vide Detect avant la fin de gw
     $h = $script:GwHang
     if ($h) {
         # arret deja demande, gw toujours la : le port reste tenu, rien ne peut etre relance
@@ -9222,6 +9308,7 @@ function Test-GwHangEnd([int]$code) {
         $script:GwHangN = 0
         return $false
     }
+    $script:GwQuietMax = 0.0      # 12.16 : arretee par le surveillant : ses lignes disent deja la duree du silence (600)
     $a = [string[]]@($script:GwLastArgs)
     if ([int]$script:GwHangN -lt [int]$script:GwHangMax -and -not $h.Stuck -and @($a -like '--fake-index*').Count -eq 0) {
         $script:GwHangN = [int]$script:GwHangN + 1
@@ -9269,7 +9356,7 @@ function Read-GwOutput([bool]$flush) {
     if ($lines.Count -eq 0) { return }
     $script:GwLines += $lines.Count
     $script:GwLastOut = Get-Date; $script:GwLastLine = [string]$lines[-1]; $script:GwSilentWarned = $false   # 12.15 rc2 (D8-k)
-    if ($script:GwNoLine) { $script:GwNoLine = $false; $stOp.Text = ((T "{0} en cours...") -f "$($script:ProgOp)"); $stOp.Image = $script:StIcons.run }   # etape 12r : gw repond (Test-GwEraseHang)
+    if ($script:GwNoLine) { $script:GwNoLine = $false; $stOp.Text = ((T "{0} en cours...") -f "$($script:ProgOp)"); $stOp.Image = $script:StIcons.run }   # etape 12r : gw repond (Test-GwEraseHang, Test-GwSilence)
     # 12.11 rc3 (R5) : port du Greaseweazle introuvable a l ouverture (carte deconnectee ou reinitialisee cote USB), lu par
     # Test-GwPortRetry a la fin de la commande
     if (@($lines | Where-Object { $_ -match 'could not open port' }).Count -gt 0) { $script:GwPortLost = $true }
@@ -56315,6 +56402,13 @@ $timer.Add_Tick({
             $elapsed = if ($script:GwStart -is [datetime]) { [math]::Round(((Get-Date) - $script:GwStart).TotalSeconds, 1) } else { 0 }
             if ($script:Detect) { Stop-Progress 0 }
             else { Append-Log ((T "<<< Terminé (code retour : {0}, {1} s, {2} ligne(s) reçues)") -f "$code", "$elapsed", "$($script:GwLines)") }
+            # 12.16 : plus long silence observe de cette commande (Test-GwEraseHang, 110), au-dela de GwQuietLogSec secondes
+            if (-not $script:Detect -and [double]$script:GwQuietMax -gt 1000.0 * [double]$script:GwQuietLogSec) {
+                $qs = "$([int][math]::Floor([double]$script:GwQuietMax / 1000.0))"; $ql = [string]$script:GwQuietMaxLine
+                if ($ql.Length -gt 120) { $ql = $ql.Substring(0, 117) + '...' }
+                if ($ql) { Append-Log ((T "Plus long silence de gw pendant cette commande : {0} s, après la ligne « {1} ».") -f $qs, $ql) }
+                else { Append-Log ((T "Plus long silence de gw pendant cette commande : {0} s, avant sa première ligne.") -f $qs) }
+            }
             # Arret silencieux avec le code 0 (ex. « Command Failed: WriteProtected ») : pas de controle ni d etape suivante,
             # ils masqueraient le probleme. Ecriture : gw imprime toujours une ligne de bilan quand il va au bout (verification
             # comprise), quel que soit le nombre de pistes de l image. Autres commandes : moins de la moitie des pistes annoncees

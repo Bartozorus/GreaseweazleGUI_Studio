@@ -44,6 +44,13 @@ $timer.Add_Tick({
             $elapsed = if ($script:GwStart -is [datetime]) { [math]::Round(((Get-Date) - $script:GwStart).TotalSeconds, 1) } else { 0 }
             if ($script:Detect) { Stop-Progress 0 }
             else { Append-Log ((T "<<< Terminé (code retour : {0}, {1} s, {2} ligne(s) reçues)") -f "$code", "$elapsed", "$($script:GwLines)") }
+            # 12.16 : plus long silence observe de cette commande (Test-GwEraseHang, 110), au-dela de GwQuietLogSec secondes
+            if (-not $script:Detect -and [double]$script:GwQuietMax -gt 1000.0 * [double]$script:GwQuietLogSec) {
+                $qs = "$([int][math]::Floor([double]$script:GwQuietMax / 1000.0))"; $ql = [string]$script:GwQuietMaxLine
+                if ($ql.Length -gt 120) { $ql = $ql.Substring(0, 117) + '...' }
+                if ($ql) { Append-Log ((T "Plus long silence de gw pendant cette commande : {0} s, après la ligne « {1} ».") -f $qs, $ql) }
+                else { Append-Log ((T "Plus long silence de gw pendant cette commande : {0} s, avant sa première ligne.") -f $qs) }
+            }
             # Arret silencieux avec le code 0 (ex. « Command Failed: WriteProtected ») : pas de controle ni d etape suivante,
             # ils masqueraient le probleme. Ecriture : gw imprime toujours une ligne de bilan quand il va au bout (verification
             # comprise), quel que soit le nombre de pistes de l image. Autres commandes : moins de la moitie des pistes annoncees

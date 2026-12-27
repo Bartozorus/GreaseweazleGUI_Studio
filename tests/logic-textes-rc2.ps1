@@ -71,7 +71,7 @@ function Get-FnText([string]$n) { if (-not $fns.ContainsKey($n)) { return '' }; 
 $set040 = @($asts['040'].FindAll({ param($x) $x -is $tAsg -and @('$script:SettingDefs', '$script:GwSilentWarnSec', '$script:PlainEraseMinPasses') -ccontains $x.Left.Extent.Text }, $true) | ForEach-Object { $_.Extent.Text })
 $load = @('ConvertTo-SettingValue', 'Get-Setting', 'Get-WriteErasePasses', 'Get-ErasePassSplit', 'Get-TSpecExtras', 'Set-WritePreset', 'Get-WriteFactorPlan', 'Test-FluxImage',
           'Test-RawFluxWrite', 'Get-WriteHeadSpecs', 'Limit-WriteFactor', 'Get-AsymGainSrc', 'Get-AsymGainText', 'Get-TrackLenValuesText', 'Format-CalDuration',
-          'Start-WriteWarmup', 'Start-CalibWarmup', 'Test-GwSilence', 'Read-GwOutput', 'Update-AlTargetUi', 'Get-CurveHeaderLayout', 'New-Group', 'Update-RsCalib')
+          'Start-WriteWarmup', 'Start-CalibWarmup', 'Get-GwHangRule', 'Test-GwSilence', 'Read-GwOutput', 'Update-AlTargetUi', 'Get-CurveHeaderLayout', 'New-Group', 'Update-RsCalib')
 $miss = @($load | Where-Object { -not $fns.ContainsKey($_) })
 $gen = Join-Path $here 'gen-textes-rc2.ps1'
 [System.IO.File]::WriteAllText($gen, ((@($set040) + @($load | Where-Object { $fns.ContainsKey($_) } | ForEach-Object { $fns[$_].Extent.Text })) -join "`r`n`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding($true)))
@@ -249,28 +249,30 @@ $t0 = [datetime]'2026-12-20T10:00:00'
 $script:GwProc = [pscustomobject]@{ HasExited = $false }
 $script:GwLastOut = $t0; $script:GwLastLine = 'T40.1: Writing Track (ligne fabriquee)'; $script:GwSilentWarned = $false
 $tr7 = [ordered]@{}
-$a89 = Test-GwSilence $t0.AddSeconds(89.9); $g89 = Get-Log
-$a90 = Test-GwSilence $t0.AddSeconds(90); $g90 = Get-Log
-$a300 = Test-GwSilence $t0.AddSeconds(300); $g300 = Get-Log
+# 12.16 : silence OBSERVE, compte par Test-GwEraseHang (non chargee ici) : pose avant chaque appel
+function Set-TrQuiet([double]$s) { $script:GwQuietRef = $script:GwLastOut; $script:GwQuietMs = 1000.0 * $s }
+Set-TrQuiet 89.9; $a89 = Test-GwSilence $t0.AddSeconds(89.9); $g89 = Get-Log
+Set-TrQuiet 90; $a90 = Test-GwSilence $t0.AddSeconds(90); $g90 = Get-Log
+Set-TrQuiet 300; $a300 = Test-GwSilence $t0.AddSeconds(300); $g300 = Get-Log
 $tr7['rien avant 90 s'] = (-not $a89 -and $g89.Count -eq 0)
 $tr7['une ligne a 90 s'] = ($a90 -and $g90.Count -eq 1 -and $g90[0] -ceq "gw n'a rien affiché depuis 90 s (dernière ligne reçue : « T40.1: Writing Track (ligne fabriquee) »). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération.")
 $tr7['une seule par silence'] = (-not $a300 -and $g300.Count -eq 0)
 $script:OutQueue.Enqueue('T41.0: Writing Track (ligne fabriquee)')
 $before = Get-Date; Read-GwOutput $false; [void](Get-Log)
 $tr7['nouvelle ligne : rearmee'] = (-not $script:GwSilentWarned -and $script:GwLastLine -ceq 'T41.0: Writing Track (ligne fabriquee)' -and $script:GwLastOut -ge $before)
-$a2 = Test-GwSilence $script:GwLastOut.AddSeconds(95); $g2 = Get-Log
+Set-TrQuiet 95; $a2 = Test-GwSilence $script:GwLastOut.AddSeconds(95); $g2 = Get-Log
 $tr7['nouveau silence : nouvelle ligne'] = ($a2 -and $g2.Count -eq 1 -and $g2[0].StartsWith("gw n'a rien affiché depuis 95 s (dernière ligne reçue : « T41.0:"))
 $script:GwLastOut = $t0; $script:GwLastLine = ''; $script:GwSilentWarned = $false
-$a3 = Test-GwSilence $t0.AddSeconds(120.7); $g3 = Get-Log
+Set-TrQuiet 120.7; $a3 = Test-GwSilence $t0.AddSeconds(120.7); $g3 = Get-Log
 $tr7['aucune ligne recue'] = ($a3 -and $g3.Count -eq 1 -and $g3[0] -ceq "gw n'a rien affiché depuis 120 s (aucune ligne reçue de cette commande). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l'opération.")
 $script:GwLastLine = ('x' * 200); $script:GwSilentWarned = $false
-[void](Test-GwSilence $t0.AddSeconds(91)); $g4 = Get-Log
+Set-TrQuiet 91; [void](Test-GwSilence $t0.AddSeconds(91)); $g4 = Get-Log
 $tr7['ligne longue tronquee a 120 signes'] = ($g4.Count -eq 1 -and $g4[0].Contains('« ' + ('x' * 117) + '... »'))
 $script:GwSilentWarned = $false; $script:GwProc = $null
-$a5 = Test-GwSilence $t0.AddSeconds(500); $script:GwProc = [pscustomobject]@{ HasExited = $false }; $script:Detect = @{ Queue = $null }
-$a6 = Test-GwSilence $t0.AddSeconds(500); $script:Detect = $null; $g56 = Get-Log
+Set-TrQuiet 500; $a5 = Test-GwSilence $t0.AddSeconds(500); $script:GwProc = [pscustomobject]@{ HasExited = $false }; $script:Detect = @{ Queue = $null }
+Set-TrQuiet 500; $a6 = Test-GwSilence $t0.AddSeconds(500); $script:Detect = $null; $g56 = Get-Log
 $tr7['sans gw ou pendant la detection : rien'] = (-not $a5 -and -not $a6 -and $g56.Count -eq 0)
-$script:GwLastLine = 'T0.0: ligne fabriquee'; $script:Lang = 'en'; [void](Test-GwSilence $t0.AddSeconds(90)); $script:Lang = 'fr'; $g7 = Get-Log
+$script:GwLastLine = 'T0.0: ligne fabriquee'; $script:Lang = 'en'; Set-TrQuiet 90; [void](Test-GwSilence $t0.AddSeconds(90)); $script:Lang = 'fr'; $g7 = Get-Log
 $tr7['anglais'] = ($g7.Count -eq 1 -and $g7[0] -ceq 'gw has shown no output for 90 s (last line received: "T0.0: ligne fabriquee"). The command goes on; if nothing moves, click "Stop" then start the operation again.')
 $s600 = [string]$asts['600'].Extent.Text; $i1 = $s600.IndexOf('Read-GwOutput $false'); $i2 = $s600.IndexOf('[void](Test-GwSilence (Get-Date))')
 $tr7['600 : apres la lecture de la sortie ; Start-Gw : pose'] = ($i1 -gt 0 -and $i2 -gt $i1 -and ($i2 - $i1) -lt 120 -and (Get-FnText 'Start-Gw').Contains('$script:GwLastOut = $script:GwStart; $script:GwLastLine = '''''))

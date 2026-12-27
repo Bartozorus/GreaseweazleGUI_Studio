@@ -5,7 +5,7 @@ $Wt = Get-TestRoot $Wt
 # Invoke-GwPortRetry, 110 ; minuteur et fermeture, 600 ; bouton « Arreter », 540).
 #  A1  seuil : 14,9 s puis 15 s de silence ; une ligne recue remet le compte a zero ; repli Kill() sans argument
 #  A2  jamais arretees : read, write, clean, update, convert, commande libre, --revs, aucune ligne recue, autre derniere ligne
-#  A3  horloge : saut en avant, recul, PC en veille : pas d arret a tort ; « gw update » : pas de conseil a 90 s
+#  A3  horloge : saut en avant, recul, PC en veille : pas d arret a tort ; « gw update », « gw clean » (12.16) : pas d avis a 90 s
 #  B1  relance : memes arguments, file intacte (0.0 d une passe entiere, 71.1 d une passe de pistes choisies, « h1.off »)
 #  B2  relance reussie : commandes, compteurs et etats egaux a ceux d une ecriture sans blocage
 #  B3  trois blocages de suite : deux relances puis arret, file videe, un avis, aucune ecriture ; compte remis a zero ensuite
@@ -48,6 +48,12 @@ $Wt = Get-TestRoot $Wt
 #      non lance, effacement en echec) : « rien n a ete ecrit ». W25 : de meme quand gw ecrit un fichier prepare pour l image
 #      (copie d un flux SCP) ; W26 : commandes que la vraie Set-LibImageWritten reconnait
 #  H5  fermeture, enregistrement en echec : « Non » : gw continue ; « Oui » : arrete ; restauration deja arretee : dit
+#  S1 a S3, S12  (12.16) plus long silence d une commande dit au journal a sa fin, au-dela de 20 s ; rien pour une veille, pour une
+#      commande arretee par le surveillant, pour une ecriture saine
+#  S4, S11  regle Get-GwHangRule seule : chaque ligne de sa table ; effacement : memes conditions qu avant
+#  S5 a S9, S13 a S15, S17  avis de 90 s de silence observe, d apres ce que gw fait : ecriture, image en preparation, bilan recu,
+#      lecture finie, prechauffage, une seule piste ; anglais. S16 : lecture muette entre deux pistes : avis, pas encore d arret ;
+#      S18 : couleur de ces textes au journal
 # Harnais : fonctions de logic-cible-facteur, logic-controle-contenu et logic-table-motif-ecriture ; toutes les fonctions reelles
 # des modules, dont Start-Gw (seule la creation du processus est remplacee), la branche gw du minuteur et les gestionnaires
 # d « Arreter » et de la fermeture. gw est un objet simule, l horloge aussi (Get-Date remplacee) : aucun processus, aucune
@@ -143,6 +149,11 @@ $tick = Get-BlHandler $a600 '$timer.Add_Tick({'
 $tkTxt = @($tick.ScriptBlock.EndBlock.Statements | ForEach-Object { $_.Extent.Text })
 $keep = @('$gwDoneTick = $false', 'if ($script:GwProc) {', 'if ($script:GwPortRetry -and -not $script:GwProc', 'if ($script:GwPortRetry -and $script:GwPortRetry.Hang', 'if ($script:WriteProg) { Update-WriteProgress }', 'Update-SeqEnd', 'if ($script:GwHangMsg')
 $tkKeep = @(foreach ($k in $keep) { $x = @($tkTxt | Where-Object { $_.StartsWith($k) }); if ($x.Count -ne 1) { throw "instruction du minuteur : $k ($($x.Count))" }; $x[0] })
+# 12.16 : Invoke-BlTickFull : en plus, fins de calibration et passes suivantes d une mesure continue ou de l assistant d alignement,
+# dans l ordre du minuteur ($script:BlFull, lu par Step-Bl)
+$keepF = @('if ($script:CalRedo -and', 'if ($script:Cal -and $script:Cal.RetestEnd', 'if ($script:AlignLoop -and $script:AlignNextAt', 'if ($script:AlAssist -and')
+foreach ($k in $keepF) { $n = @($tkTxt | Where-Object { $_.StartsWith($k) }).Count; if ($n -ne 1) { throw "instruction du minuteur : $k ($n)" } }
+$tkFull = @($tkTxt | Where-Object { $t = $_; @(($keep + $keepF) | Where-Object { $t.StartsWith($_) }).Count })
 $sg = @((Get-Ast (Get-FkMod $Wt '110')).FindAll({ param($x) $x -is $tFnA -and $x.Name -ceq 'Start-Gw' }, $false))[0].Extent.Text
 $i1 = $sg.IndexOf('    $psi = New-Object System.Diagnostics.ProcessStartInfo'); $i2 = $sg.IndexOf('    $p.StartInfo = $psi')
 if ($i1 -lt 0 -or $i2 -lt $i1) { throw 'Start-Gw : creation du processus introuvable' }
@@ -150,7 +161,8 @@ $sg = $sg.Substring(0, $i1) + '    $p = New-BlProc $script:GwLastArgs' + $sg.Sub
 $rs = @((Get-Ast (Get-FkMod $Wt '300')).FindAll({ param($x) $x -is $tAsgA -and $x.Left.Extent.Text -ceq '$busy' -and $x.Right.Extent.Text.Contains('$r.InCall') }, $true)); if ($rs.Count -ne 1) { throw 'garde de la restauration introuvable' }
 $gen = Join-Path $here 'gen-gw.ps1'
 [System.IO.File]::WriteAllText($gen, ((@($sg, ("function Invoke-BlTick {`r`n" + ($tkKeep -join "`r`n") + "`r`n}"), ('function Invoke-BlStop ' + (Get-BlHandler $a540 '$btnStop.Add_Click({').Extent.Text),
-    ('function Invoke-BlClose ' + (Get-BlHandler $a600 '$form.Add_FormClosing({').Extent.Text), ("function Get-BlRestoreBusy(`$r) {`r`n" + $rs[0].Extent.Text + "`r`nreturn `$busy`r`n}")) -join "`r`n`r`n") + "`r`n"), $utf8b)
+    ('function Invoke-BlClose ' + (Get-BlHandler $a600 '$form.Add_FormClosing({').Extent.Text), ("function Get-BlRestoreBusy(`$r) {`r`n" + $rs[0].Extent.Text + "`r`nreturn `$busy`r`n}"),
+    ("function Invoke-BlTickFull {`r`n" + ($tkFull -join "`r`n") + "`r`n}")) -join "`r`n`r`n") + "`r`n"), $utf8b)
 . $gen
 $realHang = ${function:Test-GwEraseHang}; $realEnd = ${function:Test-GwHangEnd}
 function Get-Date([string]$Format = '') { if ($Format) { return $script:Now.ToString($Format) }; return $script:Now }
@@ -178,7 +190,7 @@ function Get-BlState {
 }
 function New-BlProc([string[]]$a) {
     # Objet simule : n° de lancement -> comportement ($script:BlPlan) : K lignes « Erasing Track » puis silence (Kill : now, never,
-    # late = parti au troisieme passage, old = Kill($true) refuse), Ann : ligne d annonce seule, puis silence, Port : port
+    # late = parti au troisieme passage, old = Kill($true) refuse, zero = fini de lui-meme, code 0), Ann : ligne d annonce seule, puis silence, Port : port
     # introuvable, Code et Last : fin en erreur, Fail, Raw : lignes donnees par l essai
     $n = $script:BlCmds.Count; $script:BlCmds.Add(@($a) -join ' '); $script:BlState.Add((Get-BlState))
     $b = $script:BlPlan[$n]; if (-not $b) { $b = @{} }
@@ -198,7 +210,7 @@ function New-BlProc([string[]]$a) {
     $p | Add-Member ScriptMethod Kill {
         if ($this.Mode -ceq 'old' -and $args.Count) { throw 'Kill(bool) absent' }
         $this.Kills++; if ($this.Gone) { return }
-        if ($this.Mode -ceq 'late') { if ($this.Left -lt 0) { $this.Left = 3 } } elseif ($this.Mode -cne 'never') { $this.Gone = $true; $this.ExitCode = -1 }
+        if ($this.Mode -ceq 'late') { if ($this.Left -lt 0) { $this.Left = 3 } } elseif ($this.Mode -cne 'never') { $this.Gone = $true; $this.ExitCode = $(if ($this.Mode -ceq 'zero') { 0 } else { -1 }) }
     }
     [void]$script:BlProcs.Add($p)
     return $p
@@ -215,14 +227,19 @@ function Step-Bl([double]$ms = 200, [switch]$Clock) {
             if ($p.Pos -ge $p.Lines.Count -and $p.Stop -lt 0) { $p.Gone = $true }
         }
     }
-    Invoke-BlTick
+    if ($script:BlFull) { Invoke-BlTickFull } else { Invoke-BlTick }
+}
+function Wait-BlQuiet([int]$n = 200) {
+    # $n passages : vrai si aucune commande gw n est lancee entre-temps
+    $c = $script:BlCmds.Count; for ($i = 0; $i -lt $n; $i++) { Step-Bl }; return ($script:BlCmds.Count -eq $c)
 }
 function Reset-Bl($plan) {
     $script:BlPlan = $(if ($plan) { $plan } else { @{} }); $script:BlEnd = ''; $script:GwExe = $gwHere
     foreach ($n in 'BlCmds', 'BlState', 'BlBusy', 'BlMsg', 'BlWhy') { Set-Variable -Scope Script -Name $n -Value (New-Object System.Collections.Generic.List[string]) }
     $script:BlProcs = New-Object System.Collections.ArrayList
     $script:FkLog.Clear(); $script:Chain.Clear(); $script:WriteQueue.Clear(); $btnStop.Enabled = $false; $stOp.Text = ''
-    foreach ($n in 'GwProc', 'GwDriveKey', 'GwPortRetry', 'GwHang', 'Restore', 'Rep', 'Cal', 'EraseLog', 'ErasePass', 'WriteProg', 'WriteProgLast', 'ProgPlan', 'SeqEnd', 'Detect', 'OpOverride', 'WriteWarm', 'TargetWritePending', 'GwCapture', 'QualView', 'WriteArgs') { Set-Variable -Scope Script -Name $n -Value $null }
+    foreach ($n in 'GwProc', 'GwDriveKey', 'GwPortRetry', 'GwHang', 'Restore', 'Rep', 'Cal', 'EraseLog', 'ErasePass', 'WriteProg', 'WriteProgLast', 'ProgPlan', 'SeqEnd', 'Detect', 'OpOverride', 'WriteWarm', 'TargetWritePending', 'GwCapture', 'QualView', 'WriteArgs', 'PatternPlan', 'AlignReread', 'AlAssist', 'AlignNextAt') { Set-Variable -Scope Script -Name $n -Value $null }
+    $script:BlFull = $false; $script:AfterCalib = ''; $script:GwHangWhy = ''; $script:GwQuietMax = 0.0; $script:GwQuietMaxLine = ''; $script:ProgTotal = 0; $script:ProgSeen = New-Object 'System.Collections.Generic.HashSet[string]'
     $script:WriteOpen = ''; $script:QualView = @{ State = '' }; $script:GwHangN = 0; $script:GwHangOff = $false; $script:GwHangMsg = ''; $script:SeqCmds = 0; $script:GwIsErase = $false; $script:GwIsWrite = $false; $script:GwLastIncomplete = $false; $script:DriveActivity = @{}; $script:CalRedo = $null; $script:AlignLoop = $false; $script:LevelFieldsPending = $false
 }
 function Start-BlWrite([string]$i, [string]$reg, $plan) {
@@ -295,11 +312,11 @@ try {
         for ($i = 0; $i -lt $w; $i++) { $t = $t.AddMilliseconds(200); if (Test-GwEraseHang $t) { $b += "arret trop tot apres le saut de $jump s ($i)" } }
         if (-not (Test-GwEraseHang $t.AddMilliseconds(200))) { $b += "pas d arret apres le saut de $jump s" }
     }
-    foreach ($x in @(@(@('update'), $false), @(@('update --bootloader'), $false), @(@('update', '--tag=v1'), $false), @(@('read', '--drive=0', '"update.scp"'), $true), @(@('clean', '--drive=0'), $true))) {
-        Set-BlDirect ([string[]]$x[0]) ''; $q = Test-GwSilence $script:Now.AddSeconds(95)
+    foreach ($x in @(@(@('update'), $false), @(@('update --bootloader'), $false), @(@('update', '--tag=v1'), $false), @(@('read', '--drive=0', '"update.scp"'), $true), @(@('clean', '--drive=0'), $false))) {
+        Set-BlDirect ([string[]]$x[0]) ''; $script:GwQuietRef = $script:GwLastOut; $script:GwQuietMs = 95000.0; $q = Test-GwSilence $script:Now.AddSeconds(95)      # 12.16 : silence observe
         if ($q -ne $x[1] -or $script:FkLog.Count -ne [int]$x[1]) { $b += "silence de 95 s, $($x[0] -join ' ') : $q" }
     }
-    Chk 'A3' ($b.Count -eq 0) "saut de 2 h, de 8 h : 1 s comptee ; recul de 1 h : rien ; « gw update » sans conseil a 90 s, read et clean avec ; ecarts : $(Get-Bad $b)"
+    Chk 'A3' ($b.Count -eq 0) "saut de 2 h, de 8 h : 1 s comptee ; recul de 1 h : rien ; « gw update » et « gw clean » sans avis a 90 s, read avec ; ecarts : $(Get-Bad $b)"
 } catch { Chk 'A' $false "erreur : $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" }
 
 '--- B : relance'
@@ -1027,6 +1044,171 @@ Invoke-WpCase 'W26' 'commandes reconnues : image, copie preparee de cette image,
 }
 Invoke-WpCase 'W23' 'commande suivante : etat remis a zero' { Reset-Bl $null; $script:GwWrProtFirst = $true; Start-Gw ([string[]]@('read', '--drive=A', '"x.scp"')); if ($script:GwWrProtFirst) { 'reste vrai apres une lecture lancee' }; $script:GwWrProtFirst = $false }
 Reset-Bl $null; ${function:Save-Config} = $scW
+
+# --- S (12.16) : silence de gw : plus long silence au journal, avis de 90 secondes d apres ce que gw fait
+$sWr = [string[]]@('write', '--drive=A', '--tracks=c=0-3:h=0-1', '"x.ipf"'); $sR = [string[]]@('read', '--drive=A', '--revs=3', '--tracks=c=0-3:h=0-1', '"x.scp"')
+$sFx = '(Flux: 199.9ms period, 199.9 ms total, Terminate at index)'
+$sRl = [string[]](@('Reading c=0-3:h=0-1 revs=3') + @(foreach ($c in 0..3) { foreach ($h in 0, 1) { "T$c.${h}: Raw Flux (1 flux in 1 ms)" } }))
+$tQ1 = 'Plus long silence de gw pendant cette commande : {0} s, après la ligne « {1} ».'; $tQ0 = 'Plus long silence de gw pendant cette commande : {0} s, avant sa première ligne.'
+$tNr1 = 'gw n''a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). Si rien ne vient, Studio arrêtera cette lecture après {2} s de silence.'
+$tNs = 'gw n''a rien affiché depuis {0} s. Toutes les pistes ont été vues : gw finit la dernière ou enregistre l''image. Ne l''arrêtez pas, la lecture serait perdue. Si rien ne change après plusieurs minutes, cliquez sur « Arrêter » : la lecture sera à refaire.'
+$tNh = 'gw n''a rien affiché depuis {0} s : gw finit une lecture de préchauffage. Si rien ne change après plusieurs minutes, cliquez sur « Arrêter » : l''opération sera annulée.'
+$tNw = 'gw n''a rien affiché depuis {0} s pendant l''écriture de la piste {1} : il est peut-être bloqué. Studio n''arrête pas une écriture de lui-même. Si rien ne bouge, cliquez sur « Arrêter »'
+$tNl = 'gw n''a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). La commande continue ; si rien ne bouge, cliquez sur « Arrêter » puis relancez l''opération.'
+$tNa = @{ prep = 'gw n''a rien affiché depuis 90 s et n''a annoncé aucune piste de cette écriture : il prépare peut-être l''image, ce qui peut être long. Cette commande n''a encore rien écrit. Attendez ; si rien ne change après plusieurs minutes, cliquez sur « Arrêter ».'
+          start = 'gw n''a rien affiché depuis 90 s : l''écriture est annoncée, mais la première piste n''est pas commencée. Si rien ne bouge, cliquez sur « Arrêter ».'
+          done = 'gw n''a rien affiché depuis 90 s, mais son bilan est reçu : l''écriture est finie et gw se ferme. Si rien ne change, cliquez sur « Arrêter ».' }
+function Step-BlN([int]$n) { for ($i = 0; $i -lt $n; $i++) { Step-Bl } }
+function Start-BlCmd([string[]]$a, $b0, [switch]$Soft, $cal, $warm, $rst) {
+    # Une commande jusqu a sa premiere ligne ou a son silence : ce passage pose le repere, les suivants comptent 200 ms chacun
+    Reset-Bl @{ 0 = $b0 }; $script:Cal = $cal; $script:WriteWarm = $warm; $script:Restore = $rst; $null = New-ProgPlan @(, $a)
+    if ($Soft) { Start-Gw $a -Soft } else { Start-Gw $a }; Step-Bl
+}
+function Stop-BlSilence([int]$pos = -1) { $script:BlProcs[0].Stop = $pos; Step-Bl }      # gw reprend, jusqu a la ligne $pos (-1 : jusqu a sa fin)
+function Get-BlSay { return @($script:FkLog | Where-Object { "$_".StartsWith('gw n''a rien affiché') }) }
+function Get-BlLong { return @($script:FkLog | Where-Object { "$_".StartsWith('Plus long silence') }) }
+function Get-BlSayBad([string]$n, [string]$text, [string]$bar, [string]$icon) {
+    # Un seul avis, texte exact, barre d etat et icone, gw jamais arrete, aucune autre commande
+    $l = @(Get-BlSay); if ($l.Count -ne 1 -or $l[0] -cne $text) { "$n : $($l.Count) avis, « $($l -join ' / ') »" }
+    if ($stOp.Text -cne $bar -or -not [object]::ReferenceEquals($stOp.Image, $script:StIcons[$icon])) { "$n : barre « $($stOp.Text) »" }
+    if ($script:BlProcs[0].Kills -or $script:GwHang -or $script:BlCmds.Count -ne 1 -or $script:BlMsg.Count) { "$n : $($script:BlProcs[0].Kills) arret(s), $($script:BlCmds.Count) commandes, $($script:BlMsg.Count) fenetre(s)" }
+}
+Invoke-WpCase 'S1' 'plus long silence dit apres la fin de la commande, au-dela de 20 s ; 20 s exactement : rien' {
+    $l3 = "T1.0: Writing Track $sFx"
+    foreach ($c in @(@(125, 25), @(101, 20), @(100, 0), @(95, 0))) {
+        Start-BlCmd $sWr @{ K = 3 }; Step-BlN $c[0]; if (@(Get-BlLong).Count) { "$($c[0]) passages : dit avant la fin" }; Stop-BlSilence; $l = @(Get-BlLong)
+        if ($script:GwProc) { "$($c[0]) passages : commande non finie" }
+        if ($l.Count -ne [int]($c[1] -gt 0) -or ($c[1] -and $l[0] -cne ($tQ1 -f $c[1], $l3))) { "$($c[0]) passages : « $($l -join ' / ') »" }
+        if ($c[1] -and $l.Count) { $i = $script:FkLog.IndexOf($l[0]); if (-not ([string]$script:FkLog[$i - 1]).StartsWith('<<< ')) { 'pas juste apres « <<< »' } }
+    }
+    # Commande saine juste apres un silence de 25 s : la mesure repart de zero
+    Start-BlCmd $sWr @{ K = 3 }; Step-BlN 125; Stop-BlSilence; if (@(Get-BlLong).Count -ne 1) { 'avant la commande saine' }; $script:FkLog.Clear()
+    Start-Gw $sWr; Step-BlN 20; if (@(Get-BlLong).Count -or $script:GwProc) { 'commande saine suivante' }
+    # Deux silences : le plus long, avec sa ligne
+    Start-BlCmd $sWr @{ K = 1 }; Step-BlN 150; Stop-BlSilence 5; Step-BlN 110; Stop-BlSilence; $l = @(Get-BlLong); if ($l.Count -ne 1 -or $l[0] -cne ($tQ1 -f 30, "T0.0: Writing Track $sFx")) { "deux silences : « $($l -join ' / ') »" }
+    Start-BlCmd $sWr @{ K = -1 }; Step-BlN 150; Stop-BlSilence; $l = @(Get-BlLong); if ($l.Count -ne 1 -or $l[0] -cne ($tQ0 -f 30)) { "avant toute ligne : « $($l -join ' / ') »" }
+    $x = 'T0.0: Writing Track ' + ('x' * 180); Start-BlCmd $sWr @{ Raw = @('Writing c=0-3:h=0-1', $x, 'All tracks verified'); K = 1 }; Step-BlN 125; Stop-BlSilence; $l = @(Get-BlLong); if ($l.Count -ne 1 -or $l[0] -cne ($tQ1 -f 25, ($x.Substring(0, 117) + '...'))) { "ligne longue : « $($l -join ' / ') »" }
+    Start-BlCmd $sWr @{ K = 3 }; Step-BlN 125; Invoke-BlStop; Step-BlN 5; $l = @(Get-BlLong); if ($l.Count -ne 1 -or $l[0] -cne ($tQ1 -f 25, $l3)) { "Arreter : « $($l -join ' / ') »" }
+    if ([int]$script:GwQuietLogSec -ne 20) { 'constante' }
+}
+Invoke-WpCase 'S2' 'temoin : veille de 2 h, puis suite normale ; detection des lecteurs, meme arretee par « Arreter » : rien' {
+    Start-BlCmd $sWr @{ K = 3 }; Step-Bl 7200000; Stop-BlSilence; if (@(Get-BlLong).Count -or $script:GwProc) { "veille : « $(@(Get-BlLong) -join ' / ') »" }
+    function Complete-DriveProbe($c) { $script:Detect = $null }
+    Reset-Bl @{ 0 = @{ K = -1 } }; $script:Detect = @{ Queue = $null }; Start-Gw ([string[]]@('rpm', '--drive=A')); Step-BlN 700; Stop-BlSilence; $script:Detect = $null; if (@(Get-BlLong).Count -or @(Get-BlSay).Count -or $script:GwProc) { 'detection' }
+    # « Arreter » oublie la detection avant que le minuteur ne traite la fin de gw
+    Reset-Bl @{ 0 = @{ K = -1 } }; $script:Detect = @{ Queue = $null }; Start-Gw ([string[]]@('rpm', '--drive=A')); Step-BlN 125; Invoke-BlStop; Step-BlN 5; if (@(Get-BlLong).Count -or $script:GwProc -or $script:Detect) { "detection arretee : « $(@(Get-BlLong) -join ' / ') »" }
+}
+Invoke-WpCase 'S3' 'temoin : commande arretee par le surveillant (trois fois ; gw impossible a arreter pendant 60 s) : rien de plus' {
+    Start-BlErase $eOne @{ 0 = @{ K = 1 }; 1 = @{ K = 1 }; 2 = @{ K = 1 } }; [void](Wait-Bl { $script:BlMsg.Count } 2000); if (@(Get-BlLong).Count -or $script:BlCmds.Count -ne 3) { "trois blocages : « $(@(Get-BlLong) -join ' / ') »" }
+    Start-BlErase $eOne @{ 0 = @{ K = 1; Kill = 'never' } }; Step-BlN 376; if (-not $script:GwHang.Stuck) { 'gw non bloque' }; $script:BlProcs[0].Gone = $true; $script:BlProcs[0].ExitCode = 1; Step-BlN 5
+    if (@(Get-BlLong).Count -or $script:GwProc -or $script:BlMsg.Count -ne 1) { "impossible a arreter : « $(@(Get-BlLong) -join ' / ') »" }
+}
+Invoke-WpCase 'S12' 'temoin : sept ecritures saines : ni plus long silence, ni avis ; une fois avec le minuteur etendu du harnais' {
+    $o = New-Object System.Collections.Generic.List[string]
+    foreach ($x in @(@('k', 'n=8'), @('o', 'n=8'), @('o', 'n=1'), @('adf', 'n=8'), @('k', 'n=16'), @('k', 'sans'), @('k', 'rapide'))) {
+        $script:Now = [datetime]'2026-01-02T10:00:00'; Start-BlWrite $x[0] $x[1] $null; $script:BlFull = ($x[1] -ceq 'n=1'); Wait-BlEnd
+        if (@(Get-BlLong).Count -or @(Get-BlSay).Count) { "$($x -join ' ') : « $(@(Get-BlLong) + @(Get-BlSay) -join ' / ') »" }
+        $o.Add("=== $($x -join ' ') : $($script:BlEnd)"); foreach ($c in $script:BlCmds) { $o.Add("$(ConvertTo-TmText $c)") }; foreach ($l in $script:FkLog) { $o.Add("$(ConvertTo-TmText $l)") }
+    }
+    [System.IO.File]::WriteAllLines((Join-Path $here 'journal-ecritures-saines.txt'), $o, $utf8b)      # a comparer a la main avec une autre version
+}
+Invoke-WpCase 'S4' 'regle seule : chaque ligne de la table, a 89,9 s et 90 s ; seuils d une lecture ; piste de la derniere ligne' {
+    if (-not (Get-Command Get-GwHangRule -ErrorAction SilentlyContinue)) { 'fonction absente'; return }
+    $tr = "T2.1: Writing Track $sFx"
+    foreach ($c in @(@('lecture, aucune piste', $sR, 0, 8, '', $false, 'log'), @('lecture, total inconnu', $sR, 1, 0, 'T0.0: x', $false, 'log'), @('lecture entre deux pistes', $sR, 1, 8, 'T0.0: x', $false, 'read'), @('lecture, toutes vues', $sR, 8, 8, 'T3.1: x', $false, 'save'),
+                     @('une seule piste, avant', $sR, 0, 1, 'Reading c=3:h=0 revs=3', $false, 'log'), @('une seule piste, vue', $sR, 1, 1, 'T3.0: x', $false, 'save'), @('lecture, aide', @('read', '--help'), 1, 8, 'T0.0: x', $false, 'log'),
+                     @('ecriture, rien', $sWr, 0, 0, '', $false, 'prep'), @('ecriture annoncee', $sWr, 0, 8, 'Writing c=0-3:h=0-1', $false, 'start'), @('ecriture d une piste', $sWr, 3, 8, $tr, $false, 'write'), @('ecriture, ligne sans piste', $sWr, 3, 8, 'autre ligne', $false, 'log'),
+                     @('ecriture, bilan', $sWr, 8, 8, 'No tracks verified', $true, 'done'), @('ecriture, aide', @('write', '--help'), 0, 0, '', $false, 'log'), @('effacement', $eOne, 3, 8, 'T1.0: Erasing Track', $false, 'log'), @('effacement --revs', @('erase', '--revs=2'), 3, 8, 'T1.0: Erasing Track', $false, 'log'),
+                     @('un seul argument', @('read --drive=0 "x.scp"'), 1, 8, 'T0.0: x', $false, 'log'), @('casse', @('Read', '--drive=0'), 1, 8, 'T0.0: x', $false, 'log'), @('convert', @('convert', '"a"', '"b"'), 1, 8, 'T0.0: x', $false, 'log'), @('rpm', @('rpm', '--drive=0'), 0, 0, '', $false, 'log'),
+                     @('help', @('help', 'read'), 0, 0, '', $false, 'log'), @('info', @('info', '--device=x'), 0, 0, '', $false, 'log'), @('seek', @('seek', '--drive=0', '10'), 0, 0, '', $false, 'log'), @('delays', @('delays', '--step=5000'), 0, 0, '', $false, 'log'),
+                     @('reset', @('reset', '--device=x'), 0, 0, '', $false, 'log'), @('pin', @('pin', 'get', '2'), 0, 0, '', $false, 'log'), @('bandwidth', @('bandwidth', '--device=x'), 0, 0, '', $false, 'log'),
+                     @('clean', @('clean', '--drive=0'), 0, 0, '', $false, ''), @('update', @('update'), 0, 0, '', $false, ''), @('update, options', @('update --bootloader'), 0, 0, '', $false, ''), @('--time clean', @('--time clean'), 0, 0, '', $false, ''), @('fichier clean', @('read', 'clean.scp'), 0, 0, '', $false, 'log'), @('aucun argument', @(), 0, 0, '', $false, 'log'))) {
+        $r = Get-GwHangRule ([string[]]$c[1]) $c[2] $c[3] 89900.0 $c[4] $c[5]; if ($r.Notice -cne '') { "$($c[0]), 89,9 s : $($r.Notice)" }
+        $r = Get-GwHangRule ([string[]]$c[1]) $c[2] $c[3] 90000.0 $c[4] $c[5]; if ($r.Notice -cne $c[6]) { "$($c[0]), 90 s : « $($r.Notice) »" }
+        $s = (Get-GwHangRule ([string[]]$c[1]) $c[2] $c[3] 600000.0 $c[4] $c[5]).Stop; if ($s -ne ($c[6] -ceq 'read' -or $c[0] -ceq 'effacement')) { "$($c[0]), 10 min : arret $s" }
+    }
+    foreach ($c in @(@('--revs=1', 121500.0), @('--revs=2', 123000.0), @('--revs=3', 124500.0), @('--revs=5', 127500.0), @('--revs=30', 165000.0), @('', 124500.0))) {
+        $a = [string[]]@(@('read', '--drive=0', $c[0], '"x.scp"') | Where-Object { $_ }); $r0 = Get-GwHangRule $a 1 8 ($c[1] - 100) 'T1.0 <- Drive 2.0: Raw Flux' $false; $r = Get-GwHangRule $a 7 8 $c[1] 'T1.0 <- Drive 2.0: Raw Flux' $false
+        if ($r0.Stop -or -not $r.Stop -or $r.Sec * 1000 -ne $c[1] -or $r.Max -ne 0 -or $r.Track -cne '1.0' -or $r.Verb -cne 'read') { "« $($c[0]) » : $($r0.Stop), $($r.Stop), $($r.Sec) s, $($r.Max), piste $($r.Track)" }
+    }
+}
+Invoke-WpCase 'S11' 'effacement : arret decide aux memes conditions qu avant la regle, pour toutes les commandes sauf une lecture' {
+    if (-not (Get-Command Get-GwHangRule -ErrorAction SilentlyContinue)) { 'fonction absente'; return }
+    $n = 0
+    foreach ($a in @(, $eOne) + @(, @('erase', '--drive=0')) + @(, @('erase', '--drive=0', '--revs=2')) + @(, @('erase', '--drive=0', '--revs', '2')) + @(, @('Erase', '--drive=0')) + @(, @('erase --drive=0 --hfreq')) + @(, @('erase --drive=0', '')) + @(, @('erase', '--drive=0', '--fake-index=300rpm')) + @(, @('write', '--pre-erase', '"x"')) + @(, @('clean', '--drive=0')) + @(, @('update')) + @(, @('convert', 'a', 'b'))) {
+        foreach ($l in '', 'Erasing c=0-79:h=0-1, revs=1', 'T0.0: Erasing Track', 'T40.1: Erasing Track', 'T1.0 -> Drive 2.0: Erasing Track', 'T0.0: Raw Flux', 'Command Failed: Seek: Track 0 not found') { foreach ($ms in 0, 14900, 15000, 30000, 600000) { foreach ($seen in 0, 1, 8) {
+            $old = ($a.Count -ge 2 -and [string]$a[0] -ceq 'erase' -and @($a -like '--revs*').Count -eq 0 -and $ms -ge 15000 -and $l -match '^T(\d+)\.(\d+)\b[^:]*: Erasing Track'); $tk = $(if ($old) { "$($Matches[1]).$($Matches[2])" } else { '' })
+            $r = Get-GwHangRule ([string[]]$a) $seen 8 $ms $l $false; $n++; if ($r.Stop -ne $old -or ($old -and ($r.Track -cne $tk -or $r.Max -ne 2 -or $r.Sec -ne 15))) { "$($a -join ' ') / $l / $ms : $($r.Stop)" }
+        } } }
+    }
+    if ($n -ne 1260) { "$n cas" }
+}
+Invoke-WpCase 'S5' 'ecriture muette pendant la piste 2.1 : a 90 s, journal et barre d etat la nomment ; une fois, jamais arretee ; barre retablie a la ligne suivante' {
+    $bw = 'Piste 2.1 : gw ne répond pas. Si rien ne bouge, cliquez sur « Arrêter »'
+    Start-BlWrite 'o' 'rapide;sans;seule' @{ 0 = @{ K = 6 } }; if (-not $script:BlCmds[0].StartsWith('write')) { $script:BlCmds[0] }; Step-Bl; $run = [string]$stOp.Text; Step-BlN 450
+    if (@(Get-BlSay).Count -or $stOp.Text -cne $run) { 'dit avant 90 s' }; Step-Bl; $w = ($tNw -f 90, '2.1') + ', puis relancez l''opération.'; Get-BlSayBad 'a 90 s' $w $bw 'err'
+    Step-BlN 3000; Get-BlSayBad '10 min' $w $bw 'err'; Stop-BlSilence 8
+    if ($run -cne 'Écriture en cours...' -or $stOp.Text -cne $run -or -not [object]::ReferenceEquals($stOp.Image, $script:StIcons.run)) { "ligne suivante : « $($stOp.Text) »" }
+    Stop-BlSilence; Step-BlN 20; if ($script:GwProc -or -not ([string]$stOp.Text).StartsWith('Écriture terminé(e)')) { "fin : « $($stOp.Text) »" }
+    # Disquette d origine en partie effacee : sans « relancez »
+    Reset-Bl @{ 0 = @{ K = 6 } }; $script:Restore = @{ Stage = 'write'; OnOriginal = $true; Orig = 'C:\x\orig.scp' }; $script:EraseLog = @{ Owner = 'write'; Round = 0; Erased = @{ '0.0' = $true; '3.1' = $true }; Written = @{} }; Start-Gw $sWr; Step-BlN 452
+    Get-BlSayBad 'original' (($tNw -f 90, '2.1') + '.') $bw 'err'; $script:Restore = $null; $script:EraseLog = $null
+}
+Invoke-WpCase 'S6' 'ecriture sans aucune ligne, annoncee seulement, ou bilan recu : texte propre au journal seul, jamais arretee' {
+    foreach ($c in @(@('prep', @{ K = -1 }), @('start', @{ Ann = $true }), @('done', @{ K = 9 }))) { Start-BlCmd $sWr $c[1]; $run = [string]$stOp.Text; Step-BlN 450; if (@(Get-BlSay).Count) { "$($c[0]) : dit avant 90 s" }; Step-BlN 2550; Get-BlSayBad $c[0] $tNa[$c[0]] $run 'run'; if (-not $run) { "$($c[0]) : barre vide" } }
+}
+Invoke-WpCase 'S7' 'lecture, toutes les pistes vues : attendre, jamais arretee ; nouveaux essais de la derniere piste ; prechauffage : texte propre' {
+    $bs = 'gw finit la lecture et enregistre l''image : attendez'; $bh = 'gw finit une lecture de préchauffage : attendez'
+    Start-BlCmd $sR @{ Raw = $sRl; K = 8 }; Step-BlN 3000; Get-BlSayBad 'toutes vues' ($tNs -f 90) $bs 'run'
+    Start-BlCmd $sR @{ Raw = ($sRl + @('T3.1: Raw Flux (1 flux in 1 ms) (Retry #1.1)')); K = 9 }; Step-BlN 3000; Get-BlSayBad 'nouveaux essais' ($tNs -f 90) $bs 'run'; Stop-BlSilence; if ($script:GwProc -or $script:BlProcs[0].ExitCode) { 'fin de la lecture' }
+    Start-BlCmd $sR @{ Raw = $sRl; K = 8 } -Soft -warm @{ T0 = 1 }; $run = [string]$stOp.Text; Step-BlN 3000; Get-BlSayBad 'prechauffage, ecriture' ($tNh -f 90) $bh 'run'
+    Start-BlCmd $sR @{ Raw = ($sRl + @('T3.1: Raw Flux (1 flux in 1 ms) (Retry #1.1)', 'fin')); K = 8 } -cal @{ Mode = 'full'; Stage = 'warmup' }; Step-BlN 3000; Get-BlSayBad 'prechauffage, calibration' ($tNh -f 90) $bh 'run'
+    Stop-BlSilence 10; if ($stOp.Text -cne 'Préchauffage en cours...' -or $run -cne $stOp.Text) { "ligne suivante : « $($stOp.Text) »" }; $script:Cal = $null; $script:WriteWarm = $null
+}
+Invoke-WpCase 'S8' 'veille de 2 h pendant une ecriture : aucun avis ; puis 90 s de passages : un avis' {
+    Start-BlCmd $sWr @{ K = 6 }; Step-Bl 7200000; Step-BlN 445; if (@(Get-BlSay).Count) { "apres la veille : « $(@(Get-BlSay) -join ' / ') »" }; Step-Bl; $l = @(Get-BlSay); if ($l.Count -ne 1 -or $l[0] -cne (($tNw -f 90, '2.1') + ', puis relancez l''opération.')) { "ensuite : « $($l -join ' / ') »" }
+}
+Invoke-WpCase 'S9' 'temoin : silence de 95 s, puis une ligne : aucun second avis ; nouveau silence : un autre' {
+    Start-BlCmd $sWr @{ K = 3 }; Step-BlN 475; if (@(Get-BlSay).Count -ne 1) { 'premier silence' }; Stop-BlSilence 5; Step-BlN 5; if (@(Get-BlSay).Count -ne 1) { 'second avis a tort' }; Step-BlN 475; if (@(Get-BlSay).Count -ne 2) { 'nouveau silence' }
+}
+Invoke-WpCase 'S13' 'lecture d une seule piste, muette avant puis apres sa ligne : un avis par silence, jamais arretee' {
+    Start-BlCmd ([string[]]@('read', '--drive=A', '--revs=3', '--tracks=c=3:h=0', '"x.scp"')) @{ Raw = @('Reading c=3:h=0 revs=3', 'T3.0: Raw Flux (1 flux in 1 ms)'); Ann = $true }; $run = [string]$stOp.Text; Step-BlN 1500; Get-BlSayBad 'avant' ($tNl -f 90, 'Reading c=3:h=0 revs=3') $run 'run'
+    Stop-BlSilence 2; $script:FkLog.Clear(); Step-BlN 1500; Get-BlSayBad 'apres' ($tNs -f 90) 'gw finit la lecture et enregistre l''image : attendez' 'run'
+}
+Invoke-WpCase 'S14' 'temoin : « Arreter » au passage ou 90 s est atteint, gw lent a finir : aucun avis apres le clic' {
+    foreach ($a in @(, $sWr) + @(, $sR)) { Start-BlCmd $a $(if ($a[0] -ceq 'read') { @{ Raw = $sRl; K = 2; Kill = 'late' } } else { @{ K = 2; Kill = 'late' } }); Step-BlN 450; Invoke-BlStop; $script:FkLog.Clear(); $k = [bool]$script:GwProc; Step-BlN 10; if (@(Get-BlSay).Count -or -not $k -or $script:GwProc -or $script:BlCmds.Count -ne 1 -or $btnStop.Enabled) { "$($a[0]) : « $(@(Get-BlSay) -join ' / ') »" } }
+}
+Invoke-WpCase 'S15' 'temoin : ecriture dont la derniere ligne n a pas de piste : texte general' {
+    Start-BlCmd $sWr @{ Raw = @('Writing c=0-3:h=0-1', "T0.0: Writing Track $sFx", 'autre ligne de gw'); K = 2 }; $run = [string]$stOp.Text; Step-BlN 500; Get-BlSayBad 'sans piste' ($tNl -f 90, 'autre ligne de gw') $run 'run'
+}
+# A changer expres quand l arret d une lecture bloquee sera realise : elle ne recoit ici que l avis
+Invoke-WpCase 'S16' 'lecture muette entre deux pistes, 10 min : avis a 90 s avec son delai, barre d etat ; regle « arret », mais rien n est encore arrete' {
+    foreach ($c in @(@('--revs=1', '122'), @('--revs=3', '125'), @('--revs=30', '165'))) {
+        $a = [string[]]@('read', '--drive=A', $c[0], '--tracks=c=0-3:h=0-1', '"x.scp"'); Start-BlCmd $a @{ Raw = $sRl; K = 2 }; Step-BlN 3000
+        Get-BlSayBad $c[0] ($tNr1 -f 90, 'T0.1: Raw Flux (1 flux in 1 ms)', $c[1]) 'gw ne répond pas : Studio va bientôt arrêter cette lecture' 'err'
+        if ($script:GwQuietMs -le 165000) { "$($c[0]) : silence $($script:GwQuietMs)" }; if ((Get-Command Get-GwHangRule -ErrorAction SilentlyContinue) -and -not (Get-GwHangRule $a 2 8 $script:GwQuietMs 'T0.1: Raw Flux' $false).Stop) { "$($c[0]) : regle" }
+        Stop-BlSilence; if ($script:GwProc -or @(Get-BlLong).Count -ne 1 -or -not ([string]$stOp.Text).StartsWith('Lecture terminé(e)')) { "$($c[0]) : fin « $($stOp.Text) »" }
+    }
+}
+Invoke-WpCase 'S17' 'anglais : aucun texte francais, tous les {n} remplaces' {
+    $script:Lang = 'en'; $o = New-Object System.Collections.Generic.List[string]; $og = @{ Stage = 'write'; OnOriginal = $true; Orig = 'C:\x\orig.scp' }
+    foreach ($c in @(@{ A = $sWr; P = @{ K = 6 } }, @{ A = $sWr; P = @{ K = 6 }; O = $true }, @{ A = $sWr; P = @{ K = -1 } }, @{ A = $sWr; P = @{ Ann = $true } }, @{ A = $sWr; P = @{ K = 9 } }, @{ A = $sR; P = @{ Raw = $sRl; K = 2 } }, @{ A = $sR; P = @{ Raw = $sRl; K = 8 } }, @{ A = $sR; P = @{ Raw = $sRl; K = 8 }; W = @{ T0 = 1 } })) {
+        Start-BlCmd $c.A $c.P -warm $c.W -rst $(if ($c.O) { $og }); if ($c.O) { $script:EraseLog = @{ Owner = 'write'; Round = 0; Erased = @{ '3.1' = $true }; Written = @{} } }
+        Step-BlN 460; $o.Add([string]$stOp.Text); $script:Restore = $null; $script:WriteWarm = $null; Stop-BlSilence; $o.AddRange($script:FkLog)
+    }
+    $script:Lang = 'fr'
+    foreach ($l in $o) { if ($l -match '[éèêàùçÉ«»]|\{\d\}|\b(gw ne|piste|pendant|lecture|attendez)\b') { $l } }
+    foreach ($k in 'Studio will stop this read after 125 s of silence.', 'saving the image. Do not stop it', 'finishing a warm-up read. If', 'while writing track 2.1: it may be stuck. Studio does not stop a write by itself. If nothing moves, click "Stop", then start the operation again.', 'If nothing moves, click "Stop".', 'has not written anything yet', 'but the first track has not started', 'its summary was received',
+                   'gw is not responding: Studio will soon stop this read', 'saving the image: please wait', 'a warm-up read: please wait', 'Track 2.1: gw is not responding.', 'during this command: 92 s, after the line "T2.1:', 'during this command: 92 s, before its first line.') { if (-not @($o | Where-Object { "$_".Contains($k) }).Count) { "absent : $k" } }
+}
+Invoke-WpCase 'S18' 'textes du silence au journal : couleur courante, en francais et en anglais (ni reussite, ni reserve, ni erreur)' {
+    $lc = $script:LogColors; $script:LogColors = @{ cmd = 'cmd'; dim = 'dim'; std = 'std'; ok = 'ok'; warn = 'warn'; err = 'err' }
+    try {
+        $ks = @($script:I18n.Keys | Where-Object { "$_".StartsWith('gw n''a rien affiché') -or "$_".StartsWith('Plus long silence') }); if ($ks.Count -lt 14) { "$($ks.Count) textes" }
+        foreach ($k in $ks) { foreach ($l in @("$k", [string]$script:I18n[$k])) { $x = $l -f '90', '2.1', '125'; $co = [string](Get-LogColor $x); if ($co -cne 'std') { "$co : « $x »" } } }
+    } finally { $script:LogColors = $lc }
+}
+Reset-Bl $null
 
 $t6 = [string]$a600.Extent.Text; $t5 = (Get-BlHandler $a540 '$btnStop.Add_Click({').Extent.Text; $tCl = (Get-BlHandler $a600 '$form.Add_FormClosing({').Extent.Text
 $offN = [regex]::Matches($tCl, '\$script:GwPortRetry = \$null; \$script:GwHang = \$null; \$script:GwHangN = 0; \$script:GwHangOff = \[bool\]\$script:GwProc').Count
