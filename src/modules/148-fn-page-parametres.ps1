@@ -80,6 +80,29 @@ function Get-SetVisibleRows([string]$cat, [string]$search) {
         @($words | Where-Object { -not $t.Contains($_) }).Count -eq 0 })
 }
 
+function Test-SetRowPattern($r) {
+    # Ligne de la table par motif : la case ou « Table apprise » (540)
+    return [bool]([string]$r.Src -ceq 'patternTable' -or [string]$r.Act -ceq 'patTab')
+}
+
+function Get-SetFocusRow {
+    # Ligne montree qui a le focus du clavier ; $null : aucune
+    foreach ($r in @($script:SetShown)) { if ($r -and $r.Box -and $r.Box.ContainsFocus) { return $r } }
+    return $null
+}
+
+function Get-SetHelpPage {
+    # 12.16 : page du wiki pour les lignes montrees ; '' : page habituelle (Get-HelpPage, 100). Une recherche large, qui
+    # melange les themes, garde la page habituelle
+    $vis = @($script:SetShown | Where-Object { $_ })
+    if ($vis.Count -eq 0) { return '' }
+    $f = Get-SetFocusRow
+    if ($f -and (Test-SetRowPattern $f)) { return 'Table-par-motif' }
+    if (@($vis | Where-Object { -not (Test-SetRowPattern $_) }).Count -eq 0) { return 'Table-par-motif' }
+    if (-not ([string]$txtSetSearch.Text).Trim() -and @($vis | Where-Object { [string]$_.Cat -cne 'precomp' }).Count -eq 0) { return 'Précompensation-et-calibration' }
+    return ''
+}
+
 function Get-SetCountText([int]$n) {
     # Nombre de reglages montres differents de leur valeur par defaut
     if ($n -le 0) { return (T 'Réglages à leur valeur par défaut') }

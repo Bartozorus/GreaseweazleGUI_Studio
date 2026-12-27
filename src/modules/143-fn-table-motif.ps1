@@ -270,7 +270,7 @@ function Invoke-PatternForget([string]$src, [string]$tgt) {
     $why = [string](Get-DriveEditRefusal)
     if ($why) { [void](Show-AppMessage $why (T 'Table par motif') 'OK' 'Information'); return 0 }
     $aw = [string](Get-PatternAwayBtn); $script:ConfirmChoice = ''
-    $go = [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading ((T 'Oublier la table par motif {0} → {1} ?') -f $src, $tgt) -Text (((T "Les écritures suivantes pour le lecteur {1} se feront sans table, jusqu'à ce qu'une autre soit apprise.") -f $src, $tgt) + "`n`n" + (T 'Une copie de secours est gardée : « Reprendre… » la rétablit.')) -GoText (T 'Oublier') -Level 'warn' -AltText $aw)
+    $go = [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading ((T 'Oublier la table par motif {0} → {1} ?') -f $src, $tgt) -Text (((T "Les écritures suivantes pour le lecteur {1} se feront sans table, jusqu'à ce qu'une autre soit apprise.") -f $src, $tgt) + "`n`n" + (T 'Une copie de secours est gardée : « Reprendre… » la rétablit.')) -GoText (T 'Oublier') -Level 'warn' -AltText $aw -HelpPage 'Table-par-motif')
     if (-not $go) { if ($aw -and [string]$script:ConfirmChoice -ceq 'alt') { return [int](Invoke-PatternForgetAway) }; return 0 }
     # 12.15 : copie ecrite avec la table avant tout retrait : illisible, elle est d abord mise de cote et refaite ; sans cela, la
     # relecture d une copie illisible oubliait la table et sa marque, et l oubli passait pour reussi
@@ -322,7 +322,7 @@ function Invoke-PatternForgetAway {
             $nm = '{0} ({1})' -f ([string]$k -replace '\|.*$', '' -replace '>', ' → '), (Get-CalibFamilyName ([string]$k -replace '^.*\|', ''))
             $at = [string]$rs.Items[$k].Table.at; if ($at) { (T '- {0} : apprise le {1}.') -f $nm, (Format-PatternAt $at) } else { "- $nm" }
         })
-    $go = [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading (T 'Oublier les tables apprises avec des lecteurs absents ?') -Text ((T 'Tables de la copie de secours :') + "`n" + ($l -join "`n") + "`n`n" + (T "« Table apprise » ne les citera plus. Elles restent dans la copie de secours : quand ces lecteurs seront de nouveau dans la configuration, « Reprendre… » permettra de les rétablir, si leur courbe croisée est encore celle de l'apprentissage.")) -GoText (T 'Oublier') -Level 'warn')
+    $go = [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading (T 'Oublier les tables apprises avec des lecteurs absents ?') -Text ((T 'Tables de la copie de secours :') + "`n" + ($l -join "`n") + "`n`n" + (T "« Table apprise » ne les citera plus. Elles restent dans la copie de secours : quand ces lecteurs seront de nouveau dans la configuration, « Reprendre… » permettra de les rétablir, si leur courbe croisée est encore celle de l'apprentissage.")) -GoText (T 'Oublier') -Level 'warn' -HelpPage 'Table-par-motif')
     if (-not $go) { return 0 }
     $was = @{}
     foreach ($k in $ks) {
@@ -782,10 +782,10 @@ function Invoke-PatternResume([string]$src, [string]$tgt) {
         if (-not (Test-PatternStored $src $tgt)) {
             $aw = [string](Get-PatternAwayBtn)
             if (-not $aw) { [void](Show-AppMessage $tx (T 'Table par motif') 'OK' 'Information') }
-            elseif (Show-AppConfirm -Title (T 'Table par motif') -Heading ((T 'Table par motif {0} → {1} : rien à reprendre') -f $src, $tgt) -Text $tx -GoText $aw -Level 'info' -Picto 'data') { [void](Invoke-PatternForgetAway) }
+            elseif (Show-AppConfirm -Title (T 'Table par motif') -Heading ((T 'Table par motif {0} → {1} : rien à reprendre') -f $src, $tgt) -Text $tx -GoText $aw -Level 'info' -Picto 'data' -HelpPage 'Table-par-motif') { [void](Invoke-PatternForgetAway) }
             return 0
         }
-        if (Show-AppConfirm -Title (T 'Table par motif') -Heading ((T 'Table par motif {0} → {1} : rien à reprendre') -f $src, $tgt) -Text ($tx + "`n`n" + (T "La table encore en place n'est pas touchée. « Oublier… » la retire.")) -GoText (T 'Oublier…') -Level 'info' -Picto 'data') { [void](Invoke-PatternForget $src $tgt) }
+        if (Show-AppConfirm -Title (T 'Table par motif') -Heading ((T 'Table par motif {0} → {1} : rien à reprendre') -f $src, $tgt) -Text ($tx + "`n`n" + (T "La table encore en place n'est pas touchée. « Oublier… » la retire.")) -GoText (T 'Oublier…') -Level 'info' -Picto 'data' -HelpPage 'Table-par-motif') { [void](Invoke-PatternForget $src $tgt) }
         return 0
     }
     $two = @($can | Where-Object { $_.Ver.Count -ge 2 }); $n = 0; $all = $l
@@ -805,7 +805,7 @@ function Invoke-PatternResume([string]$src, [string]$tgt) {
         }
         $aw = ''; if (-not $alt) { $aw = [string](Get-PatternAwayBtn); $alt = $aw }
         $script:ConfirmChoice = ''
-        $go = [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading $hd -Text $tx -GoText $gt -Level 'info' -Picto 'data' -AltText $alt)
+        $go = [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading $hd -Text $tx -GoText $gt -Level 'info' -Picto 'data' -AltText $alt -HelpPage 'Table-par-motif')
         $prev = (-not $go -and $alt -and [string]$script:ConfirmChoice -ceq 'alt')
         if ($prev -and $fgt) { [void](Invoke-PatternForget $src $tgt); return 0 }
         if ($prev -and $aw) { [void](Invoke-PatternForgetAway); return 0 }
@@ -1098,7 +1098,7 @@ function Confirm-PatternMeasure {
              (T "Votre sélection n'y suffit pas. Si la disquette insérée est l'une d'elles, mesurez les 80 cylindres des deux têtes : comptez environ 3 minutes. Sinon, gardez votre sélection.")
     } catch { Append-Log ((T 'Table par motif : écritures en attente non examinées ({0}).') -f ([string]$_.Exception.Message).TrimEnd('.', ' ')); return $true }
     $script:ConfirmChoice = ''
-    if (Show-AppConfirm -Title (T 'Table par motif') -Heading (T 'Mesurer les 80 cylindres pour apprendre la table ?') -Text $t -GoText (T 'Mesurer les 80 cylindres') -Level 'info' -Picto 'data' -AltText (T 'Garder ma sélection')) {
+    if (Show-AppConfirm -Title (T 'Table par motif') -Heading (T 'Mesurer les 80 cylindres pour apprendre la table ?') -Text $t -GoText (T 'Mesurer les 80 cylindres') -Level 'info' -Picto 'data' -AltText (T 'Garder ma sélection') -HelpPage 'Table-par-motif') {
         $cmbAlPreset.SelectedIndex = 2; $txtAlCyls.Text = (0..79) -join ','; $cmbAlHead.SelectedIndex = 2
         $script:PatternAsk = $true
         return $true
@@ -1745,7 +1745,7 @@ function Confirm-PatternLearn($mem, [string]$src, [string]$tgt, $few = $null, $p
     # Etape 12m : Get-PatternLearn ne retient que les pistes saines, PatternMaxBad autres au plus. L avis est celui de l ecriture
     # gardee en memoire, nommee par sa date : la disquette mesuree peut venir d une autre ecriture de la meme image
     if ($mem.Pat -and $mem.Pat.Redo) { $t = ((T "Le contrôle avait dit à refaire l'écriture du {1} : la table n'apprendra que des pistes lues saines par le lecteur {0}. Si la disquette mesurée vient de cette écriture, réécrivez-la avant de vous en servir. Studio reconnaît un contenu, pas une disquette : si elle vient d'une autre écriture de la même image, cet avis ne la concerne pas.") -f $tgt, "$($mem.Date)") + "`n`n" + $t }
-    return [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading (T 'Apprendre la table par motif ?') -Text $t -GoText (T 'Apprendre') -GoGlyph 'Check' -Level 'info' -Picto 'data' -AltText (T 'Ne pas apprendre'))
+    return [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading (T 'Apprendre la table par motif ?') -Text $t -GoText (T 'Apprendre') -GoGlyph 'Check' -Level 'info' -Picto 'data' -AltText (T 'Ne pas apprendre') -HelpPage 'Table-par-motif')
 }
 
 function Write-PatternRefusal([string]$text, [bool]$win) {

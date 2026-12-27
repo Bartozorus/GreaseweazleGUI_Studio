@@ -749,7 +749,8 @@ function Render-QualityCard {
         $g.FillRectangle((Get-QualBrush $m.Bar), 0, 0, 5, $h)
         $tf = $one -bor [System.Windows.Forms.TextFormatFlags]::VerticalCenter -bor [System.Windows.Forms.TextFormatFlags]::EndEllipsis
         if ($m.Icon) { $g.DrawImage((Get-QualityIcon $m.Icon 48 $m.Badge -Grey:([bool]$m.GreyIcon)), 12, 5, 48, 48) }
-        [System.Windows.Forms.TextRenderer]::DrawText($g, $m.Score, $fScore, (New-Object System.Drawing.Rectangle(64, 0, ($lay.Lx - 68), 40)), $m.ScoreInk, $m.Back, $tf)
+        # 12.16 : sans couleur de fond : son rectangle part du haut de la carte et effacait le trait du cadre
+        [System.Windows.Forms.TextRenderer]::DrawText($g, $m.Score, $fScore, (New-Object System.Drawing.Rectangle(64, 0, ($lay.Lx - 68), 40)), $m.ScoreInk, $tf)
         [System.Windows.Forms.TextRenderer]::DrawText($g, $m.Caption, $fSmall, (New-Object System.Drawing.Rectangle(66, 38, ($lay.Lx - 70), 17)), $m.CaptionInk, $m.Back, $tf)
         # Pastille « en cours » / « perime » : au bout de la ligne du niveau, avant le separateur ; en haut a droite de la carte
         # sans zone d etat

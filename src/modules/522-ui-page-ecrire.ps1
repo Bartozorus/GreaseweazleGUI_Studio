@@ -219,7 +219,7 @@ for ($i = 0; $i -lt 4; $i++) {
 }
 $pnlWrMap = New-WrBox '12,188' '812,124' ([System.Drawing.Color]::White)
 $pnlWrMap.Name = 'pnlWrMap'
-$lblWrMap = New-WrLabel (T 'Carte des pistes') '12,8' $script:WrFontHead
+$lblWrMap = New-WrLabel (T 'Carte des pistes') '12,6' $script:WrFontHead   # 12.16 : au-dessus de la premiere rangee (y = 30, Invoke-WrMapPaint, 147)
 $lblWrMap.ForeColor = $script:Theme.Accent2
 $pnlWrMap.Controls.Add($lblWrMap)
 $pnlWrMap.Add_Paint({ Invoke-WrMapPaint $_.Graphics $this.Tag $this.Width })

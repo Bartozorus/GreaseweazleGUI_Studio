@@ -1215,3 +1215,5 @@ $script:I18n[" Ne relancez pas la restauration sur cette disquette : elle relira
 # 12.15 etape 12u, lot E : page « Ecrire », mesure que l ecriture ne fait pas sans calibration a jour (147 : Get-WrNoMeasureWhy)
 $script:I18n['calibration automatique du lecteur à la place'] = 'automatic calibration of the drive instead'
 $script:I18n['calibration {0} du lecteur absente ou à refaire'] = '{0} calibration of the drive missing or to be redone'
+# 12.16, lot A : champ « Positionner » de la page « Outils » (530)
+$script:I18n['Cylindre où placer la tête, de 0 à 83.'] = 'Cylinder to move the head to, from 0 to 83.'

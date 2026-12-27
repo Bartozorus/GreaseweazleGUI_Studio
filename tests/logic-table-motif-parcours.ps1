@@ -55,7 +55,7 @@ $genU = Join-Path $here 'gen-parcours-onglet.ps1'
 [System.IO.File]::WriteAllText($genU, (($ui -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($true)))
 . $genU
 $script:ScpStatsOk = $true; $script:QualView = @{ Pass = 0 }
-function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '') {
+function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '', [string]$HelpPage = '') {
     # Reponse : $script:PkRep[titre], 'go' a defaut
     $script:FkAsk += , @{ Heading = $Heading; Text = $Text; Go = $GoText; Alt = $AltText }
     $script:ConfirmChoice = 'go'; if ($script:PkRep.ContainsKey($Heading)) { $script:ConfirmChoice = $script:PkRep[$Heading] }

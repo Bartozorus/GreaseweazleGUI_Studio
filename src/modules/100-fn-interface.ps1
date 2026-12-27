@@ -11,12 +11,23 @@ function Apply-Cues {
 }
 
 function Open-Help([string]$page) {
-    $url = $script:WikiBase + $(if ($page) { [System.Uri]::EscapeDataString($page) } else { '' })
+    # 12.16 : apostrophe toujours codee %27 : EscapeDataString peut la laisser telle quelle selon l edition de .NET
+    $url = $script:WikiBase + $(if ($page) { [System.Uri]::EscapeDataString($page).Replace("'", '%27') } else { '' })
     try { Start-Process $url } catch { Append-Log ((T "Aide en ligne : impossible d'ouvrir {0} ({1})") -f "$url", "$($_.Exception.Message)") }
 }
-function Open-HelpForTab {
-    $p = if ($tabs.SelectedTab -and $tabs.SelectedTab.Tag) { [string]$tabs.SelectedTab.Tag } else { 'Home' }
-    Open-Help $p
+function Get-HelpPage {
+    # 12.16 : page du wiki de l ecran affiche. Page « Parametres » : selon les lignes montrees (Get-SetHelpPage, 148) ;
+    # sinon, et partout ailleurs : Tag de la page
+    if ($tabSet -and $tabs.SelectedTab -eq $tabSet) { $p = [string](Get-SetHelpPage); if ($p) { return $p } }
+    if ($tabs.SelectedTab -and $tabs.SelectedTab.Tag) { return [string]$tabs.SelectedTab.Tag }
+    return 'Home'
+}
+function Open-HelpForTab { Open-Help (Get-HelpPage) }
+function Invoke-ConfirmHelp($e) {
+    # 12.16 : touche dans une fenetre Show-AppConfirm ouverte avec -HelpPage : F1 ouvre cette page du wiki ; la fenetre reste ouverte
+    if ($e.KeyCode -ne [System.Windows.Forms.Keys]::F1 -or -not $script:ConfirmDlg -or -not $script:ConfirmDlg.Help) { return }
+    $e.Handled = $true
+    Open-Help ([string]$script:ConfirmDlg.Help)
 }
 
 function New-GlyphBitmap([string]$name, [int]$size, [System.Drawing.Color]$color) {
@@ -493,7 +504,8 @@ function Get-ConfirmShort([string]$heading, [string]$text, [int]$max = 100) {
     return $q
 }
 
-function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '') {
+function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '', [string]$HelpPage = '') {
+    # 12.16 : HelpPage : page du wiki ouverte par F1 dans la fenetre (Invoke-ConfirmHelp) ; vide : F1 sans effet
     # 12.8 (S3) : AltText : second bouton d action (btnConfirmAlt), a gauche du bouton principal, soumis a la meme case ;
     # Combo = @{ Label ; Items ; Text ; Tip ; Map } : liste modifiable sous la case (cmbConfirmCombo, marque de la disquette).
     # Reponse dans $script:ConfirmChoice ('go', 'alt', 'close') et texte de la liste dans $script:ConfirmComboText ; la
@@ -616,7 +628,8 @@ function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [strin
     if ($rem) { $dlg.Controls.Add($rem) }
     [void](Set-CleanDlgFit $dlg ([System.Windows.Forms.Screen]::FromControl($form).WorkingArea))
     $prev = $script:ConfirmDlg
-    $script:ConfirmDlg = @{ Go = $btnGo; Glyph = $GoGlyph; GoStyle = ''; Alt = $btnAlt }
+    $script:ConfirmDlg = @{ Go = $btnGo; Glyph = $GoGlyph; GoStyle = ''; Alt = $btnAlt; Help = $HelpPage }
+    if ($HelpPage) { $dlg.KeyPreview = $true; $dlg.Add_KeyDown({ Invoke-ConfirmHelp $_ }) }
     Set-ConfirmGo (-not $chk)
     if ($chk) { $chk.Add_CheckedChanged({ Set-ConfirmGo $this.Checked; if ($script:ConfirmDlg.Alt) { $script:ConfirmDlg.Alt.Enabled = $this.Checked } }); $dlg.ActiveControl = $chk }
     else { $dlg.ActiveControl = $btnCl }

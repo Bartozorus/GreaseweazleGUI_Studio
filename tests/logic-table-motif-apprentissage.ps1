@@ -62,7 +62,7 @@ $script:Log = New-Object System.Collections.Generic.List[string]
 function Append-Log([string]$text, $raw = $false) { $script:Log.Add($text) }
 function Save-Config { $script:Saves++; return $true }
 function Update-WritePlanUi { $script:FkPlan++ }   # « Ce qui va se passer » de l onglet Ecriture
-function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '') {
+function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '', [string]$HelpPage = '') {
     # Aucune fenetre : question relevee, reponse de $script:FkGo (vrai : « Apprendre »)
     $script:FkAsk += , @{ Title = $Title; Heading = $Heading; Text = $Text; Go = $GoText; Alt = $AltText; Stored = $script:PatternTables.Count; Saves = $script:Saves }
     return $script:FkGo

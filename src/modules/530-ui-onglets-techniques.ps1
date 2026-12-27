@@ -523,8 +523,9 @@ $xT = 260 + [int](@($lblTSeek, $lblTErase, $lblTPasses, $lblTPin) | ForEach-Obje
 
 $numSeek = New-Object System.Windows.Forms.NumericUpDown
 $numSeek.Location = New-Object System.Drawing.Point($xT, 20); $numSeek.Width = 60
-$numSeek.Minimum = -8; $numSeek.Maximum = 85
-$tip.SetToolTip($numSeek, (T 'Cylindre cible. Valeurs négatives possibles sur lecteur flippy.'))
+# 12.16 : bornes de gw seek 1.23 : negatif refuse ; au-dela de 83, question au clavier, sans reponse possible d ici
+$numSeek.Minimum = 0; $numSeek.Maximum = 83
+$tip.SetToolTip($numSeek, (T 'Cylindre où placer la tête, de 0 à 83.'))
 
 $btnSeek = New-Object System.Windows.Forms.Button
 $btnSeek.Text = (T 'Positionner'); $btnSeek.Location = New-Object System.Drawing.Point(($xT + 70), 15); $btnSeek.Size = '80,34'

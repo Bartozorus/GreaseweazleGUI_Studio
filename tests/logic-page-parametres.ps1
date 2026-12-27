@@ -26,6 +26,8 @@ $Wt = Get-TestRoot $Wt
 #      description, place, recherche, « modifie » ; ligne « Table apprise » : etat du couple du bandeau (aucune, deux
 #      familles), bouton « Oublier… » actif seulement avec une table, refus, confirmation refusee puis acceptee, place de
 #      la valeur. Fonctions reelles de 143 pour la ligne ; magasin remplace par $script:PpTab. E6 et E11 : avec deux familles.
+#  E13 12.16 : page d aide de la page « Parametres » (Get-HelpPage, 100 ; Get-SetHelpPage, 148) avec les vraies lignes : theme
+#      Precompensation, recherche qui ne montre que les lignes de la table par motif, recherche large, autres themes.
 # Instructions reelles de 540 (de la creation de la page a son choix de categorie), fonctions reelles de 148 et 120 ;
 # controles des onglets remplaces par de vrais controles jamais affiches. Non couvert : rendu a l ecran.
 function Chk([string]$id, [bool]$ok, [string]$d) {
@@ -107,7 +109,7 @@ function Get-PatternWant { }
 function Find-PatternCopy { return @{ File = ''; N = 0 } }
 function Get-DriveEditRefusal { return $script:PpBusy }
 function Update-WritePlanUi { $script:Calls.Add('Update-WritePlanUi') }
-function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$GoText = '', [string]$Level = '') { $script:Calls.Add("Show-AppConfirm $Heading"); return $script:PpGo }
+function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$GoText = '', [string]$Level = '', [string]$HelpPage = '') { $script:Calls.Add("Show-AppConfirm $Heading"); return $script:PpGo }
 $script:Settings = @{}; $script:SettingCtl = @{}; $script:SettingOf = @{}; $script:DriveReg = @{}
 $script:JitterOk = 120; $script:JitterWatch = 250
 . $gen
@@ -423,6 +425,31 @@ if ($rP.Count -ne 1 -or $rT.Count -ne 1) { $e12 += "lignes : $($rP.Count), $($rT
     $script:ConfigFile = ''; $script:PatternRescue = $null; Update-SetMods
 }
 Chk 'E12' ($e12.Count -eq 0) "« $tP » : cochee par defaut, apres « Calibration du lecteur », description, « modifie », recherche ; « Table apprise » : aucune puis deux familles, bouton, refus pendant une operation, question refusee, acceptee ; tables dans la seule copie de secours : « Reprendre… » ; ecarts : $(if ($e12.Count) { $e12 -join ' ; ' } else { 'aucun' })"
+
+'--- E13 : page d aide selon les lignes montrees (12.16)'
+$e13 = @(); $e13i = @()
+$fHp = @((Get-PpAst (Join-Path $mods '100-fn-interface.ps1')).FindAll({ param($x) $x -is $fnAst -and $x.Name -ceq 'Get-HelpPage' }, $false))
+if ($fHp.Count -ne 1 -or -not (Get-Command -Name 'Get-SetHelpPage' -CommandType Function -ErrorAction SilentlyContinue)) { $e13 += 'Get-HelpPage ou Get-SetHelpPage absente' } else {
+    $genHp = Join-Path $here 'gen-pp-aide.ps1'
+    [System.IO.File]::WriteAllText($genHp, $fHp[0].Extent.Text, (New-Object System.Text.UTF8Encoding($true)))
+    . $genHp
+    $tabsKeep = $tabs; $tabs = [pscustomobject]@{ SelectedTab = $tabSet }
+    for ($cx = 0; $cx -lt $cats.Count; $cx++) {
+        $k = [string]@($cats.Keys)[$cx]; $lstSetCat.SelectedIndex = $cx; Show-SetRows
+        $w = $(if ($k -ceq 'precomp') { 'Précompensation-et-calibration' } else { 'Premiers-pas' })
+        $g = Get-HelpPage; if ($g -cne $w) { $e13 += "theme $k : « $g » au lieu de « $w »" }
+    }
+    foreach ($q in @(@('table « lecteurs »', 2, 'Table-par-motif'), @('table apprise oublier', 1, 'Table-par-motif'), @('lecteur', 0, 'Premiers-pas'), @('préchauffer calibration complète', -2, 'Premiers-pas'), @('zzzz', -1, 'Premiers-pas'))) {
+        $txtSetSearch.Text = $q[0]; $sh = @($script:SetShown); $nT = @($sh | Where-Object { [string]$_.Src -ceq 'patternTable' -or [string]$_.Act -ceq 'patTab' }).Count
+        # D abord : la recherche montre bien ce que le cas suppose (2 ou 1 : lignes de la table seules ; 0 : d autres aussi ;
+        # -2 : lignes du theme Precompensation seules, hors de la table : une recherche garde la page habituelle ; -1 : rien)
+        $okQ = $(if ($q[1] -gt 0) { $sh.Count -eq $q[1] -and $nT -eq $q[1] } elseif ($q[1] -eq 0) { $sh.Count -gt $nT -and $nT -ge 1 } elseif ($q[1] -eq -2) { $sh.Count -ge 1 -and $nT -eq 0 -and @($sh | Where-Object { [string]$_.Cat -cne 'precomp' }).Count -eq 0 } else { $sh.Count -eq 0 })
+        $e13i += "« $($q[0]) » : $($sh.Count) ligne(s), dont $nT de la table"
+        $g = Get-HelpPage; if (-not $okQ -or $g -cne $q[2]) { $e13 += "recherche « $($q[0]) » ($($sh.Count) lignes, $nT de la table) : « $g » au lieu de « $($q[2]) »" }
+    }
+    $txtSetSearch.Text = ''; $tabs = $tabsKeep; $lstSetCat.SelectedIndex = 1; Show-SetRows
+}
+Chk 'E13' ($e13.Count -eq 0) "page d aide : theme Precompensation, lignes de la table seules, autres themes, recherche large ou sans resultat ; $($e13i -join ' ; ') ; ecarts : $(if ($e13.Count) { $e13 -join ' ; ' } else { 'aucun' })"
 
 $nk = if ($script:Fail) { ' ; non conformes : ' + (@($script:FailIds) -join ', ') } else { '' }
 "=== bilan logic-page-parametres : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

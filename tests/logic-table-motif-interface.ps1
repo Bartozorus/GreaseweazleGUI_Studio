@@ -439,7 +439,7 @@ Chk 'T7' ($q1 -ceq $w1 -and $q2 -ceq $w2 -and $q3 -ceq "A → 0 : $fS, 3 zone(s)
 
 '--- T8 : oubli'
 $script:TiAsk = @(); $script:TiMsg = @(); $script:TiSave = 0; $script:TiBusy = ''; $script:TiGo = $false
-function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '') { $script:TiAsk += "$Heading / $Text / $GoText"; return $script:TiGo }
+function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '', [string]$HelpPage = '') { $script:TiAsk += "$Heading / $Text / $GoText"; return $script:TiGo }
 function Show-AppMessage([string]$text, [string]$title, [string]$buttons, [string]$icon) { $script:TiMsg += $text; return 'OK' }
 function Get-DriveEditRefusal { return $script:TiBusy }
 function Save-Config { $script:TiSave++; return $true }

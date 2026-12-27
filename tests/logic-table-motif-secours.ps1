@@ -67,7 +67,7 @@ function Get-LogN([string]$like) { return @($script:Log | Where-Object { $_ -lik
 $script:MsgText = @(); $script:Ask = @(); $script:AskLook = @(); $script:Go = $false; $script:Alt = $false; $script:BusyWhy = ''
 $script:Answer = 'OK'
 function Show-AppMessage([string]$Text, [string]$Title = '', $Buttons = 'OK', $Icon = 'Information') { $script:MsgText += $Text; return $script:Answer }
-function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '') {
+function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '', [string]$HelpPage = '') {
     $script:Ask += "$Heading / $Text / $GoText / $AltText"; $script:AskLook += "$Level $Picto"
     if ($script:Rep8 -and $script:Rep8.ContainsKey($Heading)) { $script:ConfirmChoice = [string]$script:Rep8[$Heading]; return ($script:ConfirmChoice -ceq 'go') }   # reponse par question
     $script:ConfirmChoice = if ($script:Go) { 'go' } elseif ($script:Alt) { 'alt' } else { 'close' }

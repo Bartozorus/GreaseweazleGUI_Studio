@@ -206,7 +206,6 @@ $script:I18n['Tours :'] = 'Revs:'
 $script:I18n['Outils'] = 'Tools'
 $script:I18n['Mesurer la vitesse (rpm)'] = 'Measure speed (rpm)'
 $script:I18n['Mise à jour firmware'] = 'Firmware update'
-$script:I18n['Cylindre cible. Valeurs négatives possibles sur lecteur flippy.'] = 'Target cylinder. Negative values possible on a flippy drive.'
 $script:I18n['TSPEC optionnel. Vide = toute la disquette.'] = 'Optional TSPEC. Empty = whole disk.'
 $script:I18n['EFFACER'] = 'ERASE'
 $script:I18n['Confirmation effacement'] = 'Confirm erase'
@@ -3365,6 +3364,8 @@ $script:I18n[" Ne relancez pas la restauration sur cette disquette : elle relira
 # 12.15 etape 12u, lot E : page « Ecrire », mesure que l ecriture ne fait pas sans calibration a jour (147 : Get-WrNoMeasureWhy)
 $script:I18n['calibration automatique du lecteur à la place'] = 'automatic calibration of the drive instead'
 $script:I18n['calibration {0} du lecteur absente ou à refaire'] = '{0} calibration of the drive missing or to be redone'
+# 12.16, lot A : champ « Positionner » de la page « Outils » (530)
+$script:I18n['Cylindre où placer la tête, de 0 à 83.'] = 'Cylinder to move the head to, from 0 to 83.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -7589,12 +7590,23 @@ function Apply-Cues {
 }
 
 function Open-Help([string]$page) {
-    $url = $script:WikiBase + $(if ($page) { [System.Uri]::EscapeDataString($page) } else { '' })
+    # 12.16 : apostrophe toujours codee %27 : EscapeDataString peut la laisser telle quelle selon l edition de .NET
+    $url = $script:WikiBase + $(if ($page) { [System.Uri]::EscapeDataString($page).Replace("'", '%27') } else { '' })
     try { Start-Process $url } catch { Append-Log ((T "Aide en ligne : impossible d'ouvrir {0} ({1})") -f "$url", "$($_.Exception.Message)") }
 }
-function Open-HelpForTab {
-    $p = if ($tabs.SelectedTab -and $tabs.SelectedTab.Tag) { [string]$tabs.SelectedTab.Tag } else { 'Home' }
-    Open-Help $p
+function Get-HelpPage {
+    # 12.16 : page du wiki de l ecran affiche. Page « Parametres » : selon les lignes montrees (Get-SetHelpPage, 148) ;
+    # sinon, et partout ailleurs : Tag de la page
+    if ($tabSet -and $tabs.SelectedTab -eq $tabSet) { $p = [string](Get-SetHelpPage); if ($p) { return $p } }
+    if ($tabs.SelectedTab -and $tabs.SelectedTab.Tag) { return [string]$tabs.SelectedTab.Tag }
+    return 'Home'
+}
+function Open-HelpForTab { Open-Help (Get-HelpPage) }
+function Invoke-ConfirmHelp($e) {
+    # 12.16 : touche dans une fenetre Show-AppConfirm ouverte avec -HelpPage : F1 ouvre cette page du wiki ; la fenetre reste ouverte
+    if ($e.KeyCode -ne [System.Windows.Forms.Keys]::F1 -or -not $script:ConfirmDlg -or -not $script:ConfirmDlg.Help) { return }
+    $e.Handled = $true
+    Open-Help ([string]$script:ConfirmDlg.Help)
 }
 
 function New-GlyphBitmap([string]$name, [int]$size, [System.Drawing.Color]$color) {
@@ -8071,7 +8083,8 @@ function Get-ConfirmShort([string]$heading, [string]$text, [int]$max = 100) {
     return $q
 }
 
-function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '') {
+function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$Remember = '', [string]$HelpPage = '') {
+    # 12.16 : HelpPage : page du wiki ouverte par F1 dans la fenetre (Invoke-ConfirmHelp) ; vide : F1 sans effet
     # 12.8 (S3) : AltText : second bouton d action (btnConfirmAlt), a gauche du bouton principal, soumis a la meme case ;
     # Combo = @{ Label ; Items ; Text ; Tip ; Map } : liste modifiable sous la case (cmbConfirmCombo, marque de la disquette).
     # Reponse dans $script:ConfirmChoice ('go', 'alt', 'close') et texte de la liste dans $script:ConfirmComboText ; la
@@ -8194,7 +8207,8 @@ function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [strin
     if ($rem) { $dlg.Controls.Add($rem) }
     [void](Set-CleanDlgFit $dlg ([System.Windows.Forms.Screen]::FromControl($form).WorkingArea))
     $prev = $script:ConfirmDlg
-    $script:ConfirmDlg = @{ Go = $btnGo; Glyph = $GoGlyph; GoStyle = ''; Alt = $btnAlt }
+    $script:ConfirmDlg = @{ Go = $btnGo; Glyph = $GoGlyph; GoStyle = ''; Alt = $btnAlt; Help = $HelpPage }
+    if ($HelpPage) { $dlg.KeyPreview = $true; $dlg.Add_KeyDown({ Invoke-ConfirmHelp $_ }) }
     Set-ConfirmGo (-not $chk)
     if ($chk) { $chk.Add_CheckedChanged({ Set-ConfirmGo $this.Checked; if ($script:ConfirmDlg.Alt) { $script:ConfirmDlg.Alt.Enabled = $this.Checked } }); $dlg.ActiveControl = $chk }
     else { $dlg.ActiveControl = $btnCl }
@@ -19844,7 +19858,7 @@ function Invoke-PatternForget([string]$src, [string]$tgt) {
     $why = [string](Get-DriveEditRefusal)
     if ($why) { [void](Show-AppMessage $why (T 'Table par motif') 'OK' 'Information'); return 0 }
     $aw = [string](Get-PatternAwayBtn); $script:ConfirmChoice = ''
-    $go = [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading ((T 'Oublier la table par motif {0} → {1} ?') -f $src, $tgt) -Text (((T "Les écritures suivantes pour le lecteur {1} se feront sans table, jusqu'à ce qu'une autre soit apprise.") -f $src, $tgt) + "`n`n" + (T 'Une copie de secours est gardée : « Reprendre… » la rétablit.')) -GoText (T 'Oublier') -Level 'warn' -AltText $aw)
+    $go = [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading ((T 'Oublier la table par motif {0} → {1} ?') -f $src, $tgt) -Text (((T "Les écritures suivantes pour le lecteur {1} se feront sans table, jusqu'à ce qu'une autre soit apprise.") -f $src, $tgt) + "`n`n" + (T 'Une copie de secours est gardée : « Reprendre… » la rétablit.')) -GoText (T 'Oublier') -Level 'warn' -AltText $aw -HelpPage 'Table-par-motif')
     if (-not $go) { if ($aw -and [string]$script:ConfirmChoice -ceq 'alt') { return [int](Invoke-PatternForgetAway) }; return 0 }
     # 12.15 : copie ecrite avec la table avant tout retrait : illisible, elle est d abord mise de cote et refaite ; sans cela, la
     # relecture d une copie illisible oubliait la table et sa marque, et l oubli passait pour reussi
@@ -19896,7 +19910,7 @@ function Invoke-PatternForgetAway {
             $nm = '{0} ({1})' -f ([string]$k -replace '\|.*$', '' -replace '>', ' → '), (Get-CalibFamilyName ([string]$k -replace '^.*\|', ''))
             $at = [string]$rs.Items[$k].Table.at; if ($at) { (T '- {0} : apprise le {1}.') -f $nm, (Format-PatternAt $at) } else { "- $nm" }
         })
-    $go = [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading (T 'Oublier les tables apprises avec des lecteurs absents ?') -Text ((T 'Tables de la copie de secours :') + "`n" + ($l -join "`n") + "`n`n" + (T "« Table apprise » ne les citera plus. Elles restent dans la copie de secours : quand ces lecteurs seront de nouveau dans la configuration, « Reprendre… » permettra de les rétablir, si leur courbe croisée est encore celle de l'apprentissage.")) -GoText (T 'Oublier') -Level 'warn')
+    $go = [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading (T 'Oublier les tables apprises avec des lecteurs absents ?') -Text ((T 'Tables de la copie de secours :') + "`n" + ($l -join "`n") + "`n`n" + (T "« Table apprise » ne les citera plus. Elles restent dans la copie de secours : quand ces lecteurs seront de nouveau dans la configuration, « Reprendre… » permettra de les rétablir, si leur courbe croisée est encore celle de l'apprentissage.")) -GoText (T 'Oublier') -Level 'warn' -HelpPage 'Table-par-motif')
     if (-not $go) { return 0 }
     $was = @{}
     foreach ($k in $ks) {
@@ -20356,10 +20370,10 @@ function Invoke-PatternResume([string]$src, [string]$tgt) {
         if (-not (Test-PatternStored $src $tgt)) {
             $aw = [string](Get-PatternAwayBtn)
             if (-not $aw) { [void](Show-AppMessage $tx (T 'Table par motif') 'OK' 'Information') }
-            elseif (Show-AppConfirm -Title (T 'Table par motif') -Heading ((T 'Table par motif {0} → {1} : rien à reprendre') -f $src, $tgt) -Text $tx -GoText $aw -Level 'info' -Picto 'data') { [void](Invoke-PatternForgetAway) }
+            elseif (Show-AppConfirm -Title (T 'Table par motif') -Heading ((T 'Table par motif {0} → {1} : rien à reprendre') -f $src, $tgt) -Text $tx -GoText $aw -Level 'info' -Picto 'data' -HelpPage 'Table-par-motif') { [void](Invoke-PatternForgetAway) }
             return 0
         }
-        if (Show-AppConfirm -Title (T 'Table par motif') -Heading ((T 'Table par motif {0} → {1} : rien à reprendre') -f $src, $tgt) -Text ($tx + "`n`n" + (T "La table encore en place n'est pas touchée. « Oublier… » la retire.")) -GoText (T 'Oublier…') -Level 'info' -Picto 'data') { [void](Invoke-PatternForget $src $tgt) }
+        if (Show-AppConfirm -Title (T 'Table par motif') -Heading ((T 'Table par motif {0} → {1} : rien à reprendre') -f $src, $tgt) -Text ($tx + "`n`n" + (T "La table encore en place n'est pas touchée. « Oublier… » la retire.")) -GoText (T 'Oublier…') -Level 'info' -Picto 'data' -HelpPage 'Table-par-motif') { [void](Invoke-PatternForget $src $tgt) }
         return 0
     }
     $two = @($can | Where-Object { $_.Ver.Count -ge 2 }); $n = 0; $all = $l
@@ -20379,7 +20393,7 @@ function Invoke-PatternResume([string]$src, [string]$tgt) {
         }
         $aw = ''; if (-not $alt) { $aw = [string](Get-PatternAwayBtn); $alt = $aw }
         $script:ConfirmChoice = ''
-        $go = [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading $hd -Text $tx -GoText $gt -Level 'info' -Picto 'data' -AltText $alt)
+        $go = [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading $hd -Text $tx -GoText $gt -Level 'info' -Picto 'data' -AltText $alt -HelpPage 'Table-par-motif')
         $prev = (-not $go -and $alt -and [string]$script:ConfirmChoice -ceq 'alt')
         if ($prev -and $fgt) { [void](Invoke-PatternForget $src $tgt); return 0 }
         if ($prev -and $aw) { [void](Invoke-PatternForgetAway); return 0 }
@@ -20672,7 +20686,7 @@ function Confirm-PatternMeasure {
              (T "Votre sélection n'y suffit pas. Si la disquette insérée est l'une d'elles, mesurez les 80 cylindres des deux têtes : comptez environ 3 minutes. Sinon, gardez votre sélection.")
     } catch { Append-Log ((T 'Table par motif : écritures en attente non examinées ({0}).') -f ([string]$_.Exception.Message).TrimEnd('.', ' ')); return $true }
     $script:ConfirmChoice = ''
-    if (Show-AppConfirm -Title (T 'Table par motif') -Heading (T 'Mesurer les 80 cylindres pour apprendre la table ?') -Text $t -GoText (T 'Mesurer les 80 cylindres') -Level 'info' -Picto 'data' -AltText (T 'Garder ma sélection')) {
+    if (Show-AppConfirm -Title (T 'Table par motif') -Heading (T 'Mesurer les 80 cylindres pour apprendre la table ?') -Text $t -GoText (T 'Mesurer les 80 cylindres') -Level 'info' -Picto 'data' -AltText (T 'Garder ma sélection') -HelpPage 'Table-par-motif') {
         $cmbAlPreset.SelectedIndex = 2; $txtAlCyls.Text = (0..79) -join ','; $cmbAlHead.SelectedIndex = 2
         $script:PatternAsk = $true
         return $true
@@ -21319,7 +21333,7 @@ function Confirm-PatternLearn($mem, [string]$src, [string]$tgt, $few = $null, $p
     # Etape 12m : Get-PatternLearn ne retient que les pistes saines, PatternMaxBad autres au plus. L avis est celui de l ecriture
     # gardee en memoire, nommee par sa date : la disquette mesuree peut venir d une autre ecriture de la meme image
     if ($mem.Pat -and $mem.Pat.Redo) { $t = ((T "Le contrôle avait dit à refaire l'écriture du {1} : la table n'apprendra que des pistes lues saines par le lecteur {0}. Si la disquette mesurée vient de cette écriture, réécrivez-la avant de vous en servir. Studio reconnaît un contenu, pas une disquette : si elle vient d'une autre écriture de la même image, cet avis ne la concerne pas.") -f $tgt, "$($mem.Date)") + "`n`n" + $t }
-    return [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading (T 'Apprendre la table par motif ?') -Text $t -GoText (T 'Apprendre') -GoGlyph 'Check' -Level 'info' -Picto 'data' -AltText (T 'Ne pas apprendre'))
+    return [bool](Show-AppConfirm -Title (T 'Table par motif') -Heading (T 'Apprendre la table par motif ?') -Text $t -GoText (T 'Apprendre') -GoGlyph 'Check' -Level 'info' -Picto 'data' -AltText (T 'Ne pas apprendre') -HelpPage 'Table-par-motif')
 }
 
 function Write-PatternRefusal([string]$text, [bool]$win) {
@@ -24138,6 +24152,29 @@ function Get-SetVisibleRows([string]$cat, [string]$search) {
     return @($script:SetRows | Where-Object {
         $t = Get-SetFold ([string]$_.Title + ' ' + [string]$_.Desc)
         @($words | Where-Object { -not $t.Contains($_) }).Count -eq 0 })
+}
+
+function Test-SetRowPattern($r) {
+    # Ligne de la table par motif : la case ou « Table apprise » (540)
+    return [bool]([string]$r.Src -ceq 'patternTable' -or [string]$r.Act -ceq 'patTab')
+}
+
+function Get-SetFocusRow {
+    # Ligne montree qui a le focus du clavier ; $null : aucune
+    foreach ($r in @($script:SetShown)) { if ($r -and $r.Box -and $r.Box.ContainsFocus) { return $r } }
+    return $null
+}
+
+function Get-SetHelpPage {
+    # 12.16 : page du wiki pour les lignes montrees ; '' : page habituelle (Get-HelpPage, 100). Une recherche large, qui
+    # melange les themes, garde la page habituelle
+    $vis = @($script:SetShown | Where-Object { $_ })
+    if ($vis.Count -eq 0) { return '' }
+    $f = Get-SetFocusRow
+    if ($f -and (Test-SetRowPattern $f)) { return 'Table-par-motif' }
+    if (@($vis | Where-Object { -not (Test-SetRowPattern $_) }).Count -eq 0) { return 'Table-par-motif' }
+    if (-not ([string]$txtSetSearch.Text).Trim() -and @($vis | Where-Object { [string]$_.Cat -cne 'precomp' }).Count -eq 0) { return 'Précompensation-et-calibration' }
+    return ''
 }
 
 function Get-SetCountText([int]$n) {
@@ -35700,7 +35737,8 @@ function Render-QualityCard {
         $g.FillRectangle((Get-QualBrush $m.Bar), 0, 0, 5, $h)
         $tf = $one -bor [System.Windows.Forms.TextFormatFlags]::VerticalCenter -bor [System.Windows.Forms.TextFormatFlags]::EndEllipsis
         if ($m.Icon) { $g.DrawImage((Get-QualityIcon $m.Icon 48 $m.Badge -Grey:([bool]$m.GreyIcon)), 12, 5, 48, 48) }
-        [System.Windows.Forms.TextRenderer]::DrawText($g, $m.Score, $fScore, (New-Object System.Drawing.Rectangle(64, 0, ($lay.Lx - 68), 40)), $m.ScoreInk, $m.Back, $tf)
+        # 12.16 : sans couleur de fond : son rectangle part du haut de la carte et effacait le trait du cadre
+        [System.Windows.Forms.TextRenderer]::DrawText($g, $m.Score, $fScore, (New-Object System.Drawing.Rectangle(64, 0, ($lay.Lx - 68), 40)), $m.ScoreInk, $tf)
         [System.Windows.Forms.TextRenderer]::DrawText($g, $m.Caption, $fSmall, (New-Object System.Drawing.Rectangle(66, 38, ($lay.Lx - 70), 17)), $m.CaptionInk, $m.Back, $tf)
         # Pastille « en cours » / « perime » : au bout de la ligne du niveau, avant le separateur ; en haut a droite de la carte
         # sans zone d etat
@@ -54088,7 +54126,7 @@ for ($i = 0; $i -lt 4; $i++) {
 }
 $pnlWrMap = New-WrBox '12,188' '812,124' ([System.Drawing.Color]::White)
 $pnlWrMap.Name = 'pnlWrMap'
-$lblWrMap = New-WrLabel (T 'Carte des pistes') '12,8' $script:WrFontHead
+$lblWrMap = New-WrLabel (T 'Carte des pistes') '12,6' $script:WrFontHead   # 12.16 : au-dessus de la premiere rangee (y = 30, Invoke-WrMapPaint, 147)
 $lblWrMap.ForeColor = $script:Theme.Accent2
 $pnlWrMap.Controls.Add($lblWrMap)
 $pnlWrMap.Add_Paint({ Invoke-WrMapPaint $_.Graphics $this.Tag $this.Width })
@@ -54655,8 +54693,9 @@ $xT = 260 + [int](@($lblTSeek, $lblTErase, $lblTPasses, $lblTPin) | ForEach-Obje
 
 $numSeek = New-Object System.Windows.Forms.NumericUpDown
 $numSeek.Location = New-Object System.Drawing.Point($xT, 20); $numSeek.Width = 60
-$numSeek.Minimum = -8; $numSeek.Maximum = 85
-$tip.SetToolTip($numSeek, (T 'Cylindre cible. Valeurs négatives possibles sur lecteur flippy.'))
+# 12.16 : bornes de gw seek 1.23 : negatif refuse ; au-dela de 83, question au clavier, sans reponse possible d ici
+$numSeek.Minimum = 0; $numSeek.Maximum = 83
+$tip.SetToolTip($numSeek, (T 'Cylindre où placer la tête, de 0 à 83.'))
 
 $btnSeek = New-Object System.Windows.Forms.Button
 $btnSeek.Text = (T 'Positionner'); $btnSeek.Location = New-Object System.Drawing.Point(($xT + 70), 15); $btnSeek.Size = '80,34'
@@ -54816,7 +54855,7 @@ $tabC.Controls.AddRange(@((New-Label (T 'Arguments passés à gw (sans "gw") :')
 # verdict lisible de loin, conseil, tableau des pistes lues). Places posees par Update-AlignAssistLayout (196) a chaque
 # changement de taille ; bandeau et tableau remplis par la seule Show-AlignAssistResult (196). Aucun reglage enregistre.
 $tabAlign = New-TabPage (T "Assistant d'alignement")
-$tabAlign.Name = 'tabAlign'; $tabAlign.Tag = 'Qualité-et-alignement'      # aide en ligne (F1, bouton « Aide ») : page du wiki
+$tabAlign.Name = 'tabAlign'; $tabAlign.Tag = "Assistant-d'alignement"      # aide en ligne (F1, bouton « Aide ») : page du wiki
 $script:AsFontBig = New-Object System.Drawing.Font('Segoe UI', 22, [System.Drawing.FontStyle]::Bold)
 $script:AsFontTitle = New-Object System.Drawing.Font('Segoe UI', 14.25, [System.Drawing.FontStyle]::Bold)
 # Textes des etapes (Set-AlignAssistStepView, 196)

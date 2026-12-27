@@ -4210,6 +4210,43 @@ $b11 = ([string]$t11.View.State -cne 'result' -and [string]$t11.View.Reason -ceq
 Chk 'RR11' ($a11 -and $b11) "relecture en cours : vue « $($v11.State) », etat $(if ($v11.Res) { $v11.Res.Health }) ($(if ($v11.Res) { @($v11.Res.CritKeys) -join ' ' })), ligne « interrompue » en $i11i apres l interruption ($i11s) ($a11) ; premiere lecture : vue « $($t11.View.State) », raison « $($t11.View.Reason) » ($b11)"
 $script:StabFallbackOk = $null; $script:AlignRereadMax = $null; $script:GwProc = $null; $script:Rep = $null
 
+# ---------------------------------------------------------------- QC : cadre de la carte « Qualite » (12.16)
+# Le score etait ecrit avec un fond opaque, dans un rectangle qui part de y = 0 : le trait du haut du cadre etait coupe.
+#  QC1  appel qui ecrit le score : un seul, sans couleur de fond ;
+#  QC2  vraie Render-QualityCard : trait du haut continu au-dessus du score, score ecrit ; comparee avec la police voulue ;
+#  QC3  temoin : score vide.
+'--- QC : cadre de la carte'
+$a195 = Get-Ast (Join-Path $mods '195-fn-qualite-affichage.ps1')
+$fnQc = @($a195.FindAll({ param($x) $x -is $tFn -and @('Render-QualityCard', 'Get-QualityCardLayout', 'Get-QualFitText', 'Get-QualBrush', 'Get-QualPen', 'Get-QualFont') -ccontains $x.Name }, $false))
+$genQc = Join-Path $here 'gen-carte.ps1'
+[System.IO.File]::WriteAllText($genQc, (@($fnQc | ForEach-Object { $_.Extent.Text }) -join "`r`n`r`n") + "`r`n", $utf8Bom)
+$rQc = @($fnQc | Where-Object { $_.Name -ceq 'Render-QualityCard' })[0]
+$dQc = @($rQc.FindAll({ param($x) $x -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and $x.Member.Extent.Text -ceq 'DrawText' -and @($x.Arguments | Where-Object { $_.Extent.Text -ceq '$m.Score' }).Count }, $true))
+$nQc = $(if ($dQc.Count) { @($dQc[0].Arguments).Count } else { 0 })
+Chk 'QC1' ($fnQc.Count -eq 6 -and $dQc.Count -eq 1 -and $nQc -eq 6 -and @($dQc[0].Arguments | Where-Object { $_.Extent.Text -ceq '$m.Back' }).Count -eq 0) "ecriture du score : $($dQc.Count) appel, $nQc arguments (6 attendus), sans couleur de fond"
+. $genQc
+$script:QualGdi = @{}; $cardKeep = $script:QualCard
+$ink = [System.Drawing.Color]::FromArgb(32, 36, 44); $backQc = [System.Drawing.Color]::FromArgb(234, 246, 237)
+$pnlQualCard = New-Object System.Windows.Forms.Panel; $pnlQualCard.Size = New-Object System.Drawing.Size(838, 58)
+$fontQc = ([string](Get-QualFont 'Segoe UI Semibold' 22).Name -ceq 'Segoe UI Semibold')
+foreach ($c in @(@('QC2', '188'), @('QC3', ''))) {
+    $script:QualCard = @{ Back = $backQc; Bar = $ink; Icon = ''; Badge = ''; GreyIcon = $false; Score = $c[1]; ScoreInk = $ink; Caption = 'score · plus bas = mieux'; CaptionInk = $ink
+        Chip = ''; ChipBack = $ink; Level = 'SAIN'; LevelInk = $ink; Line2 = 'Seconde ligne'; Line2Short = ''; Line2More = @(); Line2Ink = $ink; Line3 = ''
+        State = 'État'; StateIcon = ''; StateInk = $ink; Sub = 'Détail'; SubShort = ''; SubMore = @(); SubEnd = @(); SubInk = $ink }
+    Render-QualityCard
+    $img = $pnlQualCard.BackgroundImage
+    $capW = [System.Windows.Forms.TextRenderer]::MeasureText($script:QualCard.Caption, (Get-QualFont 'Segoe UI' 8.25), (New-Object System.Drawing.Size(32000, 100)), ([System.Windows.Forms.TextFormatFlags]::NoPrefix -bor [System.Windows.Forms.TextFormatFlags]::SingleLine)).Width
+    $lx = [math]::Max(180, 66 + $capW + 8)   # meme formule que dans Render-QualityCard (195) : fin de la zone du score
+    $ref = $img.GetPixel(40, 0).ToArgb(); $cut = 0; $inkN = 0
+    for ($x = 64; $x -le $lx - 5; $x++) {
+        if ($img.GetPixel($x, 0).ToArgb() -ne $ref) { $cut++ }
+        for ($y = 4; $y -lt 36; $y++) { if ($img.GetPixel($x, $y).ToArgb() -ne $backQc.ToArgb()) { $inkN++ } }
+    }
+    $okQc = ($ref -ne $backQc.ToArgb() -and (($inkN -gt 50) -eq [bool]$c[1]))
+    Chk $c[0] ($okQc -and (-not $fontQc -or $cut -eq 0)) "carte de 838 x 58, score « $($c[1]) » ($inkN points ecrits) : trait du haut, de x = 64 a $($lx - 5) : $cut point(s) coupe(s) ; comparaison $(if ($fontQc) { 'faite' } else { 'non faite (police voulue absente)' })"
+}
+$pnlQualCard.BackgroundImage = $null; $img.Dispose(); $pnlQualCard.Dispose(); $pnlQualCard = $null; $script:QualCard = $cardKeep
+
 $lvAl.Dispose(); $tip.Dispose(); $bold.Dispose()
 $nk = ''; if ($script:Fail) { $nk = ' ; non conformes : ' + (@($script:FailIds) -join ', ') }
 "=== bilan logic-qualite-asymetrie : $($script:NChk - $script:Fail) conformes sur $($script:NChk)$nk ; $([int]$sw.Elapsed.TotalSeconds) s"

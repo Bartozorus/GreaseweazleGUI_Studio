@@ -6,7 +6,7 @@
 # verdict lisible de loin, conseil, tableau des pistes lues). Places posees par Update-AlignAssistLayout (196) a chaque
 # changement de taille ; bandeau et tableau remplis par la seule Show-AlignAssistResult (196). Aucun reglage enregistre.
 $tabAlign = New-TabPage (T "Assistant d'alignement")
-$tabAlign.Name = 'tabAlign'; $tabAlign.Tag = 'Qualité-et-alignement'      # aide en ligne (F1, bouton « Aide ») : page du wiki
+$tabAlign.Name = 'tabAlign'; $tabAlign.Tag = "Assistant-d'alignement"      # aide en ligne (F1, bouton « Aide ») : page du wiki
 $script:AsFontBig = New-Object System.Drawing.Font('Segoe UI', 22, [System.Drawing.FontStyle]::Bold)
 $script:AsFontTitle = New-Object System.Drawing.Font('Segoe UI', 14.25, [System.Drawing.FontStyle]::Bold)
 # Textes des etapes (Set-AlignAssistStepView, 196)

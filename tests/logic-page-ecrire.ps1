@@ -969,6 +969,20 @@ foreach ($lg in 'fr', 'en', 'court') {
     $x4H += "$lg $($pnlWrBanner.Height) px"
     if (($lg -ne 'court') -ne ($pnlWrBanner.Height -gt 88) -or ($lg -eq 'court' -and $script:WrTiles[0].Top -ne 106)) { $x4Bad += "$lg : bandeau de $($pnlWrBanner.Height) px" }
 }
+# X9 (12.16) : titre « Carte des pistes » (vrai libelle de 522) au-dessus de la premiere rangee de la carte, dont le haut est
+# lu dans Invoke-WrMapPaint (147) ; hauteur du libelle verifiee seulement avec la police voulue. Ici, avant X8, qui libere les controles
+$x9 = @(); $x9i = @(); $m9 = [regex]::Match([string]$all['Invoke-WrMapPaint'].Extent.Text, '\$y = (\d+) \+ \d+ \* \$h'); $font9 = ([string]$lblWrMap.Font.Name -ceq 'Segoe UI Semibold')
+if (-not $m9.Success) { $x9 += 'haut de la premiere rangee introuvable' } else {
+    foreach ($lg in 'fr', 'en') {
+        $script:Lang = $lg; $lblWrMap.Text = (T 'Carte des pistes'); $b9 = $lblWrMap.Top + $lblWrMap.PreferredHeight
+        $x9i += "$lg « $($lblWrMap.Text) » de $($lblWrMap.Top) a $b9 px"
+        if ($lblWrMap.PreferredHeight -lt 10) { $x9 += "$lg : hauteur du libelle non mesuree" }
+        if ($lblWrMap.Top -ne 6) { $x9 += "$lg : libelle a $($lblWrMap.Top) px" }
+        if ($font9 -and $b9 -gt [int]$m9.Groups[1].Value) { $x9 += "$lg : bas du libelle a $b9 px pour une rangee a $($m9.Groups[1].Value)" }
+    }
+    $script:Lang = 'fr'
+}
+Chk 'X9' ($x9.Count -eq 0) "titre de la carte des pistes au-dessus de la premiere rangee ($($x9i -join ' ; ')) ; hauteur $(if ($font9) { 'verifiee' } else { 'non verifiee (police voulue absente)' }) ; ecarts : $(if ($x9.Count) { $x9 -join ' ; ' } else { 'aucun' })"
 # X5 (etape 12j) : conseil de six textes dans une page etroite puis large : dans la partie visible, entier en hauteur, sans plafond
 $x5 = @(); $x5H = @(); $x6 = @(); $fB6 = New-Object System.Drawing.Font('Segoe UI', 9.75, [System.Drawing.FontStyle]::Bold)
 $ad5 = @("Avant de rendre le lecteur {0}, mesurez cette disquette avec lui dans « Qualité & alignement » (« Complet (0-79) », têtes 0+1) : elle peut faire apprendre la table par motif, qu'emploieront les écritures « Soignée » suivantes pour ce lecteur.") + @(1..5 | ForEach-Object { "Table par motif {0} → {1} ({2}) : l'écriture du {3} (« {4} ») n'est plus gardée en mémoire ({5} au plus par couple de lecteurs), sa disquette ne peut plus la faire apprendre." })

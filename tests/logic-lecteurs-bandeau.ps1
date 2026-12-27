@@ -193,7 +193,7 @@ function Append-Log([string]$text) { $script:Log.Add($text) }
 function Get-LbLog([string]$like) { return @($script:Log | Where-Object { $_ -like $like }) }
 $script:Asks = New-Object System.Collections.Generic.List[object]
 $script:AskAnswer = 'go'
-function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null) {
+function Show-AppConfirm([string]$Title, [string]$Heading, [string]$Text, [string]$Check = '', [string]$GoText = '', [string]$GoGlyph = '', [string]$Level = 'warn', [string]$Picto = 'warn', [string]$AltText = '', $Combo = $null, [string]$HelpPage = '') {
     # Confirmation repondue par le test : 'go' (bouton principal, case cochee), 'alt' (second bouton), 'close' (Fermer)
     $script:Asks.Add(@{ Title = $Title; Heading = $Heading; Text = $Text; Check = $Check; GoText = $GoText; GoGlyph = $GoGlyph; Level = $Level; AltText = $AltText })
     $a = [string]$script:AskAnswer
