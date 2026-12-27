@@ -3417,6 +3417,8 @@ $script:I18n["L'opération est arrêtée : Studio n'efface et n'écrit rien ensu
 $script:I18n["Vérifiez le câble USB, l'alimentation du lecteur et la disquette, puis relancez l'opération."] = 'Check the USB cable, the drive power supply and the disk, then start the operation again.'
 $script:I18n["Vérifiez le câble USB, l'alimentation du lecteur et la disquette."] = 'Check the USB cable, the drive power supply and the disk.'
 $script:I18n["Vérifiez le câble USB, l'alimentation du lecteur et la disquette avant de rétablir ces pistes."] = 'Check the USB cable, the drive power supply and the disk before restoring these tracks.'
+# 12.16, lot B : image de 0 octet refusee avant l ecriture (Start-ImageWrite, Start-PresetWrite, Start-WriteTabWrite, 140 ; 145)
+$script:I18n["Le fichier image « {0} » est vide (0 octet), après une lecture interrompue par exemple. Rien n'est écrit : choisissez une autre image."] = 'The image file "{0}" is empty (0 bytes), after an interrupted read for example. Nothing is written: choose another image.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -17295,6 +17297,12 @@ function Start-ImageWrite([switch]$NoWarmup) {
     if (-not (Test-Path -LiteralPath $txtWFile.Text)) {
         [void](Show-AppMessage (T 'Fichier image introuvable.') (T 'Erreur') 'OK' 'Warning'); return
     }
+    # 12.16 : image de 0 octet (lecture interrompue) : refusee avant tout effacement ; gw ecrirait un ADF vide comme une disquette
+    # pleine de zeros. Get-Content : un lien symbolique a une taille de 0, l image qu il designe n est pas vide
+    $fz = Get-Item -LiteralPath $txtWFile.Text -Force -ErrorAction SilentlyContinue
+    if ($fz -and -not $fz.PSIsContainer -and [long]$fz.Length -eq 0 -and $null -eq (Get-Content -LiteralPath $txtWFile.Text -TotalCount 1 -ErrorAction SilentlyContinue)) {
+        [void](Show-AppMessage ((T "Le fichier image « {0} » est vide (0 octet), après une lecture interrompue par exemple. Rien n'est écrit : choisissez une autre image.") -f $fz.Name) (T 'Erreur') 'OK' 'Warning'); return
+    }
     if ($script:GwProc -and -not $script:GwProc.HasExited) { return }
     # 12.10 : ecriture pour un lecteur cible (liste « Lecteur cible » de l onglet) refusee sans courbe croisee de la famille
     # (Test-TargetWriteAllowed : journal et fenetre) ; $tgtDrive : lecteur cible dont les courbes croisees sont ecrites ('' :
@@ -18021,6 +18029,11 @@ function Start-PresetWrite([string]$mode, [switch]$NoCalib, [switch]$LevelOnly) 
     if (-not $img -or -not (Test-Path -LiteralPath $img)) {
         [void](Show-AppMessage (T 'Fichier image introuvable.') (T 'Erreur') 'OK' 'Warning'); return
     }
+    # 12.16 : image de 0 octet : refusee avant toute calibration ou mesure (Start-ImageWrite)
+    $fz = Get-Item -LiteralPath $img -Force -ErrorAction SilentlyContinue
+    if ($fz -and -not $fz.PSIsContainer -and [long]$fz.Length -eq 0 -and $null -eq (Get-Content -LiteralPath $img -TotalCount 1 -ErrorAction SilentlyContinue)) {
+        [void](Show-AppMessage ((T "Le fichier image « {0} » est vide (0 octet), après une lecture interrompue par exemple. Rien n'est écrit : choisissez une autre image.") -f $fz.Name) (T 'Erreur') 'OK' 'Warning'); return
+    }
     $ext = [System.IO.Path]::GetExtension($img).ToLower()
     $fmt = $cmbWFmt.Text
     $explicit = ($fmt -and $fmt -ne '(auto)')
@@ -18405,6 +18418,11 @@ function Start-WriteTabWrite {
     $mode = if ($chkWSlow.Checked) { 'slow' } else { 'fast' }
     $tgt = Get-TargetDrive
     if ($img -and (Test-Path -LiteralPath $img) -and -not ($script:GwProc -and -not $script:GwProc.HasExited)) {
+        # 12.16 : image de 0 octet : refusee avant toute mesure de la disquette (Start-ImageWrite)
+        $fz = Get-Item -LiteralPath $img -Force -ErrorAction SilentlyContinue
+        if ($fz -and -not $fz.PSIsContainer -and [long]$fz.Length -eq 0 -and $null -eq (Get-Content -LiteralPath $img -TotalCount 1 -ErrorAction SilentlyContinue)) {
+            [void](Show-AppMessage ((T "Le fichier image « {0} » est vide (0 octet), après une lecture interrompue par exemple. Rien n'est écrit : choisissez une autre image.") -f $fz.Name) (T 'Erreur') 'OK' 'Warning'); return
+        }
         if ($tgt -and -not (Test-TargetWriteAllowed $img $cmbWFmt.Text ($mode -eq 'slow'))) { return }
         if (-not (Confirm-PartialWrite $img $cmbWFmt.Text $txtWTracks.Text)) { return }
     }
@@ -22547,7 +22565,7 @@ function Register-WPlanCtl($c) {
 function Get-WritePlan([switch]$NoPattern) {
     # 12.11 (L10, specification « onglet-ecriture » § 2.5, corrigee par B1 du plan) : ce que ferait le bouton ECRIRE
     # (Start-WriteTabWrite) avec l onglet tel qu il est : @{ Refuse ; Segs }. Refuse : texte d un refus connu, dans l ordre
-    # ou le clic les rencontre (fichier image absent, Start-ImageWrite ; lecteur cible, Get-TargetWriteInfo ; « Test
+    # ou le clic les rencontre (fichier image absent ou vide, Start-ImageWrite ; lecteur cible, Get-TargetWriteInfo ; « Test
     # rapide » sans reference, Get-LevelBeforeWritePlan ; tetes, Get-WriteHeads) : il remplace la phrase. Segs : segments
     # @{ T ; Crit }, dans l ordre : lecteur qui ecrit (Get-WriteSourceText), effacement (Get-WriteErasePlan), mesure
     # (Get-WriteLevelPlan puis Get-LevelBeforeWritePlan : texte de la liste « Mesure : » de la mesure faite), tetes
@@ -22570,6 +22588,11 @@ function Get-WritePlan([switch]$NoPattern) {
     $r = @{ Refuse = ''; Segs = @(); Verify = $null; Spread = ''; Learn = ''; LearnNext = '' }
     $ex = $false; try { $ex = [bool](Test-Path -LiteralPath $img) } catch { }
     if (-not $ex) { $r.Refuse = (T 'Fichier image introuvable.'); return $r }
+    # 12.16 : image de 0 octet : meme refus que le clic (Start-WriteTabWrite, 140)
+    $fz = Get-Item -LiteralPath $img -Force -ErrorAction SilentlyContinue
+    if ($fz -and -not $fz.PSIsContainer -and [long]$fz.Length -eq 0 -and $null -eq (Get-Content -LiteralPath $img -TotalCount 1 -ErrorAction SilentlyContinue)) {
+        $r.Refuse = ((T "Le fichier image « {0} » est vide (0 octet), après une lecture interrompue par exemple. Rien n'est écrit : choisissez une autre image.") -f $fz.Name); return $r
+    }
     $tw = Get-TargetWriteInfo $img $fmt $slow
     if ($tw.Block) { $r.Refuse = (T "Écriture refusée : {0}") -f "$($tw.Block)"; return $r }
     $wp = Get-WriteLevelPlan $img $fmt $mode

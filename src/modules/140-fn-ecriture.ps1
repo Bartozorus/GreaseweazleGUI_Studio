@@ -319,6 +319,12 @@ function Start-ImageWrite([switch]$NoWarmup) {
     if (-not (Test-Path -LiteralPath $txtWFile.Text)) {
         [void](Show-AppMessage (T 'Fichier image introuvable.') (T 'Erreur') 'OK' 'Warning'); return
     }
+    # 12.16 : image de 0 octet (lecture interrompue) : refusee avant tout effacement ; gw ecrirait un ADF vide comme une disquette
+    # pleine de zeros. Get-Content : un lien symbolique a une taille de 0, l image qu il designe n est pas vide
+    $fz = Get-Item -LiteralPath $txtWFile.Text -Force -ErrorAction SilentlyContinue
+    if ($fz -and -not $fz.PSIsContainer -and [long]$fz.Length -eq 0 -and $null -eq (Get-Content -LiteralPath $txtWFile.Text -TotalCount 1 -ErrorAction SilentlyContinue)) {
+        [void](Show-AppMessage ((T "Le fichier image « {0} » est vide (0 octet), après une lecture interrompue par exemple. Rien n'est écrit : choisissez une autre image.") -f $fz.Name) (T 'Erreur') 'OK' 'Warning'); return
+    }
     if ($script:GwProc -and -not $script:GwProc.HasExited) { return }
     # 12.10 : ecriture pour un lecteur cible (liste « Lecteur cible » de l onglet) refusee sans courbe croisee de la famille
     # (Test-TargetWriteAllowed : journal et fenetre) ; $tgtDrive : lecteur cible dont les courbes croisees sont ecrites ('' :
@@ -1045,6 +1051,11 @@ function Start-PresetWrite([string]$mode, [switch]$NoCalib, [switch]$LevelOnly) 
     if (-not $img -or -not (Test-Path -LiteralPath $img)) {
         [void](Show-AppMessage (T 'Fichier image introuvable.') (T 'Erreur') 'OK' 'Warning'); return
     }
+    # 12.16 : image de 0 octet : refusee avant toute calibration ou mesure (Start-ImageWrite)
+    $fz = Get-Item -LiteralPath $img -Force -ErrorAction SilentlyContinue
+    if ($fz -and -not $fz.PSIsContainer -and [long]$fz.Length -eq 0 -and $null -eq (Get-Content -LiteralPath $img -TotalCount 1 -ErrorAction SilentlyContinue)) {
+        [void](Show-AppMessage ((T "Le fichier image « {0} » est vide (0 octet), après une lecture interrompue par exemple. Rien n'est écrit : choisissez une autre image.") -f $fz.Name) (T 'Erreur') 'OK' 'Warning'); return
+    }
     $ext = [System.IO.Path]::GetExtension($img).ToLower()
     $fmt = $cmbWFmt.Text
     $explicit = ($fmt -and $fmt -ne '(auto)')
@@ -1429,6 +1440,11 @@ function Start-WriteTabWrite {
     $mode = if ($chkWSlow.Checked) { 'slow' } else { 'fast' }
     $tgt = Get-TargetDrive
     if ($img -and (Test-Path -LiteralPath $img) -and -not ($script:GwProc -and -not $script:GwProc.HasExited)) {
+        # 12.16 : image de 0 octet : refusee avant toute mesure de la disquette (Start-ImageWrite)
+        $fz = Get-Item -LiteralPath $img -Force -ErrorAction SilentlyContinue
+        if ($fz -and -not $fz.PSIsContainer -and [long]$fz.Length -eq 0 -and $null -eq (Get-Content -LiteralPath $img -TotalCount 1 -ErrorAction SilentlyContinue)) {
+            [void](Show-AppMessage ((T "Le fichier image « {0} » est vide (0 octet), après une lecture interrompue par exemple. Rien n'est écrit : choisissez une autre image.") -f $fz.Name) (T 'Erreur') 'OK' 'Warning'); return
+        }
         if ($tgt -and -not (Test-TargetWriteAllowed $img $cmbWFmt.Text ($mode -eq 'slow'))) { return }
         if (-not (Confirm-PartialWrite $img $cmbWFmt.Text $txtWTracks.Text)) { return }
     }

@@ -64,6 +64,7 @@ $Wt = Get-TestRoot $Wt
 #      bloque ensuite : ses textes a lui ; R22 analyse d une mesure impossible : relecture des pistes en erreur oubliee
 #  R23  prechauffage de l ecriture d une restauration ; R24 restauration, lecture sans etape suivante ; R25 prechauffage d une
 #      calibration ; R26 mesure de qualite, continue comprise ; R27 gw non lance, avis d une lecture arretee pas encore montre
+#  R18  image de 0 octet refusee avant tout effacement, toute mesure et toute calibration
 # Harnais : fonctions de logic-cible-facteur, logic-controle-contenu et logic-table-motif-ecriture ; toutes les fonctions reelles
 # des modules, dont Start-Gw (seule la creation du processus est remplacee), la branche gw du minuteur et les gestionnaires
 # d « Arreter » et de la fermeture. gw est un objet simule, l horloge aussi (Get-Date remplacee) : aucun processus, aucune
@@ -1479,6 +1480,59 @@ Invoke-WpCase 'R17' 'controle d une restauration sur la disquette d origine, une
     $p = $script:GwProc; [void](Wait-Bl { $p.Kills } 1500); Step-BlN 50; $lo = "Pistes de la disquette d'origine effacées et non réécrites : 2.1. Leur contenu est dans l'image lue orig.scp : écrivez cette image sur la disquette pour les rétablir. Ne relancez pas la restauration sur cette disquette : elle relirait des pistes vierges."
     $w = Get-RdMsg $tRd '0.1' '' "$lo`n`nVérifiez le câble USB, l'alimentation du lecteur et la disquette avant de rétablir ces pistes."
     if ($p.Kills -ne 1 -or $script:BlMsg.Count -ne 1 -or $script:BlMsg[0] -cne $w -or $script:Rep) { "$($script:BlMsg.Count) avis, « $($script:BlMsg[0]) »" }; $script:Restore = $null; $script:EraseLog = $null
+}
+function Get-EmBad([string]$n, [scriptblock]$do, [string]$msg) {
+    # Ecriture demandee, puis premiere etape lancee : $msg, message attendu, seul, sans commande gw, calibration, mesure ni reste ; '' :
+    # aucun message, une commande part
+    Reset-Bl $null; Reset-FkState; Set-TmCurves $true; $script:FkTrace.Clear(); $script:WriteFactorNext = $null
+    $r = & $do; $e = @(if ($r -is [hashtable]) { $r.F | Where-Object { "$_".StartsWith('ERREUR') } }); if ($e.Count) { "$n : $($e[0])" }
+    if (-not $script:GwProc -and $script:Chain.Count) { Invoke-NextChainStep }
+    $cal = @($script:FkTrace | Where-Object { "$_" -match '^(calibration|mesure|confirmation)' })
+    if ($msg) {
+        if ($script:BlMsg.Count -ne 1 -or $script:BlMsg[0] -cne "Erreur|OK|Warning|$msg") { "$n : $($script:BlMsg.Count) message(s) « $($script:BlMsg -join ' / ') »" }
+        if ($script:BlCmds.Count -or $cal.Count) { "$n : lance $(@(@($cal) + @($script:BlCmds | Select-Object -First 1)) -join ' , ')" }
+        if ($script:GwProc -or $script:Chain.Count -or $script:WriteQueue.Count -or $script:Rep -or $script:Cal -or $script:TargetWritePending -or $script:PatternPlan -or $script:AfterCalib -or $script:OpOverride) { "$n : reste etapes $($script:Chain.Count), file $($script:WriteQueue.Count), controle $([bool]$script:Rep)" }
+    } elseif (@($script:BlMsg | Where-Object { "$_".Contains('0 octet') }).Count -or (-not $script:BlCmds.Count -and -not $cal.Count)) { "$n : $($script:BlCmds.Count) commandes, « $($script:BlMsg -join ' / ') »" }
+}
+function Start-EmQuick([switch]$Lib) {
+    $cm = Get-Setting 'calMode'; Set-Setting 'calMode' 'level'
+    try {
+        if ($Lib) { Start-LibWrite 'fast' $script:EmSel }
+        else { $txtWFile.Text = $script:EmF; $cmbWFmt.SelectedIndex = 0; $chkWSlow.Checked = $false; Update-WLevelUi; Start-WriteTabWrite }
+    } finally { Set-Setting 'calMode' $cm }
+}
+$tEm = 'Le fichier image « {0} » est vide (0 octet), après une lecture interrompue par exemple. Rien n''est écrit : choisissez une autre image.'
+Invoke-WpCase 'R18' 'image de 0 octet (ADF, SCP, IPF, nom avec crochets) : onglet, avec et sans mesure, « Soignee », « Test rapide », calibration automatique, Bibliotheque, ecriture sans prechauffage : un message, ni commande, ni calibration ; « Ce qui va se passer » le dit ; un octet : pas refusee ici' {
+    foreach ($f in 'vide.adf', 'vide.scp', 'vide.ipf', 'vide [a1].adf') {
+        $script:EmF = Join-Path $img $f; [System.IO.File]::WriteAllBytes($script:EmF, (New-Object byte[] 0)); $m = $tEm -f $f; $script:EmSel = @{ Path = $script:EmF; Source = $script:EmF; IsImage = $true }
+        foreach ($rg in 'n=8', 'rapide', 'n=8;seule', 'rapide;sans;seule') { $script:EmR = $rg; Get-EmBad "$f, onglet $rg" { Invoke-TmCase @{ Img = $script:EmF; Reg = $script:EmR } '' -WriteOnly } $m }
+        Get-EmBad "$f, onglet, mesure" { Invoke-TmCase @{ Img = $script:EmF; Reg = 'n=8'; Mes = $true } '' -WriteOnly } $m
+        Get-EmBad "$f, onglet, lecteur cible" { Invoke-TmCase @{ Img = $script:EmF; Reg = 'n=8'; Mes = $true; Tgt = $true } '' -WriteOnly } $m
+        # « Rapide » avec la calibration precomp au « Test rapide » : la mesure part de Start-WriteTabWrite ou de Start-PresetWrite
+        Get-EmBad "$f, onglet, Test rapide" { Start-EmQuick } $m
+        Get-EmBad "$f, Bibliotheque, Test rapide" { Start-EmQuick -Lib } $m
+        Get-EmBad "$f, Soignee" { Invoke-TmCase @{ Img = $script:EmF; Reg = 'n=8'; Fn = 'slow' } '' -WriteOnly } $m
+        Get-EmBad "$f, Soignee, lecteur a calibrer" { Invoke-TmCase @{ Img = $script:EmF; Reg = 'n=8'; Fn = 'slow'; NoOwn = $true } '' -WriteOnly } $m
+        Get-EmBad "$f, ecriture sans prechauffage, comme a la fin d une calibration" { $txtWFile.Text = $script:EmF; Start-ImageWrite -NoWarmup } $m
+        foreach ($md in 'fast', 'slow', 'custom') {
+            $script:EmM = $md; $script:WTabNotice = ''; Get-EmBad "$f, Bibliotheque $md" { Start-LibWrite $script:EmM $script:EmSel } $m
+            if (-not ([string]$script:WTabNotice).StartsWith('Bibliothèque : rien n''a été écrit. ')) { "$f, Bibliotheque $md : avis de fin « $($script:WTabNotice) »" }
+        }
+        $txtWFile.Text = $script:EmF; $p = Get-WritePlan; if ([string]$p.Refuse -cne $m) { "$f : « Ce qui va se passer » : « $($p.Refuse) »" }
+        $script:Lang = 'en'; try { $t = [string](Get-WritePlan).Refuse } finally { $script:Lang = 'fr' }; if ($t -cne "The image file `"$f`" is empty (0 bytes), after an interrupted read for example. Nothing is written: choose another image.") { "$f : anglais « $t »" }
+        if (-not (Test-Path -LiteralPath $script:EmF) -or (Get-Item -LiteralPath $script:EmF).Length) { "$f : fichier touche" }
+    }
+    $script:EmF = Join-Path $img 'un-octet.adf'; [System.IO.File]::WriteAllBytes($script:EmF, (New-Object byte[] 1))
+    $script:EmSel = @{ Path = $script:EmF; Source = $script:EmF; IsImage = $true }      # « Rapide » : « Soignee » la refuse pour une autre raison (faces inconnues)
+    Get-EmBad 'un octet, onglet' { Invoke-TmCase @{ Img = $script:EmF; Reg = 'rapide' } '' -WriteOnly } ''; Get-EmBad 'un octet, Bibliotheque' { Start-LibWrite 'fast' $script:EmSel } ''
+    $txtWFile.Text = $script:EmF; if ([string](Get-WritePlan).Refuse) { "un octet : « $((Get-WritePlan).Refuse) »" }
+    # Temoin : avec une image d un octet, « Test rapide » mene bien a une calibration rapide, par les deux chemins
+    $script:EmF = Join-Path $img 'un-octet.ipf'; [System.IO.File]::WriteAllBytes($script:EmF, (New-Object byte[] 1)); $script:EmSel = @{ Path = $script:EmF; Source = $script:EmF; IsImage = $true }
+    foreach ($lib in $false, $true) {
+        $script:EmLib = $lib; Get-EmBad "un octet, Test rapide, Bibliotheque $lib" { Start-EmQuick -Lib:$script:EmLib } ''
+        if (-not @($script:FkTrace | Where-Object { "$_".StartsWith('calibration rapide') }).Count) { "un octet, Test rapide, Bibliotheque $lib : pas de calibration rapide" }
+    }
+    Reset-Bl $null; Reset-FkState; $txtWFile.Text = ''; foreach ($f in 'vide.adf', 'vide.scp', 'vide.ipf', 'vide [a1].adf', 'un-octet.adf', 'un-octet.ipf') { Remove-Item -LiteralPath (Join-Path $img $f) }
 }
 Invoke-WpCase 'R20' 'lecture arretee, avis montre ou encore en attente, puis effacement bloque trois fois : titre, textes et cause de l effacement' {
     foreach ($wait in $false, $true) {

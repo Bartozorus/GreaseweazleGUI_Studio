@@ -1268,3 +1268,5 @@ $script:I18n["L'opération est arrêtée : Studio n'efface et n'écrit rien ensu
 $script:I18n["Vérifiez le câble USB, l'alimentation du lecteur et la disquette, puis relancez l'opération."] = 'Check the USB cable, the drive power supply and the disk, then start the operation again.'
 $script:I18n["Vérifiez le câble USB, l'alimentation du lecteur et la disquette."] = 'Check the USB cable, the drive power supply and the disk.'
 $script:I18n["Vérifiez le câble USB, l'alimentation du lecteur et la disquette avant de rétablir ces pistes."] = 'Check the USB cable, the drive power supply and the disk before restoring these tracks.'
+# 12.16, lot B : image de 0 octet refusee avant l ecriture (Start-ImageWrite, Start-PresetWrite, Start-WriteTabWrite, 140 ; 145)
+$script:I18n["Le fichier image « {0} » est vide (0 octet), après une lecture interrompue par exemple. Rien n'est écrit : choisissez une autre image."] = 'The image file "{0}" is empty (0 bytes), after an interrupted read for example. Nothing is written: choose another image.'

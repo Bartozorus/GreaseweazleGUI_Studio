@@ -120,7 +120,7 @@ function Register-WPlanCtl($c) {
 function Get-WritePlan([switch]$NoPattern) {
     # 12.11 (L10, specification « onglet-ecriture » § 2.5, corrigee par B1 du plan) : ce que ferait le bouton ECRIRE
     # (Start-WriteTabWrite) avec l onglet tel qu il est : @{ Refuse ; Segs }. Refuse : texte d un refus connu, dans l ordre
-    # ou le clic les rencontre (fichier image absent, Start-ImageWrite ; lecteur cible, Get-TargetWriteInfo ; « Test
+    # ou le clic les rencontre (fichier image absent ou vide, Start-ImageWrite ; lecteur cible, Get-TargetWriteInfo ; « Test
     # rapide » sans reference, Get-LevelBeforeWritePlan ; tetes, Get-WriteHeads) : il remplace la phrase. Segs : segments
     # @{ T ; Crit }, dans l ordre : lecteur qui ecrit (Get-WriteSourceText), effacement (Get-WriteErasePlan), mesure
     # (Get-WriteLevelPlan puis Get-LevelBeforeWritePlan : texte de la liste « Mesure : » de la mesure faite), tetes
@@ -143,6 +143,11 @@ function Get-WritePlan([switch]$NoPattern) {
     $r = @{ Refuse = ''; Segs = @(); Verify = $null; Spread = ''; Learn = ''; LearnNext = '' }
     $ex = $false; try { $ex = [bool](Test-Path -LiteralPath $img) } catch { }
     if (-not $ex) { $r.Refuse = (T 'Fichier image introuvable.'); return $r }
+    # 12.16 : image de 0 octet : meme refus que le clic (Start-WriteTabWrite, 140)
+    $fz = Get-Item -LiteralPath $img -Force -ErrorAction SilentlyContinue
+    if ($fz -and -not $fz.PSIsContainer -and [long]$fz.Length -eq 0 -and $null -eq (Get-Content -LiteralPath $img -TotalCount 1 -ErrorAction SilentlyContinue)) {
+        $r.Refuse = ((T "Le fichier image « {0} » est vide (0 octet), après une lecture interrompue par exemple. Rien n'est écrit : choisissez une autre image.") -f $fz.Name); return $r
+    }
     $tw = Get-TargetWriteInfo $img $fmt $slow
     if ($tw.Block) { $r.Refuse = (T "Écriture refusée : {0}") -f "$($tw.Block)"; return $r }
     $wp = Get-WriteLevelPlan $img $fmt $mode
