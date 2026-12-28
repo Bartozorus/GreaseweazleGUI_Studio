@@ -62,7 +62,10 @@ $timer.Add_Tick({
             if ($wasWrite) { Update-TargetWriteMemoryGw ([int]$code) ([bool]$incomplete) }
             if ($incomplete -and -not $soft) {
                 # Etape 12q : disquette d origine en partie effacee : sans « relancer » (Get-RestoreLostText, 300, dit quoi faire)
-                $ol = [bool]($script:Restore -and $script:Restore.OnOriginal -and (Get-RestoreLostText))
+                # 12.16 : de meme quand elle est deja ecrite ou calibree, sans piste a retablir connue : que faire, dit ici
+                # (Get-RestoreOrigEraseText, 110) ; disquette protegee, refusee des la premiere commande : textes a part
+                $ol = [bool]($script:Restore -and $script:Restore.OnOriginal -and (Get-RestoreLostText)); $oe = ''
+                if (-not $ol -and $script:Restore -and -not $script:GwWrProtFirst) { $oe = [string](Get-RestoreOrigEraseText ' '); $ol = [bool]$oe }
                 if ($script:GwWrProtFirst) {
                     # 12.16 : disquette protegee, refusee des la premiere commande (Read-GwOutput, 110) : rien n est efface ni ecrit.
                     # Restauration : la disquette inseree peut etre l original ; « Ecraser quand meme » : son contenu, dit
@@ -73,6 +76,7 @@ $timer.Add_Tick({
                 elseif ($ol -and $eraseFailed) { Append-Log (T "ERREUR : l'effacement a échoué (« Command Failed » de gw, code 0) : la suite de l'opération n'est pas lancée. Vérifier le lecteur, le câble USB et l'alimentation.") }
                 elseif ($eraseFailed) { Append-Log (T "ERREUR : l'effacement a échoué (« Command Failed » de gw, code 0) : la suite de l'opération n'est pas lancée. Vérifier le lecteur, le câble USB et l'alimentation, puis relancer.") }
                 else { Append-Log ($(if ($ol) { (T "ERREUR : opération incomplète, gw s'est arrêté après {0} piste(s) sur {1} annoncées avec le code 0. Vérifier le lecteur, le câble USB et l'alimentation.") } else { (T "ERREUR : opération incomplète, gw s'est arrêté après {0} piste(s) sur {1} annoncées avec le code 0. Vérifier le lecteur, le câble USB et l'alimentation, puis relancer.") }) -f "$($script:ProgSeen.Count)", "$(Get-EndRuleTotal)") }
+                if ($oe) { Append-Log $oe }
                 $script:Chain.Clear(); $script:WriteQueue.Clear()
                 Stop-WriteWarmup        # defensif : une lecture de prechauffage est « soft »
                 $why = $(if ($script:GwWrProtFirst) { (T "disquette protégée en écriture, rien n'a été effacé ni écrit") } else { (T 'opération gw incomplète : disquette protégée en écriture, absente, ou lecteur en défaut ? Voir le journal') })

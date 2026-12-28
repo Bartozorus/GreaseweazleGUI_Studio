@@ -356,8 +356,11 @@ function Test-GwPortRetry([int]$code) {
     if ($script:GwPortRetried) {
         $step = if ($script:Cal -and $lblWCal.Visible -and [string]$lblWCal.Text) { ([string]$lblWCal.Text) + (T ' ; ') + $cmd } else { $cmd }
         # Etape 12q : disquette d origine en partie effacee : sans « relancez » (Get-RestoreLostText, 300, dit quoi faire)
-        $ol = [bool]($script:Restore -and $script:Restore.OnOriginal -and (Get-RestoreLostText))
-        Append-Log ($(if ($ol) { (T "ERREUR : Greaseweazle déconnecté : gw n'a pas pu ouvrir son port, ni à la commande ni à la nouvelle tentative. Vérifiez le câble USB, le concentrateur USB et l'alimentation des lecteurs. Étape atteinte : {0}") } else { (T "ERREUR : Greaseweazle déconnecté : gw n'a pas pu ouvrir son port, ni à la commande ni à la nouvelle tentative. Vérifiez le câble USB, le concentrateur USB et l'alimentation des lecteurs, puis relancez l'opération. Étape atteinte : {0}") }) -f "$step")
+        # 12.16 : de meme quand elle est deja ecrite ou calibree, sans piste a retablir connue : que faire, dit ici (Get-RestoreOrigEraseText)
+        $ol = [bool]($script:Restore -and $script:Restore.OnOriginal -and (Get-RestoreLostText)); $oe = ''
+        if (-not $ol -and $script:Restore) { $oe = [string](Get-RestoreOrigEraseText ' ') }
+        Append-Log ($(if ($ol -or $oe) { (T "ERREUR : Greaseweazle déconnecté : gw n'a pas pu ouvrir son port, ni à la commande ni à la nouvelle tentative. Vérifiez le câble USB, le concentrateur USB et l'alimentation des lecteurs. Étape atteinte : {0}") } else { (T "ERREUR : Greaseweazle déconnecté : gw n'a pas pu ouvrir son port, ni à la commande ni à la nouvelle tentative. Vérifiez le câble USB, le concentrateur USB et l'alimentation des lecteurs, puis relancez l'opération. Étape atteinte : {0}") }) -f "$step")
+        if ($oe) { Append-Log $oe }
         # Corrections de relecture : lecture de prechauffage (GwSoft) comprise : la regle commune arrete la sequence, au lieu
         # de passer a l etape suivante, qui se heurterait au meme port. 12.15 rc4 (etape 12p) : sauf la relecture des pistes en
         # erreur d une mesure (AlignReread, 190) : sa premiere lecture est complete, la suite donne le verdict de celle-ci, avec
@@ -416,8 +419,10 @@ function Invoke-GwPortRetry {
             if ($orphan) { Append-Log (T "Relance de l'effacement annulée : l'opération a été abandonnée entre-temps.") }
             else {
                 # Etape 12q : disquette d origine d une restauration en partie effacee : ni « relancez l operation », ni l etat
-                # general, mais les pistes a retablir et ce qu il faut faire (Get-RestoreLostText, 300)
+                # general, mais les pistes a retablir et ce qu il faut faire (Get-RestoreLostText, 300). 12.16 : deja ecrite ou
+                # calibree, sans piste a retablir connue : etat general, puis que faire, comme Test-GwHangEnd
                 $lost = [string](Get-GwHangOrigText)
+                if (-not $lost -and $script:Restore) { $lost = [string](Get-RestoreOrigEraseText "`n`n"); if ($lost) { $lost = [string](Get-GwHangDiskText) + "`n`n" + $lost } }
                 if ($lost) { $script:GwHangMsg = $(if ($clk) { (T "Relance de l'effacement annulée : l'heure de l'ordinateur a changé pendant l'attente.") } else { (T "Relance de l'effacement annulée : trop de temps a passé depuis l'arrêt de gw (ordinateur en veille ?).") }) + "`n`n" + $lost }
                 else { $script:GwHangMsg = $(if ($clk) { (T "Relance de l'effacement annulée : l'heure de l'ordinateur a changé pendant l'attente. Vérifiez la disquette, puis relancez l'opération.") } else { (T "Relance de l'effacement annulée : trop de temps a passé depuis l'arrêt de gw (ordinateur en veille ?). Vérifiez la disquette, puis relancez l'opération.") }) + "`n`n" + (Get-GwHangDiskText) }
                 Reset-GwSequence

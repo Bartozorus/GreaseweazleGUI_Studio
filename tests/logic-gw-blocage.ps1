@@ -68,7 +68,8 @@ $Wt = Get-TestRoot $Wt
 #  R38, S19  (12.16) disquette d origine d une restauration deja ecrite, ou calibree : lecture arretee et avis de 90 s sans « relancez » ;
 #      R39 calibration rapide suivie d un arret qui n est pas celui d une ecriture : jamais « ecriture terminee »
 #  S20 a S23  (12.16) de meme pour un effacement : S20 abandonne apres trois blocages ; S21 sans aucune piste annoncee ; S22 temoins
-#      (originale intacte, pistes a retablir, copie, hors restauration) : textes d avant ; S23 anglais
+#      (originale intacte, pistes a retablir, copie, hors restauration) : textes d avant ; S23 anglais ; S24 relance annulee (veille,
+#      heure du poste changee) ; S25 port perdu deux fois, effacement en echec ou commande incomplete avec le code 0 ; S26 temoins
 #  R18  image de 0 octet refusee avant tout effacement, toute mesure et toute calibration ; R28 effacement bloque trois fois avant une
 #      ecriture sans controle : memoire de l ecriture pour le lecteur cible retiree et fichiers de la table par motif supprimes, comme avec un controle
 #  R29 a R31  (12.16) de meme apres un effacement en echec sans blocage : code non nul ; code 0 (disquette protegee, « Command
@@ -1713,6 +1714,57 @@ Invoke-WpCase 'S23' 'effacement sur la disquette d origine calibree, en anglais 
         Start-OrErase $oK3 (New-OrRst 'write') (New-RdCal 'coarse' 0); [void](Wait-Bl { $script:BlMsg.Count } 2000); $z = [string]$script:BlMsg[0]
     } finally { $script:Lang = 'fr'; Reset-Bl $null }
     foreach ($t in $a, $z) { if (-not $t.Contains('the calibration may already have erased or rewritten some of its tracks: do not start the restoration again on it. Its content is in the image read, orig.scp') -or $t -match '[éèêàùçÉ«»]|\{\d\}|start the operation again') { "« $t »" } }
+}
+function Start-OrLate([double]$ms, [bool]$ck, $rst, $cal) { Start-OrErase @{ 0 = @{ K = 1 } } $rst $cal; [void](Wait-Bl { $script:GwPortRetry }); Step-Bl $ms -Clock:$ck; Step-BlN 50 }
+function Get-OrLateBad([string]$n, [string]$want) {
+    # Relance annulee : une seule fenetre, texte exact, une seule commande gw, rien ensuite
+    if ($script:BlMsg.Count -ne 1 -or $script:BlMsg[0] -cne "Effacement interrompu|OK|Warning|$want") { "$n : $($script:BlMsg.Count) avis, « $($script:BlMsg[0]) »" }
+    if ($script:BlCmds.Count -ne 1 -or $script:BlWhy.Contains('etape suivante') -or $btnStop.Enabled -or @($script:FkLog | Where-Object { "$_".Contains('Relance de l''effacement annulée') -and "$_" -cne $want }).Count) { "$n : $($script:BlCmds.Count) commandes, journal « $($script:FkLog -join ' / ') »" }
+}
+$oLt = @(@{ N = 'veille'; Ms = 7200000; T = 'Relance de l''effacement annulée : trop de temps a passé depuis l''arrêt de gw (ordinateur en veille ?).' }, @{ N = 'horloge reculee'; Ms = -3600000; T = 'Relance de l''effacement annulée : l''heure de l''ordinateur a changé pendant l''attente.' })
+$oLt += @{ N = 'horloge avancee'; Ms = 3600000; Ck = $true; T = $oLt[1].T }
+Invoke-WpCase 'S24' 'relance d un effacement annulee (veille, heure du poste changee), disquette d origine calibree ou deja ecrite : jamais « relancez l operation », image lue nommee' {
+    foreach ($c in $oLt) {
+        $w = "$($c.T)`n`n$($tP -f '0.0')`n`n"
+        foreach ($d in 0, 2) { Start-OrLate $c.Ms ([bool]$c.Ck) (New-OrRst 'write') (New-RdCal 'coarse' $d); Get-OrLateBad "$($c.N), calibration, $d passe(s)" "$w$oCe`n`n$tRk" }
+        # Prudence, comme S20 : aucun chemin connu n y mene
+        Start-OrLate $c.Ms ([bool]$c.Ck) (New-OrRst 'write' $true @{ KeepSpec = 'c=0-1' }); Get-OrLateBad "$($c.N), deja ecrite, cylindres preserves" "$w$oNo`n`n$oKs`n`n$tRk"
+    }
+    Reset-Bl $null
+}
+function Start-OrFail([string[]]$a, $plan, $rst, $cal, $el) { Reset-Bl $plan; $null = New-ProgPlan @(, $a); $script:Restore = $rst; $script:Cal = $cal; $script:EraseLog = $el; $script:Chain.Enqueue({ $script:BlWhy.Add('etape suivante') }); Start-Gw $a; [void](Wait-Bl { -not $script:GwProc -and -not $script:GwPortRetry } 600); Step-BlN 20 }
+function Get-OrFailBad([string]$n, [string]$start, [string]$tail) {
+    # Ligne d erreur ($start), une fois ; $tail, la ligne qui la suit et dit quoi faire, une fois ('' : « relancer » dans la ligne, texte d avant)
+    $l = @($script:FkLog | Where-Object { "$_".StartsWith($start) }); $r = @($l | Where-Object { "$_" -match 'puis relance[rz]' }).Count
+    if ($l.Count -ne 1 -or $r -ne [int](-not $tail)) { "$n : $($l.Count) ligne(s), « $($l -join ' / ') »" }
+    $i = $(if ($l.Count) { $script:FkLog.IndexOf([string]$l[0]) } else { -1 })
+    if ($tail -and ($i -lt 0 -or $i + 1 -ge $script:FkLog.Count -or [string]$script:FkLog[$i + 1] -cne $tail)) { "$n : ligne suivante « $($script:FkLog -join ' / ') »" }
+    if (@($script:FkLog | Where-Object { "$_".Contains('orig.scp') }).Count -ne [int][bool]$tail) { "$n : image lue, « $($script:FkLog -join ' / ') »" }
+    if ($script:BlWhy.Contains('etape suivante') -or $script:Chain.Count) { "$n : suite lancee" }
+}
+$oRd = [string[]]@('read', '--drive=A', '--revs=3', '"x.scp"'); $oWr = [string[]]@('write', '--drive=A', '--no-verify', '--tracks=c=0-3:h=0', '"x.adf"')
+$oFl = @(@{ N = 'port perdu'; A = $eOne; P = @{ 0 = @{ Port = $true }; 1 = @{ Port = $true } }; L = 'ERREUR : Greaseweazle déconnecté' }, @{ N = 'effacement en echec'; A = $eOne; P = @{ 0 = @{ Cut = 2; Last = 'Command Failed: EraseFlux: No Index' } }; L = 'ERREUR : l''effacement a échoué' },
+         @{ N = 'ecriture incomplete'; A = $oWr; P = @{ 0 = @{ Cut = 2 } }; L = 'ERREUR : opération incomplète' }, @{ N = 'lecture incomplete'; A = $oRd; P = @{ 0 = @{ Last = 'Reading c=0-79:h=0-1 revs=3' } }; L = 'ERREUR : opération incomplète'; Rd = $true })
+Invoke-WpCase 'S25' 'port perdu deux fois, effacement en echec, commande incomplete avec le code 0, disquette d origine calibree ou deja ecrite : jamais « relancer », image lue nommee a la ligne suivante' {
+    foreach ($c in $oFl) { foreach ($d in 0, 2) { Start-OrFail $c.A $c.P (New-OrRst 'write') (New-RdCal 'coarse' $d); Get-OrFailBad "$($c.N), calibration, $d passe(s)" $c.L "$oCe $tRk" } }
+    # Seconde tete a effacer, relecture du controle, comparaison : disquette deja ecrite, rien a retablir
+    foreach ($c in $oFl[0], $oFl[3]) { foreach ($s in 'write', 'compare') { Start-OrFail $c.A $c.P (New-OrRst $s) $null (& $oEl $oT0 $oT0); Get-OrFailBad "$($c.N), $s" $c.L "$oNo $tRk" } }
+    Start-OrFail $eOne $oFl[0].P (New-OrRst 'write' $true @{ Calib = 'aucune' }) $null (& $oEl); Get-OrFailBad 'port perdu, premier effacement apres une calibration sur elle' $oFl[0].L "$oNo $tRk"
+    Reset-Bl $null
+}
+Invoke-WpCase 'S26' 'temoins des memes arrets : copie, hors restauration, originale encore intacte, pistes a retablir, disquette protegee : textes d avant' {
+    foreach ($c in $oFl) {
+        Start-OrFail $c.A $c.P (New-OrRst 'write' $false) (New-RdCal 'coarse' 2); Get-OrFailBad "$($c.N), copie, calibration" $c.L ''
+        Start-OrFail $c.A $c.P (New-OrRst 'write' $false) $null (& $oEl $oT0 $oT0); Get-OrFailBad "$($c.N), copie" $c.L ''
+        Start-OrFail $c.A $c.P $null (New-RdCal 'coarse' 2); Get-OrFailBad "$($c.N), hors restauration" $c.L ''
+    }
+    foreach ($m in @{}, @{ Calib = 'aucune'; CalibDone = $true }) { Start-OrFail $eOne $oFl[0].P (New-OrRst 'write' $true $m) $null (& $oEl); Get-OrFailBad "port perdu, originale intacte, $($m.Count)" $oFl[0].L '' }
+    Start-OrFail $oRd $oFl[0].P (New-OrRst 'write') (New-RdCal 'warmup' 0); Get-OrFailBad 'port perdu, prechauffage de la calibration' $oFl[0].L ''
+    # Pistes a retablir : dites par la fin de la restauration (Fail-Restore, 300), pas ici
+    foreach ($c in $oFl[0], $oFl[1]) { Start-OrFail $c.A $c.P (New-OrRst 'write') $null (& $oEl @('3.1')); $l = @($script:FkLog | Where-Object { "$_".StartsWith($c.L) }); if ($l.Count -ne 1 -or $l[0] -match 'relance[rz]' -or @($script:FkLog | Where-Object { "$_".Contains('orig.scp') }).Count) { "$($c.N), pistes a retablir : « $($script:FkLog -join ' / ') »" } }
+    Start-OrFail $eOne @{ 0 = @{ Cut = 1; Last = $eP } } (New-OrRst 'write') (New-RdCal 'coarse' 0); if (@($script:FkLog | Where-Object { "$_" -ceq $p2 }).Count -ne 1 -or @($script:FkLog | Where-Object { "$_".Contains('orig.scp') }).Count) { "protegee : « $($script:FkLog -join ' / ') »" }
+    foreach ($c in $oLt) { foreach ($rst in (New-OrRst 'write' $false), $null) { Start-OrLate $c.Ms ([bool]$c.Ck) $rst (New-RdCal 'coarse' 2); Get-OrLateBad "$($c.N), restauration $([bool]$rst)" "$($c.T) Vérifiez la disquette, puis relancez l'opération.`n`n$($tP -f '0.0')" } }
+    Reset-Bl $null
 }
 Invoke-WpCase 'R39' 'calibration rapide, puis prechauffage bloque, effacement abandonne ou disquette protegee : « operation interrompue », une fois, jamais « ecriture terminee »' {
     function Update-PrecompForImage([string]$f) { }
