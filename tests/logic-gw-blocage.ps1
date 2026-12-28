@@ -67,6 +67,8 @@ $Wt = Get-TestRoot $Wt
 #      calibration ; R26 mesure de qualite, continue comprise ; R27 gw non lance, avis d une lecture arretee pas encore montre
 #  R38, S19  (12.16) disquette d origine d une restauration deja ecrite, ou calibree : lecture arretee et avis de 90 s sans « relancez » ;
 #      R39 calibration rapide suivie d un arret qui n est pas celui d une ecriture : jamais « ecriture terminee »
+#  S20 a S23  (12.16) de meme pour un effacement : S20 abandonne apres trois blocages ; S21 sans aucune piste annoncee ; S22 temoins
+#      (originale intacte, pistes a retablir, copie, hors restauration) : textes d avant ; S23 anglais
 #  R18  image de 0 octet refusee avant tout effacement, toute mesure et toute calibration ; R28 effacement bloque trois fois avant une
 #      ecriture sans controle : memoire de l ecriture pour le lecteur cible retiree et fichiers de la table par motif supprimes, comme avec un controle
 #  R29 a R31  (12.16) de meme apres un effacement en echec sans blocage : code non nul ; code 0 (disquette protegee, « Command
@@ -1651,6 +1653,66 @@ Invoke-WpCase 'S19' 'lecture muette avant sa premiere piste, disquette d origine
         Start-BlCmd $sR @{ Raw = @($ann, 'T0.0: Raw Flux (1 flux in 1 ms)'); Ann = $true } -cal $c.C -warm $c.W -rst $c.R; $run = [string]$stOp.Text; Step-BlN 460
         Get-BlSayBad $c.N ($(if ($c.O) { $nr } else { $tNl }) -f 90, $ann) $run 'run'; Reset-Bl $null
     }
+}
+$oCe = "Si la disquette d'origine est dans le lecteur, la calibration a peut-être déjà effacé ou réécrit une partie de ses pistes : ne relancez pas la restauration sur elle. Son contenu est dans l'image lue orig.scp : écrivez cette image pour la rétablir."
+$oEl = { param([string[]]$er, [string[]]$wr) $e = @{ Owner = 'write'; Round = 0; Erased = @{}; Written = @{} }; foreach ($k in @($er)) { if ($k) { $e.Erased[$k] = $true } }; foreach ($k in @($wr)) { if ($k) { $e.Written[$k] = $true } }; return $e }
+$oT0 = @('0.0', '1.0', '2.0', '3.0')      # premiere tete, effacee puis ecrite
+function Start-OrErase($plan, $rst, $cal, $el) { Reset-Bl $plan; $null = New-ProgPlan @(, $eOne); $script:Restore = $rst; $script:Cal = $cal; $script:EraseLog = $el; $script:Chain.Enqueue({ $script:BlWhy.Add('etape suivante') }); Start-Gw $eOne }
+function Get-OrEndBad([string]$n, [string]$want, [int]$cmds = 3) {
+    # Fin d un effacement abandonne : un seul avis, texte exact, rien ensuite
+    [void](Wait-Bl { $script:BlMsg.Count } 2000); Step-BlN 50
+    if ($script:BlMsg.Count -ne 1 -or $script:BlMsg[0] -cne "Effacement interrompu|OK|Warning|$want") { "$n : $($script:BlMsg.Count) avis, « $($script:BlMsg[0]) »" }
+    if (($cmds -and $script:BlCmds.Count -ne $cmds) -or $script:BlWhy.Contains('etape suivante') -or $btnStop.Enabled -or (Get-LogCount 'gw ne répondait plus depuis 15 s pendant l''effacement') -ne 2 -or (Get-LogCount $tS) -ne 1) { "$n : $($script:BlCmds.Count) commandes, $($script:BlWhy -join ' , ')" }
+}
+function Get-OrSayBad([string]$n, [string]$tail) {
+    # Avis « aucune piste annoncee » : $tail, ce que le journal dit de faire ('' : « relancez », texte d avant) ; gw jamais arrete
+    $p = $script:GwProc; $k = $script:BlCmds.Count; Step-BlN 200; $l = @(Get-BlSay)
+    $w = "gw n'a rien affiché depuis 30 s et n'a annoncé aucune piste de cet effacement : il est peut-être bloqué. Studio ne l'arrête pas de lui-même. Si rien ne bouge, cliquez sur « Arrêter »" + $(if ($tail) { ".$tail" } else { ', puis relancez l''opération.' })
+    $wb = 'gw ne répond pas : cliquez sur « Arrêter »' + $(if ($tail) { '' } else { ', puis relancez' })
+    if ($l.Count -ne 1 -or $l[0] -cne $w) { "$n : $($l.Count) avis, « $($l -join ' / ') »" }; if ($stOp.Text -cne $wb) { "$n : barre « $($stOp.Text) »" }
+    if ([string]$p.Args[0] -cne 'erase' -or $p.Kills -or $script:BlCmds.Count -ne $k) { "$n : $($p.Args[0]), $($p.Kills) arret(s)" }
+}
+$oK3 = @{ 0 = @{ K = 1 }; 1 = @{ K = 1 }; 2 = @{ K = 1 } }; $oKn = @{ 0 = @{ K = -1 } }
+Invoke-WpCase 'S20' 'effacement abandonne apres trois blocages, disquette d origine calibree ou deja ecrite, aucune piste a retablir connue : jamais « relancez l operation », image lue nommee' {
+    $w = "$($tN -f '0.0')`n`n$($tP -f '0.0')`n`n"
+    foreach ($d in 0, 2) { Start-OrErase $oK3 (New-OrRst 'write') (New-RdCal 'coarse' $d); Get-OrEndBad "calibration, $d passe(s)" "$w$oCe`n`n$tRk" }
+    # Prudence : aucun chemin connu n y mene, une piste annoncee etant toujours suivie (EraseLog)
+    Start-OrErase $oK3 (New-OrRst 'write'); Get-OrEndBad 'deja ecrite, sans suivi des pistes' "$w$oNo`n`n$tRk"
+    Start-OrErase $oK3 (New-OrRst 'write' $true @{ KeepSpec = 'c=0-1' }); Get-OrEndBad 'de meme, cylindres preserves' "$w$oNo`n`n$oKs`n`n$tRk"
+    Reset-Bl $null
+}
+Invoke-WpCase 'S21' 'effacement sans aucune piste annoncee, disquette d origine calibree ou deja ecrite : journal et barre d etat sans « relancez », image lue nommee' {
+    foreach ($d in 0, 2) { Start-OrErase $oKn (New-OrRst 'write') (New-RdCal 'coarse' $d); Get-OrSayBad "calibration, $d passe(s)" " $oCe $tRk" }
+    Start-OrErase $oKn (New-OrRst 'write' $true @{ Calib = 'aucune' }) $null (& $oEl); Get-OrSayBad 'premier effacement apres une calibration sur elle' " $oNo $tRk"
+    Start-OrErase $oKn (New-OrRst 'write') $null (& $oEl $oT0 $oT0); Get-OrSayBad 'seconde tete' " $oNo $tRk"
+    Start-OrErase $oKn (New-OrRst 'write' $true @{ KeepSpec = 'c=0-1' }) $null (& $oEl $oT0 $oT0); Get-OrSayBad 'seconde tete, cylindres preserves' " $oNo $oKs $tRk"
+    # Reecriture du controle : premier effacement de la passe, puis second, la premiere piste etant reecrite
+    foreach ($nc in 0, $i2) { Start-BlCheck @('1.0', '2.1') @{ $nc = @{ K = -1 } }; $script:Restore = New-OrRst 'write'; if (-not (Wait-Bl { $script:BlCmds.Count -eq $nc + 1 } 200)) { "controle, commande $nc jamais lancee" }; Get-OrSayBad "controle, commande $nc" " $oNo $tRk" }
+    Reset-Bl $null
+}
+Invoke-WpCase 'S22' 'temoins, effacement bloque ou sans piste annoncee : disquette d origine intacte, pistes a retablir, copie, hors restauration : textes d avant' {
+    foreach ($m in @{}, @{ Calib = 'aucune'; CalibDone = $true }) { Start-OrErase $oKn (New-OrRst 'write' $true $m) $null (& $oEl); Get-OrSayBad "originale intacte, $($m.Count)" '' }
+    Start-OrErase $oKn (New-OrRst 'write' $false) (New-RdCal 'coarse' 2); Get-OrSayBad 'copie, calibration' ''
+    Start-OrErase $oKn (New-OrRst 'write' $false) $null (& $oEl $oT0 $oT0); Get-OrSayBad 'copie, seconde tete' ''
+    Start-OrErase $oKn $null (New-RdCal 'coarse' 2); Get-OrSayBad 'calibration hors restauration' ''
+    Start-OrErase $oKn $null; Get-OrSayBad 'hors restauration' ''
+    $w = "$($tN -f '0.0')`n`n$($tP -f '0.0')`n`nVérifiez le câble USB et l'alimentation du lecteur, puis relancez l'opération. Si le blocage revient, insérez une disquette déjà enregistrée, cliquez sur « MESURER LA DISQUETTE », puis remettez votre disquette et relancez."
+    Start-OrErase $oK3 (New-OrRst 'write' $false) (New-RdCal 'coarse' 2); Get-OrEndBad 'abandon, copie, calibration' $w
+    Start-OrErase $oK3 $null (New-RdCal 'coarse' 2); Get-OrEndBad 'abandon, calibration hors restauration' $w
+    Start-OrErase $oK3 $null; Get-OrEndBad 'abandon, hors restauration' $w
+    # Piste annoncee par un effacement suivi : a retablir, texte de l etape 12q, au premier effacement comme a la reecriture du controle
+    $lo = "Pistes de la disquette d'origine effacées et non réécrites : {0}. Leur contenu est dans l'image lue orig.scp : écrivez cette image sur la disquette pour les rétablir.$tNr`n`n$tOr"
+    Start-OrErase $oK3 (New-OrRst 'write') $null (& $oEl); Get-OrEndBad 'abandon, premier effacement' "$($tN -f '0.0')`n`n$($lo -f '0.0')"
+    Start-BlCheck @('1.0', '2.1') $oK3; $script:Restore = New-OrRst 'write'; Get-OrEndBad 'abandon, reecriture du controle' "$($tN -f '1.0')`n`n$($lo -f '1.0')"
+    Reset-Bl $null
+}
+Invoke-WpCase 'S23' 'effacement sur la disquette d origine calibree, en anglais : avis de 30 s et abandon sans un mot de francais' {
+    $script:Lang = 'en'
+    try {
+        Start-OrErase $oKn (New-OrRst 'write') (New-RdCal 'coarse' 0); Step-BlN 200; $a = [string]@($script:FkLog | Where-Object { "$_".Contains('orig.scp') })[0]
+        Start-OrErase $oK3 (New-OrRst 'write') (New-RdCal 'coarse' 0); [void](Wait-Bl { $script:BlMsg.Count } 2000); $z = [string]$script:BlMsg[0]
+    } finally { $script:Lang = 'fr'; Reset-Bl $null }
+    foreach ($t in $a, $z) { if (-not $t.Contains('the calibration may already have erased or rewritten some of its tracks: do not start the restoration again on it. Its content is in the image read, orig.scp') -or $t -match '[éèêàùçÉ«»]|\{\d\}|start the operation again') { "« $t »" } }
 }
 Invoke-WpCase 'R39' 'calibration rapide, puis prechauffage bloque, effacement abandonne ou disquette protegee : « operation interrompue », une fois, jamais « ecriture terminee »' {
     function Update-PrecompForImage([string]$f) { }

@@ -3452,6 +3452,8 @@ $script:I18n["Que faire ? Vérifiez le câble USB, l'alimentation du lecteur et 
 $script:I18n["Écriture annulée : gw ne répondait plus pendant une écriture d'essai. Voir le journal."] = 'Write cancelled: gw had stopped responding during a test write. See the log.'
 # 12.16, cloture : calibration rapide suivie d une lecture ou d un effacement arretes, ou d une disquette protegee (600)
 $script:I18n["Calibration rapide : opération interrompue, champs --precomp remis au profil de la référence (le profil décalé ne valait que pour cette disquette)."] = 'Quick calibration: operation interrupted, --precomp fields reset to the reference profile (the shifted profile only applied to this disk).'
+# 12.16, cloture : effacement qui ne repond plus sur la disquette d origine d une restauration, calibration en cours (Get-RestoreOrigEraseText, 110)
+$script:I18n["Si la disquette d'origine est dans le lecteur, la calibration a peut-être déjà effacé ou réécrit une partie de ses pistes : ne relancez pas la restauration sur elle. Son contenu est dans l'image lue {0} : écrivez cette image pour la rétablir."] = 'If the original disk is in the drive, the calibration may already have erased or rewritten some of its tracks: do not start the restoration again on it. Its content is in the image read, {0}: write this image to recover it.'
 # --- Textes de la mesure de la disquette sur l image (12.8.1, lot B) ------------
 # Entrees de la table I18n (010) des textes de 276 (deroule de la mesure), 260 (choix de la mesure avant l ecriture
 # lente), 270 (progression, prechauffage), 200 (zone de progression de l Accueil) et 110 : cle francaise, valeur anglaise ;
@@ -9315,6 +9317,20 @@ function Get-RestoreOrigText([bool]$test) {
     (T "Vérifiez le câble USB, l'alimentation du lecteur et la disquette.")
 }
 
+function Get-RestoreOrigEraseText([string]$sep) {
+    # 12.16 : effacement qui ne repond plus sur la disquette d origine d une restauration (« Ecraser quand meme »), aucune piste a
+    # retablir connue (Get-RestoreLostText vide) : que faire, sans « relancez », phrases separees par $sep ; '' : elle est intacte a
+    # coup sur (premier effacement de l ecriture, aucune piste annoncee ni ecrite, aucune calibration faite sur elle), ou autre
+    # operation : relancer est juste. Get-RestoreOrigState rend 'write' des le debut de l etape d ecriture. Calibration : Studio ne
+    # sait ni si la disquette est l originale ou une sacrifiee, ni si sa premiere ecriture d essai a deja commence
+    $r = $script:Restore; $os = [string](Get-RestoreOrigState); if (-not $os) { return '' }
+    if ($os -ceq 'test') { return ((T "Si la disquette d'origine est dans le lecteur, la calibration a peut-être déjà effacé ou réécrit une partie de ses pistes : ne relancez pas la restauration sur elle. Son contenu est dans l'image lue {0} : écrivez cette image pour la rétablir.") -f [System.IO.Path]::GetFileName([string]$r.Orig)) + $sep + (T "Vérifiez le câble USB, l'alimentation du lecteur et la disquette.") }
+    $el = $script:EraseLog
+    if ([string]$r.Stage -ceq 'write' -and -not ($r.Calib -and -not $r.CalibDone) -and -not $script:WriteOpen -and
+        $el -and [string]$el.Owner -ceq 'write' -and $el.Erased.Count -eq 0 -and $el.Written.Count -eq 0) { return '' }
+    return (@(Get-RestoreOrigText $false) -join $sep)
+}
+
 function Get-GwReadStopText($h, [string]$file) {
     # 12.16 : avis d une lecture arretee par le surveillant ($h : GwHang ; $file : Get-GwReadFileText) : cause, fichier, ou en est
     # l operation, que faire. A appeler avant que la suite soit videe. Prechauffage d une ecriture avant le controle : Rep est cree
@@ -9419,10 +9435,13 @@ function Test-GwEraseHang([datetime]$now) {
     if ($er -and [int]$script:ProgSeen.Count -eq 0 -and -not $script:GwSilentWarned -and $script:GwQuietMs -ge 1000.0 * [double]$script:GwNoLineSec) {
         $script:GwSilentWarned = $true; $script:GwNoLine = $true
         $s0 = "$([int][math]::Floor($script:GwQuietMs / 1000.0))"
-        # Disquette d origine d une restauration en partie effacee : sans « relancez » (Get-RestoreLostText, 300)
-        if ($script:Restore -and $script:Restore.OnOriginal -and (Get-RestoreLostText)) {
+        # Disquette d origine d une restauration en partie effacee : sans « relancez » (Get-RestoreLostText, 300). 12.16 : de meme
+        # quand elle est deja ecrite ou calibree, sans piste a retablir connue : que faire, dit ici (Get-RestoreOrigEraseText)
+        $lo = [bool]($script:Restore -and $script:Restore.OnOriginal -and (Get-RestoreLostText)); $oe = ''
+        if (-not $lo -and $script:Restore) { $oe = [string](Get-RestoreOrigEraseText ' ') }
+        if ($lo -or $oe) {
             $stOp.Text = (T "gw ne répond pas : cliquez sur « Arrêter »")
-            Append-Log ((T "gw n'a rien affiché depuis {0} s et n'a annoncé aucune piste de cet effacement : il est peut-être bloqué. Studio ne l'arrête pas de lui-même. Si rien ne bouge, cliquez sur « Arrêter ».") -f $s0)
+            Append-Log (((T "gw n'a rien affiché depuis {0} s et n'a annoncé aucune piste de cet effacement : il est peut-être bloqué. Studio ne l'arrête pas de lui-même. Si rien ne bouge, cliquez sur « Arrêter ».") -f $s0) + $(if ($oe) { ' ' + $oe } else { '' }))
         } else {
             $stOp.Text = (T "gw ne répond pas : cliquez sur « Arrêter », puis relancez")
             Append-Log ((T "gw n'a rien affiché depuis {0} s et n'a annoncé aucune piste de cet effacement : il est peut-être bloqué. Studio ne l'arrête pas de lui-même. Si rien ne bouge, cliquez sur « Arrêter », puis relancez l'opération.") -f $s0)
@@ -9527,6 +9546,7 @@ function Test-GwHangEnd([int]$code) {
     }
     $script:GwHangN = 0; $script:GwSoft = $false
     $lost = [string](Get-GwHangOrigText)      # etape 12q
+    if (-not $lost -and $script:Restore) { $lost = [string](Get-RestoreOrigEraseText "`n`n"); if ($lost) { $lost = [string]$h.Disk + "`n`n" + $lost } }      # 12.16 : disquette d origine deja ecrite ou calibree
     if ($lost) { $script:GwHangMsg = ((T "gw ne répondait plus pendant l'effacement de la piste {0} : l'opération est interrompue.") -f "$($h.Track)") + "`n`n" + $lost }
     else { $script:GwHangMsg = ((T "gw ne répondait plus pendant l'effacement de la piste {0} : l'opération est interrompue.") -f "$($h.Track)") + "`n`n" + [string]$h.Disk + "`n`n" +
         (T "Vérifiez le câble USB et l'alimentation du lecteur, puis relancez l'opération. Si le blocage revient, insérez une disquette déjà enregistrée, cliquez sur « MESURER LA DISQUETTE », puis remettez votre disquette et relancez.") }
