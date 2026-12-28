@@ -143,6 +143,8 @@ $timer.Add_Tick({
         if ($cmbWProfile.SelectedIndex -eq 0 -and -not $script:Restore) {
             Update-PrecompForImage $txtWFile.Text
             if ($script:GwHangWr) { Append-Log (T "Calibration rapide : écriture interrompue, champs --precomp remis au profil de la référence (le profil décalé ne valait que pour la disquette écrite).") }      # 12.16
+            # Prechauffage bloque, effacement abandonne, disquette protegee : rien n est « termine » ; pas « ecriture » : le controle bloque la suit
+            elseif ($script:GwHangMsg -or $script:GwWrProtFirst) { Append-Log (T "Calibration rapide : opération interrompue, champs --precomp remis au profil de la référence (le profil décalé ne valait que pour cette disquette).") }
             else { Append-Log (T 'Calibration rapide : écriture terminée, champs --precomp remis au profil de la référence (le profil décalé ne valait que pour la disquette écrite).') }
         }
     }

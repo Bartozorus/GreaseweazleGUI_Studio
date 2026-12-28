@@ -65,6 +65,8 @@ $Wt = Get-TestRoot $Wt
 #      bloque ensuite : ses textes a lui ; R22 analyse d une mesure impossible : relecture des pistes en erreur oubliee
 #  R23  prechauffage de l ecriture d une restauration ; R24 restauration, lecture sans etape suivante ; R25 prechauffage d une
 #      calibration ; R26 mesure de qualite, continue comprise ; R27 gw non lance, avis d une lecture arretee pas encore montre
+#  R38, S19  (12.16) disquette d origine d une restauration deja ecrite, ou calibree : lecture arretee et avis de 90 s sans « relancez » ;
+#      R39 calibration rapide suivie d un arret qui n est pas celui d une ecriture : jamais « ecriture terminee »
 #  R18  image de 0 octet refusee avant tout effacement, toute mesure et toute calibration ; R28 effacement bloque trois fois avant une
 #      ecriture sans controle : memoire de l ecriture pour le lecteur cible retiree et fichiers de la table par motif supprimes, comme avec un controle
 #  R29 a R31  (12.16) de meme apres un effacement en echec sans blocage : code non nul ; code 0 (disquette protegee, « Command
@@ -1616,6 +1618,51 @@ Invoke-WpCase 'R17' 'controle d une restauration sur la disquette d origine, une
     $w = Get-RdMsg $tRd '0.1' '' "$lo`n`nVérifiez le câble USB, l'alimentation du lecteur et la disquette avant de rétablir ces pistes."
     if ($p.Kills -ne 1 -or $script:BlMsg.Count -ne 1 -or $script:BlMsg[0] -cne $w -or $script:Rep) { "$($script:BlMsg.Count) avis, « $($script:BlMsg[0]) »" }; $script:Restore = $null; $script:EraseLog = $null
 }
+$oNo = "Ne relancez pas la restauration sur cette disquette. Le contenu de la disquette d'origine est dans l'image lue orig.scp."
+$oKs = "Pour la réécrire, choisissez cette image dans l'onglet Écriture et tapez « c=0-1 » dans le champ Pistes ; n'écrivez pas les autres pistes."
+$oCa = "Si la disquette d'origine est dans le lecteur, une partie de ses pistes a reçu une écriture d'essai : ne relancez pas la restauration sur elle. Son contenu est dans l'image lue orig.scp : écrivez cette image pour la rétablir."
+function New-OrRst([string]$stage, [bool]$orig = $true, $more = @{}) { $r = @{ Stage = $stage; OnOriginal = $orig; Orig = 'C:\x\orig.scp' }; foreach ($k in $more.Keys) { $r[$k] = $more[$k] }; return $r }
+Invoke-WpCase 'R38' 'lecture bloquee, disquette d origine d une restauration ecrite en entier (controle, comparaison) ou calibree : image lue nommee, jamais « relancez l operation » ; rien d ecrit, ou une copie : « relancez » reste permis' {
+    foreach ($ks in $false, $true) {
+        Start-BlCheck @('1.0', '2.1') @{}; Wait-BlEnd; Set-BlReadHang; $script:EraseLog = $null; $script:WriteOpen = ''
+        $script:Restore = New-OrRst 'write' $true $(if ($ks) { @{ KeepSpec = 'c=0-1' } } else { @{} })
+        Get-RdBad "controle, champ Pistes $ks" (Get-RdMsg $tRd '0.1' '' (@(@($oNo, $(if ($ks) { $oKs }), $tRk) | Where-Object { $_ }) -join "`n`n")); if ($script:Rep) { 'controle encore en cours' }; $script:Restore = $null
+    }
+    $w = 'La copie est écrite, mais sa comparaison à l''original n''est pas faite.'
+    Start-RdCmd $rTmp $rHg -rst (New-OrRst 'compare'); Get-RdBad 'comparaison' (Get-RdMsg $w '0.1' '' "$oNo`n`n$tRk")
+    Start-RdCmd $rTmp $rHg -rst (New-OrRst 'compare' $false); Get-RdBad 'comparaison, copie' (Get-RdMsg $w)
+    Start-RdCmd $rTmp $rHg -cal (New-RdCal 'coarse' 0) -rst (New-OrRst 'write'); Get-RdBad 'calibration' (Get-RdMsg $tRs '0.1' '' "$oCa`n`n$tRk")
+    Start-RdCmd $rTmp $rHg -cal (New-RdCal 'coarse' 0) -rst (New-OrRst 'write' $false); Get-RdBad 'calibration, copie' (Get-RdMsg $tRs)
+    Start-RdCmd $rTmp $rHg -cal (New-RdCal 'warmup' 0) -rst (New-OrRst 'write'); Get-RdBad 'prechauffage de la calibration' (Get-RdMsg $tRs)
+    # Texte seul : prechauffage de l ecriture, calibration deja faite sur cette disquette ou sur une disquette sacrifiee ; prechauffage
+    # d une calibration B ; nouvel essai
+    $rt = @{ Retests = 1; RtVLast = 2; Units = @(@{ RtPre = @{} }) }
+    foreach ($c in @(@{ N = 'apres une calibration'; W = $true; R = @{ Calib = 'aucune' }; T = $oCa }, @{ N = 'apres une calibration sacrifiee'; W = $true; R = @{ Calib = 'aucune'; CalibDone = $true }; T = '' }, @{ N = 'sans calibration'; W = $true; R = @{}; T = '' },
+                     @{ N = 'calibration B'; C = (New-RdCal 'warmup' 0); B = $true; R = @{}; T = $oCa }, @{ N = 'nouvel essai'; C = (New-RdCal 'verify' 1 $rt); R = @{}; T = $oCa })) {
+        Reset-Bl $null; $script:Restore = New-OrRst 'write' $true $c.R; $script:Cal = $c.C; if ($c.W) { $script:WriteWarm = @{ T0 = 1 } }; if ($c.B) { $script:CalRedo = @{ Stage = 'running' } }
+        $t = [string](Get-GwReadStopText @{ Track = '0.1' } ''); $e = $(if ($c.T) { "$($c.T)`n`n$tRk" } else { $tRv }); if (-not $t.EndsWith("`n`n$e") -or ($c.T -and $t.Contains($tRv))) { "$($c.N) : « $t »" }
+    }
+    Reset-Bl $null
+}
+Invoke-WpCase 'S19' 'lecture muette avant sa premiere piste, disquette d origine d une restauration ecrite ou calibree : avis de 90 s sans « relancez » ; copie, ou rien d ecrit : texte d avant' {
+    $ann = 'Reading c=0-3:h=0-1 revs=3'; $nr = "gw n'a rien affiché depuis {0} s (dernière ligne reçue : « {1} »). La commande continue ; si rien ne bouge, cliquez sur « Arrêter »."
+    foreach ($c in @(@{ N = 'controle'; R = (New-OrRst 'write'); O = $true }, @{ N = 'comparaison'; R = (New-OrRst 'compare'); O = $true }, @{ N = 'calibration'; R = (New-OrRst 'write'); C = @{ Mode = 'full'; Stage = 'coarse' }; O = $true },
+                     @{ N = 'copie'; R = (New-OrRst 'compare' $false) }, @{ N = 'lecture de l original'; R = (New-OrRst 'read' $false) }, @{ N = 'prechauffage'; R = (New-OrRst 'write'); W = @{ T0 = 1 } })) {
+        Start-BlCmd $sR @{ Raw = @($ann, 'T0.0: Raw Flux (1 flux in 1 ms)'); Ann = $true } -cal $c.C -warm $c.W -rst $c.R; $run = [string]$stOp.Text; Step-BlN 460
+        Get-BlSayBad $c.N ($(if ($c.O) { $nr } else { $tNl }) -f 90, $ann) $run 'run'; Reset-Bl $null
+    }
+}
+Invoke-WpCase 'R39' 'calibration rapide, puis prechauffage bloque, effacement abandonne ou disquette protegee : « operation interrompue », une fois, jamais « ecriture terminee »' {
+    function Update-PrecompForImage([string]$f) { }
+    $sp = $cmbWProfile.SelectedIndex
+    try {
+        foreach ($n in 'prechauffage', 'effacement', 'protegee') {
+            if ($n -ceq 'prechauffage') { Start-BlWarm 'k' 'n=8;seule' 1 @{ 0 = $rHg } } elseif ($n -ceq 'effacement') { Start-BlWrite 'o' 'rapide;seule' @{ 0 = @{ K = 1 }; 1 = @{ K = 1 }; 2 = @{ K = 1 } } } else { Start-BlWrite 'o' 'rapide;seule' @{ 0 = @{ Cut = 1; Last = $eP } } }
+            $script:BlFull = $true; $script:LevelFieldsPending = $true; $cmbWProfile.SelectedIndex = 0; if (-not (Wait-Bl { -not $script:LevelFieldsPending } 3000)) { "$n : champs jamais remis" }; Step-BlN 20
+            $i = Get-LogCount 'Calibration rapide : opération interrompue, champs --precomp'; $t = Get-LogCount 'Calibration rapide : écriture'; if ($i -ne 1 -or $t -or @($script:BlCmds | Where-Object { $_.StartsWith('write') }).Count) { "$n : interrompue $i, ecriture $t, $($script:BlCmds.Count) commandes" }
+        }
+    } finally { $cmbWProfile.SelectedIndex = $sp; Reset-Bl $null }
+}
 function Get-EmBad([string]$n, [scriptblock]$do, [string]$msg) {
     # Ecriture demandee, puis premiere etape lancee : $msg, message attendu, seul, sans commande gw, calibration, mesure ni reste ; '' :
     # aucun message, une commande part
@@ -1685,7 +1732,7 @@ Invoke-WpCase 'R19' 'lecture arretee, en anglais : aucun texte francais, tous le
             Reset-Bl $null; $script:GwLastArgs = $(if ($c.A) { $c.A } else { $rTmp }); $script:WriteWarm = $c.W; $script:Rep = $c.Rep; $script:Restore = $c.Rs; $script:Cal = $c.Cal; $script:EraseLog = @{ Owner = 'write'; Round = 0; Erased = @{ '3.1' = $true }; Written = @{} }
             $script:GwHang = @{ Kind = 'read'; Max = 0; Track = '0.1'; Sec = 125; Disk = ''; Stuck = $false }; if (Test-GwHangEnd -1) { "$($c.N) : relance" }; if (-not $script:GwHangMsg) { "$($c.N) : aucun avis" }; $o.Add([string]$script:GwHangMsg); $o.Add([string]$script:GwHangWhy); $o.AddRange($script:FkLog)
         }
-        foreach ($t in 'Lecture interrompue', 'gw ne répondait plus pendant la vérification de la disquette insérée : Studio l''a arrêté. Vérifiez le câble USB, l''alimentation du lecteur et la disquette.') { $o.Add((T $t)) }
+        foreach ($t in 'Lecture interrompue', 'gw ne répondait plus pendant la vérification de la disquette insérée : Studio l''a arrêté. Vérifiez le câble USB, l''alimentation du lecteur et la disquette.', 'Calibration rapide : opération interrompue, champs --precomp remis au profil de la référence (le profil décalé ne valait que pour cette disquette).') { $o.Add((T $t)) }
     } finally { $script:Lang = 'fr'; Reset-Bl $null }
     foreach ($l in $o) { if ($l -match '[éèêàùçÉ«»]|\{\d\}|\b(gw ne|piste|pendant|lecture|disquette|interrompue)\b') { $l } }
     foreach ($k in 'does not restart the read. The file "x.scp" is empty or incomplete: do not use it.', 'The file set "y00.0.raw" is incomplete', 'The planned write is cancelled: it had not started.', 'its check is not finished', 'has not been compared with the original', 'without the new trial', 'Studio erases and writes nothing afterwards.', 'the disk before restoring these tracks.', 'the disk, then start the operation again.', 'after track 0.1: Studio stopped it.', 'Read interrupted', 'while checking the inserted disk') { if (-not @($o | Where-Object { "$_".Contains($k) }).Count) { "absent : $k" } }

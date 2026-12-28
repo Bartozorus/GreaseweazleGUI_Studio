@@ -723,7 +723,8 @@ function Test-GwSilence([datetime]$now) {
     if ($ll.Length -gt 120) { $ll = $ll.Substring(0, 117) + '...' }
     # Etape 12q : disquette d origine d une restauration en partie effacee : sans « relancez » (Get-RestoreLostText, 300). 12.16 :
     # de meme pendant toute ecriture sur elle, calibration comprise, ou Get-RestoreLostText ne dit rien
-    $ol = [bool]($script:Restore -and $script:Restore.OnOriginal -and ([string]$hr.Verb -ceq 'write' -or (Get-RestoreLostText)))
+    # et de meme quand elle est deja ecrite, lectures du controle et de la comparaison comprises (Get-RestoreOrigState)
+    $ol = [bool]($script:Restore -and $script:Restore.OnOriginal -and ([string]$hr.Verb -ceq 'write' -or (Get-RestoreOrigState) -or (Get-RestoreLostText)))
     $warm = [bool]($script:WriteWarm -or ($script:Cal -and [string]$script:Cal.Stage -eq 'warmup'))
     $st = ''; $ic = 'err'; $n = [string]$hr.Notice
     if ($n -ceq 'read') {
@@ -792,12 +793,37 @@ function Get-GwReadFileText {
     return ((T "Le fichier « {0} » est vide ou incomplet : ne l'utilisez pas.") -f $n)
 }
 
+function Get-RestoreOrigState {
+    # 12.16 : disquette d origine d une restauration (« Ecraser quand meme »), etape d ecriture ou de comparaison : 'write', elle est
+    # ecrite, ou en train de l etre ; 'test', elle a pu recevoir les ecritures d essai d une calibration, en cours ou finie avant le
+    # prechauffage de l ecriture (Calib ; CalibDone : faite sur une disquette sacrifiee) ; '' : rien d ecrit, ou autre operation.
+    # Relancer la restauration la relirait comme si elle etait encore l original
+    $r = $script:Restore; $cal = $script:Cal
+    if (-not $r -or -not $r.OnOriginal -or @('write', 'compare') -cnotcontains [string]$r.Stage) { return '' }
+    if ($script:WriteWarm) { return $(if ($r.Calib -and -not $r.CalibDone) { 'test' } else { '' }) }
+    if ($cal) { return $(if ([string]$cal.Stage -ceq 'warmup' -and -not $script:CalRedo) { '' } else { 'test' }) }      # CalRedo : calibration B, la premiere a ecrit
+    return 'write'
+}
+
+function Get-RestoreOrigText([bool]$test) {
+    # 12.16 : que faire de cette disquette, sans « relancez » : lignes communes aux avis d une lecture et d une ecriture arretees.
+    # $test : ecritures d essai d une calibration, sur une disquette sacrifiee ou sur l originale, Studio ne le sait pas
+    $r = $script:Restore; $img = [System.IO.Path]::GetFileName([string]$r.Orig)
+    if ($test) { (T "Si la disquette d'origine est dans le lecteur, une partie de ses pistes a reçu une écriture d'essai : ne relancez pas la restauration sur elle. Son contenu est dans l'image lue {0} : écrivez cette image pour la rétablir.") -f $img }
+    else {
+        (T "Ne relancez pas la restauration sur cette disquette. Le contenu de la disquette d'origine est dans l'image lue {0}.") -f $img
+        if ($r.KeepSpec) { (T "Pour la réécrire, choisissez cette image dans l'onglet Écriture et tapez « {0} » dans le champ Pistes ; n'écrivez pas les autres pistes.") -f [string]$r.KeepSpec }
+    }
+    (T "Vérifiez le câble USB, l'alimentation du lecteur et la disquette.")
+}
+
 function Get-GwReadStopText($h, [string]$file) {
     # 12.16 : avis d une lecture arretee par le surveillant ($h : GwHang ; $file : Get-GwReadFileText) : cause, fichier, ou en est
     # l operation, que faire. A appeler avant que la suite soit videe. Prechauffage d une ecriture avant le controle : Rep est cree
     # avant lui (140). Nouvel essai d une calibration : memes conditions que Restore-CalibRetestPre (270), qui garde le jugement.
-    # Disquette d origine d une restauration en partie effacee : pistes a retablir, sans « relancez » (Get-RestoreLostText, 300)
-    $cal = $script:Cal
+    # Disquette d origine d une restauration en partie effacee : pistes a retablir, sans « relancez » (Get-RestoreLostText, 300) ;
+    # deja ecrite, ou calibree : de meme (Get-RestoreOrigState)
+    $cal = $script:Cal; $os = [string](Get-RestoreOrigState)
     $retest = [bool]($cal -and [string]$cal.Stage -eq 'verify' -and [int]$cal.Retests -gt 0 -and $null -ne $cal.RtVLast -and @($cal.Units | Where-Object { $_.RtPre }).Count -gt 0)
     $p = @((T "gw ne répondait plus pendant une lecture, après la piste {0} : Studio l'a arrêté.") -f "$($h.Track)")
     if ($file) { $p += $file }
@@ -808,6 +834,7 @@ function Get-GwReadStopText($h, [string]$file) {
     else { $p += (T "L'opération est arrêtée : Studio n'efface et n'écrit rien ensuite.") }
     $lost = ''; if ($script:Restore) { $lost = [string](Get-RestoreLostText) }
     if ($lost) { $p += $lost; $p += (T "Vérifiez le câble USB, l'alimentation du lecteur et la disquette avant de rétablir ces pistes.") }
+    elseif ($os) { $p += @(Get-RestoreOrigText ($os -ceq 'test')) }
     elseif ($retest) { $p += (T "Vérifiez le câble USB, l'alimentation du lecteur et la disquette.") }
     else { $p += (T "Vérifiez le câble USB, l'alimentation du lecteur et la disquette, puis relancez l'opération.") }
     return ($p -join "`n`n")
@@ -843,18 +870,9 @@ function Get-GwWriteStopText($h) {
         elseif (-not $full) { $p += (T "Les autres pistes que gw n'avait pas encore atteintes gardent ce qu'elles contenaient avant cette écriture.") }
     }
     if ($orig) {
-        $img = [System.IO.Path]::GetFileName([string]$rst.Orig)
         $lost = $(if ($cal) { '' } else { [string](Get-RestoreLostText) })      # '' aussi quand tout est ecrit (bilan recu)
         if ($lost) { $p += $lost; $p += (T "Vérifiez le câble USB, l'alimentation du lecteur et la disquette avant de rétablir ces pistes.") }
-        else {
-            # Calibration d une restauration : disquette sacrifiee ou originale, Studio ne le sait pas
-            if ($cal) { $p += ((T "Si la disquette d'origine est dans le lecteur, une partie de ses pistes a reçu une écriture d'essai : ne relancez pas la restauration sur elle. Son contenu est dans l'image lue {0} : écrivez cette image pour la rétablir.") -f $img) }
-            else {
-                $p += ((T "Ne relancez pas la restauration sur cette disquette. Le contenu de la disquette d'origine est dans l'image lue {0}.") -f $img)
-                if ($rst.KeepSpec) { $p += ((T "Pour la réécrire, choisissez cette image dans l'onglet Écriture et tapez « {0} » dans le champ Pistes ; n'écrivez pas les autres pistes.") -f [string]$rst.KeepSpec) }
-            }
-            $p += (T "Vérifiez le câble USB, l'alimentation du lecteur et la disquette.")
-        }
+        else { $p += @(Get-RestoreOrigText ([bool]$cal)) }
     } elseif ($cal) { $p += (T "Vérifiez le câble USB, l'alimentation du lecteur et la disquette.") }
     else {
         if ($full) { $p += (T "La disquette est peut-être complète, mais rien ne le garantit : ne l'utilisez pas sans la réécrire.") }
