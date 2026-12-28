@@ -5,6 +5,68 @@ Le numéro de version est celui de `$script:Version` dans `src/GreaseweazleGUI.p
 
 Chaque version s'ouvre sur un résumé de ce qu'elle apporte, puis classe ses changements en Nouveautés, Améliorations et Corrections. La rubrique « À savoir pour la mise à jour » indique ce qu'il faut faire en installant la version, par exemple recalibrer un lecteur. « Pour les développeurs » regroupe la compilation, la publication et le format de configuration. Le fonctionnement détaillé est décrit dans le [wiki](https://github.com/Bartozorus/GreaseweazleGUI_Studio/wiki).
 
+## [12.16] - 2026-12-28
+
+Cette version porte sur les moments où gw ne répond plus. Une lecture bloquée entre deux pistes, ou une écriture bloquée pendant une piste, est maintenant arrêtée au bout de deux minutes environ, sans être relancée. Studio dit alors dans quel état est la disquette et quoi faire. Une image vide est refusée avant tout effacement, et Studio dit clairement qu'une disquette est protégée en écriture quand gw la refuse dès la première commande. L'aide en ligne ouvre des pages plus précises.
+
+Rien de cette version n'a été essayé sur le matériel : la rubrique « À savoir pour la mise à jour » dit ce que cela implique.
+
+### Nouveautés
+
+- **Lecture bloquée : arrêt automatique.** Quand gw n'affiche plus rien pendant deux minutes environ entre deux pistes d'une lecture, Studio l'arrête et ne relance pas la lecture. Le délai augmente un peu avec le nombre de tours demandés.
+  - **Rien ne s'efface ni ne s'écrit ensuite.** Une lecture bloquée pendant le préchauffage du lecteur annule l'écriture ou la calibration prévue.
+  - **Fichier incomplet.** Le message nomme le fichier de sortie, vide ou incomplet. Studio ne le supprime pas.
+  - **Restauration.** Si la lecture se bloque pendant la vérification de la disquette de destination, la restauration n'est pas abandonnée : elle revient à l'attente de la disquette.
+  - **Onglet « Qualité ».** Si c'est la nouvelle lecture des pistes en erreur qui se bloque, le verdict de la première lecture est gardé.
+- **Écriture bloquée : arrêt automatique.** Quand gw n'affiche plus rien pendant 120 secondes alors qu'une piste est en cours d'écriture, Studio l'arrête et ne relance pas l'écriture. Rien d'autre ne s'efface ni ne s'écrit ensuite.
+  - **Fenêtre « Écriture interrompue ».** Elle nomme la piste en cours, dit ce que contiennent les autres et quoi faire. L'écran de fin de la page « Écrire » dit aussi que l'écriture est interrompue, ou à refaire si le contrôle avait déjà commencé. L'avis de la Bibliothèque donne la piste où l'opération s'est interrompue.
+  - **Rien n'est appris.** Une écriture arrêtée ainsi ne sert ni au recalage du lecteur cible, ni à la table par motif. La passe de calibration en cours n'est pas gardée.
+
+### Améliorations
+
+- **gw silencieux depuis 90 secondes.** Le message dépend maintenant de ce que gw est en train de faire : piste en cours d'écriture, image en préparation, écriture finie, ou lecture finie qui s'enregistre et qu'il ne faut pas arrêter. Entre deux pistes d'une lecture, ou pendant l'écriture d'une piste, il annonce l'arrêt à venir. La barre d'état le dit aussi.
+- **Journal : plus long silence de gw.** Quand gw est resté plus de 20 secondes sans rien afficher, le journal donne, à la fin de la commande, la durée de ce silence et la ligne qui l'a précédé.
+- **Cause d'un arrêt.** Une calibration, une restauration ou une comparaison arrêtée par une lecture bloquée le dit : « gw ne répondait plus pendant une lecture ». Une calibration ou une restauration arrêtée par une écriture bloquée le dit de même.
+- **Disquette protégée en écriture.** Quand gw refuse la disquette dès la première commande, Studio dit que rien n'a été effacé ni écrit, et qu'il faut retirer la protection. Il disait jusqu'ici que l'effacement avait échoué et que la première piste avait « peut-être » été effacée, ou que l'opération était incomplète.
+  - **En restauration.** Il demande d'abord de vérifier que la disquette insérée n'est pas l'original. Si vous avez choisi d'écrire sur l'original, il le rappelle.
+- **Bibliothèque : avis de fin.** L'avis dit si l'écriture est réussie, à vérifier ou à refaire, quand le contrôle a rendu son bilan. Une écriture en échec est dite à refaire ; l'avis disait « opération terminée ».
+- **Aide en ligne.** Dans la page « Paramètres », thème Précompensation, la touche F1 et le bouton « Aide » ouvrent la page du wiki sur la précompensation. Sur les lignes de la table par motif et dans ses fenêtres, F1 ouvre la page « Table par motif ». Depuis l'assistant d'alignement, l'aide ouvre la page de l'assistant.
+- **Recalage pour un lecteur cible.** La fenêtre qui le propose dit maintenant qu'une écriture rapide donne aux deux têtes la même valeur, la moyenne de leurs recalages. Le calcul ne change pas.
+- **Restauration : dossier de sauvegarde.** Quand il n'existe pas, Studio le crée comme avant, et le journal le dit maintenant.
+
+### Corrections
+
+- **Image vide.** Un fichier image de 0 octet, laissé par exemple par une lecture interrompue, est refusé avant tout effacement, toute mesure et toute calibration. « Ce qui va se passer » le dit avant le clic. Jusqu'ici, Studio pouvait effacer la disquette, l'écrire ou lancer une calibration pour une telle image.
+- **Copies de flux SCP écrites depuis la Bibliothèque ou la page « Écrire ».** Quand Studio préparait une copie de l'image pour placer la fin de l'écriture dans un espace vide, il annonçait « rien n'a été écrit », même après une écriture réussie. L'avis et l'écran de fin donnent maintenant le vrai résultat. L'écriture elle-même ne change pas.
+- **Écriture pour un lecteur cible interrompue.** Après un effacement bloqué ou en échec (disquette protégée en écriture, erreur de gw, connexion perdue), une écriture sans contrôle pour un lecteur cible est aussitôt notée comme interrompue. Cette ligne pouvait apparaître plus tard, dans le journal d'une autre opération.
+- **gw dit muet à tort.** Une mise en veille de l'ordinateur ne compte plus comme un silence de gw. Studio ne conseille plus d'arrêter un nettoyage des têtes.
+- **Restauration sur la disquette d'origine.** Quand gw ne répond plus pendant l'écriture, le journal ne conseille plus de relancer l'opération.
+- **Affichage.** À la fin d'une écriture, le titre « Carte des pistes » ne recouvre plus le haut de la carte. Le cadre de la carte « Qualité » n'est plus coupé au-dessus du score.
+- **« Positionner » (page « Outils »).** Le champ va maintenant de 0 à 83. gw refuse les valeurs négatives, contrairement à ce que disait l'infobulle, et pose au-delà de 83 une question à laquelle Studio ne peut pas répondre.
+
+### À savoir pour la mise à jour
+
+- Aucune calibration n'est à refaire. Les calibrations, les relectures du lecteur cible et leur recalage, les écritures gardées en mémoire et les tables par motif de la 12.15 restent valables. Aucun réglage n'est ajouté, et les écritures se font comme en 12.15.
+- **Arrêt d'une lecture ou d'une écriture bloquée**
+  - Il n'a été essayé ni sur le matériel, ni sur un vrai blocage, seulement avec un gw simulé. Aucun blocage d'une lecture ou d'une écriture n'a été observé : les blocages connus sont des effacements.
+  - Une lecture lente mais saine, muette plus de deux minutes environ entre deux pistes, serait arrêtée elle aussi. Une lecture n'est jamais arrêtée avant sa première piste, ni une fois toutes ses pistes vues ; la lecture d'une seule piste ne l'est donc jamais.
+  - Une écriture n'est jamais arrêtée avant sa première piste, ni après le bilan de gw.
+  - Une image .raw (Kryoflux) est lue piste par piste pendant l'écriture. Si elle est sur un partage réseau qui ne répond plus pendant plus de 120 secondes, une écriture saine serait arrêtée : copiez d'abord l'image sur le poste. De même pour une lecture enregistrée en série .raw sur un tel partage : enregistrez-la sur le poste.
+  - Les commandes de la page « Commande libre » ne sont jamais arrêtées. Si Studio ne peut plus lire les messages de gw, il n'arrête ni la lecture ni l'écriture : si rien ne bouge, cliquez sur « Arrêter ».
+- **Après l'arrêt d'une écriture**
+  - La disquette n'est pas utilisable telle quelle. Vérifiez le câble USB, l'alimentation du lecteur et la disquette, puis réécrivez l'image en entier.
+  - Si vous aviez limité l'écriture par le champ « Pistes », relancez-la avec le même champ et n'écrivez pas les autres pistes.
+  - Pendant une restauration sur une copie, relancez la restauration.
+  - Si c'est la disquette d'origine d'une restauration, suivez le texte de la fenêtre et ne relancez pas la restauration.
+- **Effacements.** Leur surveillance ne change pas : arrêt après 15 secondes sans réponse une fois la première piste commencée, puis deux relances au plus.
+- **Disquette protégée en écriture.** Le nouveau message a été vérifié avec des réponses simulées de gw, pas encore avec une vraie disquette protégée.
+
+### Pour les développeurs
+
+- Configuration : aucun champ nouveau. Une valeur de « Positionner » enregistrée hors des nouvelles bornes est ramenée à 0 ou à 83 au chargement.
+- Les délais d'arrêt sont réunis dans une table, `$script:GwHangRows`, lue par `Get-GwHangRule` : une ligne par commande gw surveillée.
+- Suite nouvelle : `logic-aide-en-ligne`. La suite `logic-gw-blocage` couvre maintenant les lectures et les écritures bloquées.
+
 ## [12.15] - 2026-12-27
 
 Cette version porte surtout sur la restauration en copie exacte du flux, sur l'effacement avant l'écriture et sur l'écriture pour un lecteur cible. En restauration, la copie est comparée à l'original, y compris à travers l'index, et la fin de l'écriture d'une piste peut être placée dans un espace vide. En écriture « Soignée », la disquette est effacée huit fois avant l'écriture, par défaut, et un effacement bloqué est relancé tout seul. L'onglet « Qualité » relit une fois les pistes en erreur avant son verdict. Un réglage à l'essai, la table par motif, adapte l'écriture d'une image IPF au lecteur cible ; il ne change rien tant qu'aucune table n'est apprise.
@@ -31,7 +93,7 @@ Une partie de ces changements n'a pas été essayée sur le matériel, ou repose
   - **Ce que Studio en dit.** La page « Restauration », la fenêtre de confirmation, le journal, le rapport et l'écran de fin disent que le flux est régularisé. Tous, sauf la fenêtre de confirmation, disent avec quelle précompensation. Le nombre de pistes est donné une fois le flux préparé.
   - **Piste régularisée encore faible.** Elle garde toutes ses réécritures, et la restauration échoue si elle reste faible : l'irrégularité de l'original ne l'excuse plus.
 - **Onglet « Qualité » : nouvelle lecture des pistes en erreur.** Après une mesure simple, ni continue ni en mode guide, quand huit pistes au plus sont en erreur, elles sont relues une fois avant le verdict. Une piste sans erreur à cette seconde lecture est classée « à surveiller », au lieu de faire juger la disquette « SUPPORT CRITIQUE ». Le journal donne les pistes relues et le résultat. « Arrêter », ou une connexion perdue pendant cette lecture, garde le verdict de la première.
-- **Onglet « Qualité » : écart de tous les intervalles.** Deux colonnes s'ajoutent à la fin du tableau et de l'export, « Tous ns » et « 1/1000 ns ». La première donne l'écart de tous les intervalles courts, moyens et longs à leur longueur exacte ; la seconde, l'écart que dépasse un intervalle sur mille. Le jitter, lui, ne regarde que les intervalles courts. Ces colonnes ne changent ni l'état, ni le score, et restent vides pour une piste illisible, sans signal ou reconnue comme protégée. À la taille par défaut de la fenêtre, faites défiler le tableau vers la droite pour les voir.
+- **Onglet « Qualité » : écart de tous les intervalles.** Deux colonnes s'ajoutent à la fin du tableau et de l'export, « Tous ns » et « 1/1000 ns ». La première donne l'écart de tous les intervalles courts, moyens et longs à leur longueur exacte ; la seconde, l'écart que dépasse un intervalle sur mille. Le jitter, lui, ne regarde que les intervalles courts. Ces colonnes ne changent ni l'état, ni le score, et restent vides pour une piste illisible, sans signal ou reconnue comme protégée. À la taille par défaut de la fenêtre, « 1/1000 ns » est hors de vue ; « Tous ns » l'est aussi quand d'autres colonnes s'affichent ou s'élargissent. Faites défiler le tableau vers la droite, ou élargissez la fenêtre.
 - **Table par motif pour le lecteur cible (images IPF, essai).** À l'écriture « Soignée » d'une image IPF pour un lecteur cible, Studio peut déplacer chaque transition selon ses voisines, d'après une table apprise pour ce couple de lecteurs. Réglage « Table par motif pour le lecteur cible (images IPF, essai) » de la page « Paramètres », thème Précompensation, coché par défaut ; il ne change rien à l'écriture tant qu'aucune table n'est apprise.
   - **Apprendre une table.** 1. Écrivez une image IPF en « Soignée » pour le lecteur cible, disquette mesurée sur l'image à écrire avant l'écriture. 2. Faites mesurer cette disquette par le lecteur cible dans l'onglet « Qualité & alignement », sur les 80 cylindres des deux têtes : Studio le propose si votre sélection n'y suffit pas. 3. Cliquez sur « Apprendre ». Les images standard et long track ont chacune leur table : apprenez les deux avant de rendre le lecteur cible, qui n'est ensuite plus nécessaire.
   - **Rappels.** Tant qu'une disquette attend sa mesure par le lecteur cible, Studio le rappelle à la fin de l'écriture, dans l'onglet « Écriture », dans « Qualité & alignement » et au démarrage, en nommant les disquettes. Quand une mesure n'apprendrait rien de plus, il dit à la place quelle écriture refaire. Il rappelle aussi au démarrage de réécrire, sur une autre disquette, l'image d'une écriture qui était à refaire.
