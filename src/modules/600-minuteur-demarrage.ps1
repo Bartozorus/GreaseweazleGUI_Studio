@@ -129,7 +129,7 @@ $timer.Add_Tick({
         } else {
             Read-GwOutput $false
             [void](Test-GwSilence (Get-Date))      # 12.15 rc2 (D8-k) : gw silencieux depuis GwSilentWarnSec : une ligne
-            [void](Test-GwEraseHang (Get-Date))    # 12.15 rc4 : effacement qui ne repond plus : gw arrete, relance a sa fin ; 12.16 : lecture, arretee sans relance
+            [void](Test-GwEraseHang (Get-Date))    # 12.15 rc4 : effacement qui ne repond plus : gw arrete, relance a sa fin ; 12.16 : lecture ou ecriture, arretee sans relance
         }
     }
     # 12.11 rc3 (R5) : nouvelle tentative de la commande gw sans port, a son heure (Test-GwPortRetry, 110)

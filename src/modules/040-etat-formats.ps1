@@ -199,10 +199,11 @@ $script:GwQuietRef = $null; $script:GwQuietAt = $null; $script:GwQuietMs = 0.0
 # 12.16 : table de Get-GwHangRule (110), une ligne par commande gw dont le silence peut demander un arret : premier argument (Verb),
 # argument qui l exclut (Not), delai en secondes (Sec, plus PerRev par tour), relances (Max), derniere ligne exigee (Line), ou
 # lecture entre deux pistes (Between : au moins une piste vue, pas toutes) ; Open, pour une ecriture : au moins une piste vue, bilan
-# non recu (aucune ligne de la table ne l emploie encore)
+# non recu : des pistes vides sont sautees sans une ligne, et la derniere piste est couverte
 $script:GwHangRows = @(
     @{ Verb = 'erase'; Not = '--revs*'; Sec = [double]$script:GwHangSec; PerRev = 0.0; Max = [int]$script:GwHangMax; Line = '^T(\d+)\.(\d+)\b[^:]*: Erasing Track'; Between = $false },
-    @{ Verb = 'read'; Not = ''; Sec = 120.0; PerRev = 1.5; Max = 0; Line = ''; Between = $true })
+    @{ Verb = 'read'; Not = ''; Sec = 120.0; PerRev = 1.5; Max = 0; Line = ''; Between = $true },
+    @{ Verb = 'write'; Not = '--help'; Sec = 120.0; PerRev = 0.0; Max = 0; Line = '^T(\d+)\.(\d+)\b[^:]*: (?:Erasing|Writing) Track'; Between = $false; Open = $true })
 # 12.16 : plus long silence de la commande en cours (GwQuietMax, en ms) et ligne d avant ce silence (GwQuietMaxLine), dits au
 # journal a sa fin au-dela de GwQuietLogSec secondes (600) ; GwHangWhy : cause d un arret par le surveillant autre qu un effacement
 # (lecture bloquee, Test-GwHangEnd, 110), lue avec GwHangMsg par tout ce qui dit une cause ('' : effacement)
